@@ -50,6 +50,8 @@
 		onbubbleclose: () => void;
 		onTree: () => void;
 		onback: () => void;
+		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
+		backLabel?: string;
 		oninvite: () => void;
 		/** 그 사람의 답으로 들어간다(이름표 → 한 번 더, 사람별 넘겨보기 자리) */
 		onenter: (nickname: string) => void;
@@ -70,6 +72,7 @@
 		onbubbleclose,
 		onTree,
 		onback,
+		backLabel,
 		oninvite,
 		onenter,
 		onsign,
@@ -414,7 +417,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<YardTop title={season.title} {loggedIn} chip={messages.revealedChip} {head} {onback} {oninvite} />
+	<YardTop title={season.title} {loggedIn} chip={messages.revealedChip} {head} {onback} {backLabel} {oninvite} />
 </div>
 
 <style>

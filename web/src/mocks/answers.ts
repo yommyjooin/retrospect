@@ -12,6 +12,7 @@
 // - DELETE /answers/{id}는 내 답을 지운다(204). 없으면 404. (#281)
 // - GET /me/diary의 답에 question_state가 있다. 모의 시즌 하나의 답은 늘 visible이고, 예시 묶음 둘(닫힌 시즌·공개 후 시즌)에 보관한 질문·지운 질문의 답이 있다(답이 있는 계정에만, 시즌의 질문 상태에서 계산). (#360)
 // - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 body 키가 있거나 is_private false이면 409 season_closed, {is_private: true}(나만 보기)·DELETE는 된다. (#360, #385, #426)
+// - 다이어리 묶음에 invite_code가 있다(모의 시즌 7K3M-Q9TD, 예시 묶음은 EX0n-*, 지운 시즌 null). (#544)
 // - 예시 답의 PATCH는 #353 검사 순서 표를 따른다: 지운 질문의 답은 409 question_deleted, 보관한 질문의 답은 body나 is_private false이면 409 question_archived({is_private: true}만이면 통과), 그 뒤 season_closed. (#385)
 // - 다이어리 책장(#480, #477)을 손으로 볼 때: 예시 묶음이 여럿이다(다른 공개 해 2025·2024, 이름이 긴 시즌 36자, 닫힌 시즌, 지운 시즌 "지난봄 모임"). 지운 시즌의 답은 PATCH가 409 season_deleted, DELETE만 된다. 지운 시즌 묶음은 맨 아래. (#480)
 // - 예시 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
@@ -31,6 +32,8 @@ export type ExampleSeason = {
 	title: string;
 	reveal_at: string;
 	closed: boolean;
+	/** 초대 코드(#544). 지운 시즌은 서버가 null로 준다 */
+	invite_code: string;
 	/** 지운 시즌(#480): 묶음 맨 아래, 답은 지우기만 된다 */
 	deleted?: boolean;
 	questions: ExampleQuestion[];
@@ -72,6 +75,7 @@ export function exampleSeasons(): ExampleSeason[] {
 		examples = [
 			{
 				id: '5e1a0000-0000-4000-8000-000000000002',
+				invite_code: 'EX02-WINT',
 				title: '닫아 둔 겨울 모임',
 				reveal_at: new Date(Date.now() + 10 * DAY).toISOString(),
 				closed: true,
@@ -80,6 +84,7 @@ export function exampleSeasons(): ExampleSeason[] {
 			},
 			{
 				id: '5e1a0000-0000-4000-8000-000000000003',
+				invite_code: 'EX03-BOOK',
 				title: '지난 겨울 책 모임',
 				reveal_at: new Date(Date.now() - 5 * DAY).toISOString(),
 				closed: false,
@@ -88,6 +93,7 @@ export function exampleSeasons(): ExampleSeason[] {
 			},
 			{
 				id: '5e1a0000-0000-4000-8000-000000000004',
+				invite_code: 'EX04-LONG',
 				title: '우리 동네 책방 사람들과 함께하는 아주 긴 이름의 겨울 시즌 모임 이야기',
 				reveal_at: '2025-12-20T10:00:00.000Z',
 				closed: false,
@@ -99,6 +105,7 @@ export function exampleSeasons(): ExampleSeason[] {
 			},
 			{
 				id: '5e1a0000-0000-4000-8000-000000000005',
+				invite_code: 'EX05-SEAS',
 				title: '2024 여름 바다 모임',
 				reveal_at: '2024-07-20T10:00:00.000Z',
 				closed: true,
@@ -107,6 +114,7 @@ export function exampleSeasons(): ExampleSeason[] {
 			},
 			{
 				id: '5e1a0000-0000-4000-8000-000000000006',
+				invite_code: 'EX06-GONE',
 				title: '지난봄 모임',
 				reveal_at: '2026-05-01T10:00:00.000Z',
 				closed: false,
@@ -267,6 +275,7 @@ export const answerHandlers = [
 			is_solo: false,
 			is_deleted: false,
 			is_closed: false,
+			invite_code: '7K3M-Q9TD',
 			answers
 		};
 		const extra = exampleSeasons().map((s) => ({
@@ -277,6 +286,7 @@ export const answerHandlers = [
 			is_solo: false,
 			is_deleted: s.deleted === true,
 			is_closed: s.closed,
+			invite_code: s.deleted === true ? null : s.invite_code,
 			answers: s.answers.map((a) => ({
 				id: a.id,
 				question_id: a.question_id,

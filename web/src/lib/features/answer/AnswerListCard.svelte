@@ -5,7 +5,7 @@
   - 누르는 곳: 질문 단추 하나가 카드 전체를 덮는다(::after). 읽는 이름은 질문 글, 카드 aria-label은 "{날짜}에 남긴 답". 띠는 aria-hidden 장식.
     ⋯ 만 따로 눌린다(위에 얹는다). 카드 안에 글자 링크·다른 단추·입력 줄이 없다.
   - 미리보기: 받은 한마디(최신순) 중 숨김 표시가 아닌 첫 한마디. 날짜 없음, 내 것은 "(나)". 그 밖 모든 상태는 "열기". 띠 높이는 같다(받아도 카드가 밀리지 않는다).
-  개수는 어디에도 없다.
+  미리보기가 있을 때만 질문 단추에 설명 "한마디 있음"(aria-describedby, Q11-590a 정함 B). 알리지 않는다(aria-live 없음). 개수는 어디에도 없다.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -28,6 +28,7 @@
 	let { item, thread, onopen, onnear, menu }: Props = $props();
 
 	const preview = $derived(thread && thread.status === 'ready' ? (thread.shown[0] ?? null) : null);
+	const hintId = $derived(`answer-hint-${item.id}`);
 	const day = $derived(dayLabel(item.createdAt));
 
 	// 4줄을 넘는 본문만 아래가 흐려진다("더 있다"만 알린다)
@@ -66,8 +67,9 @@
 		{#each item.tags as tag (tag)}<span class="status-chip">{tag}</span>{/each}
 		{#if menu}<span class="kb">{@render menu()}</span>{/if}
 	</div>
-	<p class="q"><button type="button" class="go" data-answer-go={item.id} onclick={onopen}>{item.questionText}</button></p>
+	<p class="q"><button type="button" class="go" data-answer-go={item.id} aria-describedby={preview ? hintId : undefined} onclick={onopen}>{item.questionText}</button></p>
 	<p class="b" class:cut bind:this={bodyEl}>{item.body}</p>
+	{#if preview}<span id={hintId} class="sr-only">{messages.cardHasComments}</span>{/if}
 	<div class="band" aria-hidden="true">
 		{#if preview}
 			<span class="fav"><PersonIcon icon={preview.author_icon} size="face" cell={2} /></span>

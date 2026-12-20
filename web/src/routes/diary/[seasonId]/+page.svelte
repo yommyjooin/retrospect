@@ -14,10 +14,15 @@
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../app-tabs';
 
-	let ready = $state(false);
+	// 받아 둔 로그인이 있으면 처음부터 그린다(돌아온 화면이 보던 스크롤 자리를 잃지 않게, #544)
+	let ready = $state(auth.status === 'in');
 
 	// 시즌 안 화면은 늦게 받는 덩어리라 온 길을 여기서 알린다: 시즌 목록 화면에서 눌러 왔으면 ←가 기록을 되돌린다
-	afterNavigate(({ from }) => diary.setFromList(from?.route.id === '/diary'));
+	afterNavigate(({ from }) => {
+		diary.setFromList(from?.route.id === '/diary');
+		// 마당에서 돌아왔다: 시즌 안 화면이 이 시즌을 다시 받는다(#544)
+		if (from?.route.id === '/i/[code]') diary.refreshOnReturn = true;
+	});
 
 	$effect(() => {
 		void (async () => {

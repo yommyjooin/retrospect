@@ -389,8 +389,8 @@ jobs:
           for f in cards states entries closed; do
             grep -q "acceptance/flow-14/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483)
-          for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer two-step bookshelf action-menu; do
+          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483, 마당 길 #544)
+          for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer two-step bookshelf action-menu yard-link yard-back; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 공개 후 읽기 시트의 로그인 링크(#262), 남기기 → 카카오(#402)
@@ -401,8 +401,8 @@ jobs:
           for f in before-reveal after-reveal my-empty-page; do
             grep -q "acceptance/closed-season/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 남의 아지트(#501)
-          for f in room states season entry principles slash-nickname; do
+          # 남의 아지트(#501), 마당 길(#544)
+          for f in room states season entry principles slash-nickname yard-link; do
             grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513)
@@ -414,11 +414,11 @@ jobs:
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 남의 아지트 시즌 안 한마디(#511)
-          for f in view write failure access parity principles request-results parity-results; do
+          for f in access parity request-results parity-results; do
             grep -q "acceptance/azit-hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 시즌 안 화면 공통: 목록 카드·한 장 화면(#568)
-          for f in list-card one-page loading failure diary draft wide; do
+          for f in list-card one-page one-page-hanmadi loading failure diary draft wide height has-comments; do
             grep -q "acceptance/season-view/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 한마디(#481)
@@ -582,6 +582,7 @@ jobs:
           tests/acceptance/azit-bubble/save.e2e.ts
           tests/acceptance/azit-bubble/pause.e2e.ts
           tests/acceptance/season-view/one-page.e2e.ts
+          tests/acceptance/season-view/height.e2e.ts
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:

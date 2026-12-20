@@ -205,6 +205,8 @@ export const messages = {
 	deleteCommentFailed: '지우지 못했어요. 다시 해 주세요.',
 	hideFailed: '숨기지 못했어요. 다시 해 주세요.',
 	unhideFailed: '다시 보이게 하지 못했어요. 다시 해 주세요.',
+	/** 목록 카드 질문 단추의 설명(Q11-590a). 개수·본문 없음 */
+	cardHasComments: '한마디 있음',
 	commentWriteFailed: '쓰지 못했어요. 다시 해 주세요.',
 	/** GET·POST 403·404 같은 한 문장(flows 7 "한마디 요청 결과", Q7-485a A) */
 	commentClosed: '이 답의 한마디를 이제 볼 수도 쓸 수도 없어요.',

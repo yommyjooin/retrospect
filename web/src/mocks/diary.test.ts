@@ -8,7 +8,7 @@ const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
-type Season = { id: string; title: string; reveal_at: string; is_deleted: boolean; is_closed: boolean; answers: { id: string }[] };
+type Season = { id: string; title: string; reveal_at: string; is_deleted: boolean; is_closed: boolean; invite_code: string | null; answers: { id: string }[] };
 
 describe('모의 GET /me/diary 예시 묶음', () => {
 	const api = createApiClient({
@@ -37,6 +37,15 @@ describe('모의 GET /me/diary 예시 묶음', () => {
 		expect(flags.lastIndexOf(false)).toBeLessThan(flags.indexOf(true));
 		const live = seasons.filter((s) => !s.is_deleted).map((s) => Date.parse(s.reveal_at));
 		expect(live).toEqual([...live].sort((a, b) => b - a));
+	});
+
+	it('invite_code는 지운 시즌만 null이고 나머지는 XXXX-XXXX다 (#544)', async () => {
+		const { seasons } = (await api.request('GET', '/me/diary')).data as { seasons: Season[] };
+		expect(seasons.length).toBeGreaterThan(0);
+		for (const s of seasons) {
+			if (s.is_deleted) expect(s.invite_code).toBeNull();
+			else expect(s.invite_code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+		}
 	});
 
 	it('지운 시즌의 답은 고칠 수 없고(409 season_deleted) 지울 수 있다', async () => {

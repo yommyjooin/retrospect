@@ -14,11 +14,13 @@
 		/** 링크 시즌이면 공유(초대 시트) */
 		canShare: boolean;
 		onback: () => void;
+		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(시즌 안 화면에서 연 마당은 그 이름, #544) */
+		backLabel?: string;
 		onshare: () => void;
 		onmanage: () => void;
 	};
 
-	let { title, canShare, onback, onshare, onmanage }: Props = $props();
+	let { title, canShare, onback, backLabel, onshare, onmanage }: Props = $props();
 
 	let nameEl = $state<HTMLElement>();
 	let clipped = $state(false);
@@ -47,7 +49,7 @@
 </script>
 
 <header class="ohead">
-	<button type="button" class="icon" aria-label={m.back} onclick={onback}>
+	<button type="button" class="icon" aria-label={backLabel ?? m.back} onclick={onback}>
 		<PixelIcon glyph="back" shadow />
 	</button>
 	<div class="namewrap">

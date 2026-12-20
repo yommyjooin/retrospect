@@ -15,6 +15,16 @@ const CHIP_SCREENS = [
 	'lib/features/season/ManageSeason.svelte'
 ];
 
+/**
+ * 시즌 안 화면 공통 부품(#568, flows 11 "시즌 안 화면 공통"): 목록 카드와 한 장 화면이 답 표시("나만 보는 답",
+ * "시즌에서 보관된 질문", "시즌에서 지워진 질문")를 칩으로 그린다. 글은 부르는 쪽이 넘긴 표시 목록(`tags`)의 값이다(#590).
+ * 이 둘은 둥근 앞·뒤 단추(flows 11 "한 장 화면" 몸)가 있어 알약 모양 검사(`has_no_pill_shaped_rule`)에는 넣지 않는다.
+ */
+const ANSWER_CHIP_PARTS = [
+	'lib/features/answer/AnswerListCard.svelte',
+	'lib/features/answer/AnswerPage.svelte'
+];
+
 /** 화면에 상태 칩 글로 나오는 문구 식(닫힘·지운 시즌·나만 보는 답·보관된/지워진 질문) */
 const TAG_TEXT = /\{\s*(?:messages\.(?:privateTag|deletedSeason|closedSeason)|m\.closedTag|questionStateTag\([^)]*\))\s*\}/;
 
@@ -51,12 +61,27 @@ function rulesOf(css: string): Rule[] {
 	}));
 }
 
+/**
+ * 표시 목록을 도는 `{#each … tags as x}`(키 `(x)`가 있어도)의 x 이름들. 그 안의 `{x}`도 상태 칩 글이다(#590:
+ * AnswerListCard·AnswerPage가 `{#each item.tags as tag (tag)}<span class="status-chip">{tag}</span>{/each}`로 그린다).
+ */
+function tagAliases(markup: string): string[] {
+	return [...markup.matchAll(/\{#each\s+(?:[\w$.?]+\.)?tags\s+as\s+([\w$]+)/g)].map((m) => m[1] ?? '');
+}
+
+/** 이 글이 상태 칩 글 식인가: 문구 식(TAG_TEXT) 또는 표시 목록 이름(`{tag}`) */
+function isTagText(text: string, aliases: readonly string[]): boolean {
+	if (TAG_TEXT.test(text)) return true;
+	return aliases.some((a) => new RegExp(`\\{\\s*${a.replace(/\$/g, '\\$')}\\s*\\}`).test(text));
+}
+
 /** 마크업(스타일 밖)에서 상태 칩 글을 담은 요소의 여는 태그 */
 function tagElements(svelte: string): string[] {
 	const markup = svelte.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
+	const aliases = tagAliases(markup);
 	const out: string[] = [];
 	for (const m of markup.matchAll(/<(\w+)((?:\s[^>]*)?)>([^<]*)<\/\1>/g)) {
-		if (TAG_TEXT.test(m[3] ?? '')) out.push(`<${m[1]}${m[2]}>`);
+		if (isTagText(m[3] ?? '', aliases)) out.push(`<${m[1]}${m[2]}>`);
 	}
 	return out;
 }
@@ -83,13 +108,13 @@ describe('상태 칩은 한 곳', () => {
 		expect(rules).toHaveLength(1);
 	});
 
-	it.each(CHIP_SCREENS)('every_status_tag_text_in_%s_uses_the_status_chip_class', (rel) => {
+	it.each([...CHIP_SCREENS, ...ANSWER_CHIP_PARTS])('every_status_tag_text_in_%s_uses_the_status_chip_class', (rel) => {
 		const els = tagElements(readFileSync(join(src, rel), 'utf8'));
 		expect(els.length).toBeGreaterThan(0);
 		expect(els.filter((e) => !classesOf(e).includes('status-chip'))).toEqual([]);
 	});
 
-	it.each(CHIP_SCREENS)('%s_gives_its_chips_no_shape_of_their_own', (rel) => {
+	it.each([...CHIP_SCREENS, ...ANSWER_CHIP_PARTS])('%s_gives_its_chips_no_shape_of_their_own', (rel) => {
 		const text = readFileSync(join(src, rel), 'utf8');
 		// 칩 요소에 같이 붙은 클래스(예: 자리 잡기용 .dtag)와, 칩 글을 담은 요소의 클래스 전부
 		const chipClasses = new Set(
@@ -104,6 +129,16 @@ describe('상태 칩은 한 곳', () => {
 			for (const d of r.decls) if (!PLACEMENT.test(d.prop)) bad.push(`${r.selector} { ${d.prop}: ${d.value} }`);
 		}
 		expect(bad).toEqual([]);
+	});
+
+	it('the_tag_list_shape_counts_as_status_tag_text', () => {
+		// 검사 자체: 표시 목록 모양을 칩 글로 읽고, 다른 each 이름은 읽지 않는다
+		const ok = '{#each item.tags as tag (tag)}<span class="status-chip">{tag}</span>{/each}';
+		const bad = '{#each item.tags as t}<span class="chip">{t}</span>{/each}';
+		const other = '{#each item.lines as line}<span>{line}</span>{/each}';
+		expect(tagElements(ok)).toEqual(['<span class="status-chip">']);
+		expect(tagElements(bad)).toEqual(['<span class="chip">']);
+		expect(tagElements(other)).toEqual([]);
 	});
 
 	it.each(CHIP_SCREENS)('%s_has_no_pill_shaped_rule', (rel) => {

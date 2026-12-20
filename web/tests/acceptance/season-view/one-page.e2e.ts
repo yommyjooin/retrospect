@@ -47,6 +47,29 @@ const historyLength = (page: Page) =>
   page.evaluate(() => window.history.length);
 const pathOf = (page: Page) => decodeURIComponent(new URL(page.url()).pathname);
 
+/**
+ * 닫은 직후 한 번만 읽으면 앱이 닫기 뒤에 늦게 기록을 건드리는 것(늦은 back 한 번 더, 늦은 pushState)을 놓친다(#610).
+ * 잠깐(300ms) 기다린 뒤 다시 본다: 한 장은 닫힌 채, 주소는 시즌 안 화면, 기록 수는 연 뒤의 값(닫기는 기록을 더하지 않는다).
+ * 명세: flows 11 "한 장 화면" "기록과 주소"(한 장을 열면 기록 하나, 주소는 바꾸지 않음), "닫기"(←와 기기 뒤로 가기의 결과는 같다).
+ */
+async function expectClosedAndStill(
+  page: Page,
+  seasonPath: string,
+  openedLength: number,
+): Promise<void> {
+  await page.waitForTimeout(300);
+  expect(pathOf(page), "닫고 300ms 뒤에도 시즌 안 화면 주소").toBe(
+    decodeURIComponent(seasonPath),
+  );
+  await expect(onePage(page), "닫고 300ms 뒤에도 한 장은 닫힌 채").toHaveCount(
+    0,
+  );
+  expect(
+    await historyLength(page),
+    "닫고 300ms 뒤 기록 수는 연 뒤와 같다",
+  ).toBe(openedLength);
+}
+
 /** 카드를 화면 가운데쯤에 둔다 */
 async function centerCard(page: Page, q: string): Promise<void> {
   await card(page, q).evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -220,11 +243,14 @@ for (const screen of SCREENS) {
         answers: answers(3),
         viaParent: true,
       });
+      const before = await historyLength(page);
       await openCard(page, o.questions[1] ?? "");
+      await expect.poll(() => historyLength(page)).toBe(before + 1);
       await nextButton(page).click();
       await page.goBack();
       await expect(onePage(page)).toHaveCount(0);
       expect(pathOf(page)).toBe(decodeURIComponent(o.path));
+      await expectClosedAndStill(page, o.path, before + 1);
       await expect(card(page, o.questions[0] ?? "")).toBeVisible();
       await page.goBack();
       await expect
@@ -239,10 +265,13 @@ for (const screen of SCREENS) {
         answers: answers(3),
         viaParent: true,
       });
+      const before = await historyLength(page);
       await openCard(page, o.questions[1] ?? "");
+      await expect.poll(() => historyLength(page)).toBe(before + 1);
       await pageBack(page).click();
       await expect(onePage(page)).toHaveCount(0);
       expect(pathOf(page)).toBe(decodeURIComponent(o.path));
+      await expectClosedAndStill(page, o.path, before + 1);
       // ←로 닫은 뒤 기기 뒤로 가기는 한 장을 다시 열지 않고 앞 화면으로 간다
       await page.goBack();
       await expect

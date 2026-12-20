@@ -6,22 +6,28 @@
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import Offline from '#lib/ui/Offline.svelte';
-	import { loadSeasonPage } from './lazy';
+	import { loadSeasonPage, receivedSeasonPage } from './lazy';
 	import { messages } from './messages';
 	import type SeasonPageType from './SeasonPage.svelte';
 
 	let props: ComponentProps<typeof SeasonPageType> = $props();
+	const received = receivedSeasonPage();
 	const loaded = loadSeasonPage();
 </script>
 
-{#await loaded then m}
-	{@const SeasonPage = m.default}
+{#if received}
+	{@const SeasonPage = received.default}
 	<SeasonPage {...props} />
-{:catch}
-	<Offline
-		title={messages.loadFailedTitle}
-		reason="no_response"
-		line={messages.loadFailedLine}
-		onretry={() => location.reload()}
-	/>
-{/await}
+{:else}
+	{#await loaded then m}
+		{@const SeasonPage = m.default}
+		<SeasonPage {...props} />
+	{:catch}
+		<Offline
+			title={messages.loadFailedTitle}
+			reason="no_response"
+			line={messages.loadFailedLine}
+			onretry={() => location.reload()}
+		/>
+	{/await}
+{/if}
