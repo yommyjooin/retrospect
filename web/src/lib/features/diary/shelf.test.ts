@@ -10,6 +10,7 @@ const season = (id: string, revealAt: string, extra: Partial<DiarySeason> = {}):
 	isSolo: false,
 	isDeleted: false,
 	isClosed: false,
+	inviteCode: 'ABCD-2345',
 	answers: [],
 	...extra
 });

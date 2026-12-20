@@ -2,6 +2,7 @@
 // 목록 카드와 한 장 화면이 같은 상태를 쓴다(flows 11 "시즌 안 화면 공통" "부르는 때" 5·7). 쓰던 글은 상태(`CardComments.draft`)에 답마다 화면 메모리로만 있다.
 // 이 묶음은 화면(컴포넌트)이 만들고 화면이 사라지면 같이 사라진다. 기기 저장소에는 아무것도 쓰지 않는다.
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import type { CommentItemWire } from '#lib/api/index.js';
 import { CardComments } from './comments.svelte';
 
 export type ThreadTarget = {
@@ -19,7 +20,11 @@ export class SeasonThreads {
 	/** 미리보기 실패 줄의 "다시 시도하기"가 도는 중 */
 	retrying = $state(false);
 
-	constructor(private readonly notify: (text: string) => void) {}
+	constructor(
+		private readonly notify: (text: string) => void,
+		/** 돌아온 화면이 남겨 둔 한마디(#544). 먼저 보이고, 화면 근처에 오면 한 번 다시 받는다 */
+		private readonly initial?: ReadonlyMap<string, readonly CommentItemWire[]>
+	) {}
 
 	/** 답 목록이 바뀌었다: 새 답의 상태를 만들고 빠진 답의 상태(쓰던 글 포함)를 버린다 */
 	sync(targets: readonly ThreadTarget[]): void {
@@ -27,7 +32,15 @@ export class SeasonThreads {
 		for (const t of targets) {
 			if (!t.commentable) continue;
 			keep.add(t.id);
-			if (!this.map.has(t.id)) this.map.set(t.id, new CardComments(t.id, t.isMine, this.notify));
+			if (!this.map.has(t.id)) {
+				const c = new CardComments(t.id, t.isMine, this.notify);
+				const kept = this.initial?.get(t.id);
+				if (kept) {
+					c.items = [...kept];
+					c.status = 'ready';
+				}
+				this.map.set(t.id, c);
+			}
 		}
 		for (const id of [...this.map.keys()]) if (!keep.has(id)) this.map.delete(id);
 		for (const id of [...this.requested]) if (!keep.has(id)) this.requested.delete(id);
@@ -43,6 +56,13 @@ export class SeasonThreads {
 		if (!t || this.requested.has(id)) return;
 		this.requested.add(id);
 		void t.load();
+	}
+
+	/** 받아 둔 한마디(마당 길을 누를 때 남긴다, #544) */
+	comments(): Map<string, CommentItemWire[]> {
+		const out = new SvelteMap<string, CommentItemWire[]>();
+		for (const [id, t] of this.map) if (t.status === 'ready') out.set(id, t.items);
+		return out;
 	}
 
 	/** 불러오기 실패 상태인 답이 있다 */

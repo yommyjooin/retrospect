@@ -229,7 +229,7 @@ async def test_the_body_is_returned_exactly_as_stored(
     assert all(s["answers"][0]["body"] == body for s in got)
 
 
-async def test_the_response_has_no_account_id_phone_invite_code_or_other_nickname(
+async def test_the_response_has_no_account_id_phone_canonical_invite_code_or_other_nickname(
     aapi: AnswerApi, make: Factory, auth_db: Any, me: Person
 ) -> None:
     owner = aapi.person(f"주인닉{uuid.uuid4().hex[:6]}")
@@ -246,7 +246,7 @@ async def test_the_response_has_no_account_id_phone_invite_code_or_other_nicknam
         me.user_id,
         owner.user_id,
         other.user_id,
-        code,
+        # #544: 묶음은 보여주는 형 `invite_code`를 준다. 정규형은 여전히 없다.
         code.replace("-", ""),
         str(owner.nickname),
         str(other.nickname),
@@ -456,8 +456,10 @@ async def test_a_deleted_season_keeps_the_viewers_answers_as_they_were(
     await set_deleted_at(auth_db, spec.id, deleted_at)
     [bundle] = diary_ok(aapi, me)["seasons"]
     assert bundle["is_deleted"] is True
-    assert {k: v for k, v in bundle.items() if k != "is_deleted"} == {
-        k: v for k, v in before[0].items() if k != "is_deleted"
+    # #544: 지운 시즌 묶음의 `invite_code`는 `null`이 된다(test_diary_invite_code.py가 본다).
+    changed = ("is_deleted", "invite_code")
+    assert {k: v for k, v in bundle.items() if k not in changed} == {
+        k: v for k, v in before[0].items() if k not in changed
     }
     got = [
         (a["id"], a["body"], a["is_private"], instant(a["created_at"])) for a in bundle["answers"]

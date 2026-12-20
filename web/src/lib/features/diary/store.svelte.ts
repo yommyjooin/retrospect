@@ -31,6 +31,8 @@ class DiaryStore {
 	fromList = false;
 	/** 시즌 안 화면에서 목록으로 가는 중이다: 목록이 받은 값을 그대로 쓴다 */
 	reuse = false;
+	/** 마당에서 돌아왔다(←·브라우저 뒤로): 이 시즌 안 화면이 이 시즌을 다시 받는다(flows 11 "마당 ← (12-17 #544)" 돌아온 화면). routes가 afterNavigate에서 켜고 화면이 받으면 끈다 */
+	refreshOnReturn = $state(false);
 	/** 답 동작 메뉴가 열려 있다(뒤로 가기는 메뉴만 닫는다, AnswerMenu) */
 	menuOpen = false;
 	/** 다른 화면으로 넘어가며 남긴 토스트 한 줄(시즌 목록 화면이 한 번 보이고 지운다) */
@@ -52,6 +54,7 @@ class DiaryStore {
 		this.toggled = {};
 		this.dirty = false;
 		this.reuse = false;
+		this.refreshOnReturn = false;
 		this.notice = null;
 	}
 

@@ -4,6 +4,7 @@
   - 공개 뒤: 문장 "혼자 쓰는 시즌이에요."만(바꿀 수 없으므로 링크 줄 없음).
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { messages } from './messages';
 
@@ -15,12 +16,19 @@
 	};
 
 	let { beforeReveal, code }: Props = $props();
+
+	/** 마당이 연 관리라는 표시를 기록 상태에 넣어 간다(관리 ←가 마당 기록으로 되돌아가도 되는지 아는 방법, #544). 수정키·새 탭은 브라우저에 맡긴다 */
+	function open(e: MouseEvent) {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		void goto(resolve('/i/[code]/manage', { code }), { state: { manageFromYard: true } });
+	}
 </script>
 
 <div class="solo">
 	<p class="note">{beforeReveal ? messages.soloBefore : messages.soloAfter}</p>
 	{#if beforeReveal}
-		<a class="manage" href={resolve('/i/[code]/manage', { code })} aria-label={messages.soloLinkAria}>
+		<a class="manage" href={resolve('/i/[code]/manage', { code })} aria-label={messages.soloLinkAria} onclick={open}>
 			<span>{messages.soloLink}</span>
 			<span class="chev" aria-hidden="true">›</span>
 		</a>

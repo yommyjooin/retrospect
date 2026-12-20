@@ -18,6 +18,8 @@
 		day: string;
 		/** 공개일 줄 끝 꼬리표 칩("닫힘", "지운 시즌"). 칩은 부르는 쪽이 `status-chip`으로 그린다 */
 		tags?: Snippet;
+		/** 공개일 줄 맨 오른쪽(다이어리 "마당 보기", #544). 없으면 빈 자리도 없다 */
+		dayEnd?: Snippet;
 		/** 이름 아래 주인 줄(남의 아지트) */
 		owner?: Snippet;
 		/** ← 줄 오른쪽(남의 아지트 "마당 보기") */
@@ -25,7 +27,7 @@
 		/** 띠 최소 높이(주인 줄이 있으면 118, 없으면 90) */
 		bandMin?: number;
 	};
-	let { backLabel, onback, title, day, tags, owner, end, bandMin = 118 }: Props = $props();
+	let { backLabel, onback, title, day, tags, dayEnd, owner, end, bandMin = 118 }: Props = $props();
 
 	// 내린 뒤 상태: <h1> 아래 끝이 ← 줄 아래 끝(56) 위로 지나갔다(스크롤할 것이 없으면 늘 맨 위 상태)
 	const BAR_H = 56;
@@ -62,7 +64,7 @@
 		<div class="bx">
 			<h1 bind:this={titleEl}>{title}</h1>
 			{#if owner}{@render owner()}{/if}
-			<p class="day">{day}{#if tags}{@render tags()}{/if}</p>
+			<p class="day">{day}{#if tags}{@render tags()}{/if}{#if dayEnd}<span class="dend">{@render dayEnd()}</span>{/if}</p>
 		</div>
 	{/if}
 </section>
@@ -112,6 +114,9 @@
 		font: 24px / 1.25 var(--f-title);
 		color: var(--on-bg);
 		overflow-wrap: anywhere;
+	}
+	.dend {
+		margin-left: auto;
 	}
 	.day {
 		display: flex;
