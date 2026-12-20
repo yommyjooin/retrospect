@@ -18,7 +18,8 @@
 
 - `playwright.config.ts`의 `testMatch`가 이 폴더를 이미 줍는다. 화면이 없으면 테스트마다 기다림 한도까지 기다린다. 확인할 때는 `--timeout=15000`. 다른 작업과 같이 돌리면 `PW_PORT=<포트>`.
 - `wide.e2e.ts`는 `test.use`로 1280×800을 쓴다(프로젝트 폭과 상관없다).
-- CI 목록(`ci.yml` web-e2e `playwright test --list`, `tests/rules/ci-steps.test.ts`)에 이 폴더의 e2e 일곱(`list-card`, `one-page`, `loading`, `failure`, `diary`, `draft`, `wide`)을 더해야 한다(PM 몫).
+- CI 목록(`ci.yml` web-e2e `playwright test --list`, `tests/rules/ci-steps.test.ts`)에 이 폴더의 e2e 열(`list-card`, `one-page`, `one-page-hanmadi`, `loading`, `failure`, `diary`, `draft`, `wide`, `height`, `has-comments`)이 있다(#590에서 셋을 더함). WebKit job 목록에는 `one-page`·`height`가 있다.
+- `card-comments-load.test.ts`는 Vitest(Node)다. `npx vitest run tests/acceptance/season-view`.
 
 ## 테스트 방식
 
@@ -79,6 +80,13 @@
 | `diary.e2e.ts` | 공개 전·지운 시즌 → `GET` 0·"열기"·한 장 입력 줄 없음(넘겨도), 보관·지운 질문 → 그 답만 `GET` 0·입력 없음·다른 답은 있음, 나만 보는 답 → 표시·미리보기·입력, 닫힌 시즌 → 미리보기·입력, 혼자 시즌(공개 후) → 내 한마디·입력·"숨긴 한마디 보기" 없음, 숨긴 한마디는 미리보기 아님(숨긴 것만이면 "열기"), 한 장에서 숨기면 띠가 다음 것, 카드 ⋯ → 메뉴만(한 장 안 열림), 한 장 ⋯, 한 장에서 지우기 → 닫힘·카드 빠짐·다음 카드 화면 안, 한 장에서 나만 보기 → 열린 채·표시·`GET` 다시 안 함 |
 | `draft.e2e.ts` | 쓰던 글(Q11-568a, planner 문장 62–76): 넘기고 돌아오면 그 답의 글·넘어간 장은 빈 줄·두 답이 각자 제 글, 닫았다 같은 답을 열면 남음·다른 답에 안 감, 보내기 성공은 그 답만 비움, 5xx·429는 남김, 기기 저장소에 없음, 새로 고침이면 버림, 머리 ←로 떠났다가 앱 안 길로 돌아오면 버림·확인 창 없음, 401 뒤 다시 로그인하면 빈 줄. 77(넘겨보기 그대로)은 `../hanmadi`·`../flow-03-flip`가 그대로 본다. 78(12/25 새 한마디 점 없음)은 점의 공개 이름이 없어 보지 않는다 |
 | `wide.e2e.ts` | 1280: 카드·한 장 머리·장의 질문·입력 줄이 가운데 칸(`../center-column/helpers.ts`) 안 |
+| `one-page-hanmadi.e2e.ts` (#590 2) | 한 장의 한마디 최소 확인: 한마디 줄 얼굴·닉네임·글·서울 날짜(UTC 자정 경계 포함), 빈 칸·공백·탭·전각 공백 → 쓰기 막힘·요청 0, 키보드 205자 → 200자·정확히 200자를 보냄, 붙여 넣기 201자 → 200자 이하, 끊긴 뒤 다시 누름 → 한마디 하나, 429 `Retry-After: 37` → 화면 어디에도 "37" 없음, 48px·13px·16px(입력칸)·axe(한마디 있음, 불러오기 실패, 쓰기 실패), 방문자(남의 아지트)에게 숨기기·"숨긴 한마디 보기"·"다시 보이기" 없음·내 한마디는 지우기만·숨겨진 내 한마디도 그대로. 앞 판 `../azit-hanmadi`의 `view`·`write`·`failure`·`principles`(test.skip)를 대신해 그 넷은 지웠다(아래) |
+| `card-comments-load.test.ts` (#590 댓글) | `CardComments.load`가 5xx·끊김(0)·409·예외 뒤에도 다시 부름, 두 번 실패해도 셋째 부름이 나감, 다시 부르는 동안 요청 하나. 이음매는 `src/lib/features/answer/comments.test.ts`와 같다(`loadComments` 모의) |
+| `height.e2e.ts` (#587) | flows 11 "높이 규칙": 한마디 `GET`을 붙잡고(요청이 닿음·띠 "열기"·응답 0을 먼저 단언) 바로 잰 뒤 놓고 다시 잰다. 빈 목록·한마디 하나씩·섞임(짝수 번째 답만)에서 카드·문서 높이 차이 1px 미만. 맨 위 실패(503) → 카드 높이 그대로, 스크롤 0 그대로, 문서와 카드 위치는 줄 높이 + 아래 여백(첫 카드 위 끝 − 줄 위 끝)만큼. 내려 본 채 실패 → 보던 카드 위치·높이 차이 1px 미만 |
+| `has-comments.e2e.ts` (Q11-590a) | 질문 단추 설명: 미리보기 있음 → 설명 "한마디 있음"·이름은 질문 글 그대로, 한마디 0·모두 숨김(다이어리)·불러오는 중·실패·403·404·아직 부르지 않음 → `aria-describedby` 없음, 받으면 붙음, 첫 한마디 쓰기 → 붙음·지우기 → 뗌, 숨기기(다이어리) → 뗌, 새 최근 한마디 → 그대로. 카드·띠·단추에 `aria-live`·`role=status` 없음, 미리보기 글은 `aria-hidden` 띠 안, 카드 이름 "12월 1일에 남긴 답" 그대로. **구현 전**: 아래 "Q11-590a" |
+| `failure.e2e.ts` 더함(#590 3) | 실패 줄은 목록과 함께 스크롤(고정 아님), 끊긴 채 카드를 누름 → 한 장이 열리고 받은 한마디 그대로·다시 부르지 않음, 끊긴 채 안 부른 답까지 넘김 → 한 번 부르고 한 장 실패 한 줄 |
+| `draft.e2e.ts` 더함(#590 3) | 보내기 400·403·404·409(not_revealed, nickname_required) → 쓰던 글 남음(넘겼다 돌아와도), 아래 탭으로 떠났다 돌아옴 → 모든 쓰던 글 버림, 남의 아지트 "마당 보기"로 떠났다 돌아옴 → 버림 |
+| `diary.e2e.ts` 더함(#590 3) | 머리 띠 꼬리표 "닫힘"·"지운 시즌"이 공개일 줄과 같은 줄, 공개일 글 뒤, 그 오른쪽에 같은 줄 글이 없음 |
 
 ## 앞 판 테스트를 바꾼 것 (#568 acceptance-change)
 
@@ -103,3 +111,43 @@
 6. **다이어리 공개 전 안내 한 줄**: 문구가 임시라 보지 않는다.
 7. **다이어리 한 장의 지우기 뒤 "다음 카드"**: 지운 카드 다음 카드가 뷰포트 안이면 통과한다.
 8. **위 400px 경계**: 카드의 위 끝으로 잰다("화면 아래 400px 안의 카드"를 카드가 그 범위에 걸치면 든다로 읽었다).
+
+## #590 #610 #587 더함 (2026-12-20, test-designer)
+
+- #610: `one-page.e2e.ts`의 기기 뒤로 닫기·← 닫기(두 화면)가 닫은 뒤 300ms 기다리고 주소·한 장 닫힘·`history.length`(연 뒤 값)를 다시 본다. 그다음 뒤로 가기가 앞 화면으로 가는지 보는 원래 단언은 그대로다.
+- `../../rules/status-chip.test.ts`: `{#each … tags as x}`의 `{x}`도 상태 칩 글로 읽고 `AnswerListCard`·`AnswerPage`에 칩 클래스·칩 모양 검사를 건다(알약 모양 검사는 둥근 앞·뒤 단추가 있어 넣지 않았다).
+- 지운 앞 판 파일: `../azit-hanmadi/view`·`write`·`failure`·`principles.e2e.ts`. 이 폴더 `one-page-hanmadi`·`one-page`·`failure`와 `../hanmadi`(같은 부품)가 대신한다. `parity.e2e.ts`(넘겨보기와 아지트의 한마디 글 목록이 같다)는 대신할 시험이 없어 test.skip 그대로 남겼다.
+
+### Q11-590a (구현 전)
+
+`has-comments.e2e.ts`의 "설명이 있다" 쪽 시험 8개(두 화면 × 셋 + 다이어리 둘)는 지금 main에서 실패한다. 기능이 아직 없다. test.fail로 두지 않았다. 구현은 frontend-dev가 PR #559 머지 뒤에 한다. "설명이 없다" 쪽 11개는 지금도 통과한다(지킴 검사).
+
+### 지금 실패하는 시험 (구현 버그)
+
+- `one-page-hanmadi.e2e.ts` `a_page_with_a_write_error_line_meets_touch_text_and_axe_rules`(두 화면): 입력 줄 위 오류 줄 "쓰지 못했어요. 다시 해 주세요."가 axe `color-contrast` 위반이다(글자 `#a81b2e`, 바탕 `#16224a`, 2.1:1, 기준 4.5:1). 오류 줄이 종이가 아니라 한 장 화면의 어두운 바탕 위에 있다. `web-client-rules.md` 1-3 "대비 AA".
+
+### 테스트 자체 검증 (2026-12-20, 폐기용 사본에 틀린 구현)
+
+| 변형 | 잡은 시험 |
+|---|---|
+| ← 닫기에서 `history.back()` 뒤 50ms 늦게 back 한 번 더 | `the_arrow_back…`(두 화면). 바꾸기 전 시험은 12/12 통과(살아남음) |
+| ← 닫기에서 back 뒤 100ms 늦게 `history.pushState` / SvelteKit `pushState` | `the_arrow_back…`(두 화면). 바꾸기 전 시험은 12/12 통과 |
+| 기록이 되돌려져 닫힐 때 50ms 늦게 back / 100ms 늦게 pushState | 닫기 시험 넷 모두 |
+| `AnswerListCard` 칩 클래스 바꿈 / `AnswerPage` 칩에 자기 모양 | `status-chip` 해당 줄 |
+| `load()`의 `finally` → `then` / 실패 상태면 다시 안 부름 | `card-comments-load` 2개 / 6개 |
+| 한마디 줄 얼굴 뺌, 방문자에게 숨기기, 200 → 201, 공백도 보냄, 끊긴 뒤 두 번 보냄, 429 줄에 "37초", 쓰기 단추 40px, 날짜를 UTC 날로 | `one-page-hanmadi`의 해당 시험 |
+| 띠 min-height를 미리보기 있을 때 60px | `height` 받음 둘(두 화면) |
+| 실패 줄 보정 없앰 / 맨 위에서도 보정 | `height` 내려 본 채 실패 / 맨 위 실패 |
+| 참조 구현(설명 붙임) / 늘 붙임 / 띠에 `aria-live` | `has-comments` 19/19 통과 / 16 실패 / 6 실패 |
+| 실패 줄 `position: sticky` | `the_failure_line_scrolls…` |
+| 한 장을 열 때 다시 부름 / 받은 것 없는 답을 한 장에서 안 부름 | 끊긴 채 누름 둘 |
+| 쓰던 글을 모듈 Map에 둠(떠나도 남음) | 아래 탭·마당 보기 |
+| 4xx 거절에 쓰던 글 비움 | 400·403·404·409 둘 |
+| 꼬리표를 공개일 글 앞에 | 머리 띠 꼬리표 둘 |
+
+### 모호한 점 (#590)
+
+9. **다이어리를 다시 불러 답이 없어지면 그 답의 쓰던 글을 버림**: 시험하지 않았다. 없어진 답 id는 화면에 다시 나오지 않아(지운 답은 돌아오지 않는다) 그 답의 쓰던 글이 남았는지 밖에서 볼 길이 없다. 다른 답으로 옮겨 가지 않는 것은 `a_draft_survives_closing_and_reopening_but_does_not_go_to_another_answer`가 본다.
+10. **끊긴 채 카드를 누름**: 끊김은 가짜의 연결 끊기(`abort`)로 흉내 냈다(`page.context().setOffline`은 쓰지 않았다).
+11. **요청 함수가 예외를 던짐**: 명세는 "끊김"을 실패로 둔다. 요청 함수가 응답 대신 예외를 던질 때 상태가 "불러오기 실패"여야 하는지는 적혀 있지 않다. `card-comments-load`는 다시 부를 수 있는지만 본다.
+12. **axe 규칙**: 한 장 화면에서 `color-contrast`, `button-name`, `label`, `list`, `listitem`, `aria-*`, `nested-interactive`만 돌린다(`web-client-rules.md` 1-3은 `color-contrast`만 정한다).
