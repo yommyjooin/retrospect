@@ -1,10 +1,10 @@
 // 얼굴 바꾸기 요청(계약 answers.md: PUT /me/icon, 검사 순서 1–6). 프로필 읽기는 profile.ts.
 // 화면이 고르기 쉬운 결과로 바꾼다. 후보 요청(POST /me/icon-candidates)은 처음 짓기와 같은 `FacePicker`가 부른다.
 import { send, type ApiResult, type IconChangedWire, type IconWire } from '#lib/api/index.js';
-import { startSession } from '#lib/features/auth/index.js';
+import { authGeneration, startSession } from '#lib/features/auth/index.js';
 
 export type IconChangeResult =
-	| { kind: 'ok'; icon: IconWire; changeable: boolean }
+	| { kind: 'ok'; icon: IconWire; changeable: boolean; sentAt: number }
 	/** 400 invalid_icon·invalid_body: 웹 잘못이다 */
 	| { kind: 'invalid' }
 	/** 409 icon_taken: 그 사이 다른 계정이 가져갔거나 잡힌 얼굴 */
@@ -20,6 +20,7 @@ export type IconChangeResult =
 /** PUT /me/icon. 보인 얼굴의 9개 값을 그대로 보낸다. 20초 안에 답이 없으면 끊김과 같다 */
 export async function changeIcon(icon: IconWire): Promise<IconChangeResult> {
 	const api = await startSession();
+	const sentAt = authGeneration();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 20_000);
 	try {
@@ -39,7 +40,7 @@ export async function changeIcon(icon: IconWire): Promise<IconChangeResult> {
 			},
 			signal: controller.signal
 		});
-		return toResult(res);
+		return toResult(res, sentAt);
 	} catch (error) {
 		if (controller.signal.aborted) return { kind: 'failed' };
 		throw error;
@@ -48,8 +49,8 @@ export async function changeIcon(icon: IconWire): Promise<IconChangeResult> {
 	}
 }
 
-function toResult(res: ApiResult<IconChangedWire>): IconChangeResult {
-	if (res.ok) return { kind: 'ok', icon: res.data.icon, changeable: res.data.icon_changeable };
+function toResult(res: ApiResult<IconChangedWire>, sentAt: number): IconChangeResult {
+	if (res.ok) return { kind: 'ok', icon: res.data.icon, changeable: res.data.icon_changeable, sentAt };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.status === 400) return { kind: 'invalid' };
 	if (res.status === 409) {

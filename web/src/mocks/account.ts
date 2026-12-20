@@ -28,6 +28,8 @@ function deleteAccount(): HttpResponse<null> {
 	state.iconTickets = 1;
 	state.iconHolds = {};
 	state.mine = [];
+	// 말풍선 목록도 계정 행과 함께 지워진다(계약 azits "지우기", #552)
+	state.bubbles = [];
 	state.kakaoMember = null;
 	forgetOwnedSeasons();
 	return new HttpResponse(null, { status: 204 });

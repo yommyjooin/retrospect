@@ -61,5 +61,33 @@ export const messages = {
 	/** 첫 책장 장면(8절) */
 	shelfTitle: '방에 책장이 놓였어요',
 	shelfLine: '여기는 나만의 아지트예요',
-	shelfArt: '방 한쪽에 놓인 책장'
+	shelfArt: '방 한쪽에 놓인 책장',
+
+	// ----- 아지트 말풍선(#552, 문구 docs/content/azit-bubble-copy.md) -----
+	/** 시트 제목(1절). 안내 말풍선 단추 이름도 같다(5절) */
+	bubbleSheetTitle: '말풍선 쓰기',
+	bubbleSheetSub: '아지트에 방문한 사람에게 보여요.',
+	/** 쓰기 안내(5·7절 ②, 대표 12-19 기념품 안내가 먼저). 기념품 안내(7절 ①)는 `bubble` */
+	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
+	/** 연필 배지가 붙은 말풍선 단추 이름(5절) */
+	bubbleEditLabel: (first: string) => `말풍선 고치기. 지금 ${first}`,
+	/** 칸(2절)·칸 안 단추(3절). 순서 말은 첫째·둘째·셋째 */
+	bubbleAdd: '＋ 말풍선 추가',
+	bubbleOrderHint: '≡를 누르거나 끌어서 순서를 바꿔요. 위에 있는 말풍선이 먼저 보여요.',
+	bubblePlaceholder: '하고 싶은 말',
+	bubbleFieldName: (nth: string) => `${nth} 말풍선. 스무 글자까지`,
+	bubbleRemove: (nth: string) => `${nth} 말풍선 지우기`,
+	bubbleMove: (nth: string) => `${nth} 말풍선 옮기기`,
+	bubbleLifted: (nth: string) => `${nth} 말풍선을 들었어요. 놓을 자리를 누르세요. 취소하려면 다시 누르세요.`,
+	bubbleMoved: (from: string, to: string) => `${from} 말풍선을 ${to}로 옮겼어요.`,
+	/** 저장·토스트·오류(4절) */
+	bubbleSave: '저장',
+	bubbleSaving: '저장 중',
+	bubbleSaved: '말풍선을 저장했어요',
+	bubbleCleared: '말풍선을 비웠어요',
+	bubbleSaveFailed: '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',
+	bubbleFiltered: '쓸 수 없는 말이 있어요. 다른 말로 바꿔 주세요.'
 } as const;
+
+/** 칸을 세는 말(2·3절) */
+export const bubbleNth = ['첫째', '둘째', '셋째'] as const;

@@ -109,7 +109,7 @@ function parseIcon(raw: unknown): Icon | null {
 }
 
 /** 계약 answers "닉네임 규칙" 정리: NFKC → 공백 문자를 U+0020으로 → 앞뒤 지움 → 연속 한 칸 */
-const cleanNickname = (n: unknown) =>
+export const cleanNickname = (n: unknown) =>
 	typeof n === 'string'
 		? n
 				.normalize('NFKC')
@@ -119,13 +119,18 @@ const cleanNickname = (n: unknown) =>
 		: '';
 /** 비교 키: 소문자, ZWJ·이모지 모양 선택자·띄어쓰기를 지운다 */
 export const nickKey = (n: string) => n.toLowerCase().replace(/\u200D|\uFE0E|\uFE0F| /g, '');
-const FORBIDDEN = /[\p{Cc}\p{Co}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0\u2800]|(?!\u200D)\p{Cf}/u;
-const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+export const FORBIDDEN = /[\p{Cc}\p{Co}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0\u2800]|(?!\u200D)\p{Cf}/u;
+export const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
 
 /** 막는 이름(계약 answers "막는 이름"의 반드시 있는 낱말만 흉내 낸다) */
 function isBlockedKey(k: string): boolean {
 	if (k === '나') return true;
 	if (['운영자', '관리자', 'retrospect', '탈퇴한사용자'].some((w) => k.includes(w))) return true;
+	return isProfaneKey(k);
+}
+
+/** 욕설 낱말만 막는다(시발·rape. 시발점·grape는 통과). 아지트 말풍선 글도 이 규칙만 쓴다(계약 azits "말풍선 글 규칙" 3, 사칭 낱말은 안 씀) */
+export function isProfaneKey(k: string): boolean {
 	const bad = (word: string, allow: string, at: number) => {
 		for (let i = k.indexOf(word); i >= 0; i = k.indexOf(word, i + 1)) {
 			let covered = false;

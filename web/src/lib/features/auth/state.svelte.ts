@@ -30,6 +30,8 @@ class AuthState {
 	maskedPhone = $state<string | null>(null);
 	/** 다른 탭의 로그인을 따라가 로그인 상태가 된 횟수(#211). 웹 첫 주소가 열린 로그인 시트를 닫는 데 쓴다 */
 	tabLogins = $state(0);
+	/** 다른 탭의 로그아웃·계정 삭제를 따라가 로그인 전이 된 횟수(#598). 로그인이 필요한 화면이 웹 첫 주소로 가는 데 쓴다 */
+	tabLogouts = $state(0);
 }
 
 export type LoginMethod = AuthUserWire['login_method'];
@@ -44,6 +46,21 @@ export const auth = new AuthState();
  */
 let epoch = 0;
 export const sessionEpoch = (): number => epoch;
+
+/**
+ * 상태 세대(#583, web-client-auth.md 2-2 "늦은 세션 확인"): 로그아웃·로그인·새 세션 확인이 시작될 때 오른다.
+ * 세션 확인과 프로필 읽기는 보낼 때의 값을 기억했다가, 응답이 올 때 값이 다르면 상태를 바꾸지 않는다.
+ * `sessionEpoch()`와 다른 값이다.
+ */
+let stateGen = 0;
+/** 로그아웃으로만 오르는 세대. 밀린 로그인이 "로그아웃 때문"인지 "새 확인 때문"인지 가른다(계약 6) */
+let logoutGen = 0;
+/** 로그아웃·로그인에서 오르는 세대(새 확인은 올리지 않는다). 닉네임·얼굴을 바꾸는 응답이 늦었는지 가린다(계약 9·10) */
+let identityGen = 0;
+/** 요청을 보낼 때 이 값을 잡았다가 응답을 받은 뒤 `markProfile`·`markNickname`·`markIcon`에 넘긴다 */
+export const authGeneration = (): number => identityGen;
+/** 로그인 기다림이 20초를 넘겨 알림 없이 끝난 계정. 그 확인이 늦게 끝나면 그때 알린다(계약 7) */
+let unannounced: string | null = null;
 
 function setOut(): void {
 	auth.status = 'out';
@@ -62,10 +79,12 @@ function setUser(user: AuthUserWire): void {
 	auth.maskedPhone = user.login_method === 'phone' ? user.phone : null;
 }
 
-async function readProfile(signal?: AbortSignal): Promise<void> {
+/** 응답을 상태에 적용했으면 true. 늦은 응답(보낸 뒤 세대가 바뀜)과 취소된 조회는 false */
+async function readProfile(signal?: AbortSignal): Promise<boolean> {
+	const sent = stateGen;
 	const api = await startSession();
 	const res = await send<MyProfileWire>(api, 'GET', '/me/profile', { signal });
-	if (signal?.aborted) return;
+	if (signal?.aborted || sent !== stateGen) return false;
 	if (res.ok) {
 		// 닉네임과 아이콘은 함께 있거나 함께 없다. 하나만 오면 짓기 전으로 본다
 		const both = res.data.nickname !== null && res.data.icon !== null;
@@ -74,11 +93,12 @@ async function readProfile(signal?: AbortSignal): Promise<void> {
 		// 키가 없으면 false로 본다(링크·배지 없음). 서버는 늘 두 키를 준다(계약 answers)
 		auth.iconChangeable = both ? res.data.icon_changeable === true : null;
 		auth.nicknameChangeable = both ? res.data.nickname_changeable === true : null;
-	} else if (res.status === 401) setOut();
+	} else if (res.status === 401) markLoggedOut();
 	else {
 		auth.iconChangeable = null;
 		auth.nicknameChangeable = null;
 	}
+	return true;
 }
 
 /** 닉네임·아이콘을 서버에서 다시 읽는다. 취소된 조회는 메모리 상태에 반영하지 않는다. */
@@ -93,19 +113,28 @@ export async function refreshProfile(signal?: AbortSignal): Promise<void> {
 let checking: Promise<void> | null = null;
 
 async function check(): Promise<void> {
+	const sent = ++stateGen;
 	const api = await startSession();
 	const res = await send<CurrentUserWire>(api, 'GET', '/auth/me');
+	// 보낸 뒤 로그아웃·로그인·새 확인이 있었다: 이 응답은 늦은 것이다
+	if (sent !== stateGen) return;
 	if (!res.ok) {
 		// 401: 로그인 전. 끊김: 로그인 전으로 보고, 걸 때 다시 묻는다(서버가 401로 바로잡는다).
-		setOut();
+		// 401은 로그아웃과 같다(계약 8): 그 전에 보낸 다른 응답의 늦은 도착을 버리게 세대를 올린다
+		markLoggedOut();
 		return;
 	}
 	const before = auth.userId;
-	if (before !== res.data.user.id) epoch += 1;
+	if (before !== res.data.user.id) {
+		epoch += 1;
+		// 다른 계정을 확인했다: 다른 탭 로그아웃 알림을 놓쳤어도 앞 계정이 보낸 늦은 응답이 들어오지 않게 한다(계약 10)
+		identityGen += 1;
+	}
 	setUser(res.data.user);
-	await readProfile();
+	if (!(await readProfile())) return;
 	if (auth.userId !== null) auth.status = 'in';
-	if (before !== auth.userId && auth.userId !== null) emitLogin(auth.userId);
+	if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) emitLogin(auth.userId);
+	unannounced = null;
 }
 
 /** GET /auth/me로 세션을 확인한다. 한 번만 보낸다(다시 보려면 recheckSession) */
@@ -124,13 +153,46 @@ export function recheckSession(): Promise<void> {
 export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	const userId = user.id;
 	epoch += 1;
+	stateGen += 1;
+	identityGen += 1;
+	unannounced = null;
 	setUser(user);
 	auth.nickname = null;
 	auth.icon = null;
 	auth.iconChangeable = null;
 	auth.nicknameChangeable = null;
 	checking = Promise.resolve();
-	await readProfile();
+	const loggedOutAt = logoutGen;
+	if (!(await readProfile())) {
+		// 로그아웃 때문에 버려졌다: 상태를 바꾸지 않고 끝난다
+		if (loggedOutAt !== logoutGen) return;
+		// 새 세션 확인 때문에 버려졌다(계약 6): 그 확인을 기다린 뒤 끝난다. 확인이 또 밀리면 새 확인을 기다린다
+		// 기다림은 20초까지다. 확인이 다시 밀려도 시계를 새로 시작하지 않는다(계약 7)
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const deadline = new Promise<'timeout'>((resolve) => {
+			timer = setTimeout(() => resolve('timeout'), SESSION_CHECK_TIMEOUT_MS);
+		});
+		let waited: Promise<void>;
+		let outcome: 'done' | 'timeout';
+		try {
+			do {
+				waited = checking ?? Promise.resolve();
+				outcome = await Promise.race([waited.then(() => 'done' as const), deadline]);
+			} while (outcome === 'done' && waited !== checking && loggedOutAt === logoutGen);
+		} finally {
+			clearTimeout(timer);
+		}
+		if (outcome === 'timeout') {
+			// 실패로 끝난다. 알림은 없다. 그 확인이 늦게 끝나 로그인 상태가 되면 그때 알린다
+			if (loggedOutAt === logoutGen && auth.status !== 'in') unannounced = userId;
+			return;
+		}
+		if (loggedOutAt !== logoutGen || auth.status !== 'in' || auth.userId === null) return;
+		// 같은 계정이면 확인은 알림을 보내지 않는다: 이 로그인이 한 번 보낸다. 다른 계정이면 확인이 이미 보냈다
+		if (auth.userId === userId) emitLogin(userId);
+		(await getPlatform()).session.notify('login');
+		return;
+	}
 	if (auth.userId === null) return;
 	auth.status = 'in';
 	emitLogin(userId);
@@ -139,12 +201,17 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
 export function markLoggedOut(): void {
+	stateGen += 1;
+	logoutGen += 1;
+	identityGen += 1;
+	unannounced = null;
 	setOut();
 	checking = Promise.resolve();
 }
 
 /** 처음 짓기를 저장했다(POST /me/profile 201·200) */
-export function markProfile(nickname: string, icon: IconWire): void {
+export function markProfile(nickname: string, icon: IconWire, sentAt?: number): void {
+	if (sentAt !== undefined && sentAt !== identityGen) return;
 	auth.nickname = nickname;
 	auth.icon = icon;
 	// 변경권은 응답에 없다: 더보기가 `GET /me/profile`로 맞춘다
@@ -153,7 +220,8 @@ export function markProfile(nickname: string, icon: IconWire): void {
 }
 
 /** 얼굴을 바꿨다(PUT /me/icon 200, #487): 응답의 아이콘과 바꿀 수 있나로 맞춘다 */
-export function markIcon(icon: IconWire, changeable: boolean): void {
+export function markIcon(icon: IconWire, changeable: boolean, sentAt?: number): void {
+	if (sentAt !== undefined && sentAt !== identityGen) return;
 	auth.icon = icon;
 	auth.iconChangeable = changeable;
 }
@@ -164,13 +232,15 @@ export function markIconChangeable(changeable: boolean | null): void {
 }
 
 /** 닉네임을 바꿨다(PUT /me/nickname 200, #283·#487): 아이콘은 그대로 두고 닉네임만 응답 값으로. 바꿀 수 있나를 주면 함께 맞춘다 */
-export function markNickname(nickname: string, changeable?: boolean): void {
+export function markNickname(nickname: string, changeable?: boolean, sentAt?: number): void {
+	if (sentAt !== undefined && sentAt !== identityGen) return;
 	auth.nickname = nickname;
 	if (changeable !== undefined) auth.nicknameChangeable = changeable;
 }
 
 /** 닉네임 바꾸기를 할 수 있나만 맞춘다(다른 기기에서 이미 바꿈 409 등). null은 모름 */
-export function markNicknameChangeable(changeable: boolean | null): void {
+export function markNicknameChangeable(changeable: boolean | null, sentAt?: number): void {
+	if (sentAt !== undefined && sentAt !== identityGen) return;
 	auth.nicknameChangeable = changeable;
 }
 
@@ -223,6 +293,7 @@ export async function watchSessionChanges(): Promise<void> {
 		if (change === 'logout') {
 			markLoggedOut();
 			emitLogout();
+			auth.tabLogouts += 1;
 		} else
 			void recheckSession().then(() => {
 				if (auth.status === 'in') auth.tabLogins += 1;

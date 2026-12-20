@@ -376,7 +376,8 @@ export class FakeApi {
 					reveal_at: null
 				})),
 				seasons: page.map((s) => ({ title: s.title, reveal_at: s.reveal_at, invite_code: s.code })),
-				next_cursor: end < joint.length ? `azit-p${end}` : null
+				next_cursor: end < joint.length ? `azit-p${end}` : null,
+				bubbles: []
 			}
 		};
 	}
@@ -540,7 +541,7 @@ export class FakeApi {
 					body: { nickname: this.myNickname, icon: MY_ICON, nickname_changeable_at: null }
 				};
 			case 'GET /me/azit':
-				return { status: 200, body: { nickname: this.myNickname, icon: MY_ICON, keepsakes: [] } };
+				return { status: 200, body: { nickname: this.myNickname, icon: MY_ICON, keepsakes: [], bubbles: [] } };
 			case 'GET /me/diary':
 				return { status: 200, body: { seasons: [], next_cursor: null } };
 			case 'GET /seasons':

@@ -146,10 +146,18 @@
 		else history.back();
 	}
 
+	/** 시트를 닫는 `history.back()`이 가는 중이다. 다른 탭 로그인 알림의 닫기와 로그인 끝의 닫기가 겹치지 않게 한다(#583 계약 6) */
+	let sheetClosing = false;
+	$effect(() => {
+		if (!page.state.login) sheetClosing = false;
+	});
+
 	function closeSheet() {
 		createKakaoFailed = false;
+		if (sheetClosing) return;
 		if (pushed) {
 			pushed = false;
+			sheetClosing = true;
 			history.back();
 		} else void replaceState('', {});
 	}
@@ -162,9 +170,12 @@
 			return;
 		}
 		showLoginNotice();
+		// 다른 탭 로그인 알림이 시트를 이미 닫는 중이거나 닫았다: 또 닫지 않는다
+		if (sheetClosing || !page.state.login) return;
 		if (pushed) {
 			pushed = false;
 			closing = true;
+			sheetClosing = true;
 			history.back();
 		} else void replaceState('', {});
 	}

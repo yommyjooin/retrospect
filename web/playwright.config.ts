@@ -27,7 +27,9 @@ export default defineConfig({
 		url: `http://localhost:${port}/`,
 		reuseExistingServer: false
 	},
-	use: { baseURL: `http://localhost:${port}`, hasTouch: true },
+	// 실패한 테스트의 화면을 test-results/에 남긴다(error-context.md는 기본으로 남는다). CI는 실패한 job에서 이 폴더를 올린다(#582).
+	// trace('retain-on-failure')는 쓰지 않는다: 모든 테스트를 기록해 CI 샤드가 느려지고, 시간에 민감한 시험 4개가 실패했다(PR #603 run 50500801903).
+	use: { baseURL: `http://localhost:${port}`, hasTouch: true, screenshot: 'only-on-failure' },
 	projects: [
 		{ name: 'chromium-360', use: { ...chromium, viewport: { width: 360, height: 740 } } },
 		{ name: 'chromium-390', use: { ...chromium, viewport: { width: 390, height: 844 } } },
