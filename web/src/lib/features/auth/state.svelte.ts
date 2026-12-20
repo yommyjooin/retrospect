@@ -130,21 +130,30 @@ if (typeof window !== 'undefined') {
 	window.addEventListener('pageshow', () => (leavingPage = false));
 }
 
+/**
+ * 확인 하나의 표시. `screen`: 화면이 기다린 확인이거나 `recheckSession`으로 시작한 확인(그 실패는 늘 화면이 받는다).
+ * false면 앱이 시작할 때 아무 화면도 기다리지 않고 보낸 첫 확인이다(그 실패는 아직 어떤 화면도 받지 않았다).
+ * `failed`: 이 확인의 실패를 이미 올렸다(같은 확인의 실패가 두 번 와도 받은 것을 되돌리지 않는다)
+ */
+interface CheckMark {
+	screen: boolean;
+	failed: boolean;
+}
+let current: CheckMark = { screen: false, failed: false };
+
+/** 실패한 확인의 결과를 어느 화면이 받았나. 받지 않은 실패는 늦게 붙은 첫 화면이 그대로 받는다(새 확인으로 덮지 않는다) */
+let failureSeen = false;
+
 /** 세션 확인이 실패로 끝났다(응답 없음·5xx·20초). 로그인했는지 모르니 `status`는 그대로 두고 화면이 가를 표시만 올린다(계약 12) */
-function failCheck(): void {
-	if (auth.status === 'unknown') {
-		auth.checkFailed = true;
-		failureSeen = screenWaiting;
-		screenWaiting = false;
-	}
+function failCheck(mark: CheckMark): void {
+	if (auth.status !== 'unknown') return;
+	auth.checkFailed = true;
+	if (!mark.failed) failureSeen = mark.screen;
+	else if (mark.screen) failureSeen = true;
+	mark.failed = true;
 }
 
-/** 실패한 확인의 결과를 어느 화면이 한 번이라도 봤는지. 첫 화면이 늦게 붙어도(느린 기기) 그 실패를 덮어쓰는 새 확인을 보내지 않는다 */
-let failureSeen = false;
-/** 확인이 끝나기를 기다리는 화면이 있다(그 화면은 실패가 나면 바로 받는다) */
-let screenWaiting = false;
-
-async function runCheck(sent: number): Promise<void> {
+async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 	try {
 		const api = await startSession();
 		const res = await send<CurrentUserWire>(api, 'GET', '/auth/me');
@@ -154,7 +163,7 @@ async function runCheck(sent: number): Promise<void> {
 			// 401만 로그아웃이다(계약 12, 8): 그 전에 보낸 다른 응답의 늦은 도착을 버리게 세대를 올린다
 			if (res.status === 401) markLoggedOut();
 			// 끊김·5xx는 확인 실패다. 문서가 내려가는 중의 끊김은 중단이라 아무것도 하지 않는다
-			else if (!leavingPage) failCheck();
+			else if (!leavingPage) failCheck(mark);
 			return;
 		}
 		const before = auth.userId;
@@ -173,7 +182,7 @@ async function runCheck(sent: number): Promise<void> {
 				auth.loginMethod = null;
 				auth.maskedPhone = null;
 			}
-			if (!leavingPage) failCheck();
+			if (!leavingPage) failCheck(mark);
 			return;
 		}
 		if (auth.userId !== null) {
@@ -197,13 +206,15 @@ const screenWait = new WeakMap<Promise<void>, Promise<void>>();
  * 20초 안에 끝나지 않으면 실패로 보고 화면의 기다림을 놓아 준다(`screenWait`). 확인 자체는 계속 돌아, 응답이 늦게 와도 세대가 같으면 상태에 적용한다.
  * 20초 시계는 `setTimeout`이다(`AbortSignal.timeout` 금지: 시험이 `page.clock`으로 시계를 흘린다).
  */
-function check(): Promise<void> {
+function check(screen: boolean): Promise<void> {
 	const sent = ++stateGen;
-	const work = runCheck(sent);
+	const mark: CheckMark = { screen, failed: false };
+	current = mark;
+	const work = runCheck(sent, mark);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const deadline = new Promise<void>((resolve) => {
 		timer = setTimeout(() => {
-			if (sent === stateGen) failCheck();
+			if (sent === stateGen) failCheck(mark);
 			resolve();
 		}, SESSION_CHECK_TIMEOUT_MS);
 	});
@@ -215,7 +226,7 @@ function check(): Promise<void> {
 
 /** GET /auth/me로 세션을 확인한다. 한 번만 보낸다(다시 보려면 recheckSession) */
 export function checkSession(): Promise<void> {
-	checking ??= check();
+	checking ??= check(false);
 	return screenWait.get(checking) ?? checking;
 }
 
@@ -224,21 +235,20 @@ export function checkSession(): Promise<void> {
  * `await`를 더하지 않는 함수다(화면이 기다림을 직접 한다, `routes/session-here.ts`).
  */
 export function settleSession(): Promise<void> {
-	if (auth.status === 'unknown' && auth.checkFailed) {
-		if (!failureSeen) {
-			failureSeen = true;
-			return checkSession();
-		}
-		screenWaiting = true;
-		return recheckSession();
+	if (auth.status === 'unknown' && auth.checkFailed && !failureSeen) {
+		// 예외 하나: 앱이 시작할 때 보낸 첫 확인의 실패를 아직 어떤 화면도 받지 않았다. 그대로 받는다
+		failureSeen = true;
+		return checkSession();
 	}
-	if (auth.status === 'unknown') screenWaiting = true;
+	if (auth.status === 'unknown' && auth.checkFailed) return recheckSession();
+	// 아직 도는 확인을 기다린다: 이 확인의 실패는 이 화면이 받는다
+	if (auth.status === 'unknown') current.screen = true;
 	return checkSession();
 }
 
 /** 다른 탭의 로그인·로그아웃 알림을 받으면 다시 확인한다(web-client-auth.md 2-4) */
 export function recheckSession(): Promise<void> {
-	checking = check();
+	checking = check(true);
 	return screenWait.get(checking) ?? checking;
 }
 
@@ -390,7 +400,7 @@ export async function watchSessionChanges(): Promise<void> {
 			auth.tabLogouts += 1;
 		} else {
 			// 확인 자체를 기다린다(20초 뒤 늦게 끝나도 로그인을 따라간다). 화면용 20초 기다림은 쓰지 않는다
-			checking = check();
+			checking = check(false);
 			void checking.then(() => {
 				if (auth.status === 'in') auth.tabLogins += 1;
 			});
