@@ -141,6 +141,7 @@
 | 참조 구현(설명 붙임) / 늘 붙임 / 띠에 `aria-live` | `has-comments` 19/19 통과 / 16 실패 / 6 실패 |
 | (QA M6) `.pv`의 `white-space: nowrap`·`text-overflow: ellipsis` 지움 | `height` 긴 미리보기 둘(두 화면) |
 | (QA M8) `.band:has(.own){min-height:60px}` | `height` `writing_and_deleting_…_my_own_preview`(두 화면) |
+| (QA M12) `.pv`에서 `overflow: hidden`만 지움(글이 꺾쇠 위로 넘침, …도 안 그려짐) | `height` 긴 미리보기 둘(두 화면): 미리보기 블록 `overflow-x`가 hidden·clip, 보이는 글 끝이 꺾쇠·카드 오른쪽 끝을 넘지 않음 |
 | (QA M9) 실패 줄이 사라질 때 보정 안 함(`lineShown = show;` 뒤 `if (!show) return;`) | `height` `the_failure_line_going_away_while_scrolled_down…`(두 화면, 세 프로젝트). 보던 카드가 문서 끝 근처면 살아남았다(위 표 설명) |
 | 실패 줄 `position: sticky` | `the_failure_line_scrolls…` |
 | 한 장을 열 때 다시 부름 / 받은 것 없는 답을 한 장에서 안 부름 | 끊긴 채 누름 둘 |

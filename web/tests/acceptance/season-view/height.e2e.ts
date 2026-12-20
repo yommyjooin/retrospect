@@ -293,6 +293,27 @@ for (const screen of SCREENS) {
         ).toBeLessThan(1);
         expect(Math.abs(after.doc - before.doc), "문서 높이").toBeLessThan(1);
         const line = await card(page, o.questions[0] ?? "").evaluate((el, head) => {
+          /**
+           * 글이 실제로 보이는 오른쪽 끝: 글 범위의 오른쪽을 글과 카드 사이 조상 가운데 넘침을 자르는(overflow-x ≠ visible) 것들의 오른쪽으로 자른다.
+           * 그리고 그 끝이 넘지 말아야 할 곳: 카드 오른쪽 끝, 글 블록에서 카드까지 올라가며 만나는 오른쪽 형제 요소(꺾쇠 ›)의 왼쪽 끝.
+           */
+          function visibleEnd(text: Node, box: Element, cardEl: Element) {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            let end = range.getBoundingClientRect().right;
+            for (let a: Element | null = text.parentElement; a && a !== cardEl; a = a.parentElement) {
+              const ox = getComputedStyle(a).overflowX;
+              if (ox !== "visible") end = Math.min(end, a.getBoundingClientRect().right);
+            }
+            let limit = cardEl.getBoundingClientRect().right;
+            for (let a: Element | null = box; a && a !== cardEl; a = a.parentElement) {
+              for (let sib = a.nextElementSibling; sib; sib = sib.nextElementSibling) {
+                const r = sib.getBoundingClientRect();
+                if (r.width > 0 && r.height > 0) limit = Math.min(limit, r.left);
+              }
+            }
+            return { visibleRight: end, limitRight: limit };
+          }
           const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
           for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             if (!(n.textContent ?? "").includes(head)) continue;
@@ -308,6 +329,8 @@ for (const screen of SCREENS) {
               lines: box.getBoundingClientRect().height / lh,
               ellipsis: cs.textOverflow,
               cut: box.scrollWidth > box.clientWidth + 1,
+              overflowX: cs.overflowX,
+              ...visibleEnd(n, box, el),
             };
           }
           return null;
@@ -316,6 +339,14 @@ for (const screen of SCREENS) {
         expect(line?.lines ?? 9, "띠의 미리보기는 한 줄").toBeLessThan(1.6);
         expect(line?.ellipsis, "넘친 글은 …").toBe("ellipsis");
         expect(line?.cut, "글이 잘려 있다").toBe(true);
+        expect(
+          ["hidden", "clip"],
+          "미리보기 블록이 넘친 글을 자른다(overflow-x가 visible이면 …도 그려지지 않는다)",
+        ).toContain(line?.overflowX);
+        expect(
+          (line?.visibleRight ?? 9999) - (line?.limitRight ?? 0),
+          `보이는 글 끝(${line?.visibleRight})이 꺾쇠·카드 오른쪽 끝(${line?.limitRight})을 넘지 않는다`,
+        ).toBeLessThanOrEqual(1);
       });
     }
 
@@ -379,7 +410,22 @@ for (const screen of SCREENS) {
       await card(page, q).evaluate((el) => el.scrollIntoView({ block: "center" }));
       await expect.poll(() => o.comments.getsOf(o.ids[4] ?? "")).toBe(1);
       await expect.poll(() => o.comments.getsOf(o.ids[3] ?? "")).toBe(1);
-      await page.waitForTimeout(300);
+      // 스크롤 위치가 두 프레임 동안 같을 때까지(스크롤이 멈춘 뒤에 잰다)
+      await expect
+        .poll(
+          () =>
+            page.evaluate(
+              () =>
+                new Promise<boolean>((r) => {
+                  const y0 = window.scrollY;
+                  requestAnimationFrame(() =>
+                    requestAnimationFrame(() => r(window.scrollY === y0)),
+                  );
+                }),
+            ),
+          { message: "스크롤이 멈췄다" },
+        )
+        .toBe(true);
       const before = await viewportTop(card(page, q));
       await openCard(page, q);
       await pageInput(page, o).fill(C_MINE);
