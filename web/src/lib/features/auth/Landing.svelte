@@ -22,9 +22,11 @@
 		kakaoFailed?: boolean;
 		/** 로그인 시트가 위에 열려 있다: 아래 화면은 보조기기에서 숨긴다(시트가 inert로 막는 것과 같다. 시트와 이름이 같은 버튼이 둘 읽히지 않게) */
 		covered?: boolean;
+		/** 로그인을 시작하기 전에 부른다(세션 확인 실패 뒤 다시 확인, #609). false면 이어 가지 않는다 */
+		beforeLogin?: () => Promise<boolean>;
 	};
 
-	let { onphone, oncode, kakaoFailed = false, covered = false }: Props = $props();
+	let { onphone, oncode, kakaoFailed = false, covered = false, beforeLogin }: Props = $props();
 
 	let kakaoError = $state(untrack(() => kakaoFailed));
 	/** 카카오로 떠나는 중(start 요청 ~ 페이지 이동). 두 번 눌러도 한 번 */
@@ -34,6 +36,10 @@
 		if (leaving) return;
 		kakaoError = false;
 		leaving = true;
+		if (beforeLogin && !(await beforeLogin())) {
+			leaving = false;
+			return;
+		}
 		const res = await goKakao({ kind: 'login' }, resolve('/'));
 		if (res === 'failed') {
 			leaving = false;

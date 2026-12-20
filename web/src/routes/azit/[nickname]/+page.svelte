@@ -8,36 +8,37 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { auth, markLoggedOut } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
 	import { stayingHere } from '../../session-here';
+	import { SessionGate } from '../../session-gate.svelte';
 	import { AzitRoom, AZIT_TAB_ON } from '#lib/features/azit/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../app-tabs';
 
-	let ready = $state(false);
 	/** 앱 안에서 눌러 왔는가(←가 기록을 되돌린다). 주소로 바로 열었으면 시즌 탭으로 */
 	let fromApp = false;
 	afterNavigate(({ from }) => (fromApp = from !== null));
 
 	const nickname = $derived(page.params.nickname ?? '');
 
-	$effect(() => {
-		const name = nickname;
-		void (async () => {
-			const here = stayingHere();
-			await checkSession();
-			if (!here()) return;
-			if (auth.status !== 'in') {
-				await goto(resolve('/'), { replaceState: true });
-				return;
-			}
-			if (auth.nickname === name) {
+	// 세션 확인의 끝 셋(#609): 로그인함 → 방, 401 → 웹 첫 주소, 확인 실패 → 방 그림 + "불러오기 실패" 줄 + 다시 시도하기
+	const gate = new SessionGate({
+		onIn: async () => {
+			if (auth.nickname === nickname) {
 				await goto(resolve(AZIT_TAB_ON ? '/azit' : '/diary'), { replaceState: true });
-				return;
+				return false;
 			}
-			ready = true;
-		})();
+		}
+	});
+	let here = stayingHere();
+	$effect(() => {
+		void nickname;
+		untrack(() => {
+			here = stayingHere();
+			void gate.run();
+		});
 	});
 
 	function back() {
@@ -45,9 +46,10 @@
 		else void goto(resolve('/seasons'), { replaceState: true });
 	}
 
+	// 이 화면이 보낸 요청의 401: 상태는 로그아웃. 이동은 아직 이 화면일 때만(#612)
 	function unauthorized() {
 		markLoggedOut();
-		void goto(resolve('/'), { replaceState: true });
+		if (here()) void goto(resolve('/'), { replaceState: true });
 	}
 </script>
 
@@ -55,7 +57,12 @@
 	<title>{pageTitle(screenNames.azit)}</title>
 </svelte:head>
 
-{#if ready}
+{#if gate.failed}
+	{#key nickname}
+		<AzitRoom {nickname} {back} onunauthorized={unauthorized} blocked={{ retry: () => void gate.run(true) }} />
+	{/key}
+	<TabBar items={APP_TABS} current="" />
+{:else if gate.ready}
 	{#key nickname}
 		<AzitRoom {nickname} {back} onunauthorized={unauthorized} />
 	{/key}

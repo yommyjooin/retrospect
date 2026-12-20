@@ -8,36 +8,39 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { auth, markLoggedOut } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
 	import { stayingHere } from '../../../session-here';
+	import { SessionGate } from '../../../session-gate.svelte';
+	import Offline from '#lib/ui/Offline.svelte';
+	import { azitMessages } from '#lib/features/azit/index.js';
 	import { SeasonView, azitRoomPath } from '#lib/features/azit/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../../app-tabs';
 
-	let ready = $state(false);
 	let fromApp = false;
 	afterNavigate(({ from }) => (fromApp = from !== null));
 
 	const nickname = $derived(page.params.nickname ?? '');
 	const code = $derived(page.params.code ?? '');
 
-	$effect(() => {
-		const name = nickname;
-		void (async () => {
-			const here = stayingHere();
-			await checkSession();
-			if (!here()) return;
-			if (auth.status !== 'in') {
-				await goto(resolve('/'), { replaceState: true });
-				return;
-			}
-			if (auth.nickname === name) {
+	// 세션 확인의 끝 셋(#609): 로그인함 → 시즌 안, 401 → 웹 첫 주소, 확인 실패 → "불러오기 실패"(`Offline` 모양, 띠 없음) + 다시 시도하기
+	const gate = new SessionGate({
+		onIn: async () => {
+			if (auth.nickname === nickname) {
 				await goto(resolve('/diary'), { replaceState: true });
-				return;
+				return false;
 			}
-			ready = true;
-		})();
+		}
+	});
+	let here = stayingHere();
+	$effect(() => {
+		void nickname;
+		untrack(() => {
+			here = stayingHere();
+			void gate.run();
+		});
 	});
 
 	/** 앞 화면(방)으로. 주소로 바로 열었으면 그 사람의 방으로 간다 */
@@ -47,9 +50,10 @@
 		else void goto(azitRoomPath(nickname), { replaceState: true });
 	}
 
+	// 이 화면이 보낸 요청의 401: 상태는 로그아웃. 이동은 아직 이 화면일 때만(#612)
 	function unauthorized() {
 		markLoggedOut();
-		void goto(resolve('/'), { replaceState: true });
+		if (here()) void goto(resolve('/'), { replaceState: true });
 	}
 </script>
 
@@ -57,7 +61,15 @@
 	<title>{pageTitle(screenNames.azit)}</title>
 </svelte:head>
 
-{#if ready}
+{#if gate.failed}
+	<Offline
+		title={azitMessages.seasonFailedTitle}
+		reason="no_response"
+		line={azitMessages.failedLine}
+		onretry={() => void gate.run(true)}
+	/>
+	<TabBar items={APP_TABS} current="" />
+{:else if gate.ready}
 	{#key `${nickname}/${code}`}
 		<SeasonView {nickname} {code} {back} onunauthorized={unauthorized} />
 	{/key}

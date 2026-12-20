@@ -32,6 +32,11 @@ class AuthState {
 	tabLogins = $state(0);
 	/** 다른 탭의 로그아웃·계정 삭제를 따라가 로그인 전이 된 횟수(#598). 로그인이 필요한 화면이 웹 첫 주소로 가는 데 쓴다 */
 	tabLogouts = $state(0);
+	/**
+	 * 세션 확인 실패(#609, web-client-auth.md 2-2 12): 응답 없음·5xx·20초. 로그인했는지 모른다(`status`는 `unknown` 그대로).
+	 * 화면이 "확인 중"(`unknown` + false)과 "확인 실패"(`unknown` + true)를 가른다. 401·로그인으로 `status`가 정해지면 false로 돌아간다
+	 */
+	checkFailed = $state(false);
 }
 
 export type LoginMethod = AuthUserWire['login_method'];
@@ -64,6 +69,7 @@ let unannounced: string | null = null;
 
 function setOut(): void {
 	auth.status = 'out';
+	auth.checkFailed = false;
 	auth.userId = null;
 	auth.nickname = null;
 	auth.icon = null;
@@ -79,12 +85,16 @@ function setUser(user: AuthUserWire): void {
 	auth.maskedPhone = user.login_method === 'phone' ? user.phone : null;
 }
 
-/** 응답을 상태에 적용했으면 true. 늦은 응답(보낸 뒤 세대가 바뀜)과 취소된 조회는 false */
-async function readProfile(signal?: AbortSignal): Promise<boolean> {
+/**
+ * 프로필 읽기의 끝: 'applied' 응답을 상태에 적용함(401은 로그아웃으로 적용), 'stale' 늦은 응답·취소된 조회라 바꾸지 않음,
+ * 'failed' 끊김·5xx라 닉네임·아이콘을 모름(상태는 건드리지 않고 변경권만 모름으로 둔다)
+ */
+type ReadEnd = 'applied' | 'stale' | 'failed';
+async function readProfile(signal?: AbortSignal): Promise<ReadEnd> {
 	const sent = stateGen;
 	const api = await startSession();
 	const res = await send<MyProfileWire>(api, 'GET', '/me/profile', { signal });
-	if (signal?.aborted || sent !== stateGen) return false;
+	if (signal?.aborted || sent !== stateGen) return 'stale';
 	if (res.ok) {
 		// 닉네임과 아이콘은 함께 있거나 함께 없다. 하나만 오면 짓기 전으로 본다
 		const both = res.data.nickname !== null && res.data.icon !== null;
@@ -97,8 +107,9 @@ async function readProfile(signal?: AbortSignal): Promise<boolean> {
 	else {
 		auth.iconChangeable = null;
 		auth.nicknameChangeable = null;
+		return 'failed';
 	}
-	return true;
+	return 'applied';
 }
 
 /** 닉네임·아이콘을 서버에서 다시 읽는다. 취소된 조회는 메모리 상태에 반영하지 않는다. */
@@ -112,35 +123,93 @@ export async function refreshProfile(signal?: AbortSignal): Promise<void> {
 
 let checking: Promise<void> | null = null;
 
-async function check(): Promise<void> {
+/** 문서가 내려가는 중이다(pagehide). 이때 끊긴 확인은 중단이다: 실패로도 보지 않는다(계약 12 "중단") */
+let leavingPage = false;
+if (typeof window !== 'undefined') {
+	window.addEventListener('pagehide', () => (leavingPage = true));
+	window.addEventListener('pageshow', () => (leavingPage = false));
+}
+
+/** 세션 확인이 실패로 끝났다(응답 없음·5xx·20초). 로그인했는지 모르니 `status`는 그대로 두고 화면이 가를 표시만 올린다(계약 12) */
+function failCheck(): void {
+	if (auth.status === 'unknown') auth.checkFailed = true;
+}
+
+async function runCheck(sent: number): Promise<void> {
+	try {
+		const api = await startSession();
+		const res = await send<CurrentUserWire>(api, 'GET', '/auth/me');
+		// 보낸 뒤 로그아웃·로그인·새 확인이 있었다: 이 응답은 늦은 것이다
+		if (sent !== stateGen) return;
+		if (!res.ok) {
+			// 401만 로그아웃이다(계약 12, 8): 그 전에 보낸 다른 응답의 늦은 도착을 버리게 세대를 올린다
+			if (res.status === 401) markLoggedOut();
+			// 끊김·5xx는 확인 실패다. 문서가 내려가는 중의 끊김은 중단이라 아무것도 하지 않는다
+			else if (!leavingPage) failCheck();
+			return;
+		}
+		const before = auth.userId;
+		if (before !== res.data.user.id) {
+			epoch += 1;
+			// 다른 계정을 확인했다: 다른 탭 로그아웃 알림을 놓쳤어도 앞 계정이 보낸 늦은 응답이 들어오지 않게 한다(계약 10)
+			identityGen += 1;
+		}
+		setUser(res.data.user);
+		const read = await readProfile();
+		if (read === 'stale') return;
+		if (read === 'failed') {
+			// 프로필 읽기 실패도 확인 실패다. 로그인이 아직 확인되지 않았으면 방금 받은 계정 값도 비운다
+			if (auth.status !== 'in') {
+				auth.userId = null;
+				auth.loginMethod = null;
+				auth.maskedPhone = null;
+			}
+			if (!leavingPage) failCheck();
+			return;
+		}
+		if (auth.userId !== null) {
+			auth.status = 'in';
+			auth.checkFailed = false;
+		}
+		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) emitLogin(auth.userId);
+		unannounced = null;
+	} catch (error) {
+		// 취소된 요청(AbortError)은 중단이다: 상태를 바꾸지 않는다
+		if (error instanceof DOMException && error.name === 'AbortError') return;
+		throw error;
+	}
+}
+
+/**
+ * 세션 확인(`GET /auth/me` → `GET /me/profile`). 끝은 셋이다(계약 12): 401 = `markLoggedOut`, 확인 실패 = `auth.checkFailed`, 중단 = 아무것도 안 함.
+ * 20초 안에 끝나지 않으면 실패로 보고 기다리는 쪽을 놓아 준다. 응답은 그 뒤에 늦게 와도 세대가 같으면 상태에 적용한다.
+ * 20초 시계는 `setTimeout`이다(`AbortSignal.timeout` 금지: 시험이 `page.clock`으로 시계를 흘린다).
+ */
+function check(): Promise<void> {
 	const sent = ++stateGen;
-	const api = await startSession();
-	const res = await send<CurrentUserWire>(api, 'GET', '/auth/me');
-	// 보낸 뒤 로그아웃·로그인·새 확인이 있었다: 이 응답은 늦은 것이다
-	if (sent !== stateGen) return;
-	if (!res.ok) {
-		// 401: 로그인 전. 끊김: 로그인 전으로 보고, 걸 때 다시 묻는다(서버가 401로 바로잡는다).
-		// 401은 로그아웃과 같다(계약 8): 그 전에 보낸 다른 응답의 늦은 도착을 버리게 세대를 올린다
-		markLoggedOut();
-		return;
-	}
-	const before = auth.userId;
-	if (before !== res.data.user.id) {
-		epoch += 1;
-		// 다른 계정을 확인했다: 다른 탭 로그아웃 알림을 놓쳤어도 앞 계정이 보낸 늦은 응답이 들어오지 않게 한다(계약 10)
-		identityGen += 1;
-	}
-	setUser(res.data.user);
-	if (!(await readProfile())) return;
-	if (auth.userId !== null) auth.status = 'in';
-	if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) emitLogin(auth.userId);
-	unannounced = null;
+	const work = runCheck(sent);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<void>((resolve) => {
+		timer = setTimeout(() => {
+			if (sent === stateGen) failCheck();
+			resolve();
+		}, SESSION_CHECK_TIMEOUT_MS);
+	});
+	return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
 /** GET /auth/me로 세션을 확인한다. 한 번만 보낸다(다시 보려면 recheckSession) */
 export function checkSession(): Promise<void> {
 	checking ??= check();
 	return checking;
+}
+
+/**
+ * 로그인이 필요한 화면이 열릴 때 부른다(#609). 앞 확인이 실패로 끝났으면 그 결과를 다시 쓰지 않고 새로 확인한다.
+ * `await`를 더하지 않는 함수다(화면이 기다림을 직접 한다, `routes/session-here.ts`).
+ */
+export function settleSession(): Promise<void> {
+	return auth.status === 'unknown' && auth.checkFailed ? recheckSession() : checkSession();
 }
 
 /** 다른 탭의 로그인·로그아웃 알림을 받으면 다시 확인한다(web-client-auth.md 2-4) */
@@ -163,7 +232,7 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	auth.nicknameChangeable = null;
 	checking = Promise.resolve();
 	const loggedOutAt = logoutGen;
-	if (!(await readProfile())) {
+	if ((await readProfile()) === 'stale') {
 		// 로그아웃 때문에 버려졌다: 상태를 바꾸지 않고 끝난다
 		if (loggedOutAt !== logoutGen) return;
 		// 새 세션 확인 때문에 버려졌다(계약 6): 그 확인을 기다린 뒤 끝난다. 확인이 또 밀리면 새 확인을 기다린다
@@ -195,6 +264,7 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	}
 	if (auth.userId === null) return;
 	auth.status = 'in';
+	auth.checkFailed = false;
 	emitLogin(userId);
 	(await getPlatform()).session.notify('login');
 }

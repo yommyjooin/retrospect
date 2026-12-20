@@ -7,35 +7,31 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { markLoggedOut } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
 	import { stayingHere } from '../../session-here';
+	import { SessionGate } from '../../session-gate.svelte';
+	import Offline from '#lib/ui/Offline.svelte';
 	import { SeasonPage, diary, diaryMessages } from '#lib/features/diary/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../app-tabs';
 
-	let ready = $state(false);
-
 	// 시즌 안 화면은 늦게 받는 덩어리라 온 길을 여기서 알린다: 시즌 목록 화면에서 눌러 왔으면 ←가 기록을 되돌린다
 	afterNavigate(({ from }) => diary.setFromList(from?.route.id === '/diary'));
 
+	// 세션 확인의 끝 셋(#609): 로그인함 → 시즌 안, 401 → 웹 첫 주소, 확인 실패 → "처음 불러오기 실패" 줄 + 다시 시도하기
+	const gate = new SessionGate();
 	$effect(() => {
-		void (async () => {
-			const here = stayingHere();
-			await checkSession();
-			if (!here()) return;
-			if (auth.status !== 'in') {
-				await goto(resolve('/'), { replaceState: true });
-				return;
-			}
-			ready = true;
-		})();
+		void untrack(() => gate.run());
 	});
 
+	// 이 화면이 보낸 요청의 401: 상태는 로그아웃. 이동은 아직 이 화면일 때만(#612)
+	const here = stayingHere();
 	function unauthorized() {
 		diary.reset();
 		markLoggedOut();
-		void goto(resolve('/'), { replaceState: true });
+		if (here()) void goto(resolve('/'), { replaceState: true });
 	}
 </script>
 
@@ -43,8 +39,16 @@
 	<title>{pageTitle(screenNames.diary)}</title>
 </svelte:head>
 
-{#if ready}
+{#if gate.ready}
 	<SeasonPage seasonId={page.params.seasonId ?? ''} onunauthorized={unauthorized} />
+	<TabBar items={APP_TABS} current="/diary" />
+{:else if gate.failed}
+	<Offline
+		title={diaryMessages.loadFailedTitle}
+		reason="no_response"
+		line={diaryMessages.loadFailedLine}
+		onretry={() => void gate.run(true)}
+	/>
 	<TabBar items={APP_TABS} current="/diary" />
 {:else}
 	<Loading label={diaryMessages.loading} background="var(--paper)" />

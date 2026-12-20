@@ -63,6 +63,8 @@
 		auth,
 		authMessages,
 		checkSession,
+		recheckSession,
+		type AuthStatus,
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
@@ -1030,6 +1032,20 @@
 		void pushState('', { ...page.state, login: { start, purpose: 'login' } });
 	}
 
+	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
+	async function pressReadLogin() {
+		if (auth.status === 'unknown' && auth.checkFailed && season) {
+			const code = season.code;
+			await recheckSession();
+			if ((auth.status as AuthStatus) === 'in') {
+				await refreshViewer(code, true);
+				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+				return;
+			}
+		}
+		openReadLogin();
+	}
+
 	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
 	function landAfterLogin(code: string) {
 		if (canRead && viewer !== null && !viewer.revealSeen) void openRevealAfterLeave(code);
@@ -1093,6 +1109,14 @@
 		pending = action;
 		// 보내기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 하지 못해도 글이 남는다
 		await (await drafts()).flush();
+		// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
+		if (auth.status === 'unknown' && auth.checkFailed) {
+			await recheckSession();
+			if ((auth.status as AuthStatus) === 'in' && season) {
+				await refreshViewer(season.code, true);
+				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+			}
+		}
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
 			if (writer?.mine && action.kind !== 'leave') sessionOwner = await previousAccount();
@@ -1546,7 +1570,7 @@
 			oninvite={() => void invite()}
 			onreplay={replay}
 			closed={season.closed}
-			onlogin={auth.status !== 'in' ? () => openReadLogin() : undefined}
+			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}
 		<QuestionSheet

@@ -1,7 +1,7 @@
 <!--
   웹 첫 주소(web-client.md 1-2 `/`, flows 1-C). 세션에 따라 화면이 셋이다(조립만 한다, 규칙은 features):
-  - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 바탕만. 로그인한 사람에게 첫 화면이 한 번도 그려지지 않게 한다. 20초가 넘으면 처음 온 사람.
-  - 처음 온 사람(401·응답 없음·5xx·시간 초과): 웹 첫 주소 화면(Landing). "코드로 들어가기"는 같은 주소의 shallow 상태 code로 코드 화면(←, "새 시즌 만들기" 없음).
+  - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 바탕만. 로그인한 사람에게 첫 화면이 한 번도 그려지지 않게 한다.
+  - 처음 온 사람(401, 세션 확인 실패 = 응답 없음·5xx·20초 시간 초과, #609: 실패는 20초를 기다리지 않고 바로 이 화면. 로그인 상태는 모름 그대로라 "로그인"을 누르면 시트 전에 다시 확인한다): 웹 첫 주소 화면(Landing). "코드로 들어가기"는 같은 주소의 shallow 상태 code로 코드 화면(←, "새 시즌 만들기" 없음).
     링크 오류 화면의 "코드로 들어가기"는 상태 code(값 link-error)를 넣어 보내 코드 화면이 바로 열린다(그때 ←는 기록을 바꿔 넣는다. 그 밖에는 history.back()).
   - 로그인한 사람(#261): 이 화면은 그리지 않는다. /seasons로 replace한다(기록에 `/`를 남기지 않는다). 그때까지는 바탕만.
     #211의 임시 화면(코드 화면 + "새 시즌 만들기")과 Q1-211b는 없어졌다.
@@ -22,9 +22,10 @@
 	import { page } from '$app/state';
 	import {
 		auth,
+		type AuthStatus,
 		Landing,
 		LoginSheet,
-		SESSION_CHECK_TIMEOUT_MS,
+		recheckSession,
 		showLoginNotice,
 		takeKakaoRootHandoff
 	} from '#lib/features/auth/index.js';
@@ -36,8 +37,6 @@
 	let pushed = false;
 	/** 로그인을 마쳐 시트를 닫는 중(history.back 처리 전) */
 	let closing = $state(false);
-	/** 세션 확인이 20초 안에 끝나지 않았다: 처음 온 사람으로 본다 */
-	let timedOut = $state(false);
 
 	// 카카오에서 돌아옴(그냥 로그인·시즌 만들기). 화면에 쓰는 값은 처음 그릴 때 정한다
 	const handoff = takeKakaoRootHandoff();
@@ -48,7 +47,7 @@
 	const login = $derived(page.state.login);
 	const codeOpen = $derived(page.state.code !== undefined);
 	const view = $derived(
-		closing || auth.status === 'in' || (auth.status === 'unknown' && !timedOut)
+		closing || auth.status === 'in' || (auth.status === 'unknown' && !auth.checkFailed)
 			? 'wait'
 			: codeOpen
 					? 'guest-code'
@@ -61,12 +60,6 @@
 			? SERVICE_NAME
 			: pageTitle(view === 'landing' ? screenNames.login : screenNames.home)
 	);
-
-	$effect(() => {
-		if (auth.status !== 'unknown') return;
-		const timer = setTimeout(() => (timedOut = true), SESSION_CHECK_TIMEOUT_MS);
-		return () => clearTimeout(timer);
-	});
 
 	// 화면 이동 알림(#277): 로그인 화면 ↔ 코드 화면이 바뀔 때만 화면 이름을 읽는다. 처음 열 때·시트·로그인 뒤·다른 탭은 알리지 않는다
 	let announce = $state('');
@@ -132,7 +125,22 @@
 		void pushState('', { login: state });
 	}
 
-	function openPhone() {
+	/**
+	 * 세션 확인이 실패한 채 "로그인"을 눌렀다(#609): 시트·카카오 전에 세션을 다시 확인한다. 로그인함 → 시트 없이 시즌 탭, 401·다시 실패 → 계속한다.
+	 * 이어 가도 되면 true. 확인 실패가 아니면 묻지 않는다
+	 */
+	async function continueLogin(): Promise<boolean> {
+		if (!(auth.status === 'unknown' && auth.checkFailed)) return true;
+		await recheckSession();
+		if ((auth.status as AuthStatus) === 'in') {
+			toSeasonTab();
+			return false;
+		}
+		return true;
+	}
+
+	async function openPhone() {
+		if (!(await continueLogin())) return;
 		openSheet({ start: 'phone', purpose: 'login' });
 	}
 
@@ -187,7 +195,7 @@
 
 <div class="sr-only" aria-live="polite">{announce}</div>
 {#if view === 'landing'}
-	<Landing onphone={openPhone} oncode={openCode} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
+	<Landing onphone={() => void openPhone()} oncode={openCode} beforeLogin={continueLogin} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
 {:else if view === 'guest-code'}
 	<CodeEntry onback={closeCode} />
 {:else}

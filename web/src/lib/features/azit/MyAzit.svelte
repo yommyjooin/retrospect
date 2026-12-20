@@ -16,7 +16,7 @@
   기념품 셈은 서버가 한다(계약 azits.md `GET /me/azit`). 화면은 서버가 준 순서 그대로 그리고 `state`로 나눌 뿐 세지 않는다. 누르는 곳이 없다(12/25).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { MyAzitWire } from '#lib/api/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
@@ -36,11 +36,19 @@
 		oncode,
 		oncreate,
 		onunauthorized,
-		topSignal = 0
-	}: { oncode: () => void; oncreate: () => void; onunauthorized: () => void; topSignal?: number } = $props();
+		topSignal = 0,
+		blocked
+	}: {
+		oncode: () => void;
+		oncreate: () => void;
+		onunauthorized: () => void;
+		topSignal?: number;
+		/** 세션 확인이 실패했다(#609): 아지트를 받지 않고 "불러오기 실패" 줄을 그린다. 다시 시도는 세션 확인부터 */
+		blocked?: { retry: () => void };
+	} = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; azit: MyAzitWire };
-	let view = $state<View>({ kind: 'loading' });
+	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed' } : { kind: 'loading' })));
 	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
 	let lateLoading = $state(false);
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
@@ -58,7 +66,7 @@
 	}
 
 	onMount(() => {
-		void load();
+		if (!blocked) void load();
 		return () => (token += 1);
 	});
 
@@ -167,7 +175,7 @@
 			{:else if view.kind === 'failed'}
 				<div class="failbox" role="alert">
 					<p class="note">{messages.keepsakesFailed}</p>
-					<button type="button" class="btn line" onclick={() => void load()}>{commonMessages.retry}</button>
+					<button type="button" class="btn line" onclick={() => (blocked ? blocked.retry() : void load())}>{commonMessages.retry}</button>
 				</div>
 			{:else if empty}
 				<div class="start">
