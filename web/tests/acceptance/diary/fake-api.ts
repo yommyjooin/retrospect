@@ -1,7 +1,7 @@
 // 다이어리 인수 테스트의 가짜 API(이슈 #281). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
 // 흐름 04 fake-api.ts(#171)의 방식을 본떠 새로 썼다(다른 폴더 파일은 고치지 않고 import하지도 않는다).
 // 계약: docs/architecture/contracts/diary.md(GET /me/diary, DiarySeason, DiaryAnswer, 페이지 나누기, "화면이 셀 수 있는 것",
-// #322 "질문 상태와 닫힌 시즌": question_state, is_closed), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과
+// #322 "질문 상태와 닫힌 시즌": question_state, is_closed, #544 "초대 코드": invite_code), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과
 // #353 ⑤a question_deleted·question_archived, ⑤b season_closed("PATCH 검사 순서 표", #426이 ⑤b를 고침),
 // DELETE /answers/{answer_id}, hide_problem(보이는 답 = 보이는 질문의 나만 보는 답 아닌 답), private_change_problem, AnswerItem,
 // GET /invites/{code}/summary·answers), seasons.md(InviteSeason), auth.md("웹 세션": X-Client·Origin, 401).
@@ -23,8 +23,25 @@ export const MY_NICKNAME = "털실";
 export const OTHER_NICKNAME = "귤껍질";
 export const OTHER_BODY = "남의 답 본문: 귤껍질이 쓴 비밀 이야기";
 
-/** 마당 탭 테스트에 쓰는 링크 시즌의 초대 코드 */
-export const YARD_CODE = "7K3M-Q9TD";
+/** seasons 계약 초대 코드 글자(0-9, A-Z에서 I·L·O·U 뺀 32자) */
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** 시드에 코드가 없을 때 i번째 시즌의 초대 코드(보여주는 형 "XXXX-XXXX"). 시즌마다 다르다 */
+export function defaultInviteCode(i: number): string {
+  const a = CODE_ALPHABET[Math.floor(i / 32) % 32] ?? "0";
+  const b = CODE_ALPHABET[i % 32] ?? "0";
+  return `D1AR-YZ${a}${b}`;
+}
+
+/** seasons 계약 normalize_invite_code. 형식이 틀리면 null */
+export function normalizeInviteCode(raw: string): string | null {
+  const t = raw
+    .replace(/[- \t]/g, "")
+    .replace(/[a-z]/g, (c) => c.toUpperCase())
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1");
+  return /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/.test(t) ? t : null;
+}
 
 export type Phase = "before_reveal" | "after_reveal";
 /** 계약 DiaryAnswer.question_state(#322) */
@@ -51,6 +68,8 @@ export interface DiarySeason {
   is_solo: boolean;
   is_deleted: boolean;
   is_closed: boolean;
+  /** #544: 보여주는 형 "XXXX-XXXX". 지운 시즌이면 null */
+  invite_code: string | null;
   answers: DiaryAnswer[];
 }
 
@@ -62,6 +81,10 @@ interface StoredSeason {
   is_solo: boolean;
   is_deleted: boolean;
   is_closed: boolean;
+  /** 그 시즌의 초대 코드(보여주는 형). 응답에서는 지운 시즌이면 null로 준다 */
+  code: string;
+  /** #544 2차: 보는 계정(나)이 이 링크 시즌의 주인이다(마당 "관리"). 기본 false */
+  is_owned: boolean;
   answers: DiaryAnswer[];
 }
 
@@ -85,6 +108,16 @@ export interface SeedSeason {
   deleted?: boolean;
   /** 닫힌 시즌(#322). 기본 false */
   closed?: boolean;
+  /** 초대 코드(#544, 보여주는 형). 기본 defaultInviteCode(시드 차례) */
+  code?: string;
+  /**
+   * #544 2차: 내가 주인인 링크 시즌(기본 false). 켜면 요약 viewer.is_owner true, InviteSeason에 closed·zone과 공개일 질문 하나,
+   * GET /seasons·GET /seasons/{id}·POST /seasons/{id}/close(관리 화면)를 흉내 낸다. 남의 답이 있는 시즌으로 둔다(others_answered)
+   * QA 6차(12-17): `solo`와 함께 켜면 혼자 시즌(visibility "private") 주인이다. seasons 계약대로 GET /invites/{code}는 404,
+   * 시즌 요약은 주인에게 열리고, SeasonDetail·GET /seasons 항목의 visibility는 "private", others_answered는 false, people_count는 1이다.
+   * `solo`만 켠 시드(owned 없음)의 응답은 전과 같다
+   */
+  owned?: boolean;
   answers: SeedAnswer[];
 }
 
@@ -163,7 +196,7 @@ export class FakeApi {
   /** 가짜 서버의 시즌을 모두 바꾼다(같은 페이지에서 다시 여는 성질 테스트용) */
   setSeasons(seeds: SeedSeason[]): void {
     this.seasons.splice(0, this.seasons.length);
-    for (const seed of seeds) {
+    for (const [i, seed] of seeds.entries()) {
       this.seasons.push({
         id: randomUUID(),
         title: seed.title,
@@ -171,6 +204,8 @@ export class FakeApi {
         is_solo: seed.solo ?? false,
         is_deleted: seed.deleted ?? false,
         is_closed: seed.closed ?? false,
+        code: seed.code ?? defaultInviteCode(i),
+        is_owned: seed.owned ?? false,
         answers: seed.answers.map((a) => ({
           id: randomUUID(),
           question_id: randomUUID(),
@@ -237,6 +272,7 @@ export class FakeApi {
       is_solo: s.is_solo,
       is_deleted: s.is_deleted,
       is_closed: s.is_closed,
+      invite_code: s.is_deleted ? null : s.code,
       answers: s.answers.map((a) => ({ ...a })),
     };
   }
@@ -261,10 +297,7 @@ export class FakeApi {
     const otherVisible = s.answers.filter(
       (x) => x.id !== a.id && visible(x),
     ).length;
-    return !s.is_solo &&
-      !s.is_deleted &&
-      visible(a) &&
-      otherVisible === 0
+    return !s.is_solo && !s.is_deleted && visible(a) && otherVisible === 0
       ? "last_visible_answer"
       : null;
   }
@@ -369,15 +402,101 @@ export class FakeApi {
     return { status: 204 };
   }
 
-  /** 마당 탭 테스트용 링크 시즌: 첫 번째 지운 시즌·혼자 시즌이 아닌 묶음 */
-  private yardSeason(): StoredSeason | undefined {
-    return this.seasons.find((s) => !s.is_solo && !s.is_deleted);
+  /**
+   * 주소의 초대 코드(정규형으로 맞춤)가 가리키는 시즌(#544). 지운 시즌은 모든 초대 코드 경로에서 404(seasons 계약 "지운 시즌").
+   * 마당의 모양은 이 폴더가 보지 않는다. 다이어리에서 누른 길이 그 시즌 마당을 부르는지만 본다.
+   */
+  private yardSeason(rawCode: string | undefined): StoredSeason | undefined {
+    let code: string | null = null;
+    try {
+      code = normalizeInviteCode(decodeURIComponent(rawCode ?? ""));
+    } catch {
+      code = null;
+    }
+    if (code === null) return undefined;
+    return this.seasons.find(
+      (s) => !s.is_deleted && normalizeInviteCode(s.code) === code,
+    );
+  }
+
+  /** #544 2차: 주인 시즌에 더하는 공개일 질문(관리 화면의 "공개일 질문" 줄) */
+  private readonly revealQuestionId = randomUUID();
+
+  /** #544 2차: 주인 시즌의 질문(SeasonDetail 일곱 키). 답의 질문 + 공개일 질문 하나 */
+  private ownedQuestions(s: StoredSeason) {
+    const rows = s.answers.map((a) => ({
+      id: a.question_id,
+      text: a.question_text,
+      answer_phase: a.answer_phase,
+      zone: a.answer_phase === "after_reveal" ? null : ("present" as const),
+      archived: false,
+      has_answers: true,
+    }));
+    if (!rows.some((x) => x.answer_phase === "after_reveal"))
+      rows.push({
+        id: this.revealQuestionId,
+        text: "지금 이 답들을 읽는 기분은?",
+        answer_phase: "after_reveal",
+        zone: null,
+        archived: false,
+        has_answers: false,
+      });
+    return rows.map((x, i) => ({ ...x, position: i + 1 }));
+  }
+
+  /** #544 2차: seasons 계약 SeasonDetail(주인 시즌만) */
+  seasonDetail(s: StoredSeason) {
+    const HOUR = 3_600_000;
+    const reveal = Date.parse(s.reveal_at);
+    return {
+      id: s.id,
+      title: s.title,
+      theme: null,
+      object_type: "tree",
+      visibility: s.is_solo ? "private" : "link",
+      question_set: "year_end",
+      reveal_at: s.reveal_at,
+      contribute_closes_at: new Date(reveal - 72 * HOUR).toISOString(),
+      past_season_at: new Date(reveal + 14 * DAY).toISOString(),
+      created_at: new Date(NOW.getTime() - 30 * DAY).toISOString(),
+      invite_code: s.code,
+      questions: this.ownedQuestions(s),
+      closed: s.is_closed,
+      others_answered: !s.is_solo,
+    };
+  }
+
+  private ownedSeasonItem(s: StoredSeason) {
+    const now = this.now();
+    const reveal = Date.parse(s.reveal_at);
+    const stage =
+      now < reveal ? "before_reveal" : now < reveal + 14 * DAY ? "revealed" : "past";
+    return { ...this.seasonDetail(s), is_owner: true, stage };
   }
 
   private inviteSeason(s: StoredSeason) {
     const revealed = this.now() >= Date.parse(s.reveal_at);
+    if (s.is_owned) {
+      return {
+        invite_code: s.code,
+        title: s.title,
+        theme: null,
+        object_type: "tree",
+        reveal_at: s.reveal_at,
+        questions: this.ownedQuestions(s).map((x) => ({
+          id: x.id,
+          position: x.position,
+          text: x.answer_phase === "after_reveal" && !revealed ? null : x.text,
+          answer_phase: x.answer_phase,
+          zone: x.zone,
+        })),
+        people_count: s.is_solo ? 1 : 2,
+        owner_nickname: MY_NICKNAME,
+        closed: s.is_closed,
+      };
+    }
     return {
-      invite_code: YARD_CODE,
+      invite_code: s.code,
       title: s.title,
       theme: null,
       object_type: "tree",
@@ -418,7 +537,7 @@ export class FakeApi {
         headers: { "www-authenticate": "Bearer" },
       };
     }
-    const yard = this.yardSeason();
+    const yard = parts[1] === "invites" ? this.yardSeason(parts[2]) : undefined;
     switch (key) {
       case "GET /auth/me":
         return {
@@ -438,7 +557,28 @@ export class FakeApi {
           },
         };
       case "GET /seasons":
-        return { status: 200, body: { seasons: [], next_cursor: null } };
+        // #544 2차: 내가 주인인 시즌만 OwnedSeasonItem으로(주인 시즌이 없으면 지금처럼 빈 목록)
+        return {
+          status: 200,
+          body: {
+            seasons: this.seasons
+              .filter((x) => x.is_owned && !x.is_deleted)
+              .map((x) => this.ownedSeasonItem(x)),
+            next_cursor: null,
+          },
+        };
+      case "GET /seasons/{id}": {
+        const own = this.seasons.find((x) => x.id === parts[2] && x.is_owned && !x.is_deleted);
+        return own
+          ? { status: 200, body: { season: this.seasonDetail(own) } }
+          : { status: 404, body: { error: "not_found" } };
+      }
+      case "POST /seasons/{id}/close": {
+        const own = this.seasons.find((x) => x.id === parts[2] && x.is_owned && !x.is_deleted);
+        if (!own) return { status: 404, body: { error: "not_found" } };
+        own.is_closed = true;
+        return { status: 200, body: { season: this.seasonDetail(own) } };
+      }
       case "GET /me/diary":
         return this.diary(call.query);
       case "PATCH /answers/{answer_id}":
@@ -446,6 +586,8 @@ export class FakeApi {
       case "DELETE /answers/{answer_id}":
         return this.deleteAnswer(parts[2]);
       case "GET /invites/{code}":
+        // QA 6차: 내가 주인인 혼자 시즌의 초대 코드 경로는 404(seasons 계약 "혼자 시즌의 초대 코드 경로", flow-04 가짜와 같다)
+        if (yard?.is_owned && yard.is_solo) return { status: 404, body: { error: "not_found" } };
         return yard
           ? { status: 200, body: { season: this.inviteSeason(yard) } }
           : { status: 404, body: { error: "not_found" } };
@@ -456,7 +598,7 @@ export class FakeApi {
           body: {
             season: this.inviteSeason(yard),
             viewer: {
-              is_owner: false,
+              is_owner: yard.is_solo || yard.is_owned, // 혼자 시즌 묶음을 받는 계정은 늘 주인이다(diary 계약 #544). #544 2차 주인 시드
               is_participant: true,
               reveal_seen: true,
             },
@@ -465,10 +607,16 @@ export class FakeApi {
                 question_id: a.question_id,
                 has_mine: true,
               })),
-              participants: [
-                { nickname: OTHER_NICKNAME, icon: OTHER_ICON, is_me: false },
-                { nickname: MY_NICKNAME, icon: MY_ICON, is_me: true },
-              ],
+              participants: yard.is_solo
+                ? [{ nickname: MY_NICKNAME, icon: MY_ICON, is_me: true }]
+                : [
+                    {
+                      nickname: OTHER_NICKNAME,
+                      icon: OTHER_ICON,
+                      is_me: false,
+                    },
+                    { nickname: MY_NICKNAME, icon: MY_ICON, is_me: true },
+                  ],
             },
           },
         };
@@ -509,7 +657,11 @@ export function routeKey(method: string, path: string): string {
       /^\/invites\/[^/]+(\/summary|\/answers|\/reveal-seen)?$/,
       (_m, tail: string | undefined) => `/invites/{code}${tail ?? ""}`,
     )
-    .replace(/^\/answers\/[^/]+$/, "/answers/{answer_id}");
+    .replace(/^\/answers\/[^/]+$/, "/answers/{answer_id}")
+    .replace(
+      /^\/seasons\/[^/]+(\/close)?$/,
+      (_m, tail: string | undefined) => `/seasons/{id}${tail ?? ""}`,
+    );
   return `${method} ${tpl}`;
 }
 

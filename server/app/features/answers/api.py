@@ -675,6 +675,10 @@ _DiarySeasonDoc = create_model(
     is_solo=(bool, ...),
     is_deleted=(bool, ...),
     is_closed=(bool, Field(description="닫힌 시즌이면 true(#322)")),
+    invite_code=(
+        str | None,
+        Field(description="보여주는 형 XXXX-XXXX. 지운 시즌이면 null(#544)"),
+    ),
     answers=(
         list[_DiaryAnswerDoc],
         Field(description="이 시즌의 보는 계정의 답 전부. 비지 않는다"),

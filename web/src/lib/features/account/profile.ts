@@ -1,7 +1,7 @@
 // 프로필 수정 화면이 여는 요청(계약 answers.md `GET /me/profile`: nickname, icon, nickname_changeable, icon_changeable).
 // 받으면 메모리 상태(auth)도 맞춘다. 화면 열기와 바꾼 뒤 상태 맞추기가 함께 쓴다.
 import { send, type IconWire, type MyProfileWire } from '#lib/api/index.js';
-import { markIcon, markNickname, markNicknameChangeable, startSession } from '#lib/features/auth/index.js';
+import { authGeneration, markIcon, markNickname, markNicknameChangeable, startSession } from '#lib/features/auth/index.js';
 
 export type EditProfileResult =
 	| {
@@ -19,6 +19,7 @@ export type EditProfileResult =
 /** GET /me/profile */
 export async function loadEditProfile(): Promise<EditProfileResult> {
 	const api = await startSession();
+	const sentAt = authGeneration();
 	const res = await send<MyProfileWire>(api, 'GET', '/me/profile');
 	if (res.ok) {
 		const { icon, nickname } = res.data;
@@ -26,9 +27,9 @@ export async function loadEditProfile(): Promise<EditProfileResult> {
 		const iconChangeable = named && res.data.icon_changeable === true;
 		const nicknameChangeable = named && res.data.nickname_changeable === true;
 		if (named) {
-			markIcon(icon, iconChangeable);
-			markNickname(nickname, nicknameChangeable);
-		} else markNicknameChangeable(null);
+			markIcon(icon, iconChangeable, sentAt);
+			markNickname(nickname, nicknameChangeable, sentAt);
+		} else markNicknameChangeable(null, sentAt);
 		return {
 			kind: 'ok',
 			named,

@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { DeleteAccount, deleteMessages } from '#lib/features/account/index.js';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { stayingHere } from '../../session-here';
 	import { seasonMessages } from '#lib/features/season/index.js';
 	import { SKY } from '#lib/scene/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -17,7 +18,9 @@
 
 	$effect(() => {
 		void (async () => {
+			const here = stayingHere();
 			await checkSession();
+			if (!here()) return;
 			if (auth.status !== 'in') {
 				await goto(resolve('/'), { replaceState: true });
 				return;

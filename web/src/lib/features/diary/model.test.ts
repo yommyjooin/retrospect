@@ -13,6 +13,7 @@ import {
 	type DiaryAnswer,
 	type DiarySeason
 } from './model';
+import { toDiarySeason } from './model';
 import { messages } from './messages';
 
 const ans = (id: string, isPrivate = false): DiaryAnswer => ({
@@ -33,6 +34,7 @@ const season = (id: string, answers: DiaryAnswer[], o: Partial<DiarySeason> = {}
 	isSolo: false,
 	isDeleted: false,
 	isClosed: false,
+	inviteCode: 'ABCD-2345',
 	answers,
 	...o
 });
@@ -163,5 +165,23 @@ describe('dayLabel', () => {
 	});
 	it('adds the year for another year', () => {
 		expect(dayLabel('2025-11-20T03:00:00Z', now)).toBe('2025년 11월 20일');
+	});
+});
+
+describe('toDiarySeason invite_code (#544)', () => {
+	const wire = (invite_code: string | null) => ({
+		id: 's',
+		title: '시즌',
+		reveal_at: '2026-12-25T10:00:00Z',
+		revealed: false,
+		is_solo: false,
+		is_deleted: invite_code === null,
+		is_closed: false,
+		invite_code,
+		answers: []
+	});
+	it('keeps the code as given and null for a deleted season', () => {
+		expect(toDiarySeason(wire('ABCD-2345')).inviteCode).toBe('ABCD-2345');
+		expect(toDiarySeason(wire(null)).inviteCode).toBeNull();
 	});
 });

@@ -153,7 +153,7 @@ const holds = new WeakMap<FakeApi, Hold[]>();
  */
 export function holdNext(
 	api: FakeApi,
-	key: 'GET /auth/me' | 'GET /me/profile',
+	key: 'GET /auth/me' | 'GET /me/profile' | 'PUT /me/nickname' | 'PUT /me/icon' | 'POST /me/profile',
 	o: { page?: Page; onArrive?: () => void } = {}
 ): Held {
 	let release!: () => void;
@@ -201,11 +201,12 @@ async function twoFrames(page: Page): Promise<void> {
 export async function releaseAndSettle(
 	page: Page,
 	held: Held,
-	path: '/auth/me' | '/me/profile',
-	tracker: { inFlight: () => number }
+	path: '/auth/me' | '/me/profile' | '/me/nickname' | '/me/icon',
+	tracker: { inFlight: () => number },
+	method: 'GET' | 'PUT' | 'POST' = 'GET'
 ): Promise<void> {
 	await page.bringToFront();
-	const response = page.waitForResponse((r) => r.url() === `${API_ORIGIN}${path}` && r.request().method() === 'GET');
+	const response = page.waitForResponse((r) => r.url() === `${API_ORIGIN}${path}` && r.request().method() === method);
 	held.release();
 	await (await response).finished();
 	await settle(page, tracker);

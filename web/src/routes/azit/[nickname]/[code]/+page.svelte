@@ -9,12 +9,14 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { stayingHere } from '../../../session-here';
 	import { SeasonView, azitRoomPath } from '#lib/features/azit/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../../app-tabs';
 
-	let ready = $state(false);
+	// 받아 둔 로그인이 있으면 처음부터 그린다(마당에서 돌아온 화면이 보던 스크롤 자리를 잃지 않게, #544)
+	let ready = $state(auth.status === 'in' && auth.nickname !== page.params.nickname);
 	let fromApp = false;
 	afterNavigate(({ from }) => (fromApp = from !== null));
 
@@ -24,7 +26,9 @@
 	$effect(() => {
 		const name = nickname;
 		void (async () => {
+			const here = stayingHere();
 			await checkSession();
+			if (!here()) return;
 			if (auth.status !== 'in') {
 				await goto(resolve('/'), { replaceState: true });
 				return;
