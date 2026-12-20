@@ -38,6 +38,7 @@
 		answerMessages,
 		doneNotice,
 		draftExpired,
+		leavingForFirstAddress,
 		isBlankAnswer,
 		DiscardSheet,
 		ReplaceSheet,
@@ -1500,7 +1501,8 @@
 		replaceNext = null;
 		editBase = null;
 		writer = null;
-		backToYard();
+		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
+		if (!leavingForFirstAddress()) backToYard();
 	}
 
 	let seenTabLogouts = auth.tabLogouts;
