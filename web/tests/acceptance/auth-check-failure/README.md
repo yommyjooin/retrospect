@@ -4,13 +4,13 @@
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: `docs/architecture/web-client-auth.md` 2-2 "늦은 세션 확인" 12–15(a7dae46), 2-3 "`401 unauthorized`"·"세션 확인 실패" 줄. `docs/design/flows/01-entry.md` 1-C "세션 확인 실패와 다른 탭 로그아웃" 절과 분기표 "세션 확인 실패" 줄, "다른 탭에서 로그아웃·계정 삭제 × 이 탭이 초대 마당" 줄(1e1484a). `00-common-states.md` 0-10, `03-answer.md` 3절 "다른 탭에서 로그아웃".
+명세: `docs/architecture/web-client-auth.md` 2-2 "늦은 세션 확인" 12–15(a7dae46, 명확화 6afd75e), 2-3 "`401 unauthorized`"·"세션 확인 실패" 줄. `docs/design/flows/01-entry.md` 1-C "세션 확인 실패와 다른 탭 로그아웃" 절과 분기표 "세션 확인 실패" 줄, "다른 탭에서 로그아웃·계정 삭제 × 이 탭이 초대 마당" 줄(1e1484a). `00-common-states.md` 0-10, `03-answer.md` 3절 "다른 탭에서 로그아웃".
 
 ## 실행
 
 | 명령(`web/`) | 하는 일 |
 |---|---|
-| `npx playwright test tests/acceptance/auth-check-failure --project=chromium-390 --project=chromium-360` | 이 폴더 e2e(134개) |
+| `npx playwright test tests/acceptance/auth-check-failure --project=chromium-390 --project=chromium-360` | 이 폴더 e2e(150개) |
 
 ## 가짜 서버
 
@@ -50,7 +50,14 @@
 | | `late_401_from_seasons_after_moving_to_the_invite_yard_keeps_the_yard_address_with_logged_out_look` | 15, 13 | 실패("(나)"가 남음) |
 | | `late_401_from_seasons_after_moving_to_more_replaces_with_web_first_address` | 15 | 실패(더보기에 머묾) |
 
-1e1484a 결과(chromium-390·360 같음): 134개 중 88 실패, 46 통과.
+| `check-failure-followups.e2e.ts` | `diary_error_state_stays_after_late_200_until_try_again_then_loads`, `diary_error_state_goes_to_web_first_address_on_late_401` | 12 "20초 뒤 늦은 응답의 화면"(6afd75e) | 실패 |
+| | `first_address_after_timeout_goes_to_season_tab_on_late_200` | 같음 | 통과 |
+| | `check_failure_in_one_tab_does_not_log_out_another_tab` | 12 "로그아웃 알림을 보내지 않는다" | 통과 |
+| | `more_delete_check_{cut,server_error}_shows_its_error_state_and_stays_on_its_address` | 12, 1-C 표 계정 삭제 줄 | 실패 |
+| | `seasons_error_state_loads_when_another_tab_logs_in` | 1-C "오류 상태 × 다른 탭에서 로그인" | 실패 |
+| | `leave_401_in_yard_keeps_the_writer_open_with_its_text_and_opens_login_sheet` | 13 명확화(6afd75e) | 통과 |
+
+1e1484a 결과(chromium-390·360 같음): 134개 중 88 실패, 46 통과. `check-failure-followups.e2e.ts`(6afd75e, 16개): 10 실패, 6 통과.
 
 ## 재현
 
@@ -70,13 +77,14 @@ WebKit은 떠날 때 문서를 내리기 전에 fetch를 끊는다(#608 trace). 
 | A: `check()`가 401일 때만 로그아웃, 끊김·5xx는 `unknown`으로 둠(`/`가 로그인 버튼을 그리지 않음) | `first_address_check_{cut,server_error}_…` 실패(잡음). 401 시험 5개는 통과 |
 | B: `check()`의 `/auth/me` 401도 로그아웃하지 않음 | `check_401_on_{seasons,diary,more,azit}_…` 실패(잡음). 프로필 401 시험은 다른 길이라 통과 |
 | 1e1484a 그대로(확인 실패·중단을 `out`으로, 마당이 `out`을 따라 다시 그리지 않음) | 위 표의 "실패" 줄 |
+| C: 다이어리 오류 상태가 늦은 200(상태 `in`)을 보고 바로 화면을 불러옴. 대조 사본(오류 상태 + 다시 시도는 세션 확인부터)은 두 시험 통과 | `diary_error_state_stays_after_late_200_…` 실패(잡음). 늦은 401 시험은 통과 |
 | H4: `session-here.ts`가 처음 주소를 `untrack` 없이 읽음 | `more-logout/logout.e2e.ts` 22개 중 6개 실패(토스트·끝 화면). 같은 때 바꾸지 않은 코드는 22/22 |
 
 ## 모호한 점
 
-1. `window.stop()`(브라우저 멈춤)이 계약 12의 "중단"인지 "확인 실패"인지 계약이 말하지 않는다. 그래서 `browser_stopping_*`은 "웹 첫 주소로 가지 않음"만 본다("다시 시도하기"가 보이는지는 보지 않는다).
-2. 초대 마당에서 요청의 401(예: "남기기")은 2-3 "로그인 시트를 연다"와 13 "열린 시트를 모두 닫는다"가 겹친다. 글쓰기를 닫는지도(2-3 "쓰던 글은 남는다", 14는 다른 탭 알림만) 정하지 않는다. 시험은 시트를 사람이 닫은 뒤 마당 모습만 본다.
+1. (6afd75e로 풀림: 가를 수 없으면 확인 실패) `window.stop()`(브라우저 멈춤)이 계약 12의 "중단"인지 "확인 실패"인지 계약이 말하지 않는다. 그래서 `browser_stopping_*`은 "웹 첫 주소로 가지 않음"만 본다("다시 시도하기"가 보이는지는 보지 않는다).
+2. (6afd75e로 풀림: 동작의 규칙이 먼저, 글쓰기 유지 + 로그인 시트. `leave_401_in_yard_…`) 초대 마당에서 요청의 401(예: "남기기")은 2-3 "로그인 시트를 연다"와 13 "열린 시트를 모두 닫는다"가 겹친다. 글쓰기를 닫는지도(2-3 "쓰던 글은 남는다", 14는 다른 탭 알림만) 정하지 않는다. 시험은 시트를 사람이 닫은 뒤 마당 모습만 본다.
 3. 13의 로그인 전 모습은 초대 말풍선에 주인 닉네임을 그대로 둔다(1-A 화면 순서 2). 그래서 efe97c3의 `getByText(OWNER_NICKNAME)` 0개 단언은 되살리지 않고 "(나)"·←·관리만 본다. "[함께한 사람]에 나를 주인으로 그리지 않음"은 시험하지 않았다.
-4. 20초 시험은 시계가 `setTimeout` 계열이라고 본다(`page.clock`). `AbortSignal.timeout`은 `page.clock`이 움직이지 않는다(Playwright 문서의 가짜 목록에 없다).
-5. 20초 뒤 늦게 온 확인 응답의 화면(2·5 적용 뒤 오류 상태가 화면을 불러오는지)은 계약이 정하지 않아 시험하지 않았다.
-6. 시험하지 않은 줄: `/more/profile`·`/more/delete`의 확인 실패 모양, 아지트의 "다시 시도" 성공(가짜 서버에 아지트 끝점이 없다), "질문 보태기"·공개 후 읽기 시트 로그인의 다시 확인, "오류 상태 × 다른 탭 로그인·로그아웃", "확인 실패는 로그아웃 알림을 보내지 않는다", 처음 온 사람으로 쓰던 글(14), 글쓰기 위 로그인 시트가 열린 때(03-answer 표).
+4. (6afd75e로 풀림: setTimeout 계열) 20초 시험은 시계가 `setTimeout` 계열이라고 본다(`page.clock`). `AbortSignal.timeout`은 `page.clock`이 움직이지 않는다(Playwright 문서의 가짜 목록에 없다).
+5. (6afd75e로 풀림, `check-failure-followups.e2e.ts`) 20초 뒤 늦게 온 확인 응답의 화면(2·5 적용 뒤 오류 상태가 화면을 불러오는지)은 계약이 정하지 않아 시험하지 않았다.
+6. 시험하지 않은 줄: `/more/profile`의 확인 실패 모양, 아지트의 "다시 시도" 성공(가짜 서버에 아지트 끝점이 없다), "질문 보태기"·공개 후 읽기 시트 로그인의 다시 확인, "오류 상태 × 다른 탭 로그아웃", 처음 온 사람으로 쓰던 글(14), 글쓰기 위 로그인 시트가 열린 때(03-answer 표).
