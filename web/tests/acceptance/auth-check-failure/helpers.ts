@@ -113,6 +113,8 @@ export interface Delayed {
   stop: () => void;
   /** 붙잡은 요청을 모두 서버로 보낸다(그때의 서버 상태로 답한다) */
   release: () => Promise<void>;
+  /** 붙잡은 요청에 서버 대신 이 상태로 답한다(예: 401, 옛 세션 쿠키라 서버가 거절함) */
+  answerAll: (status: number) => Promise<void>;
 }
 
 /**
@@ -153,6 +155,24 @@ export async function delayRequests(
       active = false;
       for (const h of held.splice(0))
         await h.route.fallback().catch(() => undefined);
+    },
+    answerAll: async (status: number) => {
+      active = false;
+      for (const h of held.splice(0)) {
+        const req = h.route.request();
+        await h.route
+          .fulfill({
+            status,
+            headers: {
+              ...corsHeaders(req),
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              error: status === 401 ? "unauthorized" : "error",
+            }),
+          })
+          .catch(() => undefined);
+      }
     },
   };
 }

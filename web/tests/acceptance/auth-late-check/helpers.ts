@@ -194,11 +194,21 @@ export function trackApi(page: Page): { inFlight: () => number; navigations: str
 	return { inFlight: () => pending.size, navigations };
 }
 
-/** 두 번 그리기를 기다린다(상태가 바뀐 뒤 화면·이동이 시작될 틈). 시간 기다림이 아니라 그리기 차례다 */
-async function twoFrames(page: Page): Promise<void> {
-	await page.evaluate(
-		() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
-	);
+/**
+ * 두 번 그리기를 기다린다(상태가 바뀐 뒤 화면·이동이 시작될 틈). 시간 기다림이 아니라 그리기 차례다.
+ * 기다리는 사이 문서가 바뀌면(이동) 그 evaluate는 "Execution context was destroyed"로 끝난다. 그때는 false를 돌려주고
+ * 부르는 쪽이 새 문서가 뜬 뒤 다시 기다린다.
+ */
+async function twoFrames(page: Page): Promise<boolean> {
+	try {
+		await page.evaluate(
+			() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+		);
+		return true;
+	} catch (error) {
+		if (error instanceof Error && /Execution context was destroyed|navigation/i.test(error.message)) return false;
+		throw error;
+	}
 }
 
 /**
@@ -223,7 +233,10 @@ export async function releaseAndSettle(
 export async function settle(page: Page, tracker: { inFlight: () => number }): Promise<void> {
 	for (let quiet = 0; quiet < 3; ) {
 		await page.waitForLoadState('load');
-		await twoFrames(page);
+		if (!(await twoFrames(page))) {
+			quiet = 0;
+			continue;
+		}
 		if (tracker.inFlight() === 0) quiet += 1;
 		else {
 			quiet = 0;
