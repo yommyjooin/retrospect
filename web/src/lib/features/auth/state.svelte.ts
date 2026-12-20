@@ -134,12 +134,15 @@ if (typeof window !== 'undefined') {
 function failCheck(): void {
 	if (auth.status === 'unknown') {
 		auth.checkFailed = true;
-		failureSeen = false;
+		failureSeen = screenWaiting;
+		screenWaiting = false;
 	}
 }
 
 /** 실패한 확인의 결과를 어느 화면이 한 번이라도 봤는지. 첫 화면이 늦게 붙어도(느린 기기) 그 실패를 덮어쓰는 새 확인을 보내지 않는다 */
 let failureSeen = false;
+/** 확인이 끝나기를 기다리는 화면이 있다(그 화면은 실패가 나면 바로 받는다) */
+let screenWaiting = false;
 
 async function runCheck(sent: number): Promise<void> {
 	try {
@@ -226,8 +229,10 @@ export function settleSession(): Promise<void> {
 			failureSeen = true;
 			return checkSession();
 		}
+		screenWaiting = true;
 		return recheckSession();
 	}
+	if (auth.status === 'unknown') screenWaiting = true;
 	return checkSession();
 }
 
