@@ -21,6 +21,7 @@ import {
   trackApi,
 } from "./helpers";
 import type { FakeApi } from "../flow-04/fake-api";
+import { loginByPhone } from "../auth-late-check/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -219,5 +220,115 @@ test.describe("a seen check failure makes the next screen check again (contract 
       .toBe(checksBefore + 1);
     await settle(page, tracker);
     await expectDiaryOpen(page, api);
+  });
+});
+
+/** 이 탭에서 서버에 닿아 답을 받은 GET /auth/me 수(끊은 요청은 requestfailed라 세지 않는다). 다른 탭의 확인과 가른다 */
+function countChecks(page: Page): () => number {
+  let n = 0;
+  page.on("requestfinished", (r) => {
+    if (r.method() === "GET" && r.url() === `${API_ORIGIN}/auth/me`) n += 1;
+  });
+  return () => n;
+}
+
+test.describe("more seen check failures (contract 12 apply line, QA 6th)", () => {
+  test("after_other_tab_login_recheck_also_fails_tab_to_diary_checks_again_and_opens_diary", async ({
+    context,
+  }) => {
+    const api = await installSharedApi(context, {
+      loggedIn: false,
+      nickname: OWNER_NICKNAME,
+      isNewUser: false,
+      seasons: [{}],
+    });
+    serveEmptyDiary(api);
+    const a = await context.newPage();
+    const tracker = trackApi(a);
+    const checksOfA = countChecks(a);
+    const fail = await failNext(a, "/auth/me", "cut", 2);
+    await a.goto("/seasons");
+    await expect.poll(() => fail.failed()).toBe(1);
+    await expect(retry(a).first()).toBeVisible();
+    await settle(a, tracker);
+    // 다른 탭이 로그인한다: 이 탭은 알림을 받고 다시 확인(recheckSession)하는데 그 확인도 끊긴다
+    const b = await context.newPage();
+    const trackerB = trackApi(b);
+    await b.goto("/");
+    await expect(phoneLogin(b)).toBeVisible();
+    await loginByPhone(b);
+    await settle(b, trackerB);
+    await a.bringToFront();
+    await expect
+      .poll(() => fail.failed(), {
+        message: "다른 탭 로그인 뒤 이 탭이 다시 확인하지 않았다",
+      })
+      .toBe(2);
+    await settle(a, tracker);
+    expect(pathname(a)).toBe("/seasons");
+    await expect(retry(a).first()).toBeVisible();
+    const before = checksOfA();
+    expect(before, "이 탭의 확인은 모두 끊겼다").toBe(0);
+    await tab(a, "다이어리").click();
+    await expect.poll(() => pathname(a)).toBe("/diary");
+    await expect
+      .poll(() => checksOfA(), {
+        message: "다이어리가 열릴 때 새로 확인하지 않았다",
+      })
+      .toBe(before + 1);
+    await settle(a, tracker);
+    expect(checksOfA()).toBe(before + 1);
+    await expectDiaryOpen(a, api);
+  });
+
+  test("late_cut_of_the_first_check_timed_out_before_any_screen_does_not_undo_seen_and_diary_checks_again", async ({
+    page,
+  }) => {
+    const api = await seasonsApi(page);
+    // 화면 모듈(SvelteKit nodes/N.js, N >= 2: 0·1은 뿌리 레이아웃·오류 화면)을 첫 확인이 20초를 넘길 때까지 붙잡는다
+    const heldNodes: Route[] = [];
+    let holding = true;
+    await page.route(
+      /\/_app\/immutable\/nodes\/(\d+)\.[^/]*\.js$/,
+      async (route) => {
+        const m = /nodes\/(\d+)\./.exec(route.request().url());
+        if (holding && m && Number(m[1]) >= 2) heldNodes.push(route);
+        else await route.fallback();
+      },
+    );
+    await page.clock.install();
+    const h = await hangThenCut(page);
+    await page.goto("/seasons", { waitUntil: "commit" });
+    await h.arrived;
+    await expect
+      .poll(() => heldNodes.length, {
+        message: "첫 확인을 보낸 뒤 화면 모듈이 붙잡히지 않았다",
+      })
+      .toBeGreaterThan(0);
+    // 1. 아무 화면도 붙기 전에 첫 확인이 20초를 넘긴다
+    await page.clock.runFor(20_000);
+    await expect(retry(page)).toHaveCount(0);
+    // 2. 늦게 붙은 첫 화면이 그 실패를 받아 오류 상태를 보인다(예외 갈래)
+    holding = false;
+    for (const r of heldNodes.splice(0)) await r.fallback();
+    await expect(retry(page).first()).toBeVisible();
+    expect(pathname(page)).toBe("/seasons");
+    // 3. 같은 확인의 늦은 끊김(두 번째 실패)
+    await h.cut();
+    await page.clock.runFor(100);
+    await expect(retry(page).first()).toBeVisible();
+    expect(pathname(page)).toBe("/seasons");
+    const before = api.callsTo("GET /auth/me").length;
+    expect(before, "붙잡은 확인은 서버에 닿지 않았다").toBe(0);
+    // 4. 다음 화면은 새로 확인한다
+    await tab(page, "다이어리").click();
+    await expect.poll(() => pathname(page)).toBe("/diary");
+    await expect
+      .poll(() => api.callsTo("GET /auth/me").length, {
+        message: "다이어리가 열릴 때 새로 확인하지 않았다",
+      })
+      .toBe(before + 1);
+    await expectDiaryOpen(page, api);
+    expect(api.callsTo("GET /auth/me")).toHaveLength(before + 1);
   });
 });

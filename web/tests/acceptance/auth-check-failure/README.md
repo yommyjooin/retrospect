@@ -53,6 +53,8 @@
 | | `late_cut_of_the_timed_out_seasons_check_does_not_undo_seen_and_diary_checks_again` | 같은 확인의 두 번째 실패(QA 5차 R2) | 실패(새 확인 0번) |
 | | `diary_check_failing_after_seasons_failure_then_tab_to_more_checks_again_and_opens_more` | 화면이 기다린 확인의 실패(QA 뮤테이션 E) | 통과(회귀 막기) |
 | | `after_login_recheck_fails_on_first_address_the_next_screen_checks_again` | 시트 전 다시 확인의 실패 | 실패(새 확인 0번) |
+| | `after_other_tab_login_recheck_also_fails_tab_to_diary_checks_again_and_opens_diary` | 다른 탭 로그인의 다시 확인 실패(QA 6차 T) | 19c7f56 실패(새 확인 0번) |
+| | `late_cut_of_the_first_check_timed_out_before_any_screen_does_not_undo_seen_and_diary_checks_again` | 예외 갈래(늦게 붙은 첫 화면) 뒤 같은 확인의 늦은 끊김(QA 6차 G) | 19c7f56 통과 |
 
 | `check-failure-followups.e2e.ts` | `diary_error_state_stays_after_late_200_until_try_again_then_loads`, `diary_error_state_goes_to_web_first_address_on_late_401` | 12 "20초 뒤 늦은 응답의 화면"(6afd75e) | 실패 |
 | | `first_address_after_timeout_goes_to_season_tab_on_late_200` | 같음 | 통과 |
