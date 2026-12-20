@@ -171,12 +171,19 @@ export function endSession(api: FakeApi): void {
 	api.loggedIn = false;
 }
 
-/** 이 탭의 API 요청(응답을 기다리는 것)을 센다. 늦은 응답이 화면에 다 반영됐는지 볼 때 쓴다 */
+/**
+ * 이 탭의 API 요청(응답을 기다리는 것)을 센다. 늦은 응답이 화면에 다 반영됐는지 볼 때 쓴다.
+ * 클라이언트 보고(`POST /client-reports`)는 세지 않는다: 화면을 떠날 때 keepalive fetch로 보내는데(web-client-auth.md 6절),
+ * Playwright는 그 요청에 response만 내고 requestfinished·requestfailed를 내지 않는다(2026-12-20 측정). 화면 상태와 상관없는 보고다.
+ */
 export function trackApi(page: Page): { inFlight: () => number; navigations: string[] } {
 	const pending = new Set<Request>();
 	const navigations: string[] = [];
 	page.on('request', (r) => {
-		if (r.url().startsWith(API_ORIGIN) && r.method() !== 'OPTIONS') pending.add(r);
+		const url = new URL(r.url());
+		if (url.origin !== API_ORIGIN || r.method() === 'OPTIONS') return;
+		if (r.method() === 'POST' && url.pathname === '/client-reports') return;
+		pending.add(r);
 	});
 	const done = (r: Request) => pending.delete(r);
 	page.on('requestfinished', done);
