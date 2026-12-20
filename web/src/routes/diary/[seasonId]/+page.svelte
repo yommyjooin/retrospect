@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { stayingHere } from '../../session-here';
 	import { SeasonPage, diary, diaryMessages } from '#lib/features/diary/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
@@ -20,7 +21,9 @@
 
 	$effect(() => {
 		void (async () => {
+			const here = stayingHere();
 			await checkSession();
+			if (!here()) return;
 			if (auth.status !== 'in') {
 				await goto(resolve('/'), { replaceState: true });
 				return;

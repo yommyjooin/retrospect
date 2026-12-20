@@ -8,6 +8,7 @@ export {
 	recheckSession,
 	markLoggedOut,
 	sessionEpoch,
+	authGeneration,
 	markNickname,
 	markIcon,
 	markIconChangeable,

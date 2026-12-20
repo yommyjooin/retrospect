@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { deleteMessages, MoreScreen } from '#lib/features/account/index.js';
 	import { auth, checkSession } from '#lib/features/auth/index.js';
+	import { stayingHere } from '../session-here';
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -18,7 +19,9 @@
 
 	$effect(() => {
 		void (async () => {
+			const here = stayingHere();
 			await checkSession();
+			if (!here()) return;
 			if (auth.status !== 'in') {
 				await goto(resolve('/'), { replaceState: true });
 				return;

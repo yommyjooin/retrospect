@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
-	import { screenViewed } from '#lib/features/auth/index.js';
+	import { resolve } from '$app/paths';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { auth, screenViewed } from '#lib/features/auth/index.js';
 	import '#lib/ui/global.css';
 	import { watchKeyboard } from '#lib/ui/viewport.js';
 	import type { LayoutProps } from './$types';
@@ -9,6 +11,18 @@
 
 	// 키보드 높이 --kb를 <html>에 적는다(web-client-ui.md 2-2). 앱 시작 때 한 번.
 	$effect(() => watchKeyboard());
+
+	// 다른 탭의 로그아웃·계정 삭제(#598, web-client-auth.md 2-2 "늦은 세션 확인" 11): 로그인이 필요한 화면은
+	// 진행 중인 세션 확인을 기다리지 않고 웹 첫 주소로 바꿔 넣는다. 토스트·시트 없음. 이 탭의 로그아웃과 요청의 401은 이 길이 아니다.
+	// 초대 마당(`/i/[code]`)은 로그인 없이 보는 화면이라 주소를 바꾸지 않는다.
+	const NEEDS_LOGIN = /^\/(seasons|diary|more|azit)(\/|$)|^\/i\/[^/]+\/manage\/?$/;
+	let seenTabLogouts = auth.tabLogouts;
+	$effect(() => {
+		const n = auth.tabLogouts;
+		if (n === seenTabLogouts) return;
+		seenTabLogouts = n;
+		if (NEEDS_LOGIN.test(page.url.pathname)) void goto(resolve('/'), { replaceState: true, state: {} });
+	});
 
 	// 화면 보기(#193, web-client-auth.md 6절): 경로 틀만, 한 화면에 한 번. 시트(shallow 기록)·replaceState는 새 화면이 아니다
 	// (afterNavigate가 돌지 않는다). 실제 주소·쿼리·해시는 보내지 않는다.

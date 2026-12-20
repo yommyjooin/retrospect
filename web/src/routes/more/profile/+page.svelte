@@ -10,6 +10,7 @@
 	import { page } from '$app/state';
 	import { ProfileEdit } from '#lib/features/account/index.js';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { stayingHere } from '../../session-here';
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 
@@ -26,7 +27,9 @@
 	$effect(() => {
 		let active = true;
 		void (async () => {
+			const here = stayingHere();
 			await checkSession();
+			if (!here()) return;
 			if (!active) return;
 			if (auth.status !== 'in') {
 				await goto(resolve('/'), { replaceState: true });

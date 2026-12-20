@@ -7,6 +7,7 @@
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { stayingHere } from '../../session-here';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
 	import {
 		CreateSeason,
@@ -23,7 +24,10 @@
 
 	async function load() {
 		options = null;
+		// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났으면 늦은 확인 결과로 만들기용 로그인 시트를 열지 않는다(#598 계약 11)
+		const here = stayingHere();
 		await checkSession();
+		if (!here()) return;
 		if (auth.status !== 'in' || auth.nickname === null) {
 			const start = auth.status === 'in' ? 'nickname' : 'intro';
 			await goto(resolve('/'), { replaceState: true, state: { login: { start, purpose: 'create' } } });

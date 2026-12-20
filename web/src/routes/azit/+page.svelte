@@ -12,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { stayingHere } from '../session-here';
 	import { ArrivalScene, AZIT_TAB_ON, MyAzit, claimShelfScene } from '#lib/features/azit/index.js';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -30,7 +31,9 @@
 				await goto(resolve('/'), { replaceState: true });
 				return;
 			}
+			const here = stayingHere();
 			await checkSession();
+			if (!here()) return;
 			if (auth.status !== 'in') {
 				await goto(resolve('/'), { replaceState: true });
 				return;
