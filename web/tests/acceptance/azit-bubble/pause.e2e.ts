@@ -82,6 +82,18 @@ async function centerOf(page: Page, text: string): Promise<{ x: number; y: numbe
 	return { x: shown.box.x + shown.box.width / 2, y: shown.box.y + shown.box.height / 2 };
 }
 
+/**
+ * 시계를 5초, 다시 4초(모두 9초) 넘기며 그때마다 text가 그대로인지 본다. 멈춤이 없으면 두 번 다 틀린다:
+ * text가 p초(p < 3) 보인 뒤 부르면 멈추지 않은 타이머는 5초 안에 한 번, 9초 안에 두 번 넘긴다.
+ * 글 셋은 한 번·두 번 넘기면 다른 글이고 글 둘은 한 번 넘기면 다른 글이다. 한 바퀴(12초·8초)의 배수를 쓰지 않는다(QA #593 m3·m9).
+ */
+async function expectHeld(page: Page, cands: readonly string[], text: string, why: string): Promise<void> {
+	await page.clock.runFor(5_000);
+	await expectStays(page, cands, text, `${why} 5초 뒤`);
+	await page.clock.runFor(4_000);
+	await expectStays(page, cands, text, `${why} 9초 뒤`);
+}
+
 /** 내 아지트 셋(기념품 목록 없음)을 열고 첫 글이 보이면 시계를 멈춘다 */
 async function openThreeFrozen(page: Page) {
 	const m = await openMine(page, { bubbles: THREE, keepsakes: [] });
@@ -200,8 +212,7 @@ test.describe('my azit pause badge', () => {
 		await expect(pauseBadge(page)).toHaveCount(0);
 		await expect(sheet(page), '배지는 쓰기 시트를 열지 않는다').toHaveCount(0);
 		await expect(page.getByRole('dialog')).toHaveCount(0);
-		await page.clock.runFor(STEP_MS * 5);
-		await expectStays(page, ALL, B2, '배지 멈춤 20초 뒤');
+		await expectHeld(page, ALL, B2, '배지 멈춤');
 		await expect(resumeBadge(page)).toHaveCount(1);
 		expect(api.callsTo(PUT_KEY)).toEqual([]);
 	});
@@ -214,8 +225,7 @@ test.describe('my azit pause badge', () => {
 		await page.clock.runFor(2_000);
 		await pauseBadge(page).click();
 		await mouseAway(page);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, B2, '배지 멈춤');
+		await expectHeld(page, ALL, B2, '배지 멈춤');
 		await resumeBadge(page).click();
 		await mouseAway(page);
 		await expect(pauseBadge(page), '이어 보면 ⏸').toHaveCount(1);
@@ -239,8 +249,7 @@ test.describe('my azit pause badge', () => {
 			await expect(resumeBadge(page)).toHaveCount(1);
 			await expect(anyBadge(page), '누른 뒤 초점은 배지에').toBeFocused();
 			await expect(sheet(page)).toHaveCount(0);
-			await page.clock.runFor(STEP_MS * 3);
-			await expectStays(page, ALL, B1, '키보드로 멈춤');
+			await expectHeld(page, ALL, B1, '키보드로 멈춤');
 			await page.keyboard.press(second);
 			await expect(pauseBadge(page)).toHaveCount(1);
 			await expect(anyBadge(page), '다시 누른 뒤에도 초점은 배지에').toBeFocused();
@@ -318,8 +327,7 @@ test.describe('my azit pause badge', () => {
 		await expectShown(page, ALL, COPY.writeGuide);
 		await pauseBadge(page).click();
 		await mouseAway(page);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, COPY.writeGuide, '배지 멈춤');
+		await expectHeld(page, ALL, COPY.writeGuide, '배지 멈춤');
 		expect(await textMotion(page, COPY.writeGuide), '흔들림도 선다').toBeLessThan(STILL);
 		await expect(sheet(page)).toHaveCount(0);
 	});
@@ -339,8 +347,7 @@ test.describe('my azit pause badge', () => {
 			await mouseAway(page);
 			await expectShown(page, ALL, B2, '닫은 뒤 멈춘 글 그대로');
 			await expect(resumeBadge(page), '닫은 뒤 배지 ▶').toHaveCount(1);
-			await page.clock.runFor(STEP_MS * 3);
-			await expectStays(page, ALL, B2, '닫은 뒤 12초');
+			await expectHeld(page, ALL, B2, '닫은 뒤');
 			expect(api.callsTo(PUT_KEY)).toEqual([]);
 		});
 	}
@@ -360,8 +367,7 @@ test.describe('my azit pause badge', () => {
 		await expectShown(page, cands, NEW, '저장 뒤 새 목록의 첫 글');
 		await expect(resumeBadge(page), '배지 멈춤이 남는다').toHaveCount(1);
 		await freezeClock(page);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, cands, NEW, '저장 뒤 12초');
+		await expectHeld(page, cands, NEW, '저장 뒤');
 	});
 
 	test('while_badge_paused_saving_down_to_one_hides_the_badge_and_saving_many_again_shows_resume', async ({ page }) => {
@@ -391,8 +397,7 @@ test.describe('my azit pause badge', () => {
 		await expectShown(page, cands, B1, '다시 여럿: 첫 글');
 		await expect(resumeBadge(page), '배지 멈춤이 남아 ▶').toHaveCount(1);
 		await freezeClock(page);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, cands, B1, '다시 여럿 12초 뒤');
+		await expectHeld(page, cands, B1, '다시 여럿');
 	});
 
 	test('while_badge_paused_clearing_all_stands_the_guide_on_its_first_text_without_bob', async ({ page }) => {
@@ -411,8 +416,7 @@ test.describe('my azit pause badge', () => {
 		await expect(resumeBadge(page), '배지 ▶').toHaveCount(1);
 		expect(await textMotion(page, COPY.keepsakeGuide), '흔들리지 않는다').toBeLessThan(STILL);
 		await freezeClock(page);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, COPY.keepsakeGuide, '모두 비운 뒤 12초');
+		await expectHeld(page, ALL, COPY.keepsakeGuide, '모두 비운 뒤');
 	});
 
 	for (const id of ['reload', 'tab-away-and-back', 'back'] as const) {
@@ -447,8 +451,7 @@ test.describe('my azit pause badge', () => {
 		await setHidden(true);
 		await page.clock.runFor(STEP_MS * 2);
 		await setHidden(false);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, B2, '탭이 다시 보인 뒤');
+		await expectHeld(page, ALL, B2, '탭이 다시 보인 뒤');
 		await expect(resumeBadge(page)).toHaveCount(1);
 	});
 
@@ -475,10 +478,11 @@ test.describe('my azit short pause by hover and focus', () => {
 
 	test('mouse_over_my_bubble_holds_the_text_and_leaving_continues_4s_later', async ({ page }) => {
 		await openThreeFrozen(page);
+		// B1이 2초 보인 뒤 건다. 멈춤이 없으면 expectHeld가 틀리고, 나간 뒤 남은 2초로 세면 3.5초 확인이 틀린다
+		await page.clock.runFor(2_000);
 		const c = await centerOf(page, B1);
 		await page.mouse.move(c.x, c.y);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, B1, '마우스가 말풍선 위');
+		await expectHeld(page, ALL, B1, '마우스가 말풍선 위');
 		await expect(pauseBadge(page), '잠깐 멈춤에는 ⏸ 그대로').toHaveCount(1);
 		await mouseAway(page);
 		await page.clock.runFor(3_500);
@@ -531,9 +535,10 @@ test.describe('my azit short pause by hover and focus', () => {
 	}) => {
 		test.skip(browserName === 'webkit', WEBKIT_TAB);
 		await openThreeFrozen(page);
+		// B1이 2초 보인 뒤 건다. 멈춤이 없으면 expectHeld가 틀리고, 나간 뒤 남은 2초로 세면 3.5초 확인이 틀린다
+		await page.clock.runFor(2_000);
 		await tabTo(page, editButton(page));
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, B1, '말풍선 단추에 키보드 초점');
+		await expectHeld(page, ALL, B1, '말풍선 단추에 키보드 초점');
 		await expect(pauseBadge(page), '잠깐 멈춤에는 ⏸ 그대로').toHaveCount(1);
 		await page.keyboard.press('Tab');
 		await expect(pauseBadge(page)).toBeFocused();
@@ -591,8 +596,7 @@ test.describe('my azit pause badge when reduced motion changes while viewing', (
 		await expectShown(page, ALL, B2);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await expect(anyBadge(page), '켜지면 배지가 없어진다').toHaveCount(0);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, B2, '켜진 뒤 그 글에 선다(첫 글로 돌아가지 않는다)');
+		await expectHeld(page, ALL, B2, '켜진 뒤 그 글에 선다(첫 글로 돌아가지 않는다)');
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await expect(pauseBadge(page), '꺼지면 ⏸').toHaveCount(1);
 		await page.clock.runFor(STEP_MS + 400);
@@ -603,12 +607,10 @@ test.describe('my azit pause badge when reduced motion changes while viewing', (
 		await pausedAtSecond(page);
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await expect(anyBadge(page), '켜지면 배지가 없어진다').toHaveCount(0);
-		await page.clock.runFor(STEP_MS * 2);
-		await expectStays(page, ALL, B2, '켜진 동안');
+		await expectHeld(page, ALL, B2, '켜진 동안');
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await expect(resumeBadge(page), '꺼지면 배지 멈춤이 남아 ▶').toHaveCount(1);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, ALL, B2, '꺼진 뒤에도 선 채로');
+		await expectHeld(page, ALL, B2, '꺼진 뒤에도 선 채로');
 	});
 });
 
@@ -692,8 +694,7 @@ test.describe('visited azit bubble button', () => {
 			await expectShown(page, VALL, V2, '누른 뒤 다음 말풍선');
 			await expect(btn).toHaveAccessibleName(visitBubbleName(O, V2));
 			await blurAll(page);
-			await page.clock.runFor(STEP_MS * 4);
-			await expectStays(page, VALL, V2, '누른 뒤 16초, 초점·마우스 없음');
+			await expectHeld(page, VALL, V2, '누른 뒤, 초점·마우스 없음');
 			await expect(sheet(page)).toHaveCount(0);
 			expect(api.calls.filter((c) => c.method === 'PUT')).toEqual([]);
 		});
@@ -755,9 +756,10 @@ test.describe('visited azit bubble button', () => {
 		await openVisit(page, VTHREE);
 		await expectShown(page, VALL, V1);
 		await freezeClock(page);
+		// V1이 2초 보인 뒤 건다. 멈춤이 없으면 expectHeld가 틀리고, 나간 뒤 남은 2초로 세면 3.5초 확인이 틀린다
+		await page.clock.runFor(2_000);
 		await tabTo(page, visitBubbleButton(page));
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, VALL, V1, '초점이 있는 동안');
+		await expectHeld(page, VALL, V1, '초점이 있는 동안');
 		await expect(visitBubbleButton(page), '초점 동안 이름이 저절로 바뀌지 않는다').toHaveAccessibleName(
 			visitBubbleName(O, V1)
 		);
@@ -773,10 +775,11 @@ test.describe('visited azit bubble button', () => {
 		await openVisit(page, VTHREE);
 		await expectShown(page, VALL, V1);
 		await freezeClock(page);
+		// V1이 2초 보인 뒤 건다. 멈춤이 없으면 expectHeld가 틀리고, 나간 뒤 남은 2초로 세면 3.5초 확인이 틀린다
+		await page.clock.runFor(2_000);
 		const c = await centerOf(page, V1);
 		await page.mouse.move(c.x, c.y);
-		await page.clock.runFor(STEP_MS * 3);
-		await expectStays(page, VALL, V1, '마우스가 말풍선 위');
+		await expectHeld(page, VALL, V1, '마우스가 말풍선 위');
 		await mouseAway(page);
 		await page.clock.runFor(3_500);
 		await expectStays(page, VALL, V1, '마우스가 나간 뒤 3.5초');
