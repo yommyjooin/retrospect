@@ -9,7 +9,6 @@
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { sessionEpoch } from '#lib/features/auth/index.js';
 	import { resolve } from '$app/paths';
 	import { CENTER_Y, cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
@@ -39,10 +38,9 @@
 	async function load() {
 		const mine = (token += 1);
 		view = { kind: 'loading' };
-		const epoch = sessionEpoch();
 		const res = await loadSeasonList();
-		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 다만 보낸 뒤 새 세션이 생겼으면 옛 세션의 401이라 알리지 않는다(계약 15)
-		if (res.kind === 'unauthorized' && epoch === sessionEpoch()) onunauthorized();
+		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 새 세션 뒤의 옛 401은 `send`가 거른다(계약 15)
+		if (res.kind === 'unauthorized') onunauthorized();
 		if (mine !== token) return;
 		if (res.kind === 'unauthorized') return;
 		if (res.kind === 'failed') view = { kind: 'failed', reason: res.reason };
