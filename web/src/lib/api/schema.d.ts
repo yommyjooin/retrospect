@@ -978,6 +978,11 @@ export interface components {
              */
             id: string;
             /**
+             * Invite Code
+             * @description 보여주는 형 XXXX-XXXX. 지운 시즌이면 null(#544)
+             */
+            invite_code: string | null;
+            /**
              * Is Closed
              * @description 닫힌 시즌이면 true(#322)
              */

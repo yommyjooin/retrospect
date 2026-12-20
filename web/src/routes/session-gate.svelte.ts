@@ -13,6 +13,8 @@ interface GateOptions {
 	onIn?: () => Promise<boolean | void> | boolean | void;
 	/** 401이면 웹 첫 주소 대신 할 일. `retry`는 "다시 시도하기"로 온 길이다 */
 	onOut?: (retry: boolean) => Promise<void> | void;
+	/** 받아 둔 로그인이 있으면 처음부터 그린다(마당에서 돌아온 화면이 보던 스크롤 자리를 잃지 않게, #544). 세션 확인은 그대로 돈다 */
+	initialReady?: boolean;
 }
 
 export class SessionGate {
@@ -25,6 +27,7 @@ export class SessionGate {
 	/** 컴포넌트 안에서 만든다(효과 둘을 건다) */
 	constructor(options: GateOptions = {}) {
 		this.#options = options;
+		this.ready = options.initialReady ?? false;
 		// 오류 상태에서 늦은 401이 오면(20초 뒤 늦은 응답) 웹 첫 주소로(계약 12 "20초 뒤 늦은 응답의 화면")
 		$effect(() => {
 			if (this.failed && auth.status === 'out') void goto(resolve('/'), { replaceState: true, state: {} });

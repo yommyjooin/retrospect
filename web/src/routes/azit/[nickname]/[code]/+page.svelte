@@ -26,7 +26,9 @@
 	const code = $derived(page.params.code ?? '');
 
 	// 세션 확인의 끝 셋(#609): 로그인함 → 시즌 안, 401 → 웹 첫 주소, 확인 실패 → "불러오기 실패"(`Offline` 모양, 띠 없음) + 다시 시도하기
+	// 받아 둔 로그인이 있으면 처음부터 그린다(마당에서 돌아온 화면이 보던 스크롤 자리를 잃지 않게, #544)
 	const gate = new SessionGate({
+		initialReady: auth.status === 'in' && auth.nickname !== page.params.nickname,
 		onIn: async () => {
 			if (auth.nickname === nickname) {
 				await goto(resolve('/diary'), { replaceState: true });

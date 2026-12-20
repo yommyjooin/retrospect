@@ -34,6 +34,13 @@
 
 	const yard = (code: string) => resolve('/i/[code]', { code });
 
+	// 마당이 연 기록(page.state.manageFromYard)이면 관리 ←·닫기 뒤는 기록을 되돌려 그 마당 기록으로 간다(새 기록을 쌓지 않는다, #544:
+	// 마당 ←가 연 곳까지 go(-n)으로 돌아가려면 마당 기록이 그대로여야 한다). 표시는 그 기록 칸에 붙어 새로 고침·주소로 연 첫 화면에는 없다. 표시가 없으면 지금처럼 마당 주소로 간다(앞 칸을 모르니 history.back()을 쓰지 않는다)
+	function toYard(code: string, replace: boolean) {
+		if (page.state.manageFromYard) history.back();
+		else void goto(yard(code), { replaceState: replace });
+	}
+
 	// 세션 확인의 끝 셋(#609): 로그인함 → 내 시즌 찾기, 401 → 마당 주소(로그인 전 모습), 확인 실패 → 연결 끊김 화면(1-3) + 다시 시도하기.
 	// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났으면 늦은 확인 결과로 이동하지 않는다(#598 계약 11, SessionGate가 거른다)
 	let rawCode = '';
@@ -99,8 +106,8 @@
 		<ManageSeason
 			{season}
 			{people}
-			onback={() => void goto(yard(season?.code ?? ''))}
-			onclosed={() => void goto(yard(season?.code ?? ''), { replaceState: true })}
+			onback={() => toYard(season?.code ?? '', false)}
+			onclosed={() => toYard(season?.code ?? '', true)}
 			ondeleted={() => void goto(resolve('/seasons'), { replaceState: true })}
 			onunauthorized={unauthorized}
 		/>

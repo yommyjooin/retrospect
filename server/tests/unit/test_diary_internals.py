@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 import base64
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from sqlalchemy import event
+from sqlalchemy import event, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import http as common
@@ -130,10 +131,46 @@ async def test_read_diary_runs_one_statement_that_never_reads_users_or_other_ans
     sql = seen[0].lower()
     assert "users" not in sql
     assert "owner_user_id" not in sql
-    assert "invite_code" not in sql
+    assert sql.count("seasons.invite_code") == 1  # #544: mine 조건이 걸린 page CTE 안에서만 읽는다
     assert "roster_fixed_at" not in sql
     assert other.hex not in str(body)
     assert [a["body"] for x in body["seasons"] for a in x["answers"]] == [me.hex, me.hex]
+
+
+async def test_read_diary_gives_the_display_form_of_the_invite_code_and_null_for_a_deleted_season(
+    sm: SM,
+) -> None:
+    me, _ = await _seed(sm)
+    async with sm.begin() as s:
+        codes = dict(
+            (await s.execute(select(Season.title, Season.invite_code).order_by(Season.title))).all()
+        )
+        await s.execute(update(Season).where(Season.title == "s0").values(deleted_at=T0))
+    async with sm.begin() as s:
+        body = await service.read_diary(s, me, T0, limit=5, cursor=None)
+    assert isinstance(body, dict)
+    by_title = {x["title"]: x["invite_code"] for x in body["seasons"]}
+    assert by_title["s1"] == f"{codes['s1'][:4]}-{codes['s1'][4:]}"
+    assert re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4}", by_title["s1"])
+    assert by_title["s0"] is None
+    assert codes["s0"] not in str(body)
+
+
+async def test_read_diary_stays_within_four_statements_with_the_invite_code(sm: SM) -> None:
+    me, _ = await _seed(sm)
+    seen: list[str] = []
+    async with sm.begin() as s:
+        engine = s.bind.sync_engine  # type: ignore[union-attr]
+
+        def record(conn, cursor, statement, *rest):  # type: ignore[no-untyped-def]
+            seen.append(statement)
+
+        event.listen(engine, "before_cursor_execute", record)
+        try:
+            await service.read_diary(s, me, T0, limit=5, cursor=None)
+        finally:
+            event.remove(engine, "before_cursor_execute", record)
+    assert len(seen) <= 4
 
 
 async def test_read_diary_orders_by_reveal_at_descending_and_continues_after_the_cursor(
