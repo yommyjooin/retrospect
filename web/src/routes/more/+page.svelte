@@ -16,6 +16,7 @@
 	import { APP_TABS } from '../app-tabs';
 
 	let ready = $state(false);
+	let loggingOut = $state(false);
 
 	$effect(() => {
 		void (async () => {
@@ -30,9 +31,9 @@
 		})();
 	});
 
-	// 더보기를 연 채 다른 요청이 401을 받았다(닉네임 다시 읽기 등): 웹 첫 주소로
+	// 더보기를 연 채 다른 요청이 401을 받았다(닉네임 다시 읽기 등): 웹 첫 주소로. 로그아웃 중이면 MoreScreen이 시트 기록을 되돌린 뒤 loggedOut()으로 간다(#631)
 	$effect(() => {
-		if (ready && auth.status !== 'in') void goto(resolve('/'), { replaceState: true });
+		if (ready && !loggingOut && auth.status !== 'in') void goto(resolve('/'), { replaceState: true });
 	});
 
 	function loggedOut() {
@@ -48,6 +49,7 @@
 
 {#if ready}
 	<MoreScreen
+		bind:loggingOut
 		onloggedout={loggedOut}
 		onchange={() => void goto(resolve('/more/profile'))}
 	/>
