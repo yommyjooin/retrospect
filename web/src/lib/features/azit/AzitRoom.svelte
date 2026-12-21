@@ -225,7 +225,9 @@
 		color: var(--on-bg);
 		--tx: var(--on-bg);
 	}
+	/* 어두운 바탕 위라 ← 는 흰색(#644) */
 	.screen :global(.bh) {
+		color: var(--on-bg);
 		flex: none;
 		padding: 0 var(--pad);
 	}

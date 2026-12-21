@@ -38,6 +38,8 @@ export const messages = {
 	keepsakeLostPrivate: (name: string) => `이 답을 나만 보기로 바꾸면 방의 ${name}도 사라져요`,
 
 	// ----- 내 아지트 탭 `/azit`(#489, 문구 docs/content/azit-tab-copy.md) -----
+	/** 내 아지트 탭 머리 제목(#644, 대표 12-21 "나의 아지트") */
+	myAzitTitle: '나의 아지트',
 	/** 목록 없음 말풍선(2절) */
 	bubble: '시즌에 답을 남기면 기념품이 도착해요',
 	/** 내 아지트 목록 칸 머리(#543). 목록 영역 접근 이름도 이 글자 */

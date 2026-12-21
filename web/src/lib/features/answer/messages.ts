@@ -216,7 +216,5 @@ export const messages = {
 	commentTooMany: '잠시 뒤에 다시 써 주세요.',
 	// --- 시즌 안 화면 목록 카드·한 장 화면(#568, flows 11 "시즌 안 화면 공통") ---
 	/** 목록 카드의 읽는 이름 */
-	listCardLabel: (day: string) => `${day}에 남긴 답`,
-	/** 카드 아래 띠: 미리보기할 한마디가 없을 때 */
-	openWord: '열기'
+	listCardLabel: (day: string) => `${day}에 남긴 답`
 } as const;
