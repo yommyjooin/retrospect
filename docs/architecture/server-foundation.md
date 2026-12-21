@@ -112,7 +112,9 @@
 ## `app.sms`
 
 - `SmsSender` (typing.Protocol): `async def send(self, to_e164: str, text: str) -> None`
-- `ConsoleSender()` — 개발·테스트 전용. 인자 없이 생성. 실제로 보내지 않는다. 기본 앱은 `SMS_SENDER=console`일 때만 이것을 쓴다(#47). `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다. 로그나 stdout/stderr에 무언가 남긴다면 번호는 `mask_phone`으로만, 본문은 절대 남기지 않는다.
+- `ConsoleSender()` — 개발·테스트 전용. 인자 없이 생성. 실제로 보내지 않는다. 기본 앱은 `SMS_SENDER=console`일 때만 이것을 쓴다(#47). `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다.
+  - 기록(#618): `send`는 `app.sms` 로거에 줄을 남길 수 있다. 그 줄과 stdout/stderr에는 번호의 어떤 부분도 없다: E.164, 국내 형식, `mask_phone` 결과, 끝 4자리를 포함해 `to_e164`의 숫자 4자 이상 연속 부분이 없다. 본문(`text`)과 그 안의 인증번호도 없다. `SMS_SENDER=console`이 운영에 잘못 설정되어도 같은 규칙이다(설정 검사로 막지 않는다. 기록 규칙 하나로 막는다).
+  - 로컬에서 인증번호를 눈으로 받는 방법은 바뀌지 않는다: `ConsoleSender`는 원래 인증번호를 기록하지 않았다. `server/README.md`처럼 `create_app(sms_sender=...)`에 직접 만든 발송기를 넘기거나 `sent`를 읽는다.
 - `SmsSendError(Exception)` (#64) — 발송 실패. 속성 `reason: str`은 아래 표의 값 중 하나이고 `str(err) == err.reason`이다. `__cause__`와 `__context__`는 `None`이다(HTTP 라이브러리 예외를 연결하지 않는다).
 
   | `reason` | 언제 |
@@ -133,8 +135,8 @@
   - 성공: 응답 상태 200이고, 본문이 JSON 객체이고, `failedMessageList`가 없거나 `null`이거나 빈 배열이면 `None`을 돌려준다. 나머지는 모두 `SmsSendError`(위 표).
   - 시간 제한: 한 번의 시도(연결, 보내기, 응답 받기 전부)는 `timeout_seconds`(기본 5초) 안에 끝난다. 넘으면 그 시도는 실패다.
   - 재시도(2026-12-06 대표 결정): 첫 시도가 **연결을 맺지 못해서** 실패했을 때만 한 번 더 시도한다. "연결을 맺지 못함"은 그 시도에서 `httpx.ConnectError` 또는 `httpx.ConnectTimeout`이 올라온 경우다(연결 거부, 이름 풀이 실패 포함). 시도 전체 시간 제한(`timeout_seconds`)이 끝나서 끊긴 시도는 어느 단계에서 끊겼든 `timeout`이고 다시 시도하지 않는다. 두 번째 시도는 새 `date`·`salt`·`signature`를 쓴다. 시도는 최대 두 번이다. 응답을 받았거나(상태와 무관), 연결 뒤 시간 초과, 그 밖의 오류는 다시 시도하지 않는다. 그래서 솔라피에 닿았을 수 있는 요청은 다시 보내지 않는다(같은 문자가 두 번 가지 않게).
-  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름만 있다. 오류 이름은 `http_status`이면 응답 본문 JSON 객체의 `errorCode`, `rejected`이면 `failedMessageList[0].statusCode`이고, 그 값이 문자열이며 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다(숫자 값, 그 밖의 값, 다른 reason이면 남기지 않는다). 성공하면 남기지 않거나, 남긴다면 번호는 `mask_phone`으로만 쓴다.
-  - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것 제외), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
+  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름만 있다. 오류 이름은 `http_status`이면 응답 본문 JSON 객체의 `errorCode`, `rejected`이면 `failedMessageList[0].statusCode`이고, 그 값이 문자열이며 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다(숫자 값, 그 밖의 값, 다른 reason이면 남기지 않는다). 성공하면 남기지 않거나, 남긴다면 번호의 어떤 부분도(`mask_phone` 결과, 끝 4자리 포함) 쓰지 않는다(#618).
+  - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것과 끝 4자리도 포함, #618), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
   - 문자 본문은 호출하는 쪽이 정한다(`contracts/auth.md`, `contracts/accounts-delete.md`). 2026-12-06 대표 결정: 지금 문구를 그대로 쓴다. 둘 다 단문(SMS) 90바이트 안이다. `type`을 `SMS`로 고정하므로 더 긴 본문은 장문으로 바뀌지 않고 솔라피가 거절한다(`rejected`).
 
 ## `app.kakao` (#30)
