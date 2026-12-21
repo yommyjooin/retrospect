@@ -399,8 +399,8 @@ export async function watchSessionChanges(): Promise<void> {
 			emitLogout();
 			auth.tabLogouts += 1;
 		} else {
-			// 확인 자체를 기다린다(20초 뒤 늦게 끝나도 로그인을 따라간다). 화면용 20초 기다림은 쓰지 않는다
-			checking = check(false);
+			// 확인 자체를 기다린다(20초 뒤 늦게 끝나도 로그인을 따라간다). 화면용 20초 기다림은 쓰지 않는다. 다시 확인이라 그 실패는 늘 받은 것으로 본다(계약 12)
+			checking = check(true);
 			void checking.then(() => {
 				if (auth.status === 'in') auth.tabLogins += 1;
 			});
