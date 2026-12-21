@@ -133,6 +133,33 @@ h3.sub{font:700 16px/1.4 var(--f-body);margin:28px 0 8px;color:#fff}
 .pair{display:flex;gap:12px;align-items:stretch}
 .arrow{align-self:center;font:700 24px/1 var(--f-body);color:#F5C842}
 .shot.mini .phone{width:390px}
+
+/* ───── 5절: 질문 줄에서 바로 빼기 ───── */
+.qrow{position:relative;display:flex;align-items:stretch;min-height:56px;border:2px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:0 3px 0 var(--ink);transition:transform .2s}
+.qrow .qb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:56px;padding:10px 12px;background:none;border:0;text-align:left;color:var(--ink);font:var(--t-body)}
+.qrow .qb .qt{flex:1;overflow-wrap:anywhere}.qrow .qb .arr{font:var(--t-row);color:var(--sub)}
+.qrow .xb{flex:none;align-self:center;width:48px;height:48px;display:grid;place-items:center;background:none;border:0}
+.qrow .xb span{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 16px/1 var(--f-body)}
+.qrow .hb{flex:none;width:48px;display:grid;place-items:center;background:none;border:0;border-left:1px dashed var(--hair);color:var(--ink)}
+.qrow .ck{flex:none;align-self:center;width:48px;height:48px;display:grid;place-items:center;background:none;border:0}
+.qrow .ck span{width:24px;height:24px;border-radius:6px;border:2px solid var(--ink);background:#fff;display:grid;place-items:center;font:700 16px/1 var(--f-body);color:#fff}
+.qrow .ck.on span{background:var(--ink)}
+.qrows{display:flex;flex-direction:column;gap:10px;list-style:none}
+.swrap{position:relative}
+.swrap .sact{position:absolute;right:0;top:0;bottom:3px;width:92px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:var(--r);background:var(--ink);color:#fff;font:var(--t-button-s)}
+.swrap .qrow.open{transform:translateX(-84px)}
+.showhit .qb,.showhit .xb,.showhit .hb{outline:1px dashed #1F5FA8;outline-offset:-1px;background:rgba(31,95,168,.14)}
+.tmock{position:absolute;left:20px;right:20px;bottom:24px;display:flex;align-items:center;gap:4px;padding:0 4px 0 16px;min-height:48px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);font:var(--t-body-strong);box-shadow:0 3px 0 var(--ink)}
+.tmock p{flex:1;padding:10px 0}
+.tmock button{flex:none;min-width:48px;min-height:48px;padding:0 12px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.shm{position:absolute;left:0;right:0;bottom:0;padding:12px 20px 24px;background:var(--paper);border-top:2px solid var(--ink);border-radius:20px 20px 0 0;display:flex;flex-direction:column;gap:12px}
+.shm .grab{width:40px;height:4px;border-radius:2px;background:var(--hair);align-self:center}
+.shm h3{font:var(--t-title);color:var(--ink)}.shm p{font:var(--t-body);color:var(--sub)}
+.btn.dl{background:var(--err);color:#fff;box-shadow:none;height:52px}
+.zhead{display:flex;align-items:center;justify-content:space-between}
+.zhead .btn.ghost{margin-left:auto;min-width:48px;padding:0 0 0 12px;justify-content:flex-end}
+.cbar{padding:12px 20px 0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -254,7 +281,50 @@ function sec4(){
   h+=shot('⑦ 미리 채운 이름 그대로','"2026 연말 회고"가 엽서 왼쪽 위에 --t-title로 보인다. 4단계에서 이름을 고치러 돌아가려면 ← (앞 단계로).',phone(390,'fir',head('누가 들어올까요?')+`<div class="pb">${sumB(S.d)}</div>`,'요약'));
   h+=shot('⑦ 고친 이름','고친 이름도 같은 자리.',phone(390,'fir',head('누가 들어올까요?')+`<div class="pb">${sumB(Object.assign({},S.d,{title:'2026 연말 회고 · 우리 가족'}))}</div>`,'요약'));
   return h+'</div>'}
-document.getElementById('root').innerHTML=sec1()+sec2()+sec3()+sec4();
+
+/* ───── 5절 ───── */
+const QL=['지금 이 순간 가장 마음에 남는 것은?','요즘 나를 웃게 하는 것은?','올해 가장 고마웠던 일은?'];
+const HANDLE='<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="#141414" stroke-width="2.5" stroke-linecap="round"/></svg>';
+function qrow(v,q,o={}){
+  const nm=esc(q);
+  const text=`<button class="qb" aria-label="${nm} 고치기"><span class="qt">${nm}</span><span class="arr" aria-hidden="true">›</span></button>`;
+  if(v==='da'&&o.mode) return `<li class="qrow"><button class="ck${o.on?' on':''}" role="checkbox" aria-checked="${!!o.on}" aria-label="${nm} 고르기"><span aria-hidden="true">${o.on?'✓':''}</span></button><span class="qb" style="cursor:default"><span class="qt">${nm}</span></span></li>`;
+  if(v==='na') return `<li class="swrap">${o.open?`<button class="sact" aria-label="${nm} 빼기">빼기</button>`:''}<div class="qrow${o.open?' open':''}">${text}<button class="hb" aria-label="${nm} 순서 옮기기">${HANDLE}</button></div></li>`;
+  if(v==='ga') return `<li class="qrow">${text}<button class="xb" aria-label="${nm} 빼기"><span aria-hidden="true">×</span></button><button class="hb" aria-label="${nm} 순서 옮기기">${HANDLE}</button></li>`;
+  return `<li class="qrow">${text}<button class="hb" aria-label="${nm} 순서 옮기기">${HANDLE}</button></li>`}
+function addSm(){return `<button class="btn line sm" style="margin-top:12px"><span class="plus" aria-hidden="true">+</span>&nbsp;질문 더하기</button>`}
+function trimPhone(v,w,o={}){
+  const qs=o.qs||QL;
+  const zone=qs.length?`<section aria-label="오늘"><div class="zhead"><h2 class="zh" style="margin:0">오늘</h2>${v==='da'?`<button class="btn ghost">${o.mode?'끝':'고르기'}</button>`:''}</div><ul class="qrows" style="margin-top:8px">${qs.map((q,i)=>qrow(v,q,Object.assign({},o,{open:o.openIdx===i,on:(o.on||[]).includes(i)}))).join('')}</ul></section>`:'';
+  const body=`<div class="pb${o.hit?' showhit':''}">${zone}<div>${qs.length<30&&!o.mode?addSm():''}</div></div>`;
+  const toast=o.toast?`<div class="tmock" role="status"><p>${o.toast}</p>${o.undo?'<button>되돌리기</button>':''}</div>`:'';
+  const bar=o.mode?`<div class="cbar"><button class="btn line">${(o.on||[]).length}개 빼기</button></div>`:'';
+  const sheet=o.sheet||'';
+  return phone(w,'fir',head('질문 다듬기')+body+bar+toast+sheet,'질문 다듬기').replace('class="phone','style="min-height:'+(o.minh||0)+'px'+(v==='na'?';overflow:hidden':'')+'" class="phone')}
+const sh=(t,l,btns)=>`<div class="dim"></div><div class="shm" role="dialog" aria-label="${t}"><div class="grab"></div><h3>${t}</h3><p>${l}</p>${btns}</div>`;
+function sec5(){
+  let h=`<h2 class="sec">5. 질문 줄에서 바로 빼기 (만들기 2단계 · 관리 질문 다듬기)</h2><p class="sechint">대표 12-22: 줄을 눌러 고치기 시트까지 가야 "이 질문 빼기"가 있다. 줄에서 바로 뺄 수 있게 한다. #674가 ▲▼를 오른쪽 ≡ 손잡이(48×48)로 바꾸는 중이라 ≡가 있는 줄을 전제로 그렸다. 줄 안 누르는 곳은 셋이고 서로 겹치지 않는다: 질문 글(고치기 시트, 높이 56 이상) · × (48×48) · ≡ (48 폭, 줄 높이). 파란 점선 프레임이 누르는 영역이다.</p>
+  <p class="sechint"><b>빼는 일이 곳마다 다르다.</b> 만들기: 서버 저장 전이라 줄만 없어진다. 확인 없음 + 되돌리기 토스트. 0개도 가능하고 다음에서 오류(flows 그대로). 관리: 답 없는 질문은 서버에서 <i>지우기</i>(되돌릴 수 없음) → 확인 시트. 답이 달린 질문은 지우기 대신 <i>보관</i>(되돌릴 수 있음) → 확인 없이 바로 + 되돌리기(=다시 보이기). 마지막 보이는 질문은 못 뺀다 → 안내 시트(지금 문구 lastTitle). 마지막 보이는 답을 0으로 만드는 보관은 서버가 거절한다(지금 notice).</p>`;
+  h+=`<h3 class="sub">안 가 · 줄 오른쪽 "×"와 "≡"<span class="rec">추천</span></h3><p class="sechint">[질문 글 ›] [×] [≡] 순서. × 는 말풍선 쓰기 시트의 칸 안 ×와 같은 검은 원(보이는 24, 누르는 48). ≡와는 점선 칸막이로 떨어져 있고 ×와 ≡ 사이 오누름을 막으려 ≡ 쪽에만 칸막이를 둔다.</p><div class="board">`;
+  h+=shot('가 · 만들기 · 390','질문 3개. 글 영역은 약 190px 폭.',trimPhone('ga',390,{minh:420}));
+  h+=shot('가 · 누르는 영역 · 390','글·×·≡ 겹침 없음. 가장 작은 폭 48.',trimPhone('ga',390,{hit:true,minh:420}));
+  h+=shot('가 · 뺀 직후 토스트','× → 확인 없이 줄이 사라지고 토스트 "질문을 뺐어요 [되돌리기]"(ActionToast, 5초, 되돌리면 제자리). 스크린리더에는 role=status로 한 번 읽는다.',trimPhone('ga',390,{qs:QL.slice(0,2),toast:'질문을 뺐어요',undo:true,minh:520}));
+  h+=shot('가 · 360','글 폭이 약 160으로 줄어 긴 질문은 3줄까지 접힌다. 줄 높이가 늘어도 ×·≡는 세로 가운데/전체 높이.',trimPhone('ga',360,{qs:[QL[0],'올해 나에게 가장 크게 다가온 변화와 그때의 마음은?',QL[2]],minh:440}));
+  h+=shot('가 · 모두 뺀 뒤(만들기)','0개: 구역과 줄이 없고 더하기만. "다음"을 누르면 flows 그대로 오류 한 줄(noQuestions).',trimPhone('ga',390,{qs:[],minh:300}));
+  h+=`</div><h3 class="sub">안 가 · 관리 질문 다듬기</h3><div class="board">`;
+  h+=shot('가 · 관리 · 답 없는 질문 ×','확인 시트 "이 질문을 지울까요?" 지우기(꽉 찬 빨강, 되돌릴 수 없는 일만 쓰는 규칙) / 그대로 두기. 지금 줄을 눌러 들어가는 시트와 같은 문구 재사용.',trimPhone('ga',390,{minh:560,sheet:sh('이 질문을 지울까요?','지운 질문은 되돌릴 수 없어요.','<button class="btn dl">지우기</button><button class="btn line">그대로 두기</button>')}));
+  h+=shot('가 · 관리 · 답이 달린 질문 ×','확인 없이 바로 보관: 줄이 "보관한 질문"으로 가고 토스트 "질문을 보관했어요 [되돌리기]"(=다시 보이기, 30개면 거절). 답은 그대로 남는다. 이 줄의 × 이름은 "보관"으로 바뀐다(aria-label "… 보관하기").',trimPhone('ga',390,{qs:QL.slice(0,2),toast:'질문을 보관했어요',undo:true,minh:520}));
+  h+=shot('가 · 관리 · 마지막 질문 ×','× 는 그대로 보이고, 누르면 안내 시트 "마지막 질문은 뺄 수 없어요"(지금 문구). 흐린 ×를 만들지 않는다(5-1 흐린 버튼 없음). 안내가 이유를 말해 주므로 숨기지 않는다.',trimPhone('ga',390,{qs:[QL[0]],minh:520,sheet:sh('마지막 질문은 뺄 수 없어요','질문이 없는 시즌은 둘 수 없어서, 이 질문을 빼려면 시즌을 지워야 해요.','<button class="btn line">알겠어요</button>')}));
+  h+=`</div><h3 class="sub">안 나 · 왼쪽으로 밀어 빼기</h3><p class="sechint">보이는 ×가 없고, 줄을 왼쪽으로 밀면 오른쪽에 "빼기"가 나온다. 장점: 줄이 가볍다. 단점: 숨은 동작이라 처음엔 모른다. 왼쪽 밀기는 iOS 뒤로 가기·≡ 끌기와 겹치기 쉽고 키보드·스크린리더는 길이 없다(보이는 길은 고치기 시트의 "이 질문 빼기", 사용자 지정 동작). 되돌리기·확인은 가와 같다.</p><div class="board">`;
+  h+=shot('나 · 평소 · 390','× 없음.',trimPhone('na',390,{minh:400}));
+  h+=shot('나 · 밀었을 때 · 390','줄이 84px 밀려 "빼기"(누르는 영역 92×줄 높이)가 보인다. 누르면 가의 뺀 직후와 같다.',trimPhone('na',390,{openIdx:1,minh:400}));
+  h+=shot('나 · 밀었을 때 · 360','',trimPhone('na',360,{openIdx:1,minh:400}));
+  h+=`</div><h3 class="sub">안 다 · "고르기" 모드로 여러 개 빼기</h3><p class="sechint">구역 머리 오른쪽 "고르기" → 줄 왼쪽에 체크 칸, ≡·› 숨김, 아래 "n개 빼기". 장점: 여러 개를 한 번에. 단점: 질문이 3–8개인 보통의 목록에서는 단계가 늘고(모드 켜기 → 고르기 → 빼기), 줄 하나 빼려면 3탭. 관리에서는 지우기·보관이 섞여 한 단추로 말하기 어렵다. 선택 수 "2개"는 점수가 아니라 이 동작의 대상이다.</p><div class="board">`;
+  h+=shot('다 · 평소 · 390','',trimPhone('da',390,{minh:420}));
+  h+=shot('다 · 고르기 모드 · 390','2개 골랐다. 되돌리기 토스트로 전체를 되돌린다.',trimPhone('da',390,{mode:true,on:[0,2],minh:420}));
+  h+=shot('다 · 고르기 모드 · 360','',trimPhone('da',360,{mode:true,on:[1],minh:420}));
+  return h+'</div>'}
+document.getElementById('root').innerHTML=sec1()+sec2()+sec3()+sec4()+sec5();
 </script>
 </body>
 </html>
