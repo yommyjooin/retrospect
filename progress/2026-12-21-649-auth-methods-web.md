@@ -9,10 +9,10 @@
 - 계정 삭제 다시 확인은 손대지 않음(2-7 6).
 
 ## 결정과 이유
-- 응답 타입: 서버 OpenAPI에 `/auth/methods`가 아직 없어 `features/auth/pending-wire.ts`에 손으로 씀. `send`의 경로 타입이 생성 `paths` 키라 `as ApiPath` 캐스트 한 곳.
+- 응답 타입: 처음에는 `pending-wire.ts` 손 타입이었다. 서버 머지 뒤 `npm run api:types`로 다시 생성하고 `wire.ts`의 `AuthMethodsWire = S['Methods']`로 바꿨다. `pending-wire.ts`·`as ApiPath` 캐스트는 지웠다.
 
 ## 남은 일
-- 서버 머지 뒤 `npm run api:types`로 스냅샷·`schema.d.ts` 다시 생성, `wire.ts`에 `AuthMethodsWire = S['AuthMethods']`, `pending-wire.ts`·캐스트 삭제.
+- (끝) 타입 재생성과 pending-wire 삭제.
 - flows 04-login 4-1 문장 고침(PM 몫, 보고에 제안).
 
 ## 다음 시작점

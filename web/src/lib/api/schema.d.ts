@@ -136,6 +136,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Methods
+         * @description 켜진 로그인 방법(#649). 인증·DB·문자·카카오 없이 `app.state.auth`만 읽는다.
+         */
+        get: operations["auth_methods_auth_methods_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/otp/request": {
         parameters: {
             query?: never;
@@ -1227,6 +1247,13 @@ export interface components {
             token: string;
             user: components["schemas"]["AuthUser"];
         };
+        /** Methods */
+        Methods: {
+            /** Kakao */
+            kakao: boolean;
+            /** Phone */
+            phone: boolean;
+        };
         /** MyAzit */
         MyAzit: {
             /**
@@ -2160,6 +2187,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_methods_auth_methods_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Methods"];
                 };
             };
         };

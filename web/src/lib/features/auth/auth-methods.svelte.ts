@@ -2,8 +2,7 @@
 // - 앱이 시작할 때 세션 확인과 함께 한 번 보낸다(`loadAuthMethods`, routes/+layout.ts). 같은 문서에서 다시 묻지 않는다.
 // - 결과 전(`known` false)에는 화면이 로그인 방법 버튼·두 계정 안내·꺼짐 문장을 그리지 않는다.
 // - 200이 아닌 응답·끊김·모양 다름·20초 시간 초과는 둘 다 켜짐으로 정한다. 20초 뒤 온 결과는 쓰지 않는다.
-import { send, type ApiPath } from '#lib/api/index.js';
-import type { AuthMethodsWire } from './pending-wire';
+import { send, type AuthMethodsWire } from '#lib/api/index.js';
 import { startSession } from './session';
 import { SESSION_CHECK_TIMEOUT_MS } from './state.svelte';
 
@@ -46,8 +45,7 @@ export function loadAuthMethods(): Promise<void> {
 	return (async () => {
 		try {
 			const api = await startSession();
-			// TODO(#649): 서버 OpenAPI에 올라오면 캐스트를 뺀다(pending-wire.ts)
-			const res = await send<unknown>(api, 'GET', '/auth/methods' as ApiPath, { signal: controller.signal });
+			const res = await send<unknown>(api, 'GET', '/auth/methods', { signal: controller.signal });
 			settle(res.ok && res.status === 200 ? parseAuthMethods(res.data) : null);
 		} catch {
 			settle(null);
