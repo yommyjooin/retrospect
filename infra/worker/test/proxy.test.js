@@ -194,6 +194,17 @@ test("성공 요청에는 로그를 남기지 않는다(console 호출 없음)",
   assert.deepEqual(c.seen, []);
 });
 
+test("upstream이 5xx를 돌려줘도 Worker는 로그를 남기지 않는다", async () => {
+  const c = captureConsole();
+  try {
+    const res = await handle(clientRequest("/me"), ENV, fakeFetch(() => new Response("x", { status: 502 })));
+    assert.equal(res.status, 502);
+  } finally {
+    c.restore();
+  }
+  assert.deepEqual(c.seen, []);
+});
+
 test("설정 오류 503은 reason config 한 줄만 남기고 요청 정보는 없다", async () => {
   const c = captureConsole();
   try {
