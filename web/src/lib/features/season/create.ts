@@ -61,17 +61,15 @@ export function replaceQuestion(list: readonly DraftQuestion[], key: number, tex
 	);
 }
 
-/** 같은 구역 안에서 한 칸 옮기기(끌기·키보드). 구역 밖으로는 옮기지 않는다 */
-export function moveWithinZone(list: readonly DraftQuestion[], key: number, delta: -1 | 1): DraftQuestion[] {
-	const i = list.findIndex((x) => x.key === key);
-	const j = i + delta;
-	const a = list[i];
-	const b = list[j];
-	if (!a || !b || a.zone !== b.zone) return [...list];
-	const out = [...list];
-	out[i] = b;
-	out[j] = a;
-	return out;
+/** 같은 구역 안에서 key를 구역 안 toIndex번(0부터)으로 옮긴다(끌기·키보드). 구역 밖으로는 옮기지 않는다 */
+export function moveToZoneIndex(list: readonly DraftQuestion[], key: number, toIndex: number): DraftQuestion[] {
+	const moving = list.find((x) => x.key === key);
+	if (!moving) return [...list];
+	const zoneItems = list.filter((x) => x.zone === moving.zone && x.key !== key);
+	if (toIndex < 0 || toIndex > zoneItems.length) return [...list];
+	zoneItems.splice(toIndex, 0, moving);
+	let n = 0;
+	return list.map((x) => (x.zone === moving.zone ? (zoneItems[n++] as DraftQuestion) : x));
 }
 
 /** 글자 수(코드 포인트, 계약 문자 수와 같은 셈) */
