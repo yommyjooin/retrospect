@@ -7,7 +7,7 @@
 // 멈춤의 뜻(배지 멈춤·다시 도는 때)은 pause.e2e.ts가 본다. 이 파일은 자리·모양·이름·초점·보이는 조건만 본다.
 import { expect, test, type Locator } from '@playwright/test';
 import { received } from '../azit-tab/fake-api';
-import { keepsakeImg } from '../azit-tab/helpers';
+import { keepsakeImg, keepsakeItems } from '../azit-tab/helpers';
 import { COPY, STEP_MS } from './copy';
 import { useHiddenBubbleEdition, useNormalBubbleEdition } from './hidden-edition';
 import {
@@ -22,7 +22,6 @@ import {
 	fieldValues,
 	fields,
 	freezeClock,
-	myIcon,
 	myRoom,
 	oldBubbleButton,
 	openMine,
@@ -62,8 +61,33 @@ async function boxOf(l: Locator, what: string): Promise<Box> {
 const overlaps = (a: Box, b: Box) =>
 	a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 
-const inside = (a: Box, b: Box) =>
-	a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.width <= b.x + b.width + 1 && a.y + a.height <= b.y + b.height + 1;
+/**
+ * 12-22 #677(PM 기본값): 두 단추는 방 그림 바로 아래, 방 밖 한 줄, 오른쪽 맞춤(멈추기 왼쪽, 말풍선 편집 오른쪽, 사이 8px),
+ * 방과 시작하기 카드(또는 목록) 사이. 허용 오차(test-designer 판단): 방 아래와의 틈 24 이하, 오른쪽 끝은 방 오른쪽 끝에서
+ * 안쪽 24(화면 여백) 안, 두 단추 사이 0–16.
+ */
+const RIGHT_SLACK = 24;
+const BELOW_GAP = 24;
+function rowProblems(room: Box, edit: Box, pause: Box | null): string[] {
+	const out: string[] = [];
+	const roomBottom = room.y + room.height;
+	const roomRight = room.x + room.width;
+	const both: [Box, string][] = [[edit, '편집 단추']];
+	if (pause) both.push([pause, '멈춤 단추']);
+	for (const [b, what] of both) {
+		if (b.y < roomBottom - 1) out.push(`${what} 위쪽 ${b.y.toFixed(1)}이 방 아래쪽 ${roomBottom.toFixed(1)}보다 위(방 안)`);
+		if (b.y - roomBottom > BELOW_GAP) out.push(`${what}가 방 바로 아래가 아님(틈 ${(b.y - roomBottom).toFixed(1)})`);
+	}
+	const editRight = edit.x + edit.width;
+	if (editRight > roomRight + 1 || editRight < roomRight - RIGHT_SLACK)
+		out.push(`편집 단추 오른쪽 끝 ${editRight.toFixed(1)}이 방 오른쪽 끝 ${roomRight.toFixed(1)}과 맞지 않음`);
+	if (pause) {
+		if (!(pause.y < edit.y + edit.height && pause.y + pause.height > edit.y)) out.push('두 단추가 같은 줄이 아님');
+		const gap = edit.x - (pause.x + pause.width);
+		if (gap < -1 || gap > 16) out.push(`멈춤 단추가 편집 단추 바로 왼쪽이 아님(사이 ${gap.toFixed(1)})`);
+	}
+	return out;
+}
 
 /** 지금 초점을 가진 요소가 이 단추다 */
 const isFocused = (l: Locator) => l.evaluate((el) => el === document.activeElement);
@@ -132,18 +156,37 @@ test.describe('bubble edit button and pause button (12-21 #644)', () => {
 		}
 	});
 
-	test('edit_button_is_the_rightmost_of_the_two_at_the_room_bottom_right_inside_the_room', async ({ page }) => {
+	test('both_buttons_sit_in_one_row_right_below_the_room_outside_it_right_aligned_with_pause_on_the_left', async ({ page }) => {
+		// 12-22 대표 #677 "멈추기와 말풍선 편집 버튼을 아지트 섹션의 아래로": 방 그림 밖 바로 아래 한 줄
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
 		const room = await boxOf(myRoom(page), '방');
 		const edit = await boxOf(editButton(page), '편집 단추');
 		const pause = await boxOf(pauseBadge(page), '멈춤 단추');
-		expect(inside(edit, room), '편집 단추는 방 그림 안').toBe(true);
-		expect(inside(pause, room), '멈춤 단추는 방 그림 안').toBe(true);
-		expect(edit.x + edit.width / 2, '편집 단추는 방 오른쪽 절반').toBeGreaterThan(room.x + room.width / 2);
-		expect(edit.y + edit.height / 2, '편집 단추는 방 아래쪽 절반').toBeGreaterThan(room.y + room.height / 2);
-		expect(pause.x + pause.width, '멈춤 단추는 편집 단추 왼쪽').toBeLessThanOrEqual(edit.x + 1);
-		expect(edit.x + edit.width, '편집 단추가 맨 오른쪽').toBeGreaterThan(pause.x + pause.width);
+		expect(rowProblems(room, edit, pause)).toEqual([]);
+	});
+
+	test('the_button_row_is_between_the_room_and_the_start_cards', async ({ page }) => {
+		await openMine(page, { bubbles: THREE, keepsakes: [] });
+		await expectShown(page, ALL, B1);
+		const edit = await boxOf(editButton(page), '편집 단추');
+		const pause = await boxOf(pauseBadge(page), '멈춤 단추');
+		const card = await boxOf(page.getByRole('link', { name: '새 시즌 만들기', exact: true }), '첫 시작하기 카드');
+		for (const [b, what] of [
+			[edit, '편집 단추'],
+			[pause, '멈춤 단추']
+		] as const) {
+			expect(b.y + b.height, `${what}는 시작하기 카드보다 위`).toBeLessThanOrEqual(card.y + 1);
+		}
+	});
+
+	test('with_one_bubble_the_edit_button_alone_keeps_the_right_end_below_the_room', async ({ page }) => {
+		await openMine(page, { bubbles: [B1], keepsakes: [] });
+		await expectShown(page, ALL, B1);
+		await expect(anyBadge(page)).toHaveCount(0);
+		const room = await boxOf(myRoom(page), '방');
+		const edit = await boxOf(editButton(page), '편집 단추');
+		expect(rowProblems(room, edit, null)).toEqual([]);
 	});
 
 	test('my_bubble_has_no_button_on_it_and_neither_button_sits_on_the_bubble', async ({ page }) => {
@@ -473,8 +516,8 @@ test.describe('touch on my bubble (❓Q11-644c default A)', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// 두 단추는 내 사람 아이콘·말풍선·받은 기념품(탁자 위)과 겹치지 않는다. 360×640(방 높이 280)에서도 같다.
-// 390·375·360·1280 모두 두 단추가 방 그림 안 오른쪽 아래(1280은 가운데 칸 480 안의 방).
+// 12-22 #677: 390·375·360×640·1280 모두 두 단추가 방 그림 바로 아래 방 밖 한 줄, 오른쪽 맞춤, 방 아래 목록보다 위
+// (1280은 가운데 칸 480 안의 방). 방 밖이라 사람 아이콘·말풍선·기념품과 겹칠 수 없다.
 for (const [id, viewport] of [
 	['w390', { width: 390, height: 844 }],
 	['w375', { width: 375, height: 667 }],
@@ -487,34 +530,22 @@ for (const [id, viewport] of [
 			await useNormalBubbleEdition(context);
 		});
 
-		test(`both_buttons_sit_inside_the_room_bottom_right_and_overlap_nothing_${id}`, async ({ page }) => {
+		test(`both_buttons_sit_in_one_row_right_below_the_room_above_the_list_and_overlap_nothing_${id}`, async ({ page }) => {
 			await openMine(page, { bubbles: THREE, keepsakes: [received(2025)] });
 			await expectShown(page, ALL, B1);
 			await expect(keepsakeImg(page, 2025)).toBeVisible();
 			const room = await boxOf(myRoom(page), '방');
 			const edit = await boxOf(editButton(page), '편집 단추');
 			const pause = await boxOf(pauseBadge(page), '멈춤 단추');
-			for (const [b, what] of [
-				[edit, '편집 단추'],
-				[pause, '멈춤 단추']
-			] as const) {
-				expect(inside(b, room), `${what}는 방 그림 안`).toBe(true);
-				expect(b.y + b.height / 2, `${what}는 방 아래쪽 절반`).toBeGreaterThan(room.y + room.height / 2);
-			}
-			expect(edit.x + edit.width / 2, '편집 단추는 방 오른쪽 절반').toBeGreaterThan(room.x + room.width / 2);
-			expect(pause.x + pause.width, '멈춤 단추는 편집 단추 왼쪽').toBeLessThanOrEqual(edit.x + 1);
+			expect(rowProblems(room, edit, pause)).toEqual([]);
 			expect(overlaps(edit, pause), '두 단추가 서로 겹치지 않는다').toBe(false);
-			const icon = await boxOf(myIcon(page), '내 아이콘');
-			const keepsake = await boxOf(keepsakeImg(page, 2025), '받은 기념품');
-			const [shown] = await shownTexts(page, [B1]);
-			if (!shown) throw new Error('말풍선이 보이지 않는다');
+			expect(edit.x + edit.width, '화면 안').toBeLessThanOrEqual(viewport.width + 0.5);
+			const item = await boxOf(keepsakeItems(page).first(), '첫 기념품 항목');
 			for (const [b, what] of [
 				[edit, '편집 단추'],
 				[pause, '멈춤 단추']
 			] as const) {
-				expect(overlaps(b, icon), `${what} × 내 사람 아이콘`).toBe(false);
-				expect(overlaps(b, keepsake), `${what} × 받은 기념품`).toBe(false);
-				expect(overlaps(b, shown.box), `${what} × 말풍선`).toBe(false);
+				expect(b.y + b.height, `${what}는 방 아래 목록보다 위`).toBeLessThanOrEqual(item.y + 1);
 			}
 		});
 
