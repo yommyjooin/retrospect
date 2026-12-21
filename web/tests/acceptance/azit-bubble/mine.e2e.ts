@@ -1,0 +1,288 @@
+// 내 아지트(/azit)의 아지트 말풍선과 안내 말풍선(#552). 판은 보통(숨김 판은 hidden.e2e.ts).
+// 명세: docs/design/flows/11-azit-diary.md "아지트 말풍선"(보이는 곳, 분기표: 내 아지트, 빈 아지트 한 문장, 안내 말풍선의 모양·이름,
+// 도는 규칙, 경계 "말풍선을 저장해 목록 빔 → 하나 이상"), 문구 docs/content/azit-bubble-copy.md 5·7절, 시안 design/current/azit-bubble-552.md.
+// 도는 것은 가짜 시계(page.clock)를 멈추고 4초씩 넘겨 잰다(world.ts expectRotation). 가짜 API = ../azit-tab/fake-api.ts + world.ts 덮개.
+import { expect, test } from '@playwright/test';
+import { received, upcoming } from '../azit-tab/fake-api';
+import { COPY } from './copy';
+import { BUBBLE_EDITION_KEY, useNormalBubbleEdition } from './hidden-edition';
+import {
+	Ticker,
+	editButton,
+	expectFirstShown,
+	expectRotation,
+	expectShown,
+	expectStays,
+	field,
+	fieldValues,
+	fields,
+	freezeClock,
+	guideButton,
+	myIcon,
+	myRoom,
+	openMine,
+	prepareMine,
+	sheet,
+	shownTexts
+} from './world';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
+
+const XMAS = '2026-12-25T19:00:00+09:00';
+const B1 = '오늘은 뜨개 하는 날';
+const B2 = '귤 까먹는 중';
+const B3 = '놀러 와 줘서 고마워';
+const THREE = [B1, B2, B3];
+const GUIDES = [COPY.keepsakeGuide, COPY.writeGuide];
+/** 이 화면에서 말풍선 자리에 나올 수 있는 글 모두 */
+const ALL = [...THREE, ...GUIDES];
+
+test.describe('my azit bubbles', () => {
+	test('normal_edition_key_is_on_the_device_before_the_app_runs', async ({ page }) => {
+		await openMine(page, { bubbles: [B1], keepsakes: [received(2025)] });
+		expect(await page.evaluate((k) => localStorage.getItem(k), BUBBLE_EDITION_KEY)).toBe('on');
+		await expect(editButton(page)).toHaveCount(1);
+	});
+
+	test('my_room_with_one_bubble_shows_it_above_my_icon_inside_the_room', async ({ page }) => {
+		await openMine(page, { bubbles: [B1], keepsakes: [received(2025)] });
+		await expectShown(page, ALL, B1);
+		const [shown] = await shownTexts(page, [B1]);
+		const icon = await myIcon(page).boundingBox();
+		const room = await myRoom(page).boundingBox();
+		expect(shown && icon && room, '말풍선·내 아이콘·방 상자').toBeTruthy();
+		if (!shown || !icon || !room) return;
+		const b = shown.box;
+		expect(b.y + b.height / 2, '말풍선 가운데가 내 아이콘 위쪽 1/4보다 위').toBeLessThan(icon.y + icon.height / 4);
+		expect(b.x < icon.x + icon.width && b.x + b.width > icon.x, '말풍선이 내 아이콘과 가로로 겹친다(머리 위)').toBe(true);
+		expect(b.y >= room.y - 1 && b.y + b.height <= room.y + room.height + 1, '말풍선이 방 그림 안').toBe(true);
+	});
+
+	test('my_bubble_is_one_button_named_edit_bubble_with_the_first_text_and_no_count', async ({ page }) => {
+		await openMine(page, { bubbles: THREE });
+		await expect(editButton(page)).toHaveCount(1);
+		// copy 5절 "말풍선 고치기. 지금 {첫 말풍선 글}". 개수·차례 숫자를 읽지 않는다
+		await expect(editButton(page)).toHaveAccessibleName(new RegExp(`^${COPY.editButtonPrefix}[^\\d]*${B1}[^\\d]*$`));
+		await expect(guideButton(page), '내 말풍선이 있으면 안내 말풍선이 없다').toHaveCount(0);
+	});
+
+	test('my_bubble_button_is_at_least_48px_tall', async ({ page }) => {
+		await openMine(page, { bubbles: [B1] });
+		const box = await editButton(page).boundingBox();
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(47.5);
+	});
+
+	test('my_room_with_one_bubble_never_changes', async ({ page }) => {
+		await openMine(page, { bubbles: [B1] });
+		await expectShown(page, ALL, B1);
+		await freezeClock(page);
+		await new Ticker(page).step(3);
+		await expectStays(page, ALL, B1, '12초 뒤');
+	});
+
+	test('my_room_with_three_bubbles_rotates_in_saved_order_every_4s_and_loops_forever', async ({ page }) => {
+		await openMine(page, { bubbles: THREE });
+		// 한 바퀴(12초) 뒤에도 멈추지 않는다(12-18 대표 "계속 돌게")
+		await expectRotation(page, ALL, [B1, B2, B3, B1, B2, B3, B1]);
+	});
+
+	test('my_bubbles_do_not_change_before_4s', async ({ page }) => {
+		await openMine(page, { bubbles: THREE });
+		await expectShown(page, ALL, B1);
+		await freezeClock(page);
+		await page.clock.runFor(3_000);
+		await expectStays(page, ALL, B1, '3초 뒤');
+	});
+
+	test('my_bubbles_hide_the_keepsake_guide_even_when_the_keepsake_list_is_empty', async ({ page }) => {
+		await openMine(page, { bubbles: [B1, B2], keepsakes: [] });
+		await expectRotation(page, ALL, [B1, B2, B1, B2]);
+		await expect(guideButton(page)).toHaveCount(0);
+		await expect(page.getByText(COPY.writeGuide, { exact: true })).toHaveCount(0);
+		await expect(page.getByText(COPY.keepsakeGuide, { exact: true })).toHaveCount(0);
+	});
+
+	test('empty_azit_guide_alternates_keepsake_guide_then_write_guide_forever', async ({ page }) => {
+		// 대표 2026-12-19: "기념품 안내 먼저 하고 쓰기 안내 하도록"
+		await openMine(page, { bubbles: [], keepsakes: [] });
+		await expectRotation(page, ALL, [
+			COPY.keepsakeGuide,
+			COPY.writeGuide,
+			COPY.keepsakeGuide,
+			COPY.writeGuide,
+			COPY.keepsakeGuide
+		]);
+	});
+
+	test('empty_azit_guide_is_one_button_named_write_bubble_while_either_guide_shows', async ({ page }) => {
+		await openMine(page, { bubbles: [], keepsakes: [] });
+		await expectFirstShown(page, ALL, COPY.keepsakeGuide);
+		await expectShown(page, ALL, COPY.keepsakeGuide);
+		await expect(guideButton(page)).toHaveCount(1);
+		await freezeClock(page);
+		await new Ticker(page).step();
+		await expectShown(page, ALL, COPY.writeGuide);
+		await expect(guideButton(page)).toHaveCount(1);
+		await expect(guideButton(page)).toHaveAccessibleName(COPY.guideButton);
+		await expect(editButton(page), '연필 배지 단추가 없다').toHaveCount(0);
+		const box = await guideButton(page).boundingBox();
+		expect(box?.height ?? 0, '안내 말풍선 단추 높이 48 이상').toBeGreaterThanOrEqual(47.5);
+	});
+
+	test('empty_azit_keeps_the_two_buttons_below_the_room', async ({ page }) => {
+		await openMine(page, { bubbles: [], keepsakes: [] });
+		for (const name of ['초대 코드로 들어가기', '새 시즌 만들기']) {
+			await expect(
+				page.getByRole('button', { name, exact: true }).or(page.getByRole('link', { name, exact: true }))
+			).toBeVisible();
+		}
+	});
+
+	for (const which of ['keepsake-guide', 'write-guide'] as const) {
+		test(`pressing_the_guide_opens_the_write_sheet_with_one_empty_focused_field_${which}`, async ({ page }) => {
+			const { api } = await openMine(page, { bubbles: [], keepsakes: [] });
+			await expectFirstShown(page, ALL, COPY.keepsakeGuide);
+			await expectShown(page, ALL, COPY.keepsakeGuide);
+			if (which === 'write-guide') {
+				await freezeClock(page);
+				await new Ticker(page).step();
+				await expectShown(page, ALL, COPY.writeGuide);
+			}
+			await guideButton(page).click();
+			const s = sheet(page);
+			await expect(s).toBeVisible();
+			await expect(fields(s)).toHaveCount(1);
+			await expect(field(s, 0)).toHaveValue('');
+			await expect(field(s, 0)).toBeFocused();
+			expect(api.callsTo('PUT /me/azit/bubbles'), '여는 것만으로 저장하지 않는다').toEqual([]);
+		});
+	}
+
+	for (const [id, keepsakes] of [
+		['upcoming-only', [upcoming(XMAS)]],
+		['received', [received(2025)]],
+		['received-and-upcoming', [upcoming(XMAS), received(2025)]]
+	] as const) {
+		test(`with_keepsakes_the_guide_is_the_write_guide_only_and_does_not_rotate_${id}`, async ({ page }) => {
+			await openMine(page, { bubbles: [], keepsakes: [...keepsakes] });
+			await expectShown(page, ALL, COPY.writeGuide);
+			await expect(guideButton(page)).toHaveCount(1);
+			await freezeClock(page);
+			await new Ticker(page).step(3);
+			await expectStays(page, ALL, COPY.writeGuide, '12초 뒤');
+			await expect(page.getByText(COPY.keepsakeGuide, { exact: true })).toHaveCount(0);
+		});
+	}
+
+	test('before_the_nickname_there_is_no_guide_bubble_and_only_the_keepsake_guide_stays', async ({ page }) => {
+		await openMine(page, { nickname: null, bubbles: [], keepsakes: [] });
+		await expectShown(page, ALL, COPY.keepsakeGuide);
+		await expect(guideButton(page)).toHaveCount(0);
+		await expect(editButton(page)).toHaveCount(0);
+		await freezeClock(page);
+		await new Ticker(page).step(2);
+		await expectStays(page, ALL, COPY.keepsakeGuide, '8초 뒤');
+		await expect(page.getByText(COPY.writeGuide, { exact: true })).toHaveCount(0);
+	});
+
+	test('before_the_nickname_with_keepsakes_there_is_no_bubble_at_all', async ({ page }) => {
+		await openMine(page, { nickname: null, bubbles: [], keepsakes: [received(2025)] });
+		await expect(page.getByRole('listitem').first()).toBeVisible();
+		await expectStays(page, ALL, null, '닉네임 짓기 전');
+		await expect(guideButton(page)).toHaveCount(0);
+	});
+
+	test('while_my_azit_is_loading_the_bubble_spot_is_empty', async ({ page }) => {
+		const { api } = await prepareMine(page, { bubbles: THREE, keepsakes: [] });
+		let release: () => void = () => undefined;
+		const gate = new Promise<void>((r) => (release = r));
+		const base = api.overrides.get('GET /me/azit');
+		api.on('GET /me/azit', async (call, a) => {
+			await gate;
+			return base?.(call, a);
+		});
+		await page.goto('/azit');
+		await expect(myRoom(page)).toBeVisible();
+		await expect(page.getByText('불러오는 중…', { exact: true })).toBeVisible();
+		await expectStays(page, ALL, null, '불러오는 중');
+		await expect(guideButton(page)).toHaveCount(0);
+		await expect(editButton(page)).toHaveCount(0);
+		release();
+		await expectShown(page, ALL, B1, '받은 뒤 첫 말풍선부터');
+	});
+
+	for (const [id, reply] of [
+		['503', { status: 503, body: { error: 'unavailable' } }],
+		['offline', { status: 0, abort: true }]
+	] as const) {
+		test(`when_my_azit_fails_the_bubble_spot_is_empty_${id}`, async ({ page }) => {
+			const { api } = await prepareMine(page, { bubbles: THREE, keepsakes: [] });
+			api.on('GET /me/azit', () => ({ ...reply }));
+			await page.goto('/azit');
+			await expect(myRoom(page)).toBeVisible();
+			await expect(page.getByRole('button', { name: '다시 시도하기', exact: true })).toBeVisible();
+			await expectStays(page, ALL, null, '불러오기 실패');
+			await expect(guideButton(page)).toHaveCount(0);
+			await expect(editButton(page)).toHaveCount(0);
+		});
+	}
+
+	test('pressing_my_bubble_opens_the_sheet_with_saved_fields_in_order', async ({ page }) => {
+		const { api } = await openMine(page, { bubbles: THREE });
+		await expectShown(page, ALL, B1);
+		await editButton(page).click();
+		const s = sheet(page);
+		await expect(s).toBeVisible();
+		expect(await fieldValues(s)).toEqual(THREE);
+		expect(api.callsTo('PUT /me/azit/bubbles')).toEqual([]);
+	});
+
+	test('opening_the_sheet_stops_rotation_and_closing_restarts_from_the_first', async ({ page }) => {
+		await openMine(page, { bubbles: THREE });
+		const t = await expectRotation(page, ALL, [B1, B2]);
+		await editButton(page).click();
+		await expect(sheet(page)).toBeVisible();
+		await t.step(3);
+		await page.keyboard.press('Escape');
+		await expect(sheet(page)).toHaveCount(0);
+		await expectShown(page, ALL, B1, '시트를 닫은 뒤 첫 글부터');
+		await t.step();
+		await expectShown(page, ALL, B2, '닫은 뒤 4초');
+	});
+
+	test('reopening_my_room_starts_again_from_the_first_bubble', async ({ page }) => {
+		await openMine(page, { bubbles: THREE });
+		await expectRotation(page, ALL, [B1, B2, B3]);
+		await page.reload();
+		await expect(myRoom(page)).toBeVisible();
+		await expectShown(page, ALL, B1, '새로고침 뒤');
+	});
+});
+
+test.describe('my azit bubbles with reduced motion', () => {
+	test.use({ reducedMotion: 'reduce' });
+
+	test('reduced_motion_my_three_bubbles_stay_on_the_first', async ({ page }) => {
+		await openMine(page, { bubbles: THREE });
+		await expectShown(page, ALL, B1);
+		await freezeClock(page);
+		await new Ticker(page).step(4);
+		await expectStays(page, ALL, B1, '움직임 줄이기 16초 뒤');
+	});
+
+	test('reduced_motion_empty_azit_guide_stays_on_the_keepsake_guide', async ({ page }) => {
+		await openMine(page, { bubbles: [], keepsakes: [] });
+		await expectFirstShown(page, ALL, COPY.keepsakeGuide);
+		await expectShown(page, ALL, COPY.keepsakeGuide);
+		await freezeClock(page);
+		await new Ticker(page).step(4);
+		await expectStays(page, ALL, COPY.keepsakeGuide, '움직임 줄이기 16초 뒤');
+		await guideButton(page).click();
+		await expect(sheet(page)).toBeVisible();
+	});
+});

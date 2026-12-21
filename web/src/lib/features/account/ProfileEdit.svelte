@@ -336,7 +336,7 @@
 		if (!active) return;
 		sending = false;
 		if (res.kind === 'ok') {
-			markIcon(res.icon, res.changeable);
+			markIcon(res.icon, res.changeable, res.sentAt);
 			icon = res.icon;
 			faceEditable = res.changeable;
 			endChoosing();
@@ -394,7 +394,7 @@
 		if (!active) return;
 		sending = false;
 		if (res.kind === 'ok') {
-			markNickname(res.nickname, res.changeable);
+			markNickname(res.nickname, res.changeable, res.sentAt);
 			nickname = res.nickname;
 			if (!res.changeable) {
 				nicknameEditable = false;

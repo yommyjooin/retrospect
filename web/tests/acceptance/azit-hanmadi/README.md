@@ -1,6 +1,6 @@
 > 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #511), 2026-12-17. 상태: 구현 전(지금 실패한다). 2026-12-17 #546 #545(한마디 요청 결과)로 `request-results`·`parity-results`를 더하고 오류 줄 자리를 "위"로 좁힘.
 
-> **#568 acceptance-change(2026-12-19, test-designer)**: 대표 U1(12-19)로 시즌 안 목록에는 한마디 목록·입력 줄·답마다 "다시 시도하기"가 없다. 카드를 누르면 한 장 화면이다. 그래서 `view`·`write`·`failure`·`parity`·`principles`는 파일 첫머리 `test.skip`으로 멈췄다(앞 판 기록으로 남김). `surface.ts`는 가람 질문 0 답의 **한 장 화면**을 가리키도록 바꿨다. 그래서 `request-results`·`parity-results`(07 "한마디 요청 결과" 표)는 한 장 화면에서 그대로 돈다. `access`는 그대로다. 새 규칙은 `../season-view/README.md`.
+> **#568 acceptance-change(2026-12-19, test-designer)**: 대표 U1(12-19)로 시즌 안 목록에는 한마디 목록·입력 줄·답마다 "다시 시도하기"가 없다. 카드를 누르면 한 장 화면이다. 그래서 `view`·`write`·`failure`·`parity`·`principles`는 파일 첫머리 `test.skip`으로 멈췄다. **#590(2026-12-20)**: `view`·`write`·`failure`·`principles`는 지웠다. `../season-view/one-page-hanmadi.e2e.ts`가 한 장 화면에서 대신한다. `parity`는 skip 그대로 남았다. `surface.ts`는 가람 질문 0 답의 **한 장 화면**을 가리키도록 바꿨다. 그래서 `request-results`·`parity-results`(07 "한마디 요청 결과" 표)는 한 장 화면에서 그대로 돈다. `access`는 그대로다. 새 규칙은 `../season-view/README.md`.
 
 # 인수 테스트: 남의 아지트 시즌 안 화면의 한마디(`/azit/{닉네임}/{초대 코드}`)
 
@@ -22,7 +22,7 @@
 - `playwright.config.ts`의 `testMatch`(`acceptance/**/*.e2e.ts`)가 이 폴더를 이미 줍는다. 프로젝트는 설정의 셋(chromium-360, chromium-390, webkit-390) 그대로다.
 - 화면이 없으면 테스트마다 기다림 한도까지 기다린다. 확인할 때는 `--timeout=15000`이 빠르다. 다른 작업과 같이 돌리면 `PW_PORT=<포트>`.
 - 테스트 자체 검증(2026-12-17 #546 #545): `../hanmadi/README.md` "테스트 방식"의 같은 날 줄. 지금 구현에서 이 폴더의 새 테스트 중 실패: 아지트 쪽 GET 403·404 넷, POST 403·404 둘, 429, 401 넷, parity `delete_401`(아지트에서 지우기 401 뒤 알림 글이 그 답 밖에 하나 더 있음)·`after_a_401_both_screens_go_to_the_same_address`.
-- CI 목록(`ci.yml` web-e2e `playwright test --list`, `tests/rules/ci-steps.test.ts`)에 이 폴더의 e2e 여덟(`view`, `write`, `failure`, `access`, `parity`, `principles`, `request-results`, `parity-results`)을 더해야 한다(PM 몫).
+- CI 목록(`ci.yml` web-e2e `playwright test --list`, `tests/rules/ci-steps.test.ts`)에 이 폴더의 e2e 넷(`access`, `parity`, `request-results`, `parity-results`)이 있다(#590에서 지운 넷을 뺐다).
 
 ## 테스트 방식
 
@@ -70,15 +70,15 @@
 |---|---|
 | `fake.ts` | 가짜 셋 겹치기, `author_nickname` 거르기 |
 | `helpers.ts` | article 범위 셀렉터(hanmadi 이름 그대로), 오류 줄 자리, 시험 한마디 |
-| `view.e2e.ts` | 답마다 그 답의 한마디(닉네임·본문·서울 날짜 경계), 다른 답에 섞이지 않음, 최신순(두 답), 같은 시각은 서버 순서, 얼굴, 내 것 "(나)"·지우기·남의 것 없음, 요청은 O의 답 id마다, 불러오는 중에도 답 본문, 한마디 없는 답에 빈 줄·문장 없음, 남의 숨긴 한마디 없음, 내 숨겨진 한마디 그대로, 숨기기 버튼 없음, "내 답에 한마디" 없음, fast-check 서버 순서 |
-| `write.e2e.ts` | 답마다 입력 줄·쓰기(둘), 속성·48px, 본문 아래, 쓰기 → 맨 위·토스트·비움·요청 경로, 다른 답 그대로, 초안 안 섞임, 첫 한마디, Enter, 22번째(상한 없음), 빈 값·공백 셋, 200자(입력·붙여 넣기·정확히 200), 보내는 중, 지우기 → 시트 → 사라짐, Esc, 이미 지운 것(404), 지우기 실패, 지우고 다시 쓰기 |
-| `failure.e2e.ts` | 불러오기 503·끊김 → 그 답 아래 다시 시도하기·본문 그대로 → 다시 부름, 한 답 실패가 다른 답을 막지 않음, 쓰기 500·503·끊김 → 오류 줄·글 남음, 다시 쓰기 한 번, 다른 답 입력 그대로, 거절(나만 보기 404, 403, 404, 409 둘) → 안내·글 남음, 429 → 오류 줄·숫자 없음·글 남음·다시 보냄·37 안 보임 |
+| ~~`view.e2e.ts`~~ | #590에서 지움(`../season-view/one-page-hanmadi.e2e.ts`) |
+| ~~`write.e2e.ts`~~ | #590에서 지움(`../season-view/one-page-hanmadi.e2e.ts`) |
+| ~~`failure.e2e.ts`~~ | #590에서 지움(`../season-view/one-page-hanmadi.e2e.ts`) |
 | `access.e2e.ts` | 로그인 전 → `/`·한마디 요청 없음, 함께하지 않은 사람·답 목록 404 → 답 본문·입력 줄·목록·요청 없음, O의 답 없음(빈 상태) → 입력 줄·요청 없음, 남의 답에 달린 한마디는 없음·요청 없음 |
 | `surface.ts` | 이 화면을 `../hanmadi/surface.ts`의 `Surface`로(`azitSurface`) |
 | `request-results.e2e.ts` | `../hanmadi/request-results.ts`의 같은 테스트를 이 화면에 + 두 답이 함께 GET 401 |
 | `parity-results.e2e.ts` | 같은 응답에 두 화면 결과 요약이 같다, 401 뒤 두 화면이 같은 주소로 간다 |
 | `parity.e2e.ts` | 같은 세계에서 넘겨보기 카드와 아지트 화면의 두 답 한마디 글 목록이 같다, 아지트에서 쓴 한마디가 넘겨보기 카드 맨 위 |
-| `principles.e2e.ts` | 48px·13px(한마디 있는 화면, 불러오기 실패, 쓰기 실패), 개수 숫자 없음(3개, 쓴 뒤 4개), 진행·점수 없음 |
+| ~~`principles.e2e.ts`~~ | #590에서 지움(`../season-view/one-page-hanmadi.e2e.ts`) |
 
 ## 모호한 점
 

@@ -11,6 +11,7 @@ export type {
 	SessionTransport
 } from './client';
 export { send } from './result';
+export { setSessionEpochReader } from './session-epoch';
 export type { ApiResult } from './result';
 export { recordRevealSeen } from './reveal-seen';
 export type { RevealSeenResult } from './reveal-seen';

@@ -37,6 +37,12 @@ WARNING 한 줄(문제 있는 이름만), 셋 다 맞으면 `KakaoApi` + INFO `K
 그 컨텍스트를 레코드 속성 `_retro_context`로 붙여 `app.logs.format_record`가 읽는다.
 `_RequestLog`(`_OriginGuard` 안쪽)가 요청 로그 줄을 남긴다(막힌 요청은 남지 않는다).
 
+요청 본문 크기 상한(#573): `_BodyLimit`가 `_CatchAll` 바로 안쪽에서 모든 HTTP 요청의 본문을
+131072바이트로 막는다(`413 {"error": "body_too_large"}`). 바깥의 `_OriginGuard`·사전 요청 응답이
+먼저 끝낸 요청은 본문을 보지 않는다. `Content-Length`가 상한을 넘으면 읽지 않고, 그 밖은
+엔드포인트 전에 읽으면서 센다. `POST /client-reports`는 자기 상한(16384)을 따라 제외한다.
+413도 `_WebHeaders`·`_RequestLog`를 지난다.
+
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 
 OpenAPI(#86): 라우터가 엔드포인트마다 성공 모델과 오류 상태 코드를 적는다.
@@ -634,6 +640,76 @@ def _log_request(scope: Scope, headers: Headers, status: int, started: int) -> N
     _requests_logger.log(level, "request", extra={_LINE_ATTR: line})
 
 
+_MAX_BODY_BYTES: Final = 131072
+_CLIENT_REPORTS_PATH: Final = "/client-reports"
+_HTTP_BLANKS: Final = b" \t"
+_LIMIT_DIGITS: Final = str(_MAX_BODY_BYTES).encode()
+
+
+def _declared_over_limit(scope: Scope) -> bool:
+    """`Content-Length`가 정확히 하나이고 앞뒤 공백·탭을 지운 ASCII 숫자이며 상한보다 큰가."""
+    values = [v for k, v in scope["headers"] if k.lower() == b"content-length"]
+    if len(values) != 1:
+        return False
+    digits = values[0].strip(_HTTP_BLANKS)
+    if not digits.isdigit():  # bytes.isdigit()는 ASCII 숫자만 본다
+        return False
+    digits = digits.lstrip(b"0")
+    # `int()`를 쓰지 않는다: 아주 긴 수도 자릿수와 사전순으로 비교한다.
+    return len(digits) > len(_LIMIT_DIGITS) or (
+        len(digits) == len(_LIMIT_DIGITS) and digits > _LIMIT_DIGITS
+    )
+
+
+class _BodyLimit:
+    """본문이 131072바이트를 넘으면 `413 {"error": "body_too_large"}`로 막는 순수 ASGI 미들웨어.
+
+    `_CatchAll` 바로 안쪽이라 413에도 CORS·`X-Request-Id`·요청 로그가 붙고, 엔드포인트의 모든 검사
+    (인증·CSRF·준비 확인)보다 먼저다. `POST /client-reports`는 자기 상한을 따르므로 건드리지 않는다.
+    `Content-Length`가 상한을 넘으면 본문을 읽지 않는다. 그 밖은 `more_body: false`까지 읽으며 센다
+    (헤더를 믿지 않는다). 상한을 넘기는 조각이 오면 그 조각을 버리고 더 읽지 않는다. 읽은 메시지는
+    같은 순서로 안쪽 앱에 다시 준다. 버퍼는 상한 + 조각 하나를 넘지 않는다.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or (
+            scope["method"] == "POST" and scope["path"] == _CLIENT_REPORTS_PATH
+        ):
+            await self.app(scope, receive, send)
+            return
+        if _declared_over_limit(scope):
+            await self._too_large(scope, receive, send)
+            return
+        replay: list[Message] = []
+        size = 0
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":  # http.disconnect: 모은 것과 함께 넘긴다
+                replay.append(message)
+                break
+            size += len(message.get("body", b""))
+            if size > _MAX_BODY_BYTES:
+                await self._too_large(scope, receive, send)
+                return
+            replay.append(message)
+            if not message.get("more_body"):
+                break
+        pending = iter(replay)
+
+        async def replayed() -> Message:
+            message = next(pending, None)
+            return message if message is not None else await receive()
+
+        await self.app(scope, replayed, send)
+
+    @staticmethod
+    async def _too_large(scope: Scope, receive: Receive, send: Send) -> None:
+        await JSONResponse({"error": "body_too_large"}, status_code=413)(scope, receive, send)
+
+
 class _CatchAll:
     """잡히지 않은 예외를 `503 {"error": "unavailable"}`으로 바꾸는 순수 ASGI 미들웨어.
 
@@ -727,9 +803,10 @@ def create_app(
     app.state.web_origins = web_origins
     # 클라이언트 보고(#80)가 횟수 창과 분을 이 시계로 판단한다(contracts/client-reports.md).
     app.state.clock = now
+    app.add_middleware(_BodyLimit)
     app.add_middleware(_CatchAll)
     # 나중에 넣은 미들웨어가 바깥이다. 바깥부터: ServerErrorMiddleware → _RequestIds →
-    # (_OriginGuard) → _RequestLog → _WebHeaders → _CatchAll → 라우터.
+    # (_OriginGuard) → _RequestLog → _WebHeaders → _CatchAll → _BodyLimit → 라우터.
     app.add_middleware(_WebHeaders, origins=web_origins)
     app.add_middleware(_RequestLog)
     if guarding:

@@ -1,6 +1,6 @@
 // 다이어리 두 단계(#480): 시즌 목록 화면 → 시즌 안 화면(/diary/{시즌 id}) → ← 또는 기기 뒤로 가기 → 시즌 목록 화면.
 // 보던 스크롤 자리, 돌아올 때 다시 부르기(바꾼 것이 있을 때만), 아래 탭 "다이어리"를 다시 누름, 주소로 바로 열기(처음부터 limit 50,
-// 찾으면 멈춤), 내 다이어리에 없는 시즌 주소(목록 + 토스트, 기록을 남기지 않음), 시즌 안 화면에 마당 가는 길 없음(Q11-480d A).
+// 찾으면 멈춤), 내 다이어리에 없는 시즌 주소(목록 + 토스트, 기록을 남기지 않음). 시즌 안 화면의 마당 길(#544)은 yard-link.e2e.ts.
 // 명세: docs/design/flows/11-azit-diary.md "다이어리 두 단계: 시즌 목록 → 시즌 안 (12-16 #480)"(들어오는 길, 화면 순서, 주소,
 // 시즌 안 화면 표, 빈 상태·로딩·오류, 다시 부르기, 경계), requirements/diary.md "화면 순서" 12-16 #480, contracts/diary.md
 // (GET /me/diary limit·cursor, DiarySeason.id).
@@ -325,22 +325,8 @@ test.describe("season address", () => {
 });
 
 test.describe("season page", () => {
-  test("season_page_has_no_way_to_the_yard", async ({ page }) => {
-    // Q11-480d A(12-16 대표 "5번은 마당으로 가는길 없는걸로."): 마당은 시즌 탭에서 간다
-    const api = await openDiary(page, { seasons: [book(), yearEnd()] }, T_BOOK);
-    const hrefs = await page
-      .locator("a[href]")
-      .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
-    expect(hrefs.filter((h) => /^\/i\//.test(h) || h.includes("/i/"))).toEqual(
-      [],
-    );
-    await expect(
-      page
-        .getByRole("link", { name: /마당/ })
-        .or(page.getByRole("button", { name: /마당/ })),
-    ).toHaveCount(0);
-    expect(api.calls.filter((c) => c.path.startsWith("/invites/"))).toEqual([]);
-  });
+  // season_page_has_no_way_to_the_yard(Q11-480d A)는 뺐다. 12-17 대표 결정(#544, 원문 "다이어리에서 마당으로 가는 링크 추가해줘.")이
+  // Q11-480d A를 덮었다. 마당 길은 yard-link.e2e.ts가 본다.
 
   test("season_page_head_shows_the_reveal_day_and_the_season_name", async ({
     page,

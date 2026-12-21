@@ -507,6 +507,18 @@
             "title": "Id",
             "type": "string"
           },
+          "invite_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "보여주는 형 XXXX-XXXX. 지운 시즌이면 null(#544)",
+            "title": "Invite Code"
+          },
           "is_closed": {
             "description": "닫힌 시즌이면 true(#322)",
             "title": "Is Closed",
@@ -542,6 +554,7 @@
           "is_solo",
           "is_deleted",
           "is_closed",
+          "invite_code",
           "answers"
         ],
         "title": "DiarySeason",

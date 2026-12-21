@@ -359,3 +359,110 @@ test.describe("diary actions menu with the one page", () => {
     await expect(card(page, q0)).toContainText(C_NEW);
   });
 });
+
+test.describe("diary season head tag", () => {
+  // flows 11 "두 화면이 다른 곳" 머리 띠(다이어리): 공개일 줄은 왼쪽부터 공개일 → 꼬리표 "닫힘"/"지운 시즌" → (오른쪽 끝) "마당 보기".
+  // "마당 보기" 줄: 지운 시즌에는 없다(invite_code null). 닫힌 시즌에는 꼬리표 "닫힘"과 함께 있다(12-17 대표 #544, #559 뒤).
+  // 좁은 폭에서 "마당 보기"가 아랫줄로 내려가는 것은 #619가 맡는다(design/current/diary-1216.md 241). 여기서는 "한 줄"을 보지 않고
+  // 순서(공개일 → 꼬리표 → 마당 보기)와 "마당 보기"의 오른쪽 끝이 공개일 줄 칸의 오른쪽 끝인지만 본다(12-20 PM).
+  for (const [id, season, tag, hasYard] of [
+    ["closed", { closed: true }, "닫힘", true],
+    ["deleted", { deleted: true }, "지운 시즌", false],
+  ] as const) {
+    test(`the_${id}_tag_follows_the_reveal_day_${hasYard ? "and_comes_before_the_yard_link_at_the_right_end" : "and_ends_the_line_without_a_yard_link"}`, async ({
+      page,
+    }) => {
+      const o = await openList(page, S, {
+        answers: answers(2),
+        diarySeason: season,
+      });
+      const yard = page.getByRole("link", { name: /마당 보기$/ });
+      await expect(
+        yard,
+        hasYard ? "닫힌 시즌에는 마당 보기가 하나" : "지운 시즌에는 마당 보기가 없다",
+      ).toHaveCount(hasYard ? 1 : 0);
+      const firstTop = await card(page, o.questions[0] ?? "").evaluate(
+        (el) => el.getBoundingClientRect().top,
+      );
+      const r = await page.evaluate(
+        ({ tag, day, above, hasYard }) => {
+          type R = { text: string; l: number; r: number; t: number; b: number; node: Node };
+          const rects: R[] = [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const text = (n.textContent ?? "").trim();
+            const el = n.parentElement;
+            if (!text || !el || el.closest('[role="dialog"]')) continue;
+            const cs = getComputedStyle(el);
+            if (cs.visibility === "hidden" || cs.display === "none") continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const b = range.getBoundingClientRect();
+            if (!b.width || !b.height || b.bottom > above + 1) continue;
+            rects.push({ text, l: b.left, r: b.right, t: b.top, b: b.bottom, node: n });
+          }
+          const dayLine = rects.find((x) => x.text.includes(day));
+          const chip = rects.find((x) => x.text === tag);
+          if (!dayLine || !chip) return null;
+          const onRow = (x: { t: number; b: number }) => {
+            const cy = (x.t + x.b) / 2;
+            return cy > dayLine.t && cy < dayLine.b;
+          };
+          const base = {
+            sameRow: onRow(chip),
+            afterDay: chip.l >= dayLine.r - 1,
+            rightOfChip: rects
+              .filter((x) => x !== chip && x.l >= chip.r - 1 && onRow(x))
+              .map((x) => x.text),
+          };
+          if (!hasYard) return { ...base, yard: null };
+          const link = Array.from(document.querySelectorAll("a")).find((a) =>
+            /마당 보기$/.test((a.getAttribute("aria-label") ?? a.textContent ?? "").trim()),
+          );
+          if (!link) return { ...base, yard: null };
+          // 보이는 글 "마당 보기"의 자리(링크 상자는 누르는 영역 48px을 위해 글보다 크다)
+          const lr = document.createRange();
+          lr.selectNodeContents(link);
+          const lb = lr.getBoundingClientRect();
+          // 공개일 줄 칸: 공개일 글과 마당 보기를 함께 품는 가장 가까운 요소. 오른쪽 끝은 안쪽 여백·테두리를 뺀 내용 끝
+          let box: Element | null = dayLine.node.parentElement;
+          while (box && !box.contains(link)) box = box.parentElement;
+          if (!box) return { ...base, yard: null };
+          const bs = getComputedStyle(box);
+          const boxRight =
+            box.getBoundingClientRect().right -
+            parseFloat(bs.paddingRight) -
+            parseFloat(bs.borderRightWidth);
+          // 같은 줄: 세로 범위가 겹친다
+          const sameRowAsChip = lb.top < chip.b - 1 && lb.bottom > chip.t + 1;
+          return {
+            ...base,
+            yard: {
+              sameRowAsChip,
+              rightOfChip: lb.left >= chip.r - 1,
+              belowChip: lb.top >= chip.b - 1,
+              rightEndGap: Math.abs(lb.right - boxRight),
+            },
+          };
+        },
+        { tag, day: "11월 30일", above: firstTop, hasYard },
+      );
+      expect(r, `머리에 공개일 글과 꼬리표 ${tag}`).not.toBeNull();
+      expect(r?.sameRow, "꼬리표는 공개일 글과 같은 줄").toBe(true);
+      expect(r?.afterDay, "꼬리표는 공개일 글 뒤").toBe(true);
+      if (!hasYard) {
+        expect(r?.rightOfChip, "꼬리표가 줄 끝(오른쪽에 같은 줄 글이 없다)").toEqual([]);
+        return;
+      }
+      const y = r?.yard;
+      expect(y, "마당 보기와 공개일 줄 칸").toBeTruthy();
+      if (y?.sameRowAsChip)
+        expect(y.rightOfChip, "같은 줄이면 마당 보기는 꼬리표 오른쪽").toBe(true);
+      else expect(y?.belowChip, "아랫줄이면 마당 보기는 꼬리표 아래").toBe(true);
+      expect(
+        y?.rightEndGap ?? 99,
+        "마당 보기의 오른쪽 끝 = 공개일 줄 칸의 오른쪽 끝(1px 안)",
+      ).toBeLessThanOrEqual(1);
+    });
+  }
+});

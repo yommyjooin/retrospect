@@ -26,6 +26,8 @@ export type DiarySeason = {
 	readonly isDeleted: boolean;
 	/** 닫힌 시즌(#322). 지운 시즌이면 꼬리표는 "지운 시즌"만 보인다(Q-322a) */
 	readonly isClosed: boolean;
+	/** 그 시즌 마당의 초대 코드(#544). 지운 시즌은 null이고 그때는 마당 길이 없다 */
+	readonly inviteCode: string | null;
 	readonly answers: readonly DiaryAnswer[];
 };
 
@@ -51,6 +53,7 @@ export function toDiarySeason(w: DiarySeasonWire): DiarySeason {
 		isSolo: w.is_solo,
 		isDeleted: w.is_deleted,
 		isClosed: w.is_closed,
+		inviteCode: w.invite_code,
 		answers: w.answers.map(toDiaryAnswer)
 	};
 }

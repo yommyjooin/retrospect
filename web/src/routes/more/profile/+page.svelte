@@ -9,11 +9,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { ProfileEdit } from '#lib/features/account/index.js';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { markLoggedOut } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
+	import { stayingHere } from '../../session-here';
+	import { SessionGate } from '../../session-gate.svelte';
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 
-	let ready = $state(false);
 	let fromMore = $state(false);
 	let replaceAfterSheet = $state<'/' | '/more' | null>(null);
 
@@ -23,20 +25,13 @@
 		}
 	});
 
+	// 세션 확인의 끝 셋(#609): 로그인함 → 프로필 수정, 401 → 웹 첫 주소, 확인 실패 → 더보기로 바꿔 넣는다(더보기가 세션 확인부터 다시 해 자기 오류 상태를 그린다)
+	const gate = new SessionGate();
 	$effect(() => {
-		let active = true;
-		void (async () => {
-			await checkSession();
-			if (!active) return;
-			if (auth.status !== 'in') {
-				await goto(resolve('/'), { replaceState: true });
-				return;
-			}
-			ready = true;
-		})();
-		return () => {
-			active = false;
-		};
+		void untrack(() => gate.run());
+	});
+	$effect(() => {
+		if (gate.failed) void goto(resolve('/more'), { replaceState: true });
 	});
 
 	$effect(() => {
@@ -60,8 +55,11 @@
 		else replaceScreen('/more');
 	}
 
+	// 이 화면이 보낸 요청의 401: 상태는 로그아웃. 이동은 아직 이 화면일 때만(#612)
+	const here = stayingHere();
 	function unauthorized() {
 		markLoggedOut();
+		if (!here()) return;
 		if (fromMore) leave();
 		else replaceScreen('/');
 	}
@@ -71,7 +69,7 @@
 	<title>{pageTitle(screenNames.profileEdit)}</title>
 </svelte:head>
 
-{#if ready}
+{#if gate.ready}
 	<ProfileEdit onleave={leave} onunauthorized={unauthorized} />
 {:else}
 	<Loading label={diaryMessages.loading} background="var(--paper)" />

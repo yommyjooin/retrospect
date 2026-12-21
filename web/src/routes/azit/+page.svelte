@@ -11,38 +11,39 @@
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { auth, markLoggedOut } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
+	import { SessionGate } from '../session-gate.svelte';
 	import { ArrivalScene, AZIT_TAB_ON, MyAzit, claimShelfScene } from '#lib/features/azit/index.js';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../app-tabs';
 
-	let ready = $state(false);
 	/** 같은 탭을 다시 누를 때마다 올라가 목록 영역을 맨 위로 되돌린다 */
 	let topSignal = $state(0);
 	/** 첫 책장 장면이 떠 있다 */
 	let shelf = $state(false);
 
+	// 세션 확인의 끝 셋(#609): 로그인함 → 방, 401 → 웹 첫 주소, 확인 실패 → 방 그림 + 목록 자리 "불러오기 실패" 줄 + 다시 시도하기
+	const gate = new SessionGate({
+		onIn: async () => {
+			shelf = await claimShelfScene();
+		}
+	});
 	$effect(() => {
-		void (async () => {
+		void untrack(async () => {
 			if (!AZIT_TAB_ON) {
 				await goto(resolve('/'), { replaceState: true });
 				return;
 			}
-			await checkSession();
-			if (auth.status !== 'in') {
-				await goto(resolve('/'), { replaceState: true });
-				return;
-			}
-			shelf = await claimShelfScene();
-			ready = true;
-		})();
+			await gate.run();
+		});
 	});
 
 	// 세션 확인이 끝나 보인 뒤에 로그인이 풀리면(다른 탭 로그아웃·계정 삭제) 웹 첫 주소 화면으로
 	$effect(() => {
-		if (ready && auth.status !== 'in') void goto(resolve('/'), { replaceState: true, state: {} });
+		if (gate.ready && auth.status !== 'in') void goto(resolve('/'), { replaceState: true, state: {} });
 	});
 
 	const codeOpen = $derived(page.state.code !== undefined);
@@ -52,6 +53,7 @@
 		else history.back();
 	}
 
+	// 이 화면이 보낸 요청의 401: 상태만 로그아웃. 이동은 지금 화면이 정한다(위 효과, #612)
 	function unauthorized() {
 		markLoggedOut();
 	}
@@ -61,7 +63,10 @@
 	<title>{pageTitle(screenNames.azit)}</title>
 </svelte:head>
 
-{#if ready}
+{#if gate.failed}
+	<MyAzit {topSignal} oncreate={() => {}} oncode={() => {}} onunauthorized={unauthorized} blocked={{ retry: () => void gate.run(true) }} />
+	<TabBar items={APP_TABS} current="/azit" onsame={() => (topSignal += 1)} />
+{:else if gate.ready}
 	{#if codeOpen}
 		<CodeEntry onback={closeCode} />
 	{/if}

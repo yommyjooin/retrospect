@@ -15,6 +15,7 @@
 	import { commonMessages } from '#lib/ui/messages.js';
 	import AnswerListCard from './AnswerListCard.svelte';
 	import AnswerPage from './AnswerPage.svelte';
+	import type { CommentItemWire } from '#lib/api/index.js';
 	import type { ListAnswer } from './list-item';
 	import { messages } from './messages';
 	import { SeasonThreads } from './season-threads.svelte';
@@ -27,8 +28,10 @@
 		menu?: Snippet<[ListAnswer]>;
 		/** 목록 맨 위(미리보기 실패 줄 앞)의 안내 한 줄 */
 		note?: Snippet;
+		/** 돌아온 화면이 남겨 둔 한마디(#544). 처음 한 번만 읽는다 */
+		initialComments?: ReadonlyMap<string, readonly CommentItemWire[]>;
 	};
-	let { items, pageHead, menu, note }: Props = $props();
+	let { items, pageHead, menu, note, initialComments }: Props = $props();
 
 	// --- 토스트(한마디 쓰기 성공 등). 한 장이 열려 있으면 한 장 안에 그린다(뒤 화면은 inert) ---
 	let toast = $state<string | null>(null);
@@ -40,7 +43,12 @@
 	const hideToast = () => (toast = null);
 
 	// --- 답마다 한마디 상태 ---
-	const threads = new SeasonThreads(notify);
+	const threads = new SeasonThreads(notify, untrack(() => initialComments));
+
+	/** 받아 둔 한마디(마당 길을 누를 때 남긴다, #544) */
+	export function comments(): Map<string, CommentItemWire[]> {
+		return threads.comments();
+	}
 	const targets = () => items.map((a) => ({ id: a.id, commentable: a.commentable, isMine: a.isMine }));
 	untrack(() => threads.sync(targets()));
 	$effect.pre(() => {

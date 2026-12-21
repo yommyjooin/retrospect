@@ -1,6 +1,6 @@
 // 남의 아지트 요청(계약 azits.md GET /azits/{nickname}, answers.md GET /invites/{code}/answers의 author_nickname, GET /invites/{code}/summary).
 // 새 엔드포인트는 없다. 응답은 던지지 않고 결과 모양으로 돌려준다.
-import { send, type AnswerPageWire, type AzitWire, type MyAzitWire, type SummaryResultWire } from '#lib/api/index.js';
+import { send, type AnswerPageWire, type AzitWire, type BubblesWire, type MyAzitWire, type SummaryResultWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 
@@ -66,4 +66,25 @@ export async function loadSummary(code: string): Promise<SummaryResult> {
 	if (res.status === 401) return { kind: 'login' };
 	if (res.status === 404) return { kind: 'missing' };
 	return failedOf(res.status);
+}
+
+export type SaveBubblesResult =
+	| { kind: 'ok'; bubbles: string[] }
+	/** 400 invalid_bubble: 글 규칙에 걸림(어느 글인지 알려 주지 않는다) */
+	| { kind: 'invalid_bubble' }
+	/** 409 nickname_required: 닉네임 짓기 전 */
+	| { kind: 'nickname_required' }
+	| { kind: 'login' }
+	/** 503·끊김·403·400 invalid_body·그 밖 */
+	| { kind: 'failed' };
+
+/** 내 아지트 말풍선 목록 통째로 바꾸기(계약 azits.md `PUT /me/azit/bubbles`). 요청에 닉네임·계정을 넣지 않는다 */
+export async function saveBubbles(bubbles: string[]): Promise<SaveBubblesResult> {
+	const api = await startSession();
+	const res = await send<BubblesWire>(api, 'PUT', '/me/azit/bubbles', { body: { bubbles } });
+	if (res.ok) return { kind: 'ok', bubbles: res.data.bubbles };
+	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 409 && res.error === 'nickname_required') return { kind: 'nickname_required' };
+	if (res.status === 400 && res.error === 'invalid_bubble') return { kind: 'invalid_bubble' };
+	return { kind: 'failed' };
 }

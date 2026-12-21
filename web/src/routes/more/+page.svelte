@@ -7,29 +7,27 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { deleteMessages, MoreScreen } from '#lib/features/account/index.js';
-	import { auth, checkSession } from '#lib/features/auth/index.js';
+	import { auth } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
+	import { SessionGate } from '../session-gate.svelte';
+	import Offline from '#lib/ui/Offline.svelte';
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../app-tabs';
 
-	let ready = $state(false);
+	// 세션 확인의 끝 셋(#609): 로그인함 → 더보기, 401 → 웹 첫 주소, 확인 실패 → 다이어리 "처음 불러오기 실패"와 같은 한 줄 + 다시 시도하기(항목을 그리지 않는다)
+	const gate = new SessionGate();
+	let loggingOut = $state(false);
 
 	$effect(() => {
-		void (async () => {
-			await checkSession();
-			if (auth.status !== 'in') {
-				await goto(resolve('/'), { replaceState: true });
-				return;
-			}
-			ready = true;
-		})();
+		void untrack(() => gate.run());
 	});
 
-	// 더보기를 연 채 다른 요청이 401을 받았다(닉네임 다시 읽기 등): 웹 첫 주소로
+	// 더보기를 연 채 다른 요청이 401을 받았다(닉네임 다시 읽기 등): 웹 첫 주소로. 로그아웃 중이면 MoreScreen이 시트 기록을 되돌린 뒤 loggedOut()으로 간다(#631)
 	$effect(() => {
-		if (ready && auth.status !== 'in') void goto(resolve('/'), { replaceState: true });
+		if (gate.ready && !loggingOut && auth.status !== 'in') void goto(resolve('/'), { replaceState: true });
 	});
 
 	function loggedOut() {
@@ -43,10 +41,19 @@
 	<title>{pageTitle(screenNames.more)}</title>
 </svelte:head>
 
-{#if ready}
+{#if gate.ready}
 	<MoreScreen
+		bind:loggingOut
 		onloggedout={loggedOut}
 		onchange={() => void goto(resolve('/more/profile'))}
+	/>
+	<TabBar items={APP_TABS} current="/more" />
+{:else if gate.failed}
+	<Offline
+		title={diaryMessages.loadFailedTitle}
+		reason="no_response"
+		line={diaryMessages.loadFailedLine}
+		onretry={() => void gate.run(true)}
 	/>
 	<TabBar items={APP_TABS} current="/more" />
 {:else}

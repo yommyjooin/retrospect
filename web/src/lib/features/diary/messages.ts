@@ -37,6 +37,9 @@ export const messages = {
 	beforeNoteSolo: (day: string) => `이 시즌은 나만 봐요. ${day}에 열려요.`,
 	/** 시즌 안 화면 머리 ←의 읽는 이름(정해지지 않음, 임시) */
 	backToList: '시즌 목록으로',
+	/** 시즌 안 머리 오른쪽의 마당 길(#544, docs/content/diary-to-madang-copy.md). 읽는 이름에 보이는 글자가 들어 있다 */
+	toMadang: '마당 보기',
+	toMadangLabel: (name: string) => `${name} 마당 보기`,
 	/** 주소의 시즌이 내 다이어리에 없을 때 시즌 목록 화면에 띄우는 토스트(임시, content-writer 확인 전) */
 	seasonMissing: '이 시즌에 남긴 답이 없어요',
 	/** 답 동작 메뉴의 줄(#483, 줄 이름 정함. 메뉴에는 제목이 없다) */

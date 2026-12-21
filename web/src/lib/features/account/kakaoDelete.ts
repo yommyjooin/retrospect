@@ -51,15 +51,15 @@ export type KakaoDeleteOutcome =
 export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnInfo): Promise<KakaoDeleteOutcome> {
 	const from = info.from;
 	if (info.sent) {
-		// checkSession은 끊김·503도 로그인 전으로 보므로 여기서는 상태 코드를 직접 본다
+		// checkSession은 끝을 돌려주지 않으므로(401·확인 실패·중단, #609) 여기서는 상태 코드를 직접 본다
 		const me = await send<CurrentUserWire>(await startSession(), 'GET', '/auth/me');
 		await clearKakaoReturn();
 		if (me.status === 401) {
 			markLoggedOut();
 			return { kind: 'gone', to: '/', afterSent: true };
 		}
-		// 앱 시작의 확인이 끊김·503을 로그인 전으로 기억했을 수 있다. 미리 보기가 쓸 상태를 다시 묻는다
-		// (그래도 끊겨 있으면 미리 보기는 웹 첫 주소로 보낸다. 토스트는 없다)
+		// 앱 시작의 확인이 끊김·503으로 실패했을 수 있다(상태는 모름 그대로, #609). 미리 보기가 쓸 상태를 다시 묻는다
+		// (그래도 실패하면 미리 보기는 자기 "불러오지 못함" 줄과 다시 시도하기를 보인다. 토스트는 없다)
 		await recheckSession();
 		return { kind: 'back', to: from, line: me.ok ? null : 'failed' };
 	}

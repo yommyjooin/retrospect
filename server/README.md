@@ -320,7 +320,7 @@ GET /me/diary?limit=20&cursor=...   # 로그인. 200 {"seasons": [...], "next_cu
 
 내 답이 있는 시즌(나만 보는 답, 혼자 시즌, 지운 시즌 포함)을 묶음으로 준다. `limit`은 시즌 묶음의 수(1~50,
 기본 20)다. 다른 사람의 답은 오지 않는다. 지운 시즌 묶음은 맨 아래다. 커서는 이 엔드포인트가 준 것만
-받는다(`400 invalid_cursor`).
+받는다(`400 invalid_cursor`). 묶음마다 `invite_code`(`XXXX-XXXX`, 지운 시즌이면 `null`, #544)가 있다.
 
 ### 카카오 로그인 (계약: `docs/architecture/contracts/auth.md` "카카오 로그인", #30)
 
@@ -436,7 +436,7 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 ```bash
 uv run pytest -n 2                # pytest-xdist 워커 2개. 워커마다 DB를 따로 쓴다 (serial 표시 테스트는 건너뜀)
 uv run pytest -m serial           # 건너뛴 무거운 테스트. -n 없이 따로 돈다 (CI 직렬 러너와 같다)
-uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   # 3묶음 중 1번 (CI 샤드)
+uv run pytest --splits 5 --group 1 --splitting-algorithm least_duration -n 2   # 5묶음 중 1번 (CI 샤드)
 ```
 
 - `-n`을 주면 `tests/conftest.py`가 워커마다 `<TEST_DATABASE_URL의 DB 이름>_gw0`, `_gw1`… DB를

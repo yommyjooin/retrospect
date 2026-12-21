@@ -6,7 +6,7 @@
 // Playwright는 나중에 건 route를 먼저 부른다. 이 파일의 route는 화면 가짜 뒤에 걸려 먼저 불리고, 한마디가 아니면 route.fallback()으로 넘긴다.
 // 기존 가짜 파일은 고치지 않는다.
 import { randomUUID } from "node:crypto";
-import type { Page, Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import {
   API_ORIGIN as AZIT_ORIGIN,
   ME as AZIT_ME,
@@ -467,7 +467,7 @@ export async function openAzit(page: Page, o: OpenOptions): Promise<Opened> {
   const parentPath = `/azit/${encodeURIComponent(O)}`;
   const path = `${parentPath}/${AZIT_CODE}`;
   if (!o.noGoto) {
-    if (o.viaParent) await page.goto(parentPath);
+    if (o.viaParent) await openParent(page, parentPath, AZIT_TITLE);
     await page.goto(path);
   }
   return {
@@ -481,6 +481,22 @@ export async function openAzit(page: Page, o: OpenOptions): Promise<Opened> {
     pageHead: O,
     azit,
   };
+}
+
+/**
+ * 앞 화면을 열고, 그 화면이 다 준비될 때까지(세션 확인과 목록이 끝나 이 시즌으로 가는 길이 보일 때까지) 기다린다.
+ * 사람은 앞 화면이 그려진 뒤에 눌러 들어간다. 준비 전에 떠나면 앞 화면의 세션 확인이 중단되고,
+ * WebKit에서는 그 화면이 자기 기록을 "/"로 바꿔 쓴 일이 있다(#608, trace: GET /auth/me 상태 -1 뒤 두 번째 뒤로 가기가 GET /).
+ * 그러면 시험이 보는 것은 시즌 안 화면의 기록이 아니라 앞 화면의 중단이다. 그래서 기다린다.
+ * 부모 화면이 준비되기 전에 떠나면 앱이 중단된 세션 확인을 로그아웃으로 읽고 replaceState로 기록을 바꾼다.
+ * 이 앱 버그는 #609에서 고친다. 이 기다림은 그 버그를 가리려는 것이 아니라 실제 사용(그린 뒤 눌러 들어감)에 맞춘 것이다.
+ */
+async function openParent(page: Page, parentPath: string, seasonTitle: string) {
+  await page.goto(parentPath);
+  await expect(
+    page.getByRole("link", { name: seasonTitle }).first(),
+    "앞 화면에 이 시즌으로 가는 길이 보인다",
+  ).toBeVisible();
 }
 
 /** 다이어리: 가짜를 깔고 그 시즌의 시즌 안 화면을 주소로 연다 */
@@ -533,7 +549,7 @@ export async function openDiary(page: Page, o: OpenOptions): Promise<Opened> {
   await routeComments(page, DIARY_ORIGIN, comments);
   const path = `/diary/${season.id}`;
   if (!o.noGoto) {
-    if (o.viaParent) await page.goto("/diary");
+    if (o.viaParent) await openParent(page, "/diary", title);
     await page.goto(path);
   }
   return {
