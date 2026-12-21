@@ -64,7 +64,7 @@
 
 	let { onleave, onunauthorized }: Props = $props();
 
-	const FACE_SHEET = 'face-confirm';
+	const FACE_SHEET = 'face-sheet';
 	const NICKNAME_SHEET = 'nickname-confirm';
 	type Area = 'face' | 'nickname';
 	const SHEET_IDS: Record<Area, string> = { face: FACE_SHEET, nickname: NICKNAME_SHEET };
