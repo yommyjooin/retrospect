@@ -41,9 +41,10 @@
 		const from = items.findIndex((x) => keyOf(x) === key);
 		if (from < 0 || to < 0 || to >= items.length || from === to || locked) return;
 		pending = true;
+		const moving = items.find((x) => keyOf(x) === key);
 		const ok = await onmove(key, to);
 		pending = false;
-		if (ok) notice = m.moved(labelOf(items[from]!), from + 1, to + 1);
+		if (ok && moving !== undefined) notice = m.moved(labelOf(moving), from + 1, to + 1);
 		if (focusGrip) {
 			await tick();
 			grips[idOf(key)]?.focus();
