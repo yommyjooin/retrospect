@@ -102,12 +102,12 @@
 
 ### 2-5. XSS 줄이기 (그대로 유지)
 
-- 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹에는 제3자 스크립트가 없다(6절).
+- 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹의 제3자 스크립트는 방문 분석 비콘 하나뿐이다(12-22 #671, `/i/` 문서에는 없음, 6절).
 - 모두 코드로 확인한다(`web-client-rules.md` 1-2).
   1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' <API 주소>`(빌드 환경 변수 `VITE_API_BASE_URL`에서 만든다, #658), `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
   2. 확인한 사실(#84, SvelteKit 3.5.0): `csp.mode: 'hash'`이면 fallback `index.html`에 시작 스크립트 해시가 든 `<meta http-equiv="content-security-policy">`가 생긴다. meta는 `frame-ancestors`를 무시한다. 그래서 빌드 단계(`web/scripts/finalize-headers.mjs`)가 같은 해시를 `build/_headers`의 CSP 줄에 넣는다. 지시어 원본은 `web/csp.config.js` 한 곳이다. 앱(Capacitor)은 `_headers`가 없어 meta CSP만 쓴다.
   3. 적용(#84) 지시어: `default-src 'self'`, `script-src 'self'` + 해시, `style-src 'self' 'unsafe-inline'`(Svelte·Vite가 넣는 스타일, 스크립트 아님), `img-src 'self' data: blob:`(장면 굽기), `font-src 'self'`, `connect-src 'self' <API 주소>`(`VITE_API_BASE_URL`, #658), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`(헤더만). 빌드는 글꼴을 `data:` URL로 넣지 않는다(`font-src 'self'`). 개발 서버만 `connect-src`에 `ws:`와 로컬 API 주소를 더한다.
-  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
+  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 예외(12-22 #671): 방문 분석 비콘(Cloudflare Web Analytics) 하나. 웹은 `/i/` 문서에 비콘을 싣지 않는다(6절). CSP 예외는 `script-src` 비콘 파일 한 개와 `connect-src` `https://cloudflareinsights.com` 하나다. 광고·위젯도 넣지 않는다.
   5. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
 
 ### 2-6. 민감한 값 규칙
@@ -207,7 +207,7 @@
 - 추천: Web Vitals는 `web-vitals` 패키지로 잰다(가정: 판·크기는 첫 PR에서 확인). 화면 보기는 SvelteKit `afterNavigate`에서 경로 틀을 보낸다. 한 화면에 한 번, 화면을 떠날 때 `fetch(url, { method: 'POST', keepalive: true, credentials: 'omit' })`로 묶어 보낸다. `navigator.sendBeacon`은 쓰지 않는다. 이유: Beacon 명세는 credentials 모드를 `include`로 고정해서, 같은 사이트인 API로 세션 쿠키가 실린다. 오류 보고(7-1)도 같다.
 - 추천: 받는 엔드포인트는 오류 보고와 하나로 묶는다(서버 몫 8절 12). 크기·횟수 제한, 서버에서 다시 거름.
 - 가정: GCP 무료 사용량 안이다. 볼 지표(화면별 보기 수, LCP·INP·CLS 분포)는 로그 기반 지표로 만든다. 첫 배포 때 확인한다. 유료가 되면 대표 승인이다.
-- 감수할 것: Cloudflare 무료 대시보드를 쓰지 않는다. 지표 화면을 GCP에서 따로 만든다.
+- 감수할 것: 화면 보기·Web Vitals 지표 화면은 GCP에서 따로 만든다. Cloudflare 무료 대시보드는 방문 분석(12-22 #671)만 본다.
 - 적용(#193): 화면 보기는 루트 레이아웃 `afterNavigate` → `features/auth` `screenViewed` → `lib/api/report.ts`. 경로 틀(라우트 id, 모르는 경로는 `"unknown"`)만 보내고, 같은 화면(같은 주소)은 한 번이다. 시트(shallow 기록)와 `replaceState`는 `afterNavigate`가 돌지 않아 새 화면이 아니다. Web Vitals는 `web-vitals` 6.2.3(`onTTFB`·`onFCP`·`onLCP`·`onCLS`·`onINP`, 값만)을 `hooks.client.ts`가 켠다. TTFB·FCP·LCP는 첫 화면의 경로 틀, CLS·INP는 지금 화면의 경로 틀이다. 보내기는 `visibilitychange` hidden·`pagehide` 때 `fetch(<API>/client-reports, { method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })`, 본문 `text/plain;charset=UTF-8`(사전 요청 없음), 요청마다 항목 20개·16384바이트 이하로 나눈다. 한 번 떠날 때 60000바이트까지 보내고 남은 것은 다음에 보낸다(브라우저 keepalive 합계 64KiB 아래). 항목이 20개 모이면 떠나기 전에도 보낸다. 본문 최상위 키는 계약의 넷(`platform` `"web"`, `build` 커밋 해시 7글자(`vite.config.ts`가 `kit.version.name`으로 정함, 계약 "build 모양"), `signed_in`은 로그인 상태를 알 때만, `items`)이고 시각은 보내지 않는다(계약 기준). 인수 테스트 `web/tests/acceptance/client-reports/`.
 
 ### 6-1. 서버 행동 이벤트 (확정 12-06 → 계약 `contracts/events-and-logs.md`)
