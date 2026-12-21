@@ -20,3 +20,13 @@
 
 ## 다음 시작점
 `.github/workflows/release.yml`, `docs/ops/deploy.md` 10단계 5번
+
+## QA (2026-12-22, qa-reviewer)
+- 판정: 통과.
+- release-please-action v5 문서(Context7 `_autodocs/configuration.md`): 루트 경로 `.` 릴리즈가 생기면 `release_created`가 `true`다. 릴리즈가 없는 push에서는 출력이 비어 `== 'true'`가 거짓이 되고 `deploy` job은 skipped다.
+- 권한: 부르는 job(`contents: read`, `id-token: write`)과 deploy.yml 최상위 권한이 같다. deploy.yml에는 job별 permissions가 없고 `secrets.*`도 없다. 그래서 `secrets: inherit`는 필요 없다.
+- 실행 기록(`gh run list`): v0.7.0 릴리즈 뒤 Deploy는 `workflow_dispatch` 한 번만 돌았다. `release` 이벤트로 돈 기록은 없다. 노트와 deploy.md의 "0.7.0에서 확인"이 맞다.
+- WIF 조건(`repository`, `environment`)은 불린 워크플로에서도 OIDC 토큰에 그대로 들어간다. 바꿀 것이 없다.
+- `release: published`를 말하는 다른 문서는 없다(`git grep`). `workflow.md` "릴리즈"의 "릴리즈가 생기면 배포 워크플로가 배포한다"는 지금도 맞다.
+- 정적 검사: 두 파일 yaml 파싱 통과. actionlint가 설치되어 있지 않아 건너뛰었다. `ci-steps.test.ts`는 `ci.yml`만 읽는다.
+- 권고(반려 아님): 대표가 GitHub 화면에서 릴리즈를 손으로 만들면 이제 배포가 돌지 않는다. 그때는 Run workflow로 배포한다.
