@@ -18,3 +18,15 @@
 - **남은 일**: QA → 초안 PR → ready → CI → 대표 머지 승인. 그 뒤에 로컬 DB `retrospect_test_618`과 작업 폴더 `../retrospect-618`을 지운다.
 - **막힌 것**: 없음.
 - **다음 시작점**: `server/app/sms.py`의 `ConsoleSender.send`, `server/tests/acceptance/test_sms_console_log.py`.
+
+## QA (2026-12-21, qa-reviewer): 통과
+
+- 바꾼 쪽 pytest 937개, ruff·format·mypy·lint-imports가 모두 통과했다.
+- 수동 뮤테이션 5개를 모두 인수 테스트가 잡았다.
+- mutmut(`app/sms.py`, sms 테스트로 좁혀서 돌림)에서 239개 가운데 207개가 잡혔다. 살아남은 32개는 모두 이번에 바꾸지 않은 `SolapiSender`에 있다.
+- 보안 점검에서 OTP 경로로 번호가 새는 길을 찾지 못했다.
+- 후속 이슈로 남긴다(반려 사유 아님):
+  - `contracts/auth.md` 48행과 `server/README.md` 505행은 로그에 `mask_phone` 결과를 허용한다. 이것은 `docs/ops/logging.md` 231행, `app.sms` 새 규칙과 어긋난다.
+  - Solapi 테스트를 보강한다: 성공 때 4자 연속 숫자 검사, 실패 때 `invalid_recipient`.
+  - `SolapiSender`에서 살아남은 뮤턴트를 다시 확인한다.
+- 이슈 본문의 입력 `docs/legal/privacy-policy-facts.md`는 main에 없다. 개인정보 처리방침 PR #620 쪽 파일로 보인다.
