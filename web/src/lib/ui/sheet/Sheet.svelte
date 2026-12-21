@@ -4,7 +4,7 @@
   - 손잡이: 누르기(Enter·Space 포함)로 오가고, 끌면 위끝이 손가락을 따른다. 놓으면 settle()이 고른다.
   - 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)는 onclose로 알리기만 한다. history는 쓰는 쪽이 다룬다
     (열 때 pushState, 높이 바꾸기 replaceState, 닫기 history.back(), web-client-parts.md 1-3 "뒤로 가기").
-  - 시트가 놓이는 곳은 뷰포트다. 아래 끝은 키보드(--kb) 위, 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px).
+  - 시트가 놓이는 곳은 뷰포트다. 아래 끝은 키보드(--kb) 위, 키보드가 있으면 위끝은 보이는 영역 위끝(--vv-top)에서 56px 아래, 시트 바탕은 키보드 뒤 화면 아래끝까지 이어진다(::after, #640).
   - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에, #487), 사라지면 연 요소로 돌려준다(WebKit은 누른 버튼에 포커스를 주지 않아 문서 pointerdown 캡처로 마지막 누른 요소를 기록해 쓴다. 전체 화면 글쓰기·읽기 시트 같은 dialog나 아래 시트 안의 버튼도 기록한다. 연 요소는 시트가 열리는 순간 정해진다, #304).
 -->
 <script lang="ts" module>
@@ -289,11 +289,25 @@
 		transition: top 220ms ease-out;
 		animation: slide-in 220ms ease-out;
 	}
+	/* 키보드 뒤(시트 아래끝 ~ 화면 아래끝)도 시트 바탕으로 채운다. 안 그러면 반투명 입력 도구 막대 뒤로 아래 화면이 비친다(#640). 내용 자리는 그대로, --kb가 0이면 높이 0. */
+	.sheet::after {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: 0;
+		right: 0;
+		height: var(--kb, 0px);
+		background: var(--paper);
+	}
 	.sheet.tall {
 		--base-top: 15dvh;
 	}
 	.sheet.full {
 		--size-top: 0px;
+	}
+	/* 키보드가 있는 동안은 top 전환을 끈다: iOS가 보이는 영역을 밀 때 --vv-top이 계속 바뀌는데 220ms 전환이 따라오기를 늦춰 틈이 보인다(bottom은 전환이 없다). */
+	:global(html[data-kb]) .sheet {
+		transition: none;
 	}
 	.sheet.dragging {
 		transition: none;

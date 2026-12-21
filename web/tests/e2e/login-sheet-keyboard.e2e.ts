@@ -86,9 +86,18 @@ test('sheet_stays_inside_the_visible_area_while_keyboard_pans_and_returns_after'
 	// 위끝은 보이는 영역 위끝(200) + 56px. top 전환(220ms)이 끝날 때까지 본다
 	await expect.poll(async () => (await box(page)).top).toBeCloseTo(200 + 56, 0);
 	await expect(phoneField(dialog(page))).toBeInViewport();
+	// 시트 바탕이 키보드 뒤 화면 맨 아래까지 닿는다(::after 높이 = 키보드 300px, 맨 아래 한 점이 시트 것)
+	const tail = () =>
+		page.evaluate(() => {
+			const d = document.querySelector('[role=dialog]')!;
+			const hit = document.elementFromPoint(innerWidth / 2, innerHeight - 2);
+			return { height: getComputedStyle(d, '::after').height, hitsSheet: !!hit?.closest('[role=dialog]') };
+		});
+	expect(await tail()).toEqual({ height: '300px', hitsSheet: true });
 
 	// 키보드가 닫히면 제자리
 	await setVisual(page, h, 0);
 	await expect.poll(async () => (await box(page)).bottom).toBeCloseTo(h, 0);
 	await expect.poll(async () => (await box(page)).top).toBeCloseTo(before.top, 0);
+	expect((await tail()).height).toBe('0px');
 });

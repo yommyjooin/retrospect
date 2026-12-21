@@ -9,6 +9,10 @@
 - 시험: `web/tests/e2e/login-sheet-keyboard.e2e.ts`(가짜 visualViewport로 키보드 300px + 팬 200px, 시트가 보이는 영역 안, 키보드 닫으면 제자리 / 모든 시트 포커스가 preventScroll).
 - 문서: `docs/architecture/web-client-ui.md` 4-1·4-2, `web-client-parts.md` 키보드 줄.
 
+## 12-21 대표 실기기 뒤 추가
+- 키보드는 고쳐진 것으로 보임(Safari). 남은 것: 시트가 키보드 위끝에서 끝나 반투명 막대 뒤로 첫 화면이 비침 → `Sheet` `::after`(높이 `--kb`, 시트 바탕색)로 화면 아래끝까지 잇는다. 내용 자리는 그대로. `Sheet`는 한 부품이라 글쓰기 아래 시트 등도 같다.
+- 키보드가 있는 동안(`html[data-kb]`) 시트 top 전환을 끈다: `--vv-top`이 바뀔 때 220ms 전환이 따라오기를 늦춰 틈이 보일 수 있고, bottom은 전환이 없어 서로 어긋난다. 잃는 것: 키보드 열린 채 손잡이로 높이를 바꾸는 움직임(드문 경우).
+
 ## 결정과 이유
 - Playwright WebKit은 실제 iOS 키보드·화면 밀기를 흉내 낼 수 없어 원인 재현은 못 했다. 코드 근거와 가짜 visualViewport 시험만 있다.
 - 다른 시트(글쓰기 등): `Sheet`의 열 때 포커스도 preventScroll이 된다. 포커스 자체는 같다(스크롤만 안 함). 키보드가 있을 때 위끝 식에 `--vv-top`이 더해지지만 팬이 없으면 0이라 같다.
