@@ -2,7 +2,7 @@
 
 > 독자: 대표와 에이전트. 상태: #80, 코드와 테스트만. 배포 전.
 
-`api.retrospective.dogu.im`으로 온 요청을 Cloud Run 기본 주소(`*.run.app`)로 넘기는 Cloudflare Worker다. 왜 Worker인지는 `docs/ops/domain.md`. 서버 쪽 비밀 검사 규칙은 `docs/architecture/contracts/auth.md` "기본 주소 직접 접근 막기".
+`api.retrospect.dogu.im`으로 온 요청을 Cloud Run 기본 주소(`*.run.app`)로 넘기는 Cloudflare Worker다. 왜 Worker인지는 `docs/ops/domain.md`. 서버 쪽 비밀 검사 규칙은 `docs/architecture/contracts/auth.md` "기본 주소 직접 접근 막기".
 
 ## 하는 일
 
@@ -62,7 +62,7 @@ node --test infra/worker/test/
    ```
 
 4. `wrangler.toml`의 `UPSTREAM_URL`을 1번에서 적은 주소로 바꾸고(경로 없이) 커밋한다. 비밀이 아니므로 vars에 둔다.
-5. `infra/worker/`에서 `npx wrangler deploy --domain api.retrospective.dogu.im`을 실행한다. 도메인은 `wrangler.toml`에 없고 이 플래그가 사용자 지정 도메인(Custom Domain)을 만든다. 다시 올릴 때도 같은 플래그를 넣는다. 플래그를 빠뜨려도 붙은 도메인은 그대로 남는다(wrangler는 도메인 값이 있을 때만 도메인을 고친다).
+5. `infra/worker/`에서 `npx wrangler deploy --domain api.retrospect.dogu.im`을 실행한다. 도메인은 `wrangler.toml`에 없고 이 플래그가 사용자 지정 도메인(Custom Domain)을 만든다. 다시 올릴 때도 같은 플래그를 넣는다. 플래그를 빠뜨려도 붙은 도메인은 그대로 남는다(wrangler는 도메인 값이 있을 때만 도메인을 고친다).
 6. Cloud Run에 비밀을 건다. 아래 명령을 실행하면 새 리비전이 뜬다.
 
    ```sh
@@ -80,16 +80,16 @@ node --test infra/worker/test/
 
 ```sh
 # Worker 경유: 200 {"database": "ok"} 류
-curl -si https://api.retrospective.dogu.im/health/db
+curl -si https://api.retrospect.dogu.im/health/db
 
 # run.app 직접: 404 {"error": "not_found"} (비밀 없음)
 curl -si https://retrospect-api-xxxx.a.run.app/health/db
 
 # 클라이언트가 지어낸 비밀도 Worker가 덮어쓴다: 200
-curl -si -H 'X-Origin-Secret: wrong' https://api.retrospective.dogu.im/health/db
+curl -si -H 'X-Origin-Secret: wrong' https://api.retrospect.dogu.im/health/db
 
 # 사전 요청(CORS)이 Worker를 지나 서버의 허용 출처 규칙대로 오는지
-curl -si -X OPTIONS https://api.retrospective.dogu.im/me \
+curl -si -X OPTIONS https://api.retrospect.dogu.im/me \
   -H 'Origin: https://retrospective.dogu.im' -H 'Access-Control-Request-Method: GET'
 ```
 
