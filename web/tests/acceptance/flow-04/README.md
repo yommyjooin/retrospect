@@ -218,12 +218,15 @@ flows 0-15 "공유 결과 표(#357)"를 `invite-share.e2e.ts`에 더하고 가�
 2. ≡ 이름 꼴: 질문 글 전체 + "옮기기". 들렸을 때는 `aria-pressed="true"`. 말풍선의 "첫째 말풍선 옮기기"는 질문이 30개까지라 차례 말 대신 질문 글을 쓴다(#674 브리핑 "이름에 질문 글").
 3. 들린 동안 같은 구역 질문 카드를 누르면 놓기다. 고치기 시트를 열지 않는다(말풍선 "그 줄을 누르면 들린 줄이 그 줄 자리로").
 4. 들린 동안 다른 구역 질문을 누르거나 다른 구역으로 끌어 놓으면 구역을 넘지 않는다. 취소인지, 구역 끝에 붙는지는 보지 않는다. 구역 바꾸기 요청(`zone` 키)은 보내지 않는다.
+   - 정함(PM, #674 QA 1차): 들린 동안 다른 구역 질문 카드를 누르면 들기만 취소한다. 고치기 시트를 열지 않는다. 같은 구역 누름은 놓기다. 들린 동안 누름은 어느 쪽이든 시트를 열지 않는다. `create_while_lifted_pressing_a_question_in_another_zone_only_cancels_the_lift_without_a_sheet`(옛 이름 `…_does_not_take_it_out_of_its_zone`, Esc 뒤에 시트를 봐서 열린 시트를 놓쳤다).
+   - 끌어 놓기가 다른 구역이면 취소인지 구역 끝인지는 여전히 보지 않는다.
 5. ↑↓는 구역 안에서 한 칸이다. 구역 맨 위·맨 아래에서는 아무 일이 없다(말풍선 "맨 위에서 위쪽은 아무 일 없음").
 6. 관리 화면은 놓을 때마다 바로 `PATCH /seasons/{id}/questions/{qid}` `{zone_index}` 하나를 보낸다. 관리에는 목록 전체 저장 단추가 없고 계약이 질문마다 한 요청이다. 차례가 바뀌지 않았으면 요청이 없다.
 7. 관리의 저장이 실패하면 화면은 저장된 차례로 돌아가고 글이 있는 `role=alert` 또는 `role=status`로 알린다. 문구는 보지 않는다.
 8. 옮긴 뒤 알림은 글이 있는 `role=status`다. 문구는 정해지지 않아(content-writer) 글이 생기거나 바뀌는지만 본다.
 9. 길게 누르기는 ≡에서 시작한다. 질문 카드는 누르면 고치기 시트라 카드 위 길게 누르기는 보지 않는다.
 10. 손가락 끌기·길게 누르기는 Chromium CDP 터치(`Input.dispatchTouchEvent`)로 흉내 내고 WebKit은 건너뛴다. Tab 순서도 Chromium만(azit-bubble README 6).
+11. (#674 QA 1차) ≡를 1500ms 누르고 떼도 들린 채 남는다(`create_…`·`manage_a_long_press_of_1500ms_on_the_handle_stays_lifted_after_release`). 뒤따르는 click이 들기를 풀면 안 된다.
 
 변형 확인(버린 사본, 지금 CreateSeason에 ≡를 임시로 붙임): 구역 끝 ↑↓가 이웃 구역으로 옮기는 변형은 `create_arrow_keys_on_a_handle_…`·`create_arrow_keys_at_a_zone_edge_…`가, 알림 없는 변형은 `create_lift_then_press_…_and_announces`·`create_moving_by_keyboard_announces_each_move`가 잡았다. 화면 y 차례만으로는 구역 머리글 아래로 넘어간 것을 못 볼 수 있어 요청의 구역을 함께 본다.
 

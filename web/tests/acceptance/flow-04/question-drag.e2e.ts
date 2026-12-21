@@ -238,18 +238,18 @@ test.describe('create step 2: question order by handle', () => {
 		await expect(dialog(page)).toBeVisible();
 	});
 
-	test('create_while_lifted_pressing_a_question_in_another_zone_does_not_take_it_out_of_its_zone', async ({ page }) => {
+	test('create_while_lifted_pressing_a_question_in_another_zone_only_cancels_the_lift_without_a_sheet', async ({
+		page
+	}) => {
 		const api = await openCreateStep2(page);
 		await handle(page, P1).click();
+		await expect(handle(page, P1)).toHaveAttribute('aria-pressed', 'true');
 		await questionCard(page, NEXT_Q).click();
-		await page.keyboard.press('Escape');
-		await expect(dialog(page)).toHaveCount(0);
-		const order = await screenOrder(page, ALL_CREATE);
-		expect(order.slice(4), '오늘·다가올 날 구역은 그대로, 지난날 넷이 앞에(끌기는 구역 안에서만)').toEqual([
-			NOW_Q,
-			NEXT_Q
-		]);
-		expect([...order.slice(0, 4)].sort()).toEqual([...PAST].sort());
+		// PM 결정(#674 QA 1차): 들린 동안 다른 구역 질문 누르기는 들기만 취소한다. 고치기 시트를 열지 않는다
+		await expect(dialog(page), '들린 동안 누름은 고치기 시트를 열지 않는다').toHaveCount(0);
+		await expect(liftedHandles(page), '다른 구역 누름 = 들기 취소').toHaveCount(0);
+		await expect(handle(page, P1)).toHaveAttribute('aria-pressed', 'false');
+		await expectOrder(page, ALL_CREATE, '차례 그대로');
 		const sent = lastZones(await finishCreateZones(page, api));
 		expect(sent[P1], '구역은 바뀌지 않는다').toBe('past');
 	});
@@ -301,6 +301,19 @@ test.describe('create step 2: question order by handle', () => {
 		await page.touchscreen.tap(place.x, place.y);
 		await expectOrder(page, [P3, P1, P2, P4, NOW_Q, NEXT_Q]);
 		await expect(dialog(page)).toHaveCount(0);
+	});
+
+	test('create_a_long_press_of_1500ms_on_the_handle_stays_lifted_after_release', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', '길게 누르기는 Chromium CDP 터치로 흉내 낸다');
+		await openCreateStep2(page);
+		// 오래 누른 뒤 떼도 들린 채 남는다(뒤따르는 click이 들기를 풀지 않는다, #674 QA 1차)
+		await touchDrag(page, handle(page, P3), null, 1500);
+		await expect(handle(page, P3)).toHaveAttribute('aria-pressed', 'true');
+		await page.waitForTimeout(400);
+		await expect(handle(page, P3), '뗀 뒤에도 들린 채').toHaveAttribute('aria-pressed', 'true');
+		const place = await center(questionCard(page, P1));
+		await page.touchscreen.tap(place.x, place.y);
+		await expectOrder(page, [P3, P1, P2, P4, NOW_Q, NEXT_Q]);
 	});
 
 	test('create_arrow_keys_on_a_handle_move_it_one_step_within_its_zone_and_keep_focus', async ({ page }) => {
@@ -535,6 +548,19 @@ test.describe('manage tidy questions: question order by handle', () => {
 			y: target.box.y + target.box.height * 0.2
 		});
 		await expectOrder(page, [A.text, B.text, C.text, E.text, D.text, F.text]);
+		await expect.poll(() => questionPatches(api).length).toBe(1);
+		expect(questionPatches(api)[0]?.body).toEqual({ zone_index: 1 });
+	});
+
+	test('manage_a_long_press_of_1500ms_on_the_handle_stays_lifted_after_release', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', '길게 누르기는 Chromium CDP 터치로 흉내 낸다');
+		const api = await openManageQuestions(page);
+		await touchDrag(page, handle(page, C.text), null, 1500);
+		await page.waitForTimeout(400);
+		await expect(handle(page, C.text), '뗀 뒤에도 들린 채').toHaveAttribute('aria-pressed', 'true');
+		const place = await center(questionCard(page, A.text));
+		await page.touchscreen.tap(place.x, place.y);
+		await expectOrder(page, [C.text, A.text, B.text, D.text, E.text, F.text]);
 		await expect.poll(() => questionPatches(api).length).toBe(1);
 		expect(questionPatches(api)[0]?.body).toEqual({ zone_index: 1 });
 	});
