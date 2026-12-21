@@ -168,3 +168,17 @@
 2. "방 바닥 오른쪽 아래 빈 곳"은 방 그림 상자 안, 가운데가 방 오른쪽 절반·아래쪽 절반으로 본다. 멈춤 단추의 가로 자리는 편집 단추 왼쪽만 본다(방 오른쪽 절반이어야 하는지 명세가 정하지 않았다).
 3. "다이어리 불러오는 중 × 불러오기 받음"(경계 표)은 #489 뒤 `GET /me/azit` 하나로 정해져 따로 생기지 않는다(위 모호한 점 1과 같다). 시험하지 않았다.
 4. "쓰기 시트가 열린 동안 두 단추를 누를 수 없다"(`aria-modal`)는 시험하지 않았다(#593과 같다).
+
+## 12-22 #677: 두 단추를 방 그림 아래로
+
+명세: 이슈 #677 PM 기본값 1(대표 12-22 "멈추기와 말풍선 편집 버튼을 아지트 섹션의 아래로"). 두 단추는 방 그림 바로 아래, 방 밖 한 줄, 오른쪽 맞춤(멈추기 왼쪽, 말풍선 편집 오른쪽, 사이 8px), 방과 시작하기 카드(목록) 사이. 모양·이름·초점(#644)은 그대로.
+
+허용 오차(test-designer 판단, `buttons.e2e.ts` `rowProblems`): 단추 위쪽 ≥ 방 아래쪽 − 1, 방 아래와 틈 ≤ 24, 편집 단추 오른쪽 끝은 방 오른쪽 끝 −24 ~ +1, 두 단추 사이 −1 ~ 16, 세로로 겹침(같은 줄).
+
+바꾼 테스트(acceptance-change):
+- `buttons.e2e.ts`: `edit_button_is_the_rightmost_of_the_two_at_the_room_bottom_right_inside_the_room` → `both_buttons_sit_in_one_row_right_below_the_room_outside_it_right_aligned_with_pause_on_the_left`. 폭 넷 `both_buttons_sit_inside_the_room_bottom_right_and_overlap_nothing_{id}` → `both_buttons_sit_in_one_row_right_below_the_room_above_the_list_and_overlap_nothing_{id}`(방 밖이라 아이콘·기념품·말풍선과 겹침 확인은 뺌, 첫 기념품 항목보다 위를 봄).
+- `buttons.e2e.ts` 새: `the_button_row_is_between_the_room_and_the_start_cards`, `with_one_bubble_the_edit_button_alone_keeps_the_right_end_below_the_room`.
+- `pause.e2e.ts`: `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_at_the_room_bottom_right` → `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_below_the_room`(방 아래쪽 절반 → 방 그림 아래).
+- 그대로 둔 것: "편집 단추 자리 그대로" 두 시험, 초점 순서(편집 단추 다음은 방 아래), 말풍선 위에 단추 없음.
+- 머리 닉네임(PM 기본값 2)은 대표가 시안을 먼저 보기로 해 쓰지 않았다(12-22).
+- 12-22 #677 뒤: "편집 단추 자리 그대로" 두 시험은 `settledBoxOf`로 잰다(글꼴 준비 뒤 150ms 사이 두 번 같은 값). 단추 줄이 방 아래 흐름 안이라 위쪽 배치가 끝나기 전에 재면 몇 px 다르다(webkit-390 병렬에서 8.4px 한 번). 멈춘 값끼리 비교라 실제 자리 옮김은 그대로 잡힌다.

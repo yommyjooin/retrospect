@@ -167,8 +167,8 @@ test.describe('my azit pause badge', () => {
 		await expect(anyBadge(page)).toHaveCount(0);
 	});
 
-	test('pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_at_the_room_bottom_right', async ({ page }) => {
-		// 12-21 #644: 멈춤 단추는 말풍선에서 떨어져 방 바닥 오른쪽 아래, 말풍선 편집 단추 왼쪽(같은 줄)
+	test('pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_below_the_room', async ({ page }) => {
+		// 12-21 #644: 멈춤 단추는 말풍선에서 떨어져 말풍선 편집 단추 왼쪽(같은 줄). 12-22 #677: 그 줄은 방 그림 바로 아래 방 밖
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
 		const box = await pauseBadge(page).boundingBox();
@@ -184,14 +184,15 @@ test.describe('my azit pause badge', () => {
 		).toBe(false);
 		expect(box.x + box.width, '멈춤 단추는 편집 단추 왼쪽').toBeLessThanOrEqual(edit.x + 1);
 		expect(box.y < edit.y + edit.height && box.y + box.height > edit.y, '두 단추는 같은 줄(세로로 겹침)').toBe(true);
-		expect(box.y + box.height / 2, '멈춤 단추는 방 아래쪽 절반').toBeGreaterThan(room.y + room.height / 2);
+		// 12-22 #677: 방 그림 밖 바로 아래 줄
+		expect(box.y, '멈춤 단추는 방 그림 아래(방 밖)').toBeGreaterThanOrEqual(room.y + room.height - 1);
 		// 말풍선에는 아무 단추도 붙지 않는다: 보이는 글과 멈춤 단추가 겹치지 않는다
 		const c = await centerOf(page, B1);
 		expect(c.y, '멈춤 단추는 말풍선보다 아래').toBeLessThan(box.y);
 	});
 
 	test('the_guide_bubble_has_nothing_on_it_and_the_room_shows_the_pause_and_edit_buttons', async ({ page }) => {
-		// 12-21 #644: 안내 말풍선도 글자만(연필·멈춤 배지가 붙지 않는다). 방 오른쪽 아래에 멈춤 단추 + 말풍선 편집 단추
+		// 12-21 #644: 안내 말풍선도 글자만(연필·멈춤 배지가 붙지 않는다). 방 바로 아래(12-22 #677)에 멈춤 단추 + 말풍선 편집 단추
 		await openMine(page, { bubbles: [], keepsakes: [] });
 		await expectShown(page, ALL, COPY.keepsakeGuide);
 		await expect(oldBubbleButton(page)).toHaveCount(0);

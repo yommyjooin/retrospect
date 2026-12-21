@@ -93,3 +93,7 @@ PM 판단(12-18, 대표 결정 아님): ❓Q11-543a = A(내 아지트도 목록�
 ## #644 머리(2026-12-21, test-designer, QA 권고)
 
 `head-644.e2e.ts`: 내 아지트 `h1`은 하나이고 "나의 아지트"다. 남의 아지트 머리 ←(`../azit-visit/helpers.ts` `backArrow`)의 `color`와 안 svg의 칠·선 색이 모두 `var(--on-bg)` 계산값과 같고, 그 값이 흰색(밝기 > 0.85)이다.
+
+## 12-22 #677: 넘치지 않는 목록은 한 항목으로
+
+단추 줄(56px)이 방 아래로 와서 360×740은 목록 영역이 145px, 두 항목(174px)이 넘친다(PM 판단: 받아들임). `mine.e2e.ts`의 `keepsake_list_overflows_only_when_the_items_are_taller_than_the_area`·`keepsake_list_that_fits_has_no_shading`은 "든다" 경우를 두 항목(`TWO`) → 한 항목(`FITS`)으로 바꿨다. 단언은 그대로. 360에서 아래 그림자 늘 켬·넘침 늘 끔 변형이 잡힌다.
