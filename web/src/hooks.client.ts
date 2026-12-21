@@ -3,6 +3,7 @@ import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
 import { onCLS, onFCP, onINP, onLCP, onTTFB } from 'web-vitals';
 import { API_BASE_URL, describeError, flushReports, reportError, reportVital, startReports } from '#lib/api/index.js';
 import { auth } from '#lib/features/auth/index.js';
+import { startAnalytics } from '#lib/platform/analytics.js';
 
 // 클라이언트 보고(#193, 계약 contracts/client-reports.md, web-client-auth.md 6·7절).
 // 여기서는 잡기만 한다. 거르기·자르기·묶기·보내기는 lib/api/report.ts 한 곳이다.
@@ -56,6 +57,8 @@ function forgetStateOnFreshVisit(): void {
 export const init: ClientInit = async () => {
 	forgetStateOnFreshVisit();
 	startClientReports();
+	// 방문 분석 비콘(#671). /i/ 화면에서는 싣지 않는다.
+	startAnalytics();
 	// 개발 서버에서만 모의 API를 켠다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다(tests/rules/build-output.test.ts).
 	if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === '1') {
 		const { network } = await import('virtual:msw');
