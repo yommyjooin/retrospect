@@ -59,7 +59,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
   4. "90ms 멈췄다 놓으면 튕김이 아님"은 `Sheet`가 속도를 셀 때 맞춘다: 놓은 순간부터 90ms 안의 pointer 기록으로만 속도를 잰다. 그 안에 움직임이 없으면 속도 0.
   5. `Sheet`는 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)를 `onclose`로 알리기만 한다. `pushState`·`replaceState`·`history.back()`은 쓰는 쪽(기능 화면, 데모 페이지)이 한다.
   6. 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에), 사라지면 열 때 포커스가 있던 요소로 돌려준다. 열린 동안 시트 바깥은 `inert`다: 시트 뿌리에서 `body`까지 올라가며 형제 요소에 `inert`를 달고, 사라질 때 뗀다(모달 `<dialog>`를 쓰지 않은 이유: `role="dialog"` 요소가 시트 판 자체여야 위끝을 잴 수 있고, 가림막을 따로 둔다).
-  7. 키보드가 있으면(`--kb` > 0) 56px 제한이 먼저다: 위끝 = max(높이별 위끝, 56px). CSS `max(위끝, min(56px, var(--kb) × 1000))`로 `--kb`가 0이면 0, 0보다 크면 56px이 된다. 아래 끝은 `var(--kb, 0px)`.
+  7. 키보드가 있으면(`--kb` > 0) 56px 제한이 먼저다: 위끝 = max(높이별 위끝, 56px + `--vv-top`). CSS `max(위끝, min(56px + var(--vv-top, 0px), var(--kb) × 1000))`로(`--vv-top`은 iOS가 보이는 영역을 민 만큼, #640) `--kb`가 0이면 0, 0보다 크면 56px이 된다. 아래 끝은 `var(--kb, 0px)`.
 - 기본 위끝은 CSS(`max(56px, calc(100dvh − 620px))`, `tall`은 `15dvh`)가 정한다. 끌기 계산은 같은 식을 JS(`innerHeight`)로 한 번 더 쓴다(`Sheet.svelte` `baseTopPx`). 두 식을 함께 고친다.
 - 손잡이 누르기는 `click`(Enter·Space 포함)으로만 높이를 바꾼다. 끌기로 끝난(누름이 아닌) 놓기 뒤에 따라오는 `click`은 무시한다.
 - 움직임: 높이 바꾸기는 `top` 전환 220ms, 열 때 아래에서 올라오는 애니메이션 220ms. 움직임 줄이기는 전역 CSS(`global.css`)가 둘 다 끈다. 끄는 동안은 전환이 없다.

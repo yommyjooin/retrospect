@@ -79,16 +79,24 @@
 		nickname: messages.nicknameTitle
 	});
 
+	/**
+	 * 시트 안 첫 입력칸에 포커스. preventScroll: iOS는 포커스한 칸을 보이려고 화면을 민다. 시트가 아래에서 올라오는 중(slide-in)에
+	 * 포커스하면 칸이 화면 밖 아래에 있는 것으로 계산해 화면을 아래로 밀고, 끝난 뒤에도 그 자리에 남는다(#640).
+	 */
+	function focusInput() {
+		body?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+	}
+
 	async function go(next: Step) {
 		step = next;
 		await tick();
-		if (next === 'phone' || next === 'otp') body?.querySelector<HTMLInputElement>('input')?.focus();
+		if (next === 'phone' || next === 'otp') focusInput();
 	}
 
 	// 번호 단계로 열면(웹 첫 주소 "휴대폰 번호로 로그인", #211) 번호 칸에 포커스. 시트가 먼저 닫기 버튼에 포커스를 주므로 한 틱 뒤에
 	$effect(() => {
 		if (untrack(() => start) !== 'phone') return;
-		void tick().then(() => body?.querySelector<HTMLInputElement>('input')?.focus());
+		void tick().then(focusInput);
 	});
 
 	/** 기다림 문장(종류 + 길이, 12-06 8차·9차) */
@@ -313,7 +321,7 @@
 			sent(digits, res.expiresIn);
 			notice(messages.resent);
 			await tick();
-			body?.querySelector<HTMLInputElement>('input')?.focus();
+			focusInput();
 		} else if (res.kind === 'wait') {
 			otpWait = {
 				wait: res.wait,
@@ -323,7 +331,7 @@
 			// 문구 21: 상황 문구 줄만 바뀌고, 3:00을 처음부터 센다(다시 받기는 숨김)
 			sent(digits, UNAVAILABLE_EXPIRES_SEC, true);
 			await tick();
-			body?.querySelector<HTMLInputElement>('input')?.focus();
+			focusInput();
 		} else otpError = failLine(res.kind === 'offline');
 	}
 

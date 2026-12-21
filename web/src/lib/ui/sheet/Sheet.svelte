@@ -96,7 +96,8 @@
 				}
 			}
 		}
-		(focusTitle ? titleEl : closeButton).focus();
+		// preventScroll: 올라오는 중(slide-in)인 시트에 포커스하면 iOS가 화면을 아래로 민다(#640).
+		(focusTitle ? titleEl : closeButton).focus({ preventScroll: true });
 		return () => {
 			for (const el of inerted) el.inert = false;
 			if (opener?.isConnected) opener.focus();
@@ -277,8 +278,8 @@
 		position: fixed;
 		left: var(--col-x);
 		width: var(--col-w);
-		/* 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px). --kb가 0이면 min(...)이 0이다. */
-		top: max(var(--drag-top, var(--size-top)), min(56px, calc(var(--kb, 0px) * 1000)));
+		/* 키보드가 있으면 위끝은 보이는 영역 위끝(--vv-top: iOS가 화면을 민 만큼)에서 56px 아래. --kb가 0이면 min(...)이 0이다. */
+		top: max(var(--drag-top, var(--size-top)), min(calc(56px + var(--vv-top, 0px)), calc(var(--kb, 0px) * 1000)));
 		bottom: var(--kb, 0px);
 		display: flex;
 		flex-direction: column;
