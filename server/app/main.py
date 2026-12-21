@@ -643,6 +643,7 @@ def _log_request(scope: Scope, headers: Headers, status: int, started: int) -> N
 _MAX_BODY_BYTES: Final = 131072
 _CLIENT_REPORTS_PATH: Final = "/client-reports"
 _HTTP_BLANKS: Final = b" \t"
+_LIMIT_DIGITS: Final = str(_MAX_BODY_BYTES).encode()
 
 
 def _declared_over_limit(scope: Scope) -> bool:
@@ -654,9 +655,10 @@ def _declared_over_limit(scope: Scope) -> bool:
     if not digits.isdigit():  # bytes.isdigit()는 ASCII 숫자만 본다
         return False
     digits = digits.lstrip(b"0")
-    limit = str(_MAX_BODY_BYTES).encode("ascii")
     # `int()`를 쓰지 않는다: 아주 긴 수도 자릿수와 사전순으로 비교한다.
-    return len(digits) > len(limit) or (len(digits) == len(limit) and digits > limit)
+    return len(digits) > len(_LIMIT_DIGITS) or (
+        len(digits) == len(_LIMIT_DIGITS) and digits > _LIMIT_DIGITS
+    )
 
 
 class _BodyLimit:
@@ -693,7 +695,7 @@ class _BodyLimit:
                 await self._too_large(scope, receive, send)
                 return
             replay.append(message)
-            if not message.get("more_body", False):
+            if not message.get("more_body"):
                 break
         pending = iter(replay)
 
