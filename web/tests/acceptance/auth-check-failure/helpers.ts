@@ -120,6 +120,8 @@ export interface Delayed {
 /**
  * 이 탭의 API 요청 중 `match`에 맞는 것을 서버에 닿기 전에 붙잡는다(stop 전까지 오는 것 모두).
  * 세션 확인(`/auth/me`, `/me/profile`)과 CORS 미리 묻기(OPTIONS)는 붙잡지 않는다.
+ * 앱이 시작할 때 세션 확인과 함께 가는 `GET /auth/methods`(#649, web-client-auth.md 2-7 1)도 붙잡지 않는다.
+ * 그 요청은 화면의 불러오기 요청이 아니다. 붙잡으면 로그인 버튼이 그려지지 않는다(2-7 3).
  */
 export async function delayRequests(
   page: Page,
@@ -137,6 +139,7 @@ export async function delayRequests(
       req.method() === "OPTIONS" ||
       path === "/auth/me" ||
       path === "/me/profile" ||
+      path === "/auth/methods" ||
       !match(req.method(), path)
     ) {
       await route.fallback();
