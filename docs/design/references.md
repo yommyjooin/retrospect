@@ -529,3 +529,23 @@
 - **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+---
+
+# 12-21 대표 실기기 다듬기 6가지 (#644, designer)
+
+`design/explorations/644-polish/644-polish.md`에 쓴다. 웹 검색 요약이라 원문 전체를 읽지는 않았다.
+
+- **Apple HIG 목록·공개 화살표** (같은 구조: 카드·줄 목록에서 줄을 누르면 한 단계 안으로 간다) — https://developer.apple.com/design/human-interface-guidelines/lists-and-tables.md , https://developer.apple.com/documentation/uikit/uicellaccessory-swift.struct.md (검색 요약. 공개 화살표가 "다음 단계로 들어간다"는 규칙은 제3자 미러와 옛 UIKit 문서에서 확인했고 현재 HIG 본문에서는 확인하지 못했다)
+  - 가져올 점: › 는 줄 끝(카드 오른쪽 가운데)에 한 개. 한 줄에 "열기" 같은 글자 이름을 따로 붙이지 않는다. 3번 "카드 열기 표시" 안 2의 근거.
+  - 피할 점: ›와 정보(i) 같은 두 번째 동작을 한 줄에 같이 두는 것. 목록 끝의 숫자·개수 표시.
+- **버튼 위계: 화면당 주 동작 하나** — https://webservices.courts.ca.gov/design-system/component-library/buttons , https://playbook.ebay.com/design-system/components/button , https://experience.sap.com/fiori-design-ios/article/buttons (검색 요약. NN/g 글은 이번 검색에서 찾지 못했다)
+  - 가져올 점: 주 버튼은 화면에 하나, 나머지는 보조·글자 버튼. 1번 "아래 두 버튼"과 6번 "프로필 수정"의 근거.
+  - 피할 점: 같은 무게의 큰 막대를 여러 개 쌓는 것(대표 지적 "같은 크기, 같은 디자인으로 너무 많다"). 되돌릴 수 없는 일 외에 위험·경고 색을 쓰는 것.
+- **빈 화면 + 시작 행동** — https://carbondesignsystem.com/patterns/empty-states-pattern/ (`design/current/azit-room-1216.md`에서 이미 읽음)
+  - 가져올 점: 빈 상태에서는 행동을 하나로 모으고 글은 짧게. 1번 안 A(강조 하나)의 근거.
+  - 피할 점: 설명이 길어지는 것. 안 B의 한 줄 설명 두 개는 이 점에 걸리므로 추천하지 않는다.
+- **움직임 줄이기와 정지 대체 표시** — https://blog.pope.tech/2025/12/08/design-accessible-animation-and-movement/ , https://web.dev/articles/prefers-reduced-motion (검색 요약)
+  - 가져올 점: 움직임이 정보를 전하면 움직임 줄이기에서 정지된 대체 표시를 둔다. 장식 움직임은 그냥 없앤다. 5번 "노란 네모" 안 B(별 4개, 정지)의 근거.
+  - 피할 점: 움직임 줄이기 사용자에게 아무 표시도 남기지 않는 것(안 A의 약점). 반짝이는 깜박임으로 바꾸는 것.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.

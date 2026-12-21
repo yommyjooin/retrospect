@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대표 실기기 다듬기 6가지 시안 (#644)</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-preview:400 var(--fs-2)/1.5 var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- 이 시안 전용. 위는 design/current/a4-base.css 그대로 ---- */
+/* system.md가 정한 토큰인데 a4-base.css·web/tokens.css에 없는 것(#644 진단 4). 시안은 여기서 쓰고, 넣는 일은 PM·frontend-dev에게 제안한다 */
+:root{--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--r-pill:999px;--shadow-m:0 3px 0 var(--ink);--shadow-s:0 2px 0 var(--ink)}
+body{margin:0;background:#E9E6DD;color:#141414;font-family:var(--f-body);line-height:1.6}
+.pg{padding:28px 32px 80px;max-width:1500px;margin:0 auto}
+.pg h1.pt{font:700 28px/1.3 var(--f-body);margin:0 0 6px}
+.pg .lead{max-width:900px;font-size:16px;color:#2c2c2c;margin:0 0 8px}
+.pg>nav a{display:inline-block;margin:4px 12px 0 0;color:#1F5FA8}
+.sec{margin:56px 0 0;padding-top:28px;border-top:3px solid #141414}
+.sec>h2{font:700 24px/1.3 var(--f-body);margin:0 0 8px}
+.sec .size{display:inline-block;font:700 14px/1 var(--f-body);padding:5px 10px;border:2px solid #141414;border-radius:999px;background:#fff;margin-left:8px;vertical-align:middle}
+.box{max-width:900px;background:#fff;border:2px solid #141414;border-radius:12px;padding:12px 16px;margin:10px 0;font-size:15px}
+.box h3{font:700 15px/1.4 var(--f-body);margin:0 0 4px}
+.box p,.box li{margin:2px 0}
+.box ul{margin:4px 0 4px 18px}
+.box.rec{background:#FFF4CF}
+.rw{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;margin-top:16px}
+.shot{flex:none;margin:0}
+.shot>h3{font:700 14px/1.4 var(--f-body);margin:0 0 6px;max-width:390px;color:#141414}
+.shot>h3 .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#141414;color:#fff;font-size:13px}
+.shot>h3 .tag.rec{background:#FF8A1F;color:#141414}
+.shot.wide>h3{max-width:none}
+.shot .phone{box-shadow:0 0 0 2px #141414}
+.crop{width:390px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 0 0 2px #141414;border-radius:6px}
+.desk{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--bg);flex:none;border-radius:6px;box-shadow:0 0 0 2px #000}
+.desk .phone{position:absolute;left:400px;top:0;width:480px;height:800px;border-radius:0;box-shadow:none}
+.desk .side{position:absolute;top:0;bottom:0;width:400px;background:rgba(0,0,0,.45);z-index:50}
+.desk .side.l{left:0}.desk .side.r{right:0}
+.desk.paperbg{background:var(--paper)}
+.desk.paperbg .side{background:rgba(0,0,0,.06)}
+.tbl{border-collapse:collapse;font-size:14px;background:#fff;margin:10px 0}
+.tbl td,.tbl th{border:1.5px solid #141414;padding:6px 10px;text-align:left;vertical-align:top}
+.tbl th{background:#F1EEE4}
+code{font:13px/1.4 ui-monospace,Menlo,monospace;background:#F1EEE4;padding:1px 5px;border-radius:4px}
+
+/* ---- 공통 부품(실제 코드 값) ---- */
+.st{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;cursor:pointer}
+.tabs2{flex:none;height:84px;padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.tabs2 a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.tabs2 a.on{color:var(--tab-on)}
+.phone.col{width:480px}
+
+/* ---- 1 아지트 탭 ---- */
+.az{background:var(--bg)}
+.az .head{flex:none;min-height:56px;display:flex;align-items:center;padding:0 var(--pad)}
+.az .head h1{font:var(--t-scene);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);margin:0}
+.roomb{position:relative;height:380px;flex:none;overflow:hidden}
+.roomb>svg.room{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.az .under{flex:1;min-height:0;padding:20px var(--pad) 12px;display:flex;flex-direction:column;gap:12px}
+/* 지금 코드: button.btn.line = 종이 바탕 + 2px --line 테두리(남색 위에서는 테두리가 안 보인다) */
+.bl{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);font:var(--t-button);cursor:pointer}
+/* 안 A: 강조 하나 + 바탕 없는 보조(시즌 탭과 같은 짝) */
+.bp{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--cta);color:var(--cta-ink);font:var(--t-button);box-shadow:var(--shadow);cursor:pointer}
+.bg{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 16px;border:2px solid var(--on-bg);border-radius:var(--r);background:transparent;color:var(--on-bg);font:var(--t-button);cursor:pointer}
+/* 안 B: 행동 카드(시즌 탭 카드·기념품 줄과 같은 종이 카드) */
+.ac{display:flex;align-items:center;gap:12px;min-height:72px;width:100%;padding:12px 14px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);text-align:left;cursor:pointer;font:inherit}
+.ac .ic{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r);background:var(--bg2);color:var(--paper)}
+.ac .ic.hot{background:var(--cta);color:var(--cta-ink)}
+.ac .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ac .tx b{font:var(--t-row)}
+.ac .tx span{font:var(--t-meta);color:var(--meta)}
+.ac .chev{flex:none;color:var(--meta);display:grid;place-items:center;width:24px}
+.sub-note{font:var(--t-meta);color:var(--on-bg-sub);text-align:center}
+
+/* ---- 말풍선(SpeechBubble.svelte 값) ---- */
+.bw{position:absolute;width:max-content;transform:translate(-50%,-100%);z-index:3}
+.bub{position:relative;z-index:1;box-sizing:border-box;min-height:48px;padding:8px 14px;border:2px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink);font:600 15px/1.35 var(--f-body);text-align:center;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 var(--ink)}
+.bub.guide{background:#fff3c2;font-weight:400}
+.bub.hb{padding-right:30px}
+.bub.hz{padding-left:30px}
+.tail{position:absolute;bottom:-8px;left:50%;width:14px;height:14px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);z-index:2}
+.bub.guide~.tail{background:#fff3c2}
+.cir{position:absolute;display:grid;place-items:center;width:32px;height:32px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 var(--ink);z-index:4}
+.cir svg{width:17px;height:17px}
+.hit48{position:absolute;width:48px;height:48px;z-index:5;background:none;border:0}
+/* 안 A·B 공통: 그림자 줄임 */
+.slim .bub{box-shadow:var(--shadow-s)}
+.slim .cir{box-shadow:var(--shadow-press)}
+/* 위치: 지금 */
+.pos-now .cir.pen{top:-15px;right:-12px}
+.pos-now .cir.pz{top:-15px;left:-12px}
+/* 위치: 한쪽(오른쪽 위)에 몰기. 연필이 모서리, 멈춤이 그 왼쪽(누르는 영역 48이 맞닿는다) */
+.pos-one .cir.pen{top:-15px;right:-12px}
+.pos-one .cir.pz{top:-15px;right:36px}
+.pos-one .bub{padding-top:14px}
+.pos-one .hit48.pen{top:-23px;right:-20px}
+.pos-one .hit48.pz{top:-23px;right:28px}
+
+/* ---- 3 시즌 안 목록 ---- */
+.sv{background:var(--paper)}
+.sv .st{background:var(--bg);color:var(--on-bg)}
+.sv .bar{flex:none;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--pad) 0 8px;background:var(--bg);color:var(--on-bg)}
+.sv .bar .lnk{min-height:48px;display:inline-flex;align-items:center;font:var(--t-button-s);color:var(--on-bg);text-decoration:underline;text-underline-offset:3px}
+.sv .sband{flex:none;display:flex;gap:16px;align-items:flex-start;padding:4px var(--pad) 20px;background:var(--bg);color:var(--on-bg);border-bottom:2px solid var(--ink)}
+.sv .sband .tile{flex:none;width:72px;height:72px;border:2px solid var(--ink);border-radius:var(--r);background:#E5F0E8;display:grid;place-items:center}
+.sv .sband h1{font:24px/1.25 var(--f-title);margin:0;color:var(--on-bg)}
+.sv .sband .own{display:flex;align-items:center;gap:8px;margin-top:4px;font:var(--t-title);color:var(--on-bg)}
+.sv .sband .day{font:var(--t-meta);color:var(--on-bg-sub);margin-top:2px}
+.sv .list{flex:1;min-height:0;overflow:hidden;padding:12px var(--pad) 0}
+.kc{position:relative;margin-bottom:12px;padding:12px 16px 0;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink)}
+.kc .hd{display:flex;align-items:center;gap:8px;min-height:32px}
+.kc .dm{font:var(--t-meta-strong);color:var(--sub)}
+.kc .q{margin:2px 0 0;font:var(--t-title);color:var(--ink);padding:6px 0;min-height:48px}
+.kc .b{max-height:calc(4*1.6em);overflow:hidden;font:var(--t-body);color:var(--ink);padding-bottom:12px}
+.kc .band{display:flex;align-items:center;gap:8px;width:calc(100% + 32px);min-height:52px;margin:0 -16px 0;padding:0 14px 0 16px;border-top:1.5px solid var(--hair);border-radius:0 0 10px 10px;background:var(--paper2);color:var(--ink)}
+.kc .band .pv{flex:1;min-width:0;font:var(--t-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .band .pv b{margin-right:6px}
+.kc .band .lb{flex:1;font:var(--t-label);color:var(--sub)}
+.kc .chvc{flex:none;width:34px;height:34px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--paper)}
+.fav{flex:none;width:28px;height:28px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--paper2);overflow:hidden;box-sizing:border-box}
+.fav.sm{width:28px;height:28px}
+/* 안 2: 쉐브론. 띠 없는 카드는 오른쪽 가운데에 ›, 띠 있는 카드는 띠 끝에 ›. 카드마다 › 하나 */
+.kc.side{display:flex;align-items:center;gap:8px;padding:0 12px 0 16px}
+.kc.side .in{flex:1;min-width:0;padding:12px 0 0}
+.kc.side .in .b{padding-bottom:12px}
+.kc.side .chv{flex:none;color:var(--meta);width:24px;display:grid;place-items:center}
+.kc .band .chv{flex:none;color:var(--meta);width:24px;display:grid;place-items:center}
+
+/* ---- 4 한 장 화면 ---- */
+.pgv{background:var(--bg)}
+.pgv .hd2{flex:none;height:56px;display:flex;align-items:center;padding:0 8px}
+.pgv .hd2 .who{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;margin-right:48px;font:var(--t-title);color:var(--on-bg)}
+.pgv .hd2 .who span.n{font-weight:400;color:var(--on-bg-sub)}
+.leafc{margin:0 20px;flex:1;min-height:0;position:relative;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow-m);overflow:hidden;padding:24px 24px 16px}
+.leafc::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:repeating-linear-gradient(135deg,#C8323C 0 12px,var(--paper) 12px 18px,#2E5FA8 18px 30px,var(--paper) 30px 36px)}
+.leafc .q{font:var(--t-title);margin-top:6px}
+.leafc .d{font:var(--t-meta);color:var(--meta)}
+.leafc .body2{font:var(--t-body);margin:16px 0 0;min-height:140px}
+.thread{flex:none;margin-top:16px;padding-top:12px;border-top:2px dotted var(--meta);display:flex;flex-direction:column;gap:12px}
+.cm{display:flex;align-items:flex-start;gap:var(--sp-3)}
+.cm .av{flex:none;display:grid;place-items:center;width:36px;height:36px;border:2px solid var(--line);border-radius:50%;background:var(--paper2);overflow:hidden;box-sizing:border-box}
+.cm .cb{flex:1;min-width:0}
+.cm .cw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:var(--t-label)}
+.cm .cd{font:var(--t-meta);color:var(--meta);font-weight:400}
+.cm .ct{font:var(--t-body)}
+.cm .act{flex:none;min-width:48px;min-height:48px;margin:-8px -6px -8px 0;padding:0 8px;border:0;background:none;color:var(--meta);font:var(--t-meta-strong);text-decoration:underline}
+.cmore{font:var(--t-meta-strong);color:var(--meta);text-decoration:underline;margin-top:-4px;min-height:48px;display:flex;align-items:center}
+.composer{flex:none;padding:12px 20px 4px}
+.composer .rwc{display:flex;align-items:center;gap:8px}
+.composer .in{flex:1;min-width:0;height:48px;padding:0 18px;border:2px solid var(--ink);border-radius:var(--r-pill);background:#fff;color:var(--ink);font:400 16px/1.4 var(--f-body)}
+.composer .in::placeholder{color:var(--meta)}
+.composer .send{flex:none;min-width:64px;height:48px;padding:0 18px;border:2px solid var(--hair);border-radius:var(--r-pill);background:var(--paper2);color:var(--meta);font:var(--t-button-s)}
+.composer .send.on{border-color:var(--line);background:var(--cta);color:var(--cta-ink)}
+/* 지금 화면(--r-pill, --sp-3이 없어서 0으로 풀린 모양) */
+.bugged .cm{gap:0}
+.bugged .composer .in,.bugged .composer .send{border-radius:0}
+.fnav{flex:none;display:flex;justify-content:space-between;padding:12px 12px 20px}
+.rbtn{width:52px;height:52px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);display:grid;place-items:center;box-shadow:var(--shadow-m);color:var(--ink)}
+.rbtn.dim{background:#9AA3B8;box-shadow:none;opacity:.9}
+
+/* ---- 5 기념품 놓기 ---- */
+.scene{background:var(--bg)}
+.scene .roomb{height:400px;margin-top:70px}
+.scene .roomb .glow{fill:none;stroke:#F5C842;stroke-width:3}
+.scene .tt{flex:none;text-align:center;padding:36px 20px 0}
+.scene .tt h1{font:var(--t-scene);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);margin:0}
+.scene .tt p{font:var(--t-body);color:var(--on-bg-sub);margin:8px 0 0}
+.scene .cta2{flex:none;padding:24px 20px 0}
+.spark{color:#F5C842}
+
+/* ---- 6 프로필 수정 ---- */
+.pf{background:var(--paper);color:var(--ink);--tx:var(--ink);--tx-sub:var(--sub)}
+.pf .hd3{flex:none;height:56px;display:flex;align-items:center;padding:0 8px}
+.pf .body3{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad) 24px;display:flex;flex-direction:column;gap:20px}
+.pf h1{font:var(--t-screen);margin:0;color:var(--ink)}
+.pf .area{display:flex;flex-direction:column;gap:12px}
+.pf .areas{display:flex;flex-direction:column;gap:32px}
+.pf .lab{font:var(--t-label);color:var(--ink);margin:0}
+.pf .once{font:var(--t-body);color:var(--sub);margin:0}
+.pf .facebox{align-self:center;height:110px;display:flex;align-items:center;justify-content:center}
+.pf .field{height:56px;border:2px solid var(--ink);border-radius:var(--r);background:#fff;padding:0 16px;display:flex;align-items:center;font:var(--t-input);color:var(--ink)}
+.pf .pb{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--cta);color:var(--cta-ink);font:var(--t-button)}
+.pf .ln{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);font:var(--t-button)}
+.pf .lns{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);font:var(--t-button-s)}
+.pf .tl{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:48px;padding:0 8px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px}
+.pf .center{align-self:center}
+.pf .lnrow{display:flex;align-items:center;justify-content:center;gap:8px}
+.pf .noterow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+</style>
+</head>
+<body>
+<div class="pg" id="pg"></div>
+<template id="roomT"><svg class="room" data-room="1" data-keep="" data-furn="base" role="group" viewBox="0 20 390 400" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="r2sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1238"></stop><stop offset=".7" stop-color="#25336E"></stop><stop offset="1" stop-color="#3B4C8C"></stop></linearGradient><linearGradient id="r2dim" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="250"><stop offset="0" stop-color="#3A1E6E" stop-opacity=".42"></stop><stop offset=".7" stop-color="#3A1E6E" stop-opacity=".08"></stop><stop offset="1" stop-color="#3A1E6E" stop-opacity=".22"></stop></linearGradient><linearGradient id="r2shaft" gradientUnits="userSpaceOnUse" x1="280" y1="80" x2="200" y2="220"><stop offset="0" stop-color="#C8D4FF" stop-opacity=".30"></stop><stop offset="1" stop-color="#C8D4FF" stop-opacity="0"></stop></linearGradient><radialGradient id="r2glow" gradientUnits="userSpaceOnUse" cx="333" cy="180" r="120"><stop offset="0" stop-color="#FFC56B" stop-opacity=".55"></stop><stop offset=".45" stop-color="#FFB04A" stop-opacity=".18"></stop><stop offset="1" stop-color="#FFB04A" stop-opacity="0"></stop></radialGradient><radialGradient id="r2glow2" gradientUnits="userSpaceOnUse" cx="60" cy="230" r="70"><stop offset="0" stop-color="#FFC56B" stop-opacity=".30"></stop><stop offset="1" stop-color="#FFC56B" stop-opacity="0"></stop></radialGradient><clipPath id="r2win"><polygon points="253.5,83.25 304.5,108.75 304.5,162.75 253.5,137.25"></polygon></clipPath><filter id="r2blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter></defs><polygon points="15,274 195,370 375,274 195,270" fill="rgba(10,4,30,.38)"></polygon><polygon points="195,160 15,250 15,125 195,35" fill="#F0CF86"></polygon><polygon points="195,160 375,250 375,125 195,35" fill="#E3B964"></polygon><rect x="185" y="109.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="177.5" y="99.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="185" y="81.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="177.5" y="71.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="185" y="53.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="170" y="117" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="162.5" y="106.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="170" y="89" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="162.5" y="78.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="170" y="61" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="155" y="124.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="147.5" y="114.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="155" y="96.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="147.5" y="86.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="155" y="68.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="140" y="132" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="132.5" y="121.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="140" y="104" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="132.5" y="93.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="140" y="76" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="125" y="139.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="117.5" y="129.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="125" y="111.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="117.5" y="101.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="125" y="83.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="110" y="147" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="102.5" y="136.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="110" y="119" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="102.5" y="108.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="110" y="91" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="95" y="154.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="87.5" y="144.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="95" y="126.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="87.5" y="116.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="95" y="98.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="80" y="162" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="72.5" y="151.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="80" y="134" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="72.5" y="123.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="80" y="106" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="65" y="169.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="57.5" y="159.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="65" y="141.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="57.5" y="131.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="65" y="113.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="50" y="177" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="42.5" y="166.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="50" y="149" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="42.5" y="138.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="50" y="121" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="35" y="184.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="27.5" y="174.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="35" y="156.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="27.5" y="146.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="35" y="128.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="20" y="192" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="12.5" y="181.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="20" y="164" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="12.5" y="153.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="20" y="136" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="203" y="109.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="210.5" y="99.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="203" y="81.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="210.5" y="71.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="203" y="53.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="218" y="117" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="225.5" y="106.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="218" y="89" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="225.5" y="78.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="218" y="61" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="233" y="124.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="240.5" y="114.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="233" y="96.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="240.5" y="86.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="233" y="68.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="323" y="169.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="330.5" y="159.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="323" y="141.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="330.5" y="131.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="323" y="113.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="338" y="177" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="345.5" y="166.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="338" y="149" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="345.5" y="138.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="338" y="121" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="353" y="184.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="360.5" y="174.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="353" y="156.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="360.5" y="146.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="353" y="128.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="368" y="192" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="375.5" y="181.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="368" y="164" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="375.5" y="153.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="368" y="136" width="3" height="3" fill="#B97E30" opacity=".55"></rect><polygon points="195,160 15,250 15,208 195,118" fill="#2F6B4C"></polygon><polygon points="195,160 375,250 375,208 195,118" fill="#245A3F"></polygon><line x1="180" y1="161.5" x2="180" y2="131.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="157.5" y1="172.75" x2="157.5" y2="142.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="135" y1="184" x2="135" y2="154" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="112.5" y1="195.25" x2="112.5" y2="165.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="90" y1="206.5" x2="90" y2="176.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="67.5" y1="217.75" x2="67.5" y2="187.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="45" y1="229" x2="45" y2="199" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="22.5" y1="240.25" x2="22.5" y2="210.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="210" y1="161.5" x2="210" y2="131.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="232.5" y1="172.75" x2="232.5" y2="142.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="255" y1="184" x2="255" y2="154" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="277.5" y1="195.25" x2="277.5" y2="165.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="300" y1="206.5" x2="300" y2="176.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="322.5" y1="217.75" x2="322.5" y2="187.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="345" y1="229" x2="345" y2="199" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="367.5" y1="240.25" x2="367.5" y2="210.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><polygon points="195,118 15,208 15,204 195,114" fill="#7A4A26"></polygon><polygon points="195,118 375,208 375,204 195,114" fill="#6B3F20"></polygon><polygon points="195,160 15,250 15,125 195,35" fill="url(#r2dim)"></polygon><polygon points="195,160 375,250 375,125 195,35" fill="url(#r2dim)"></polygon><line x1="195" y1="160" x2="195" y2="35" stroke="rgba(43,26,58,.5)" stroke-width="2"></line><polygon points="15,125 195,35 195,27 7,121" fill="#4A2E5C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="375,125 195,35 195,27 383,121" fill="#3B2449" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="15,250 15,125 7,121 7,246" fill="#5A3A6E" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="375,250 375,125 383,121 383,246" fill="#4A2E5C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="15,250 195,340 195,354 7,260 7,246" fill="#6E3F22" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="195,340 375,250 383,246 383,260 195,354" fill="#57311A" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="195,160 375,250 195,340 15,250" fill="#B8743F"></polygon><line x1="180" y1="167.5" x2="360" y2="257.5" stroke="#95592E" stroke-width="1"></line><line x1="165" y1="175" x2="345" y2="265" stroke="#95592E" stroke-width="1"></line><line x1="150" y1="182.5" x2="330" y2="272.5" stroke="#95592E" stroke-width="1"></line><line x1="135" y1="190" x2="315" y2="280" stroke="#95592E" stroke-width="1"></line><line x1="120" y1="197.5" x2="300" y2="287.5" stroke="#95592E" stroke-width="1"></line><line x1="105" y1="205" x2="285" y2="295" stroke="#95592E" stroke-width="1"></line><line x1="90" y1="212.5" x2="270" y2="302.5" stroke="#95592E" stroke-width="1"></line><line x1="75" y1="220" x2="255" y2="310" stroke="#95592E" stroke-width="1"></line><line x1="60" y1="227.5" x2="240" y2="317.5" stroke="#95592E" stroke-width="1"></line><line x1="45" y1="235" x2="225" y2="325" stroke="#95592E" stroke-width="1"></line><line x1="30" y1="242.5" x2="210" y2="332.5" stroke="#95592E" stroke-width="1"></line><line x1="264" y1="194.5" x2="249" y2="202" stroke="#95592E" stroke-width="1"></line><line x1="354" y1="239.5" x2="339" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="179.5" x2="189" y2="187" stroke="#95592E" stroke-width="1"></line><line x1="294" y1="224.5" x2="279" y2="232" stroke="#95592E" stroke-width="1"></line><line x1="234" y1="209.5" x2="219" y2="217" stroke="#95592E" stroke-width="1"></line><line x1="324" y1="254.5" x2="309" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="174" y1="194.5" x2="159" y2="202" stroke="#95592E" stroke-width="1"></line><line x1="264" y1="239.5" x2="249" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="224.5" x2="189" y2="232" stroke="#95592E" stroke-width="1"></line><line x1="294" y1="269.5" x2="279" y2="277" stroke="#95592E" stroke-width="1"></line><line x1="144" y1="209.5" x2="129" y2="217" stroke="#95592E" stroke-width="1"></line><line x1="234" y1="254.5" x2="219" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="174" y1="239.5" x2="159" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="264" y1="284.5" x2="249" y2="292" stroke="#95592E" stroke-width="1"></line><line x1="114" y1="224.5" x2="99" y2="232" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="269.5" x2="189" y2="277" stroke="#95592E" stroke-width="1"></line><line x1="144" y1="254.5" x2="129" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="234" y1="299.5" x2="219" y2="307" stroke="#95592E" stroke-width="1"></line><line x1="84" y1="239.5" x2="69" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="174" y1="284.5" x2="159" y2="292" stroke="#95592E" stroke-width="1"></line><line x1="114" y1="269.5" x2="99" y2="277" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="314.5" x2="189" y2="322" stroke="#95592E" stroke-width="1"></line><line x1="54" y1="254.5" x2="39" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="144" y1="299.5" x2="129" y2="307" stroke="#95592E" stroke-width="1"></line><polygon points="244.5,189.3 304.5,219.3 210,248.5 150,218.5" fill="rgba(200,212,255,.26)"></polygon><line x1="274.5" y1="204.25" x2="180" y2="233.5" stroke="rgba(70,40,110,.25)" stroke-width="3"></line><line x1="196.5" y1="204.25" x2="256.5" y2="234.25" stroke="rgba(70,40,110,.25)" stroke-width="3"></line><line x1="234" y1="58.5" x2="324" y2="103.5" stroke="#5E3A1C" stroke-width="3"></line><g aria-hidden="true"><polygon points="241.5,59.3 316.5,96.8 316.5,186.8 241.5,149.3" fill="transparent"></polygon><polygon points="249,75 309,105 309,171 249,141" fill="#7A4A26" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="253.5,83.3 304.5,108.8 304.5,162.8 253.5,137.3" fill="url(#r2sky)"></polygon><g clip-path="url(#r2win)"><rect x="258" y="95.5" width="3" height="3" fill="#FFF3C2" class="" style="animation-delay:0s"></rect><rect x="268.5" y="108.75" width="2" height="2" fill="#FFF3C2" class="tw" style="animation-delay:0.4s"></rect><rect x="285" y="105" width="2" height="2" fill="#FFF3C2" class="" style="animation-delay:0.8s"></rect><rect x="298.5" y="121.75" width="3" height="3" fill="#FFF3C2" class="tw" style="animation-delay:1.2000000000000002s"></rect><rect x="262.5" y="119.75" width="2" height="2" fill="#FFF3C2" class="" style="animation-delay:1.6s"></rect><rect x="294" y="131.5" width="2" height="2" fill="#FFF3C2" class="tw" style="animation-delay:2s"></rect><rect x="276" y="116.5" width="3" height="3" fill="#FFF3C2" class="" style="animation-delay:2.4000000000000004s"></rect><rect x="295.5" y="108.25" width="8" height="8" fill="#FFF3C2"></rect><rect x="298.5" y="107.25" width="7" height="7" fill="#1A2557"></rect><polygon points="253.5,137.3 253.5,127.3 270,131.5 285,145 304.5,150.8 304.5,162.8" fill="#E9EEF8"></polygon><polygon points="288,126.5 293,140.5 283,140.5" fill="#1E3A32"></polygon><rect x="258" y="87.5" width="2" height="2" fill="#fff" class="flake" style="animation-delay:0s"></rect><rect x="266.1" y="104.55000000000001" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-1s"></rect><rect x="274.2" y="121.6" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-2s"></rect><rect x="282.3" y="108.65" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-3s"></rect><rect x="290.4" y="125.69999999999999" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-4s"></rect><rect x="298.5" y="112.75" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-5s"></rect></g><line x1="279" y1="96" x2="279" y2="150" stroke="#7A4A26" stroke-width="3"></line><line x1="253.5" y1="110.25" x2="304.5" y2="135.75" stroke="#7A4A26" stroke-width="3"></line><polygon points="246,139.5 312,172.5 305.4,179.8 239.4,146.8" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="235.5,60.3 252,68.5 247.5,146.3 234,139.5" fill="#C8283B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="306,95.5 322.5,103.8 324,184.5 310.5,177.8" fill="#C8283B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><line x1="240" y1="66.5" x2="240" y2="138.5" stroke="#9E1B2C" stroke-width="2"></line><line x1="244.5" y1="68.75" x2="244.5" y2="140.75" stroke="#9E1B2C" stroke-width="2"></line><line x1="313.5" y1="103.25" x2="313.5" y2="175.25" stroke="#9E1B2C" stroke-width="2"></line><line x1="318" y1="105.5" x2="318" y2="177.5" stroke="#9E1B2C" stroke-width="2"></line></g><polygon points="253.5,83.3 304.5,108.8 210,248.5 150,218.5" fill="url(#r2shaft)"></polygon><polygon points="154.5,202.8 154.5,202.8 90,235 67.5,223.8 81,217 103.5,228.3" fill="rgba(70,34,120,.36)"></polygon><polygon points="81,217 103.5,228.3 103.5,146.3 81,135" fill="#6E4421" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="154.5,202.8 103.5,228.3 103.5,146.3 154.5,120.8" fill="#5E3A1C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="132,109.5 154.5,120.8 103.5,146.3 81,135" fill="#8A5A2B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="154.5,194.8 103.5,220.3 103.5,218.3 154.5,192.8" fill="#3E2412"></polygon><polygon points="151.5,194.3 148.8,195.6 148.8,181.6 151.5,180.3" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="148.4,195.8 144.8,197.6 144.8,180.6 148.4,178.8" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="144.3,197.9 139.8,200.1 139.8,180.1 144.3,177.9" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="139.4,200.3 136.6,201.7 136.6,178.7 139.4,177.3" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="136.2,201.9 132.6,203.7 132.6,189.7 136.2,187.9" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="128.5,205.7 125.8,207.1 125.8,187.1 128.5,185.7" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="125.4,207.3 121.8,209.1 121.8,186.1 125.4,184.3" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="121.3,209.3 116.8,211.6 116.8,197.6 121.3,195.3" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="116.4,211.8 113.7,213.2 113.7,196.2 116.4,194.8" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="113.2,213.4 109.6,215.2 109.6,195.2 113.2,193.4" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="154.5,168.8 103.5,194.3 103.5,192.3 154.5,166.8" fill="#3E2412"></polygon><polygon points="151.5,168.3 147.9,170.1 147.9,147.1 151.5,145.3" fill="#F5C842" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="147.5,170.3 143,172.5 143,158.5 147.5,156.3" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="142.5,172.8 139.8,174.1 139.8,157.1 142.5,155.8" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="139.4,174.3 135.8,176.1 135.8,156.1 139.4,154.3" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="131.7,178.2 129,179.5 129,165.5 131.7,164.2" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="128.6,179.7 125,181.5 125,164.5 128.6,162.7" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="124.5,181.8 120,184 120,164 124.5,161.8" fill="#F5C842" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="119.5,184.2 116.9,185.6 116.9,162.6 119.5,161.2" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="116.4,185.8 112.8,187.6 112.8,173.6 116.4,171.8" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="108.7,189.6 106,191 106,171 108.7,169.6" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="154.5,144.8 103.5,170.3 103.5,168.3 154.5,142.8" fill="#3E2412"></polygon><polygon points="151.5,144.3 147,146.5 147,126.5 151.5,124.3" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="146.6,146.7 143.9,148.1 143.9,125.1 146.6,123.7" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="143.4,148.3 139.8,150.1 139.8,136.1 143.4,134.3" fill="#F5C842" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="135.8,152.1 133,153.5 133,133.5 135.8,132.1" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="132.6,153.7 129,155.5 129,132.5 132.6,130.7" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="128.5,155.7 124,158 124,144 128.5,141.7" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="123.6,158.2 120.9,159.6 120.9,142.6 123.6,141.2" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="120.4,159.8 116.8,161.6 116.8,141.6 120.4,139.8" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="112.8,163.6 110.1,165 110.1,151 112.8,149.6" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="109.6,165.2 106,167 106,150 109.6,148.2" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><rect x="127" y="109.5" width="2" height="2" fill="#D9A21B"></rect><rect x="129" y="109.5" width="2" height="2" fill="#F5C842"></rect><rect x="131" y="109.5" width="2" height="2" fill="#F5C842"></rect><rect x="133" y="109.5" width="2" height="2" fill="#F5C842"></rect><rect x="135" y="109.5" width="2" height="2" fill="#D9A21B"></rect><rect x="125" y="111.5" width="2" height="2" fill="#D9A21B"></rect><rect x="127" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="129" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="131" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="133" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="135" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="137" y="111.5" width="2" height="2" fill="#D9A21B"></rect><rect x="123" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="125" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="127" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="129" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="131" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="133" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="135" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="137" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="139" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="131" y="115.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="131" y="117.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="129" y="119.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="131" y="119.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="133" y="119.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="110.5" y="193.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="193.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="193.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="195.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="112.5" y="195.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="114.5" y="195.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="110.5" y="197.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="197.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="197.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="199.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="199.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="199.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="116.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="116.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="118.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><rect x="116.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><rect x="118.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><polygon points="172.5,246.3 172.5,246.3 130.5,267.3 102,253 115.5,246.3 144,260.5" fill="rgba(70,34,120,.36)"></polygon><polygon points="115.5,246.3 144,260.5 144,253.5 115.5,239.3" fill="#D9A21B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="172.5,246.3 144,260.5 144,253.5 172.5,239.3" fill="#B8860B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="144,225 172.5,239.3 144,253.5 115.5,239.3" fill="#F5C842" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><g><rect x="141" y="189" width="3" height="3" fill="#FFFFFF"></rect><rect x="144" y="189" width="3" height="3" fill="#FFFFFF"></rect><rect x="138" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="141" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="144" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="147" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="135" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="138" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="141" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="144" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="147" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="150" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="132" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="135" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="138" y="198" width="3" height="3" fill="#9E1B2C"></rect><rect x="141" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="144" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="147" y="198" width="3" height="3" fill="#9E1B2C"></rect><rect x="150" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="153" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="129" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="132" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="135" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="138" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="141" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="144" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="147" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="150" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="153" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="156" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="129" y="204" width="3" height="3" fill="#141414"></rect><rect x="132" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="204" width="3" height="3" fill="#141414"></rect><rect x="126" y="207" width="3" height="3" fill="#141414"></rect><rect x="129" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="132" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="159" y="207" width="3" height="3" fill="#141414"></rect><rect x="126" y="210" width="3" height="3" fill="#141414"></rect><rect x="129" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="132" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="210" width="3" height="3" fill="#141414"></rect><rect x="138" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="210" width="3" height="3" fill="#141414"></rect><rect x="153" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="159" y="210" width="3" height="3" fill="#141414"></rect><rect x="126" y="213" width="3" height="3" fill="#141414"></rect><rect x="129" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="132" y="213" width="3" height="3" fill="#F4A6B8"></rect><rect x="135" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="213" width="3" height="3" fill="#F4A6B8"></rect><rect x="156" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="159" y="213" width="3" height="3" fill="#141414"></rect><rect x="129" y="216" width="3" height="3" fill="#141414"></rect><rect x="132" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="216" width="3" height="3" fill="#F0A987"></rect><rect x="144" y="216" width="3" height="3" fill="#F0A987"></rect><rect x="147" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="216" width="3" height="3" fill="#141414"></rect><rect x="132" y="219" width="3" height="3" fill="#141414"></rect><rect x="135" y="219" width="3" height="3" fill="#141414"></rect><rect x="138" y="219" width="3" height="3" fill="#141414"></rect><rect x="141" y="219" width="3" height="3" fill="#141414"></rect><rect x="144" y="219" width="3" height="3" fill="#141414"></rect><rect x="147" y="219" width="3" height="3" fill="#141414"></rect><rect x="150" y="219" width="3" height="3" fill="#141414"></rect><rect x="153" y="219" width="3" height="3" fill="#141414"></rect><rect x="129" y="222" width="3" height="3" fill="#141414"></rect><rect x="132" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="135" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="138" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="141" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="144" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="147" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="150" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="153" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="156" y="222" width="3" height="3" fill="#141414"></rect><rect x="126" y="225" width="3" height="3" fill="#141414"></rect><rect x="129" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="132" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="135" y="225" width="3" height="3" fill="#1E5E36"></rect><rect x="138" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="141" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="144" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="147" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="150" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="153" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="156" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="159" y="225" width="3" height="3" fill="#141414"></rect><rect x="126" y="228" width="3" height="3" fill="#141414"></rect><rect x="129" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="132" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="135" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="138" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="141" y="228" width="3" height="3" fill="#2F8A4E"></rect><rect x="144" y="228" width="3" height="3" fill="#1E5E36"></rect><rect x="147" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="150" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="153" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="156" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="159" y="228" width="3" height="3" fill="#141414"></rect><rect x="129" y="231" width="3" height="3" fill="#141414"></rect><rect x="132" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="135" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="138" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="141" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="144" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="147" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="150" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="153" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="156" y="231" width="3" height="3" fill="#141414"></rect><rect x="129" y="234" width="3" height="3" fill="#141414"></rect><rect x="132" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="135" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="138" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="141" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="144" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="147" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="150" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="153" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="156" y="234" width="3" height="3" fill="#141414"></rect><rect x="132" y="237" width="3" height="3" fill="#141414"></rect><rect x="135" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="138" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="141" y="237" width="3" height="3" fill="#141414"></rect><rect x="147" y="237" width="3" height="3" fill="#141414"></rect><rect x="150" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="153" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="156" y="237" width="3" height="3" fill="#141414"></rect><rect x="132" y="240" width="3" height="3" fill="#141414"></rect><rect x="135" y="240" width="3" height="3" fill="#141414"></rect><rect x="138" y="240" width="3" height="3" fill="#141414"></rect><rect x="147" y="240" width="3" height="3" fill="#141414"></rect><rect x="150" y="240" width="3" height="3" fill="#141414"></rect><rect x="153" y="240" width="3" height="3" fill="#141414"></rect></g><polygon points="252,266.5 252,266.5 211.5,286.8 177,269.5 190.5,262.8 225,280" fill="rgba(70,34,120,.36)"></polygon><polygon points="190.5,262.8 225,280 225,264 190.5,246.8" fill="#6E4421" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="252,266.5 225,280 225,264 252,250.5" fill="#5E3A1C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="217.5,233.3 252,250.5 225,264 190.5,246.8" fill="#8A5A2B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><rect x="234.5" y="237.75" width="2" height="2" fill="#FFF3D6"></rect><rect x="238.5" y="237.75" width="2" height="2" fill="#FFF3D6"></rect><rect x="232.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="236.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="238.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="240.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="243.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="243.75" width="2" height="2" fill="#D7263D"></rect><rect x="236.5" y="243.75" width="2" height="2" fill="#D7263D"></rect><rect x="238.5" y="243.75" width="2" height="2" fill="#D7263D"></rect><rect x="240.5" y="243.75" width="2" height="2" fill="#141414"></rect><rect x="242.5" y="243.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="245.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="245.75" width="2" height="2" fill="#D7263D"></rect><rect x="236.5" y="245.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="238.5" y="245.75" width="2" height="2" fill="#D7263D"></rect><rect x="240.5" y="245.75" width="2" height="2" fill="#141414"></rect><rect x="244.5" y="245.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="247.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="247.75" width="2" height="2" fill="#D7263D"></rect><rect x="236.5" y="247.75" width="2" height="2" fill="#D7263D"></rect><rect x="238.5" y="247.75" width="2" height="2" fill="#D7263D"></rect><rect x="240.5" y="247.75" width="2" height="2" fill="#141414"></rect><rect x="242.5" y="247.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="236.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="238.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="240.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="0" y="0" width="390" height="400" fill="url(#r2glow)" pointer-events="none"></rect><rect x="0" y="0" width="390" height="400" fill="url(#r2glow2)" pointer-events="none"></rect></svg></template>
+<script>
+(function(){
+"use strict";
+/* ---------- 도구: 픽셀 그림 ---------- */
+function PX(rows,pal,s,label){
+  var w=0,out='';
+  rows.forEach(function(r,y){w=Math.max(w,r.length);for(var x=0;x<r.length;x++){var c=r[x];if(c==='.'||c===' ')continue;out+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+(pal[c]||'currentColor')+'"/>';}});
+  return '<svg width="'+(w*s)+'" height="'+(rows.length*s)+'" viewBox="0 0 '+w+' '+rows.length+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+out+'</svg>';
+}
+var PEOPLE={
+  red:{pal:{k:'#141414',r:'#C8323C',w:'#FFFFFF',h:'#3A2418',s:'#E8C7A0',c:'#E29A9A',g:'#467A4C'}},
+  blue:{pal:{k:'#141414',r:'#2E5FA8',w:'#FFFFFF',h:'#3A2418',s:'#D9A878',c:'#E29A9A',g:'#C8323C'}},
+  purple:{pal:{k:'#141414',r:'#7A4CA8',w:'#F3E1CC',h:'#141414',s:'#B07850',c:'#D98E8E',g:'#4A6EA8'}},
+  white:{pal:{k:'#141414',r:'#F3F0E6',w:'#B9D3F0',h:'#D8C9A8',s:'#F2DCC0',c:'#E29A9A',g:'#C8323C'}}
+};
+var HEAD=[
+"...kkkk...",
+"..krrrrk..",
+".krrrrrrk.",
+".kwwwwwwk.",
+".khssssshk".slice(0,10),
+".kskssksk.",
+".kcsssscsk",
+"..ksssssk.",
+"...kkkk..."];
+var FULL=HEAD.concat([
+"..kggggk..",
+".kggrrggk.",
+".kggggggk.",
+"..kk..kk.."]);
+function face(kind,s){var p=PEOPLE[kind];return PX(HEAD,p.pal,s||3);}
+function person(kind,s){var p=PEOPLE[kind];return PX(FULL,p.pal,s||9);}
+function ico(name,s){
+  var M={
+   back:[".....#.","....#..","...#...",".#####.","...#...","....#..",".....#."],
+   arrow:["......#..",".......#.","#########",".......#.","......#.."],
+   chev:["#..",".#.","..#",".#.","#.."],
+   pause:[".#.#.",".#.#.",".#.#.",".#.#.",".#.#."],
+   play:["#....","##...","###..","##...","#...."],
+   pen:["....##","...###","..###.",".###..","###...","##...."],
+   ref:[".####.","#....#","#..##.","...#..","..#...",".#...."],
+   home:["....#....","...###...","..#####..",".#######.",".##...##.",".##.#.##.",".##.#.##.",".#######."],
+   book:["###.###","#.#.#.#","#.#.#.#","#.#.#.#","#.#.#.#","#######"],
+   tree:["...#...","..###..","...#...",".#####.","..###..","#######","...#..."],
+   dots:["#.#.#"],
+   mail:["#########","##.....##","#.#...#.#","#..#.#..#","#...#...#","#########"],
+   plus:["..#..","..#..","#####","..#..","..#.."],
+   x:["#...#",".#.#.","..#..",".#.#.","#...#"]
+  };
+  var rows=M[name];return PX(rows,{},s||3);
+}
+function treeBig(){
+  var pal={g:'#2F7A45',d:'#1E5632',y:'#F5C842',r:'#C8323C',b:'#7A3B1E',w:'#fff',o:'#E8943A'};
+  return PX(["....y....","....g....","...ggg...","..gdggg..","...ggg...","..gggrg..","..ggggg..",".ggrgggg.","...gggg..","..ggogggg","....b....","...rrr..."].map(function(r){return r.slice(0,9);}),pal,4);
+}
+function room(){return document.getElementById('roomT').content.firstElementChild.outerHTML;}
+function statusBar(){return '<div class="st"><span>9:41</span><span aria-hidden="true">●●● ▮</span></div>';}
+function tabs(on){
+  var T=[['아지트','home'],['다이어리','book'],['시즌','tree'],['더보기','dots']];
+  return '<nav class="tabs2" aria-label="큰 이동">'+T.map(function(t){return '<a href="#" class="'+(t[0]===on?'on':'')+'">'+ico(t[1],3)+t[0]+'</a>';}).join('')+'</nav>';
+}
+function shot(id,title,tag,inner,cls){
+  return '<figure class="shot'+(cls?' '+cls:'')+'" data-shot="'+id+'"><h3>'+id+' · '+title+(tag?' <span class="tag'+(tag==='추천'?' rec':'')+'">'+tag+'</span>':'')+'</h3>'+inner+'</figure>';
+}
+function phone(inner,cls){return '<div class="phone '+(cls||'')+'">'+inner+'</div>';}
+function desk(inner,cls,dim,bg){return '<div class="desk '+(bg||'theme-night')+'" data-desk="1"><div class="phone col '+(cls||'')+'">'+inner+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
+
+/* ---------- 말풍선 ---------- */
+var PEN=ico('pen',3), PAUSE=ico('pause',3);
+function bubble(text,o){
+  o=o||{};
+  var pos=o.pos||'now';
+  var cls='bw pos-'+pos+(o.slim?' slim':'');
+  var inner='<div class="bub'+(o.guide?' guide':'')+(o.pen?' hb':'')+(o.pause&&pos==='now'?' hz':'')+'"><span>'+text+'</span></div><span class="tail"></span>';
+  if(o.pause)inner+='<span class="cir pz" aria-hidden="true">'+PAUSE+'</span>';
+  if(o.pen)inner+='<span class="cir pen" aria-hidden="true">'+PEN+'</span>';
+  if(o.hits){ if(o.pause)inner+='<span class="hit48 pz"></span>'; if(o.pen)inner+='<span class="hit48 pen"></span>'; }
+  return '<div class="'+cls+'" style="left:'+(o.x||144)+'px;top:'+(o.y||140)+'px">'+inner+'</div>';
+}
+function azRoom(over){return '<div class="roomb">'+room()+(over||'')+'</div>';}
+
+/* ---------- 1 아지트 탭 ---------- */
+var CODE='초대 코드로 들어가기', NEWS='새 시즌 만들기';
+function azPhone(o){
+  var head=o.head?'<div class="head"><h1>'+o.head+'</h1></div>':'';
+  var under;
+  if(o.btn==='now')under='<div class="under"><button class="bl" type="button">'+CODE+'</button><button class="bl" type="button">'+NEWS+'</button></div>';
+  else if(o.btn==='A')under='<div class="under"><button class="bp" type="button">'+NEWS+'</button><button class="bg" type="button">'+CODE+'</button></div>';
+  else under='<div class="under"><button class="ac" type="button"><span class="ic hot" aria-hidden="true">'+ico('tree',4)+'</span><span class="tx"><b>'+NEWS+'</b><span>질문을 고르고 친구를 불러요</span></span><span class="chev" aria-hidden="true">'+ico('chev',3)+'</span></button>'+
+     '<button class="ac" type="button"><span class="ic" aria-hidden="true">'+ico('mail',3)+'</span><span class="tx"><b>'+CODE+'</b><span>받은 코드로 그 시즌 마당에 가요</span></span><span class="chev" aria-hidden="true">'+ico('chev',3)+'</span></button></div>';
+  return (o.wide?'':statusBar())+head+azRoom(bubble('눌러서 말풍선을 쓸 수 있어요',o.wide?{guide:1,pause:1,x:177,y:152}:{guide:1,pause:1}))+under+tabs('아지트');
+}
+
+/* ---------- 3 카드 ---------- */
+var CARDS=[
+ {d:'12월 2일',q:'요즘 나를 웃게 하는 작은 습관은 무엇인가요?',b:'아침에 창문을 열고 물 한 잔 마시는 거예요. 별것 아닌데 하루가 조금 달라져요.'},
+ {d:'12월 5일',q:'올해 가장 오래 머문 장소는 어디였나요?',b:'집 앞 천변 벤치예요. 매주 같은 자리에 앉았어요.',c:{n:'솔방울',t:'저도 거기 좋아해요.',f:'purple'}},
+ {d:'12월 9일',q:'올해 가장 고마웠던 순간은 무엇인가요?',b:'눈 오는 날 아무 말 없이 우산을 들어 준 일이에요.'},
+ {d:'12월 12일',q:'내년의 나에게 한마디를 남긴다면?',b:'조금 느려도 괜찮아. 멈추지만 않으면 돼.',c:{n:'눈오리',t:'이 답을 읽고 오래 생각했어요.',f:'white'}},
+ {d:'12월 15일',q:'올해 처음 해 본 일은 무엇인가요?',b:'혼자 기차를 타고 바다에 갔어요.'}
+];
+function seasonHead(){
+  return '<div class="bar"><button class="ibtn" type="button" aria-label="뒤로">'+ico('back',3)+'</button><a class="lnk" href="#">마당 보기</a></div>'+
+  '<div class="sband"><span class="tile" aria-hidden="true">'+treeBig()+'</span><div style="flex:1;min-width:0"><h1>털실네 크리스마스 트리</h1><div class="own"><span class="fav">'+face('blue',2)+'</span>몽글의 답</div><div class="day">12월 18일에 열렸어요</div></div></div>';
+}
+var CHV=function(){return ico('chev',3);};
+function cardA(c){
+  var band=c.c?'<div class="band"><span class="fav">'+face(c.c.f,2)+'</span><span class="pv"><b>'+c.c.n+'</b>'+c.c.t+'</span><span class="chvc" aria-hidden="true">'+ico('arrow',2)+'</span></div>'
+               :'<div class="band"><span class="lb">열기</span><span class="chvc" aria-hidden="true">'+ico('arrow',2)+'</span></div>';
+  return '<article class="kc"><div class="hd"><span class="dm">'+c.d+'</span></div><p class="q">'+c.q+'</p><div class="b">'+c.b+'</div>'+band+'</article>';
+}
+function cardB(c){
+  if(c.c){
+    return '<article class="kc"><div class="hd"><span class="dm">'+c.d+'</span></div><p class="q">'+c.q+'</p><div class="b">'+c.b+'</div><div class="band"><span class="fav">'+face(c.c.f,2)+'</span><span class="pv"><b>'+c.c.n+'</b>'+c.c.t+'</span><span class="chv" aria-hidden="true">'+ico('chev',3)+'</span></div></article>';
+  }
+  return '<article class="kc side"><div class="in"><div class="hd"><span class="dm">'+c.d+'</span></div><p class="q">'+c.q+'</p><div class="b">'+c.b+'</div></div><span class="chv" aria-hidden="true">'+ico('chev',3)+'</span></article>';
+}
+function cardC(c){
+  return '<article class="kc side"><div class="in"><div class="hd"><span class="dm">'+c.d+'</span></div><p class="q">'+c.q+'</p><div class="b">'+c.b+'</div></div><span class="chv" aria-hidden="true">'+ico('chev',3)+'</span></article>';
+}
+function sv(n,fn){
+  var cs=CARDS.slice(0,n);
+  if(n===1)cs=[CARDS[0]];
+  return statusBar()+seasonHead()+'<div class="list">'+cs.map(fn).join('')+'</div>'+tabs('아지트');
+}
+
+/* ---------- 4 한 장 화면 ---------- */
+function one(bugged,typed){
+  var com=function(n,d,t,f,act){return '<div class="cm"><span class="av">'+face(f,3)+'</span><div class="cb"><div class="cw"><span>'+n+'</span><span class="cd">'+d+'</span></div><div class="ct">'+t+'</div></div><button class="act" type="button" aria-label="'+n+'의 한마디 '+act+'">'+act+'</button></div>';};
+  return statusBar()+'<div class="hd2"><button class="ibtn" type="button" aria-label="뒤로">'+ico('back',3)+'</button><div class="who"><span class="fav" style="width:36px;height:36px">'+face('red',3)+'</span>Gd <span class="n">(나)</span></div></div>'+
+  '<div class="leafc"><div class="q" style="margin-top:12px">올해 가장 오래 머문 장소는 어디였나요?</div><div class="d">12월 13일</div><p class="body2">그때 마음에 남은 한 장면을 적었어요.</p>'+
+  '<div class="thread">'+com('솔방울','12월 18일','함께 있어서 좋았어요.','purple','숨기기')+com('눈오리','12월 18일','이 답을 읽고 오래 생각했어요.','white','숨기기')+'<a class="cmore" href="#">숨긴 한마디 보기</a>'+'</div></div>'+
+  '<div class="composer"><div class="rwc"><input class="in" type="text" placeholder="내 답에 한마디" aria-label="내 답에 한마디"'+(typed?' value="저도 그런 적이 있어요."':'')+'><button class="send'+(typed?' on':'')+'" type="button"'+(typed?'':' disabled')+'>쓰기</button></div></div>'+
+  '<div class="fnav"><span class="rbtn dim" aria-hidden="true">'+ico('back',3)+'</span><span class="rbtn" aria-hidden="true">'+ico('arrow',3)+'</span></div>';
+}
+
+/* ---------- 5 기념품 놓기 ---------- */
+function sparkle(x,y,s){return '<g class="spark" transform="translate('+x+' '+y+')" fill="currentColor"><rect x="'+(2*s)+'" y="0" width="'+s+'" height="'+(5*s)+'"/><rect x="0" y="'+(2*s)+'" width="'+(5*s)+'" height="'+s+'"/></g>';}
+function sceneRoom(mode){
+  var svg=room();
+  var extra='';
+  var box={x:63,y:103,w:95,h:134};
+  if(mode==='now')extra='<rect class="glow" x="'+(box.x)+'" y="'+box.y+'" width="'+box.w+'" height="'+box.h+'"/>';
+  if(mode==='B'){extra=sparkle(54,98,3)+sparkle(160,112,3)+sparkle(58,224,3)+sparkle(158,200,3);}
+  svg=svg.replace('</svg>',extra+'</svg>');
+  return '<div class="roomb">'+svg+'</div>';
+}
+function scene(mode){
+  return statusBar()+sceneRoom(mode)+'<div class="tt"><h1>방에 책장이 놓였어요</h1><p>여기는 나만의 아지트예요</p></div><div class="cta2"><button class="bp" type="button" style="min-height:56px">이 자리에 두기</button></div>';
+}
+
+/* ---------- 6 프로필 수정 ---------- */
+function pf(mode){
+  var ref='';
+  var faceBlock='<div class="area"><p class="lab">얼굴</p><div class="facebox">'+person('red',8)+'</div>';
+  if(mode==='now'){
+    faceBlock+='<button class="ln" type="button">다른 얼굴</button><button class="pb" type="button">이 얼굴로 바꾸기</button><button class="ln" type="button">그만두기</button>';
+  }else if(mode==='A'){
+    faceBlock+='<button class="lns center" type="button">'+ref+'다른 얼굴</button><button class="pb" type="button">이 얼굴로 바꾸기</button><button class="tl center" type="button">그만두기</button>';
+  }else{
+    faceBlock+='<button class="pb" type="button">이 얼굴로 바꾸기</button><div class="lnrow"><button class="tl" type="button">'+ref+'다른 얼굴</button><button class="tl" type="button">그만두기</button></div>';
+  }
+  faceBlock+='</div>';
+  var nick='<div class="area"><p class="lab">닉네임</p><div class="field">DgGd</div>';
+  if(mode==='now')nick+='<p class="once">한 번만 바꿀 수 있어요.</p><button class="ln" type="button">닉네임 바꾸기</button>';
+  else nick+='<div class="noterow"><p class="once" style="flex:1">한 번만 바꿀 수 있어요.</p><button class="lns" type="button" style="flex:none">닉네임 바꾸기</button></div>';
+  nick+='</div>';
+  return statusBar()+'<div class="hd3"><button class="ibtn" type="button" aria-label="뒤로">'+ico('back',3)+'</button></div><div class="body3"><h1>프로필 수정</h1><div class="areas">'+faceBlock+nick+'</div></div>';
+}
+
+/* ---------- 쪽 조립 ---------- */
+var H=[];
+function P(s){H.push(s);}
+function sec(id,title,size){return '<section class="sec" id="'+id+'"><h2>'+title+'<span class="size">12/25 전 크기: '+size+'</span></h2>';}
+function box(h,body,rec){return '<div class="box'+(rec?' rec':'')+'"><h3>'+h+'</h3>'+body+'</div>';}
+var ROW='<div class="rw">', END='</div>';
+
+P('<h1 class="pt">대표 실기기 다듬기 6가지 시안 (#644)</h1>');
+P('<p class="lead">대표 iPhone 시험(12-21)에서 나온 6가지입니다. 항목마다 진단, 2안, 추천 하나, 12/25 전에 넣을 크기를 적었습니다. 시안은 지금 코드의 토큰·부품만 씁니다. 새 토큰은 없습니다(4번의 빠진 토큰 정의만 예외). 고르는 것은 대표님이고, 추천은 디자이너 의견입니다.</p><p class="lead">참고(원리만 가져왔고 그림·레이아웃은 베끼지 않았습니다): Apple HIG 목록 공개 화살표(3번), 버튼 위계 eBay·SAP·California Courts(1·6번), Carbon 빈 상태(1번), 움직임 줄이기 정지 대체 표시 Pope Tech·web.dev(5번). 주소는 docs/design/references.md 맨 아래.</p>');
+P('<table class="tbl"><tr><th>항목</th><th>진단 한 줄</th><th>추천</th><th>크기</th></tr>'+
+'<tr><td>1 아지트 탭</td><td>색이 아니라 UI. 두 버튼이 같은 무게이고, 보조 버튼이 규칙과 달리 흰 막대다</td><td>머리 "나의 아지트" + 버튼 안 A(강조 하나 + 바탕 없는 보조)</td><td>작음</td></tr>'+
+'<tr><td>2 말풍선</td><td>어두운 방 위 먹 그림자가 말풍선·배지마다 겹친다</td><td>그림자 3→2px, 배지 2→1px. 버튼 위치는 아래 판단</td><td>작음</td></tr>'+
+'<tr><td>3 카드 열기</td><td>한마디 없는 카드마다 "열기" 띠가 한 줄(52px)씩 든다</td><td>안 2: 한마디 없으면 띠 없이 오른쪽 ›. 한마디 있으면 12-19 결정대로 띠</td><td>작음</td></tr>'+
+'<tr><td>4 한마디</td><td>원인은 빠진 토큰 두 개(<code>--sp-3</code>, <code>--r-pill</code>)입니다. 모양 규칙은 이미 있습니다</td><td>토큰 정의 추가. 얼굴-글 12px, 입력칸·쓰기 알약</td><td>작음</td></tr>'+
+'<tr><td>5 노란 네모</td><td>움직임 줄이기에서는 그 네모가 유일한 신호였다</td><td>안 B: 네모를 빼고 움직임 줄이기에서만 별 4개(정지)</td><td>작음</td></tr>'+
+'<tr><td>6 프로필 수정</td><td>같은 크기 같은 모양 버튼 4개. 위계가 없다</td><td>안 A: 강조 1, 작은 보조, 글자 링크(system.md 5-1 그대로)</td><td>작음</td></tr></table>');
+P('<nav aria-label="항목"><a href="#s1">1 아지트 탭</a><a href="#s2">2 말풍선</a><a href="#s3">3 카드 열기</a><a href="#s4">4 한마디</a><a href="#s5">5 노란 네모</a><a href="#s6">6 프로필 수정</a></nav>');
+
+/* ===== 1 ===== */
+P(sec('s1','1 아지트 탭: 머리 문구와 아래 두 버튼','작음(머리·안 A) / 중간(안 B)'));
+P(box('진단: 색이 아니라 UI입니다','<ul>'+
+ '<li><b>색은 문제가 아닙니다.</b> 남색 바탕에 주황 강조색은 시즌 탭과 같고 방 그림과도 어울립니다.</li>'+
+ '<li><b>① 두 버튼이 같은 무게입니다.</b> 같은 흰 면, 같은 크기, 같은 글자라서 먼저 누를 것이 없습니다.</li>'+
+ '<li><b>② 보조 버튼이 규칙에서 벗어났습니다.</b> 지금 코드(<code>button.btn.line</code>)는 종이색 흰 면에 먹색 테두리입니다. 먹색 테두리는 남색 위에서 보이지 않아(대비 약 1.2:1) 테두리 없는 흰 막대 두 개로 읽힙니다. system.md 5-1은 "테마 바탕 위 보조는 바탕 없음 + 흰 테두리"라고 정했고, 시즌 탭의 같은 두 버튼은 이 규칙을 지킵니다. 아지트 탭만 다릅니다.</li>'+
+ '<li><b>③ 말이 없습니다.</b> 막대 글자뿐이라 왜 여기 있는지, 누르면 무슨 일이 생기는지 알려 주지 않습니다. 어두운 방 그림 아래 흰 면이 가장 크고 밝아서 방보다 먼저 눈에 들어옵니다.</li>'+
+ '<li><b>머리가 없습니다.</b> 시즌·다이어리·더보기 탭에는 제목이 있습니다(system.md 4-1). 아지트 탭만 없습니다.</li></ul>'));
+P('<h3 style="margin:18px 0 0;font:700 17px var(--f-body)">머리 문구 2안 (남의 아지트 머리와 나란히)</h3>');
+P(ROW+shot('1-head','머리 문구 비교(세 줄)','',
+ '<div class="crop theme-night" style="padding:0 0 4px"><div class="head" style="display:flex;align-items:center;gap:0;min-height:56px;padding:0 8px"><span class="ibtn">'+ico('back',3)+'</span><span style="display:flex;align-items:center;gap:8px;font:var(--t-title);color:var(--on-bg)"><span class="fav" style="width:32px;height:32px">'+face('blue',3)+'</span>몽글의 아지트</span></div>'+
+ '<div style="margin:0 20px;border-top:1.5px solid rgba(255,255,255,.25)"></div>'+
+ '<div class="head" style="display:flex;align-items:center;min-height:56px;padding:0 20px"><h1 style="font:var(--t-scene);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);margin:0">다람의 아지트</h1></div>'+
+ '<div style="margin:0 20px;border-top:1.5px solid rgba(255,255,255,.25)"></div>'+
+ '<div class="head" style="display:flex;align-items:center;min-height:56px;padding:0 20px"><h1 style="font:var(--t-scene);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);margin:0">나의 아지트</h1></div></div>')+END);
+P('<div class="box" style="max-width:390px;margin-top:8px"><p>위: 남의 아지트(지금 코드, 뒤로 + 얼굴 + "{닉네임}의 아지트"). 가운데: 안 H-A. 아래: 안 H-B.</p></div>');
+P(box('H-A "{닉네임}의 아지트" · H-B "나의 아지트"','<ul>'+
+ '<li><b>H-A</b>: 남의 방 머리와 같은 문형입니다. 하지만 닉네임을 받은 뒤에야 글자가 정해져서(불러오는 중 빈 머리 또는 바뀌는 머리), 닉네임을 짓기 전에는 "나의 아지트"로 돌아가야 합니다. 닉네임은 20자까지이고 사용자 글은 본문체로 쓰는 규칙(system.md 1절)이라, 간판체 머리 안에 닉네임이 들어가면 글꼴이 섞입니다.</li>'+
+ '<li><b>H-B</b>: 고정 글자라 흔들림이 없고 한 줄에 들어갑니다. 남의 방 "{닉네임}의 아지트"와 "나의 / 너의" 짝이 됩니다. 닉네임이 방 안(사람 위 말풍선·프로필)에 이미 있어 머리에서 또 말할 필요가 적습니다.</li>'+
+ '<li>둘 다 같은 부품(TabHead, 간판체 22, 높이 56)입니다. 머리가 56px를 쓰므로 방은 그대로(380px)이고 아래 빈 곳이 그만큼 줄어듭니다.</li></ul>'));
+P('<h3 style="margin:18px 0 0;font:700 17px var(--f-body)">아래 두 버튼 2안 (머리는 H-B로 그렸습니다)</h3>');
+P(ROW+
+ shot('1-now','지금(머리 없음, 흰 막대 둘)','',phone(azPhone({head:0,btn:'now'}),'az theme-night'))+
+ shot('1-A','안 A: 강조 하나 + 바탕 없는 보조','추천',phone(azPhone({head:'나의 아지트',btn:'A'}),'az theme-night'))+
+ shot('1-B','안 B: 행동 카드(아이콘 + 한 줄 설명)','',phone(azPhone({head:'나의 아지트',btn:'B'}),'az theme-night'))+END);
+P(ROW+
+ shot('1-A-1280','안 A, 1280(가운데 한 칸 480)','',desk(azPhone({head:'나의 아지트',btn:'A',wide:1}),'az theme-night',1),'wide')+
+ shot('1-B-1280','안 B, 1280','',desk(azPhone({head:'나의 아지트',btn:'B',wide:1}),'az theme-night',1),'wide')+END);
+P(box('2안 요약','<ul>'+
+ '<li><b>안 A</b>: "새 시즌 만들기"만 주황 강조 버튼(그림자 있음: 어두운 바탕 위 강조 버튼 규칙), "초대 코드로 들어가기"는 바탕 없음 + 흰 테두리. 순서와 모양이 시즌 탭의 두 버튼과 같습니다. 글자는 그대로, 새 문구 없음.</li>'+
+ '<li><b>안 B</b>: 종이 카드 두 장(기념품 줄·시즌 탭 카드와 같은 모양). 아이콘 칸 + 이름 + 한 줄 설명 + ›. 설명 문구 둘은 임시이고 content-writer가 정해야 합니다. 아이콘은 픽셀 그림 두 개가 새로 필요합니다. 기념품이 생기면 같은 자리에 같은 종이 카드가 들어오므로 모양이 이어집니다. 단점: 카드 두 장이 "시즌 목록"처럼 읽힐 수 있고, 두 카드가 같은 무게입니다(아이콘 칸 색으로만 위계).</li></ul>'));
+P(box('추천: 머리 H-B + 버튼 안 A · 크기 작음','<p>이유: ① 규칙대로 되돌리는 일이라 새 부품·새 문구가 없습니다. ② 시즌 탭과 같은 짝이라 두 탭이 같은 말로 읽힙니다. ③ 재미는 방 그림이 맡고, 버튼은 조용해야 방이 주인공이 됩니다. 안 B는 "재미"를 더하지만 문구·아이콘이 따로 필요해서 1/8 이후 후보로 둡니다.</p><p>12/25 크기: 머리 = TabHead를 MyAzit에 한 줄 추가(작음). 안 A = 보조 버튼에 테마 바탕용 변형(<code>.btn.line.on-theme</code>) 하나와 강조 버튼 그림자 연결(작음). 안 B = 카드 부품·아이콘 둘·문구(중간).</p>',1));
+P('</section>');
+
+/* ===== 2 ===== */
+P(sec('s2','2 내 아지트 말풍선: 그림자와 버튼 둘','작음'));
+P(box('진단','<ul>'+
+ '<li>말풍선은 아래쪽에 먹색 그림자 3px, 두 배지는 각각 2px입니다(SpeechBubble.svelte, system.md 3절 <code>--shadow-m</code>). 방 바탕이 어두워서 먹색 그림자가 바탕에 묻혀, 테두리 2px와 합쳐 아래가 두꺼운 검은 띠로 읽힙니다.</li>'+
+ '<li>버튼 둘이 말풍선 양 끝(왼쪽 멈춤, 오른쪽 연필)에 걸쳐 있어 시선이 양쪽으로 갈라집니다. 짧은 말("안녕!")이면 말풍선보다 배지가 눈에 더 띕니다.</li>'+
+ '<li>줄이는 값은 새 토큰 없이 있는 것을 씁니다: 말풍선 <code>--shadow-s</code>(2px), 배지 <code>--shadow-press</code>(1px). 말풍선이 배지보다 한 단계 두꺼운 위계는 그대로입니다.</li></ul>'));
+var SH3='<div class="crop theme-night" style="height:84px"><div class="roomb" style="height:84px;background:#2a1d44"></div>';
+P(ROW+shot('2-shadow','그림자 값 비교(같은 말풍선, 위부터 3px · 2px · 1px)','',
+ '<div class="crop theme-night" style="padding:34px 0 0;background:#241A3F">'+
+ [3,2,1].map(function(v){return '<div style="position:relative;height:96px"><div class="bw slim" style="left:195px;top:62px"><div class="bub" style="box-shadow:0 '+v+'px 0 var(--ink)"><span>눌러서 말풍선을 쓸 수 있어요</span></div><span class="tail"></span></div><span style="position:absolute;left:14px;top:50px;font:var(--t-meta);color:var(--on-bg-sub)">'+v+'px</span></div>';}).join('')+'</div>')+END);
+P(ROW+
+ shot('2-now','지금: 그림자 3px, 배지 2px, 양 끝','',phone(statusBar()+azRoom(bubble('안녕!',{pen:1,pause:1,pos:'now',x:144,y:136}))+'<div style="flex:1"></div>'+tabs('아지트'),'az theme-night'))+
+ shot('2-A','안 A: 지금 자리 유지 + 그림자 줄임(2px / 1px)','',phone(statusBar()+azRoom(bubble('안녕!',{pen:1,pause:1,pos:'now',slim:1,x:144,y:136}))+'<div style="flex:1"></div>'+tabs('아지트'),'az theme-night'))+
+ shot('2-B','안 B: 버튼 둘을 오른쪽 위에 몰기 + 그림자 줄임','',phone(statusBar()+azRoom(bubble('안녕!',{pen:1,pause:1,pos:'one',slim:1,x:144,y:136}))+'<div style="flex:1"></div>'+tabs('아지트'),'az theme-night'))+END);
+P(ROW+shot('2-long','긴 말(20자)일 때, 위 안 A · 아래 안 B','',
+ '<div class="crop theme-night" style="background:#241A3F;padding-top:34px">'+
+ '<div style="position:relative;height:100px">'+bubble('오늘은 천천히 쉬는 중이에요 :)',{pen:1,pause:1,pos:'now',slim:1,x:195,y:70})+'</div>'+
+ '<div style="position:relative;height:110px;margin-top:6px">'+bubble('오늘은 천천히 쉬는 중이에요 :)',{pen:1,pause:1,pos:'one',slim:1,x:195,y:78})+'</div></div>')+END);
+P(box('2안 요약','<ul>'+
+ '<li><b>안 A (지금 자리 유지)</b>: 그림자만 줄입니다. 왼쪽 멈춤·오른쪽 연필 위치는 그대로입니다. 멈춤 배지(#593)의 "말풍선 단추 밖 따로 단추" 구조와 누르는 영역(48)이 바뀌지 않습니다.</li>'+
+ '<li><b>안 B (한쪽에 몰기)</b>: 연필은 모서리 그대로, 멈춤을 그 왼쪽 16px 옆으로 옮깁니다. 두 원의 가운데 사이가 48px라 누르는 영역이 맞닿고 겹치지 않습니다(각 48x48). 짧은 말에서는 배지 둘(폭 80px)이 말풍선(폭 약 92px) 위를 거의 다 차지하고, 말풍선 위 안쪽 여백을 6px 늘려야 글자가 안 겹칩니다. 긴 말에서는 잘 어울립니다.</li></ul>'));
+P(box('추천: 안 A(자리 유지 + 그림자 줄임) · 크기 작음','<p>이유: 그림자 줄임이 대표님이 느낀 두꺼움을 직접 해결합니다. 몰기는 긴 말에서만 좋고 짧은 말에서는 배지 덩어리가 말풍선보다 커 보입니다. 두 배지가 따로 떨어져 있어야 "멈춤"과 "고치기"가 서로 다른 일이라는 것이 읽힙니다. 그래도 몰고 싶으시면 안 B는 같은 크기(작음)로 가능합니다.</p><p>12/25 크기: SpeechBubble.svelte의 box-shadow 값 3곳(말풍선·배지 둘)과 system.md 3절 줄 하나. 안 B는 배지 위치 값 한 곳이 더 바뀝니다.</p>',1));
+P('</section>');
+
+/* ===== 3 ===== */
+P(sec('s3','3 남의 아지트 시즌 안 목록: 카드 열기 표시','작음'));
+P(box('진단과 12-19 결정','<ul>'+
+ '<li>지금 카드 아래 띠(높이 52px)는 한마디가 있으면 "최근 한마디 + ›", 없으면 "열기 + →"입니다. 대표님 말씀대로 카드가 여럿이면 한마디 없는 카드마다 같은 "열기" 띠가 반복됩니다. 같은 글자가 카드 수만큼 되풀이되고, 카드 하나가 52px씩 길어집니다. 시즌 탭 카드는 이미 오른쪽 ›만 씁니다.</li>'+
+ '<li><b>12-19 결정(#568, 안 B)과 부딪치는가</b>: 그 결정은 "아래 띠에 최근 한마디 + ›"입니다. 띠를 모든 카드에서 없애는 안(안 C, 아래 "참고")은 그 결정을 <b>뒤집습니다</b>(한마디 미리보기 자리가 없어집니다). 안 2는 뒤집지 않습니다: 한마디가 있는 카드는 12-19 결정 그대로 띠(최근 한마디 + ›)이고, 한마디가 없는 카드만 "열기" 띠 대신 오른쪽 ›를 씁니다. u1-568.md도 안 B의 단점으로 "한마디 없는 카드의 열기 글자는 이름 하나를 다시 만든다"를 적었습니다.</li>'+
+ '<li>안 2의 원칙: 카드마다 ›가 하나입니다. 띠가 있으면 띠 끝, 없으면 카드 오른쪽 가운데입니다. 두 자리의 › 는 같은 모양(원 없는 픽셀 ›)으로 맞췄습니다.</li></ul>'));
+P(ROW+
+ shot('3-A-1','안 1(지금): 카드 1장, "열기 + →" 띠','',phone(sv(1,cardA),'sv theme-night'))+
+ shot('3-B-1','안 2: 카드 1장, 띠 없이 오른쪽 ›','추천',phone(sv(1,cardB),'sv theme-night'))+END);
+P(ROW+
+ shot('3-A-5','안 1(지금): 카드 5장(2번·4번에 한마디)','',phone(sv(5,cardA),'sv theme-night'))+
+ shot('3-B-5','안 2: 카드 5장, 한마디 있는 카드만 띠','추천',phone(sv(5,cardB),'sv theme-night'))+
+ shot('3-C-5','참고, 고르지 않음: 모든 카드 띠 없음(12-19 결정을 뒤집음)','',phone(sv(5,cardC),'sv theme-night'))+END);
+P(box('2안 요약 (높이는 시안에서 잰 값입니다)','<table class="tbl"><tr><th></th><th>카드 5장 높이(px, 위에서부터)</th><th>합계(간격 12 포함)</th></tr><tr><td>안 1(지금)</td><td>228 · 228 · 228 · 188 · 188</td><td>1120px</td></tr><tr><td>안 2</td><td>201 · 228 · 176 · 188 · 136</td><td>989px(−131px)</td></tr><tr><td>참고(모두 띠 없음)</td><td>201 · 176 · 176 · 136 · 136</td><td>885px</td></tr></table><p>시안 글꼴로 잰 값이고 본문이 2~3줄인 예입니다. 줄어드는 양은 한마디 없는 카드 수에 비례합니다(카드마다 띠 52px가 빠지고, 오른쪽 › 자리 때문에 글이 한 줄 더 늘어나는 카드도 있습니다).</p><ul>'+
+ '<li><b>안 1</b>: 모든 카드에 띠. 한마디 없는 카드는 글자 "열기"와 원 안 → 한 줄.</li>'+
+ '<li><b>안 2</b>: 한마디 없는 카드는 띠 없이 오른쪽 가운데 ›(누르는 면은 지금처럼 카드 전체). 한마디 있는 카드는 지금 띠 그대로(›만 원 없이).</li>'+
+ '<li>눌러서 열리는 것은 카드 전체입니다. 표시는 장식이고 스크린리더에서 숨깁니다(<code>aria-hidden</code>). 카드 이름은 지금과 같습니다. 다이어리는 같은 부품(AnswerListCard)이라 같이 바뀌고, 다이어리의 ⋯ 메뉴는 머리 줄 오른쪽이라 가운데 ›와 겹치지 않습니다.</li></ul>'));
+P(box('추천: 안 2 · 크기 작음','<p>이유: ① 카드가 여러 개일수록 한 화면에 더 많이 보입니다(위 숫자). ② "열기"라는 글자 이름이 없어져 u1-568.md가 걱정한 이름 중복이 사라집니다. ③ 시즌 탭 카드와 같은 › 언어입니다. ④ 12-19 결정(한마디가 있으면 띠에 최근 한마디)을 그대로 지킵니다.</p><p>12/25 크기: AnswerListCard.svelte의 띠를 "한마디가 있을 때만"으로 바꾸고 오른쪽 › 한 곳 추가, 띠 안 원 아이콘을 › 로 교체(작음). 단 띠 안 ›를 원 없이 바꾸는 것은 선택이고, 원을 남겨도 안 2는 성립합니다.</p>',1));
+P('</section>');
+
+/* ===== 4 ===== */
+P(sec('s4','4 한 장 화면 한마디: 간격과 입력칸 모양','작음'));
+P(box('진단: 규칙은 이미 맞고, 코드에 토큰이 비어 있습니다','<ul>'+
+ '<li>system.md 8-5는 얼굴과 글 사이 <b>12px(<code>--sp-3</code>)</b>, 입력칸·쓰기 버튼 <b>알약(<code>--r-pill</code>)</b>으로 정했습니다. 코드(CommentThread.svelte, CommentBar.svelte)도 그 이름을 씁니다.</li>'+
+ '<li>그런데 <code>--sp-3</code>·<code>--r-pill</code> 정의가 <code>design/current/a4-base.css</code>에도 <code>web/src/lib/ui/tokens.css</code>에도 없습니다. 비어 있는 변수는 <code>gap: 0</code>·<code>border-radius: 0</code>으로 풀려서 얼굴이 글에 붙고 입력칸이 각진 네모가 됐습니다. web/ 전체를 훑어 정의 없이 쓰이는 이름을 찾았더니 이 둘뿐입니다(<code>--k</code>·<code>--tail</code> 등은 화면 안에서 직접 지정).</li>'+
+ '<li>대표님 말씀처럼 우리는 각진 네모를 쓰는 곳이 없습니다(모서리 단계는 4·8·12·16·20·알약, system.md 3절).</li>'+
+ '<li>고치는 법(디자인 제안): a4-base.css와 tokens.css(tokens-match 테스트가 두 파일을 맞춰 봅니다)에 <code>--sp-1..8</code>(4·8·12·16·20·24·32)과 <code>--r-pill: 999px</code>를 넣습니다. 시안 파일은 위에서 그 두 줄을 직접 선언해 그렸습니다. a4-base.css는 공통 CSS라 PM 확인 뒤에 고칩니다.</li></ul>'));
+P(ROW+
+ shot('4-now','지금(토큰이 비어서 간격 0, 각진 네모)','',phone(one(true,false),'pgv theme-night bugged'))+
+ shot('4-fix','고침: 얼굴-글 12px, 입력칸·쓰기 알약','추천',phone(one(false,false),'pgv theme-night'))+
+ shot('4-typed','고침: 글을 쓴 뒤(쓰기가 강조색)','',phone(one(false,true),'pgv theme-night'))+END);
+P(box('값','<table class="tbl"><tr><th>자리</th><th>값</th><th>토큰</th></tr>'+
+ '<tr><td>얼굴(36) – 글</td><td>12px</td><td><code>--sp-3</code></td></tr>'+
+ '<tr><td>입력칸</td><td>높이 48, 알약, 2px 먹 테두리, 바탕 흰색, 좌우 18, 글자 16</td><td><code>--r-pill</code></td></tr>'+
+ '<tr><td>쓰기 버튼</td><td>높이 48, 너비 64 이상, 알약. 쉴 때 면 <code>--paper2</code> + 1.5px 테두리 <code>--hair</code>, 쓸 수 있을 때 <code>--cta</code> 면 + 먹 테두리(종이 위라 그림자 없음)</td><td><code>--r-pill</code></td></tr>'+
+ '<tr><td>입력칸 – 버튼</td><td>8px</td><td><code>--sp-2</code></td></tr></table>'));
+P(box('추천: 토큰 두 개를 정의하면 끝 · 크기 작음','<p>이유: 모양 규칙은 이미 승인된 값이고 코드가 그 이름을 쓰고 있어서, 화면 파일은 바꿀 것이 없습니다. 같은 결함이 남의 아지트 시즌 안 화면(<code>CommentBar inline</code>)과 넘겨보기에도 있었을 것이므로 한 번에 고쳐집니다. 12/25 크기: CSS 변수 두 곳(a4-base.css, tokens.css) + 화면 확인.</p>',1));
+P('</section>');
+
+/* ===== 5 ===== */
+P(sec('s5','5 기념품 놓기: 노란 네모를 빼면','작음'));
+P(box('접근성 확인','<ul>'+
+ '<li><b>무엇을 놓는지 알 수 있는가</b>: 글로 알 수 있습니다. 장면은 <code>role="dialog"</code>이고 제목(h1)이 "방에 책장이 놓였어요" 또는 기념품 이름입니다. 장면이 열릴 때 스크린리더가 제목을 읽습니다. 눈으로는 튀는 물건이 알려 줍니다. 노란 네모는 "방 어디쯤인지"를 알리는 보조였습니다.</li>'+
+ '<li><b>움직임 줄이기</b>: 지금은 global.css가 튀기(hop)를 끄고 <b>네모만 남깁니다</b>(Room.svelte 주석). 네모를 그냥 지우면 움직임 줄이기 사용자에게는 방 안 어디가 새 물건인지 알리는 눈 신호가 하나도 남지 않습니다. 글(제목)은 남습니다.</li>'+
+ '<li>대표님 판단("어차피 튀니까")은 움직임을 켠 대다수에게는 맞습니다. 그래서 네모를 지우고, 움직임 줄이기에서만 보이는 정지 표시를 붙이는 안 B를 만들었습니다.</li></ul>'));
+P(ROW+
+ shot('5-now','지금(움직임 줄이기에서도 이 네모가 신호)','',phone(scene('now'),'scene theme-night'))+
+ shot('5-A','안 A: 네모만 뺌. 움직임 줄이기에서 보이는 모양(신호 없음)','',phone(scene('A'),'scene theme-night'))+
+ shot('5-B','안 B: 네모 뺌 + 움직임 줄이기에서만 별 4개(정지)','추천',phone(scene('B'),'scene theme-night'))+END);
+P(box('2안 요약','<ul>'+
+ '<li><b>안 A</b>: <code>glow</code> 네모만 삭제합니다. 튀기는 그대로(정지 화면이라 이 그림에서는 안 보입니다). 움직임 줄이기 사용자는 제목 글만 단서입니다.</li>'+
+ '<li><b>안 B</b>: A + 움직임 줄이기 설정에서만 물건 둘레에 금색 픽셀 별 4개(이미 쓰는 <code>#F5C842</code>, 네모가 아님, 정지). 움직임을 켠 사람에게는 별이 아예 나타나지 않아 대표님이 본 모습은 A와 같습니다. 별은 장식이라 <code>aria-hidden</code>이고 글자·대비 규칙 대상이 아닙니다.</li>'+
+ '<li>고려했지만 그리지 않은 것: 방 전체를 어둡게 하고 물건만 밝히기(공개 전 가림 연출처럼 읽힐 수 있고 크기가 큼), 물건 위 ▼ 화살표(별과 같은 역할인데 위치 계산이 더 듭니다).</li></ul>'));
+P(box('추천: 안 B · 크기 작음','<p>이유: 대표님이 원한 모습(네모 없음)은 그대로 얻으면서, 움직임 줄이기 사용자의 눈 신호를 잃지 않습니다. 12/25 크기: Room.svelte의 <code>glow</code> 스니펫을 별 4개로 바꾸고 CSS 규칙 하나(<code>prefers-reduced-motion: no-preference</code>이면 숨김). 안 A만 해도 12/25에 문제는 없고, 별은 나중에 더해도 됩니다.</p>',1));
+P('</section>');
+
+/* ===== 6 ===== */
+P(sec('s6','6 프로필 수정: 버튼 위계','작음'));
+P(box('진단','<ul>'+
+ '<li>얼굴 고르는 중에 보이는 버튼이 넷("다른 얼굴", "이 얼굴로 바꾸기", "그만두기", "닉네임 바꾸기")인데 전부 폭 꽉 찬 52~56px 막대입니다. 강조색 하나만 다르고 나머지 셋은 같은 모양이라 어느 것이 자주 쓰는 것이고 어느 것이 빠져나가는 길인지 구분이 안 됩니다. 화면의 반이 막대입니다.</li>'+
+ '<li>system.md 5-1 표는 이미 위계를 정해 두었습니다: 강조(꽉 찬 56) 1개, 보조 작은 것(<code>.btn.line.sm</code>, 48, 내용 폭)에 "다른 얼굴", 글자 링크에 "그만두기" 류. 코드는 "다른 얼굴"도 꽉 찬 52 막대로 그렸습니다(ProfileEdit.svelte의 <code>.btn.line</code>).</li>'+
+ '<li>같은 화면에 강조 버튼이 하나만 있어야 합니다(5-2). 얼굴을 고르는 중에는 "이 얼굴로 바꾸기"가 그 하나이고, "닉네임 바꾸기"는 보조 작은 것으로 낮춥니다.</li></ul>'));
+P(ROW+
+ shot('6-now','지금','',phone(pf('now'),'pf theme-night'))+
+ shot('6-A','안 A: 강조 1 + 작은 보조 + 글자 링크(5-1 표 그대로)','추천',phone(pf('A'),'pf theme-night'))+
+ shot('6-B','안 B: 강조 1 + 나머지는 글자 링크 한 줄','',phone(pf('B'),'pf theme-night'))+END);
+P(ROW+
+ shot('6-A-1280','안 A, 1280','',desk(pf('A'),'pf theme-night',1,'paperbg'),'wide')+
+ shot('6-B-1280','안 B, 1280','',desk(pf('B'),'pf theme-night',1,'paperbg'),'wide')+END);
+P(box('2안 요약','<ul>'+
+ '<li><b>안 A</b>: 얼굴 아래 가운데에 작은 "다른 얼굴"(48, 내용 폭, 테두리) → 강조 "이 얼굴로 바꾸기"(꽉 찬 56) → 가운데 글자 링크 "그만두기". 닉네임은 "한 번만 바꿀 수 있어요." 한 줄 오른쪽에 작은 "닉네임 바꾸기"(48). 큰 막대는 강조 하나뿐이고 모양은 강조·작은 보조·글자 셋입니다.</li>'+
+ '<li><b>안 B</b>: 강조 "이 얼굴로 바꾸기" 아래 글자 링크 두 개("다른 얼굴", "그만두기")를 한 줄에. 막대 하나, 나머지는 모두 글자입니다. 가장 조용하지만 "다른 얼굴"은 마음에 들 때까지 여러 번 누르는 동작이라 글자 링크로는 존재감이 약하고, 건너뛰어도 되는 "그만두기"와 같은 무게가 됩니다.</li>'+
+ '<li>두 안 모두 누르는 영역 48 이상, 글자 16px 이상, 닉네임 칸·보조 문장·칸 머리(9-8)는 그대로입니다. 문구는 그대로이고 새 문구가 없습니다.</li></ul>'));
+P(box('추천: 안 A · 크기 작음','<p>이유: ① system.md 5-1 표에 이미 적힌 위계라 규칙을 새로 만들지 않고 코드를 규칙에 맞추는 일입니다. ② "다른 얼굴"이 눈에 띄는 버튼으로 남아 자주 누르는 동작을 지킵니다. ③ 큰 막대가 하나라 답답함이 사라집니다. 12/25 크기: ProfileEdit.svelte의 버튼 세 곳의 클래스 교체(<code>.btn.line.sm</code>, 글자 링크)와 줄 배치(작음).</p>',1));
+P('</section>');
+
+document.getElementById('pg').innerHTML=H.join('');
+})();
+</script>
+</body>
+</html>
