@@ -130,7 +130,7 @@
 ## WebKit
 
 - 로컬 macOS WebKit(Playwright 1.65.2)에서는 이 폴더도 기존 시험(`more-logout`, CI WebKit 목록의 `azit-tab/tabs`)도 누르기가 `<html> intercepts pointer events`로 막혀 실패한다. 환경 문제라 WebKit 결과는 이 폴더에서 확인하지 못했다.
-- 이 폴더를 CI WebKit 목록(ci.yml `web-e2e-webkit`, `tests/rules/ci-steps.test.ts`)에 더할지는 PM·frontend-dev가 정한다. Chromium e2e는 `acceptance/**/*.e2e.ts`라 따로 더할 것이 없다.
+- 이 폴더를 CI WebKit 목록(ci.yml `web-e2e-webkit`, `tests/rules/ci-steps.test.ts`)에 넣지 않는다(#603, #621 재확인: WebKit 390에서 49개가 3번 모두 통과했지만, 끊김·떠남을 보는 시험이 없어 WebKit에서만 보이는 것이 없다). Chromium e2e는 `acceptance/**/*.e2e.ts`라 따로 더할 것이 없다.
 
 ## 모호한 점
 
