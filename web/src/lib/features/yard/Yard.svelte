@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
-	import { cssY, sceneHitBoxes, ME_TAG } from '#lib/scene/layout/index.js';
+	import { cssY, sceneHitBoxes, waitingSeatOrder, ME_TAG } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
 	import type { EntryBubble } from './bubbles';
@@ -77,16 +77,22 @@
 	const day = $derived(revealDay(season.revealAt));
 
 	/**
-	 * 함께한 사람 → 자리 0–9. 서버 순서 그대로, 10명이 넘으면 나를 마지막 자리에 둔다.
+	 * 함께한 사람 → 자리 0–9. 서버 순서 그대로 가운데부터 채운 차례(waitingSeatOrder)로, 10명이 넘으면 나를 마지막 자리에 둔다.
 	 * 함께한 사람을 받지 못한 사람(로그인 전·남기기 전)에게는 사람 수만큼 뒷모습(10자리까지).
 	 */
+	function onSize(w: number) {
+		sceneW = w;
+	}
+	/** 장면 폭(장면 엔진이 쓰는 값). 사람이 서는 차례가 이 폭으로 정해진다(#678) */
+	let sceneW = $state(0);
+	const order = $derived(waitingSeatOrder(sceneW));
 	const input: SceneInput = $derived.by(() => {
 		if (participants.length === 0) {
 			const n = Math.min(SEATS, season.peopleCount);
 			return {
 				colorTheme: 'night',
 				phase: 'before_reveal',
-				people: Array.from({ length: n }, (_v, seat) => ({ seat, isMe: false, state: 'waiting' }))
+				people: Array.from({ length: n }, (_v, i) => ({ seat: order[i] ?? i, isMe: false, state: 'waiting' }))
 			};
 		}
 		const list = participants.slice(0, SEATS);
@@ -95,7 +101,7 @@
 		return {
 			colorTheme: 'night',
 			phase: 'before_reveal',
-			people: list.map((p, seat) => ({ seat, nickname: p.nickname, icon: p.icon, isMe: p.isMe, state: 'waiting' }))
+			people: list.map((p, i) => ({ seat: order[i] ?? i, nickname: p.nickname, icon: p.icon, isMe: p.isMe, state: 'waiting' }))
 		};
 	});
 
@@ -243,7 +249,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:this={yardEl}>
-	<Scene {input} {onTree} {onPerson}>
+	<Scene {input} {onTree} {onPerson} {onSize}>
 		{#snippet overlay(g: SceneGeom)}
 			{#each flashes as f (f.id)}
 				{@const at = flashPlace(g, f.target)}

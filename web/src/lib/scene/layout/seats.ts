@@ -75,3 +75,26 @@ export function waitingSeatCell(seat: number, g: SceneGeom): [number, number] | 
 	if (cx === null || !slot) return null;
 	return [Math.round(cx - PERSON_W / 2), slot.row === 'front' ? FRONT_Y : BACK_Y];
 }
+
+/**
+ * 공개 전 사람이 서는 차례(#678, 대표 12-22 "가운데부터 채우기"). 1번째 … 10번째 사람의 자리 번호.
+ * 앞줄은 가운데에서 바깥으로 번갈아(가운데가 둘이면 왼쪽 먼저), 앞줄이 차면 뒷줄 안쪽(B1=6·B2=7, 그 폭에서 쓰일 때) → 바깥(B0=8·B3=9).
+ * 자리의 칸 위치는 그대로다. W로만 정하므로 누가 더 들어와도 이미 선 사람의 자리는 움직이지 않는다.
+ */
+export function waitingSeatOrder(width: number): readonly number[] {
+	const n = frontCount(width);
+	const out: number[] = [];
+	// 가운데(왼쪽 먼저)에서 왼쪽·오른쪽으로 번갈아. n이 짝수면 왼쪽 가운데, 홀수면 정가운데부터
+	let left = Math.ceil(n / 2) - 1;
+	let right = left + 1;
+	if (n % 2 === 1) {
+		out.push(left);
+		left -= 1;
+	}
+	while (left >= 0 || right < n) {
+		if (left >= 0) out.push(left--);
+		if (right < n) out.push(right++);
+	}
+	for (let seat = n; seat < SEAT_COUNT; seat++) out.push(seat); // 6·7(안쪽) → 8·9(바깥)
+	return out;
+}

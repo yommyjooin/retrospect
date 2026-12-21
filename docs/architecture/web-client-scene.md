@@ -197,7 +197,7 @@ type Icon = {
 | `types.ts` | `SceneInput`, `ScenePerson`, `SceneGeom`, `CssBox` 등. `index.ts`가 타입을 내보낸다 |
 | `palette.ts` | 픽셀 그림 고유 색. `SKY` #0C1230, `SNOW` #ECEEFB, `TREE_COLORS`, `THEME_CLASS` |
 | `layout/scale.ts` | `pickScale`, `sceneGeom`, 칸 → CSS px(`cssX`, `cssY`), 달 자리 |
-| `layout/seats.ts` | 공개 전 사람 자리 10칸, 폭별 줄 나누기(4-3) |
+| `layout/seats.ts` | 공개 전 사람 자리 10칸, 폭별 줄 나누기, 사람이 서는 차례 `waitingSeatOrder`(4-3) |
 | `layout/hit.ts` | `toCssBox`, `sceneHitBoxes`, `pickPersonAt`(4-4) |
 | `sprites/grid.ts` | 칸 격자. 칸마다 불투명 단색 하나 |
 | `sprites/yard.ts` | 캔버스 130×96칸 그림(시안 `Y3.paint`를 옮김). 트리 칸 판별 `inTree` |
@@ -225,6 +225,7 @@ type Icon = {
 
 - 결정(#95, 대표): 앞줄 자리 수 `nF = min(8, max(6, floor(W / 48)))`(W = 장면 폭 CSS px), 나머지 `10 − nF` 자리는 뒷줄. 384px 이상 8+2, 336–383px 7+3, 336px 미만 6+4(288px 미만도 6+4).
 - 자리 → 줄·칸은 W로만 정한다(`waitingSeatSlot`). 누가 있는지·들어온 순서와 상관없다. 그래서 새 사람이 들어와도 다른 사람 자리가 움직이지 않는다.
+- 결정(#678, 대표 12-22 "가운데부터 채우기"): 몇 번째 사람이 어느 자리에 서는지는 `waitingSeatOrder(W)`가 정한다. 자리의 칸 위치는 그대로다. 앞줄은 가운데에서 바깥으로 번갈아, 가운데가 둘이면 왼쪽 먼저: nF = 8 `3,4,2,5,1,6,0,7`, nF = 7 `3,2,4,1,5,0,6`, nF = 6 `2,3,1,4,0,5`. 앞줄이 다 차면 뒷줄 안쪽(6·7, 그 폭에서 쓰일 때) → 바깥(8·9). 나도 다른 사람과 같은 차례다(나 혼자면 앞줄 가운데). 마당(`features/yard/Yard.svelte`)이 장면이 알려 준 폭 W(`Scene`의 `onSize`)로 사람 i에게 `waitingSeatOrder(W)[i]`를 준다. 공개 후 31명 이상 마당(standing)과 공개일 연출 걸어옴은 이 차례를 쓰지 않는다.
 
 | 자리 | 그림 왼쪽 위 칸(줄이기 전) | 줄 |
 |---|---|---|
