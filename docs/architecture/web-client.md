@@ -113,6 +113,7 @@
   2. 보안 헤더: CSP(`web-client-auth.md` 2-5), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - 가정: `_headers`가 Pages와 Workers 정적 자산 둘 다에서 같은 형식으로 동작한다. 배포 문서를 쓸 때 확인한다.
 - 적용(#84): `web/static/_headers`가 위 두 가지를 둔다. CSP 줄은 빌드가 채운다(`web-client-auth.md` 2-5). `web/tests/rules/build-output.test.ts`가 `build/_headers`를 검사한다.
+- 적용(#650): 앱 아이콘(안 C 도장 R)은 `web/static/`의 `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`(180), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`와 `manifest.webmanifest`(`name`·`short_name` Retrospect, `start_url` `/`, `display` `browser`: 지금 앱 동작을 바꾸지 않는다)다. `app.html`이 링크하고 `theme-color`·`background_color`는 남색 테마 `--bg` `#16224A`다. 원본 SVG는 `design/explorations/650-app-icon/`(브랜치 `design/650-app-icon`)이고 PNG는 SVG를 정수 배율로 내보낸 것이다. 서비스 워커는 없다. `_headers`가 manifest MIME(`application/manifest+json`)과 아이콘 하루 캐시를 준다(해시 없는 이름이라 immutable 아님).
 - 가정: 없는 경로(`/i/…`)로 온 요청은 `/*` 규칙만 맞는다. 그래서 `index.html`의 `no-cache`가 붙지 않는다. 배포 문서를 쓸 때 Cloudflare 동작을 확인한다.
 
 ### 1-4. 딥링크·유니버설 링크와 웹 fallback (예정: 스토어 앱)
@@ -144,7 +145,7 @@ web/src/
     platform/          # (추가) 플랫폼 어댑터: 웹/앱 차이를 한곳에
     api/               # OpenAPI 생성 타입(schema.d.ts), fetch 클라이언트, 응답 → 화면 모델 변환
   app.html
-web/static/            # _headers, .well-known/, 글꼴 파일
+web/static/            # _headers, .well-known/, 글꼴 파일, 앱 아이콘과 manifest.webmanifest(#650)
 web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 ```
 
