@@ -65,6 +65,8 @@
 		authMessages,
 		checkSession,
 		recheckSession,
+		awaitRunningCheck,
+		isCheckRunning,
 		type AuthStatus,
 		LoginSheet,
 		markLoggedOut,
@@ -1066,10 +1068,55 @@
 		void pushState('', { ...page.state, login: { start, purpose: 'login' } });
 	}
 
+	/**
+	 * 세션 확인 중(`unknown`, 실패 아님)에 로그인이 필요한 동작을 눌렀다(#626): 로그인 시트 전에 도는 확인이 끝나기를 기다린다(새 `GET /auth/me`는 없다).
+	 * 그 사이 이 마당의 동작이 보낸 요청이 가는 중으로 친다(확인의 401이 열린 시트를 닫지 않는다, 로그아웃 규칙은 동작이 먼저).
+	 * `stay`: 이어 갈 수 있다(로그인함은 `auth.status`, 401은 `out`). `failed`: 기다린 확인이 실패했다. `stop`: 다른 탭 로그아웃·글쓰기 닫음이라 아무것도 하지 않는다
+	 */
+	async function waitForCheck(needWriter: boolean): Promise<'stay' | 'failed' | 'stop'> {
+		const logouts = auth.tabLogouts;
+		actionInFlight = true;
+		let end: Awaited<ReturnType<typeof awaitRunningCheck>>;
+		try {
+			end = await awaitRunningCheck();
+		} finally {
+			actionInFlight = false;
+		}
+		if (auth.tabLogouts !== logouts) return 'stop';
+		if (needWriter && !writerOpen) return 'stop';
+		return end === 'failed' ? 'failed' : 'stay';
+	}
+
+	/** 로그인이 필요한 동작을 눌렀을 때 세션 확인을 기다려야 하나: 확인 중(`unknown`, 실패 아님), 또는 로그인 전 모습에서 다른 탭 로그인의 다시 확인이 도는 중(#626) */
+	const mustWaitForCheck = () =>
+		(auth.status === 'unknown' && !auth.checkFailed) || (auth.status === 'out' && isCheckRunning());
+
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
 	let retryToast = $state<{ text: string; key: number } | null>(null);
+	let readLoginWaiting = false;
 	async function pressReadLogin() {
-		if (auth.status === 'unknown' && auth.checkFailed && season) {
+		if (mustWaitForCheck() && season) {
+			// 세션 확인 중(#626): 도는 확인을 기다린다. 로그인함 → 시트 없이 마당을 다시 받음, 401 → 로그인 시트, 실패 → 토스트 + 다시 시도
+			if (readLoginWaiting) return;
+			readLoginWaiting = true;
+			const code = season.code;
+			let end: 'stay' | 'failed' | 'stop';
+			try {
+				end = await waitForCheck(false);
+			} finally {
+				readLoginWaiting = false;
+			}
+			if (end === 'stop') return;
+			if (end === 'failed') {
+				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
+				return;
+			}
+			if (auth.status === 'in') {
+				await refreshViewer(code, true);
+				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+				return;
+			}
+		} else if (auth.status === 'unknown' && auth.checkFailed && season) {
 			const code = season.code;
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in') {
@@ -1149,8 +1196,27 @@
 		pending = action;
 		// 보내기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 하지 못해도 글이 남는다
 		await (await drafts()).flush();
-		// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
-		if (auth.status === 'unknown' && auth.checkFailed) {
+		// 세션 확인 중(실패 아님)에 눌렀다(#626): 도는 확인을 기다린다(새 확인 없음). 실패는 다른 갈래보다 먼저 적용한다: 띠, 다시 확인을 보내지 않는다
+		if (mustWaitForCheck()) {
+			const end = await waitForCheck(true);
+			if (end === 'stop') {
+				// 다른 탭 로그아웃은 `showLoggedOutLook`이 글쓰기·보낼 것을 이미 정리했다. 닫은 글쓰기는 쓴 글만 기기에 남긴다
+				busy = false;
+				pending = null;
+				return;
+			}
+			if (end === 'failed') {
+				busy = false;
+				alreadyBand = false;
+				failedBand = true;
+				return;
+			}
+			if (auth.status === 'in' && season) {
+				await refreshViewer(season.code, true);
+				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+			}
+		} else if (auth.status === 'unknown' && auth.checkFailed) {
+			// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in' && season) {
 				await refreshViewer(season.code, true);
