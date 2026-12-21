@@ -19,3 +19,9 @@
 
 ## 다음 시작점
 `web/src/lib/features/season/ReorderList.svelte`
+
+## QA 1차 반려 (2026-12-22)
+- 길게 누르기: suppress를 400ms 타이머가 아니라 pointerup(finish) 때 정한다(`longPressed`). 1.5초 눌러도 뗀 뒤 click이 들기를 풀지 않는다.
+- 들린 동안 다른 구역 카드 누르기: window capture click에서 들기만 풀고 그 클릭은 막는다(고치기 시트 안 열림). 이 구역 밖 다른 곳은 들기만 푼다.
+- ≡ 저장 중 `disabled` 대신 `aria-disabled` + 처리 무시(초점 유지). 알림 문구에 질문 글을 넣음(가안).
+- `frontend.md` 207줄의 위로·아래로 서술을 ≡로.

@@ -43,7 +43,7 @@
 		pending = true;
 		const ok = await onmove(key, to);
 		pending = false;
-		if (ok) notice = m.moved(from + 1, to + 1);
+		if (ok) notice = m.moved(labelOf(items[from]!), from + 1, to + 1);
 		if (focusGrip) {
 			await tick();
 			grips[idOf(key)]?.focus();
@@ -110,12 +110,13 @@
 		});
 		const own = spans[from] ?? 0;
 		let moved = false;
+		let longPressed = false;
 		let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
 			timer = undefined;
 			if (!moved) {
 				lifted = key;
 				notice = '';
-				suppressUntil = Date.now() + 600;
+				longPressed = true;
 			}
 		}, LONG_PRESS_MS);
 		const clear = () => {
@@ -143,6 +144,8 @@
 			clear();
 			const d = drag;
 			drag = null;
+			// 길게 눌러 든 뒤 떼면 따라오는 click이 들기를 풀지 않게 한다(누른 시간과 상관없이 뗀 때 정한다)
+			if (longPressed) suppressUntil = Date.now() + 600;
 			if (!moved || d === null) return;
 			suppressUntil = Date.now() + 600;
 			if (cancel || d.target === d.from) return;
@@ -170,9 +173,14 @@
 		if (e.key === 'Escape' && lifted !== null) lifted = null;
 	}
 
-	/** 다른 곳을 누르면(이 구역 밖) 들기를 풀어 둔다 */
+	/** 이 구역 밖을 누르면 들기를 푼다. 다른 구역의 질문 카드를 눌렀으면 들기만 풀고 그 카드의 동작(고치기 시트)은 막는다 */
 	function onWindowClick(e: MouseEvent) {
-		if (lifted !== null && listEl && e.target instanceof Node && !listEl.contains(e.target)) lifted = null;
+		if (lifted === null || !listEl || !(e.target instanceof Element) || listEl.contains(e.target)) return;
+		lifted = null;
+		if (e.target.closest('.reorder')) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
 	}
 </script>
 
@@ -201,7 +209,7 @@
 					class:on={lifted === key}
 					aria-label={m.handleName(labelOf(item), lifted === key)}
 					aria-pressed={lifted === key}
-					disabled={busy}
+					aria-disabled={locked}
 					onclick={() => onGripClick(key)}
 					onpointerdown={(e) => onGripDown(key, e)}
 					onkeydown={(e) => onGripKey(key, e)}><span aria-hidden="true">≡</span></button
