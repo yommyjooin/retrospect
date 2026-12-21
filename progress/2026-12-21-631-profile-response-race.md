@@ -10,3 +10,13 @@
 - **남은 일**: PM이 test-designer에게 위 `clientNavigate` 고치기를 맡긴다. 고친 뒤 107행 chromium-360 반복 통과를 본다. 앱 쪽 바뀐 문장 없음(계약·flows 그대로).
 - **막힌 것**: CI에 trace가 없어 시각별 순서를 못 봤다. 다시 실패하면 그 job의 error-context.md가 같은 `#go-583` 대기인지 먼저 본다.
 - **다음 시작점**: `web/tests/acceptance/auth-late-check/helpers.ts` `clientNavigate`
+
+## 시험 도우미 고치기 (test-designer, 같은 날)
+
+- **가설 확인**: 폐기용 시험(커밋 안 함)에서 `#go-583`이 `<main>`에 붙으면 다음 차례(`setTimeout 0`)에 그 `<main>`을 새 `<main>`으로 바꾸게 했다. 옛 `clientNavigate`는 CI와 같은 모양으로 실패했다: `locator.click: waiting for locator('#go-583')`, 시간 초과(chromium-360). 가설이 맞다.
+- **고친 것**: `web/tests/acceptance/auth-late-check/helpers.ts` `clientNavigate`.
+  - 먼저 `main[aria-busy="true"]`가 0개인지 본다(앱이 스스로 옮겨 가는 중이면 끝나기를 본다). 기다림 시간은 늘리지 않았다.
+  - 링크 붙이기·`a.click()`·떼기를 한 번의 `page.evaluate` 안에서 한다. 붙이고 누르는 사이에 `<main>`이 바뀔 틈이 없다. SvelteKit이 이 누르기를 가로채는지는 기존 단언(`__sameDoc583`가 남음, `navigations`에 그 주소)이 그대로 본다.
+  - 시험의 뜻(앱 안 이동으로 더보기에 가서 메모리를 본다)은 같다. `web/src`는 고치지 않았다.
+- **검증**: 같은 폐기용 시험이 고친 도우미로 chromium-360·390 `--repeat-each=5` 10/10 통과. `clientNavigate`를 쓰는 세 파일(profile-response, after-logout, delete-401) chromium-360·390 20/20. 107행 chromium-360 workers 4 `--repeat-each=30` 30/30. auth-late-check 폴더 전체 chromium-360·390 98/98. `npm run check`·eslint 통과.
+- **남은 일**: main CI에서 107행이 다시 흔들리는지 본다. 다시 실패하면 error-context.md의 대기 대상을 먼저 본다.

@@ -247,6 +247,8 @@ export async function wholeText(page: Page): Promise<string> {
  * 새로고침 없이 같은 탭의 다른 화면으로 간다: 앱 안에 같은 출처 링크를 하나 두고 누른다.
  * SvelteKit은 같은 출처 `<a>` 누르기를 가로채 문서를 다시 불러오지 않고 옮긴다. 그 화면이 다른 곳으로 보내도 된다(로그인 전 더보기 등).
  * 그 주소로 한 번 옮겨 갔는지, 문서가 그대로인지(창 표시가 남는지) 확인하고, 이어진 요청·이동이 끝날 때까지 기다린다.
+ * 앱이 스스로 옮겨 가는 중이면(불러오기 `<main aria-busy>`가 있으면) 끝나기를 먼저 본다.
+ * 링크 붙이기·누르기·떼기는 한 번의 evaluate 안에서 한다. 그 사이에 앱이 `<main>`을 바꿔 링크가 사라지는 틈이 없다(#631).
  */
 export async function clientNavigate(
 	page: Page,
@@ -254,6 +256,7 @@ export async function clientNavigate(
 	tracker: { inFlight: () => number; navigations: string[] }
 ): Promise<void> {
 	await page.bringToFront();
+	await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
 	const mark = tracker.navigations.length;
 	await page.evaluate((href) => {
 		(window as unknown as { __sameDoc583?: boolean }).__sameDoc583 = true;
@@ -263,8 +266,9 @@ export async function clientNavigate(
 		a.textContent = 'go-583';
 		a.id = 'go-583';
 		host.appendChild(a);
+		a.click();
+		a.remove();
 	}, to);
-	await page.locator('#go-583').click();
 	await expect.poll(() => tracker.navigations.slice(mark)).toContain(to);
 	await settle(page, tracker);
 	expect(await page.evaluate(() => (window as unknown as { __sameDoc583?: boolean }).__sameDoc583)).toBe(true);
