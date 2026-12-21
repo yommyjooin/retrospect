@@ -331,8 +331,9 @@ API는 Cloudflare Worker(`api.retrospect.dogu.im`, `docs/ops/domain.md`)를 거�
 운영에서 API 문서 주소를 열지 않는다.
 
 - 대상 경로는 넷이다: `/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`.
-- `create_app()`이 불릴 때 환경 변수 `API_DOCS`를 한 번 읽는다. 앞뒤 ASCII 공백류를 지운 값이 정확히 `on`(소문자)일 때만 네 경로를 연다(로컬 개발).
-- 그 밖(없음, 빈 값, `ON`, `true`, `1` 등 다른 값)이면 네 경로는 **없는 경로와 같다**: 모든 메서드에 `404 {"error": "not_found"}`. 헤더도 다른 없는 경로의 `404`와 같다(`Cache-Control: no-store`, `X-Request-Id`, 허용한 출처면 CORS 헤더).
+- `create_app()`이 불릴 때 환경 변수 `API_DOCS`를 한 번 읽는다. 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운 값이 정확히 `on`(소문자)일 때만 네 경로를 연다(로컬 개발).
+- 그 밖(없음, 빈 값, `ON`, `true`, `1` 등 다른 값)이면 네 경로는 **닫힌다**: 모든 메서드에 `404`, 본문 `{"error": "not_found"}`("기본 주소 직접 접근 막기"의 `404`와 같은 본문). 헤더는 다른 없는 경로의 `404`와 같다(`Cache-Control: no-store`, `X-Request-Id`, 허용한 출처면 CORS 헤더, 아니면 없음). 다른 없는 경로의 본문은 이 절에서 바꾸지 않는다.
+- 열었을 때는 네 경로 모두 `GET`이 `200`이다. 다른 메서드의 결과는 정하지 않는다.
 - "기본 주소 직접 접근 막기"의 `ORIGIN_SECRET` 검사는 그대로 먼저다. 네 경로를 열었어도 비밀이 맞지 않으면 그 `404`다.
 - `app.openapi()` 함수는 `API_DOCS`와 관계없이 같은 문서를 돌려준다. 웹 타입 생성(`web/scripts/gen-api-types.mjs`)은 HTTP가 아니라 이 함수를 쓴다.
 - 운영(Cloud Run)에는 `API_DOCS`를 넣지 않는다(`docs/ops/deploy.md`).
