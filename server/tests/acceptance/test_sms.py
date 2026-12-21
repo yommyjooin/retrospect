@@ -65,14 +65,3 @@ async def test_console_sender_does_not_log_full_number_or_body(
         assert form not in joined, f"전체 번호 {form!r}가 로그에 남음"
     for fragment in BODY_FRAGMENTS:
         assert fragment not in joined, f"본문 {fragment!r}가 로그에 남음"
-
-
-async def test_console_sender_logs_only_masked_number_if_it_logs(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    caplog.set_level(logging.DEBUG)
-    await ConsoleSender().send(TO, TEXT)
-    for record in caplog.records:
-        msg = record.getMessage()
-        if "5678" in msg:
-            assert "+8210****5678" in msg
