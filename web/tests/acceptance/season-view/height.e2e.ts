@@ -1,17 +1,21 @@
-// 시즌 안 화면 목록 카드의 높이 규칙(#587). 두 화면 공통.
+// 시즌 안 화면 목록 카드의 높이 규칙(#587, 12-21 #644로 고침). 두 화면 공통.
 // 명세: docs/design/flows/11-azit-diary.md "시즌 안 화면 공통" "높이 규칙 (12-20 #587)" 표
-// ("한마디를 받기 전과 받은 뒤(200)": 카드 높이·문서 높이 차이 1px 미만, 빈 목록·한마디 하나·섞여도 같다,
+// 12-21 대표 #644: 한마디가 없으면 띠가 없다(카드 오른쪽 아래 › 하나). PM 질문 "한마디가 늦게 와서 카드가 커지면 아래 카드가 밀림, #587 약속과 부딪침"에
+// 대표 답 "밀림 받아들이기". 그래서 "받기 전과 받은 뒤 카드·문서 높이 차이 1px 미만"은 이렇게 바뀐다: 미리보기를 받은 카드만 띠만큼 커지고
+// (띠 높이는 어느 카드나 같다, 긴 미리보기도 한 줄), 미리보기가 없는 카드(빈 목록, 실패, 403·404)는 그대로, 아래 카드는 위 카드가 커진 만큼만 밀리고,
+// 문서는 커진 합만큼만 는다. 한 장에서 미리보기가 생기거나 없어지면(쓰기·지우기·숨기기) 그 카드만 띠만큼 커지거나 작아지고, 미리보기가 바뀌기만 하면 그대로.
+// 아래 "불러오기 실패"·"줄이 생기거나 사라짐" 약속은 그대로다.
+// (앞 판 #587: "한마디를 받기 전과 받은 뒤(200)": 카드 높이·문서 높이 차이 1px 미만, 빈 목록·한마디 하나·섞여도 같다,
 // "불러오기 실패": 카드 높이 그대로, 문서는 미리보기 실패 줄 높이 + 아래 여백만큼 는다,
 // "줄이 생기거나 사라짐 × 스크롤이 맨 위가 아님": 보던 카드 위치 차이 1px 미만,
 // "줄이 생기거나 사라짐 × 스크롤이 맨 위": 카드가 줄 높이 + 아래 여백만큼 내려간다).
-// 받기 전 높이는 한마디 GET을 붙잡은 채(holdGet) 잰다. 붙잡았다는 증거(요청이 닿음, 띠가 "열기")를 먼저 단언하고, 기다리지 않고 바로 잰다.
+// 받기 전 높이는 한마디 GET을 붙잡은 채(holdGet) 잰다. 붙잡았다는 증거(요청이 닿음, 띠가 없음)를 먼저 단언하고, 기다리지 않고 바로 잰다.
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { ME, type CommentSeed, type Hold, type Opened, type Reply, type ScreenId } from "./fake";
 import {
   C_MINE,
   C_NEW,
   C_OLD,
-  OPEN_WORD,
   RETRY,
   WROTE_TOAST,
   meMark,
@@ -27,6 +31,8 @@ import {
   card,
   cards,
   commentAt,
+  expectBand,
+  expectNoBand,
   openList,
   previewFailLine,
   viewportTop,
@@ -37,6 +43,8 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 const SCREENS: readonly ScreenId[] = ["azit", "diary"];
 const N = 4;
 const S503: Reply = { status: 503, body: { error: "service_unavailable" } };
+/** 띠가 생길 때 카드가 적어도 이만큼 커진다: 띠의 쓴 사람 아이콘 28(flows 11 "카드 아래 띠 × 받음 × 미리보기할 한마디 있음") */
+const BAND_MIN = 28;
 
 interface Shape {
   doc: number;
@@ -111,8 +119,7 @@ async function openHeld(
       timeout: 8_000,
     })
     .toEqual(holds.map(() => true));
-  for (const q of o.questions)
-    await expect(card(page, q), "받기 전 띠는 \"열기\"").toContainText(OPEN_WORD);
+  for (const q of o.questions) await expectNoBand(card(page, q), "받기 전");
   expect(responses(), "받기 전에는 응답이 하나도 닿지 않았다").toBe(0);
   return { o, holds, responses };
 }
@@ -148,30 +155,49 @@ const KINDS: readonly {
 for (const screen of SCREENS) {
   test.describe(`card heights on ${screen} season page`, () => {
     for (const k of KINDS) {
-      test(`receiving_comments_${k.id}_changes_neither_card_heights_nor_the_document_height`, async ({
+      test(`receiving_comments_${k.id}_grows_only_the_cards_with_a_preview_by_one_band_and_pushes_the_rest_by_that_much`, async ({
         page,
       }) => {
-        const { o, holds, responses } = await openHeld(page, screen, k.seeds(screen));
+        const seeds = k.seeds(screen);
+        const { o, holds, responses } = await openHeld(page, screen, seeds);
         // 기다리지 않고 바로 잰다(받기 전)
         const before = await shape(page);
         expect(before.cards).toHaveLength(N);
+        expect(before.scrollY, "맨 위").toBe(0);
         for (const h of holds) h.release();
         await expect.poll(responses, { timeout: 8_000 }).toBe(N);
-        for (const i of k.shown)
-          await expect(card(page, o.questions[i] ?? "")).not.toContainText(
-            OPEN_WORD,
-          );
+        for (let i = 0; i < N; i += 1) {
+          const c = card(page, o.questions[i] ?? "");
+          const preview = seeds.filter((x) => x.on === i).at(-1)?.body;
+          if (k.shown.includes(i)) await expectBand(c, preview ?? "", `카드 ${i}`);
+          else await expectNoBand(c, `카드 ${i}`);
+        }
         await frames(page);
         const after = await shape(page);
-        expect(
-          Math.abs(after.doc - before.doc),
-          `문서 높이 ${before.doc} → ${after.doc}`,
-        ).toBeLessThan(1);
-        for (let i = 0; i < N; i += 1)
+        const grows = before.cards.map((h, i) => (after.cards[i] ?? 0) - h);
+        for (let i = 0; i < N; i += 1) {
+          if (k.shown.includes(i))
+            expect(grows[i] ?? 0, `카드 ${i}: 띠가 생겨 커진다`).toBeGreaterThanOrEqual(BAND_MIN);
+          else
+            expect(Math.abs(grows[i] ?? 0), `카드 ${i}: 미리보기가 없으면 그대로`).toBeLessThan(1);
+        }
+        // 띠 높이는 어느 카드나 같다
+        const shownGrows = k.shown.map((i) => grows[i] ?? 0);
+        for (const g of shownGrows)
+          expect(Math.abs(g - (shownGrows[0] ?? 0)), `띠 높이 ${shownGrows.join(", ")}`).toBeLessThan(1);
+        // 아래 카드는 위 카드가 커진 합만큼만 밀린다. 문서는 커진 합만큼만 는다
+        let above = 0;
+        for (let i = 0; i < N; i += 1) {
           expect(
-            Math.abs((after.cards[i] ?? 0) - (before.cards[i] ?? 0)),
-            `카드 ${i} 높이 ${before.cards[i]} → ${after.cards[i]}`,
+            Math.abs((after.tops[i] ?? 0) - (before.tops[i] ?? 0) - above),
+            `카드 ${i}는 위 카드가 커진 만큼(${above}) 내려간다`,
           ).toBeLessThan(1);
+          above += grows[i] ?? 0;
+        }
+        expect(
+          Math.abs(after.doc - before.doc - above),
+          `문서 높이 ${before.doc} → ${after.doc}, 카드가 커진 합 ${above}`,
+        ).toBeLessThan(1);
       });
     }
 
@@ -228,7 +254,7 @@ for (const screen of SCREENS) {
           timeout: 8_000,
         })
         .toBe(true);
-      await expect(card(page, o.questions[13] ?? "")).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, o.questions[13] ?? ""), "붙잡힌 끝 카드");
       await expect(previewFailLine(page)).toHaveCount(0);
       const y0 = await page.evaluate(() => window.scrollY);
       expect(y0, "스크롤이 맨 위가 아니다").toBeGreaterThan(0);
@@ -253,13 +279,13 @@ for (const screen of SCREENS) {
       test(`an_answer_that_became_unreadable_${id}_keeps_card_heights_and_the_document_height`, async ({
         page,
       }) => {
-        // "카드 아래 띠의 높이": 읽을 수 없게 된 답도 다른 상태와 같다
+        // 읽을 수 없게 된 답은 미리보기가 없어 띠가 없다: 받기 전과 같은 높이
         const { o, holds, responses } = await openHeld(page, screen, twoOn(screen, 0));
         const before = await shape(page);
         for (const h of holds) h.release({ status, body: { error } });
         await expect.poll(responses, { timeout: 8_000 }).toBe(N);
         await expect(previewFailLine(page)).toHaveCount(0);
-        await expect(card(page, o.questions[0] ?? "")).toContainText(OPEN_WORD);
+        await expectNoBand(card(page, o.questions[0] ?? ""), "403·404");
         await frames(page);
         const after = await shape(page);
         expect(Math.abs(after.doc - before.doc), "문서 높이").toBeLessThan(1);
@@ -275,23 +301,30 @@ for (const screen of SCREENS) {
       ["two_hundred_characters", "별빛 아래 긴 산책 끝에 ".repeat(20).slice(0, 200)],
       ["no_spaces", "가".repeat(120) + "x".repeat(80)],
     ] as const) {
-      test(`a_long_preview_${id}_stays_one_line_with_an_ellipsis_and_keeps_the_card_height`, async ({
+      test(`a_long_preview_${id}_stays_one_line_with_an_ellipsis_and_its_band_is_as_tall_as_a_short_one`, async ({
         page,
       }) => {
-        // "미리보기 글이 긺": 띠는 한 줄, 넘친 글은 …, 띠 높이는 짧은 글과 같다
-        const seeds = [{ on: 0, by: "하늘", body, at: commentAt(screen, 0) }];
+        // "미리보기 글이 긺": 띠는 한 줄, 넘친 글은 …, 띠 높이는 짧은 글과 같다(답 0 = 긴 글, 답 1 = 짧은 글)
+        const seeds = [
+          { on: 0, by: "하늘", body, at: commentAt(screen, 0) },
+          { on: 1, by: "하늘", body: C_OLD, at: commentAt(screen, 0) },
+        ];
         const { o, holds, responses } = await openHeld(page, screen, seeds);
         const before = await shape(page);
         for (const h of holds) h.release();
         await expect.poll(responses, { timeout: 8_000 }).toBe(N);
-        await expect(card(page, o.questions[0] ?? "")).not.toContainText(OPEN_WORD);
+        await expect(card(page, o.questions[0] ?? "")).toContainText(body.slice(0, 12));
+        await expectBand(card(page, o.questions[1] ?? ""), C_OLD);
         await frames(page);
         const after = await shape(page);
+        const g0 = (after.cards[0] ?? 0) - (before.cards[0] ?? 0);
+        const g1 = (after.cards[1] ?? 0) - (before.cards[1] ?? 0);
+        expect(g1, "짧은 미리보기 카드는 띠만큼 커진다").toBeGreaterThanOrEqual(BAND_MIN);
         expect(
-          Math.abs((after.cards[0] ?? 0) - (before.cards[0] ?? 0)),
-          `긴 미리보기 카드 높이 ${before.cards[0]} → ${after.cards[0]}`,
+          Math.abs(g0 - g1),
+          `긴 미리보기 띠(${g0})와 짧은 미리보기 띠(${g1})가 같다`,
         ).toBeLessThan(1);
-        expect(Math.abs(after.doc - before.doc), "문서 높이").toBeLessThan(1);
+        expect(Math.abs(after.doc - before.doc - g0 - g1), "문서는 두 띠만큼만 는다").toBeLessThan(1);
         const line = await card(page, o.questions[0] ?? "").evaluate((el, head) => {
           /**
            * 글이 실제로 보이는 오른쪽 끝: 글 범위의 오른쪽을 글과 카드 사이 조상 가운데 넘침을 자르는(overflow-x ≠ visible) 것들의 오른쪽으로 자른다.
@@ -350,10 +383,11 @@ for (const screen of SCREENS) {
       });
     }
 
-    test("writing_and_deleting_on_a_page_keep_the_card_height_including_my_own_preview", async ({
+    test("writing_and_deleting_on_a_page_add_or_remove_the_band_only_when_a_preview_appears_or_goes", async ({
       page,
     }) => {
-      // "미리보기가 바뀜(쓰기, 지우기 …)": 목록 카드 높이가 바뀌지 않는다. 내 한마디("(나)")가 미리보기가 되는 경우를 넣는다
+      // 한마디 없는 카드(답 0)에 쓰면 띠가 생겨 커지고, 지우면 띠가 없어져 처음 높이로 돌아온다.
+      // 미리보기가 있던 카드(답 1)는 내 한마디("(나)")가 미리보기가 되어도, 지워도 높이 그대로(띠 → 띠).
       const o = await openList(page, screen, {
         answers: answers(3),
         comments: [{ on: 1, by: "하늘", body: C_OLD, at: commentAt(screen, 0) }],
@@ -361,11 +395,12 @@ for (const screen of SCREENS) {
       const heightOf = (q: string) =>
         card(page, q).evaluate((el) => el.getBoundingClientRect().height);
       for (const [i, start] of [
-        [0, OPEN_WORD],
+        [0, null],
         [1, C_OLD],
       ] as const) {
         const q = o.questions[i] ?? "";
-        await expect(card(page, q)).toContainText(start);
+        if (start === null) await expectNoBand(card(page, q), "쓰기 전");
+        else await expectBand(card(page, q), start);
         const h0 = await heightOf(q);
         await openCard(page, q);
         await pageInput(page, o).fill(C_MINE);
@@ -373,11 +408,18 @@ for (const screen of SCREENS) {
         await expect(toast(page, WROTE_TOAST)).toBeVisible();
         await pageBack(page).click();
         await expect(card(page, q)).toContainText(meMark(ME));
+        await expectBand(card(page, q), C_MINE);
         await frames(page);
-        expect(
-          Math.abs((await heightOf(q)) - h0),
-          `카드 ${i}: 내 한마디가 미리보기가 되어도 높이 그대로`,
-        ).toBeLessThan(1);
+        if (start === null)
+          expect(
+            (await heightOf(q)) - h0,
+            `카드 ${i}: 첫 한마디로 띠가 생겨 커진다`,
+          ).toBeGreaterThanOrEqual(BAND_MIN);
+        else
+          expect(
+            Math.abs((await heightOf(q)) - h0),
+            `카드 ${i}: 내 한마디가 미리보기가 되어도 높이 그대로`,
+          ).toBeLessThan(1);
         await openCard(page, q);
         await pageItems(page)
           .filter({ hasText: C_MINE })
@@ -391,11 +433,12 @@ for (const screen of SCREENS) {
           .click();
         await expect(pageItems(page).filter({ hasText: C_MINE })).toHaveCount(0);
         await pageBack(page).click();
-        await expect(card(page, q)).toContainText(start);
+        if (start === null) await expectNoBand(card(page, q), "지운 뒤");
+        else await expectBand(card(page, q), start);
         await frames(page);
         expect(
           Math.abs((await heightOf(q)) - h0),
-          `카드 ${i}: 지운 뒤 높이 그대로`,
+          `카드 ${i}: 지운 뒤 처음 높이`,
         ).toBeLessThan(1);
       }
     });
@@ -520,10 +563,10 @@ for (const screen of SCREENS) {
 }
 
 test.describe("card heights when the owner hides and unhides on the diary page", () => {
-  test("hiding_and_unhiding_the_preview_comment_keep_the_card_height", async ({
+  test("hiding_the_only_preview_removes_the_band_and_unhiding_brings_back_the_same_height", async ({
     page,
   }) => {
-    // "미리보기가 바뀜(… 숨기기, 다시 보이기)": 숨기기·다시 보이기는 답 주인(다이어리)에게만 있다
+    // 숨기기·다시 보이기는 답 주인(다이어리)에게만 있다. 하나뿐인 미리보기를 숨기면 띠가 없어져 작아지고, 다시 보이면 처음 높이
     const o = await openList(page, "diary", {
       answers: answers(2),
       comments: [{ on: 0, by: "하늘", body: C_OLD, at: commentAt("diary", 0) }],
@@ -540,9 +583,9 @@ test.describe("card heights when the owner hides and unhides on the diary page",
       .click();
     await expect(pageItems(page).filter({ hasText: C_OLD })).toHaveCount(0);
     await pageBack(page).click();
-    await expect(card(page, q)).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, q), "숨긴 뒤");
     await frames(page);
-    expect(Math.abs((await heightOf()) - h0), "숨긴 뒤").toBeLessThan(1);
+    expect(h0 - (await heightOf()), "숨긴 뒤 띠만큼 작아진다").toBeGreaterThanOrEqual(BAND_MIN);
     await openCard(page, q);
     await onePage(page).getByRole("button", { name: "숨긴 한마디 보기", exact: true }).click();
     await onePage(page).getByRole("button", { name: /다시 보이기/ }).first().click();

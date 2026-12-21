@@ -40,6 +40,7 @@ import {
 	TOUR_KEYS,
 	arrivalTitle,
 	blockSceneKeyWrites,
+	expectNoGlowFor,
 	expectNoMovementFor,
 	expectTabsHidden,
 	hasBlur,
@@ -252,6 +253,27 @@ test.describe('moment 2: leaving the yard without finishing the flip', () => {
 		await leaveYard(page);
 		await expectArrival(page);
 		await expectNoMovementFor(page);
+	});
+
+	test('arrival_scene_has_no_glow_frame_around_the_keepsake', async ({ page }) => {
+		// 12-21 대표 #644 5번 "5-A": 기념품 놓기 장면의 노란 네모(빛 테두리)가 없다
+		ON();
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await setUp(page);
+		await openYard(page);
+		await leaveYard(page);
+		await expectArrival(page);
+		await expectNoGlowFor(page);
+	});
+
+	test('reduced_motion_arrival_scene_has_no_glow_frame_either', async ({ page }) => {
+		ON();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await setUp(page);
+		await openYard(page);
+		await leaveYard(page);
+		await expectArrival(page);
+		await expectNoGlowFor(page);
 	});
 
 	test('arrival_scene_meets_touch_and_text_rules', async ({ page }) => {

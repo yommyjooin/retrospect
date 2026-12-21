@@ -9,7 +9,7 @@
 // 11-azit-diary.md "시즌 안 화면 공통" "한 장 화면"(한마디: 7절 표를 그대로, 그 답 = 지금 보이는 장, 입력 줄: 1–200자·429·쓰기 실패는 7절 그대로),
 // "목록 카드" "개수"(한마디 수를 어디에도 보이지 않는다). 원칙: web-client-rules.md 1-3(48px·13px·대비).
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { findSmallText, findSmallTouchTargets } from "../../e2e/principles";
 import { RATE_LIMITED_HINT } from "../hanmadi/helpers";
 import { GET_COMMENTS, ME, POST_COMMENT, type ScreenId } from "./fake";
@@ -125,6 +125,59 @@ for (const screen of SCREENS) {
           `줄 ${i}에 쓴 사람 얼굴`,
         ).toBeGreaterThan(0);
       }
+    });
+
+    test("a_comment_line_keeps_twelve_pixels_between_the_face_and_the_text_and_the_input_and_send_are_pills", async ({
+      page,
+    }) => {
+      // 12-21 대표 #644 4번 "4-fix": 한마디 줄 얼굴–글 사이 12px(--sp-3), 입력칸·쓰기 버튼은 알약(--r-pill). 앞 판은 토큰이 정의되지 않아 0으로 그려졌다
+      const o = await openList(page, screen, {
+        answers: answers(1),
+        comments: twoOn(screen, 0),
+      });
+      await openCard(page, o.questions[0] ?? "");
+      await expect(pageItems(page)).toHaveCount(2);
+      for (const [i, by] of ["눈오리", "하늘"].entries()) {
+        const gap = await pageItems(page)
+          .nth(i)
+          .evaluate(
+            (li, [face, name]) => {
+              const svg = li.querySelector(face);
+              if (!svg) return null;
+              // 얼굴 칸: 얼굴 그림을 품은, 글을 품지 않은 가장 큰 조상(줄 안)
+              let f: Element = svg;
+              while (f.parentElement && f.parentElement !== li && !(f.parentElement.textContent ?? "").includes(name))
+                f = f.parentElement;
+              // 닉네임 글의 왼쪽 끝(글 범위로 잰다)
+              const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+              for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+                if (!(t.textContent ?? "").includes(name)) continue;
+                const r = document.createRange();
+                r.selectNodeContents(t);
+                return r.getBoundingClientRect().left - f.getBoundingClientRect().right;
+              }
+              return null;
+            },
+            [FACE, by] as const,
+          );
+        expect(gap, `줄 ${i}: 얼굴 오른쪽 끝 → 닉네임 왼쪽 끝`).not.toBeNull();
+        expect(Math.abs((gap ?? 0) - 12), `줄 ${i}: 얼굴–글 ${gap}px`).toBeLessThanOrEqual(1);
+      }
+      // 알약: 그 요소나 48px 이하 높이의 가까운 조상(감싼 칸) 하나가 둥글기 ≥ 높이의 반
+      const pill = (l: Locator) =>
+        l.evaluate((el) => {
+          const seen: string[] = [];
+          for (let n: Element | null = el, k = 0; n && k < 3; n = n.parentElement, k += 1) {
+            const r = n.getBoundingClientRect();
+            if (r.height > 64) break;
+            const rad = parseFloat(getComputedStyle(n).borderTopLeftRadius);
+            seen.push(`${n.tagName.toLowerCase()} ${Math.round(r.height)}h r${rad}`);
+            if (rad >= r.height / 2 - 1) return "pill";
+          }
+          return seen.join(" / ");
+        });
+      expect(await pill(pageInput(page, o)), "입력칸").toBe("pill");
+      expect(await pill(pageSend(page)), "쓰기 버튼").toBe("pill");
     });
 
     test("a_comment_written_late_at_night_utc_shows_the_seoul_date", async ({
