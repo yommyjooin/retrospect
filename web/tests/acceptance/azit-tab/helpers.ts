@@ -296,3 +296,69 @@ export async function waitRoom(page: Page): Promise<void> {
 export async function itemTexts(page: Page): Promise<string[]> {
 	return (await keepsakeItems(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
 }
+
+// ----- 장면의 빛 테두리(12-21 대표 #644 5번 "5-A": 기념품 놓기 장면의 노란 네모 없음, 튀기는 그대로) -----
+
+/**
+ * 지금 화면에서 "빛 테두리"로 볼 것들. 클래스 이름에 기대지 않고 보이는 결과로 찾는다.
+ * - 노란 테두리: 보이는 요소의 border·outline·box-shadow 색이 노랑, 또는 속이 빈(fill none·투명) svg 도형의 stroke가 노랑.
+ * - 깜박임: 도는 무한 반복 애니메이션 중 자리를 옮기지 않는 것(투명도·그림자만 바뀜). 튀기(자리 움직임)는 세지 않는다.
+ * 노랑: r ≥ 200, g ≥ 150, b ≤ 140, 불투명도 > 0.1.
+ */
+export async function glowFrames(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const out: string[] = [];
+		const yellow = (v: string) =>
+			Array.from(v.matchAll(/rgba?\(([^)]+)\)/g)).some((m) => {
+				const [r, g, b, a] = (m[1] ?? '').split(/[\s,/]+/).filter(Boolean).map(Number);
+				return (r ?? 0) >= 200 && (g ?? 0) >= 150 && (b ?? 255) <= 140 && (a === undefined || a > 0.1);
+			});
+		const shown = (el: Element) => {
+			const r = el.getBoundingClientRect();
+			if (r.width <= 0 || r.height <= 0) return false;
+			for (let n: Element | null = el; n; n = n.parentElement) {
+				const cs = getComputedStyle(n);
+				if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+			}
+			return true;
+		};
+		const name = (el: Element) => `${el.tagName.toLowerCase()}${el.getAttribute('class') ? '.' + el.getAttribute('class') : ''}`;
+		for (const el of Array.from(document.querySelectorAll('body *'))) {
+			const cs = getComputedStyle(el);
+			const edges: string[] = [];
+			if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') edges.push(cs.borderTopColor);
+			if (parseFloat(cs.outlineWidth) > 0 && cs.outlineStyle !== 'none') edges.push(cs.outlineColor);
+			if (cs.boxShadow !== 'none') edges.push(cs.boxShadow);
+			if (el instanceof SVGGeometryElement) {
+				const fill = cs.fill;
+				const hollow = fill === 'none' || /rgba\([^)]*,\s*0\)/.test(fill) || parseFloat(cs.fillOpacity) === 0;
+				if (hollow && cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0 && parseFloat(cs.strokeOpacity) > 0)
+					edges.push(cs.stroke);
+			}
+			if (edges.some(yellow) && shown(el)) out.push(`노란 테두리 ${name(el)}`);
+		}
+		const moves = ['transform', 'translate', 'top', 'bottom', 'left', 'right', 'marginTop', 'marginBottom', 'offsetDistance'];
+		for (const a of document.getAnimations()) {
+			if (a.playState !== 'running') continue;
+			const e = a.effect;
+			if (!(e instanceof KeyframeEffect)) continue;
+			if (e.getTiming().iterations !== Infinity) continue;
+			if (e.getKeyframes().some((k) => moves.some((p) => p in k))) continue;
+			const t = e.target;
+			if (t && !shown(t)) continue;
+			out.push(`깜박임 ${'animationName' in a ? String((a as CSSAnimation).animationName) : a.id}`);
+		}
+		return out;
+	});
+}
+
+/** ms 동안 빛 테두리가 한 번도 없다 */
+export async function expectNoGlowFor(page: Page, ms = 1_400): Promise<void> {
+	const seen = new Set<string>();
+	const end = Date.now() + ms;
+	while (Date.now() < end) {
+		for (const g of await glowFrames(page)) seen.add(g);
+		await page.waitForTimeout(100);
+	}
+	expect([...seen], '장면의 빛 테두리(노란 네모)·깜박임').toEqual([]);
+}

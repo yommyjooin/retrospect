@@ -12,7 +12,7 @@
   --err:#A81B2E; --danger:var(--err);
   /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
   --err-on-bg:#FFB4AB;
-  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  --r:12px; --r-sheet:20px; --r-pill:999px; --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
   /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
   --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
   --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;

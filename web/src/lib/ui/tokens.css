@@ -21,6 +21,14 @@
 	--danger: var(--err);
 	--r: 12px;
 	--r-sheet: 20px;
+	--r-pill: 999px;
+	--sp-1: 4px;
+	--sp-2: 8px;
+	--sp-3: 12px;
+	--sp-4: 16px;
+	--sp-5: 20px;
+	--sp-6: 24px;
+	--sp-8: 32px;
 	--shadow: 0 4px 0 var(--ink);
 	--shadow-press: 0 1px 0 var(--ink);
 	--f-body: "Gothic A1", "Noto Sans KR", system-ui, sans-serif;

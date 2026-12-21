@@ -24,7 +24,7 @@ import {
   C_NEW,
   C_OLD,
   MY_PLACEHOLDER,
-  OPEN_WORD,
+  expectNoBand,
   answers,
   card,
   commentAt,
@@ -80,7 +80,7 @@ test.describe("diary answers that never load comments", () => {
     });
     await settle(page, 1_500);
     for (const q of o.questions)
-      await expect(card(page, q)).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, q));
     await openCard(page, o.questions[0] ?? "");
     await expect(visibleInputs(page)).toHaveCount(0);
     await expect(pageItems(page)).toHaveCount(0);
@@ -103,7 +103,7 @@ test.describe("diary answers that never load comments", () => {
       diarySeason: { deleted: true, title: "지난봄 모임" },
     });
     await settle(page, 1_500);
-    await expect(card(page, o.questions[0] ?? "")).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, o.questions[0] ?? ""));
     await openCard(page, o.questions[0] ?? "");
     await expect(visibleInputs(page)).toHaveCount(0);
     await nextButton(page).click();
@@ -127,8 +127,8 @@ test.describe("diary answers that never load comments", () => {
     await expect(card(page, o.questions[0] ?? "")).toContainText(C_NEW);
     await settle(page);
     expect(o.ids.map((id) => o.comments.getsOf(id))).toEqual([1, 0, 0]);
-    await expect(card(page, o.questions[1] ?? "")).toContainText(OPEN_WORD);
-    await expect(card(page, o.questions[2] ?? "")).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, o.questions[1] ?? ""));
+    await expectNoBand(card(page, o.questions[2] ?? ""));
     await openCard(page, o.questions[1] ?? "");
     await expect(visibleInputs(page)).toHaveCount(0);
     await nextButton(page).click();
@@ -264,8 +264,8 @@ test.describe("diary answers that load comments", () => {
     const c0 = card(page, o.questions[0] ?? "");
     await expect(c0).toContainText(C_OLD);
     await expect(c0).not.toContainText(C_HIDDEN);
-    // 숨긴 한마디만 있는 답은 "열기"
-    await expect(card(page, o.questions[1] ?? "")).toContainText(OPEN_WORD);
+    // 숨긴 한마디만 있는 답은 띠가 없다(12-21 #644)
+    await expectNoBand(card(page, o.questions[1] ?? ""));
     await expect(card(page, o.questions[1] ?? "")).not.toContainText(C_HIDDEN);
   });
 

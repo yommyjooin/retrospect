@@ -76,6 +76,16 @@ test.describe('address', () => {
 		expect(pathOf(page)).toBe(AZIT_PATH);
 	});
 
+	test('the_azit_tab_head_reads_my_azit', async ({ page }) => {
+		// 12-21 대표 #644 1번: "1. 나의 아지트로 하고, …". 방 화면 머리 글은 정확히 "나의 아지트"이고 화면 읽기가 제목으로 읽는다
+		ON();
+		await openAzit(page, { keepsakes: [received(2025)] });
+		await waitRoom(page);
+		const head = page.getByRole('heading', { name: '나의 아지트', exact: true });
+		await expect(head).toHaveCount(1);
+		await expect(head).toBeVisible();
+	});
+
 	test('fallback_azit_address_goes_through_the_first_address_to_the_season_tab', async ({ page }) => {
 		test.skip(AZIT_TAB_ON, 'AZIT_TAB_ON 켜짐: 대비책 판이 아니다');
 		const api = await openAzit(page, {}, false);
