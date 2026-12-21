@@ -62,7 +62,7 @@ node --test infra/worker/test/
    ```
 
 4. `wrangler.toml`의 `UPSTREAM_URL`을 1번에서 적은 주소로 바꾸고(경로 없이) 커밋한다. 비밀이 아니므로 vars에 둔다.
-5. `infra/worker/`에서 `npx wrangler deploy --domain api.retrospective.dogu.im`을 실행한다. 도메인은 `wrangler.toml`에 없고 이 플래그가 사용자 지정 도메인(Custom Domain)을 만든다. 다시 올릴 때도 같은 플래그를 넣는다.
+5. `infra/worker/`에서 `npx wrangler deploy --domain api.retrospective.dogu.im`을 실행한다. 도메인은 `wrangler.toml`에 없고 이 플래그가 사용자 지정 도메인(Custom Domain)을 만든다. 다시 올릴 때도 같은 플래그를 넣는다. 플래그를 빠뜨려도 붙은 도메인은 그대로 남는다(wrangler는 도메인 값이 있을 때만 도메인을 고친다).
 6. Cloud Run에 비밀을 건다. 아래 명령을 실행하면 새 리비전이 뜬다.
 
    ```sh
