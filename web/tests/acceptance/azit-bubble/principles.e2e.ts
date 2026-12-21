@@ -8,7 +8,6 @@ import {
 	editButton,
 	expectRotation,
 	expectShown,
-	guideButton,
 	liveAround,
 	O,
 	openMine,
@@ -68,7 +67,7 @@ test.describe('bubble principles', () => {
 
 	test('my_guide_spot_has_no_aria_live_or_status_role', async ({ page }) => {
 		await openMine(page, { bubbles: [], keepsakes: [] });
-		await expect(guideButton(page)).toBeVisible();
+		await expect(page.getByText(COPY.keepsakeGuide, { exact: true })).toBeVisible();
 		expect(await liveAround(page, [COPY.writeGuide, COPY.keepsakeGuide])).toEqual([]);
 	});
 

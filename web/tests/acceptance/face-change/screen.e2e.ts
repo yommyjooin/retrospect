@@ -1,5 +1,5 @@
-// 프로필 수정 화면(#487, 12-17 대표 결정): 머리·두 영역의 모양(4가지 조합 중 고칠 것 있음 셋), 얼굴 영역(얼굴 고르기·그만두기),
-// 얼굴 확인 시트, 얼굴 성공 뒤 머묾/더보기, 두 항목을 잇달아 고치기.
+// 프로필 수정 화면(#487, 12-17 대표 결정): 머리·두 영역의 모양(4가지 조합 중 고칠 것 있음 셋),
+// 12-21 #644 C1: 얼굴 시트 한 장(고르기 단계 → 확인 단계, flows 12 "프로필 수정 C1"·화면 순서 3·스크린리더 "얼굴 시트"), 얼굴 성공 뒤 머묾/더보기, 두 항목을 잇달아 고치기.
 // 명세: flows 12-more.md "프로필 수정 화면 순서" 1–6, "두 항목을 잇달아 고치기", "경계 상황"(닉네임을 적은 채 얼굴을 먼저 바꿈),
 // "스크린리더", 계약 answers GET /me/profile·POST /me/icon-candidates·PUT /me/icon(커밋 9a0d6cf), 문구 face-change-copy.md 1·2·4·5·6절.
 import { expect, test, type Page } from "@playwright/test";
@@ -9,7 +9,9 @@ import { batch, candidate, installProfileApi, ME, OLD_ICON } from "./fake-api";
 import {
   anyProfileEntry,
   backButton,
+  backToPickButton,
   confirmFace,
+  confirmTitle,
   COPY,
   currentFaceImg,
   exactly,
@@ -29,8 +31,10 @@ import {
   nicknameField,
   onceLines,
   openProfileEdit,
+  oldStopFaceButton,
   otherFaceButton,
   pathname,
+  pickTitle,
   profileLink,
   profileTitle,
   PROFILE_PATH,
@@ -41,7 +45,6 @@ import {
   sheetConfirm,
   startFaceChoosing,
   statusWith,
-  stopFaceButton,
   submitFaceButton,
   tapOutside,
   toFaceSheet,
@@ -200,7 +203,12 @@ test.describe("profile edit screen", () => {
   }) => {
     const api = await openProfileEdit(page);
     await nicknameField(page).fill("보리");
+    // 12-21 #644 C1: 얼굴은 시트에서 고른다. 시트를 열어 다른 얼굴을 본 뒤 닫고 ←
     await startFaceChoosing(page);
+    await otherFaceButton(page).click();
+    await expectNewFace(page, SECOND);
+    await sheetClose(page).click();
+    await expect(sheet(page)).toHaveCount(0);
     await backButton(page).click();
     await expect.poll(() => pathname(page)).toBe(MORE_PATH);
     await expect(sheet(page)).toHaveCount(0);
@@ -225,22 +233,35 @@ test.describe("profile edit screen", () => {
   });
 });
 
-test.describe("face area choosing", () => {
-  test("face_button_asks_for_candidates_then_and_shows_the_first_new_face", async ({
+test.describe("face sheet pick step (12-21 #644 C1)", () => {
+  test("face_button_opens_one_modal_face_sheet_on_the_pick_step_and_asks_for_candidates_then", async ({
     page,
   }) => {
     const api = await openProfileEdit(page);
     expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(0);
     await startFaceChoosing(page);
     expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
-    expect(pathname(page)).toBe(PROFILE_PATH);
+    expect(pathname(page), "주소 그대로").toBe(PROFILE_PATH);
+    const s = sheet(page);
+    await expect(s).toHaveCount(1);
+    await expect(s).toHaveAttribute("aria-modal", "true");
+    await expect(s, "접근 이름 = 지금 단계의 제목").toHaveAccessibleName(
+      COPY.pickTitle,
+    );
     await expectNewFace(page, FIRST);
-    // 12-17 #542: 고르는 동안 "얼굴 바꾸기"(그림 + 배지) 버튼이 없다
-    await expect(faceButton(page)).toHaveCount(0);
-    await expect(otherFaceButton(page)).toBeEnabled();
-    await expect(stopFaceButton(page)).toBeEnabled();
-    // 닉네임 영역은 그대로 있다
-    await expectNicknameOpen(page, ME);
+    await expect(s.getByRole("button", { name: COPY.otherFace, exact: true })).toBeEnabled();
+    await expect(s.getByRole("button", { name: COPY.submitFace, exact: true })).toBeEnabled();
+    await expect(sheetClose(page)).toBeVisible();
+    // 옛 같은 화면 고르기의 "그만두기"는 없다
+    await expect(oldStopFaceButton(page)).toHaveCount(0);
+    // 첫 화면은 시트 뒤에 그대로 있다(닉네임 칸이 없어지지 않는다)
+    await expect(nicknameField(page)).toHaveCount(1);
+  });
+
+  test("pick_step_title_gets_the_focus_when_the_sheet_opens", async ({ page }) => {
+    await openProfileEdit(page);
+    await startFaceChoosing(page);
+    await expect(pickTitle(page)).toBeFocused();
   });
 
   test("while_candidates_load_the_new_face_spot_is_empty_and_the_change_button_is_off", async ({
@@ -256,10 +277,10 @@ test.describe("face area choosing", () => {
       return undefined;
     });
     await faceButton(page).click();
+    await expect(sheet(page)).toHaveCount(1);
     await expect(submitFaceButton(page)).toBeVisible();
     await expect(newFaceImg(page)).toHaveCount(0);
     await expect(submitFaceButton(page)).toBeDisabled();
-    await expect(faceButton(page)).toHaveCount(0);
     release();
     await expectNewFace(page, FIRST);
     await expect(submitFaceButton(page)).toBeEnabled();
@@ -284,6 +305,8 @@ test.describe("face area choosing", () => {
     await startFaceChoosing(page);
     await otherFaceButton(page).click();
     await expectNewFace(page, SECOND);
+    await expect(sheet(page)).toHaveCount(1);
+    await expect(pickTitle(page)).toBeVisible();
     expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
     expect(api.callsTo("PUT /me/icon")).toHaveLength(0);
     expect(api.iconTickets).toBe(1);
@@ -325,21 +348,56 @@ test.describe("face area choosing", () => {
     expect(api.callsTo("PUT /me/icon")).toHaveLength(0);
   });
 
-  test("stop_returns_the_face_area_to_view_and_sends_nothing", async ({
+  const pickCloses = [
+    ["close_button", async (p: Page) => sheetClose(p).click()],
+    ["escape", async (p: Page) => p.keyboard.press("Escape")],
+    ["outside", async (p: Page) => tapOutside(p)],
+    ["browser_back", async (p: Page) => p.goBack()],
+  ] as const;
+  for (const [id, close] of pickCloses) {
+    test(`pick_step_${id}_closes_the_sheet_keeps_the_current_face_and_sends_nothing`, async ({
+      page,
+    }) => {
+      const api = await openProfileEdit(page);
+      await startFaceChoosing(page);
+      await otherFaceButton(page).click();
+      await expectNewFace(page, SECOND);
+      await close(page);
+      await expect(sheet(page)).toHaveCount(0);
+      expect(pathname(page)).toBe(PROFILE_PATH);
+      await expectFaceOpen(page, OLD_ICON);
+      await expect(newFaceImg(page)).toHaveCount(0);
+      await expectNoMoreCalls(page, api, "PUT /me/icon", 0, 500);
+      expect(api.iconTickets).toBe(1);
+    });
+  }
+
+  test("closing_the_pick_step_returns_the_focus_to_the_face_button", async ({
+    page,
+  }) => {
+    await openProfileEdit(page);
+    await startFaceChoosing(page);
+    await sheetClose(page).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(faceButton(page)).toBeFocused();
+  });
+
+  test("reopening_the_sheet_shows_the_received_candidates_from_the_first_without_asking_again", async ({
     page,
   }) => {
     const api = await openProfileEdit(page);
     await startFaceChoosing(page);
-    await stopFaceButton(page).click();
-    await expectFaceOpen(page, OLD_ICON);
-    await expect(newFaceImg(page)).toHaveCount(0);
-    await expect(submitFaceButton(page)).toHaveCount(0);
-    expect(pathname(page)).toBe(PROFILE_PATH);
-    await expectNoMoreCalls(page, api, "PUT /me/icon", 0, 500);
-    expect(api.iconTickets).toBe(1);
+    await otherFaceButton(page).click();
+    await otherFaceButton(page).click();
+    await expectNewFace(page, candidate(0, 2));
+    await sheetClose(page).click();
+    await expect(sheet(page)).toHaveCount(0);
+    await startFaceChoosing(page);
+    await expectNewFace(page, FIRST);
+    expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
   });
 
-  test("reload_while_choosing_returns_the_face_area_to_view", async ({
+  test("reload_while_the_sheet_is_open_shows_the_first_screen_with_the_sheet_closed", async ({
     page,
   }) => {
     const api = await openProfileEdit(page);
@@ -348,6 +406,7 @@ test.describe("face area choosing", () => {
     await expectNewFace(page, SECOND);
     await page.reload();
     await expectFaceOpen(page);
+    await expect(sheet(page)).toHaveCount(0);
     await expect(newFaceImg(page)).toHaveCount(0);
     expect(pathname(page)).toBe(PROFILE_PATH);
     expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
@@ -368,24 +427,32 @@ test.describe("face area choosing", () => {
   });
 });
 
-test.describe("face confirm sheet", () => {
-  test("change_button_opens_a_modal_sheet_with_title_line_and_buttons_and_sends_nothing", async ({
+test.describe("face sheet confirm step (12-21 #644 C1)", () => {
+  test("change_to_this_face_turns_the_same_sheet_into_the_confirm_step_and_sends_nothing", async ({
     page,
   }) => {
     const api = await openProfileEdit(page);
     await startFaceChoosing(page);
     await toFaceSheet(page);
     const s = sheet(page);
-    await expect(s).toHaveCount(1);
+    await expect(s, "새 시트를 띄우지 않는다: 시트는 하나").toHaveCount(1);
     await expect(s).toHaveAttribute("aria-modal", "true");
+    await expect(s, "접근 이름 = 확인 단계 제목").toHaveAccessibleName(
+      COPY.faceSheetTitle,
+    );
     await expect(s.getByText(COPY.sheetLine, { exact: true })).toBeVisible();
     await expect(sheetConfirm(page)).toBeVisible();
-    await expect(sheetCancel(page)).toBeVisible();
+    await expect(backToPickButton(page)).toBeVisible();
     await expect(sheetClose(page)).toBeVisible();
+    // 고르기 단계의 단추는 확인 단계에 없다. 옛 얼굴 확인 시트의 "취소"도 없다
+    await expect(otherFaceButton(page)).toHaveCount(0);
+    await expect(submitFaceButton(page)).toHaveCount(0);
+    await expect(pickTitle(page)).toHaveCount(0);
+    await expect(sheetCancel(page)).toHaveCount(0);
     await expectNoMoreCalls(page, api, "PUT /me/icon", 0, 800);
   });
 
-  test("sheet_shows_the_current_face_and_the_face_to_change_to", async ({
+  test("confirm_step_shows_the_current_face_and_the_face_to_change_to", async ({
     page,
   }) => {
     await openProfileEdit(page);
@@ -406,24 +473,40 @@ test.describe("face confirm sheet", () => {
     );
   });
 
-  test("sheet_title_gets_the_focus", async ({ page }) => {
+  test("confirm_step_title_gets_the_focus", async ({ page }) => {
     await openProfileEdit(page);
     await startFaceChoosing(page);
     await toFaceSheet(page);
-    await expect(
-      sheet(page).getByRole("heading", { name: COPY.faceSheetTitle }),
-    ).toBeFocused();
+    await expect(confirmTitle(page)).toBeFocused();
   });
 
-  const ways = [
-    ["cancel", async (p: Page) => sheetCancel(p).click()],
-    ["close_x", async (p: Page) => sheetClose(p).click()],
+  test("choose_again_returns_to_the_pick_step_with_the_same_new_face_and_sends_nothing", async ({
+    page,
+  }) => {
+    const api = await openProfileEdit(page);
+    await startFaceChoosing(page);
+    await otherFaceButton(page).click();
+    await expectNewFace(page, SECOND);
+    await toFaceSheet(page);
+    await backToPickButton(page).click();
+    await expect(sheet(page)).toHaveCount(1);
+    await expect(pickTitle(page)).toBeVisible();
+    await expect(pickTitle(page), "단계가 바뀌면 초점은 새 제목").toBeFocused();
+    await expect(sheet(page)).toHaveAccessibleName(COPY.pickTitle);
+    await expectNewFace(page, SECOND);
+    await expectNoMoreCalls(page, api, "PUT /me/icon", 0, 500);
+    expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
+    expect(api.iconTickets).toBe(1);
+  });
+
+  const confirmCloses = [
+    ["close_button", async (p: Page) => sheetClose(p).click()],
     ["escape", async (p: Page) => p.keyboard.press("Escape")],
     ["outside", async (p: Page) => tapOutside(p)],
     ["browser_back", async (p: Page) => p.goBack()],
   ] as const;
-  for (const [id, close] of ways) {
-    test(`face_sheet_${id}_closes_only_the_sheet_keeps_the_new_face_and_sends_nothing`, async ({
+  for (const [id, close] of confirmCloses) {
+    test(`confirm_step_${id}_closes_the_whole_sheet_not_back_to_pick_and_sends_nothing`, async ({
       page,
     }) => {
       const api = await openProfileEdit(page);
@@ -435,7 +518,9 @@ test.describe("face confirm sheet", () => {
       await expect(sheet(page)).toHaveCount(0);
       await expect(profileTitle(page)).toBeVisible();
       expect(pathname(page)).toBe(PROFILE_PATH);
-      await expectNewFace(page, SECOND);
+      await expectFaceOpen(page, OLD_ICON);
+      await expect(newFaceImg(page)).toHaveCount(0);
+      await expect(faceButton(page), "닫히면 초점은 얼굴 단추").toBeFocused();
       await expectNoMoreCalls(page, api, "PUT /me/icon", 0, 800);
       expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
       expect(api.iconTickets).toBe(1);
@@ -467,6 +552,8 @@ test.describe("face change succeeds", () => {
     await expect(lockedLines(page)).toHaveCount(1);
     await expectNicknameOpen(page, ME);
     await expect(undoButton(page)).toHaveCount(0);
+    // 얼굴 단추가 없어져 돌아갈 곳이 없다: 초점은 화면 제목(칸이 아니다)
+    await expect(profileTitle(page)).toBeFocused();
   });
 
   test("face_success_keeps_the_nickname_being_typed", async ({ page }) => {
@@ -543,7 +630,7 @@ test.describe("face change succeeds", () => {
     expect(api.callsTo("PUT /me/icon")).toHaveLength(1);
   });
 
-  test("while_sending_the_sheet_stays_and_cancel_close_back_and_other_buttons_are_off", async ({
+  test("while_sending_the_sheet_stays_and_choose_again_close_back_and_other_buttons_are_off", async ({
     page,
   }) => {
     const api = await openProfileEdit(page);
@@ -559,7 +646,7 @@ test.describe("face change succeeds", () => {
     await confirmFace(page);
     await expect.poll(() => api.callsTo("PUT /me/icon").length).toBe(1);
     await expect(sheet(page)).toBeVisible();
-    await expect(sheetCancel(page)).toBeDisabled();
+    await expect(backToPickButton(page)).toBeDisabled();
     await expect(sheetClose(page)).toBeDisabled();
     await page.keyboard.press("Escape");
     await tapOutside(page);
@@ -599,20 +686,18 @@ test.describe("changing both one after the other", () => {
     expect(api.nicknameTickets).toBe(0);
   });
 
-  test("nickname_then_face_keeps_the_new_face_being_shown_and_ends_on_more", async ({
+  test("nickname_then_face_each_through_its_own_sheet_ends_on_more", async ({
     page,
   }) => {
     const api = await openProfileEdit(page);
-    await startFaceChoosing(page);
-    await otherFaceButton(page).click();
-    await expectNewFace(page, SECOND);
     await sendNickname(page, "보리");
     await expect(statusWith(page, COPY.toastNicknameChanged)).toBeVisible();
     expect(pathname(page)).toBe(PROFILE_PATH);
     await expectNicknameLocked(page, "보리");
-    // 보던 새 얼굴은 그대로다
-    await expectNewFace(page, SECOND);
     expect(api.callsTo("PUT /me/icon")).toHaveLength(0);
+    await startFaceChoosing(page);
+    await otherFaceButton(page).click();
+    await expectNewFace(page, SECOND);
     await confirmFace(page);
     await expect.poll(() => pathname(page)).toBe(MORE_PATH);
     await expect(statusWith(page, COPY.toastFaceChanged)).toBeVisible();

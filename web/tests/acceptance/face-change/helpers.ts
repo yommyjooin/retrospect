@@ -42,7 +42,12 @@ export const COPY = {
   faceButton: "얼굴 바꾸기", // 2절
   otherFace: "다른 얼굴", // 2절
   submitFace: "이 얼굴로 바꾸기", // 2절
-  stopFace: "그만두기", // 2절
+  /** 옛 2절 "그만두기"(같은 화면 얼굴 고르기). 12-21 #644 C1로 얼굴 고르기가 시트가 되어 이 버튼은 없다 */
+  oldStopFace: "그만두기",
+  /** 12-21 #644 C1 얼굴 시트 고르기 단계 제목. flows 12 화면 순서 3 '"얼굴 고르기" 류'(문구 content-writer 전, 모호한 점) */
+  pickTitle: "얼굴 고르기",
+  /** 12-21 #644 C1 확인 단계 보조 단추. flows 12 화면 순서 3 '"다시 고르기" 류'(문구 content-writer 전, 모호한 점) */
+  backToPick: "다시 고르기",
   firstFailedLine:
     "얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요.", // 2절(49)
   /** 지금 얼굴 그림(보기): 문구 6절 "내 사람 아이콘:", 흐름 스크린리더 "지금 얼굴:" — 둘 다 받는다(README "모호한 점") */
@@ -178,8 +183,9 @@ export const otherFaceButton = (p: Page) =>
   p.getByRole("button", { name: COPY.otherFace, exact: true });
 export const submitFaceButton = (p: Page) =>
   p.getByRole("button", { name: COPY.submitFace, exact: true });
-export const stopFaceButton = (p: Page) =>
-  p.getByRole("button", { name: COPY.stopFace, exact: true });
+/** 옛 "그만두기"(12-21 #644 C1로 없어짐. 없음을 볼 때만 쓴다) */
+export const oldStopFaceButton = (p: Page) =>
+  p.getByRole("button", { name: COPY.oldStopFace, exact: true });
 /** 보기의 지금 얼굴 그림 */
 export const currentFaceImg = (p: Page) =>
   p.getByRole("img", { name: COPY.currentFacePrefix });
@@ -263,8 +269,24 @@ export async function expectNicknameLocked(
   await expect(page.getByText(exactly(nickname)).first()).toBeVisible();
 }
 
-// --- 확인 시트 ---
+// --- 시트 ---
+/**
+ * 시트는 한 번에 하나다(flows 12 상태 "얼굴 확인 단계 / 닉네임 확인 시트"). 얼굴 시트(12-21 #644 C1)는 한 dialog가
+ * 고르기 단계(제목 "얼굴 고르기")와 확인 단계(제목 "얼굴을 바꿀까요?")를 오간다. 닉네임 확인 시트는 그대로다.
+ */
 export const sheet = (p: Page) => p.getByRole("dialog");
+/** 얼굴 시트 고르기 단계의 제목 */
+export const pickTitle = (p: Page) =>
+  sheet(p).getByRole("heading", { name: COPY.pickTitle, exact: true });
+/** 얼굴 시트 확인 단계의 제목 */
+export const confirmTitle = (p: Page) =>
+  sheet(p).getByRole("heading", { name: COPY.faceSheetTitle, exact: true });
+/** 확인 단계 "다시 고르기" */
+export const backToPickButton = (p: Page) =>
+  sheet(p).getByRole("button", { name: COPY.backToPick, exact: true });
+/** 확인 단계의 바꿀 얼굴 그림(시트 안) */
+export const sheetNewFace = (p: Page) =>
+  sheet(p).getByRole("img", { name: COPY.sheetNewPrefix });
 export const sheetConfirm = (p: Page) =>
   sheet(p).getByRole("button", { name: COPY.sheetConfirm, exact: true });
 export const sheetCancel = (p: Page) =>
@@ -324,19 +346,19 @@ export async function gotoProfileEdit(
   return api;
 }
 
-/** 얼굴 영역 "얼굴 바꾸기" → 얼굴 고르기(첫 새 얼굴이 보이고 주 버튼이 켜질 때까지) */
+/** 얼굴 단추 "얼굴 바꾸기" → 얼굴 시트 고르기 단계(12-21 #644 C1. 첫 새 얼굴이 보이고 주 버튼이 켜질 때까지) */
 export async function startFaceChoosing(page: Page): Promise<void> {
   await faceButton(page).click();
+  await expect(sheet(page)).toHaveCount(1);
+  await expect(pickTitle(page)).toBeVisible();
   await expect(submitFaceButton(page)).toBeEnabled();
 }
 
-/** "이 얼굴로 바꾸기" → 얼굴 시트 */
+/** 고르기 단계 "이 얼굴로 바꾸기" → 같은 시트가 확인 단계로 바뀐다(새 시트를 띄우지 않는다) */
 export async function toFaceSheet(page: Page): Promise<void> {
   await submitFaceButton(page).click();
-  await expect(sheet(page)).toBeVisible();
-  await expect(
-    sheet(page).getByRole("heading", { name: COPY.faceSheetTitle }),
-  ).toBeVisible();
+  await expect(sheet(page)).toHaveCount(1);
+  await expect(confirmTitle(page)).toBeVisible();
 }
 
 /** 얼굴 고르기 → 시트 → 바꾸기 */

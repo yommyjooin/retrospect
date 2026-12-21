@@ -78,3 +78,31 @@
 
 - `.github/workflows/ci.yml`과 `web/tests/rules/ci-steps.test.ts`: `face-change` 목록에 `nickname`을 더한다(`branches everywhere nickname profile screen`). `nickname-change` 목록(아홉 파일)은 파일이 없어졌으니 지운다.
 - 라우트 id: `/more/profile`. `/more/face`·`/more/nickname`은 두지 않는다(`flow-01c/routes.test.ts`가 그렇게 본다). 옛 주소를 넘겨주기로 남기려면 `+page.svelte` 없이(`+page.ts`의 redirect 등) 두거나 PM이 이 목록을 다시 고친다. 서버 `WEB_ROUTES`도 같은 목록이어야 한다.
+
+## #644 프로필 수정 C1(2026-12-21, test-designer)
+
+명세: flows 12 "프로필 수정 C1 (12-21 #644)", 화면 순서 2–6, 분기표 (얼굴 영역), 스크린리더 "얼굴 시트"(f74c819, PR #655). ❓Q12-644a 기본값 A(변경권 글만), ❓Q12-644b 기본값 A(한 시트 두 단계). 얼굴 배지는 "바꾸기" 아이콘 배지(C-644a 풀림) — 버튼 모양은 위 표 그대로다.
+
+바뀐 공개 이름(위 표보다 앞선다):
+
+| 요소 | 셀렉터 | 근거 |
+|---|---|---|
+| 얼굴 시트 | `dialog` 하나, `aria-modal="true"`. 얼굴 단추를 누르면 열린다. 주소 그대로. 첫 화면(닉네임 칸)은 시트 뒤에 남는다. 접근 이름 = 지금 단계 제목 | flows 화면 순서 3, 스크린리더 |
+| 고르기 단계 | 제목 `heading` 정확히 "얼굴 고르기"(열면 포커스), 새 얼굴 `img` "새 얼굴: …", `button` "다른 얼굴"·"이 얼굴로 바꾸기"·"닫기". "그만두기" 없음. 닫기·Esc·바깥·브라우저 뒤로 = 시트가 닫히고 보내지 않음, 초점은 얼굴 단추. 다시 열면 받은 후보 첫째부터(다시 부르지 않음) | 화면 순서 3 |
+| 확인 단계 | 같은 `dialog`(하나). 제목 정확히 "얼굴을 바꿀까요?"(바뀌면 포커스), 한 줄 "한 번만 바꿀 수 있어서, 바꾸면 되돌릴 수 없어요.", `img` "지금 얼굴: …"·"새 얼굴: …"/"바꿀 얼굴: …", `button` "바꾸기"·"다시 고르기"·"닫기". "취소" 없음. 고르기 단계 단추 없음. "다시 고르기" = 고르기 단계, 보던 새 얼굴 그대로. 닫기·Esc·바깥·뒤로 = 시트 전체가 닫힌다(고르기로 가지 않는다) | 화면 순서 3·5 |
+| 보내는 중 | "다시 고르기"·"닫기" 꺼짐 | 화면 순서 5 |
+| `200` 뒤 | 시트 닫힘, 영역 잠김, 초점은 화면 제목 | 화면 순서 6 |
+| `409 icon_taken`·`400 invalid_icon` | 시트가 고르기 단계로 돌아가 새 후보(`candidate(1, 0)`) | 분기표 |
+| `503`·끊김·20초 | 시트가 확인 단계에 남는다(같은 새 얼굴), 토스트 "얼굴을 바꾸지 못했어요", 자동 재시도 없음, "바꾸기"를 다시 누르면 다시 보낸다 | 분기표 |
+
+바꾼 기존 테스트(acceptance-change):
+- `helpers.ts`: `startFaceChoosing`은 시트 고르기 단계까지, `toFaceSheet`는 같은 시트가 확인 단계로 바뀔 때까지 기다린다. `stopFaceButton` → `oldStopFaceButton`(없음 확인용). 새 손잡이 `pickTitle`·`confirmTitle`·`backToPickButton`·`sheetNewFace`, 문구 `COPY.pickTitle`·`COPY.backToPick`.
+- `screen.e2e.ts`: describe "face area choosing" → "face sheet pick step", "face confirm sheet" → "face sheet confirm step"으로 다시 씀. 지운 것: `face_button_asks_for_candidates_then_and_shows_the_first_new_face`(고르는 동안 얼굴 버튼 없음 → 시트 뒤에 남음), `stop_returns_the_face_area_to_view_and_sends_nothing`, `reload_while_choosing_returns_the_face_area_to_view`, `change_button_opens_a_modal_sheet_with_title_line_and_buttons_and_sends_nothing`(취소 → 다시 고르기), `sheet_shows_the_current_face_and_the_face_to_change_to`·`sheet_title_gets_the_focus`(이름만 바꿈), `face_sheet_{cancel,close_x,escape,outside,browser_back}_closes_only_the_sheet_keeps_the_new_face_…`(이제 시트 전체가 닫히고 새 얼굴을 보이지 않는다), `nickname_then_face_keeps_the_new_face_being_shown_and_ends_on_more`(시트가 모달이라 새 얼굴을 연 채 닉네임을 쓸 수 없다). `back_returns_to_more_…`는 시트를 닫은 뒤 ←. 성공 뒤 초점은 화면 제목. 보내는 중 테스트는 "취소" 대신 "다시 고르기".
+- `branches.e2e.ts`: `icon_taken_closes_the_sheet_…` → `icon_taken_returns_the_face_sheet_to_the_pick_step_…`, `face_change_{503,cut}_closes_the_sheet_…` → `…_keeps_the_sheet_on_the_confirm_step_…`, `retry_after_a_failed_face_change_opens_the_sheet_again_before_sending` → `after_a_failed_face_change_pressing_change_again_in_the_sheet_sends_again`, 결과 모름 다시 보내기는 확인 단계의 "바꾸기", 20초는 확인 단계에 남음, `invalid_icon_…` → 고르기 단계로.
+
+모호한 점(#644):
+1. "얼굴 고르기"·"다시 고르기"는 flows의 "류" 글이다(content-writer 문구 전). 문구가 정해지면 `helpers.ts` `COPY.pickTitle`·`COPY.backToPick`만 고친다.
+2. 확인 단계 한 줄: flows는 "한 번만 바꿀 수 있어요. 바꾸면 다시 바꿀 수 없어요." 류라 적었지만, face-change-copy.md 4-1은 그 문장을 고르지 않은 안으로 두고 "한 번만 바꿀 수 있어서, 바꾸면 되돌릴 수 없어요."를 골랐다. 문구 문서를 따랐다.
+3. `503`·끊김 토스트의 "다시 시도하기" 버튼: 앞 판은 "토스트 + 다시 시도"였고 C1 줄은 "토스트(끊김 27, 그 밖 28)"만 적는다. 문장 "얼굴을 바꾸지 못했어요"(copy 5절)만 보고 버튼 유무는 보지 않는다. 끊김 27·그 밖 28이 토스트 문장을 둘로 나누라는 뜻인지도 정하지 않았다.
+4. 화면 순서 6-4 "다른 영역의 … 보던 새 얼굴은 그대로 둔다"는 C1에서 시트를 연 채 닉네임을 바꿀 수 없어 생기지 않는다. 시트를 닫으면 새 얼굴을 버리고, 다시 열면 받은 후보 첫째부터다(화면 순서 3). 시험은 후자만 본다.
+5. 고르기 단계 제목의 첫 포커스: flows는 "단계가 바뀌면 초점이 새 제목"과 확인 시트 줄의 "시트를 열면 제목에 포커스"만 적는다. 시트를 처음 열 때도 제목 포커스로 봤다(시트 공통 규칙).

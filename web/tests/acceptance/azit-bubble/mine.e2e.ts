@@ -8,6 +8,7 @@ import { COPY } from './copy';
 import { BUBBLE_EDITION_KEY, useNormalBubbleEdition } from './hidden-edition';
 import {
 	Ticker,
+	clickBubble,
 	editButton,
 	expectFirstShown,
 	expectRotation,
@@ -17,7 +18,7 @@ import {
 	fieldValues,
 	fields,
 	freezeClock,
-	guideButton,
+	oldBubbleButton,
 	myIcon,
 	myRoom,
 	openMine,
@@ -63,18 +64,15 @@ test.describe('my azit bubbles', () => {
 		expect(b.y >= room.y - 1 && b.y + b.height <= room.y + room.height + 1, '말풍선이 방 그림 안').toBe(true);
 	});
 
-	test('my_bubble_is_one_button_named_edit_bubble_with_the_first_text_and_no_count', async ({ page }) => {
+	test('my_bubble_is_text_not_a_button_and_the_room_has_one_edit_button_named_bubble_edit', async ({ page }) => {
+		// 12-21 #644: 말풍선은 글자만. 옛 단추 이름("말풍선 고치기. 지금 …")은 쓰지 않는다. 쓰는 길의 이름은 "말풍선 편집" 하나
 		await openMine(page, { bubbles: THREE });
+		await expectShown(page, ALL, B1);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
+		await expect(page.getByRole('button', { name: new RegExp(B1) }), '말풍선 글을 이름으로 가진 단추가 없다').toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(1);
-		// copy 5절 "말풍선 고치기. 지금 {첫 말풍선 글}". 개수·차례 숫자를 읽지 않는다
-		await expect(editButton(page)).toHaveAccessibleName(new RegExp(`^${COPY.editButtonPrefix}[^\\d]*${B1}[^\\d]*$`));
-		await expect(guideButton(page), '내 말풍선이 있으면 안내 말풍선이 없다').toHaveCount(0);
-	});
-
-	test('my_bubble_button_is_at_least_48px_tall', async ({ page }) => {
-		await openMine(page, { bubbles: [B1] });
-		const box = await editButton(page).boundingBox();
-		expect(box?.height ?? 0).toBeGreaterThanOrEqual(47.5);
+		await expect(editButton(page)).toHaveAccessibleName(COPY.editBubble);
+		await expect(page.getByText(COPY.writeGuide, { exact: true }), '내 말풍선이 있으면 안내 말풍선이 없다').toHaveCount(0);
 	});
 
 	test('my_room_with_one_bubble_never_changes', async ({ page }) => {
@@ -102,7 +100,7 @@ test.describe('my azit bubbles', () => {
 	test('my_bubbles_hide_the_keepsake_guide_even_when_the_keepsake_list_is_empty', async ({ page }) => {
 		await openMine(page, { bubbles: [B1, B2], keepsakes: [] });
 		await expectRotation(page, ALL, [B1, B2, B1, B2]);
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		await expect(page.getByText(COPY.writeGuide, { exact: true })).toHaveCount(0);
 		await expect(page.getByText(COPY.keepsakeGuide, { exact: true })).toHaveCount(0);
 	});
@@ -119,19 +117,18 @@ test.describe('my azit bubbles', () => {
 		]);
 	});
 
-	test('empty_azit_guide_is_one_button_named_write_bubble_while_either_guide_shows', async ({ page }) => {
+	test('empty_azit_guide_is_text_not_a_button_and_the_edit_button_stays_while_either_guide_shows', async ({ page }) => {
+		// 12-21 #644: 안내 말풍선은 단추가 아니다(옛 이름 "말풍선 쓰기" 단추 없음). 어느 안내가 보이든 말풍선 편집 단추 하나
 		await openMine(page, { bubbles: [], keepsakes: [] });
 		await expectFirstShown(page, ALL, COPY.keepsakeGuide);
 		await expectShown(page, ALL, COPY.keepsakeGuide);
-		await expect(guideButton(page)).toHaveCount(1);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
+		await expect(editButton(page)).toHaveCount(1);
 		await freezeClock(page);
 		await new Ticker(page).step();
 		await expectShown(page, ALL, COPY.writeGuide);
-		await expect(guideButton(page)).toHaveCount(1);
-		await expect(guideButton(page)).toHaveAccessibleName(COPY.guideButton);
-		await expect(editButton(page), '연필 배지 단추가 없다').toHaveCount(0);
-		const box = await guideButton(page).boundingBox();
-		expect(box?.height ?? 0, '안내 말풍선 단추 높이 48 이상').toBeGreaterThanOrEqual(47.5);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
+		await expect(editButton(page)).toHaveCount(1);
 	});
 
 	test('empty_azit_keeps_the_two_buttons_below_the_room', async ({ page }) => {
@@ -144,7 +141,8 @@ test.describe('my azit bubbles', () => {
 	});
 
 	for (const which of ['keepsake-guide', 'write-guide'] as const) {
-		test(`pressing_the_guide_opens_the_write_sheet_with_one_empty_focused_field_${which}`, async ({ page }) => {
+		test(`mouse_pressing_the_guide_opens_the_write_sheet_with_one_empty_focused_field_${which}`, async ({ page }) => {
+			// ❓Q11-644c 기본값 A: 말풍선은 단추가 아니어도 마우스·손가락으로 누르면 쓰기 시트
 			const { api } = await openMine(page, { bubbles: [], keepsakes: [] });
 			await expectFirstShown(page, ALL, COPY.keepsakeGuide);
 			await expectShown(page, ALL, COPY.keepsakeGuide);
@@ -153,7 +151,7 @@ test.describe('my azit bubbles', () => {
 				await new Ticker(page).step();
 				await expectShown(page, ALL, COPY.writeGuide);
 			}
-			await guideButton(page).click();
+			await clickBubble(page, which === 'write-guide' ? COPY.writeGuide : COPY.keepsakeGuide);
 			const s = sheet(page);
 			await expect(s).toBeVisible();
 			await expect(fields(s)).toHaveCount(1);
@@ -171,7 +169,7 @@ test.describe('my azit bubbles', () => {
 		test(`with_keepsakes_the_guide_is_the_write_guide_only_and_does_not_rotate_${id}`, async ({ page }) => {
 			await openMine(page, { bubbles: [], keepsakes: [...keepsakes] });
 			await expectShown(page, ALL, COPY.writeGuide);
-			await expect(guideButton(page)).toHaveCount(1);
+			await expect(editButton(page)).toHaveCount(1);
 			await freezeClock(page);
 			await new Ticker(page).step(3);
 			await expectStays(page, ALL, COPY.writeGuide, '12초 뒤');
@@ -182,7 +180,7 @@ test.describe('my azit bubbles', () => {
 	test('before_the_nickname_there_is_no_guide_bubble_and_only_the_keepsake_guide_stays', async ({ page }) => {
 		await openMine(page, { nickname: null, bubbles: [], keepsakes: [] });
 		await expectShown(page, ALL, COPY.keepsakeGuide);
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(0);
 		await freezeClock(page);
 		await new Ticker(page).step(2);
@@ -194,7 +192,7 @@ test.describe('my azit bubbles', () => {
 		await openMine(page, { nickname: null, bubbles: [], keepsakes: [received(2025)] });
 		await expect(page.getByRole('listitem').first()).toBeVisible();
 		await expectStays(page, ALL, null, '닉네임 짓기 전');
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 	});
 
 	test('while_my_azit_is_loading_the_bubble_spot_is_empty', async ({ page }) => {
@@ -210,7 +208,7 @@ test.describe('my azit bubbles', () => {
 		await expect(myRoom(page)).toBeVisible();
 		await expect(page.getByText('불러오는 중…', { exact: true })).toBeVisible();
 		await expectStays(page, ALL, null, '불러오는 중');
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(0);
 		release();
 		await expectShown(page, ALL, B1, '받은 뒤 첫 말풍선부터');
@@ -227,15 +225,16 @@ test.describe('my azit bubbles', () => {
 			await expect(myRoom(page)).toBeVisible();
 			await expect(page.getByRole('button', { name: '다시 시도하기', exact: true })).toBeVisible();
 			await expectStays(page, ALL, null, '불러오기 실패');
-			await expect(guideButton(page)).toHaveCount(0);
+			await expect(oldBubbleButton(page)).toHaveCount(0);
 			await expect(editButton(page)).toHaveCount(0);
 		});
 	}
 
-	test('pressing_my_bubble_opens_the_sheet_with_saved_fields_in_order', async ({ page }) => {
+	test('mouse_pressing_my_bubble_opens_the_sheet_with_saved_fields_in_order', async ({ page }) => {
+		// ❓Q11-644c 기본값 A: 말풍선을 마우스로 누르면 쓰기 시트
 		const { api } = await openMine(page, { bubbles: THREE });
 		await expectShown(page, ALL, B1);
-		await editButton(page).click();
+		await clickBubble(page, B1);
 		const s = sheet(page);
 		await expect(s).toBeVisible();
 		expect(await fieldValues(s)).toEqual(THREE);
@@ -282,7 +281,7 @@ test.describe('my azit bubbles with reduced motion', () => {
 		await freezeClock(page);
 		await new Ticker(page).step(4);
 		await expectStays(page, ALL, COPY.keepsakeGuide, '움직임 줄이기 16초 뒤');
-		await guideButton(page).click();
+		await clickBubble(page, COPY.keepsakeGuide);
 		await expect(sheet(page)).toBeVisible();
 	});
 });
