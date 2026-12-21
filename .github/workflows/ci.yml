@@ -583,6 +583,7 @@ jobs:
           tests/acceptance/azit-bubble/pause.e2e.ts
           tests/acceptance/season-view/one-page.e2e.ts
           tests/acceptance/season-view/height.e2e.ts
+          tests/acceptance/auth-check-failure
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
