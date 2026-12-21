@@ -75,7 +75,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 계약은 [`contracts/auth.md`](contracts/auth.md), 결정 이유는 ADR 0007(제안).
 
-- `POST /auth/otp/request` → 202, `POST /auth/otp/verify` → 200 + 세션 토큰, `GET /auth/me`, `POST /auth/logout`(Bearer 또는 세션 쿠키).
+- `POST /auth/otp/request` → 202, `POST /auth/otp/verify` → 200 + 세션 토큰, `GET /auth/me`, `POST /auth/logout`(Bearer 또는 세션 쿠키), `GET /auth/methods` → 200 `{phone, kakao}`(인증 없음, #649. 시작할 때 정한 발송기·카카오 켜짐과 엔진·번호 암호화 준비를 알린다. DB·문자·카카오를 부르지 않는다).
 - 웹 세션(#80, `app/features/auth/web_session.py`): `X-Client: web` 로그인은 토큰을 본문 대신 `__Host-session` 쿠키(HttpOnly, Secure, SameSite=Strict, Path=/, Max-Age 30일, Domain 없음)로 준다. 쿠키 값과 Bearer 토큰은 같은 `sessions` 행(`token_hash`)이다. 인증 출처: `Authorization` 헤더가 있으면 Bearer(쿠키는 보지 않음), 없고 쿠키가 있으면 쿠키. 쿠키 출처의 401, 로그아웃 204, 계정 삭제 204는 쿠키 지우기(빈 값, `Max-Age=0`, `expires` 없음)를 준다. 쿠키 헤더는 직접 만든다(Starlette `set_cookie`는 `SameSite=strict`·벽시계 `expires`).
 - CSRF: 쿠키 출처의 `POST`/`PUT`/`PATCH`/`DELETE`와 웹 `/auth/otp/*`는 `Origin`이 `WEB_ORIGINS` 중 하나와 정확히 같고 `X-Client: web`이어야 한다. 아니면 403이고 DB·문자·횟수에 아무것도 남기지 않는다. 순서: 준비 안 됨 503 → CSRF 403 → 400·401·시계 503·세션 조회. DB에 가기 전에 끝나 쿼리 수는 그대로다. Bearer 요청은 검사하지 않는다(브라우저가 자동으로 붙이지 않는다).
 - 상태는 모두 DB. 한 번호에 대한 요청·확인은 트랜잭션 안에서 `pg_advisory_xact_lock(네임스페이스, phone_hash에서 뽑은 int4)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 다시 받기 간격·횟수 제한을 넘는 수락, 같은 인증번호의 중복 성공, 같은 번호의 계정 중복이 없다. 확인은 번호 잠금 전에 그 번호의 계정 행을 `FOR KEY SHARE`로 잡는다(잠금 순서 계정 행 → 번호 잠금, 계정 삭제와 같다).
