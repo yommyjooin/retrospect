@@ -197,7 +197,7 @@
 
 - 결정(대표 12-05): 웹에 제3자 측정 스크립트를 싣지 않는다. 화면 보기와 웹 속도(Web Vitals)는 웹이 우리 API로 보내고, 서버가 오류 보고(7절)와 같은 길로 GCP Cloud Logging에 남긴다.
 - 이유: 초대 링크는 주소 자체가 들어오는 열쇠다(능력 URL). W3C "Good Practices for Capability URLs"는 그런 페이지에 믿을 수 없는 제3자 스크립트를 두지 말라고 한다. 시즌 화면이 모두 `/i/{code}` 아래다. Cloudflare Web Analytics는 쿼리는 남기지 않지만 경로를 보내고 가리는 설정이 없다(PM 확인 12-05).
-- 결정(대표 12-22, #671): 방문 분석용으로 Cloudflare Web Analytics 비콘 하나를 더한다. 위 "싣지 않는다"의 예외는 이것 하나다. 조건: `/i/` 화면에서는 싣지 않고 `spa: false`로 화면 이동 보고를 끈다. 그래서 초대 코드가 비콘 요청으로 나가지 않는다. 구현 `lib/platform/analytics.ts`, 운영 절차 `docs/ops/analytics.md`. 우리 API로 보내는 화면 보기·Web Vitals는 그대로 둔다.
+- 결정(대표 12-22, #671): 방문 분석용으로 Cloudflare Web Analytics 비콘 하나를 더한다. 위 "싣지 않는다"의 예외는 이것 하나다. 조건 셋: `/i/` 문서에서는 싣지 않는다. `spa: false`로 이동 보고를 끈다. 비콘을 실은 문서는 `/i/`로 클라이언트 이동하지 않고 문서를 새로 연다(`beforeNavigate`). 비콘은 `spa: false`여도 탭을 숨길 때 그 순간의 경로를 보내기 때문이다(비콘 코드 2026.10.1). 그래서 초대 코드가 비콘 요청으로 나가지 않는다. 구현 `lib/platform/analytics.ts`, 운영 절차 `docs/ops/analytics.md`. 우리 API로 보내는 화면 보기·Web Vitals는 그대로 둔다.
 - 결정: 행동 지표(초대 링크 열기 → 답 걸기 등)는 서버 이벤트로 센다(6-1).
 - 결정: 보호 규칙.
   1. 보내는 주소는 경로 틀(route id)이다. 예: `/i/[code]/write/[questionId]`. 실제 코드·id·쿼리·해시는 보내지 않는다(2-6 5).

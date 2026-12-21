@@ -97,7 +97,7 @@ jsonPayload.event="login_succeeded"
 jsonPayload.is_new_user=true
 ```
 
-- 시즌 하나: 맨 아래에 `jsonPayload.season_id="<시즌 UUID>"`를 더한다.
+- 시즌 하나: 맨 아래에 `jsonPayload.season_id="<시즌 UUID>"`를 더한다. `answer_written`은 그 시즌의 공개일 뒤에만 본다(계약 "금지" 3, A절과 같다).
 - 로그인 안 한 채 초대 링크를 연 수: `jsonPayload.event="invite_opened"`와 `jsonPayload.signed_in=false`.
 - **쿼리 저장**: 쿼리 칸 위 "Save"(저장) → "Save query"로 이름을 붙인다(예: `funnel-invite_opened`). 단계마다 하나씩 저장하면 "Saved" 탭에서 한 번에 불러온다. 저장 쿼리는 대표 프로젝트 안에만 남고 줄 내용을 담지 않는다. (메뉴 이름은 콘솔 버전에 따라 조금 다를 수 있다. 가정.)
 - 로그 탐색기는 날짜별 표를 주지 않는다. 날짜별은 A를 쓴다.

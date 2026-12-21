@@ -369,6 +369,7 @@ jobs:
             grep -q "acceptance/flow-01c/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/analytics/invite-leak.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
           for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed solo-summary-retry; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
