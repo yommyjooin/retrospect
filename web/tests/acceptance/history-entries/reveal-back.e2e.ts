@@ -10,7 +10,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { q, seedsWithoutMe } from '../flow-03/fake-api';
 import { leaveButton, openReadSheet, outsiderTree, paper, readTree, writeChip, YARD_PATH } from '../flow-03/helpers';
-import { endTitle, laterButton, replayButton, SEEN_POST, skipButton } from '../flow-03-reveal/helpers';
+import {
+	askStatus,
+	endTitle,
+	freeze,
+	laterButton,
+	myLightButton,
+	replayButton,
+	SEEN_POST,
+	skipButton,
+	stepUntil
+} from '../flow-03-reveal/helpers';
 import { expectOnYardPath, installReadSheetApi, kakaoLogin, loginSheet, phoneLoginInSheet } from '../read-sheet-login/helpers';
 import { appearsWithin, statusExactly, watchStatusText } from './helpers';
 
@@ -212,5 +222,20 @@ for (const way of WAYS) {
 			expect(leftSeen(), '다시 보기를 닫은 뒤 "남겼어요"가 나온 횟수').toBe(1);
 			expect(api.callsTo(SEEN_POST)).toHaveLength(1);
 		});
+	});
+}
+
+// #679 QA 반례: 공개 전 답이 없던 사람(함께하지 않던 사람)이 처음 남긴 직후 연출에는 4·5단계가 없다(reveal-spec 6-3).
+// 로그인한 채 경로는 ../flow-03-reveal/reveal-once.e2e.ts가 본다. 여기서는 남기기에서 로그인한 두 길
+for (const way of ['phone_login', 'kakao_login'] as const) {
+	test(`newcomer_${way}_first_answer_reveal_has_no_ask_or_my_light`, async ({ page }) => {
+		await leaveFirstAnswer(page, way);
+		await freeze(page);
+		const seenAsk: number[] = [];
+		const t = await stepUntil(page, endTitle(page), 11_000, 100, async (ms) => {
+			if ((await askStatus(page).isVisible()) || (await myLightButton(page).isVisible())) seenAsk.push(ms);
+		});
+		expect(t, '끝 장면').not.toBeNull();
+		expect(seenAsk, '안내·내 불빛 버튼이 보인 때(ms)').toEqual([]);
 	});
 }

@@ -598,7 +598,7 @@ export interface Solo {
 
 /**
  * 혼자 시즌. 시즌 요약·답 목록을 이 파일의 내 답 목록으로 덮는다(../hanmadi/solo.e2e.ts와 같은 방식):
- * viewer.is_participant = 보이는 답이 있음, reveal_seen true, summary.questions.has_mine, 공개 뒤 ornament_roster = 나 하나.
+ * viewer.is_participant = 보이는 답이 있음, reveal_seen true, summary.questions.has_mine. summary.participants는 ../flow-04 가짜 그대로(주인 = 나).
  */
 export async function installSolo(
   page: Page,
@@ -643,8 +643,6 @@ export async function installSolo(
       viewer: { is_participant: boolean; reveal_seen: boolean };
       summary: {
         questions: { question_id: string; has_mine: boolean }[];
-        has_new_answers?: boolean;
-        ornament_roster?: unknown;
       } | null;
     };
     body.viewer.is_participant = mine.some(visible);
@@ -652,10 +650,7 @@ export async function installSolo(
     if (body.summary) {
       for (const x of body.summary.questions)
         x.has_mine = mine.some((m) => m.question_id === x.question_id);
-      body.summary.has_new_answers = false;
-      body.summary.ornament_roster = revealed()
-        ? [{ nickname: OWNER_NICKNAME, icon: OWNER_ICON, is_me: true }]
-        : null;
+      // (#679) 얼굴 장식은 서버 모양 그대로 summary.participants(주인 = 나 하나)로 그린다. 공개 전에는 얼굴이 아니다
     }
     return reply;
   });

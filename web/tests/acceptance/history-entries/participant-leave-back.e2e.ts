@@ -10,7 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ME, q, standardSeeds } from '../flow-03/fake-api';
 import { leaveButton, openReadSheet, outsiderTree, paper, readTree, writeChip, YARD_PATH } from '../flow-03/helpers';
-import { endTitle, laterButton, SEEN_POST, skipButton } from '../flow-03-reveal/helpers';
+import { askStatus, endTitle, freeze, laterButton, myLightButton, SEEN_POST, skipButton, stepUntil } from '../flow-03-reveal/helpers';
 import { expectOnYardPath, installReadSheetApi, kakaoLogin, loginSheet, phoneLoginInSheet } from '../read-sheet-login/helpers';
 import { appearsWithin, expectSameDocument, markDocument, statusExactly, watchStatusText } from './helpers';
 
@@ -100,6 +100,15 @@ async function expectNoRevealReopens(page: Page): Promise<void> {
 
 for (const way of WAYS) {
 	test.describe(`participant who has not seen the reveal leaves after ${way} (06 #430 row)`, () => {
+		test(`participant_${way}_walks_in_and_gets_the_ask_and_my_light_in_the_reveal_after_leaving`, async ({ page }) => {
+			// #679 QA: 공개 전에 답을 남긴 함께한 사람은 연출에 내 사람이 있다(reveal-spec 1절 "내 사람이 있으면" 4·5단계).
+			// 로그인 전에 쓰고 남기기에서 로그인해도 같다. 처음 남긴 사람(../reveal-back.e2e.ts 반례)과 다르다
+			await participantLeavesAfterLogin(page, way);
+			await freeze(page);
+			expect(await stepUntil(page, askStatus(page), 10_000), '4단계 안내').not.toBeNull();
+			await expect(myLightButton(page)).toBeVisible();
+		});
+
 		test(`participant_${way}_no_left_toast_shows_while_the_reveal_after_leaving_is_open`, async ({ page }) => {
 			const leftSeen = await watchStatusText(page, '__heParticipantLeft', LEFT);
 			await participantLeavesAfterLogin(page, way);

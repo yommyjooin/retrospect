@@ -1,5 +1,6 @@
-// 가짜 API가 계약(answers·seasons, #76 3덩어리)과 계약 전 임시 이름(#201 대표 12-09 C-201a: summary.ornament_roster,
-// #168: summary.has_new_answers)을 따르는지 본다. 브라우저 없이 FakeApi.defaultReply를 직접 부른다. 이 검사가 틀리면 e2e의 기대도 틀린다.
+// 가짜 API가 계약(answers·seasons, #76 3덩어리)을 따르는지 본다. (#679) 시즌 요약은 진짜 서버 모양(SeasonSummary 키 둘)이다:
+// 앞 판의 임시 이름 ornament_roster·has_new_answers는 서버가 보내지 않아 뺐다. 브라우저 없이 FakeApi.defaultReply를 직접 부른다.
+// 이 검사가 틀리면 e2e의 기대도 틀린다.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -43,10 +44,11 @@ function call(
 
 interface Summary {
   questions: { question_id: string; has_mine: boolean }[];
-  participants: { nickname: string; is_me: boolean }[];
-  has_new_answers: boolean;
-  ornament_roster:
-    { nickname: string; icon: Record<string, number>; is_me: boolean }[] | null;
+  participants: {
+    nickname: string;
+    icon: Record<string, number>;
+    is_me: boolean;
+  }[];
 }
 
 function summaryOf(api: FakeApi): Summary | null {
@@ -64,56 +66,37 @@ function listAll(api: FakeApi, query = ""): AnswerItem[] {
 const ICON_KEY_COUNT = 9;
 const BEFORE = new Date("2026-12-25T18:59:59.999+09:00");
 
-describe("fake api follows the answers contract after reveal and the temporary ornament roster name", () => {
-  it("summary_for_a_participant_after_reveal_has_contract_keys_plus_the_two_temporary_names", () => {
-    const s = summaryOf(new FakeApi());
-    expect(s).not.toBeNull();
-    expect(sorted(Object.keys(s as object))).toEqual(
-      sorted([
-        "questions",
-        "participants",
-        "has_new_answers",
-        "ornament_roster",
-      ]),
-    );
+describe("fake api follows the answers contract after reveal with the real server summary shape", () => {
+  it("summary_for_a_participant_has_exactly_the_contract_keys_before_and_after_reveal", () => {
+    // #679: 서버 SeasonSummary는 questions·participants뿐이다(ornament_roster·has_new_answers 없음)
+    for (const clock of [() => BEFORE, () => new Date(REVEAL_AT), undefined]) {
+      const s = summaryOf(new FakeApi(clock ? { clock } : {}));
+      expect(s).not.toBeNull();
+      expect(sorted(Object.keys(s as object))).toEqual(
+        sorted(["questions", "participants"]),
+      );
+    }
   });
 
-  it("ornament_roster_items_have_exactly_nickname_icon_is_me", () => {
+  it("participant_items_have_exactly_nickname_icon_is_me", () => {
     const s = summaryOf(new FakeApi()) as Summary;
-    expect(s.ornament_roster).not.toBeNull();
-    for (const item of s.ornament_roster ?? []) {
+    for (const item of s.participants) {
       expect(sorted(Object.keys(item))).toEqual(["icon", "is_me", "nickname"]);
       expect(Object.keys(item.icon)).toHaveLength(ICON_KEY_COUNT);
     }
   });
 
-  it("ornament_roster_is_null_before_reveal_even_one_millisecond_before", () => {
-    const s = summaryOf(new FakeApi({ clock: () => BEFORE })) as Summary;
-    expect(s.ornament_roster).toBeNull();
-    const at = summaryOf(
-      new FakeApi({ clock: () => new Date(REVEAL_AT) }),
-    ) as Summary;
-    expect(at.ornament_roster).not.toBeNull();
-  });
-
-  it("ornament_roster_holds_only_people_with_a_visible_answer_made_before_reveal", () => {
-    // 12-15 #420 A: 공개 전에 만든 보이는 답이 있어야 명단에 든다. 나만 보는 답만 있는 몽글은 없다
+  it("participants_are_the_owner_and_everyone_with_a_visible_answer_including_late_joiners", () => {
+    // answers 계약 participants(12-15 #420): 주인 + 보이는 답이 있는 계정. 나만 보는 답만 있는 몽글은 없다
     const s = summaryOf(new FakeApi()) as Summary;
-    const names = (s.ornament_roster ?? []).map((x) => x.nickname);
-    expect(sorted(names)).toEqual(sorted([ME, "하늘", "가람", "눈오리"]));
+    const names = s.participants.map((x) => x.nickname);
+    expect(sorted(names)).toEqual(
+      sorted([ME, "하늘", "가람", "눈오리", "다온", OWNER]),
+    );
     expect(names).not.toContain("몽글");
-    // 공개 후 참여(다온)와 답 없는 시즌 주인(솔방울)은 명단에 없다(flows 0-5)
-    expect(names).not.toContain("다온");
-    expect(names).not.toContain(OWNER);
-    expect(
-      (s.ornament_roster ?? []).filter((x) => x.is_me).map((x) => x.nickname),
-    ).toEqual([ME]);
-  });
-
-  it("ornament_roster_is_not_in_ganada_order_so_the_screen_cannot_rely_on_it", () => {
-    const s = summaryOf(new FakeApi()) as Summary;
-    const names = (s.ornament_roster ?? []).map((x) => x.nickname);
-    expect(names).not.toEqual([...names].sort());
+    expect(s.participants.filter((x) => x.is_me).map((x) => x.nickname)).toEqual(
+      [ME],
+    );
   });
 
   it("summary_is_null_for_a_logged_in_non_participant_after_reveal", () => {
@@ -151,9 +134,6 @@ describe("fake api follows the answers contract after reveal and the temporary o
     });
     const s = summaryOf(api) as Summary;
     expect(s.participants.find((p) => p.is_me)?.nickname).toBe(OWNER);
-    expect((s.ornament_roster ?? []).map((x) => x.nickname)).not.toContain(
-      OWNER,
-    );
     const bodies = listAll(api).map((a) => a.body);
     expect(bodies).toContain(BODY.garamQ0);
     const r = api.defaultReply(call("GET", "/invites/7K3MQ9TD/summary"))
@@ -250,7 +230,6 @@ describe("fake api follows the answers contract after reveal and the temporary o
     // M11: limit=100으로 받아도 페이지가 넘어간다(한꺼번에 100 + 100 + 30, 질문 0만 받아도 100 + 1)
     const api = new FakeApi({ seeds: overHundredSeeds() });
     expect(api.visibleAnswers()).toHaveLength(230);
-    expect(api.rosterNames()).toHaveLength(15);
     const pageSizes = (filter: string): number[] => {
       const sizes: number[] = [];
       let cursor: string | null = null;
@@ -346,7 +325,7 @@ describe("fake api follows the answers contract after reveal and the temporary o
     expect(again.status).toBe(201);
   });
 
-  it("an_answer_made_after_reveal_does_not_join_the_ornament_roster", () => {
+  it("an_answer_made_after_reveal_joins_the_participants", () => {
     const api = new FakeApi({ seeds: seedsWithoutMe() });
     api.defaultReply(
       call("POST", "/invites/7K3MQ9TD/answers", {
@@ -355,7 +334,7 @@ describe("fake api follows the answers contract after reveal and the temporary o
       }),
     );
     const s = summaryOf(api) as Summary;
-    expect((s.ornament_roster ?? []).map((x) => x.nickname)).not.toContain(ME);
+    expect(s.participants.map((x) => x.nickname)).toContain(ME);
   });
 
   it("patch_is_private_hides_my_answer_from_others_and_keeps_my_ornament", () => {
@@ -367,9 +346,7 @@ describe("fake api follows the answers contract after reveal and the temporary o
     expect(r.status).toBe(200);
     expect((r.body as { answer: AnswerItem }).answer.is_private).toBe(true);
     expect(
-      ((summaryOf(api) as Summary).ornament_roster ?? []).map(
-        (x) => x.nickname,
-      ),
+      (summaryOf(api) as Summary).participants.map((x) => x.nickname),
     ).toContain(ME);
     expect(
       api.defaultReply(call("PATCH", `/answers/${mine.id}`, {})).status,

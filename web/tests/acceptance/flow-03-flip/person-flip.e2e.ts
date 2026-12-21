@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 import {
   BODY,
   ME,
-  PRE_CHANGE_ROSTER,
+  OWNER,
   installApi,
   q,
   seoulDay,
@@ -187,9 +187,9 @@ test.describe("leaving a person flip (flows 7: back goes where you came from)", 
   });
 
   test("no_answers_yet_card_from_the_yard_offers_back_to_the_tree", async ({ page }) => {
-    // 마당에서 답 없는 장식에 닿는 길은 배포 전에 고정된 명단(P10)의 몽글뿐이다(12-15 #420)
-    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
-    await openPersonFlipFromYard(page, "몽글");
+    // 마당에서 답 없는 장식에 닿는 길: 답 없는 시즌 주인(participants에 듦, #679 PM 기본)
+    await installApi(page);
+    await openPersonFlipFromYard(page, OWNER);
     await expect(page.getByText(NO_SHARED_ANSWER, { exact: true }).first()).toBeVisible();
     await expect(toTreeButton(page)).toBeVisible();
     await toTreeButton(page).click();

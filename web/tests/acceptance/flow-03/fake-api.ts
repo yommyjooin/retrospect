@@ -2,11 +2,9 @@
 // 계약: docs/architecture/contracts/auth.md("웹 세션"), seasons.md(InviteSeason: 공개 전 after_reveal text null, 공개부터 글),
 // answers.md(#76 3덩어리: can_read_answer·answer_list_scope·write_problem·reveal_seen_problem, AnswerItem.is_private,
 // PATCH {"body"?, "is_private"?}, viewer.reveal_seen, POST /invites/{code}/reveal-seen, 페이지 나누기 #44).
-// 서버 계약이 아직 없는 이름은 대표 결정(#201 12-09 C-201a A)과 #168 결정 그대로 쓴다:
-//   - summary.ornament_roster: [{"nickname": str, "icon": Icon, "is_me": bool}] — 공개 뒤에만, 공개 전 null.
-//     함께하지 않은 사람에게는 summary 자체가 null이다. 명단 = 공개 시각 전에 답을 남긴 계정(flows 0-5, 지금 나만 보는 답이어도).
-//     명단의 순서는 정해지지 않았다. 이 가짜는 일부러 가나다순이 아닌 순서로 준다(화면이 순서에 기대지 않게).
-//   - summary.has_new_answers: bool(#168).
+// (#679) 시즌 요약 summary는 진짜 서버 모양 그대로다: 키는 정확히 questions·participants(answers 계약 SeasonSummary,
+// web/src/lib/api/openapi.json). 앞 판의 임시 이름 summary.ornament_roster(#201)와 has_new_answers(#168)는 서버가 보내지 않아
+// 이 가짜에서도 뺐다. 얼굴 장식과 연출에서 걸어오는 사람은 participants로 그린다(#679 PM 기본, ../reveal-participants/README.md).
 // 공개 시각·서버 시계는 고정한다(REVEAL_AT, NOW). installApi는 브라우저 시계도 NOW에서 흐르게 둔다(page.clock.install).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from "node:crypto";
@@ -55,7 +53,7 @@ export const SEEN_AT = "2026-12-25T19:10:00+09:00";
 
 /** 보는 계정의 기본 닉네임 */
 export const ME = "털실";
-/** 기본 시즌 주인(답 없음). 함께한 사람에 들지만 얼굴 장식은 없다(flows 0-5 "답 없음") */
+/** 기본 시즌 주인(답 없음). 함께한 사람(participants)이라 공개 후 얼굴 장식이 있다(#679 PM 기본) */
 export const OWNER = "솔방울";
 
 /** 흐름 03 질문. 글에 숫자가 없다(개수 표시 검사가 질문 글에 걸리지 않게). 마지막은 공개일 질문(기본 문장, flows 7 "공개일 질문 기본 문장"). */
@@ -120,10 +118,10 @@ export interface Seed {
  * - 하늘: 질문 0(12-01 23:59:59 서울 = "12월 1일"), 질문 2. 서버 순서(created_at)에서 가장 이르다.
  * - 가람: 질문 0(12-02 00:00:00 서울 = "12월 2일"), 질문 1.
  * - 눈오리: 질문 0·1.
- * - 몽글: 나만 보는 답만 있는 사람(배포 전 데이터, 12-15 #420). 함께한 사람이 아니고 얼굴 장식 명단에도 없다(공개 전에 만든 보이는 답이 없다).
- *   본문은 누구에게도 가지 않는다. 배포 전에 이미 고정된 명단에 든 경우(P10)는 테스트가 roster로 덮는다.
- * - 다온: 공개 후에 처음 남김(얼굴 장식 없음, 함께한 사람에는 듦).
- * - 솔방울: 시즌 주인, 답 없음.
+ * - 몽글: 나만 보는 답만 있는 사람(배포 전 데이터, 12-15 #420). 함께한 사람(participants)이 아니라 얼굴 장식도 없다.
+ *   본문은 누구에게도 가지 않는다.
+ * - 다온: 공개 후에 처음 남김. 함께한 사람이라 얼굴 장식이 있다(#679 PM 기본: 얼굴 = participants).
+ * - 솔방울: 시즌 주인, 답 없음. 함께한 사람이라 얼굴 장식이 있다(#679 PM 기본).
  */
 export const BODY = {
   meQ0: "뜨개질로 만든 목도리를 선물한 날",
@@ -167,15 +165,12 @@ export function standardSeeds(): Seed[] {
   ];
 }
 
-/** 기본 시즌에서 얼굴 장식이 되는 남(공개 전 참여, 나 빼고) */
+/** 기본 시즌에서 공개 전에 보이는 답을 남긴 남(나 빼고). 모두 얼굴 장식이 있다 */
 export const ROSTER_OTHERS = ["하늘", "가람", "눈오리"] as const;
-/** 나만 보는 답만 있는 남(배포 전 데이터, 12-15 #420): 함께한 사람·명단 밖 */
+/** 기본 시즌에서 얼굴 장식이 있는 남 전부(#679 PM 기본: participants에서 나를 뺀 것. 공개 후 참여 다온, 답 없는 주인 솔방울 포함) */
+export const FACE_OTHERS = [...ROSTER_OTHERS, "다온", OWNER] as const;
+/** 나만 보는 답만 있는 남(배포 전 데이터, 12-15 #420): 함께한 사람이 아니고 얼굴 장식도 없다 */
 export const PRIVATE_ONLY_OTHER = "몽글";
-/**
- * 12-15 배포 전에 이미 고정된 명단(P10): 그때는 나만 보는 답만 있는 몽글도 명단에 들었다. 고정된 명단은 바꾸지 않으므로
- * 몽글의 얼굴 장식은 남고, 누르면 "아직 남겨 둔 답이 없어요"(07-after-reveal.md 195줄). 순서는 기본 명단과 같은 꼴(가나다순의 거꾸로)
- */
-export const PRE_CHANGE_ROSTER = ["하늘", ME, "몽글", "눈오리", "가람"] as const;
 /** 몽글의 본문(어디에도 나오면 안 된다) */
 export const PRIVATE_BODIES_OF_OTHERS = [BODY.monglQ0, BODY.monglQ1] as const;
 
@@ -199,12 +194,8 @@ export interface FakeApiOptions {
   extraRevealQuestions?: string[];
   /** 답(내 답 포함). 기본 standardSeeds() */
   seeds?: Seed[];
-  /** 얼굴 장식 명단을 덮는다(기본: 공개 시각 전에 답을 남긴 계정) */
-  roster?: string[];
   /** 연출 본 기록. 기본: 볼 수 있는 계정이면 SEEN_AT(연출을 지난 상태, ①의 범위), 아니면 null */
   revealSeenAt?: string | null;
-  /** summary.has_new_answers(#168). 기본 false */
-  hasNewAnswers?: boolean;
   title?: string;
   /** InviteSeason.people_count를 덮는다(기본: 함께한 사람 수) */
   peopleCount?: number;
@@ -270,12 +261,10 @@ export class FakeApi {
   readonly revealAt: string;
   readonly clock: () => Date;
   revealSeenAt: string | null;
-  hasNewAnswers: boolean;
   title: string;
   peopleCountOverride: number | undefined;
   readonly questions: Question[];
   readonly answers: Stored[] = [];
-  readonly rosterOverride: string[] | undefined;
   readonly leaked: AnswerItem[];
   /** 처음 나온 순서의 남 닉네임(아이콘 번호) */
   private readonly people: string[] = [];
@@ -301,10 +290,8 @@ export class FakeApi {
     this.revealAt = o.revealAt ?? REVEAL_AT;
     const fixed = new Date(NOW);
     this.clock = o.clock ?? (() => fixed);
-    this.hasNewAnswers = o.hasNewAnswers ?? false;
     this.title = o.title ?? DEFAULT_TITLE;
     this.peopleCountOverride = o.peopleCount;
-    this.rosterOverride = o.roster;
     this.leaked = o.contractBreakingRows ?? [];
     for (const s of o.seeds ?? standardSeeds()) {
       const question = s.q === "reveal" ? REVEAL_QUESTION : q(s.q);
@@ -387,31 +374,6 @@ export class FakeApi {
       );
   }
 
-  /** 얼굴 장식 명단(reveal-job 계약 "공개 전 참여자", 12-15 #420): created_at < reveal_at인 보이는 답이 있는 계정. 가나다순이 아닌 순서 */
-  rosterNames(): string[] {
-    if (this.rosterOverride) return [...this.rosterOverride];
-    const reveal = Date.parse(this.revealAt);
-    const names: string[] = [];
-    for (const a of this.answers) {
-      if (
-        Date.parse(a.created_at) < reveal &&
-        !a.is_private &&
-        !names.includes(a.by)
-      )
-        names.push(a.by);
-    }
-    // 가나다순의 거꾸로(명단 순서는 정해지지 않았다)
-    return names.sort((a, b) => (nicknameKey(a) < nicknameKey(b) ? 1 : -1));
-  }
-
-  ornamentRoster(): { nickname: string; icon: Icon; is_me: boolean }[] {
-    return this.rosterNames().map((nickname) => ({
-      nickname,
-      icon: this.iconOf(nickname),
-      is_me: this.loggedIn && nickname === this.nickname,
-    }));
-  }
-
   season() {
     const revealed = this.isRevealed();
     return {
@@ -446,8 +408,6 @@ export class FakeApi {
               ),
             })),
             participants: this.participants(),
-            has_new_answers: this.hasNewAnswers,
-            ornament_roster: this.isRevealed() ? this.ornamentRoster() : null,
           }
         : null,
     };

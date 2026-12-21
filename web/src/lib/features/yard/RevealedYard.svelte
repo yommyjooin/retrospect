@@ -1,14 +1,14 @@
 <!--
   공개 후 마당 15명 이하(흐름 03 ①, #201, design/current/flow-03-reveal.md 2-1–2-7, flows 7 "마당 구성"·"누르는 곳 → 결과").
   불 켜진 트리(장면 엔진 after_reveal) 위에 얼굴 장식 버튼을 얹는다. 머리·칩은 YardTop("공개 완료").
-  - 읽는 사람(함께한 사람·시즌 주인): 명단(summary.ornament_roster)마다 실제 얼굴 장식 하나. 버튼 이름 = 닉네임, 내 것은 "{닉네임}(나)" + 아래 "나".
+  - 읽는 사람(함께한 사람·시즌 주인): 함께한 사람(summary.participants, 공개 후에 처음 답한 사람·답 없는 주인 포함)마다 실제 얼굴 장식 하나. 버튼 이름 = 닉네임, 내 것은 "{닉네임}(나)" + 아래 "나".
     자리는 닉네임 씨앗 차례(ornaments.ts seatOrder), 스크린리더·Tab 순서는 가나다순(시안 "토큰과 부품" 접근성).
     누르면 이름표(2-2, "{닉네임}님 답 넘겨 읽기" + "한 번 더 누르면 답을 넘겨 봐요"). 같은 장식을 다시 누르거나 이름표를 누르면 onenter.
   - 함께하지 않은 사람(로그인 전 포함): 자리마다 무작위 얼굴(이름 "얼굴 장식", 들어올 때마다 다름, flows 0-12). 수는 people_count를 15까지.
     누르면 그 장식 위 말풍선 "답을 하나 남기면 누구인지 보여요"(2-4). 이름표 없음. 같은 장식을 다시 누르면 닫힌다.
   - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit). 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다.
   - 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
-  - 16명 이상(④, #282, reveal-spec 6절): n = 읽는 사람은 명단 수, 함께하지 않은 사람은 people_count. 16–30명(mid)은 트리 안 육각 배열에 모두 달고(32px, 누르지 않음, aria-hidden),
+  - 16명 이상(④, #282, reveal-spec 6절): n = 읽는 사람은 함께한 사람 수, 함께하지 않은 사람은 people_count. 16–30명(mid)은 트리 안 육각 배열에 모두 달고(32px, 누르지 않음, aria-hidden),
     31명 이상(stand)은 트리엔 불빛만, 눈길에 여덟(장면 엔진 standing 사람, 나 먼저 + 들어올 때마다 섞은 일곱) + 팻말 "함께한 {N}명"(N = people_count)(누르면 읽기 시트 [함께한 사람]).
     장면 배율 4(작은 화면)에서 20명 이상은 stand로 그린다. 숫자는 팻말 글만(공개 후라 개수 원칙에 걸리지 않는다, 대표 12-11).
 -->
@@ -43,7 +43,7 @@
 		season: InviteSeason;
 		/** 읽는 사람이다(볼 수 있는 계정: 함께한 사람·시즌 주인) */
 		canRead: boolean;
-		/** 얼굴 장식 명단(읽는 사람에게만 서버가 준다). 순서는 상관없다 */
+		/** 얼굴 장식 사람(summary.participants, 읽는 사람에게만 서버가 준다). 순서는 상관없다 */
 		roster: readonly SeasonParticipant[] | null;
 		loggedIn: boolean;
 		bubble: CenterBubble | null;
@@ -104,7 +104,7 @@
 	let boxW = $state(typeof window === 'undefined' ? 390 : columnWidth(window.innerWidth));
 	let boxH = $state(typeof window === 'undefined' ? 844 : window.innerHeight);
 	const S = $derived(pickScale({ width: boxW, height: boxH, dpr: 1 }).S);
-	/** n: 읽는 사람은 얼굴 장식 명단 수, 함께하지 않은 사람은 people_count(숫자는 팻말 글에만 보인다) */
+	/** n: 읽는 사람은 함께한 사람 수, 함께하지 않은 사람은 people_count(숫자는 팻말 글에만 보인다) */
 	const total = $derived(canRead ? (roster?.length ?? 0) : Math.max(0, Math.floor(season.peopleCount)));
 	const mode = $derived(crowdMode(total, S));
 	/** 팻말을 그리는가(보인 여덟보다 많을 때) */

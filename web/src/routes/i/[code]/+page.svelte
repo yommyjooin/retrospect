@@ -15,7 +15,7 @@
   다시 보기는 읽기 시트 맨 아래 버튼 → {sheet, reveal} 기록 하나(뒤로 가기 = 읽기 시트, 본 기록 요청 없음).
   공개 후 읽기 시트의 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 읽기 시트에서 "그냥 로그인"(purpose 'login', 4-1부터) 로그인 시트를 연다. 기록은 {sheet, login}.
   끝나면 쌓은 기록을 돌아가 요약을 다시 받고, 읽는 사람이 연출을 안 봤으면 연출(토스트 없음), 아니면 토스트 "로그인했어요". 카카오는 시작한 곳이 이 마당(resumeKakaoLogin).
-  새로 온 사람(함께하지 않던 사람)은 답을 처음 남긴 직후 명단을 다시 받아 연출을 연다(내 사람이 없어 안내·내 불빛 없음). 그때까지 "남겼어요" 토스트는 연출을 닫을 때 띄운다.
+  새로 온 사람(함께하지 않던 사람)은 답을 처음 남긴 직후 요약을 다시 받아 연출을 연다(participants에서 나를 빼고 걸어오게 해 내 사람이 없어 안내·내 불빛 없음). 그때까지 "남겼어요" 토스트는 연출을 닫을 때 띄운다.
 
   기념품 도착 장면(#489, flows 8 Q8-1, features/azit `ArrivalScene`): 공개 후 그 시즌에서 함께한 사람(요약 is_participant)이 이 기기에 그 해 키(seen:keepsake-tree-{서울 해})가 없을 때 한 번.
   뜨는 때 셋: ① 한 통씩 넘겨 읽기 끝 장 "트리로 가기" ② 마당 머리 ←(시즌 목록으로)로 처음 나갈 때 ③ 공개 후 처음 남긴 직후(공개일 연출이 열리면 연출을 닫을 때, 연출을 가리지 않는다).
@@ -156,6 +156,8 @@
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
 	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
 	let firstRevealLive = $state(false);
+	/** 방금 처음 남긴 사람의 연출(#411): 서버 participants에는 이미 내가 있지만 걸어오는 사람에서 나를 뺀다(안내·내 불빛 없음, reveal-spec 6-3). 닫으면 끈다 */
+	let revealWithoutMe = $state(false);
 	/** 카카오에서 남기기로 돌아와 들어올 때 첫 연출을 미뤘다(#430): 연출은 남긴 뒤에 연다 */
 	let revealAfterLeave = false;
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
@@ -246,7 +248,7 @@
 		}
 		const sv = summary.value;
 		// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답"이다(#424)
-		viewer = { ...base, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen, ornamentRoster: sv.ornamentRoster };
+		viewer = { ...base, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen };
 		const mineList = await loadMyAnswers(code);
 		// 내 답 목록을 기다리는 사이 다른 시즌으로 옮겼으면 버린다(#447)
 		if (code !== (soloCode ?? '')) return;
@@ -402,13 +404,14 @@
 	}
 
 	/** 처음 남긴 직후 연출(#411): 다시 보기와 같게 기록 하나로 연다. 쌓은 기록이 다 돌아간 뒤에 쌓는다. 본 기록은 연 순간 한 번 */
-	async function openRevealAfterLeave(code: string) {
+	async function openRevealAfterLeave(code: string, newcomer = false) {
 		for (let i = 0; i < 50; i++) {
 			const s = page.state;
 			if (!s.sheet && !s.flip && !s.writer && !s.login && !s.confirm && !s.reveal) break;
 			await new Promise((r) => setTimeout(r, 20));
 		}
 		firstRevealLive = true;
+		revealWithoutMe = newcomer;
 		void pushState('', { reveal: true });
 		void markRevealSeen(code);
 	}
@@ -426,6 +429,7 @@
 		const now = page.state.reveal === true;
 		if (prevRevealState && !now) {
 			firstRevealLive = false;
+			revealWithoutMe = false;
 			flushHeldNotice();
 		}
 		prevRevealState = now;
@@ -1216,6 +1220,7 @@
 		if (res.kind === 'done') {
 			pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
+			const leftQuestionId = writer.question.id;
 			const newcomer = revealed && (!canRead || revealAfterLeave) && action.kind === 'leave';
 			revealAfterLeave = false;
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
@@ -1240,7 +1245,9 @@
 				if (canRead && viewer !== null && !viewer.revealSeen) {
 					heldNotice = doneNotice(action.kind);
 					arrivalAfterReveal = true;
-					await openRevealAfterLeave(season.code);
+					// 로그인 직전엔 읽는 사람이 아니었어도, 공개 전부터 답이 있던 함께한 사람·주인은 걸어오는 사람 안에 둔다(안내·내 불빛 있음)
+					const first = !viewer.isOwner && [...viewer.answered].every((id) => id === leftQuestionId);
+					await openRevealAfterLeave(season.code, first);
 				} else {
 					notice(doneNotice(action.kind));
 					await showArrival();
@@ -1612,7 +1619,7 @@
 		<RevealedYard
 			{season}
 			{canRead}
-			roster={viewer?.ornamentRoster ?? null}
+			roster={viewer?.participants ?? []}
 			loggedIn={auth.status === 'in'}
 			bubble={center}
 			onbubbleclose={() => (center = null)}
@@ -1713,7 +1720,7 @@
 	{/if}
 	{#if revealOpen}
 		{@const day = revealDay(season.revealAt)}
-		<RevealStage title={season.title} roster={viewer?.ornamentRoster ?? []}>
+		<RevealStage title={season.title} roster={revealWithoutMe ? (viewer?.participants ?? []).filter((p) => !p.isMe) : (viewer?.participants ?? [])}>
 			{#snippet end()}
 				<RevealEnd {day} onread={readMixed} onlater={closeReveal} />
 			{/snippet}
