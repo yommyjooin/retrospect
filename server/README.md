@@ -67,7 +67,7 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 
 ### 웹 허용 출처, CORS, 캐시 금지 (계약: `contracts/auth.md` "웹 세션", #80)
 
-`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retro.dogu.im`).
+`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retrospective.dogu.im`).
 `create_app()`이 불릴 때 한 번 읽는다. 항목은 `https://<호스트>[:<포트>]`, `http://localhost[:<포트>]`,
 `http://127.0.0.1[:<포트>]`만 받는다(전부 소문자, 경로·끝 `/`·`*` 없음). 하나라도 틀리면 목록 전체를 비우고
 WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 박지 않는다.

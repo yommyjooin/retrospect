@@ -1,4 +1,4 @@
-// retro-api: api.retro.dogu.im 요청을 Cloud Run 기본 주소(*.run.app)로 넘기는 Cloudflare Worker (#80).
+// retro-api: 배포 때 정한 API 도메인의 요청을 Cloud Run 기본 주소(*.run.app)로 넘기는 Cloudflare Worker (#80).
 //
 // - 메서드·경로·쿼리·본문·헤더를 UPSTREAM_URL로 넘긴다. Host는 upstream 주소가 된다.
 // - 클라이언트가 보낸 X-Origin-Secret은 버리고 Worker 비밀 ORIGIN_SECRET으로 붙인다.
