@@ -277,10 +277,22 @@ for (const screen of SCREENS) {
       // 띠 없는 카드의 오른쪽 아래 ›를 눌러도 그 답이 열린다(누르는 면은 카드 전체)
       const bare = o.questions[2] ?? "";
       await expectNoBand(card(page, bare));
-      await card(page, bare).scrollIntoViewIfNeeded();
+      // 좁은 화면(360×740)에서는 scrollIntoViewIfNeeded가 카드 아래 끝을 아래 탭 막대 뒤에 둔다. 가운데로 올린 뒤,
+      // 누를 점이 정말 이 카드 위인지(아래 탭·다음 카드가 아닌지) 먼저 본다
+      await card(page, bare).evaluate((el) =>
+        el.scrollIntoView({ block: "center" }),
+      );
       const box = await card(page, bare).boundingBox();
       if (!box) throw new Error("카드가 보이지 않는다");
-      await page.mouse.click(box.x + box.width - 20, box.y + box.height - 16);
+      const spot = { x: box.x + box.width - 20, y: box.y + box.height - 16 };
+      expect(
+        await card(page, bare).evaluate(
+          (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
+          spot,
+        ),
+        "오른쪽 아래 › 자리가 화면에 보이고 다른 요소에 덮이지 않았다",
+      ).toBe(true);
+      await page.mouse.click(spot.x, spot.y);
       await expect(onePage(page), "오른쪽 아래 ›").toBeVisible();
       await expectShown(page, o.questions, bare);
     });
