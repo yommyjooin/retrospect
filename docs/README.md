@@ -18,7 +18,7 @@
 | `architecture/contracts/` | 새 모듈·API 계약 (`_template.md`로 시작) | 에이전트 | 대표 승인(동작 변경) / PM(명확화) |
 | `design/` | 브랜드, 디자인 토큰, 화면 명세 | 둘 다 | designer |
 | `ops/deploy.md` | 배포 절차서: GCP 준비, Cloud SQL, 키셋, Cloud Run, 연결 풀 계산, 되돌리기, 비용 | 둘 다 | PM (대표가 실행) |
-| `ops/domain.md` | 도메인과 Cloudflare: dogu.im 네임서버, Pages `retrospective.dogu.im`, Worker `api.retrospective.dogu.im` → Cloud Run | 둘 다 | PM (대표가 실행) |
+| `ops/domain.md` | 도메인과 Cloudflare: dogu.im 네임서버, Pages `retrospective.dogu.im`, Worker `api.retrospect.dogu.im` → Cloud Run | 둘 다 | PM (대표가 실행) |
 | `ops/loadtest.md` | 공개일 부하 테스트 방법과 결과 | 둘 다 | backend-dev |
 | `ops/logging.md` | 운영 로그: 서울 로그 버킷·싱크·제외 필터·경보, 배포 뒤 확인 (#80) | 둘 다 | backend-dev (대표가 실행) |
 | `marketing/` | 채널, 모집 흐름, 게시 초안(`drafts/`) | 사람 | marketer |
