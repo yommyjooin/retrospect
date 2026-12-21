@@ -529,3 +529,29 @@
 - **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+---
+
+# 12-21 앱 아이콘 (#650, designer)
+
+시안 `design/explorations/650-app-icon/`. 웹 검색·열람 요약이다. 남의 아이콘 그림은 가져오지 않았다.
+
+- **Apple HIG 앱 아이콘** (같은 화면: iPhone 홈 화면) — https://developer.apple.com/design/human-interface-guidelines/app-icons (페이지 본문이 비어 와서 요약은 검색 보조 설명. 원문 수치는 확인하지 못했다)
+  - 가져올 점: 1024 한 장이 원본, 모서리는 시스템이 둥글게 한다(직접 깎지 않는다), 투명 없이 불투명, 굵고 단순한 모양과 적은 색.
+  - 피할 점: 아이콘 안에 글자를 넣는 것(작을 때 안 읽힘). 안 C(R)의 약점.
+- **web.dev 마스크 가능 아이콘** (같은 구조: 웹 manifest) — https://web.dev/articles/maskable-icon
+  - 가져올 점: 중요한 그림은 가운데 지름 80%(반지름 40%) 원 안, 바깥 10%는 잘릴 수 있음, 불투명, `purpose: "maskable"`을 따로 둔다(`any`와 합치지 않는다).
+  - 피할 점: 마스크 가능 아이콘을 `any`로 같이 쓰는 것(여백이 늘어 작아 보임).
+- **Android 적응형 아이콘** (같은 구조: 스토어 앱) — https://developer.android.com/develop/ui/views/launch/icon_design_adaptive
+  - 가져올 점: 레이어 108dp, 항상 보이는 안전 영역 66dp, 바깥 18dp는 마스크·효과용, 제조사마다 원·둥근 네모 마스크가 다르다.
+  - 피할 점: 그림에 직접 그림자·테두리 마스크를 넣는 것.
+- **Evil Martians "How to favicon in six files"** (같은 화면: 파비콘 세트) — https://evilmartians.com/chronicles/how-to-favicon-in-six-files-that-fit-most-needs (검색 요약, 본문 미열람)
+  - 가져올 점: SVG 파비콘 + 180 apple-touch-icon + 192·512 manifest 아이콘으로 대부분 충분. iOS는 SVG를 홈 화면에 쓰지 않으므로 180 PNG가 따로 필요.
+  - 피할 점: 파일 수를 늘려 도구가 만든 수십 장을 넣는 것.
+- **icons8 "Design of tiny icons"** (작은 크기 읽힘) — https://blog.icons8.com/articles/design-of-tiny-icons/amp (검색 요약)
+  - 가져올 점: 16px에서는 선 1칸, 칸에 맞추기, 불필요한 세부 빼기. 우리 칸 정수 px 규칙과 같다.
+  - 피할 점: 한 색 계열만 쓰면 작을 때 서로 묻힌다(안 A의 ink와 남색이 이 경우).
+- **Day One** (같은 분야: 일기 앱) — https://automattic.design/2023/12/11/unwrapping-day-ones-new-ribbon-illustrations/ (검색 요약. 앱 아이콘 모양 자체는 확인하지 못했다)
+  - 가져올 점: 브랜드 색 하나(Day One Blue)와 리본 하나로 알아보게 한다. 한 가지 상징과 한 색이라는 원리만.
+  - 피할 점: 연속 기록·달력 격자를 아이콘에 올리는 것(우리 원칙 충돌).
+- 질감: 픽셀 그림은 `docs/design/system.md` 7절(정수 칸), 색은 `a4-base.css` 토큰. 남의 이미지 파일은 넣지 않았다.
