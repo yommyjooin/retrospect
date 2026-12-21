@@ -4,7 +4,7 @@
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 상태: 확정
-- 관련 기능(features.json id): `auth-otp`, `auth-otp-limits`, `session`, `kakao-login`
+- 관련 기능(features.json id): `auth-otp`, `auth-otp-limits`, `session`, `kakao-login`, `auth-methods`
 - 관련 요구사항: `docs/product/requirements/auth.md`, `docs/product/requirements/login-methods.md`(카카오)
 - 관련 ADR: 0005(문자), 0006(번호 암호화), 0011(카카오 회원번호 저장, 승인 12-09)
 - 기반 계약: `docs/architecture/server-foundation.md` (`normalize_phone`, `mask_phone`, `PhoneCrypto`, `SmsSender`, `ConsoleSender`, `app.kakao`)
@@ -13,7 +13,7 @@
 
 ## 범위
 
-- 다루는 것: 인증번호 요청, 인증번호 확인(로그인·계정 생성), 세션 토큰 발급·조회·로그아웃, 횟수·시간 제한, 웹 세션 쿠키·CSRF·CORS·캐시 금지(#80, 아래 "웹 세션"), 웹의 카카오 로그인(#30, 아래 "카카오 로그인").
+- 다루는 것: 로그인 방법 켜짐 알림(`GET /auth/methods`, #649), 인증번호 요청, 인증번호 확인(로그인·계정 생성), 세션 토큰 발급·조회·로그아웃, 횟수·시간 제한, 웹 세션 쿠키·CSRF·CORS·캐시 금지(#80, 아래 "웹 세션"), 웹의 카카오 로그인(#30, 아래 "카카오 로그인").
 - 다루지 않는 것: 스토어 앱의 카카오 로그인(SDK, 로드맵 9), 계정 합치기(번호 계정과 카카오 계정은 따로다, 2026-12-09 #30 A), 카카오 동의항목(닉네임·프로필 사진·이메일·전화번호는 받지 않는다), 카카오 연결 해제 웹훅, IP별 제한(인증 엔드포인트), 실제 문자 발송 구현, 앱 출처의 CORS(로드맵 9).
 - 카카오 계정의 계정 삭제 다시 확인(`POST /me/delete/kakao`): `contracts/accounts-delete.md`. 시작 엔드포인트(`POST /auth/kakao/start`)와 state 규칙은 이 계약이 정한다. 행동 이벤트·로그·요청 id는 `contracts/events-and-logs.md`, 클라이언트 보고(IP별 제한 포함)는 `contracts/client-reports.md`(#80, 2026-12-06 대표 승인).
 - 인증번호 목적(`"login"` | `"account_delete"`)과 삭제 확인용 인증번호: `contracts/accounts-delete.md` "인증번호 목적". `POST /auth/otp/verify`는 가장 최근 인증번호가 `"login"`일 때만 유효하다고 본다.
@@ -113,6 +113,18 @@
 - 인증: `/auth/me`와 같다(Bearer 또는 세션 쿠키).
 - 성공: `204` (본문 없음). 그 토큰은 즉시 무효가 된다. 같은 계정의 다른 세션은 그대로다. 응답에 쿠키 지우기 `Set-Cookie`(아래 "웹 세션")가 있다. Bearer로 보낸 요청에도 있다.
 - 오류: `/auth/me`와 같은 `401`. 쿠키로 보낸 상태 바꾸는 요청이라 CSRF 검사(`403`)를 받는다.
+
+### `GET /auth/methods` (#649, 2026-12-21 대표 승인)
+
+- 목적: 웹이 켜진 로그인 방법의 버튼만 보이게 한다(대표 12-21 "응"). 값은 서버 설정에서 나온다. 웹 빌드 설정으로 정하지 않는다.
+- 인증 없음. 세션 쿠키·`Authorization`이 있어도, 틀려도, 만료됐어도 결과가 같다(`401`이 없다). `GET`이라 CSRF 검사가 없다. 웹 요청의 CORS·`Cache-Control: no-store`는 아래 "웹 세션"을 따른다.
+- 성공: 언제나 `200 {"phone": bool, "kakao": bool}`. 키는 정확히 이 둘이다.
+  - `phone`은 `POST /auth/otp/request`가 준비 실패 `503`을 주지 않는 상태일 때만 `true`다. 즉 발송기가 있고(위 "실행 환경": `sms_sender`를 주었거나 `SMS_SENDER`에서 발송기를 만듦), 시작할 때 DB 엔진과 번호 암호화 준비가 끝났을 때다. 그 밖은 `false`다.
+  - `kakao`는 카카오 엔드포인트가 준비 실패 `503`을 주지 않는 상태일 때만 `true`다. 즉 카카오 켜짐(`kakao_client`를 주었거나 `KAKAO_*` 세 값이 맞음)이고, 시작할 때 DB 엔진과 번호 암호화 준비가 끝났을 때다. 그 밖은 `false`다.
+  - 값은 시작할 때(lifespan) 정해지고 앱이 도는 동안 바뀌지 않는다. 요청 처리 중 DB 오류, 문자 발송 실패, 카카오 `5xx`는 이 값을 바꾸지 않는다(그것은 각 엔드포인트의 `503`이다).
+- 이 엔드포인트는 DB에 접속하지 않고, 문자를 보내지 않고, 카카오를 부르지 않는다. DB에 접속할 수 없어도 위 규칙대로 `200`이다.
+- 응답·로그에 설정 값(`SMS_SENDER`, `SOLAPI_*`, `KAKAO_*`의 값)과 꺼진 이유가 나오지 않는다. 행동 이벤트를 남기지 않는다.
+- 운영 규칙(계약 밖, `docs/ops/deploy.md`): 카카오는 한 번 켜면 끄지 않는다. 끄면 카카오 계정은 다시 들어올 수 없다(계정 합치기 없음).
 
 ### 계정 모양 (`user`, #30)
 
