@@ -6,6 +6,7 @@ export {
 	auth,
 	checkSession,
 	recheckSession,
+	settleSession,
 	markLoggedOut,
 	sessionEpoch,
 	authGeneration,

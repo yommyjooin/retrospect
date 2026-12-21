@@ -9,7 +9,9 @@
 	import { stayingHere } from '../../../session-here';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { markLoggedOut } from '#lib/features/auth/index.js';
+	import { untrack } from 'svelte';
+	import { SessionGate } from '../../../session-gate.svelte';
 	import {
 		findOwnedSeason,
 		loadViewer,
@@ -39,19 +41,32 @@
 		else void goto(yard(code), { replaceState: replace });
 	}
 
-	async function load(raw: string) {
-		const version = ++loadVersion;
+	// 세션 확인의 끝 셋(#609): 로그인함 → 내 시즌 찾기, 401 → 마당 주소(로그인 전 모습), 확인 실패 → 연결 끊김 화면(1-3) + 다시 시도하기.
+	// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났으면 늦은 확인 결과로 이동하지 않는다(#598 계약 11, SessionGate가 거른다)
+	let rawCode = '';
+	let myVersion = 0;
+	// 이 화면이 보낸 요청의 401은 상태만 로그아웃이다. 이동은 아직 이 화면일 때만(#612)
+	const here = stayingHere();
+	const gate = new SessionGate({
+		onIn: () => (myVersion === loadVersion ? loadOwned() : false),
+		onOut: () => goto(yard(normalizeInviteCode(rawCode) ?? rawCode), { replaceState: true })
+	});
+
+	function load(raw: string, retry = false) {
+		myVersion = ++loadVersion;
+		rawCode = raw;
 		season = null;
 		people = [];
 		failed = null;
-		const code = normalizeInviteCode(raw);
-		// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났으면 늦은 확인 결과로 이동하지 않는다(#598 계약 11)
-		const here = stayingHere();
-		await checkSession();
-		if (version !== loadVersion || !here()) return;
-		if (code === null || auth.status !== 'in') {
-			await goto(yard(code ?? raw), { replaceState: true });
-			return;
+		return gate.run(retry);
+	}
+
+	async function loadOwned(): Promise<boolean | void> {
+		const version = myVersion;
+		const code = normalizeInviteCode(rawCode);
+		if (code === null) {
+			await goto(yard(rawCode), { replaceState: true });
+			return false;
 		}
 		const res = await findOwnedSeason(code);
 		if (version !== loadVersion) return;
@@ -61,24 +76,24 @@
 			if (version !== loadVersion) return;
 			if (viewer.kind === 'unauthorized') {
 				markLoggedOut();
-				await goto(yard(code), { replaceState: true });
+				if (here()) await goto(yard(code), { replaceState: true });
 				return;
 			}
 			people = viewer.kind === 'ok' && viewer.value.isOwner ? viewer.value.participants : [];
 		} else if (res.kind === 'failed') failed = res.reason;
 		else {
 			if (res.kind === 'unauthorized') markLoggedOut();
-			await goto(yard(code), { replaceState: true });
+			if (here()) await goto(yard(code), { replaceState: true });
 		}
 	}
 
 	$effect(() => {
-		void load(page.params.code ?? '');
+		void untrack(() => load(page.params.code ?? ''));
 	});
 
 	function unauthorized() {
 		markLoggedOut();
-		void goto(yard(season?.code ?? page.params.code ?? ''), { replaceState: true });
+		if (here()) void goto(yard(season?.code ?? page.params.code ?? ''), { replaceState: true });
 	}
 </script>
 
@@ -99,6 +114,8 @@
 	{/key}
 {:else if failed}
 	<Offline title={seasonMessages.loadFailedTitle} reason={failed} onretry={() => void load(page.params.code ?? '')} />
+{:else if gate.failed}
+	<Offline title={seasonMessages.loadFailedTitle} reason="no_response" onretry={() => void load(page.params.code ?? '', true)} />
 {:else}
 	<Loading label={seasonMessages.loading} background={SKY} />
 {/if}

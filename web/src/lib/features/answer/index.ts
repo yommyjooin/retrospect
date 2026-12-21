@@ -16,7 +16,7 @@ export { default as ReplaceSheet } from './ReplaceSheet.svelte';
 export { default as DeleteTempSheet } from './DeleteTempSheet.svelte';
 export { default as ReadSheet } from './ReadSheet.svelte';
 export { default as AnswerFlip } from './AnswerFlip.svelte';
-export { CardComments } from './comments.svelte';
+export { CardComments, leavingForFirstAddress } from './comments.svelte';
 // 한마디 목록 요청(다이어리·마당 지우기 확인 창의 한마디 판정, #525)
 export { loadComments } from './comments';
 export { default as CommentThread } from './CommentThread.svelte';

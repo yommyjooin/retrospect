@@ -38,6 +38,7 @@
 		answerMessages,
 		doneNotice,
 		draftExpired,
+		leavingForFirstAddress,
 		isBlankAnswer,
 		DiscardSheet,
 		ReplaceSheet,
@@ -63,6 +64,8 @@
 		auth,
 		authMessages,
 		checkSession,
+		recheckSession,
+		type AuthStatus,
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
@@ -119,6 +122,8 @@
 		type EntryChoice
 	} from '#lib/features/yard/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
+	import ActionToast from '#lib/ui/ActionToast.svelte';
+	import { commonMessages } from '#lib/ui/messages.js';
 
 	type View = 'loading' | 'link_error' | 'load_failed' | 'yard';
 	const SHEET_ID = 'questions';
@@ -1061,6 +1066,26 @@
 		void pushState('', { ...page.state, login: { start, purpose: 'login' } });
 	}
 
+	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
+	let retryToast = $state<{ text: string; key: number } | null>(null);
+	async function pressReadLogin() {
+		if (auth.status === 'unknown' && auth.checkFailed && season) {
+			const code = season.code;
+			await recheckSession();
+			if ((auth.status as AuthStatus) === 'in') {
+				await refreshViewer(code, true);
+				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+				return;
+			}
+			if (auth.status === 'unknown') {
+				// 다시 확인도 실패: 로그인 시트 없이 토스트 + 다시 시도(1-A "마당을 본 뒤 네트워크 끊김")
+				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
+				return;
+			}
+		}
+		openReadLogin();
+	}
+
 	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
 	function landAfterLogin(code: string) {
 		if (canRead && viewer !== null && !viewer.revealSeen) void openRevealAfterLeave(code);
@@ -1124,6 +1149,20 @@
 		pending = action;
 		// 보내기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 하지 못해도 글이 남는다
 		await (await drafts()).flush();
+		// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
+		if (auth.status === 'unknown' && auth.checkFailed) {
+			await recheckSession();
+			if ((auth.status as AuthStatus) === 'in' && season) {
+				await refreshViewer(season.code, true);
+				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+			} else if (auth.status === 'unknown') {
+				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
+				busy = false;
+				alreadyBand = false;
+				failedBand = true;
+				return;
+			}
+		}
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
 			if (writer?.mine && action.kind !== 'leave') sessionOwner = await previousAccount();
@@ -1156,7 +1195,18 @@
 		void pushState('', { ...page.state, confirm: 'private' });
 	}
 
+	/** 이 마당의 동작이 보낸 요청이 가는 중이다. 그 요청의 401이면 그 동작의 규칙이 먼저라 글쓰기를 닫지 않는다(계약 13) */
+	let actionInFlight = false;
 	async function send() {
+		actionInFlight = true;
+		try {
+			await sendInner();
+		} finally {
+			actionInFlight = false;
+		}
+	}
+
+	async function sendInner() {
 		const action = pending;
 		if (!action || !writer || !season) return;
 		busy = true;
@@ -1462,6 +1512,46 @@
 		history.back();
 	}
 
+	/**
+	 * 로그아웃을 따라 같은 주소에서 로그인 전 모습으로 바꾼다(#607, 계약 13): "(나)"·←·관리·내 답을 없애고 열린 시트·넘겨보기·한 장·연출을 닫는다. 토스트 없음.
+	 * 다른 탭의 로그아웃·계정 삭제 알림이면(#605, 계약 14) 열린 글쓰기도 닫는다: 쓰던 글은 알림이 이미 지웠고 닫으면 입력이 없어 다시 저장되지 않는다.
+	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
+	 */
+	function showLoggedOutLook(fromOtherTab: boolean) {
+		viewer = null;
+		myAnswers = [];
+		readable = [];
+		owner = null;
+		answersState = 'ready';
+		center = null;
+		firstReveal = false;
+		if (actionInFlight && !fromOtherTab) return;
+		tourOn = false;
+		pending = null;
+		sessionOwner = undefined;
+		replaceNext = null;
+		editBase = null;
+		writer = null;
+		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
+		if (!leavingForFirstAddress()) backToYard();
+	}
+
+	let seenTabLogouts = auth.tabLogouts;
+	let wasLoggedIn = false;
+	$effect(() => {
+		const status = auth.status;
+		const tabLogouts = auth.tabLogouts;
+		untrack(() => {
+			const fromOtherTab = tabLogouts !== seenTabLogouts;
+			seenTabLogouts = tabLogouts;
+			if (status === 'in') wasLoggedIn = true;
+			else if (status === 'out' && (wasLoggedIn || fromOtherTab)) {
+				wasLoggedIn = false;
+				showLoggedOutLook(fromOtherTab);
+			}
+		});
+	});
+
 	// 글쓰기와 로그인 시트가 한꺼번에 열리면(로그인 시트를 연 채 새로고침) 글쓰기가 먼저 뒤 화면을 inert로 둬서 로그인 시트가 눌리지 않는다.
 	// 글쓰기가 뜬 다음 틱에 로그인 시트를 그린다
 	let loginAfterWriter = $state(false);
@@ -1580,7 +1670,7 @@
 			oninvite={() => void invite()}
 			onreplay={replay}
 			closed={season.closed}
-			onlogin={auth.status !== 'in' ? () => openReadLogin() : undefined}
+			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}
 		<QuestionSheet
@@ -1727,4 +1817,10 @@
 {#if arrival}
 	<ArrivalScene kind="keepsake" year={arrival.year} onplace={placeArrival} />
 {/if}
+<ActionToast
+	text={retryToast?.text ?? null}
+	key={retryToast?.key}
+	action={{ label: commonMessages.retry, onclick: () => void pressReadLogin() }}
+	onhide={() => (retryToast = null)}
+/>
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />

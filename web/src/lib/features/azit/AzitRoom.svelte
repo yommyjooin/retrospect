@@ -28,10 +28,21 @@
 	import Room from './Room.svelte';
 
 	/** `back`: 이전 화면으로(부르는 쪽이 기록 유무를 안다). `onunauthorized`: 세션이 끝났다(401) */
-	let { nickname, back, onunauthorized }: { nickname: string; back: () => void; onunauthorized: () => void } = $props();
+	let {
+		nickname,
+		back,
+		onunauthorized,
+		blocked
+	}: {
+		nickname: string;
+		back: () => void;
+		onunauthorized: () => void;
+		/** 세션 확인이 실패했다(#609): 방을 받지 않고 "불러오기 실패" 줄을 그린다. 다시 시도는 세션 확인부터 */
+		blocked?: { retry: () => void };
+	} = $props();
 
 	type Status = 'loading' | 'ready' | 'failed' | 'hidden';
-	let status = $state<Status>('loading');
+	let status = $state<Status>(untrack(() => (blocked ? 'failed' : 'loading')));
 	let azit = $state<AzitWire | null>(null);
 	let seasons = $state<AzitWire['seasons']>([]);
 	let next = $state<string | null>(null);
@@ -58,7 +69,7 @@
 			status = 'ready';
 		}
 	}
-	void first();
+	if (!untrack(() => blocked)) void first();
 
 	async function more() {
 		if (next === null || moreState === 'loading') return;
@@ -193,7 +204,7 @@
 				{#if status === 'failed'}
 					<div class="failbox" role="alert">
 						<p>{messages.roomFailedTitle}</p>
-						<button type="button" class="btn line" onclick={() => void first()}>{commonMessages.retry}</button>
+						<button type="button" class="btn line" onclick={() => (blocked ? blocked.retry() : void first())}>{commonMessages.retry}</button>
 					</div>
 				{:else}
 					<p class="note" aria-live="polite">{lateLoading ? messages.loading : ''}</p>

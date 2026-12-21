@@ -19,6 +19,8 @@ export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[]
  * 토스트·문장 없음. 여러 요청이 함께 401을 받아도, 여러 카드가 있어도 이동은 한 번이다.
  */
 let leaving = false;
+/** 한마디 401로 웹 첫 주소로 가는 중이다. 마당은 그 이동을 기록 되돌리기로 덮지 않는다(계약 13) */
+export const leavingForFirstAddress = (): boolean => leaving;
 function leaveForFirstAddress(): void {
 	if (leaving) return;
 	leaving = true;
@@ -75,6 +77,7 @@ export class CardComments {
 		const epoch = sessionEpoch();
 		const res = await loadComments(this.answerId);
 		if (!res.ok) {
+			if (res.error === 'stale_session') return;
 			if (res.status === 401) return this.expire(epoch);
 			// 볼 수 없게 된 답(403·404): 받은 목록이 있었어도 지우고 한 줄만. 다시 시도 없음
 			if (res.status === 403 || res.status === 404) {
@@ -103,6 +106,7 @@ export class CardComments {
 		const res = await postComment(this.answerId, text);
 		this.sending = false;
 		if (!res.ok) {
+			if (res.error === 'stale_session') return;
 			if (res.status === 401) return this.expire(epoch);
 			this.sendNote = writeFailure(res);
 			return;
@@ -147,6 +151,10 @@ export class CardComments {
 		const epoch = sessionEpoch();
 		const res = await deleteComment(target.id);
 		this.deleteBusy = false;
+		if (!res.ok && res.error === 'stale_session') {
+			// 옛 세션의 늦은 401: 아무것도 하지 않는다(#485 "무시"). 지우기 시트는 그대로
+			return;
+		}
 		if (!res.ok && res.status === 401) return this.expire(epoch);
 		// 이미 지워진 한마디(404)도 목록에서 뺀다
 		if (!res.ok && res.status !== 404) {
@@ -164,6 +172,7 @@ export class CardComments {
 		const res = await setCommentHidden(item.id, hidden);
 		this.busyId = null;
 		if (!res.ok) {
+			if (res.error === 'stale_session') return;
 			if (res.status === 401) return this.expire(epoch);
 			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
 			return;

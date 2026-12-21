@@ -171,12 +171,19 @@ export function endSession(api: FakeApi): void {
 	api.loggedIn = false;
 }
 
-/** 이 탭의 API 요청(응답을 기다리는 것)을 센다. 늦은 응답이 화면에 다 반영됐는지 볼 때 쓴다 */
+/**
+ * 이 탭의 API 요청(응답을 기다리는 것)을 센다. 늦은 응답이 화면에 다 반영됐는지 볼 때 쓴다.
+ * 클라이언트 보고(`POST /client-reports`)는 세지 않는다: 화면을 떠날 때 keepalive fetch로 보내는데(web-client-auth.md 6절),
+ * Playwright는 그 요청에 response만 내고 requestfinished·requestfailed를 내지 않는다(2026-12-20 측정). 화면 상태와 상관없는 보고다.
+ */
 export function trackApi(page: Page): { inFlight: () => number; navigations: string[] } {
 	const pending = new Set<Request>();
 	const navigations: string[] = [];
 	page.on('request', (r) => {
-		if (r.url().startsWith(API_ORIGIN) && r.method() !== 'OPTIONS') pending.add(r);
+		const url = new URL(r.url());
+		if (url.origin !== API_ORIGIN || r.method() === 'OPTIONS') return;
+		if (r.method() === 'POST' && url.pathname === '/client-reports') return;
+		pending.add(r);
 	});
 	const done = (r: Request) => pending.delete(r);
 	page.on('requestfinished', done);
@@ -187,11 +194,21 @@ export function trackApi(page: Page): { inFlight: () => number; navigations: str
 	return { inFlight: () => pending.size, navigations };
 }
 
-/** 두 번 그리기를 기다린다(상태가 바뀐 뒤 화면·이동이 시작될 틈). 시간 기다림이 아니라 그리기 차례다 */
-async function twoFrames(page: Page): Promise<void> {
-	await page.evaluate(
-		() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
-	);
+/**
+ * 두 번 그리기를 기다린다(상태가 바뀐 뒤 화면·이동이 시작될 틈). 시간 기다림이 아니라 그리기 차례다.
+ * 기다리는 사이 문서가 바뀌면(이동) 그 evaluate는 "Execution context was destroyed"로 끝난다. 그때는 false를 돌려주고
+ * 부르는 쪽이 새 문서가 뜬 뒤 다시 기다린다.
+ */
+async function twoFrames(page: Page): Promise<boolean> {
+	try {
+		await page.evaluate(
+			() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
+		);
+		return true;
+	} catch (error) {
+		if (error instanceof Error && /Execution context was destroyed|navigation/i.test(error.message)) return false;
+		throw error;
+	}
 }
 
 /**
@@ -216,7 +233,10 @@ export async function releaseAndSettle(
 export async function settle(page: Page, tracker: { inFlight: () => number }): Promise<void> {
 	for (let quiet = 0; quiet < 3; ) {
 		await page.waitForLoadState('load');
-		await twoFrames(page);
+		if (!(await twoFrames(page))) {
+			quiet = 0;
+			continue;
+		}
 		if (tracker.inFlight() === 0) quiet += 1;
 		else {
 			quiet = 0;

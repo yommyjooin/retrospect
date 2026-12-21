@@ -10,7 +10,7 @@
     kakao_mismatch 문장, 그 밖 실패 "아직 아무것도 지워지지 않았어요.", 취소·새로고침은 문장 없음. 지워진 경우(204)는 돌아온 주소가 웹 첫 주소로 보낸다.
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { bubbleEnabled } from '#lib/features/azit/index.js';
 	import { canAutoVerify, expiredLine, markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
@@ -42,13 +42,15 @@
 		onunauthorized: () => void;
 		/** 지금 경로(카카오 다시 확인의 시작한 곳) */
 		from?: string;
+		/** 세션 확인이 실패했다(#609): 미리 보기를 받지 않고 "불러오지 못함"을 그린다. 다시 시도는 세션 확인부터 */
+		blocked?: { retry: () => void };
 	};
 
-	let { onquit, ondone, onunauthorized, from = '/more/delete' }: Props = $props();
+	let { onquit, ondone, onunauthorized, from = '/more/delete', blocked }: Props = $props();
 
 	type View = 'loading' | 'load_failed' | 'preview' | 'code';
-	let view = $state<View>('loading');
-	let loadOffline = $state(false);
+	let view = $state<View>(untrack(() => (blocked ? 'load_failed' : 'loading')));
+	let loadOffline = $state(untrack(() => blocked !== undefined));
 	let preview = $state<DeletePreview | null>(null);
 	let busy = $state(false);
 	let body = $state<HTMLElement>();
@@ -105,7 +107,7 @@
 	}
 
 	$effect(() => {
-		void load();
+		if (!untrack(() => blocked)) void load();
 	});
 
 	// --- 인증번호 받기 ---
@@ -306,7 +308,7 @@
 	{:else if view === 'load_failed'}
 		<div class="center">
 			<p class="lead">{failureLine(loadOffline ? 'no_response' : 'server')}</p>
-			<button type="button" class="btn primary" onclick={load}>{commonMessages.retry}</button>
+			<button type="button" class="btn primary" onclick={blocked ? blocked.retry : load}>{commonMessages.retry}</button>
 		</div>
 	{:else if view === 'preview' && preview}
 		<ScreenHead title={m.previewTitle} line={preview.loginMethod === 'kakao' ? m.previewLineKakao : m.previewLine} />

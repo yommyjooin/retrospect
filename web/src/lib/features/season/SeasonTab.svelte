@@ -8,7 +8,7 @@
   아래 탭 바는 라우트가 얹는다(이 화면은 탭 높이만큼 아래를 비운다).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { CENTER_Y, cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
@@ -17,10 +17,21 @@
 	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
 	import { messages } from './messages';
 
-	let { oncreate, oncode, onunauthorized }: { oncreate: () => void; oncode: () => void; onunauthorized: () => void } = $props();
+	let {
+		oncreate,
+		oncode,
+		onunauthorized,
+		blocked
+	}: {
+		oncreate: () => void;
+		oncode: () => void;
+		onunauthorized: () => void;
+		/** 세션 확인이 실패했다(#609): 목록을 받지 않고 "목록 받기 실패"를 그린다. 다시 시도는 세션 확인부터 */
+		blocked?: { retry: () => void };
+	} = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed'; reason: LoadFailure } | { kind: 'ready'; cards: SeasonCard[] };
-	let view = $state<View>({ kind: 'loading' });
+	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed', reason: 'no_response' } : { kind: 'loading' })));
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 
@@ -28,14 +39,16 @@
 		const mine = (token += 1);
 		view = { kind: 'loading' };
 		const res = await loadSeasonList();
-		if (mine !== token) return;
+		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 새 세션 뒤의 옛 401은 `send`가 거른다(계약 15)
 		if (res.kind === 'unauthorized') onunauthorized();
-		else if (res.kind === 'failed') view = { kind: 'failed', reason: res.reason };
+		if (mine !== token) return;
+		if (res.kind === 'unauthorized') return;
+		if (res.kind === 'failed') view = { kind: 'failed', reason: res.reason };
 		else view = { kind: 'ready', cards: res.cards };
 	}
 
 	onMount(() => {
-		void load();
+		if (!blocked) void load();
 		return () => (token += 1);
 	});
 
@@ -63,7 +76,7 @@
 		<div class="body">
 			<div class="failbox" role="alert">
 				<p>{messages.tab.loadFailed}</p>
-				<button type="button" class="btn ghostline full" onclick={load}>{commonMessages.retry}</button>
+				<button type="button" class="btn ghostline full" onclick={blocked ? blocked.retry : load}>{commonMessages.retry}</button>
 			</div>
 		</div>
 	{:else if view.cards.length === 0}
