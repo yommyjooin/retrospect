@@ -18,7 +18,7 @@ tools: Read, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7_
 5. `progress/`에 이 작업의 노트 파일이 있는가. `progress.md`를 고쳤으면 반려한다. QA 결과 줄이 아직 없는 것은 반려 사유가 아니다(PM이 검수 뒤 보탠다). 노트가 구현과 다른 사실을 적었으면 반려한다.
 6. 확증편향 점검 (`docs/engineering/testing.md`):
    - 계약 문서의 각 문장마다 그것을 확인하는 테스트가 있는가. 없는 것을 목록으로.
-   - 인수 테스트(`server/tests/acceptance/`)가 구현 브랜치에서 바뀌지 않았는가 (`git diff`로 확인).
+   - 인수 테스트(`server/tests/acceptance/`, `web/tests/acceptance/`)가 구현 에이전트 커밋에서 바뀌지 않았는가 (`git diff`, `git log --format=%s -- <폴더>`로 확인). test-designer 커밋은 괜찮다.
    - 구현에 테스트 환경을 감지하는 분기나 테스트를 위한 하드코딩이 있는가.
    - 단위 테스트가 구현을 그대로 다시 적은 것(같은 계산을 반복)은 아닌가.
 6.5. 설계 검토 (`docs/engineering/backend.md`):
