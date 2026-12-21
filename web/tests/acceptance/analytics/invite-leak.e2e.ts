@@ -69,7 +69,7 @@ test('/에서 비콘을 싣고 초대 경로로 이동해 탭을 숨겨도 /i/ �
 	expect(rum.length).toBeGreaterThan(0);
 	for (const body of rum) expect(body).not.toMatch(/\/i\//i);
 	// 앞 문서의 보고는 앞 주소다
-	expect(rum.some((b) => JSON.parse(b).location === '/')).toBe(true);
+	expect(rum.some((b) => (JSON.parse(b) as { location: string }).location === '/')).toBe(true);
 });
 
 test('초대 링크로 처음 연 문서에는 비콘이 없다', async ({ page }) => {
