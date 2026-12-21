@@ -80,10 +80,11 @@ test("the_end_scene_marks_my_ornament_with_na", async ({ page }) => {
   await expect(meMark(page)).toHaveCount(1);
 });
 
-test("the_end_scene_has_no_na_mark_for_an_owner_without_an_ornament", async ({
+test("the_end_scene_marks_the_answerless_owner_with_na", async ({
   page,
 }) => {
-  // 공개 전 답이 없는 시즌 주인은 장식이 없다(flows 0-5)
+  // #679 PM 기본(대표 답 대기): 얼굴 장식 = summary.participants. 답 없는 시즌 주인도 들어 내 장식에 "나" 표가 있다
+  // (앞 판 flows 0-5 "공개 전 답이 없는 시즌 주인은 장식이 없다"와 다르다)
   await installApi(page, {
     viewerIsOwner: true,
     nickname: OWNER,
@@ -93,5 +94,5 @@ test("the_end_scene_has_no_na_mark_for_an_owner_without_an_ornament", async ({
   await openRevealing(page);
   await skipButton(page).click();
   await expect(endTitle(page)).toBeVisible();
-  await expect(meMark(page)).toHaveCount(0);
+  await expect(meMark(page)).toHaveCount(1);
 });

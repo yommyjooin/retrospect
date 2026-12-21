@@ -246,32 +246,28 @@ test.describe("reduced motion (reveal-spec 5)", () => {
   });
 });
 
-test.describe("people without their own person in the reveal (flows 06 분기표)", () => {
-  test("an_answerless_owner_gets_the_reveal_without_the_ask_or_my_light_stage", async ({
+test.describe("answerless owners in the reveal (flows 06 분기표, #679 PM 기본)", () => {
+  test("an_answerless_owner_gets_the_reveal_with_the_ask_and_my_light_stage", async ({
     page,
   }) => {
-    // 함께한 사람 × 공개 전 답 없음(시즌 주인 포함): 내 불빛 단계를 건너뛴다. 4·5단계 없이 약 9.5초 안쪽
+    // #679 PM 기본(대표 답 대기): 걸어오는 사람 = summary.participants라 답 없는 시즌 주인도 자기 사람이 있다.
+    // reveal-spec 1절 "내 사람이 있으면 4·5단계". 앞 판(공개 전 답 없는 함께한 사람은 4·5단계 없음)과 다르다(README 모호한 점)
     await installApi(page, ANSWERLESS_OWNER);
     await openRevealing(page);
     await freeze(page);
-    const seenAsk: number[] = [];
-    const t = await stepUntil(page, endTitle(page), 11_000, 100, async (ms) => {
-      if (
-        (await askStatus(page).isVisible()) ||
-        (await myLightButton(page).isVisible())
-      )
-        seenAsk.push(ms);
-    });
-    expect(t, "끝 장면").not.toBeNull();
-    expect(seenAsk, "안내·내 불빛 버튼이 보인 때(ms)").toEqual([]);
-    expect(t ?? Infinity).toBeLessThanOrEqual(10_000);
+    expect(
+      await stepUntil(page, askStatus(page), 10_000),
+      "4단계 안내",
+    ).not.toBeNull();
+    await expect(myLightButton(page)).toBeVisible();
   });
 
-  test("with_nobody_answering_before_reveal_the_owner_sees_a_short_reveal_without_walking_or_lights", async ({
+  test("an_owner_alone_in_the_season_still_walks_in_so_the_reveal_is_not_the_short_empty_one", async ({
     page,
   }) => {
-    // 공개 전 참여 0명(flows 06 Q6-13 A, reveal-spec 7절): 걸어옴·손에 불빛·안내·내 불빛 없음.
-    // 어두워짐 0.6 → 트리 켜짐·별·눈가루 1.4 → 끝 장면, 총 약 2초. 걸어옴(끝 0.3초)이나 불빛(1.8초)이 끼면 2.2초를 넘는다
+    // #679 PM 기본(대표 답 대기): 걸어오는 사람 = summary.participants. 아무도 답하지 않은 시즌에도 시즌 주인은 함께한 사람이라
+    // 혼자 걸어온다(reveal-spec 7절 "혼자(1명)"). 앞 판의 "공개 전 참여 0명 = 약 2초"(걸어옴 없음)는 participants가 빈 때뿐이고,
+    // 볼 수 있는 계정에게는 생기지 않는다. 걸어옴(끝 0.3초 포함)이 있으면 끝 장면은 2.2초 안에 오지 않는다
     await installApi(page, {
       viewerIsOwner: true,
       nickname: OWNER,
@@ -280,12 +276,11 @@ test.describe("people without their own person in the reveal (flows 06 분기표
     });
     await openRevealing(page);
     await freeze(page);
-    const seenAsk: number[] = [];
-    const t = await stepUntil(page, endTitle(page), 6_000, 50, async (ms) => {
-      if (await askStatus(page).isVisible()) seenAsk.push(ms);
-    });
-    expect(t, "끝 장면").not.toBeNull();
-    expect(t ?? Infinity).toBeLessThanOrEqual(2_200);
-    expect(seenAsk).toEqual([]);
+    const early = await stepUntil(page, endTitle(page), 2_200, 50);
+    expect(early, "2.2초 안의 끝 장면(걸어옴 없는 짧은 연출)").toBeNull();
+    expect(
+      await stepUntil(page, askStatus(page), 10_000),
+      "4단계 안내(혼자 걸어온 내 사람)",
+    ).not.toBeNull();
   });
 });
