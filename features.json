@@ -219,7 +219,7 @@
         "웹 첫 주소와 로그인 시트가 켜진 방법만 보인다",
         "둘 다 꺼지면 '지금은 로그인할 수 없어요.' 한 줄"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "account-delete",
