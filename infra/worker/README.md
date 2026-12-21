@@ -2,7 +2,7 @@
 
 > 독자: 대표와 에이전트. 상태: #80, 코드와 테스트만. 배포 전.
 
-`api.retro.dogu.im`으로 온 요청을 Cloud Run 기본 주소(`*.run.app`)로 넘기는 Cloudflare Worker다. 왜 Worker인지는 `docs/ops/domain.md`. 서버 쪽 비밀 검사 규칙은 `docs/architecture/contracts/auth.md` "기본 주소 직접 접근 막기".
+`api.retrospective.dogu.im`으로 온 요청을 Cloud Run 기본 주소(`*.run.app`)로 넘기는 Cloudflare Worker다. 왜 Worker인지는 `docs/ops/domain.md`. 서버 쪽 비밀 검사 규칙은 `docs/architecture/contracts/auth.md` "기본 주소 직접 접근 막기".
 
 ## 하는 일
 
@@ -27,7 +27,7 @@
 ## 파일
 
 - `src/index.js` — Worker(ES 모듈). 빌드 도구 없이 wrangler가 그대로 올린다. 테스트용으로 `handle(request, env, fetchImpl)`을 내보낸다.
-- `wrangler.toml` — 이름 `retro-api`, 사용자 지정 도메인 `api.retro.dogu.im`, `workers_dev = false`, `UPSTREAM_URL` 자리표시자.
+- `wrangler.toml` — 이름 `retro-api`, `workers_dev = false`, `UPSTREAM_URL` 자리표시자. 도메인은 이 파일에 없고 배포 명령의 `--domain`으로 넣는다.
 - `test/` — Node 내장 테스트. 의존성 없음. `test/index.js`가 `*.test.js`를 불러온다(Node 22는 디렉터리 인자를 재귀로 찾지 않는다). 새 테스트 파일은 거기에 한 줄 더한다.
 - `package.json` — `"type": "module"`과 `test` 스크립트뿐이다. 의존성 없음.
 
@@ -62,7 +62,7 @@ node --test infra/worker/test/
    ```
 
 4. `wrangler.toml`의 `UPSTREAM_URL`을 1번에서 적은 주소로 바꾸고(경로 없이) 커밋한다. 비밀이 아니므로 vars에 둔다.
-5. `infra/worker/`에서 `npx wrangler deploy`를 실행한다.
+5. `infra/worker/`에서 `npx wrangler deploy --domain api.retrospective.dogu.im`을 실행한다. 도메인은 `wrangler.toml`에 없고 이 플래그가 사용자 지정 도메인(Custom Domain)을 만든다. 다시 올릴 때도 같은 플래그를 넣는다.
 6. Cloud Run에 비밀을 건다. 아래 명령을 실행하면 새 리비전이 뜬다.
 
    ```sh
@@ -80,17 +80,17 @@ node --test infra/worker/test/
 
 ```sh
 # Worker 경유: 200 {"database": "ok"} 류
-curl -si https://api.retro.dogu.im/health/db
+curl -si https://api.retrospective.dogu.im/health/db
 
 # run.app 직접: 404 {"error": "not_found"} (비밀 없음)
 curl -si https://retrospect-api-xxxx.a.run.app/health/db
 
 # 클라이언트가 지어낸 비밀도 Worker가 덮어쓴다: 200
-curl -si -H 'X-Origin-Secret: wrong' https://api.retro.dogu.im/health/db
+curl -si -H 'X-Origin-Secret: wrong' https://api.retrospective.dogu.im/health/db
 
 # 사전 요청(CORS)이 Worker를 지나 서버의 허용 출처 규칙대로 오는지
-curl -si -X OPTIONS https://api.retro.dogu.im/me \
-  -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: GET'
+curl -si -X OPTIONS https://api.retrospective.dogu.im/me \
+  -H 'Origin: https://retrospective.dogu.im' -H 'Access-Control-Request-Method: GET'
 ```
 
 Worker 쪽 503이면 `ORIGIN_SECRET`(없음·형식)이나 `UPSTREAM_URL`(형식)을 본다. 경유 요청이 404면 두 곳의 비밀값이 다르다.

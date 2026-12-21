@@ -249,7 +249,7 @@ Cloudflare Worker `retro-api`는 Cloud Run 앞에 있다. Worker 로그는 Cloud
   - `{"event":"upstream_unavailable","reason":"fetch"}`: Cloud Run 연결 실패로 503. 서버 로그에 줄이 없다.
 - 줄에 주소·IP·헤더·오류 원문은 없다. 단위 테스트가 지킨다(`infra/worker/test/proxy.test.js`).
 - 보는 곳: Cloudflare 대시보드 Workers & Pages → `retro-api` → Logs에서 `event = upstream_unavailable`로 검색한다. 지금 일어나는 것은 `cd infra/worker && npx wrangler tail`. tail 출력에는 요청 주소(초대 코드)·헤더가 보인다. 저장되지 않지만 복사해 남기지 않는다.
-- 설정은 배포해야 바뀐다(`wrangler deploy`, 대표). 배포 뒤 확인: 요청을 한 번 보낸 뒤 Logs에 `cf-worker-event` 줄이 새로 생기지 않는지 본다.
+- 설정은 배포해야 바뀐다(`wrangler deploy --domain api.retrospective.dogu.im`, 대표). 배포 뒤 확인: 요청을 한 번 보낸 뒤 Logs에 `cf-worker-event` 줄이 새로 생기지 않는지 본다.
 - 가정: 문서는 요청 정보를 덧붙이는 곳을 요청 기록으로만 적는다. `console.error` 줄에 요청 주소·헤더가 붙는지는 문서에 없다. Worker 시험 환경은 아직 없다. 확인은 운영에서 두 가지로 한다. (가) 배포 뒤 요청을 한 번 보내 Workers Logs에 `cf-worker-event` 줄이 없는지 본다. (나) 실패 줄의 필드는 `upstream_unavailable`이 실제로 생겼을 때 본다. 요청 주소·헤더가 붙어 있으면 이 절을 고치고 대표에게 알린다. 시험 환경이 필요하면 남은 일이다.
 
 ## 되돌리기

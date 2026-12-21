@@ -1,4 +1,4 @@
-# Cloudflare Worker retro-api: api.retro.dogu.im -> Cloud Run 기본 주소(*.run.app). 절차는 README.md.
+# Cloudflare Worker retro-api: API 도메인 -> Cloud Run 기본 주소(*.run.app). 절차는 README.md.
 name = "retro-api"
 main = "src/index.js"
 compatibility_date = "2025-11-01"
@@ -7,11 +7,9 @@ compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
 
-# 사용자 지정 도메인(Custom Domain). DNS 레코드와 인증서는 Cloudflare가 만든다.
+# 운영 도메인은 이 파일에 쓰지 않는다. 배포 명령에 `--domain <API 도메인>`으로 넣는다(docs/ops/deploy.md 11-2).
+# `--domain`은 사용자 지정 도메인(Custom Domain)을 만든다. DNS 레코드와 인증서는 Cloudflare가 만든다.
 # dogu.im 영역이 Cloudflare에 올라간 뒤에만 배포된다(docs/ops/domain.md 1-2단계).
-routes = [
-  { pattern = "api.retro.dogu.im", custom_domain = true },
-]
 
 # Workers Logs는 켜 두고 요청 기록(invocation logs)만 끈다. 요청 기록에는 주소 전체(초대 코드)·IP·UA가 남는다.
 # 남는 것은 코드의 console.error 한 줄(upstream_unavailable)뿐이다. docs/ops/logging.md "Worker 로그".
