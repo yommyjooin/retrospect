@@ -84,7 +84,8 @@ test.describe('logged-out first address screen', () => {
 		await page.waitForTimeout(1_500);
 		// 클라이언트 보고(POST /client-reports)는 화면 데이터가 아니라 뺀다(README 모호한 점 3)
 		expect(api.apiKeys().length).toBeGreaterThan(0);
-		expect(new Set(api.apiKeys())).toEqual(new Set(['GET /auth/me']));
+		// #649: 로그인 방법 켜짐(GET /auth/methods, web-client-auth.md 2-7 1)은 화면 데이터가 아니라 뺀다
+		expect(new Set(api.apiKeys().filter((k) => k !== 'GET /auth/methods'))).toEqual(new Set(['GET /auth/me']));
 		expect(api.callsTo('GET /seasons')).toHaveLength(0);
 		expect(api.callsTo('GET /me/profile')).toHaveLength(0);
 	});
@@ -95,7 +96,7 @@ test.describe('logged-out first address screen', () => {
 		await codeLink(page).click();
 		await expect(codeField(page)).toBeVisible();
 		await page.waitForTimeout(800);
-		expect(new Set(api.apiKeys())).toEqual(new Set(['GET /auth/me']));
+		expect(new Set(api.apiKeys().filter((k) => k !== 'GET /auth/methods'))).toEqual(new Set(['GET /auth/me']));
 	});
 
 	test('session_expired_401_shows_the_landing_without_any_message', async ({ page }) => {
