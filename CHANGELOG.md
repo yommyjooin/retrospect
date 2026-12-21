@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0](https://github.com/yommyjooin/retrospect/compare/v0.7.0...v0.8.0) (2026-12-21)
+
+
+### Features
+
+* **server:** [#670](https://github.com/yommyjooin/retrospect/issues/670) API_DOCS가 on일 때만 API 문서 주소를 연다 ([#686](https://github.com/yommyjooin/retrospect/issues/686)) ([b9762e9](https://github.com/yommyjooin/retrospect/commit/b9762e93d31a957e128bf2397289d3c40a0839fc))
+* **web:** [#671](https://github.com/yommyjooin/retrospect/issues/671) Cloudflare Web Analytics 방문 분석 (/i/ 제외) ([#680](https://github.com/yommyjooin/retrospect/issues/680)) ([c9fdb29](https://github.com/yommyjooin/retrospect/commit/c9fdb29dc7349cb36f92d984c5f26a7d6e0dd9d8))
+
+
+### Bug Fixes
+
+* **web:** [#674](https://github.com/yommyjooin/retrospect/issues/674) 질문 다듬기 ▲▼를 ≡ 손잡이로 ([#687](https://github.com/yommyjooin/retrospect/issues/687)) ([e2ff86b](https://github.com/yommyjooin/retrospect/commit/e2ff86bd745806669ebbf59e52e3986c1cdba201))
+* **web:** [#677](https://github.com/yommyjooin/retrospect/issues/677) 아지트 멈추기·말풍선 편집 단추를 방 아래로 ([#681](https://github.com/yommyjooin/retrospect/issues/681)) ([0e13d55](https://github.com/yommyjooin/retrospect/commit/0e13d55c102940376ef69dfa11edee47bdfd6469))
+* **web:** [#677](https://github.com/yommyjooin/retrospect/issues/677) 아지트 멈추기·말풍선 편집 단추를 방 아래로 ([#681](https://github.com/yommyjooin/retrospect/issues/681)) ([3431654](https://github.com/yommyjooin/retrospect/commit/3431654b63e4a2d692937020a1123dea51152712))
+* **web:** [#678](https://github.com/yommyjooin/retrospect/issues/678) 공개 전 마당 사람을 앞줄 가운데부터 채운다 ([#683](https://github.com/yommyjooin/retrospect/issues/683)) ([b109f63](https://github.com/yommyjooin/retrospect/commit/b109f63b3d5c8980ebb91b20a7a196ee696d6267))
+* **web:** [#679](https://github.com/yommyjooin/retrospect/issues/679) 공개 후 마당·공개일 연출에 사람이 안 보임 (participants 사용) ([#690](https://github.com/yommyjooin/retrospect/issues/690)) ([4722f36](https://github.com/yommyjooin/retrospect/commit/4722f36ee7f8d6b8e4c85bb8d5a325fe09c519ec))
+
 ## [0.7.0](https://github.com/yommyjooin/retrospect/compare/v0.6.0...v0.7.0) (2026-12-21)
 
 
