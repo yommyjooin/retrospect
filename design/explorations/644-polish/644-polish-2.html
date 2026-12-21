@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#644 2차 시안: 행동 카드, 방 모서리 단추, 프로필 수정</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-preview:400 var(--fs-2)/1.5 var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- 이 시안 전용. 위는 design/current/a4-base.css 그대로 ---- */
+/* system.md가 정한 토큰인데 a4-base.css·web/tokens.css에 없는 것(#644 진단 4). 시안은 여기서 쓰고, 넣는 일은 PM·frontend-dev에게 제안한다 */
+:root{--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-8:32px;--r-pill:999px;--shadow-m:0 3px 0 var(--ink);--shadow-s:0 2px 0 var(--ink)}
+body{margin:0;background:#E9E6DD;color:#141414;font-family:var(--f-body);line-height:1.6}
+.pg{padding:28px 32px 80px;max-width:1500px;margin:0 auto}
+.pg h1.pt{font:700 28px/1.3 var(--f-body);margin:0 0 6px}
+.pg .lead{max-width:900px;font-size:16px;color:#2c2c2c;margin:0 0 8px}
+.pg>nav a{display:inline-block;margin:4px 12px 0 0;color:#1F5FA8}
+.sec{margin:56px 0 0;padding-top:28px;border-top:3px solid #141414}
+.sec>h2{font:700 24px/1.3 var(--f-body);margin:0 0 8px}
+.sec .size{display:inline-block;font:700 14px/1 var(--f-body);padding:5px 10px;border:2px solid #141414;border-radius:999px;background:#fff;margin-left:8px;vertical-align:middle}
+.box{max-width:900px;background:#fff;border:2px solid #141414;border-radius:12px;padding:12px 16px;margin:10px 0;font-size:15px}
+.box h3{font:700 15px/1.4 var(--f-body);margin:0 0 4px}
+.box p,.box li{margin:2px 0}
+.box ul{margin:4px 0 4px 18px}
+.box.rec{background:#FFF4CF}
+.rw{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;margin-top:16px}
+.shot{flex:none;margin:0}
+.shot>h3{font:700 14px/1.4 var(--f-body);margin:0 0 6px;max-width:390px;color:#141414}
+.shot>h3 .tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#141414;color:#fff;font-size:13px}
+.shot>h3 .tag.rec{background:#FF8A1F;color:#141414}
+.shot.wide>h3{max-width:none}
+.shot .phone{box-shadow:0 0 0 2px #141414}
+.crop{width:390px;overflow:hidden;position:relative;background:var(--bg);box-shadow:0 0 0 2px #141414;border-radius:6px}
+.desk{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--bg);flex:none;border-radius:6px;box-shadow:0 0 0 2px #000}
+.desk .phone{position:absolute;left:400px;top:0;width:480px;height:800px;border-radius:0;box-shadow:none}
+.desk .side{position:absolute;top:0;bottom:0;width:400px;background:rgba(0,0,0,.45);z-index:50}
+.desk .side.l{left:0}.desk .side.r{right:0}
+.desk.paperbg{background:var(--paper)}
+.desk.paperbg .side{background:rgba(0,0,0,.06)}
+.tbl{border-collapse:collapse;font-size:14px;background:#fff;margin:10px 0}
+.tbl td,.tbl th{border:1.5px solid #141414;padding:6px 10px;text-align:left;vertical-align:top}
+.tbl th{background:#F1EEE4}
+code{font:13px/1.4 ui-monospace,Menlo,monospace;background:#F1EEE4;padding:1px 5px;border-radius:4px}
+
+/* ---- 공통 부품(실제 코드 값) ---- */
+.st{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;cursor:pointer}
+.tabs2{flex:none;height:84px;padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.tabs2 a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.tabs2 a.on{color:var(--tab-on)}
+.phone.col{width:480px}
+
+/* ---- 1 아지트 탭 ---- */
+.az{background:var(--bg)}
+.az .head{flex:none;min-height:56px;display:flex;align-items:center;padding:0 var(--pad)}
+.az .head h1{font:var(--t-scene);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);margin:0}
+.roomb{position:relative;height:380px;flex:none;overflow:hidden}
+.roomb>svg.room{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.az .under{flex:1;min-height:0;padding:20px var(--pad) 12px;display:flex;flex-direction:column;gap:12px}
+/* 지금 코드: button.btn.line = 종이 바탕 + 2px --line 테두리(남색 위에서는 테두리가 안 보인다) */
+.bl{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);font:var(--t-button);cursor:pointer}
+/* 안 A: 강조 하나 + 바탕 없는 보조(시즌 탭과 같은 짝) */
+.bp{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--cta);color:var(--cta-ink);font:var(--t-button);box-shadow:var(--shadow);cursor:pointer}
+.bg{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 16px;border:2px solid var(--on-bg);border-radius:var(--r);background:transparent;color:var(--on-bg);font:var(--t-button);cursor:pointer}
+/* 안 B: 행동 카드(시즌 탭 카드·기념품 줄과 같은 종이 카드) */
+.ac{display:flex;align-items:center;gap:12px;min-height:72px;width:100%;padding:12px 14px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);box-shadow:var(--shadow);text-align:left;cursor:pointer;font:inherit}
+.ac .ic{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r);background:var(--bg2);color:var(--paper)}
+.ac .ic.hot{background:var(--cta);color:var(--cta-ink)}
+.ac .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ac .tx b{font:var(--t-row)}
+.ac .tx span{font:var(--t-meta);color:var(--meta)}
+.ac .chev{flex:none;color:var(--meta);display:grid;place-items:center;width:24px}
+.sub-note{font:var(--t-meta);color:var(--on-bg-sub);text-align:center}
+
+/* ---- 말풍선(SpeechBubble.svelte 값) ---- */
+.bw{position:absolute;width:max-content;transform:translate(-50%,-100%);z-index:3}
+.bub{position:relative;z-index:1;box-sizing:border-box;min-height:48px;padding:8px 14px;border:2px solid var(--ink);border-radius:16px;background:var(--paper);color:var(--ink);font:600 15px/1.35 var(--f-body);text-align:center;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 var(--ink)}
+.bub.guide{background:#fff3c2;font-weight:400}
+.bub.hb{padding-right:30px}
+.bub.hz{padding-left:30px}
+.tail{position:absolute;bottom:-8px;left:50%;width:14px;height:14px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);z-index:2}
+.bub.guide~.tail{background:#fff3c2}
+.cir{position:absolute;display:grid;place-items:center;width:32px;height:32px;box-sizing:border-box;border:2px solid var(--ink);border-radius:50%;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 var(--ink);z-index:4}
+.cir svg{width:17px;height:17px}
+.hit48{position:absolute;width:48px;height:48px;z-index:5;background:none;border:0}
+/* 안 A·B 공통: 그림자 줄임 */
+.slim .bub{box-shadow:var(--shadow-s)}
+.slim .cir{box-shadow:var(--shadow-press)}
+/* 위치: 지금 */
+.pos-now .cir.pen{top:-15px;right:-12px}
+.pos-now .cir.pz{top:-15px;left:-12px}
+/* 위치: 한쪽(오른쪽 위)에 몰기. 연필이 모서리, 멈춤이 그 왼쪽(누르는 영역 48이 맞닿는다) */
+.pos-one .cir.pen{top:-15px;right:-12px}
+.pos-one .cir.pz{top:-15px;right:36px}
+.pos-one .bub{padding-top:14px}
+.pos-one .hit48.pen{top:-23px;right:-20px}
+.pos-one .hit48.pz{top:-23px;right:28px}
+
+
+/* ======== 2차 시안 전용 (12-21 대표 결정 뒤). 위는 design/current/a4-base.css + 1차 시안 그대로 ======== */
+.pg h3.sh{margin:22px 0 0;font:700 17px/1.4 var(--f-body)}
+.src a{color:#1F5FA8;word-break:break-all}
+.hit-on .hit{outline:2px dashed #FF2D95;outline-offset:-2px}
+
+/* ---- A 아지트 탭 아래 두 행동 카드 (대표 안 B) ---- */
+.az .under{gap:12px}
+/* 2차: 무게를 둔다. 주 카드 = 강조색 면, 보조 카드 = 바탕 없음 + 흰 테두리(system.md 5-1 단계를 카드로 옮긴 것) */
+.ac2{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border-radius:var(--r);text-align:left;cursor:pointer;font:inherit}
+.ac2 .ic{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r);background:var(--paper);border:2px solid var(--ink)}
+.ac2 .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ac2 .tx b{font:var(--t-row)}
+.ac2 .tx span{font:var(--t-meta)}
+.ac2 .chev{flex:none;display:grid;place-items:center;width:24px}
+.ac2.main{background:var(--cta);color:var(--cta-ink);border:2px solid var(--ink);box-shadow:var(--shadow)}
+.ac2.main .tx span{color:var(--cta-ink)}
+.ac2.main .chev{color:var(--cta-ink)}
+.ac2.main:active{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.ac2.quiet{background:transparent;color:var(--on-bg);border:2px solid var(--on-bg)}
+.ac2.quiet .tx span{color:var(--on-bg-sub)}
+.ac2.quiet .chev{color:var(--on-bg)}
+/* 두 칸 타일 */
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tg .ac2{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px;min-height:148px;padding:14px}
+.tg .ac2 .tx{flex:none;width:100%}
+.tg .ac2 .chev{display:none}
+.icbig{display:inline-grid;place-items:center;width:120px;height:120px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper)}
+
+/* ---- B 방 모서리 단추 ---- */
+.room-tools{position:absolute;bottom:6px;display:flex;gap:8px;z-index:6;align-items:center}
+.room-tools.r{right:10px}
+.room-tools.l{left:10px}
+.tool{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:48px;height:48px;padding:0;border:2px solid var(--ink);border-radius:var(--r-pill);background:var(--paper);color:var(--ink);box-shadow:var(--shadow-press);font:var(--t-button-s);font-size:14px;cursor:pointer}
+.tool.round{width:48px;border-radius:50%}
+.tool.pill{padding:0 14px 0 12px}
+.tool:active{transform:translateY(1px);box-shadow:none}
+.tool svg{flex:none}
+.hit-on .tool{outline:2px dashed #FF2D95;outline-offset:2px}
+.bub1{box-shadow:var(--shadow-press)!important}
+.mini{position:relative;width:390px;background:#241A3F;border-radius:6px;box-shadow:0 0 0 2px #141414;overflow:hidden;padding:14px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mini .cap{width:100%;font:var(--t-meta);color:var(--on-bg-sub)}
+.mini .tool{position:relative}
+
+/* ---- C 프로필 수정 ---- */
+.pp{background:var(--paper);color:var(--ink);--tx:var(--ink);--tx-sub:var(--sub)}
+.pp .hd3{flex:none;height:56px;display:flex;align-items:center;padding:0 8px}
+.pp .bd{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad) 16px;display:flex;flex-direction:column;gap:20px;position:relative}
+.pp h1{font:var(--t-screen);margin:0;color:var(--ink)}
+.pp .lab{font:var(--t-label);color:var(--ink);margin:0}
+.pp .once{display:flex;align-items:center;gap:8px;font:var(--t-body);color:var(--sub);margin:0}
+.pp .once.c{justify-content:center}
+.pp .once .stubw{flex:none;display:inline-flex}
+.pp .field{height:56px;border:2px solid var(--ink);border-radius:var(--r);background:#fff;padding:0 16px;display:flex;align-items:center;font:var(--t-input);color:var(--ink)}
+.pp .field.on{box-shadow:0 0 0 3px var(--cta)}
+.pp .caret{display:inline-block;width:2px;height:22px;background:var(--ink);margin-left:1px}
+.pp .pb{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--cta);color:var(--cta-ink);font:var(--t-button)}
+.pp .lns{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);color:var(--ink);font:var(--t-button-s)}
+.pp .tl{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:48px;padding:0 8px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px}
+.pp .center{align-self:center}
+.facewrap{align-self:center;position:relative;width:176px;height:176px;flex:none}
+.facewrap .circ{position:absolute;inset:8px;border:2px solid var(--ink);border-radius:50%;background:var(--paper2);display:grid;place-items:center;overflow:hidden}
+.facewrap .bdg{position:absolute;right:0;bottom:0;width:48px;height:48px;border:2px solid var(--ink);border-radius:50%;background:var(--cta);color:var(--cta-ink);display:grid;place-items:center;padding:0}
+.facewrap.sm{width:136px;height:136px}
+.facewrap.sm .circ{inset:4px}
+.sheet2{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px;display:flex;flex-direction:column;gap:16px;--tx:var(--ink);z-index:20}
+.sheet2 .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto}
+.sheet2 .sh-h{display:flex;align-items:center;justify-content:space-between;margin:-4px -8px 0 0}
+.sheet2 .sh-h b{font:var(--t-title)}
+.sheet2 .x{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:var(--ink)}
+.scrim2{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:10}
+.prow{display:flex;align-items:center;gap:14px;min-height:80px;padding:8px 4px 8px 0;border:0;border-bottom:1px solid var(--hair);background:none;width:100%;text-align:left;color:var(--ink);font:inherit}
+.prow .rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.prow .rt b{font:var(--t-row)}
+.prow .rt span{font:var(--t-body);color:var(--sub)}
+.prow .rt .val{font:var(--t-body-strong);color:var(--ink)}
+.prow .av2{flex:none;width:56px;height:56px;border:2px solid var(--ink);border-radius:50%;background:var(--paper2);display:grid;place-items:center;overflow:hidden}
+.prow .chv{flex:none;width:24px;display:grid;place-items:center;color:var(--meta)}
+.prow .stubw{flex:none;display:inline-flex}
+.prow.locked .rt b,.prow.locked .rt span{color:var(--meta)}
+.bbar{flex:none;padding:12px var(--pad) 16px;border-top:1px solid var(--hair);background:var(--paper)}
+.film{align-self:stretch;position:relative;background:var(--ink);border-radius:8px;padding:20px 8px;display:flex;justify-content:center;gap:8px}
+.film::before,.film::after{content:"";position:absolute;left:8px;right:8px;height:6px;background:repeating-linear-gradient(90deg,var(--paper2) 0 8px,transparent 8px 16px)}
+.film::before{top:6px}.film::after{bottom:6px}
+.frame{position:relative;flex:none;width:80px;height:92px;border:2px solid var(--paper2);border-radius:6px;background:var(--paper2);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0 4px;font:var(--t-meta-strong)}
+.frame.sel{border-color:var(--cta);box-shadow:0 0 0 2px var(--cta)}
+.frame.plus{background:transparent;border-style:dashed;color:var(--paper2);justify-content:center;gap:4px}
+.card2{border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);padding:16px;display:flex;flex-direction:column;gap:14px}
+.card2 .top{display:flex;align-items:center;justify-content:space-between}
+.stubs{display:flex;gap:28px;align-items:center;flex-wrap:wrap;background:#fff;padding:12px 16px;border:2px solid #141414;border-radius:12px;max-width:900px}
+
+</style>
+</head>
+<body>
+<div class="pg" id="pg"></div>
+<template id="roomT"><svg class="room" data-room="1" data-keep="" data-furn="base" role="group" viewBox="0 20 390 400" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="r2sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1238"></stop><stop offset=".7" stop-color="#25336E"></stop><stop offset="1" stop-color="#3B4C8C"></stop></linearGradient><linearGradient id="r2dim" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="250"><stop offset="0" stop-color="#3A1E6E" stop-opacity=".42"></stop><stop offset=".7" stop-color="#3A1E6E" stop-opacity=".08"></stop><stop offset="1" stop-color="#3A1E6E" stop-opacity=".22"></stop></linearGradient><linearGradient id="r2shaft" gradientUnits="userSpaceOnUse" x1="280" y1="80" x2="200" y2="220"><stop offset="0" stop-color="#C8D4FF" stop-opacity=".30"></stop><stop offset="1" stop-color="#C8D4FF" stop-opacity="0"></stop></linearGradient><radialGradient id="r2glow" gradientUnits="userSpaceOnUse" cx="333" cy="180" r="120"><stop offset="0" stop-color="#FFC56B" stop-opacity=".55"></stop><stop offset=".45" stop-color="#FFB04A" stop-opacity=".18"></stop><stop offset="1" stop-color="#FFB04A" stop-opacity="0"></stop></radialGradient><radialGradient id="r2glow2" gradientUnits="userSpaceOnUse" cx="60" cy="230" r="70"><stop offset="0" stop-color="#FFC56B" stop-opacity=".30"></stop><stop offset="1" stop-color="#FFC56B" stop-opacity="0"></stop></radialGradient><clipPath id="r2win"><polygon points="253.5,83.25 304.5,108.75 304.5,162.75 253.5,137.25"></polygon></clipPath><filter id="r2blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter></defs><polygon points="15,274 195,370 375,274 195,270" fill="rgba(10,4,30,.38)"></polygon><polygon points="195,160 15,250 15,125 195,35" fill="#F0CF86"></polygon><polygon points="195,160 375,250 375,125 195,35" fill="#E3B964"></polygon><rect x="185" y="109.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="177.5" y="99.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="185" y="81.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="177.5" y="71.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="185" y="53.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="170" y="117" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="162.5" y="106.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="170" y="89" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="162.5" y="78.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="170" y="61" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="155" y="124.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="147.5" y="114.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="155" y="96.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="147.5" y="86.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="155" y="68.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="140" y="132" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="132.5" y="121.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="140" y="104" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="132.5" y="93.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="140" y="76" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="125" y="139.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="117.5" y="129.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="125" y="111.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="117.5" y="101.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="125" y="83.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="110" y="147" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="102.5" y="136.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="110" y="119" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="102.5" y="108.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="110" y="91" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="95" y="154.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="87.5" y="144.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="95" y="126.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="87.5" y="116.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="95" y="98.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="80" y="162" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="72.5" y="151.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="80" y="134" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="72.5" y="123.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="80" y="106" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="65" y="169.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="57.5" y="159.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="65" y="141.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="57.5" y="131.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="65" y="113.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="50" y="177" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="42.5" y="166.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="50" y="149" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="42.5" y="138.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="50" y="121" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="35" y="184.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="27.5" y="174.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="35" y="156.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="27.5" y="146.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="35" y="128.5" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="20" y="192" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="12.5" y="181.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="20" y="164" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="12.5" y="153.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="20" y="136" width="3" height="3" fill="#C98A3A" opacity=".55"></rect><rect x="203" y="109.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="210.5" y="99.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="203" y="81.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="210.5" y="71.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="203" y="53.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="218" y="117" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="225.5" y="106.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="218" y="89" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="225.5" y="78.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="218" y="61" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="233" y="124.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="240.5" y="114.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="233" y="96.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="240.5" y="86.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="233" y="68.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="323" y="169.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="330.5" y="159.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="323" y="141.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="330.5" y="131.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="323" y="113.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="338" y="177" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="345.5" y="166.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="338" y="149" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="345.5" y="138.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="338" y="121" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="353" y="184.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="360.5" y="174.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="353" y="156.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="360.5" y="146.25" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="353" y="128.5" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="368" y="192" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="375.5" y="181.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="368" y="164" width="3" height="3" fill="#B97E30" opacity=".55"></rect><rect x="375.5" y="153.75" width="3" height="3" fill="#D7263D" opacity=".55"></rect><rect x="368" y="136" width="3" height="3" fill="#B97E30" opacity=".55"></rect><polygon points="195,160 15,250 15,208 195,118" fill="#2F6B4C"></polygon><polygon points="195,160 375,250 375,208 195,118" fill="#245A3F"></polygon><line x1="180" y1="161.5" x2="180" y2="131.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="157.5" y1="172.75" x2="157.5" y2="142.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="135" y1="184" x2="135" y2="154" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="112.5" y1="195.25" x2="112.5" y2="165.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="90" y1="206.5" x2="90" y2="176.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="67.5" y1="217.75" x2="67.5" y2="187.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="45" y1="229" x2="45" y2="199" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="22.5" y1="240.25" x2="22.5" y2="210.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="210" y1="161.5" x2="210" y2="131.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="232.5" y1="172.75" x2="232.5" y2="142.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="255" y1="184" x2="255" y2="154" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="277.5" y1="195.25" x2="277.5" y2="165.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="300" y1="206.5" x2="300" y2="176.5" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="322.5" y1="217.75" x2="322.5" y2="187.75" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="345" y1="229" x2="345" y2="199" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><line x1="367.5" y1="240.25" x2="367.5" y2="210.25" stroke="rgba(0,0,0,.28)" stroke-width="2"></line><polygon points="195,118 15,208 15,204 195,114" fill="#7A4A26"></polygon><polygon points="195,118 375,208 375,204 195,114" fill="#6B3F20"></polygon><polygon points="195,160 15,250 15,125 195,35" fill="url(#r2dim)"></polygon><polygon points="195,160 375,250 375,125 195,35" fill="url(#r2dim)"></polygon><line x1="195" y1="160" x2="195" y2="35" stroke="rgba(43,26,58,.5)" stroke-width="2"></line><polygon points="15,125 195,35 195,27 7,121" fill="#4A2E5C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="375,125 195,35 195,27 383,121" fill="#3B2449" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="15,250 15,125 7,121 7,246" fill="#5A3A6E" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="375,250 375,125 383,121 383,246" fill="#4A2E5C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="15,250 195,340 195,354 7,260 7,246" fill="#6E3F22" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="195,340 375,250 383,246 383,260 195,354" fill="#57311A" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="195,160 375,250 195,340 15,250" fill="#B8743F"></polygon><line x1="180" y1="167.5" x2="360" y2="257.5" stroke="#95592E" stroke-width="1"></line><line x1="165" y1="175" x2="345" y2="265" stroke="#95592E" stroke-width="1"></line><line x1="150" y1="182.5" x2="330" y2="272.5" stroke="#95592E" stroke-width="1"></line><line x1="135" y1="190" x2="315" y2="280" stroke="#95592E" stroke-width="1"></line><line x1="120" y1="197.5" x2="300" y2="287.5" stroke="#95592E" stroke-width="1"></line><line x1="105" y1="205" x2="285" y2="295" stroke="#95592E" stroke-width="1"></line><line x1="90" y1="212.5" x2="270" y2="302.5" stroke="#95592E" stroke-width="1"></line><line x1="75" y1="220" x2="255" y2="310" stroke="#95592E" stroke-width="1"></line><line x1="60" y1="227.5" x2="240" y2="317.5" stroke="#95592E" stroke-width="1"></line><line x1="45" y1="235" x2="225" y2="325" stroke="#95592E" stroke-width="1"></line><line x1="30" y1="242.5" x2="210" y2="332.5" stroke="#95592E" stroke-width="1"></line><line x1="264" y1="194.5" x2="249" y2="202" stroke="#95592E" stroke-width="1"></line><line x1="354" y1="239.5" x2="339" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="179.5" x2="189" y2="187" stroke="#95592E" stroke-width="1"></line><line x1="294" y1="224.5" x2="279" y2="232" stroke="#95592E" stroke-width="1"></line><line x1="234" y1="209.5" x2="219" y2="217" stroke="#95592E" stroke-width="1"></line><line x1="324" y1="254.5" x2="309" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="174" y1="194.5" x2="159" y2="202" stroke="#95592E" stroke-width="1"></line><line x1="264" y1="239.5" x2="249" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="224.5" x2="189" y2="232" stroke="#95592E" stroke-width="1"></line><line x1="294" y1="269.5" x2="279" y2="277" stroke="#95592E" stroke-width="1"></line><line x1="144" y1="209.5" x2="129" y2="217" stroke="#95592E" stroke-width="1"></line><line x1="234" y1="254.5" x2="219" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="174" y1="239.5" x2="159" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="264" y1="284.5" x2="249" y2="292" stroke="#95592E" stroke-width="1"></line><line x1="114" y1="224.5" x2="99" y2="232" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="269.5" x2="189" y2="277" stroke="#95592E" stroke-width="1"></line><line x1="144" y1="254.5" x2="129" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="234" y1="299.5" x2="219" y2="307" stroke="#95592E" stroke-width="1"></line><line x1="84" y1="239.5" x2="69" y2="247" stroke="#95592E" stroke-width="1"></line><line x1="174" y1="284.5" x2="159" y2="292" stroke="#95592E" stroke-width="1"></line><line x1="114" y1="269.5" x2="99" y2="277" stroke="#95592E" stroke-width="1"></line><line x1="204" y1="314.5" x2="189" y2="322" stroke="#95592E" stroke-width="1"></line><line x1="54" y1="254.5" x2="39" y2="262" stroke="#95592E" stroke-width="1"></line><line x1="144" y1="299.5" x2="129" y2="307" stroke="#95592E" stroke-width="1"></line><polygon points="244.5,189.3 304.5,219.3 210,248.5 150,218.5" fill="rgba(200,212,255,.26)"></polygon><line x1="274.5" y1="204.25" x2="180" y2="233.5" stroke="rgba(70,40,110,.25)" stroke-width="3"></line><line x1="196.5" y1="204.25" x2="256.5" y2="234.25" stroke="rgba(70,40,110,.25)" stroke-width="3"></line><line x1="234" y1="58.5" x2="324" y2="103.5" stroke="#5E3A1C" stroke-width="3"></line><g aria-hidden="true"><polygon points="241.5,59.3 316.5,96.8 316.5,186.8 241.5,149.3" fill="transparent"></polygon><polygon points="249,75 309,105 309,171 249,141" fill="#7A4A26" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="253.5,83.3 304.5,108.8 304.5,162.8 253.5,137.3" fill="url(#r2sky)"></polygon><g clip-path="url(#r2win)"><rect x="258" y="95.5" width="3" height="3" fill="#FFF3C2" class="" style="animation-delay:0s"></rect><rect x="268.5" y="108.75" width="2" height="2" fill="#FFF3C2" class="tw" style="animation-delay:0.4s"></rect><rect x="285" y="105" width="2" height="2" fill="#FFF3C2" class="" style="animation-delay:0.8s"></rect><rect x="298.5" y="121.75" width="3" height="3" fill="#FFF3C2" class="tw" style="animation-delay:1.2000000000000002s"></rect><rect x="262.5" y="119.75" width="2" height="2" fill="#FFF3C2" class="" style="animation-delay:1.6s"></rect><rect x="294" y="131.5" width="2" height="2" fill="#FFF3C2" class="tw" style="animation-delay:2s"></rect><rect x="276" y="116.5" width="3" height="3" fill="#FFF3C2" class="" style="animation-delay:2.4000000000000004s"></rect><rect x="295.5" y="108.25" width="8" height="8" fill="#FFF3C2"></rect><rect x="298.5" y="107.25" width="7" height="7" fill="#1A2557"></rect><polygon points="253.5,137.3 253.5,127.3 270,131.5 285,145 304.5,150.8 304.5,162.8" fill="#E9EEF8"></polygon><polygon points="288,126.5 293,140.5 283,140.5" fill="#1E3A32"></polygon><rect x="258" y="87.5" width="2" height="2" fill="#fff" class="flake" style="animation-delay:0s"></rect><rect x="266.1" y="104.55000000000001" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-1s"></rect><rect x="274.2" y="121.6" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-2s"></rect><rect x="282.3" y="108.65" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-3s"></rect><rect x="290.4" y="125.69999999999999" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-4s"></rect><rect x="298.5" y="112.75" width="2" height="2" fill="#fff" class="flake" style="animation-delay:-5s"></rect></g><line x1="279" y1="96" x2="279" y2="150" stroke="#7A4A26" stroke-width="3"></line><line x1="253.5" y1="110.25" x2="304.5" y2="135.75" stroke="#7A4A26" stroke-width="3"></line><polygon points="246,139.5 312,172.5 305.4,179.8 239.4,146.8" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="235.5,60.3 252,68.5 247.5,146.3 234,139.5" fill="#C8283B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="306,95.5 322.5,103.8 324,184.5 310.5,177.8" fill="#C8283B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><line x1="240" y1="66.5" x2="240" y2="138.5" stroke="#9E1B2C" stroke-width="2"></line><line x1="244.5" y1="68.75" x2="244.5" y2="140.75" stroke="#9E1B2C" stroke-width="2"></line><line x1="313.5" y1="103.25" x2="313.5" y2="175.25" stroke="#9E1B2C" stroke-width="2"></line><line x1="318" y1="105.5" x2="318" y2="177.5" stroke="#9E1B2C" stroke-width="2"></line></g><polygon points="253.5,83.3 304.5,108.8 210,248.5 150,218.5" fill="url(#r2shaft)"></polygon><polygon points="154.5,202.8 154.5,202.8 90,235 67.5,223.8 81,217 103.5,228.3" fill="rgba(70,34,120,.36)"></polygon><polygon points="81,217 103.5,228.3 103.5,146.3 81,135" fill="#6E4421" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="154.5,202.8 103.5,228.3 103.5,146.3 154.5,120.8" fill="#5E3A1C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="132,109.5 154.5,120.8 103.5,146.3 81,135" fill="#8A5A2B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="154.5,194.8 103.5,220.3 103.5,218.3 154.5,192.8" fill="#3E2412"></polygon><polygon points="151.5,194.3 148.8,195.6 148.8,181.6 151.5,180.3" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="148.4,195.8 144.8,197.6 144.8,180.6 148.4,178.8" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="144.3,197.9 139.8,200.1 139.8,180.1 144.3,177.9" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="139.4,200.3 136.6,201.7 136.6,178.7 139.4,177.3" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="136.2,201.9 132.6,203.7 132.6,189.7 136.2,187.9" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="128.5,205.7 125.8,207.1 125.8,187.1 128.5,185.7" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="125.4,207.3 121.8,209.1 121.8,186.1 125.4,184.3" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="121.3,209.3 116.8,211.6 116.8,197.6 121.3,195.3" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="116.4,211.8 113.7,213.2 113.7,196.2 116.4,194.8" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="113.2,213.4 109.6,215.2 109.6,195.2 113.2,193.4" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="154.5,168.8 103.5,194.3 103.5,192.3 154.5,166.8" fill="#3E2412"></polygon><polygon points="151.5,168.3 147.9,170.1 147.9,147.1 151.5,145.3" fill="#F5C842" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="147.5,170.3 143,172.5 143,158.5 147.5,156.3" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="142.5,172.8 139.8,174.1 139.8,157.1 142.5,155.8" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="139.4,174.3 135.8,176.1 135.8,156.1 139.4,154.3" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="131.7,178.2 129,179.5 129,165.5 131.7,164.2" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="128.6,179.7 125,181.5 125,164.5 128.6,162.7" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="124.5,181.8 120,184 120,164 124.5,161.8" fill="#F5C842" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="119.5,184.2 116.9,185.6 116.9,162.6 119.5,161.2" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="116.4,185.8 112.8,187.6 112.8,173.6 116.4,171.8" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="108.7,189.6 106,191 106,171 108.7,169.6" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="154.5,144.8 103.5,170.3 103.5,168.3 154.5,142.8" fill="#3E2412"></polygon><polygon points="151.5,144.3 147,146.5 147,126.5 151.5,124.3" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="146.6,146.7 143.9,148.1 143.9,125.1 146.6,123.7" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="143.4,148.3 139.8,150.1 139.8,136.1 143.4,134.3" fill="#F5C842" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="135.8,152.1 133,153.5 133,133.5 135.8,132.1" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="132.6,153.7 129,155.5 129,132.5 132.6,130.7" fill="#2F8A4E" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="128.5,155.7 124,158 124,144 128.5,141.7" fill="#FF8A1F" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="123.6,158.2 120.9,159.6 120.9,142.6 123.6,141.2" fill="#3E7FC6" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="120.4,159.8 116.8,161.6 116.8,141.6 120.4,139.8" fill="#8E5BC4" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="112.8,163.6 110.1,165 110.1,151 112.8,149.6" fill="#F4E7CF" stroke="#2B1A3A" stroke-width="0.8"></polygon><polygon points="109.6,165.2 106,167 106,150 109.6,148.2" fill="#D7263D" stroke="#2B1A3A" stroke-width="0.8"></polygon><rect x="127" y="109.5" width="2" height="2" fill="#D9A21B"></rect><rect x="129" y="109.5" width="2" height="2" fill="#F5C842"></rect><rect x="131" y="109.5" width="2" height="2" fill="#F5C842"></rect><rect x="133" y="109.5" width="2" height="2" fill="#F5C842"></rect><rect x="135" y="109.5" width="2" height="2" fill="#D9A21B"></rect><rect x="125" y="111.5" width="2" height="2" fill="#D9A21B"></rect><rect x="127" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="129" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="131" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="133" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="135" y="111.5" width="2" height="2" fill="#F5C842"></rect><rect x="137" y="111.5" width="2" height="2" fill="#D9A21B"></rect><rect x="123" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="125" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="127" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="129" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="131" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="133" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="135" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="137" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="139" y="113.5" width="2" height="2" fill="#D9A21B"></rect><rect x="131" y="115.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="131" y="117.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="129" y="119.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="131" y="119.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="133" y="119.5" width="2" height="2" fill="#5E3A1C"></rect><rect x="110.5" y="193.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="193.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="193.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="195.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="112.5" y="195.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="114.5" y="195.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="110.5" y="197.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="197.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="197.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="199.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="199.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="199.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="116.5" y="201.75" width="2" height="2" fill="#D7263D"></rect><rect x="110.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="116.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="118.5" y="203.75" width="2" height="2" fill="#D7263D"></rect><rect x="112.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><rect x="114.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><rect x="116.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><rect x="118.5" y="205.75" width="2" height="2" fill="#D7263D"></rect><polygon points="172.5,246.3 172.5,246.3 130.5,267.3 102,253 115.5,246.3 144,260.5" fill="rgba(70,34,120,.36)"></polygon><polygon points="115.5,246.3 144,260.5 144,253.5 115.5,239.3" fill="#D9A21B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="172.5,246.3 144,260.5 144,253.5 172.5,239.3" fill="#B8860B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="144,225 172.5,239.3 144,253.5 115.5,239.3" fill="#F5C842" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><g><rect x="141" y="189" width="3" height="3" fill="#FFFFFF"></rect><rect x="144" y="189" width="3" height="3" fill="#FFFFFF"></rect><rect x="138" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="141" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="144" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="147" y="192" width="3" height="3" fill="#FFFFFF"></rect><rect x="135" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="138" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="141" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="144" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="147" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="150" y="195" width="3" height="3" fill="#D7263D"></rect><rect x="132" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="135" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="138" y="198" width="3" height="3" fill="#9E1B2C"></rect><rect x="141" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="144" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="147" y="198" width="3" height="3" fill="#9E1B2C"></rect><rect x="150" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="153" y="198" width="3" height="3" fill="#D7263D"></rect><rect x="129" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="132" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="135" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="138" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="141" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="144" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="147" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="150" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="153" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="156" y="201" width="3" height="3" fill="#FFFFFF"></rect><rect x="129" y="204" width="3" height="3" fill="#141414"></rect><rect x="132" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="204" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="204" width="3" height="3" fill="#141414"></rect><rect x="126" y="207" width="3" height="3" fill="#141414"></rect><rect x="129" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="132" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="207" width="3" height="3" fill="#FFD9B8"></rect><rect x="159" y="207" width="3" height="3" fill="#141414"></rect><rect x="126" y="210" width="3" height="3" fill="#141414"></rect><rect x="129" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="132" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="210" width="3" height="3" fill="#141414"></rect><rect x="138" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="210" width="3" height="3" fill="#141414"></rect><rect x="153" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="210" width="3" height="3" fill="#FFD9B8"></rect><rect x="159" y="210" width="3" height="3" fill="#141414"></rect><rect x="126" y="213" width="3" height="3" fill="#141414"></rect><rect x="129" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="132" y="213" width="3" height="3" fill="#F4A6B8"></rect><rect x="135" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="144" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="147" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="213" width="3" height="3" fill="#F4A6B8"></rect><rect x="156" y="213" width="3" height="3" fill="#FFD9B8"></rect><rect x="159" y="213" width="3" height="3" fill="#141414"></rect><rect x="129" y="216" width="3" height="3" fill="#141414"></rect><rect x="132" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="135" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="138" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="141" y="216" width="3" height="3" fill="#F0A987"></rect><rect x="144" y="216" width="3" height="3" fill="#F0A987"></rect><rect x="147" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="150" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="153" y="216" width="3" height="3" fill="#FFD9B8"></rect><rect x="156" y="216" width="3" height="3" fill="#141414"></rect><rect x="132" y="219" width="3" height="3" fill="#141414"></rect><rect x="135" y="219" width="3" height="3" fill="#141414"></rect><rect x="138" y="219" width="3" height="3" fill="#141414"></rect><rect x="141" y="219" width="3" height="3" fill="#141414"></rect><rect x="144" y="219" width="3" height="3" fill="#141414"></rect><rect x="147" y="219" width="3" height="3" fill="#141414"></rect><rect x="150" y="219" width="3" height="3" fill="#141414"></rect><rect x="153" y="219" width="3" height="3" fill="#141414"></rect><rect x="129" y="222" width="3" height="3" fill="#141414"></rect><rect x="132" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="135" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="138" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="141" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="144" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="147" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="150" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="153" y="222" width="3" height="3" fill="#2F8A4E"></rect><rect x="156" y="222" width="3" height="3" fill="#141414"></rect><rect x="126" y="225" width="3" height="3" fill="#141414"></rect><rect x="129" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="132" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="135" y="225" width="3" height="3" fill="#1E5E36"></rect><rect x="138" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="141" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="144" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="147" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="150" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="153" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="156" y="225" width="3" height="3" fill="#2F8A4E"></rect><rect x="159" y="225" width="3" height="3" fill="#141414"></rect><rect x="126" y="228" width="3" height="3" fill="#141414"></rect><rect x="129" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="132" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="135" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="138" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="141" y="228" width="3" height="3" fill="#2F8A4E"></rect><rect x="144" y="228" width="3" height="3" fill="#1E5E36"></rect><rect x="147" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="150" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="153" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="156" y="228" width="3" height="3" fill="#E9E2D0"></rect><rect x="159" y="228" width="3" height="3" fill="#141414"></rect><rect x="129" y="231" width="3" height="3" fill="#141414"></rect><rect x="132" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="135" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="138" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="141" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="144" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="147" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="150" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="153" y="231" width="3" height="3" fill="#E9E2D0"></rect><rect x="156" y="231" width="3" height="3" fill="#141414"></rect><rect x="129" y="234" width="3" height="3" fill="#141414"></rect><rect x="132" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="135" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="138" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="141" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="144" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="147" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="150" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="153" y="234" width="3" height="3" fill="#E9E2D0"></rect><rect x="156" y="234" width="3" height="3" fill="#141414"></rect><rect x="132" y="237" width="3" height="3" fill="#141414"></rect><rect x="135" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="138" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="141" y="237" width="3" height="3" fill="#141414"></rect><rect x="147" y="237" width="3" height="3" fill="#141414"></rect><rect x="150" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="153" y="237" width="3" height="3" fill="#8A5A2B"></rect><rect x="156" y="237" width="3" height="3" fill="#141414"></rect><rect x="132" y="240" width="3" height="3" fill="#141414"></rect><rect x="135" y="240" width="3" height="3" fill="#141414"></rect><rect x="138" y="240" width="3" height="3" fill="#141414"></rect><rect x="147" y="240" width="3" height="3" fill="#141414"></rect><rect x="150" y="240" width="3" height="3" fill="#141414"></rect><rect x="153" y="240" width="3" height="3" fill="#141414"></rect></g><polygon points="252,266.5 252,266.5 211.5,286.8 177,269.5 190.5,262.8 225,280" fill="rgba(70,34,120,.36)"></polygon><polygon points="190.5,262.8 225,280 225,264 190.5,246.8" fill="#6E4421" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="252,266.5 225,280 225,264 252,250.5" fill="#5E3A1C" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><polygon points="217.5,233.3 252,250.5 225,264 190.5,246.8" fill="#8A5A2B" stroke="#2B1A3A" stroke-width="1.5" stroke-linejoin="round"></polygon><rect x="234.5" y="237.75" width="2" height="2" fill="#FFF3D6"></rect><rect x="238.5" y="237.75" width="2" height="2" fill="#FFF3D6"></rect><rect x="232.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="236.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="238.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="240.5" y="241.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="243.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="243.75" width="2" height="2" fill="#D7263D"></rect><rect x="236.5" y="243.75" width="2" height="2" fill="#D7263D"></rect><rect x="238.5" y="243.75" width="2" height="2" fill="#D7263D"></rect><rect x="240.5" y="243.75" width="2" height="2" fill="#141414"></rect><rect x="242.5" y="243.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="245.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="245.75" width="2" height="2" fill="#D7263D"></rect><rect x="236.5" y="245.75" width="2" height="2" fill="#FFFFFF"></rect><rect x="238.5" y="245.75" width="2" height="2" fill="#D7263D"></rect><rect x="240.5" y="245.75" width="2" height="2" fill="#141414"></rect><rect x="244.5" y="245.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="247.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="247.75" width="2" height="2" fill="#D7263D"></rect><rect x="236.5" y="247.75" width="2" height="2" fill="#D7263D"></rect><rect x="238.5" y="247.75" width="2" height="2" fill="#D7263D"></rect><rect x="240.5" y="247.75" width="2" height="2" fill="#141414"></rect><rect x="242.5" y="247.75" width="2" height="2" fill="#141414"></rect><rect x="232.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="234.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="236.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="238.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="240.5" y="249.75" width="2" height="2" fill="#141414"></rect><rect x="0" y="0" width="390" height="400" fill="url(#r2glow)" pointer-events="none"></rect><rect x="0" y="0" width="390" height="400" fill="url(#r2glow2)" pointer-events="none"></rect></svg></template>
+<script>
+(function(){
+"use strict";
+/* ---------- 도구: 픽셀 그림 ---------- */
+function PX(rows,pal,s,label){
+  var w=0,out='';
+  rows.forEach(function(r,y){w=Math.max(w,r.length);for(var x=0;x<r.length;x++){var c=r[x];if(c==='.'||c===' ')continue;out+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+(pal[c]||'currentColor')+'"/>';}});
+  return '<svg width="'+(w*s)+'" height="'+(rows.length*s)+'" viewBox="0 0 '+w+' '+rows.length+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+out+'</svg>';
+}
+var PEOPLE={
+  red:{pal:{k:'#141414',r:'#C8323C',w:'#FFFFFF',h:'#3A2418',s:'#E8C7A0',c:'#E29A9A',g:'#467A4C'}},
+  blue:{pal:{k:'#141414',r:'#2E5FA8',w:'#FFFFFF',h:'#3A2418',s:'#D9A878',c:'#E29A9A',g:'#C8323C'}},
+  purple:{pal:{k:'#141414',r:'#7A4CA8',w:'#F3E1CC',h:'#141414',s:'#B07850',c:'#D98E8E',g:'#4A6EA8'}},
+  white:{pal:{k:'#141414',r:'#F3F0E6',w:'#B9D3F0',h:'#D8C9A8',s:'#F2DCC0',c:'#E29A9A',g:'#C8323C'}}
+};
+var HEAD=[
+"...kkkk...",
+"..krrrrk..",
+".krrrrrrk.",
+".kwwwwwwk.",
+".khssssshk".slice(0,10),
+".kskssksk.",
+".kcsssscsk",
+"..ksssssk.",
+"...kkkk..."];
+var FULL=HEAD.concat([
+"..kggggk..",
+".kggrrggk.",
+".kggggggk.",
+"..kk..kk.."]);
+function face(kind,s){var p=PEOPLE[kind];return PX(HEAD,p.pal,s||3);}
+function person(kind,s){var p=PEOPLE[kind];return PX(FULL,p.pal,s||9);}
+function ico(name,s){
+  var M={
+   back:["...#...","..#....",".#.....","#######",".#.....","..#....","...#..."],
+   arrow:["......#..",".......#.","#########",".......#.","......#.."],
+   chev:["#..",".#.","..#",".#.","#.."],
+   pause:[".#.#.",".#.#.",".#.#.",".#.#.",".#.#."],
+   play:["#....","##...","###..","##...","#...."],
+   pen:[".....##","....###","...###.","..###..",".###...",".##....","#......"],
+   ref:[".####.","#....#","#..##.","...#..","..#...",".#...."],
+   home:["....#....","...###...","..#####..",".#######.",".##...##.",".##.#.##.",".##.#.##.",".#######."],
+   book:["###.###","#.#.#.#","#.#.#.#","#.#.#.#","#.#.#.#","#######"],
+   tree:["...#...","..###..","...#...",".#####.","..###..","#######","...#..."],
+   dots:["#.#.#"],
+   mail:["#########","##.....##","#.#...#.#","#..#.#..#","#...#...#","#########"],
+   plus:["..#..","..#..","#####","..#..","..#.."],
+   x:["#...#",".#.#.","..#..",".#.#.","#...#"]
+  };
+  var rows=M[name];return PX(rows,{},s||3);
+}
+function treeBig(){
+  var pal={g:'#2F7A45',d:'#1E5632',y:'#F5C842',r:'#C8323C',b:'#7A3B1E',w:'#fff',o:'#E8943A'};
+  return PX(["....y....","....g....","...ggg...","..gdggg..","...ggg...","..gggrg..","..ggggg..",".ggrgggg.","...gggg..","..ggogggg","....b....","...rrr..."].map(function(r){return r.slice(0,9);}),pal,4);
+}
+function room(){return document.getElementById('roomT').content.firstElementChild.outerHTML;}
+function statusBar(){return '<div class="st"><span>9:41</span><span aria-hidden="true">●●● ▮</span></div>';}
+function tabs(on){
+  var T=[['아지트','home'],['다이어리','book'],['시즌','tree'],['더보기','dots']];
+  return '<nav class="tabs2" aria-label="큰 이동">'+T.map(function(t){return '<a href="#" class="'+(t[0]===on?'on':'')+'">'+ico(t[1],3)+t[0]+'</a>';}).join('')+'</nav>';
+}
+function shot(id,title,tag,inner,cls){
+  return '<figure class="shot'+(cls?' '+cls:'')+'" data-shot="'+id+'"><h3>'+id+' · '+title+(tag?' <span class="tag'+(tag==='추천'?' rec':'')+'">'+tag+'</span>':'')+'</h3>'+inner+'</figure>';
+}
+function phone(inner,cls){return '<div class="phone '+(cls||'')+'">'+inner+'</div>';}
+function desk(inner,cls,dim,bg){return '<div class="desk '+(bg||'theme-night')+'" data-desk="1"><div class="phone col '+(cls||'')+'">'+inner+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
+
+/* ================= 2차 시안 ================= */
+/* ---------- 픽셀 그림: 아지트 탭 행동 카드 아이콘 둘 + 변경권 표 ---------- */
+var PALX={k:'#141414',g:'#2F7A45',d:'#1E5632',y:'#F5C842',r:'#C8323C',b:'#7A3B1E',o:'#E8943A',w:'#F4E7CF',s:'#6E4421'};
+/* 새 시즌 만들기: 별 달린 작은 트리를 화분에 심음. 11칸 x 11칸, 칸 3px = 33px, 아이콘 칸(48) 가운데 */
+var TREE=[
+ ".....y.....",
+ "....kgk....",
+ "...kgrgk...",
+ "...kgggk...",
+ "..kgggogk..",
+ "..kgggggk..",
+ ".kgdgggrgk.",
+ "....kbk....",
+ "..kkkkkkk..",
+ "..kssssssk.".slice(0,11),
+ "...kkkkkk.."
+];
+/* 초대 코드로 들어가기: 하트 봉인 편지 */
+var MAIL=[
+ "kkkkkkkkkkk",
+ "kkwwwwwwwkk",
+ "kwkwwwwwkwk",
+ "kwwkwwwkwwk",
+ "kwwwkwkwwwk",
+ "kwwwwkwwwwk",
+ "kwwwrwrwwwk",
+ "kwwwwrwwwwk",
+ "kkkkkkkkkkk"
+];
+/* 변경권 표: 11칸 x 7칸, 칸 2px = 22x14. 양 옆이 파인 표, 가운데 점선 */
+var STUB=[
+ ".kkkkkkkkk.",
+ "kyyyydyyyyk",
+ ".yyyyyyyyy.",
+ "kyyyydyyyyk",
+ ".yyyyyyyyy.",
+ "kyyyydyyyyk",
+ ".kkkkkkkkk."
+];
+var PALU={k:'#8A8576',y:'#D9D4C7',d:'#B9B3A4'};
+function pix(rows,pal,s){return PX(rows,pal,s);}
+var SWAP=["....#..","#######","....#..",".......","..#....","#######","..#...."];
+function iconMake(s){return pix(TREE,PALX,s||3);}
+function iconCode(s){return pix(MAIL,PALX,s||3);}
+function stubI(used){return '<span class="stubw" aria-hidden="true">'+pix(STUB,used?PALU:PALX,2)+'</span>';}
+
+/* ---------- 1 행동 카드 ---------- */
+var CODE='초대 코드로 들어가기', NEWS='새 시즌 만들기';
+var COPY_NEWS=['질문을 고르고 사람을 불러요','내 질문으로 시즌을 열어요','함께 돌아볼 질문을 골라요'];
+var COPY_CODE=['받은 코드로 마당에 들어가요','초대받은 시즌에 함께해요','받은 코드를 적어 들어가요'];
+var CHEV=function(){return ico('chev',3);};
+function card2(cls,icon,name,desc,aria){
+  return '<button class="ac2 '+cls+'" type="button"><span class="ic" aria-hidden="true">'+icon+'</span><span class="tx"><b>'+name+'</b><span>'+desc+'</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button>';
+}
+function azUnder(mode,dn,dc){
+  dn=dn||COPY_NEWS[0];dc=dc||COPY_CODE[0];
+  if(mode==='prev'){ // 1차 안 B(같은 종이 카드 둘)
+    return '<div class="under"><button class="ac" type="button"><span class="ic hot" aria-hidden="true">'+ico('tree',4)+'</span><span class="tx"><b>'+NEWS+'</b><span>질문을 고르고 친구를 불러요</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button>'+
+     '<button class="ac" type="button"><span class="ic" aria-hidden="true">'+ico('mail',3)+'</span><span class="tx"><b>'+CODE+'</b><span>받은 코드로 그 시즌 마당에 가요</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button></div>';
+  }
+  if(mode==='B1'){
+    return '<div class="under">'+card2('main',iconMake(3),NEWS,dn)+card2('quiet',iconCode(3),CODE,dc)+'</div>';
+  }
+  if(mode==='B2'){
+    var t=function(cls,icon,name,desc){return '<button class="ac2 '+cls+'" type="button"><span class="ic" aria-hidden="true">'+icon+'</span><span class="tx"><b>'+name+'</b><span>'+desc+'</span></span></button>';};
+    return '<div class="under"><div class="tg">'+t('main',iconMake(3),NEWS,'질문을 고르고 사람을 불러요')+t('quiet',iconCode(3),CODE,'받은 코드로 마당에 들어가요')+'</div></div>';
+  }
+  if(mode==='B3'){ // 같은 종이 카드지만 아이콘 칸 색과 순서로만 위계(1차 안 B에 가까움, 아이콘 3px 규칙 적용)
+    return '<div class="under"><button class="ac" type="button"><span class="ic hot" aria-hidden="true">'+iconMake(3)+'</span><span class="tx"><b>'+NEWS+'</b><span>'+dn+'</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button>'+
+     '<button class="ac" type="button"><span class="ic" aria-hidden="true">'+iconCode(3)+'</span><span class="tx"><b>'+CODE+'</b><span>'+dc+'</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button></div>';
+  }
+}
+function azPhone2(mode,wide){
+  var bub='<div class="bw" style="left:'+(wide?177:144)+'px;top:'+(wide?152:140)+'px"><div class="bub guide bub1"><span>눌러서 말풍선을 쓸 수 있어요</span></div><span class="tail"></span></div>';
+  return (wide?'':statusBar())+'<div class="head"><h1>나의 아지트</h1></div><div class="roomb">'+room()+bub+'</div>'+azUnder(mode)+tabs('아지트');
+}
+
+/* ---------- 2 방 모서리 단추 ---------- */
+var NAME={pause:'말풍선 멈춤',play:'말풍선 계속 돌리기',pen:'말풍선 쓰기'};
+var TXT={pause:'멈춤',play:'계속',pen:'말풍선 쓰기'};
+function tool(kind,style){
+  var ic=kind==='pen'?ico('pen',3):kind==='play'?ico('play',3):ico('pause',3);
+  if(style==='round')return '<button class="tool round" type="button" aria-label="'+NAME[kind]+'">'+ic+'</button>';
+  return '<button class="tool pill" type="button" aria-label="'+NAME[kind]+'">'+ic+'<span>'+TXT[kind]+'</span></button>';
+}
+function bub1(text,x,y){return '<div class="bw" style="left:'+x+'px;top:'+y+'px"><div class="bub bub1"><span>'+text+'</span></div><span class="tail"></span></div>';}
+function otherHead(){return '<div style="flex:none;height:56px;display:flex;align-items:center;padding:0 8px"><button class="ibtn" type="button" aria-label="뒤로">'+ico('back',3)+'</button><span style="display:flex;align-items:center;gap:8px;font:var(--t-title);color:var(--on-bg)"><span class="fav" style="width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);background:var(--paper2);overflow:hidden">'+face('blue',2)+'</span>몽글의 아지트</span></div>';}
+/* o.layout: 'R-icon' | 'R-text' | 'L-text' | 'split'. o.other: 남의 방(멈춤만) */
+function roomPhone(o){
+  var tools;
+  var st=o.style||'pill';
+  if(o.layout==='R'){
+    tools='<div class="room-tools r">'+(o.other?'':tool('pen',st))+tool(o.state||'pause',st)+'</div>';
+  }else if(o.layout==='L'){
+    tools='<div class="room-tools l">'+tool(o.state||'pause',st)+(o.other?'':tool('pen',st))+'</div>';
+  }else{ // split
+    tools='<div class="room-tools l">'+tool(o.state||'pause',st)+'</div>'+(o.other?'':'<div class="room-tools r">'+tool('pen',st)+'</div>');
+  }
+  var below=o.other?'<div style="flex:1;background:var(--bg)"></div>':'<div class="under"><button class="ac2 main" type="button"><span class="ic" aria-hidden="true">'+iconMake(3)+'</span><span class="tx"><b>'+NEWS+'</b><span>'+COPY_NEWS[0]+'</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button><button class="ac2 quiet" type="button"><span class="ic" aria-hidden="true">'+iconCode(3)+'</span><span class="tx"><b>'+CODE+'</b><span>'+COPY_CODE[0]+'</span></span><span class="chev" aria-hidden="true">'+CHEV()+'</span></button></div>';
+  var bx=o.wide?200:144, by=o.wide?150:140;
+  return (o.wide?'':statusBar())+(o.other?otherHead():'<div class="head"><h1>나의 아지트</h1></div>')+'<div class="roomb">'+room()+bub1(o.text||'안녕!',bx,by)+tools+'</div>'+below+tabs('아지트');
+}
+
+/* ---------- 3 프로필 수정 ---------- */
+var ONCE='한 번만 바꿀 수 있어요.', DONE='이미 바꿨어요.';
+function ppHead(){return statusBar()+'<div class="hd3"><button class="ibtn" type="button" aria-label="뒤로">'+ico('back',3)+'</button></div>';}
+function facew(sm,badge,kind){return '<div class="facewrap'+(sm?' sm':'')+'"><div class="circ">'+person(kind||'red',sm?7:8)+'</div>'+(badge?'<button class="bdg" type="button" aria-label="얼굴 바꾸기">'+pix(SWAP,{},3)+'</button>':'')+'</div>';}
+function onceLine(used,center){return '<p class="once'+(center?' c':'')+'">'+stubI(used)+(used?DONE:ONCE)+'</p>';}
+function nickBlock(o){
+  o=o||{};
+  var f='<div class="field'+(o.edit?' on':'')+'">'+(o.edit?'DgGdd<span class="caret"></span>':'DgGd')+'</div>';
+  return '<div style="display:flex;flex-direction:column;gap:8px"><p class="lab">닉네임</p>'+f+onceLine(false)+(o.edit&&!o.noBtn?'<button class="pb" type="button" style="margin-top:8px">닉네임 바꾸기</button>':'')+'</div>';
+}
+function sheetFace(){
+  return '<div class="scrim2"></div><div class="sheet2"><div class="grip"></div><div class="sh-h"><b>얼굴 바꾸기</b><button class="x" type="button" aria-label="닫기">'+ico('x',3)+'</button></div>'+
+   facew(true,false,'blue')+'<div style="align-self:center"><button class="lns" type="button">다른 얼굴</button></div>'+onceLine(false,true)+'<button class="pb" type="button">이 얼굴로 바꾸기</button></div>';
+}
+/* C1: 한 화면 + 얼굴 시트 */
+function c1(state){
+  var body='<h1>프로필 수정</h1><div style="display:flex;flex-direction:column;gap:8px"><p class="lab">얼굴</p>'+facew(false,true)+onceLine(false,true)+'</div>'+nickBlock({edit:state==='nick'});
+  return ppHead()+'<div class="bd">'+body+'</div>'+(state==='sheet'?sheetFace():'');
+}
+/* C2: 줄 목록 → 항목 전용 화면 */
+function c2(state){
+  var rowFace='<button class="prow" type="button"><span class="av2" aria-hidden="true">'+person('red',3)+'</span><span class="rt"><b>얼굴</b><span>'+ONCE+'</span></span>'+stubI(false)+'<span class="chv" aria-hidden="true">'+CHEV()+'</span></button>';
+  var rowNick='<button class="prow" type="button"><span class="rt"><b>닉네임</b><span class="val">DgGd</span><span>'+ONCE+'</span></span>'+stubI(false)+'<span class="chv" aria-hidden="true">'+CHEV()+'</span></button>';
+  var rowNickLocked='<div class="prow locked"><span class="rt"><b>닉네임</b><span class="val" style="color:var(--meta)">DgGdd</span><span>'+DONE+'</span></span>'+stubI(true)+'<span class="chv" style="visibility:hidden"></span></div>';
+  if(state==='list')return ppHead()+'<div class="bd"><h1>프로필 수정</h1><div>'+rowFace+rowNick+'</div></div>';
+  if(state==='locked')return ppHead()+'<div class="bd"><h1>프로필 수정</h1><div>'+rowFace+rowNickLocked+'</div></div>';
+  if(state==='face')return ppHead()+'<div class="bd"><h1>얼굴 바꾸기</h1>'+facew(false,false,'blue')+'<div style="align-self:center"><button class="lns" type="button">다른 얼굴</button></div>'+onceLine(false,true)+'</div><div class="bbar"><button class="pb" type="button">이 얼굴로 바꾸기</button></div>';
+  return ppHead()+'<div class="bd"><h1>닉네임 바꾸기</h1><div style="display:flex;flex-direction:column;gap:8px"><p class="lab">닉네임</p><div class="field on">DgGdd<span class="caret"></span></div>'+onceLine(false)+'</div></div><div class="bbar"><button class="pb" type="button">닉네임 바꾸기</button></div>';
+}
+/* C3: 한 장 위에서 필름 줄로 고르기 */
+function frame(label,face_,sel){return '<button class="frame'+(sel?' sel':'')+'" type="button" aria-label="'+label+(sel?', 고른 얼굴':'')+'" aria-pressed="'+(sel?'true':'false')+'"><span style="flex:1;display:grid;place-items:center">'+face_+'</span><span>'+label+'</span></button>';}
+function c3(state){
+  var now=face('red',4), nw=face('blue',4);
+  var strip;
+  if(state==='view')strip=frame('지금',now,true)+'<button class="frame plus" type="button" aria-label="다른 얼굴">'+ico('plus',3)+'<span>다른 얼굴</span></button>';
+  else strip=frame('지금',now,false)+frame('새 얼굴',nw,true)+'<button class="frame plus" type="button" aria-label="다른 얼굴">'+ico('plus',3)+'<span>다른 얼굴</span></button>';
+  var card='<div class="card2"><div class="top"><p class="lab">얼굴</p></div>'+facew(true,false,state==='view'?'red':'blue')+'<div class="film">'+strip+'</div>'+onceLine(false,true)+'</div>';
+  var edit=state==='nick';
+  var bar='';
+  if(state==='face')bar='<div class="bbar"><button class="pb" type="button">이 얼굴로 바꾸기</button></div>';
+  if(state==='nick')bar='<div class="bbar"><button class="pb" type="button">닉네임 바꾸기</button></div>';
+  return ppHead()+'<div class="bd"><h1>프로필 수정</h1>'+card+nickBlock({edit:edit,noBtn:true})+'</div>'+bar;
+}
+
+/* ---------- 쪽 조립 ---------- */
+var H=[];
+function P(s){H.push(s);}
+function box(h,body,rec){return '<div class="box'+(rec?' rec':'')+'"><h3>'+h+'</h3>'+body+'</div>';}
+function sec(id,title,size){return '<section class="sec" id="'+id+'"><h2>'+title+'<span class="size">크기: '+size+'</span></h2>';}
+var ROW='<div class="rw">', END='</div>';
+
+P('<h1 class="pt">#644 2차 시안: 행동 카드, 방 모서리 단추, 프로필 수정</h1>');
+P('<p class="lead">대표 12-21 결정 뒤 다시 그린 셋입니다. 1) 아지트 탭 아래 두 버튼은 행동 카드(안 B)로 정해졌고, 무게와 아이콘·문구를 그렸습니다. 2) 멈춤·연필 버튼을 말풍선에서 떼어 방 모서리로 옮기는 안을 그렸습니다. 3) 프로필 수정은 앱 아홉 곳을 조사한 뒤 구조가 다른 세 안을 그렸습니다. 고르는 것은 대표님이고 추천은 디자이너 의견입니다.</p><p class="lead">문구는 모두 "문구 후보"입니다. 최종은 content-writer가 정합니다. 픽셀 그림은 시안용이고 칸 하나 3px(정수 배율)입니다.</p>');
+P('<table class="tbl"><tr><th>항목</th><th>안</th><th>추천</th><th>크기</th></tr>'+
+ '<tr><td>A 아지트 탭 행동 카드</td><td>B1 무게 차(주황 면 + 바탕 없음), B2 두 칸 타일, B3 같은 종이 카드(1차 안 B, 아이콘만 고침)</td><td><b>B1</b></td><td>중간</td></tr>'+
+ '<tr><td>B 방 모서리 단추</td><td>A 오른쪽 아래 아이콘만, B 오른쪽 아래 아이콘 + 짧은 글자, C 왼쪽 아래 아이콘 + 글자, D 양 모서리로 갈라 놓기</td><td><b>B</b> (글자 있음)</td><td>중간</td></tr>'+
+ '<tr><td>C 프로필 수정</td><td>C1 한 화면 + 얼굴 시트, C2 줄 목록 → 항목 전용 화면, C3 한 장 위에서 필름 줄로 고르기</td><td><b>C1</b></td><td>C1 중간, C2·C3 큼</td></tr></table>');
+P('<nav aria-label="항목"><a href="#sA">A 행동 카드</a><a href="#sB">B 방 모서리 단추</a><a href="#sC">C 프로필 수정</a></nav>');
+
+/* ===== A ===== */
+P(sec('sA','A 아지트 탭 아래 두 행동 카드(대표 안 B 확정, 머리 "나의 아지트")','중간'));
+P(box('1차 안 B의 단점 둘과 푸는 법','<ul>'+
+ '<li><b>단점 1. 카드 두 장이 시즌 목록처럼 읽힌다.</b> 흰 종이 카드 + 먹 테두리 + 그림자는 시즌 탭·목록 카드와 같은 모양입니다. 푸는 법: 행동은 종이 카드가 아니라 "버튼 단계"의 모양을 입힙니다(system.md 5-1). 주 행동은 강조색 면 + 그림자, 보조 행동은 바탕 없음 + 흰 테두리입니다. 종이 카드는 "읽을 것", 색 면과 윤곽만 있는 카드는 "누를 것"으로 갈립니다.</li>'+
+ '<li><b>단점 2. 같은 무게.</b> 푸는 법: 무게를 한 곳(주황 면)에만 둡니다. 새 시즌 만들기가 주, 초대 코드로 들어가기가 보조입니다. 시즌 탭의 같은 두 버튼과 순서·무게가 같습니다(지금 시즌 탭: 만들기 강조, 코드 보조).</li>'+
+ '<li>아이콘 칸은 둘 다 종이색 + 먹 테두리라 어두운 바탕과 주황 면 위에서 같은 그림으로 읽힙니다. 그림 크기는 칸 3px × 11칸 = 33px로 1차의 4px 배율(규칙 위반)을 고쳤습니다.</li></ul>'));
+P('<h3 class="sh">픽셀 아이콘 둘(칸 3px, 11칸 폭). 왼쪽부터 실제 크기, 3배 확대</h3>');
+P(ROW+shot('A-icons','아이콘 둘: 실제 크기와 3배','',
+ '<div class="stubs" style="gap:36px"><span class="icbig">'+iconMake(3)+'</span><span class="icbig">'+iconCode(3)+'</span><span class="icbig" style="width:240px;height:240px">'+iconMake(9)+'</span><span class="icbig" style="width:240px;height:240px">'+iconCode(9)+'</span></div>','wide')+END);
+P(box('그림 설명','<ul><li><b>새 시즌 만들기</b>: 별 달린 작은 트리가 화분에 심겨 있습니다. 첫 시즌이 트리라서 "새로 심는다"로 읽힙니다. 숫자·진행·빈 칸은 그리지 않았습니다.</li><li><b>초대 코드로 들어가기</b>: 붉은 하트 봉인이 찍힌 편지입니다. 레트로 방향의 편지·봉인에서 가져왔습니다.</li><li>색은 장면 팔레트와 같은 값(트리 초록 <code>#2F7A45</code>, 봉인 빨강 <code>#C8323C</code>)이고 새 토큰은 없습니다. 위치: 아이콘 칸(48 × 48, <code>--paper</code> 면, 2px <code>--ink</code> 테두리) 가운데. 스크린리더에는 숨깁니다(<code>aria-hidden</code>, 이름은 옆 글자).</li></ul>'));
+P('<h3 class="sh">화면 비교(머리는 "나의 아지트")</h3>');
+P(ROW+
+ shot('A-prev','1차 안 B(비교): 같은 종이 카드 둘','',phone(statusBar()+'<div class="head"><h1>나의 아지트</h1></div>'+'<div class="roomb">'+room()+'<div class="bw" style="left:144px;top:140px"><div class="bub guide bub1"><span>눌러서 말풍선을 쓸 수 있어요</span></div><span class="tail"></span></div></div>'+azUnder('prev')+tabs('아지트'),'az theme-night'))+
+ shot('A-B1','B1: 무게 차(주황 면 + 바탕 없음)','추천',phone(azPhone2('B1'),'az theme-night'))+
+ shot('A-B2','B2: 두 칸 타일(나란히)','',phone(azPhone2('B2'),'az theme-night'))+END);
+P(ROW+
+ shot('A-B3','B3: 같은 종이 카드(1차 안 B, 아이콘만 새로)','',phone(azPhone2('B3'),'az theme-night'))+
+ shot('A-B1-1280','B1, 1280(가운데 한 칸 480)','',desk(azPhone2('B1',true),'az theme-night',1),'wide')+END);
+P(box('세 안 요약','<table class="tbl"><tr><th>안</th><th>읽히는 것</th><th>단점</th></tr>'+
+ '<tr><td><b>B1</b></td><td>"할 일 둘, 먼저 할 것은 위". 주황 면 하나만 무겁고 시즌 탭과 같은 짝입니다. 설명 한 줄이 이름 바로 아래라 처음 온 사람이 무슨 일이 생기는지 압니다.</td><td>카드 높이 72 둘이라 방 아래를 꽉 채웁니다. 기념품이 생기면 이 자리에 줄 목록이 들어옵니다(코드의 목록 있음 분기).</td></tr>'+
+ '<tr><td>B2</td><td>바로가기 두 칸. 목록 줄처럼 읽히지 않습니다.</td><td>설명 문구가 두 줄로 접힙니다(칸 폭 약 160). ›이 없어 "들어간다"는 느낌이 약합니다. 한 줄 설명 문구 한도가 더 빡빡합니다.</td></tr>'+
+ '<tr><td>B3</td><td>1차 안 B 그대로. 아이콘 칸 색(주황)만 다릅니다.</td><td>종이 카드 둘이 시즌 목록처럼 읽히고 무게가 같다는 대표님 단점이 남습니다. 시즌 탭 카드와 헷갈립니다.</td></tr></table>'));
+P(box('한 줄 설명 문구 후보 (최종은 content-writer)','<table class="tbl"><tr><th>카드</th><th>후보 1(시안에 씀)</th><th>후보 2</th><th>후보 3</th></tr>'+
+ '<tr><td>새 시즌 만들기</td><td>'+COPY_NEWS[0]+'(14자)</td><td>'+COPY_NEWS[1]+'(13자)</td><td>'+COPY_NEWS[2]+'(13자)</td></tr>'+
+ '<tr><td>초대 코드로 들어가기</td><td>'+COPY_CODE[0]+'(14자)</td><td>'+COPY_CODE[1]+'(12자)</td><td>'+COPY_CODE[2]+'(13자)</td></tr></table>'+
+ '<ul><li>기준: 한 줄 안(390 기준 약 15자). 점수·재촉·"왜" 없음. 해야 한다는 말 없이 "무엇이 생기는지"만 적었습니다. 1차 문구의 "친구"는 용어집에 없는 말이라 "사람"으로 바꿨습니다(시즌 만들기 "누가" 단계는 "링크가 있는 사람").</li><li>이름("새 시즌 만들기", "초대 코드로 들어가기")은 시즌 탭·azit-tab-copy와 같은 글자라 바꾸지 않았습니다.</li></ul>'));
+P(box('상태·접근성·구현 메모','<ul>'+
+ '<li><b>누르는 영역</b>: 카드 전체가 한 단추. 높이 72 이상, 폭 꽉 참. 글자 이름은 이름 + 설명(<code>b</code> + <code>span</code>)이 한 단추 이름이 됩니다.</li>'+
+ '<li><b>대비</b>: 주 카드 글자는 <code>--cta-ink</code> on <code>--cta</code>(전나무 노랑 12:1, 밤 주황 8.3:1), 보조 카드는 <code>--on-bg</code>·<code>--on-bg-sub</code> on 남색(둘 다 7:1 이상). 설명 13px는 최소 크기와 같습니다.</li>'+
+ '<li><b>누르면</b>: 주 카드는 3px 내려앉고 그림자 1px(버튼과 같음). 보조 카드는 2px 내려앉음.</li>'+
+ '<li><b>불러오는 중·실패</b>: 두 카드는 서버 응답과 상관없는 정적 행동이라 그대로 보입니다. 기념품 목록이 오면 코드의 "목록 있음" 분기가 이 자리를 줄 목록으로 바꿉니다.</li>'+
+ '<li><b>토큰</b>: <code>--cta</code>, <code>--cta-ink</code>, <code>--on-bg</code>, <code>--on-bg-sub</code>, <code>--paper</code>, <code>--ink</code>, <code>--shadow</code>, <code>--shadow-press</code>, <code>--r</code>, <code>--t-row</code>, <code>--t-meta</code>. 새 토큰 없음.</li></ul>'));
+P(box('추천: B1 · 크기 중간','<p>이유: ① 시즌 목록 카드와 같은 모양을 쓰지 않고 버튼 단계(주황 면 / 바탕 없음)로 입혀 "누를 것"으로 읽힙니다. ② 무게가 한 곳이라 먼저 할 일이 보입니다. ③ 시즌 탭의 두 버튼과 짝입니다.</p><p>12/25 전 크기: 행동 카드 부품 하나(<code>MyAzit.svelte</code>의 두 <code>btn.line</code>을 교체), 아이콘 둘(SVG 경로 또는 격자 데이터), 설명 문구 둘(content-writer). 시즌 탭 위쪽 두 버튼은 이번 범위 밖입니다.</p>',1));
+P('</section>');
+
+/* ===== B ===== */
+P(sec('sB','B 내 아지트 말풍선 단추: 말풍선에서 떼어 방 모서리로','중간'));
+P(box('대표 원문과 푸는 방향','<ul>'+
+ '<li>대표 12-21: "버튼을 몰라는 것은, 말풍선 위에가 아니라 아지트 바닥 옆에 남는 공간 같은 곳 말한거였어." 말풍선 그림자는 1px(구현 중).</li>'+
+ '<li>방 그림은 마름모 바닥이라 <b>왼쪽 아래와 오른쪽 아래 모서리가 비어 있습니다</b>(390 폭에서 각각 가로 약 120, 세로 약 90). 그 빈 곳 안쪽 아래에 단추를 놓았습니다. 390에서는 바닥 선·가구와 겹치지 않습니다(바닥 아래 꼭짓점과 알약 사이 여유 약 4px). 1280(방이 1.23배)에서는 안쪽 알약의 위 왼쪽 모서리가 바닥 오른쪽 가장자리에 약 10px 걸립니다. 단추는 방 그림 위에 얹히므로 괜찮지만 구현 때 눈으로 확인해야 합니다.</li>'+
+ '<li>말풍선에서 배지 둘이 빠지므로 말풍선은 글자만 남습니다. 오른쪽·왼쪽 안쪽 여백 30px 보정(<code>hb</code>·<code>hz</code>)이 없어집니다. 그림자는 1px입니다(<code>--shadow-press</code>).</li>'+
+ '<li><b>핵심 질문: 단추가 말풍선과 멀어지면 무엇을 멈추고 무엇을 고치는지 알 수 있는가.</b> 아이콘만으로는 ⏸는 알아도 연필이 "말풍선을 쓴다"인지 "방을 꾸민다"인지 알 수 없습니다(꾸미기는 1/8 뒤라 방 전체를 고친다고 읽힐 위험). 그래서 글자를 붙인 안(B·C·D)을 그렸습니다.</li></ul>'));
+P(ROW+
+ shot('B-A','안 A: 오른쪽 아래 둘 나란히, 아이콘만(원 48)','',phone(roomPhone({layout:'R',style:'round'}),'az theme-night'))+
+ shot('B-B','안 B: 오른쪽 아래 둘 나란히, 아이콘 + 짧은 글자','추천',phone(roomPhone({layout:'R',style:'pill'}),'az theme-night'))+
+ shot('B-C','안 C: 왼쪽 아래 둘 나란히, 아이콘 + 글자','',phone(roomPhone({layout:'L',style:'pill'}),'az theme-night'))+END);
+P(ROW+
+ shot('B-D','안 D: 양 모서리로 갈라 놓기(왼쪽 멈춤 / 오른쪽 쓰기)','',phone(roomPhone({layout:'split',style:'pill'}),'az theme-night'))+
+ shot('B-other','남의 아지트(안 B 같은 자리, 멈춤만)','',phone(roomPhone({layout:'R',style:'pill',other:1,text:'오늘도 좋은 하루!'}),'az theme-night'))+
+ shot('B-hit','안 B 누르는 영역 48(점선 윤곽)','',phone(roomPhone({layout:'R',style:'pill'}),'az theme-night hit-on'))+END);
+P(ROW+
+ shot('B-B-1280','안 B, 1280(가운데 한 칸 480)','',desk(roomPhone({layout:'R',style:'pill',wide:1}),'az theme-night',1),'wide')+
+ shot('B-states','멈춤 단추의 두 상태(돎 ⇄ 멈춤)와 긴 말','',
+  '<div class="mini"><p class="cap">돌 때: ⏸ "멈춤" → 눌러서 멈추면: ▶ "계속"</p>'+tool('pause','pill')+tool('play','pill')+tool('pause','round')+tool('play','round')+'</div>')+END);
+P(box('안 요약','<table class="tbl"><tr><th>안</th><th>좋은 점</th><th>걸리는 점</th></tr>'+
+ '<tr><td>A 오른쪽 아래, 아이콘만</td><td>가장 조용하고 방이 가려지지 않습니다.</td><td>연필이 무엇을 고치는지 모릅니다(말풍선인지 방인지). ⏸ ▶ 상태도 읽는 사람이 해석해야 합니다. 말풍선에서 떼어 낸 뒤라 연결 단서가 없습니다.</td></tr>'+
+ '<tr><td><b>B 오른쪽 아래, 아이콘 + 글자</b></td><td>"말풍선 쓰기", "멈춤"이 글로 읽혀 연결이 분명합니다. 오른손 엄지 자리입니다. 남의 방과 모서리를 맞출 수 있습니다.</td><td>알약 둘 폭이 약 215로 오른쪽 아래를 꽤 씁니다(방 폭의 55%). 320 폭에서는 방 오른쪽 아래 절반을 덮지만 바닥 선·가구는 가리지 않습니다.</td></tr>'+
+ '<tr><td>C 왼쪽 아래, 아이콘 + 글자</td><td>B와 같고 방의 책장(왼쪽)과 시선이 이어집니다.</td><td>왼손 엄지는 편하지만 오른손은 멀고, 남의 방 머리 ← 와 같은 쪽이라 위아래로 단추가 몰립니다.</td></tr>'+
+ '<tr><td>D 양 모서리로 갈라 놓기</td><td>멈춤과 쓰기가 서로 다른 일로 읽힙니다. 한쪽 폭이 줄어듭니다.</td><td>눈이 방 양끝을 오가고, 남의 방에서는 왼쪽에 멈춤 하나만 남습니다.</td></tr></table>'));
+P(box('남의 아지트와 같은 자리 규칙','<ul>'+
+ '<li><b>규칙: 모든 방에 있는 단추(멈춤)는 오른쪽 아래 모서리, 내 방에만 있는 단추(말풍선 쓰기)는 그 왼쪽.</b> 남의 방에서는 쓰기가 빠지고 멈춤은 자리 그대로라 방을 오갈 때 단추가 튀지 않습니다.</li>'+
+ '<li><b>확인 필요</b>: <code>docs/design/flows/11-azit-diary.md</code> 현재 문장은 "남의 방은 배지 없음(대표 12-20 안 B). 말풍선이 키보드로 닿는 단추"입니다. 이번 지시에는 "남의 아지트는 멈춤 단추만 있음"이라고 적혀 있습니다. 두 문장이 다릅니다. 이 시안은 지시를 따라 남의 방에 멈춤 하나를 그렸습니다. 어느 쪽이 맞는지 PM이 확인해 주세요(남의 방에 단추를 새로 두면 flows 11 변경입니다).</li>'+
+ '<li><b>누르는 영역</b>: 보이는 면이 곧 누르는 영역입니다(48 × 48 이상, 단추 사이 8px). 1차의 "32 보이는 원 + 48 보이지 않는 영역"보다 단순하고 겹침 걱정이 없습니다. 위 "누르는 영역" 화면에서 점선이 그 윤곽입니다.</li></ul>'));
+P(box('이름과 문구 후보 (최종은 content-writer)','<table class="tbl"><tr><th>단추</th><th>보이는 글자 후보</th><th>스크린리더 이름 후보</th></tr>'+
+ '<tr><td>쓰기(내 방만)</td><td>말풍선 쓰기 / 쓰기 / 고치기</td><td>말풍선 쓰기(쓰기 시트 제목 "말풍선 쓰기"와 같음, 12-17 대표)</td></tr>'+
+ '<tr><td>멈춤(돌 때)</td><td>멈춤 / 멈추기</td><td>말풍선 멈춤 (글자 "멈춤"이 이름에 들어 있어야 함, WCAG 2.5.3)</td></tr>'+
+ '<tr><td>멈춤(멈췄을 때)</td><td>계속 / 다시 돌리기</td><td>말풍선 계속 돌리기. 상태가 바뀌면 이름도 바뀜(<code>aria-pressed</code>를 쓰지 않는 이유: 이름 자체가 행동)</td></tr></table>'+
+ '<p>글자는 14px 굵게(<code>--t-button-s</code>를 14로 줄인 값이라 최소 13px 규칙 안). 아이콘은 지금 코드의 연필 <code>pencil</code>·멈춤 7칸 그림을 3px로 그렸습니다.</p>'));
+P(box('추천: 안 B · 크기 중간','<p>이유: ① 말풍선에서 떼면 연결 단서가 사라지는데 글자("말풍선 쓰기")가 그 단서를 되돌립니다. ② 멈춤을 맨 모서리에 두는 규칙이 남의 방과 자리를 맞춥니다. ③ 보이는 면 = 누르는 영역이라 구현이 단순합니다. 단추가 많아 보이면 글자를 줄이는 쪽(안 A)으로 되돌리기 쉽습니다.</p><p>12/25 전 크기: <code>SpeechBubble.svelte</code>에서 배지 둘과 안쪽 여백 보정을 빼고, <code>MyAzit.svelte</code>(내 방)와 남의 방 화면에 "방 도구 줄" 부품 하나를 추가합니다. 멈춤 상태 공유와 포커스 순서를 다시 시험해야 해서 작지는 않습니다(중간). 말풍선 그림자 1px는 구현 중인 일입니다.</p>',1));
+P('</section>');
+
+/* ===== C ===== */
+P(sec('sC','C 프로필 수정: 조사 뒤 구조가 다른 세 안','C1 중간 · C2 큼 · C3 큼'));
+P(box('왜 다시 그렸나','<ul><li>1차 안 A·B는 "버튼 모양과 위계"만 고쳤습니다. 대표님 말씀("다 애매")대로 문제는 모양이 아니라 <b>구조</b>입니다. 얼굴 고르는 중에 "다른 얼굴 / 이 얼굴로 바꾸기 / 그만두기"가 한 화면에 얹히고 아래 닉네임 영역과 단추가 겹쳐 보입니다. 한 화면이 두 일(얼굴 고르기, 글자 고치기)을 한꺼번에 합니다.</li></ul>'));
+P('<h3 class="sh">조사: 실제 앱 아홉 곳(원리만 가져옴, 그림·레이아웃은 베끼지 않음)</h3>');
+P('<table class="tbl tbl2 src" style="max-width:1200px"><tr><th>앱</th><th>구조(확인한 것)</th><th>가져올 원리</th><th>피할 점</th><th>출처</th></tr>'+
+ '<tr><td>Apple 메시지 이름과 사진</td><td>원 아래 "Edit"를 누르면 사진 고르기(카메라·사진·Memoji·모노그램). 이름은 같은 화면의 글자 칸에서 바로 고침.</td><td>얼굴(그림)은 고르는 일이라 따로 열고, 이름은 그 칸에서 바로 고친다.</td><td>고를 수 있는 가짓수 자랑(사진·Memoji·모노그램 여럿). 우리는 서버가 준 후보 하나씩.</td><td><a href="https://support.apple.com/guide/messages/ichta791c41e">support.apple.com/guide/messages</a> (검색 요약)</td></tr>'+
+ '<tr><td>Instagram 프로필 편집</td><td>편집 화면 맨 위 원형 사진 아래 파란 글자 "Change profile photo", 누르면 고르기 시트. 사진 확대·자르기는 폰 앱에서만.</td><td>진입은 얼굴 자체나 바로 아래 한 곳. 고르기는 시트로 띄운다.</td><td>이름·사용자명·소개까지 한 화면에 늘어놓아 길어지는 것.</td><td><a href="https://www.ionos.com/digitalguide/online-marketing/social-media/instagram-profile-picture">ionos.com 안내 글</a> (검색 요약, 이름·사용자명 칸 배치는 확인하지 못함)</td></tr>'+
+ '<tr><td>카카오톡 프로필 편집</td><td>친구 탭 내 프로필 → "프로필 편집". 사진 영역을 누르고 앨범에서 고른 뒤 저장. 상태메시지는 따로 항목을 눌러 고침. 2019년 개편에서 편집 단추를 하단 중앙에 분리.</td><td>한 화면에 "프로필 편집" 입구 하나, 항목은 누르면 각자 고침. 하단 고정 편집 단추.</td><td>프로필 변경이 친구에게 자동 노출되는 것(공개 전 노출 원칙과 다름).</td><td><a href="https://www.kakaocorp.com/page/detail/8708">kakaocorp.com/page/detail/8708</a>, <a href="https://www.newsis.com/view/NISX20250923_0003339391">newsis 2025-09-23</a> (검색 요약. 화면 배치는 실제 앱에서 확인 못 함)</td></tr>'+
+ '<tr><td>Duolingo 아바타 만들기</td><td>위에 큰 미리보기, 아래에 고를 것(머리·몸·액세서리 등). 프로필의 사진이나 설정 톱니로 연다. 아바타로 바꾸면 사진 올리기가 사라진다고 미리 알린다.</td><td>고르는 동안 큰 미리보기가 위에 계속. 되돌릴 수 없는 일은 앞에서 알린다.</td><td>부위별 꾸미기(우리는 1/8 뒤 꾸미기로 따로). 마스코트가 응원하는 말투.</td><td><a href="https://blog.duolingo.com/avatar-creator/">blog.duolingo.com/avatar-creator</a> (본문 확인)</td></tr>'+
+ '<tr><td>Discord 프로필 편집</td><td>"프로필 편집"에서 표시 이름·아바타를 바꾸고, 바꿀 때 아래에 "Save Changes" 줄이 뜬다. 표시 이름은 언제든 바꿀 수 있다. 서버별 프로필은 따로.</td><td>고치기 전에는 저장 단추가 없고, 고치면 저장 줄 하나가 나타난다.</td><td>서버별·배너·유료 꾸미기까지 층층이 쌓이는 설정.</td><td><a href="https://discord.com/blog/how-to-customize-your-discord-profile">discord.com/blog</a>, <a href="https://support.discord.com/hc/articles/4409388345495">support.discord.com</a> (검색 요약)</td></tr>'+
+ '<tr><td>동물의 숲 뉴호라이즌 거울</td><td>집 안 거울 앞에서 A를 누르면 "외모를 바꿀래요?"를 묻고, 그 뒤에 눈·입·머리 고르기. 처음 정한 모습을 거울 앞에서 언제든 다시.</td><td>"지금 바꾼다"는 결심을 한 번 묻는 문 하나. 고르기는 그 문 안에서만.</td><td>머리 모양을 마일(재화)로 사야 늘어나는 것. 변경권을 값으로 팔지 않는다.</td><td><a href="https://digitaltrends.com/gaming/how-to-change-your-appearance-in-animal-crossing-new-horizons">digitaltrends.com</a> (본문 확인)</td></tr>'+
+ '<tr><td>Bitmoji 아바타 편집</td><td>"내 아바타 고치기"와 "옷 바꾸기"가 서로 다른 입구. 편집 화면 위쪽에 저장.</td><td>일이 다르면 입구도 다르다. 저장 위치는 항상 같은 곳.</td><td>부위·옷 가짓수로 끝없이 고르게 하는 것.</td><td><a href="https://support.bitmoji.com/hc/en-us/articles/360037603511">support.bitmoji.com</a> (검색 요약. 도움말 직접 열람은 막혀 확인하지 못함)</td></tr>'+
+ '<tr><td>Mastodon 프로필 개편</td><td>"프로필 수정" 단추 → 모달 안에서 사진 자르고 "다음".</td><td>얼굴 자르기·고르기는 화면 위 모달에서 하고 끝나면 돌아온다.</td><td>단계가 늘어나는 마법사식 흐름.</td><td><a href="https://blog.joinmastodon.org/2026/03/a-redesign-for-profiles/">blog.joinmastodon.org</a> (검색 요약)</td></tr>'+
+ '<tr><td>ZEPETO형 아바타 꾸미기(구현 해설)</td><td>가운데 아바타 미리보기, 아래 카테고리 탭. 편집 중 데이터와 저장된 원본을 나눠 둔다.</td><td>고치는 중 값과 저장된 값을 나눠 닫으면 원래대로.</td><td>카테고리 탭이 많아지는 것. 이 글은 ZEPETO 자체가 아니라 비슷한 서비스 구현 해설이다.</td><td><a href="https://wikidocs.net/346405">wikidocs.net/346405</a> (검색 요약)</td></tr></table>');
+P(box('원리 여섯 가지(조사에서 모은 것)','<ol>'+
+ '<li><b>그림(얼굴)을 고르는 일과 글자(닉네임)를 고치는 일은 다른 일이다.</b> 앱들은 고르기를 별도 시트·모달·전용 화면으로 열고(Apple, Instagram, Mastodon, Duolingo), 글자는 칸에서 바로 고친다.</li>'+
+ '<li><b>고르는 동안 미리보기는 크게, 한 곳에 계속.</b> (Duolingo, 구현 해설)</li>'+
+ '<li><b>고치는 중 값과 저장된 값을 나눈다.</b> 닫으면 아무 일도 없다. 그래서 "그만두기" 글자 단추를 따로 두지 않고 닫기(시트 ×, 뒤로)가 그 일을 한다. (Discord, 구현 해설)</li>'+
+ '<li><b>저장은 한 곳에 하나.</b> 고치기 전에는 보이지 않거나 꺼져 있고, 고치면 나타난다(Discord 저장 줄, Bitmoji 저장). 우리 12-17 규칙 "항목마다 확인 시트 따로"와도 맞다.</li>'+
+ '<li><b>들어가는 길은 얼굴 자체.</b> 얼굴을 누르면 열린다(Apple, Instagram, Duolingo). 우리 연필 배지·바꾸는 아이콘 배지가 그 일을 한다.</li>'+
+ '<li><b>횟수가 정해진 일은 앞에서 한 줄로 알리고, 값이나 점수로 겨루지 않는다.</b> (Duolingo는 되돌릴 수 없음을 미리 알림. 동물의 숲은 마일로 팔아 우리 원칙과 반대.)</li></ol>'));
+P('<h3 class="sh">변경권 1장을 어떻게 보여 줄까(공통 그림)</h3>');
+P(ROW+shot('C-stub','변경권 표 그림(고칠 수 있음 / 잠김). 칸 2px, 11 × 7칸','',
+ '<div class="stubs"><span>'+stubI(false)+' 고칠 수 있음(색)</span><span>'+stubI(true)+' 잠김(회색)</span><span>'+pix(STUB,PALX,6)+'</span></div>','wide')+END);
+P(box('변경권 표시 원칙(세 안 공통)','<ul>'+
+ '<li><b>숫자를 쓰지 않습니다.</b> "1장 남음", "0/1" 같은 세는 글자는 점수·달성 표시처럼 읽혀 원칙에 걸립니다. 지금 줄 "한 번만 바꿀 수 있어요."·"이미 바꿨어요."를 그대로 쓰고, 작은 표 그림을 문장 왼쪽에 하나 붙입니다. 색이 있으면 고칠 수 있음, 회색이면 잠김입니다.</li>'+
+ '<li>용어집이 "티켓·쿠폰·기회"를 쓰지 않는 말로 적었으므로 화면 글자에 "변경권"을 새로 드러내지 않습니다. 그림만 표 모양입니다. 스크린리더는 문장을 읽고 그림은 숨깁니다(<code>aria-hidden</code>).</li>'+
+ '<li>나중에 이벤트로 변경권이 둘 이상 생기면 "한 번만" 문장을 "두 번 바꿀 수 있어요."처럼 바꾸면 됩니다(그림은 그대로). 문구는 content-writer.</li></ul>'));
+P('<h3 class="sh">C1. 한 화면 + 얼굴 시트: 얼굴은 시트에서 고르고, 닉네임은 칸에서 바로 고친다</h3>');
+P(ROW+
+ shot('C1-view','C1 첫 화면(얼굴 배지, 닉네임 칸)','',phone(c1('view'),'pp theme-night'))+
+ shot('C1-sheet','C1 얼굴을 누르면 시트','',phone(c1('sheet'),'pp theme-night'))+
+ shot('C1-nick','C1 닉네임을 고치는 중(단추가 나타남)','',phone(c1('nick'),'pp theme-night'))+END);
+P(ROW+
+ shot('C1-view-1280','C1 첫 화면, 1280','',desk(c1('view'),'pp theme-night',1,'paperbg'),'wide')+
+ shot('C1-sheet-1280','C1 시트, 1280','',desk(c1('sheet'),'pp theme-night',1,'paperbg'),'wide')+END);
+P(box('C1 구조','<ul>'+
+ '<li>첫 화면에는 얼굴 하나(누르면 열리는 배지)와 닉네임 칸 하나만 있습니다. 첫 화면의 단추는 닉네임을 고쳤을 때만 나타나는 "닉네임 바꾸기" 하나입니다(지금도 그렇게 동작). 1차에서 문제였던 "다른 얼굴 / 바꾸기 / 그만두기 / 닉네임 바꾸기" 네 줄이 한 화면에 쌓이는 일이 없습니다.</li>'+
+ '<li>시트(<code>system.md</code> 6절 시트 규칙): 위 손잡이, 제목 "얼굴 바꾸기", 오른쪽 × 닫기, 큰 얼굴, 작은 "다른 얼굴", 한 줄 "한 번만 바꿀 수 있어요.", 강조 "이 얼굴로 바꾸기" 하나. "그만두기"는 × 와 바깥 누르기·뒤로가기가 대신합니다.</li>'+
+ '<li><b>확인 시트와 겹치지 않게</b>: 시트 자체가 "한 번만 바꿀 수 있어요."를 이미 보여 주므로 얼굴 쪽 확인 시트(지금은 시트 위 시트)를 이 시트로 합치는 것을 제안합니다. 합치지 않으면 시트가 두 겹이 되어 어지럽습니다. 합치면 12-17 규칙 "항목마다 확인"은 시트 한 장으로 지켜집니다. 이 변경은 planner 확인 대상입니다.</li>'+
+ '<li><b>변경권 1장 보이기</b>: 한 줄 "한 번만 바꿀 수 있어요."가 얼굴 아래·닉네임 칸 아래·시트 안에 있고 왼쪽에 표 그림이 붙습니다. 다 쓰면 그림이 회색, 문장은 "이미 바꿨어요.", 얼굴 배지와 닉네임 칸이 없어집니다(지금 규칙 그대로).</li>'+
+ '<li><b>상태</b>: 불러오는 중 = 얼굴 자리 비움(지금과 같음). 후보 받는 중 = 시트 안 얼굴 자리에 "불러오는 중…". "다른 얼굴" 쉬는 중 = 단추 옆 카운트다운(지금 <code>Countdown</code>). 후보가 없을 때(49) = 시트 안 한 줄 안내. 오류 = 토스트(지금과 같음).</li></ul>'));
+P('<h3 class="sh">C2. 줄 목록 → 항목 전용 화면: 프로필 수정은 두 줄 목록, 항목을 누르면 그 일만 하는 화면</h3>');
+P(ROW+
+ shot('C2-list','C2 목록(두 줄)','',phone(c2('list'),'pp theme-night'))+
+ shot('C2-face','C2 얼굴 바꾸기 화면','',phone(c2('face'),'pp theme-night'))+
+ shot('C2-nick','C2 닉네임 바꾸기 화면','',phone(c2('nick'),'pp theme-night'))+
+ shot('C2-locked','C2 목록, 닉네임을 이미 바꾼 뒤','',phone(c2('locked'),'pp theme-night'))+END);
+P(ROW+
+ shot('C2-list-1280','C2 목록, 1280','',desk(c2('list'),'pp theme-night',1,'paperbg'),'wide')+
+ shot('C2-face-1280','C2 얼굴 화면, 1280','',desk(c2('face'),'pp theme-night',1,'paperbg'),'wide')+END);
+P(box('C2 구조','<ul>'+
+ '<li>첫 화면은 목록 두 줄뿐(얼굴 / 닉네임). 줄에 지금 값(얼굴 그림, 닉네임), 한 줄 설명, 표 그림, › 가 있습니다. 시즌 탭·더보기 줄과 같은 말(›은 "한 단계 안으로")이라 새로 배울 것이 없습니다.</li>'+
+ '<li>항목 화면은 한 가지 일만 합니다. 아래 고정 줄에 강조 단추 하나, 닫는 길은 머리 ← 하나. 얼굴 화면은 "다른 얼굴" 작은 단추 + 강조 하나, 닉네임 화면은 칸 + 강조 하나. 단추가 화면당 최대 둘입니다.</li>'+
+ '<li><b>변경권 1장 보이기</b>: 줄 오른쪽 끝에 표 그림. 잠긴 줄은 회색 표 + "이미 바꿨어요." + › 없음(눌러도 열리지 않음). 얼굴 변경권이 둘 다 다 쓰이면 목록 두 줄이 모두 회색입니다. 그때 연필 배지가 더보기에서 사라지는 규칙(지금)과 맞습니다.</li>'+
+ '<li><b>단점</b>: 한 가지를 바꾸려면 한 번 더 누릅니다(더보기 → 프로필 수정 → 항목 → 바꾸기). 12-17에 두 화면을 하나로 합친 결정(<code>/more/profile</code>)을 일부 되돌립니다(항목 화면 두 개 신설: 쪽 주소 둘 또는 같은 쪽 안 전환). 뒤로가기 기록과 확인 시트 흐름을 다시 짜야 합니다.</li></ul>'));
+P('<h3 class="sh">C3. 한 장 위에서 필름 줄로 고르기: 모드도 시트도 없이, 얼굴 자리에서 후보를 필름 칸으로 바로 고른다</h3>');
+P(ROW+
+ shot('C3-view','C3 첫 화면(필름 줄: 지금 + 다른 얼굴)','',phone(c3('view'),'pp theme-night'))+
+ shot('C3-face','C3 새 얼굴을 고른 상태(아래 고정 단추 하나)','',phone(c3('face'),'pp theme-night'))+
+ shot('C3-nick','C3 닉네임을 고치는 중','',phone(c3('nick'),'pp theme-night'))+END);
+P(ROW+
+ shot('C3-view-1280','C3 첫 화면, 1280','',desk(c3('view'),'pp theme-night',1,'paperbg'),'wide')+
+ shot('C3-face-1280','C3 새 얼굴 고름, 1280','',desk(c3('face'),'pp theme-night',1,'paperbg'),'wide')+END);
+P(box('C3 구조','<ul>'+
+ '<li>얼굴 상자 아래에 필름 모양의 줄이 있습니다. 칸은 "지금", 받은 "새 얼굴", "다른 얼굴(＋)". 칸을 누르면 위 큰 그림이 바뀌고, "지금" 칸을 누르면 원래 얼굴로 돌아갑니다(그래서 "그만두기" 단추가 없습니다). "＋"를 누르면 후보 하나가 칸으로 늘어납니다(지금 "다른 얼굴"과 같은 요청).</li>'+
+ '<li>저장 단추는 화면 아래 고정 줄에 하나뿐이고, 새 얼굴을 골랐거나 닉네임을 고쳤을 때만 나타납니다. 둘 다 고친 상태면 마지막으로 만진 항목 하나의 이름("이 얼굴로 바꾸기" 또는 "닉네임 바꾸기")만 보입니다. 확인 시트는 항목마다 따로입니다(12-17 규칙).</li>'+
+ '<li>레트로 방향(필름 현상)과 맞고, 모드 전환·시트가 없어 한 화면에서 끝납니다.</li>'+
+ '<li><b>변경권 1장 보이기</b>: 얼굴 카드 아래 한 줄 "한 번만 바꿀 수 있어요." + 표 그림. 다 쓰면 필름 줄과 "＋"가 없어지고 회색 표 + "이미 바꿨어요."만 남습니다.</li>'+
+ '<li><b>걸리는 점</b>: ① 받은 후보를 칸으로 남겨 두고 되돌아가 고르게 하는 것은 지금 동작이 아닙니다(지금은 다음 후보로만 감). 후보 요청 한도(<code>SHORT_WAIT_MAX_SEC</code>·쉬는 중)와 얼굴을 서버가 잡아 두는 규칙 때문에 backend·planner 확인이 필요합니다. ② 칸 수가 늘면 고른 개수처럼 읽힐 수 있어 최대 칸을 정해야 합니다(제안: 지금 + 새 얼굴 + ＋ 세 칸, 새 후보를 받으면 새 얼굴 칸이 바뀜). 세 칸이면 "다른 얼굴"의 되돌아가기가 사라져 C1·C2와 같은 동작이고 필름 줄은 장식이 됩니다.</li></ul>'));
+P(box('세 안 비교','<table class="tbl"><tr><th></th><th>C1 얼굴 시트</th><th>C2 줄 목록 + 전용 화면</th><th>C3 필름 줄</th></tr>'+
+ '<tr><td>화면 구조</td><td>한 화면 + 시트 하나</td><td>화면 셋(목록, 얼굴, 닉네임)</td><td>한 화면(모드 없음)</td></tr>'+
+ '<tr><td>얼굴 바꾸기까지 누름</td><td>얼굴 → 바꾸기(2)</td><td>줄 → 바꾸기(2)</td><td>＋ → 바꾸기(2)</td></tr>'+
+ '<tr><td>한 화면의 단추</td><td>첫 화면 0~1, 시트 2</td><td>목록 0, 항목 화면 1~2</td><td>0~1(아래 고정)</td></tr>'+
+ '<tr><td>변경권 1장 보이기</td><td>세 곳에 한 줄 + 표 그림</td><td>줄 끝 표 그림 + 한 줄</td><td>카드 아래 한 줄 + 표 그림</td></tr>'+
+ '<tr><td>지금 규칙과 맞는가</td><td>맞음(확인 시트를 시트와 합치자는 제안만 planner 확인)</td><td>일부 되돌림(두 화면을 합친 12-17 결정)</td><td>맞음. 단 "되돌아가 고르기"는 새 동작</td></tr>'+
+ '<tr><td>크기</td><td>중간</td><td>큼</td><td>큼</td></tr></table>'));
+P(box('추천: C1 · 크기 중간','<p>이유: ① 조사한 앱들이 가장 많이 쓰는 짜임입니다(얼굴은 따로 열고, 글자는 칸에서). ② 첫 화면에서 단추 네 개가 쌓이는 문제를 구조로 풀어, 대표님이 느낀 "다 애매"의 원인(한 화면이 두 일을 함)이 사라집니다. ③ 지금 규칙(변경권 1장씩, <code>/more/profile</code> 한 쪽, 항목마다 확인)을 그대로 지킵니다. ④ 부품이 이미 있습니다(시트, 얼굴 고르기 <code>FacePicker</code>).</p><p>12/25 전 크기: <code>ProfileEdit.svelte</code>의 "고르는 중" 모드를 시트로 옮기고(<code>Sheet</code> 재사용), 확인 시트를 합칠지 정합니다. 4일 안에 가능한 마지막 선입니다. C2·C3는 흐름 명세와 테스트를 다시 쓰는 일이라 12/25 뒤를 권합니다.</p><p><b>더 작게 가야 한다면</b>: C1의 시트 대신 "고르는 중에는 닉네임 영역을 숨기고 한 화면에 얼굴 일만 보임"(작음)도 같은 원리(한 번에 한 일)를 지킵니다. 이번에는 그리지 않았습니다.</p>',1));
+P('</section>');
+
+document.getElementById("pg").innerHTML=H.join("");
+})();
+</script>
+</body>
+</html>
