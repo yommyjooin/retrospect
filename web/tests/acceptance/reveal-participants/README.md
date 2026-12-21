@@ -65,6 +65,8 @@
 - `../flow-03-reveal/reveal-run.e2e.ts`: `an_answerless_owner_gets_the_reveal_with_the_ask_and_my_light_stage`(앞 판 "without"), `an_owner_alone_in_the_season_still_walks_in_so_the_reveal_is_not_the_short_empty_one`(앞 판 "with_nobody_answering…short_reveal"). 0명 연출은 participants가 빈 때뿐이라 볼 수 있는 계정에게는 생기지 않는다.
 - `../hanmadi/solo.e2e.ts`, `../madang-delete/fixtures.ts`: 요약에 `ornament_roster`·`has_new_answers`를 끼우던 줄을 뺐다(흐름 04 가짜의 participants 그대로).
 
+- (#679 QA 1차) 로그인 전에 쓰고 "남기기"에서 로그인한(번호·카카오) 공개 전 참여자는 남긴 직후 연출에 내가 걸어와 4단계 안내·"내 불빛을 트리에 걸기"가 있다(`../history-entries/participant-leave-back.e2e.ts` `participant_{way}_walks_in_and_gets_the_ask_and_my_light_in_the_reveal_after_leaving`). 반례: 처음 남긴 사람은 같은 길에서 4·5단계 없음(`../history-entries/reveal-back.e2e.ts` `newcomer_{way}_first_answer_reveal_has_no_ask_or_my_light`).
+
 ## 모호한 점
 
 1. **`has_new_answers`(#168 새 답 반짝임)도 서버가 보내지 않는다.** openapi `SeasonSummary`에 없고 계약도 "키는 정확히 이것뿐"이다. 운영에서 새 답 반짝임은 늘 꺼져 있다. 이 이슈 밖이라 MSW 시험은 이 키 하나만 봐준다(`KNOWN_MOCK_ONLY`). 흐름 02 가짜(`../flow-02/fake-api.ts`)와 그 시험은 그대로다. 따로 이슈로 정할 일: 계약에 넣을지, 웹·모의·흐름 02 시험에서 뺄지.
