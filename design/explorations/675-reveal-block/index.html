@@ -160,6 +160,48 @@ h3.sub{font:700 16px/1.4 var(--f-body);margin:28px 0 8px;color:#fff}
 .zhead{display:flex;align-items:center;justify-content:space-between}
 .zhead .btn.ghost{margin-left:auto;min-width:48px;padding:0 0 0 12px;justify-content:flex-end}
 .cbar{padding:12px 20px 0}
+
+/* ───── 2차 ───── */
+.theme-night{--cta-soft:#FFE9D2}.theme-fir{--cta-soft:#FFF4CF}
+.irows3{display:flex;flex-direction:column;border:2px solid var(--ink);border-radius:var(--r);background:#fff;overflow:hidden}
+.irows3 .ir{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;padding:0 14px;background:none;border:0;text-align:left;color:var(--ink);font:var(--t-body)}
+.irows3 .ir+.ir{border-top:1px solid var(--hair)}
+.irows3 .ir b{flex:none;width:88px;font:var(--t-label)}.irows3 .ir i{margin-left:auto;font-style:normal;font:var(--t-row);color:var(--sub)}
+.m-r1 .irows3{box-shadow:0 3px 0 var(--ink)}
+.m-r2 .rqcard{box-shadow:none}
+.full{height:844px;display:flex;flex-direction:column;padding-bottom:0}
+.full.h760{height:760px}
+.full .pb{flex:1;overflow:hidden}
+.full .cta{flex:none;padding:12px var(--pad) 16px;background:var(--paper)}
+.ft{display:flex;flex-direction:column;gap:4px}.ft h1{font:var(--t-screen);color:var(--ink)}
+.scene{position:relative;overflow:hidden}
+.scene .hd h1{color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);font:var(--t-scene)}
+.scene .hd .ib{color:var(--on-bg)}
+.scene .pill{height:36px;padding:0 14px;border:2px solid var(--ink);border-radius:var(--r-pill);background:var(--cta);color:var(--cta-ink);font:var(--t-button-s)}
+.scene .pillw{min-height:48px;display:grid;place-items:center;margin-right:4px;background:none;border:0}
+.yardbox{flex:1;display:grid;place-items:center}
+.tree{width:120px;height:170px;position:relative}
+.tree i{position:absolute;left:50%;transform:translateX(-50%);background:#2E7D4F;border:2px solid var(--ink);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.tree .t1{top:0;width:60px;height:50px}.tree .t2{top:34px;width:84px;height:60px}.tree .t3{top:70px;width:112px;height:72px}
+.tree b{position:absolute;left:50%;bottom:0;width:20px;height:28px;transform:translateX(-50%);background:#6B4423;border:2px solid var(--ink)}
+.sheetfull{position:absolute;left:0;right:0;bottom:0;padding:8px var(--pad) 28px;background:var(--paper);border-top:2px solid var(--ink);border-radius:20px 20px 0 0;display:flex;flex-direction:column;gap:16px;color:var(--ink)}
+.sheetfull .grab{width:40px;height:4px;border-radius:2px;background:var(--hair);align-self:center}
+.sheetfull .stt{display:flex;align-items:center}.sheetfull .stt h3{flex:1;font:var(--t-title)}
+.sheetfull .lead{font:var(--t-body);color:var(--sub)}
+.linkbox2{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 8px 8px 14px;border:2px solid var(--ink);border-radius:var(--r);background:#fff}
+.linkbox2 .url{flex:1;min-width:0;overflow-wrap:anywhere;font:var(--t-body)}.linkbox2 .ck2{font:var(--t-label);color:var(--sub)}.linkbox2 .code{flex:1;font:700 18px/1.4 var(--f-body);letter-spacing:.06em}
+.btn.primary.flat{box-shadow:none}
+.cnt{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-top:-4px}
+.cnt .errtag{margin-top:0}.cnt .n{margin-left:auto;flex:none;font:var(--t-meta);color:var(--meta)}
+.qrow .mn{flex:none;align-self:center;width:48px;height:48px;display:grid;place-items:center;background:none;border:0}
+.qrow .mn span{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 18px/1 var(--f-body)}
+.qrow.edit .qb .arr{display:none}
+.qrow .hb.on{background:var(--cta-soft)}
+.pop{position:absolute;right:8px;top:100%;margin-top:6px;z-index:5;min-width:180px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);box-shadow:0 3px 0 var(--ink);overflow:hidden}
+.pop button{display:block;width:100%;min-height:48px;padding:0 16px;text-align:left;background:none;border:0;color:var(--ink);font:var(--t-row)}
+.pop button+button{border-top:1px solid var(--hair)}
+.swrap .qrow.peek{transform:translateX(-30px)}
+.qrow{position:relative}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -324,7 +366,114 @@ function sec5(){
   h+=shot('다 · 고르기 모드 · 390','2개 골랐다. 되돌리기 토스트로 전체를 되돌린다.',trimPhone('da',390,{mode:true,on:[0,2],minh:420}));
   h+=shot('다 · 고르기 모드 · 360','',trimPhone('da',360,{mode:true,on:[1],minh:420}));
   return h+'</div>'}
-document.getElementById('root').innerHTML=sec1()+sec2()+sec3()+sec4()+sec5();
+
+/* ═════════ 2차 ═════════ */
+const THN='night';
+function ph(w,theme,inner,label,extra){return `<div class="phone paper theme-${theme} w${w}${extra||''}" role="group" aria-label="${label||''}">${inner}</div>`}
+/* 2차 1절 */
+function step3b(mode,n,w){
+  const dt=`<div class="irows3"><button class="ir"><b>날짜</b>12월 25일 금요일<i aria-hidden="true">›</i></button><button class="ir"><b>시각</b>저녁 7시<i aria-hidden="true">›</i></button></div>`;
+  return ph(w,THN,head('공개일 · 시즌 이름')+`<div class="pb m-${mode}">${dt}${titleField('2026 연말 회고')}${rqBlock('b',n)}</div>`,'공개일·시즌 이름')}
+function s21(){
+  let h=`<h2 class="sec">2차 · 1절. 공개일 질문 묶음: 안 B로 정함 + "그림자가 왜 다르냐"</h2>
+  <p class="sechint"><b>대표 질문: "어떤 건 그림자가 굵고 어떤 건 아닌 게 이유가 뭐야? 날짜는 그림자 없잖아."</b></p>
+  <p class="sechint"><b>답.</b> 규칙이 따로 쓰인 것이 아니라 두 규칙이 한 화면에서 만난 것이다. (1) 버튼은 면이 정한다: 종이 위 버튼(보조 "질문 더하기", 주 "다음")은 그림자 없음, 장면·테마 바탕 위만 굵은 그림자(system.md 3절 12-11 대표, global.css <code>--btn-shadow</code>). (2) 카드·타일은 그 규칙 대상이 아니고 <code>--shadow</code> 계열을 쓴다: 질문 카드 <code>0 3px 0</code>, 세트 타일 <code>--shadow</code>(4px). (3) 입력칸과 날짜·시각 상자(<code>DateTimeRows</code> .irows)는 "채우는 칸"이라 그림자 규칙이 없다(8-1: 입력칸은 2px 테두리만). 그런데 공개일 질문 카드는 눌러서 시트를 여는 줄이라서 (2)에 들어가고, 같은 화면의 날짜 상자도 눌러서 선택기를 여는 줄인데 (3)에 들어갔다. 사람 눈에는 "눌러서 여는 줄"인데 모양이 둘이다. 질문 다듬기의 질문 줄은 끌어서 옮기는(떠오르는) 줄이라 그림자가 맞다.</p>
+  <p class="sechint"><b>지금 앱(CreateSeason.svelte·DateTimeRows.svelte):</b> 날짜·시각 상자 그림자 없음 · 시즌 이름 칸 없음 · 공개일 질문 카드 <code>.rqcard</code> <code>0 3px 0 var(--ink)</code> · "질문 더하기"(<code>.btn.line.sm</code>) 없음. 아래 "지금"이 이 모습이다(앱 기본 남색 테마).</p>
+  <p class="sechint"><b>한 규칙으로 맞춘 두 안.</b> R1: 눌러서 여는 상자는 모두 3px 솟음(날짜 상자도 솟게). 입력칸·버튼은 평평. R2(추천): 종이 위에서 이 단계의 누르는 상자는 모두 평평(질문 카드의 그림자를 뺌). 추천 R2. 이유: 이 화면 요소 다섯 중 넷(날짜 상자, 입력칸, 두 버튼)이 이미 평평하고, 12-11 대표 결정이 "종이 위는 그림자 없음" 방향이었다. 한 군데만 고치면 된다. 끌어 옮기는 질문 다듬기의 줄(그림자 유지)과는 "떠오르는 줄만 그림자"로 설명이 된다. R1은 날짜 상자와 질문 카드는 맞지만 같은 화면의 "질문 더하기" 버튼(평평)이 또 다르게 남는다.</p><div class="board">`;
+  h+=shot('지금(앱 그대로) · 390','날짜 상자 평평, 질문 카드만 솟음.',step3b('now',1,390));
+  h+=shot('R1 · 날짜 상자도 솟음','눌러서 여는 상자 = 3px 솟음. 버튼은 평평.',step3b('r1',1,390));
+  h+=shot('R2 · 질문 카드 평평 (추천)','누르는 상자 모두 평평. 안 B의 칩 옆·작은 보조 버튼 그대로.',step3b('r2',1,390),true);
+  h+=shot('R2 · 360 · 질문 3개','',step3b('r2',3,360));
+  h+=shot('R2 · 390 · 질문 0개','',step3b('r2',0,390));
+  return h+'</div>'}
+/* 2차 2절 */
+function whoCardsA(sel){
+  const row=(k,name,line)=>`<button class="ocard" role="radio" aria-checked="${sel===k}"><span class="name">${name}</span><span class="line">${line}</span><span class="chk" aria-hidden="true">✓</span></button>`;
+  return `<div class="who v-a" role="radiogroup" aria-label="누가 들어올까요?">${row('link','링크가 있는 사람','링크를 받은 친구들과 함께 남겨요.')}${row('private','나만','혼자 돌아보는 시즌이에요.')}</div>`}
+function s22(){
+  let h=`<h2 class="sec">2차 · 2절. 고른 선택지 표시: 안 A로 정함 + 바탕 색</h2>
+  <p class="sechint"><b>대표 질문: "바탕 색상은 어떤 색인가? 네가 보여준 시안의 색상은 아니지?"</b></p>
+  <p class="sechint"><b>답.</b> 1차 시안은 a4-base.css에 <code>--cta-soft</code>가 없어서 대체값 #FFF4CF(연노랑, 초록 테마 값)로 그렸다. 시즌 만들기 앱 화면은 기본 남색 테마(<code>app.html</code>의 <code>theme-night</code>, <code>--cta</code> #FF8A1F 주황)라서 맞는 값은 system.md 342줄 표의 남색 열 <b>#FFE9D2</b>(옅은 살구)다. 초록 테마는 #FFF4CF. 웹 <code>web/src/lib/ui/tokens.css</code>에는 <code>--cta-soft</code>가 <b>아직 없다</b>(grep 0건): 코드가 <code>var(--cta-soft, #ffe9d2)</code>(날짜·달력·시각 목록), <code>var(--cta-soft, #ffe2c4)</code>(CreateSeason 질문 강조), <code>var(--cta-soft)</code> 값 없이(ManageSeason 935행)로 제각각이다. 제안(PM·frontend-dev): tokens.css의 <code>.theme-fir</code>에 <code>--cta-soft:#FFF4CF</code>, <code>.theme-night</code>에 <code>--cta-soft:#FFE9D2</code>를 넣고 세 곳의 대체값을 없앤다. 이 시안은 아래부터 남색 테마(#FFE9D2)로 그린다. 글자 대비: 먹 #141414 대 #FFE9D2 약 16:1, 보조 글 #4A4F57 대 #FFE9D2 약 6.9:1, 체크 원(먹) 대 바탕 약 16:1.</p><div class="board">`;
+  const ph2=(th,w,sel)=>ph(w,th,head('누가 들어올까요?')+`<div class="pb">${whoCardsA(sel)}<div><div class="label" style="margin-bottom:8px">같은 규칙 · 1단계 질문 세트</div><div class="tiles v-a"><button class="tile2" role="radio" aria-checked="true"><span class="face" aria-hidden="true">TREE</span><span class="nm2"><span class="tname">연말 회고</span><span class="tline">크리스마스 트리</span></span><span class="chk" aria-hidden="true">✓</span></button><button class="tile2" role="radio" aria-checked="false"><span class="face" aria-hidden="true">TWO</span><span class="nm2"><span class="tname">관계 회고</span><span class="tline">곁에 있는 사람</span></span></button></div></div></div>`,'고른 선택지');
+  h+=shot('남색 테마(앱 기본) · 바탕 #FFE9D2','고른 카드 = 옅은 살구 + 눌림 + 체크. 바깥 줄 없음.',ph2('night',390,'link'),true);
+  h+=shot('초록 테마 · 바탕 #FFF4CF','같은 규칙, 값만 다르다(1차 시안의 색).',ph2('fir',390,'link'));
+  h+=shot('남색 · 360 · "나만"','',ph2('night',360,'private'));
+  return h+'</div>'}
+/* 2차 3절 */
+function step4Full(v,w,hcls){
+  const sm=v==='a'?sumA(S.d):sumB(S.d);
+  return ph(w,THN,head('')+`<div class="pb"><div class="ft"><h1>누가 들어올까요?</h1></div>${whoCardsA('link')}${sm}</div><div class="cta"><button class="btn primary">시즌 만들기</button></div>`,'누가 들어올까요? 전체',' full'+(hcls||''))}
+function afterFull(w,hcls){
+  const sheet=`<div class="dim"></div><div class="sheetfull" role="dialog" aria-label="초대 링크 보내기"><div class="grab"></div><div class="stt"><h3>초대 링크 보내기</h3><button class="ib" aria-label="닫기">×</button></div><p class="lead">링크나 코드를 받은 사람이 이 마당에 들어와요.</p><div class="linkbox2"><span class="url">retro.dogu.im/i/7K3MQ9TD</span><button class="btn line sm" aria-label="링크 복사">복사</button></div><div class="linkbox2"><span class="ck2">초대 코드</span><span class="code">7K3M-Q9TD</span><button class="btn line sm" aria-label="코드 복사">복사</button></div><button class="btn primary flat">공유하기</button></div>`;
+  return `<div class="phone scene theme-night w${w} full${hcls||''}" role="group" aria-label="만든 뒤 마당과 초대 시트"><div class="hd"><button class="ib" aria-label="시즌 목록으로">←</button><h1>2026 연말 회고</h1><button class="pillw" aria-label="초대 링크 보내기"><span class="pill" style="display:grid;place-items:center;background:none;border-color:var(--on-bg);color:var(--on-bg)">공유</span></button><button class="pillw" aria-label="관리"><span class="pill">관리</span></button></div><div class="yardbox"><div class="tree" aria-hidden="true"><i class="t1"></i><i class="t2"></i><i class="t3"></i><b></b></div></div>${sheet}</div>`}
+function s23(){
+  let h=`<h2 class="sec">2차 · 3절. 마지막 단계 전체 화면 + 만든 뒤 화면 (요약 A·B)</h2>
+  <p class="sechint">머리 ← ×(빈 제목, 제목은 본문 맨 위 h1) · 고른 선택지(안 A, 남색 #FFE9D2) · 요약 · 아래 고정 "시즌 만들기"(종이 위 주 버튼: 주황 면 + 2px 먹 테두리, 그림자 없음). 오른쪽은 "시즌 만들기"를 누른 뒤: 링크 시즌이면 마당 위에 초대 시트가 바로 열린다(flows 10 "만든 뒤 × 링크 시즌", 0-15 초대 시트 구성: 링크 상자+복사, 코드 상자+복사, 맨 아래 "공유하기"). 혼자 시즌이면 초대 시트 없이 마당만이다. 마당 그림은 자리표시(나무 모양)이고, 복사 알림은 시트 안 토스트다(시안에 안 그림). 두 안은 요약 한 칸만 다르다. 이어지는 화면은 지금 앱 그대로라 두 안에 같다.</p>`;
+  for(const v of ['a','b']){
+    h+=`<h3 class="sub">요약 안 ${v.toUpperCase()}${v==='a'?' · 종이 카드 한 장':' · 엽서 뒷면'}</h3><div class="board">`;
+    h+=shot('마지막 단계 · 390','',step4Full(v,390));
+    h+=shot('만든 뒤 · 390','초대 시트(링크 시즌).',afterFull(390));
+    h+='</div>';
+  }
+  h+=`<h3 class="sub">360 한 쌍 (마지막 단계 A · B)</h3><div class="board">`;
+  h+=shot('A · 360','',step4Full('a',360,' h760'));
+  h+=shot('B · 360','',step4Full('b',360,' h760'));
+  h+=shot('만든 뒤 · 360','',afterFull(360,' h760'));
+  return h+'</div>'}
+/* 2차 4절 */
+function cntField(val,o){
+  const id='c'+(++uid);
+  return `<div class="field"><div class="label" id="${id}">시즌 이름</div><div class="box${o.focus?' focus':''}${o.err?' err':''}" role="textbox" aria-labelledby="${id}"><span class="txt">${esc(val)}${o.focus?'<span class="caret"></span>':''}</span>${o.clear?'<button class="clr" aria-label="시즌 이름 지우기"><span aria-hidden="true">×</span></button>':''}</div>${(o.err||o.n)?`<div class="cnt">${o.err?`<div class="errtag" role="alert">${WARN}<span>${o.err}</span></div>`:''}${o.n?`<span class="n" aria-live="off">${val.length}/40</span>`:''}</div>`:''}</div>`}
+function s24(){
+  const v31='2026 연말 회고 · 우리 가족과 함께 쓰는 한 해 기록 모음'.slice(0,31);
+  const st=(inner)=>ph(390,THN,head('공개일 · 시즌 이름')+`<div class="pb">${inner}</div>`,'시즌 이름');
+  let h=`<h2 class="sec">2차 · 4절. 시즌 이름 미리 채우기: 추천대로(안내 없음, 커서 끝 + ×) + 글자 수 표시</h2>
+  <p class="sechint">1차 4절 프레임 ①~⑦은 아래 1차에 그대로 있다. 대표 질문: "(0/40) 이거를 인풋박스 우측 아래에 두는 건 별로인가?" 말풍선 쓰기 시트의 12/20과 같은 자리(칸 바로 아래 오른쪽, 13px <code>--t-meta</code>, <code>--meta</code>)로 두 안을 그렸다.</p>
+  <ul class="sechint"><li><b>늘 보임:</b> 미리 채운 "2026 연말 회고"가 처음부터 "10/40". 장점: 한도를 미리 안다. 단점: 미리 채운 글이 한도 표시와 같이 떠서 "이미 쓴 칸"이 더 무겁고, 한도가 40이라 거의 모든 사람에게 쓸모가 없는 숫자가 매번 보인다. 말풍선(20자)은 짧아서 늘 보이는 것이 맞지만 40자는 여유가 크다. 수가 있으면 "채워야 할 점수"처럼 읽힐 수 있다.</li><li><b>30자부터 보임(추천):</b> 평소엔 없고 30자를 넘기면 "31/40"이 나온다. 조용하고, 막히는 순간(40)에 가까울 때만 알려 준다. 9-3의 "칸 아래는 오류 자리"와는 한 줄 안에서 왼쪽 오류·오른쪽 수로 나뉘어 겹치지 않는다(아래 프레임). 두 안 다 40자에서 입력이 멈춘다.</li></ul><div class="board">`;
+  h+=shot('늘 보임 · 미리 채운 직후','"10/40"이 처음부터 보인다.',st(cntField('2026 연말 회고',{focus:true,clear:true,n:true})));
+  h+=shot('30자부터 · 처음(10자)','수 없음. 1차 ① 안 1과 같다.',st(cntField('2026 연말 회고',{focus:true,clear:true})),true);
+  h+=shot('30자부터 · 31자','"31/40"이 칸 아래 오른쪽(13px).',st(cntField(v31,{focus:true,clear:true,n:true})),true);
+  h+=shot('오류와 같이(빈 칸 + 수)','왼쪽 오류 한 줄, 오른쪽 수. 겹치지 않고 오류 줄이 길면 수는 오른쪽에 그대로.',st(cntField('',{err:'시즌 이름을 적어 주세요.'})));
+  return h+'</div>'}
+/* 2차 5절 */
+function t2(kind,w,o={}){
+  const qs=o.qs||QL;
+  const li=(q,i)=>{const nm=esc(q);
+    const text=`<button class="qb" aria-label="${nm} 고치기"><span class="qt">${nm}</span><span class="arr" aria-hidden="true">›</span></button>`;
+    const hb=(on)=>`<button class="hb${on?' on':''}" aria-label="${nm} 순서 옮기기">${HANDLE}</button>`;
+    if(kind==='p'&&o.edit) return `<li class="qrow edit"><button class="mn" aria-label="${nm} 빼기"><span aria-hidden="true">−</span></button><span class="qb"><span class="qt">${nm}</span></span>${hb()}</li>`;
+    if(kind==='q'){const open=o.pop===i;return `<li class="qrow">${text}${hb(open)}${open?`<div class="pop" role="menu"><button role="menuitem">위로 옮기기</button><button role="menuitem">아래로 옮기기</button><button role="menuitem">빼기</button></div>`:''}</li>`}
+    if(kind==='r') return `<li class="swrap"><button class="sact" aria-label="${nm} 빼기" style="${o.peek===i?'':'display:none'}">빼기</button><div class="qrow${o.open===i?' open':''}${o.peek===i?' peek':''}">${text}${hb()}</div></li>`;
+    return `<li class="qrow">${text}${hb()}</li>`};
+  const top=`<div class="zhead"><h2 class="zh" style="margin:0">오늘</h2>${kind==='p'?`<button class="btn ghost">${o.edit?'완료':'편집'}</button>`:''}</div>`;
+  const hint=o.hint?`<p class="fnote" style="margin:8px 0 0">${o.hint}</p>`:'';
+  const zone=qs.length?`<section aria-label="오늘">${top}${hint}<ul class="qrows" style="margin-top:8px">${qs.map(li).join('')}</ul></section>`:'';
+  const body=`<div class="pb${o.hit?' showhit':''}">${zone}<div>${addSm()}</div></div>`;
+  const toast=o.toast?`<div class="tmock" role="status"><p>${o.toast}</p>${o.undo?'<button>되돌리기</button>':''}</div>`:'';
+  return ph(w,THN,head('질문 다듬기')+body+toast+(o.sheet||''),'질문 다듬기').replace('class="phone','style="min-height:'+(o.minh||0)+'px'+(kind==='r'?';overflow:hidden':'')+'" class="phone')}
+function s25(){
+  let h=`<h2 class="sec">2차 · 5절. 질문 줄에서 바로 빼기: 줄 하나에 누르는 곳 둘까지</h2>
+  <p class="sechint"><b>대표 피드백:</b> "하나의 박스 안에 버튼이 세 개가 있어서 다시 해야 할 것 같음. 레퍼런스 조사해서 다시. 나(밀기)가 깔끔하긴 한데 아무도 모를 것 같음." 1차 가(글·×·≡)는 접었다. 레퍼런스는 references.md O절. 공통 규칙은 1차 5절 표 그대로다: <b>만들기</b> 확인 없음 + 되돌리기 토스트, 0개 가능 · <b>관리</b> 답 없는 질문은 지우기 확인 시트, 답이 달린 질문은 보관(확인 없이 + 되돌리기), 마지막 질문은 못 뺌(안내 시트). #674의 ≡(오른쪽, 48, 끌기)는 어느 안에서나 있다.</p>
+  <p class="sechint"><b>조사에서 가져온 것:</b> iOS 편집 모드(O-1)는 평소엔 글 하나, 편집을 눌러야 − 와 ≡ 가 나온다. Material(O-2)은 뒤쪽 ⋯ 하나에 동작을 모은다. 우리 쓰기 시트(O-4)의 글은 입력칸이라 ×와 ≡가 와도 둘로 센다. 질문 줄은 글이 시트를 여는 단추라 ×까지 놓으면 셋이다.</p>
+  <h3 class="sub">안 P · 편집 모드 (iOS 방식)<span class="rec">추천</span></h3>
+  <p class="sechint">평소: [글 ›][≡] (누르는 곳 2). 구역 머리 오른쪽 "편집"을 누르면 줄이 [−][글(안 눌림)][≡] 로 바뀐다(누르는 곳 2). "완료"로 나온다. − 는 보이는 검은 원 24, 누르는 영역 48. − 는 확인 없이 바로 빼고(만들기는 토스트 되돌리기, 관리는 위 규칙). 장점: 평소 줄이 가볍고, "편집"이라는 눈에 보이는 단어가 길을 알려 준다(숨은 동작 아님). 줄 하나에 늘 둘 이하. 단점: 하나 빼려면 편집 → − → 완료로 3탭. ≡ 는 평소에도 보인다(#674 그대로). 편집 모드에서 글을 눌러 고칠 수 없다는 점은 iOS와 같다.</p><div class="board">`;
+  h+=shot('P · 평소 · 390','누르는 곳: 글, ≡.',t2('p',390,{minh:400}));
+  h+=shot('P · 편집 중 · 390','누르는 곳: −, ≡. 글은 글자만.',t2('p',390,{edit:true,minh:400}),true);
+  h+=shot('P · 편집 중 · 누르는 영역','− 48×48 · ≡ 48 폭. 겹침 없음.',t2('p',390,{edit:true,hit:true,minh:400}));
+  h+=shot('P · − 직후(만들기)','줄이 사라지고 토스트 "질문을 뺐어요 · 되돌리기". 편집 모드는 그대로.',t2('p',390,{edit:true,qs:QL.slice(0,2),toast:'질문을 뺐어요',undo:true,minh:520}));
+  h+=shot('P · 관리 · − (답 없는 질문)','확인 시트 "이 질문을 지울까요?"(꽉 찬 빨강 지우기).',t2('p',390,{edit:true,minh:560,sheet:sh('이 질문을 지울까요?','지운 질문은 되돌릴 수 없어요.','<button class="btn dl">지우기</button><button class="btn line">그대로 두기</button>')}));
+  h+=shot('P · 관리 · − (답이 달린 질문)','바로 보관 + 토스트 "질문을 보관했어요 · 되돌리기". 마지막 질문의 −는 안내 시트.',t2('p',390,{edit:true,qs:QL.slice(0,2),toast:'질문을 보관했어요',undo:true,minh:520}));
+  h+=shot('P · 편집 중 · 360','긴 질문도 − 와 ≡ 사이에서 줄바꿈.',t2('p',360,{edit:true,qs:[QL[0],'올해 나에게 가장 크게 다가온 변화와 그때의 마음은?',QL[2]],minh:440}));
+  h+=`</div><h3 class="sub">안 Q · ≡ 하나에 모으기 (⋯ 메뉴 방식)</h3>
+  <p class="sechint">줄은 늘 [글 ›][≡] (누르는 곳 2). ≡ 를 끌면 순서가 바뀌고(#674 그대로), <b>그냥 누르면</b> 작은 메뉴 "위로 옮기기 · 아래로 옮기기 · 빼기"가 열린다(Material의 뒤쪽 메뉴 아이콘과 같은 자리). 장점: 한 탭 + 한 탭으로 빼기, 키보드·스크린리더에 메뉴가 길이 된다(끌기 대신 위·아래 옮기기도 생김). 단점: ≡ 모양이 메뉴를 연다고 알기 어렵다(처음엔 모를 수 있음). 말풍선 쓰기 시트의 ≡(누르면 옮기기 모드)와 동작이 달라진다. 빼기가 메뉴 맨 아래에 있다.</p><div class="board">`;
+  h+=shot('Q · 메뉴 열림 · 390','',t2('q',390,{pop:1,minh:480}));
+  h+=shot('Q · 메뉴 열림 · 360','',t2('q',360,{pop:0,minh:480}));
+  h+=`</div><h3 class="sub">안 R · 밀기 + 처음 한 번 알려 주기</h3>
+  <p class="sechint">줄은 늘 [글 ›][≡] (누르는 곳 2). 왼쪽으로 밀면 "빼기". "아무도 모른다"를 풀려고, 목록을 처음 열 때 첫 줄이 살짝 밀려 있다가 돌아오고, 구역 아래에 한 줄 "줄을 왼쪽으로 밀면 뺄 수 있어요"를 처음 한 번만 보인다(9-6: 늘 떠 있는 사용법 문구 금지, 처음 한 번만). 장점: 줄이 가장 깔끔. 단점: 알림이 없으면 못 찾는다. 키보드·스크린리더 길이 따로 필요(고치기 시트의 "이 질문 빼기"), 밀기가 iOS 뒤로 가기와 겹칠 수 있다.</p><div class="board">`;
+  h+=shot('R · 처음 열었을 때','첫 줄이 살짝 밀려 있고 한 줄 안내.',t2('r',390,{hint:'줄을 왼쪽으로 밀면 뺄 수 있어요',peek:0,minh:420}));
+  h+=shot('R · 밀었을 때','"빼기" 단추(92폭)가 보인다.',t2('r',390,{open:1,peek:1,minh:420}));
+  return h+'</div>'}
+document.getElementById('root').innerHTML=s21()+s22()+s23()+s24()+s25()+'<h2 class="sec" style="font-size:24px;margin-top:80px">1차 시안 (참고)</h2><p class="sechint">위 2차에서 정한 것 외의 비교 프레임. 1차 시안의 노란 바탕(#FFF4CF)은 초록 테마 값이다.</p>'+sec1()+sec2()+sec3()+sec4()+sec5();
 </script>
 </body>
 </html>
