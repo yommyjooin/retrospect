@@ -9,7 +9,7 @@
 - 메서드·경로·쿼리·본문·헤더를 `UPSTREAM_URL`로 넘긴다. `Host`는 넘기지 않아 run.app 주소가 된다. `Origin`·`Cookie`·`X-Client`·`Authorization`·`Content-Type`은 그대로다.
 - 클라이언트가 보낸 `X-Origin-Secret`은 버리고 Worker 비밀 `ORIGIN_SECRET`을 붙인다.
 - 응답(상태, 본문, 헤더, 여러 개의 `Set-Cookie`)은 그대로 돌려준다. 리다이렉트는 따라가지 않는다(`redirect: "manual"`).
-- 로그를 남기지 않는다(`console.*` 없음). 헤더 값·쿠키·비밀이 Workers 로그에 남지 않게 한다.
+- 로그는 Worker 실패 두 가지에만 한 줄 남긴다: `{"event":"upstream_unavailable","reason":"config"|"fetch"}`. 주소·IP·헤더·쿠키·비밀·오류 원문은 넣지 않는다. 성공 요청에는 남기지 않는다. `wrangler.toml`에서 요청 기록(`invocation_logs`)을 끈다. 보는 법은 `docs/ops/logging.md` "Worker 로그".
 - Worker 스스로 만드는 응답은 `503 {"error": "unavailable"}`(`Cache-Control: no-store`) 하나다. 서버의 전역 503과 같은 모양이다.
   - `ORIGIN_SECRET`이 없거나, 앞뒤 공백류(공백·탭·LF·CR)를 지운 값이 서버 형식(ASCII 영문·숫자·`-`·`_` 32자 이상)이 아니면: 요청을 넘기지 않는다. 틀린 비밀로 넘기면 서버가 모두 404를 주므로 설정 실수가 "없는 경로"처럼 보인다. 503으로 바로 드러나게 한다.
   - `UPSTREAM_URL`이 경로·쿼리·계정 정보 없는 `https://` 출처가 아니면: 넘기지 않는다(끝의 `/` 하나는 괜찮다).

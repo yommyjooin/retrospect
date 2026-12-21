@@ -239,6 +239,19 @@ gcloud logging metrics create retro_report_drops --config-from-file=/tmp/retro_r
 10. 비용: 한 달 뒤 결제 보고서에서 Cloud Logging 받기(월 50GiB 무료 안인지)와 Monitoring 경보 요금을 본다(가격은 PM 12-06 조사, 이 문서에서 확인하지 않음).
 11. WebSocket 접속 줄: 요청 버킷에서 `"WebSocket "`을 검색해 줄이 없는지 본다(접속 주소·경로가 남으면 안 된다, 계약 "등급 규칙").
 
+## Worker 로그 (#647)
+
+Cloudflare Worker `retro-api`는 Cloud Run 앞에 있다. Worker 로그는 Cloud Run 로그와 따로 Cloudflare에 쌓인다.
+
+- 요청 기록(invocation logs)은 끈다. `infra/worker/wrangler.toml`의 `[observability.logs] invocation_logs = false`. 요청 기록에는 주소 전체(초대 코드), IP, User-Agent가 남기 때문이다(결정 5-3 a).
+- Workers Logs는 켜 둔다(`[observability] enabled = true`). 남는 것은 Worker 실패 한 줄뿐이다. 성공 요청에는 남기지 않는다.
+  - `{"event":"upstream_unavailable","reason":"config"}`: `ORIGIN_SECRET`이나 `UPSTREAM_URL`이 없거나 형식이 틀려 503. Cloud Run까지 가지 않는다.
+  - `{"event":"upstream_unavailable","reason":"fetch"}`: Cloud Run 연결 실패로 503. 서버 로그에 줄이 없다.
+- 줄에 주소·IP·헤더·오류 원문은 없다. 단위 테스트가 지킨다(`infra/worker/test/proxy.test.js`).
+- 보는 곳: Cloudflare 대시보드 Workers & Pages → `retro-api` → Logs에서 `event = upstream_unavailable`로 검색한다. 지금 일어나는 것은 `cd infra/worker && npx wrangler tail`.
+- 설정은 배포해야 바뀐다(`wrangler deploy`, 대표). 배포 뒤 확인: 요청을 한 번 보낸 뒤 Logs에 `cf-worker-event` 줄이 새로 생기지 않는지 본다.
+- 가정: 문서는 요청 정보를 덧붙이는 곳을 요청 기록으로만 적는다. `console.error` 줄에 요청 주소·헤더가 붙는지는 문서에 없어서, 배포 뒤 확인에서 실패 줄(주소 없는 `/` 요청으로 `UPSTREAM_URL`을 일부러 틀리게 한 시험 환경)의 필드를 본다.
+
 ## 되돌리기
 
 - 싱크 끄기: `gcloud logging sinks update <이름> --disabled`.

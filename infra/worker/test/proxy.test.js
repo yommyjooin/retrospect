@@ -177,20 +177,61 @@ test("기본 내보내기의 fetch 핸들러가 handle을 쓴다(비밀 없으�
   assert.equal(res.status, 503);
 });
 
-test("로그를 남기지 않는다(console 호출 없음)", async () => {
+function captureConsole() {
   const original = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
   const seen = [];
   for (const k of Object.keys(original)) console[k] = (...a) => seen.push([k, a]);
+  return { seen, restore: () => Object.assign(console, original) };
+}
+
+test("성공 요청에는 로그를 남기지 않는다(console 호출 없음)", async () => {
+  const c = captureConsole();
   try {
     await handle(clientRequest("/me", { headers: { cookie: "a=b", authorization: "Bearer t" } }), ENV, fakeFetch());
-    await handle(clientRequest("/me"), { UPSTREAM_URL: UPSTREAM }, fakeFetch());
-    await handle(clientRequest("/me"), ENV, async () => {
-      throw new Error("boom");
+  } finally {
+    c.restore();
+  }
+  assert.deepEqual(c.seen, []);
+});
+
+test("설정 오류 503은 reason config 한 줄만 남기고 요청 정보는 없다", async () => {
+  const c = captureConsole();
+  try {
+    await handle(
+      clientRequest("/i/ABCD1234?x=secret", { headers: { "cf-connecting-ip": "203.0.113.9", cookie: "a=b" } }),
+      { UPSTREAM_URL: UPSTREAM },
+      fakeFetch(),
+    );
+  } finally {
+    c.restore();
+  }
+  assert.equal(c.seen.length, 1);
+  const [level, args] = c.seen[0];
+  assert.equal(level, "error");
+  assert.equal(args.length, 1);
+  assert.deepEqual(JSON.parse(args[0]), { event: "upstream_unavailable", reason: "config" });
+  for (const bad of ["ABCD1234", "secret", "203.0.113.9", "/i/", "a=b", "http"]) {
+    assert.ok(!args[0].includes(bad), bad);
+  }
+});
+
+test("upstream 연결 실패 503은 reason fetch 한 줄만 남기고 오류 원문·주소는 없다", async () => {
+  const c = captureConsole();
+  try {
+    await handle(clientRequest("/i/ABCD1234", { headers: { "cf-connecting-ip": "203.0.113.9" } }), ENV, async () => {
+      throw new TypeError("connect ECONNREFUSED retrospect-api-test.a.run.app");
     });
   } finally {
-    Object.assign(console, original);
+    c.restore();
   }
-  assert.deepEqual(seen, []);
+  assert.equal(c.seen.length, 1);
+  const [level, args] = c.seen[0];
+  assert.equal(level, "error");
+  assert.equal(args.length, 1);
+  assert.deepEqual(JSON.parse(args[0]), { event: "upstream_unavailable", reason: "fetch" });
+  for (const bad of ["ABCD1234", "203.0.113.9", "ECONNREFUSED", "run.app", ENV.ORIGIN_SECRET]) {
+    assert.ok(!args[0].includes(bad), bad);
+  }
 });
 
 // 진짜 HTTP 경로: Node fetch(undici)로 로컬 서버에 넘겨 스트림 본문과 redirect: "manual"을 확인한다.

@@ -13,6 +13,14 @@ routes = [
   { pattern = "api.retro.dogu.im", custom_domain = true },
 ]
 
+# Workers Logs는 켜 두고 요청 기록(invocation logs)만 끈다. 요청 기록에는 주소 전체(초대 코드)·IP·UA가 남는다.
+# 남는 것은 코드의 console.error 한 줄(upstream_unavailable)뿐이다. docs/ops/logging.md "Worker 로그".
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
 [vars]
 # 자리표시자. Cloud Run 서비스를 만든 뒤 기본 주소(경로 없는 https 출처)로 바꾼다.
 # 형식이 틀리면(경로·쿼리 포함, http 등) Worker는 모든 요청에 503을 돌려준다.
