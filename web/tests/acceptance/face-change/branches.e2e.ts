@@ -4,7 +4,7 @@
 // profile_required, 401), 두 기기.
 // 명세: flows 12-more.md "분기표 (화면 열기)"·"분기표 (얼굴 영역)"·"경계 상황" 두 기기 줄, 계약 answers PUT /me/icon 검사 순서(커밋 9a0d6cf),
 // 문구 face-change-copy.md 2·5절.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { escapeRe, lookWordsUpToOutfit } from "../flow-01/helpers";
 import { pauseClock } from "../nickname-change/helpers";
 import { candidate, face, installProfileApi, ME, OLD_ICON } from "./fake-api";
@@ -43,6 +43,10 @@ import {
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const FIRST = candidate(0, 0);
+
+/** 요소 자신 또는 조상에 inert가 있다(그러면 누를 수 없고 화면 읽기가 읽지 않는다). 클래스 이름은 보지 않는다 */
+const underInert = (l: Locator) =>
+  l.first().evaluate((el) => el.closest("[inert]") !== null);
 const OTHER_DEVICE = face(4, 2, 5, 3);
 
 test.describe("opening the address directly", () => {
@@ -320,6 +324,32 @@ test.describe("candidate failures", () => {
     await expect(submitFaceButton(page)).toBeEnabled();
   });
 
+  test("other_face_failure_retry_in_the_toast_is_not_inert_behind_the_open_face_sheet_and_asks_again", async ({
+    page,
+  }) => {
+    // flows 12 분기표 '"다른 얼굴" 뒤 후보 요청 실패 → 토스트 + 다시 시도'. 얼굴 시트(aria-modal)가 열린 채여도
+    // 토스트와 "다시 시도하기"는 inert 조상 아래 있지 않아 누를 수 있고 화면 읽기가 읽는다(#655 QA M4)
+    const api = await openProfileEdit(page);
+    await startFaceChoosing(page);
+    for (let j = 1; j < 8; j += 1) await otherFaceButton(page).click();
+    await expectNewFace(page, candidate(0, 7));
+    api.on("POST /me/icon-candidates", () => ({ status: 0, abort: true }));
+    await otherFaceButton(page).click();
+    const toast = statusWith(page, COPY.toastOtherFailed);
+    await expect(toast).toBeVisible();
+    await expect(sheet(page), "시트는 열린 채").toHaveCount(1);
+    expect(await underInert(toast), "토스트가 inert 조상 아래 있지 않다").toBe(false);
+    expect(await underInert(retryButton(page)), "다시 시도하기가 inert 조상 아래 있지 않다").toBe(false);
+    expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(2);
+    api.off("POST /me/icon-candidates");
+    await retryButton(page).click({ timeout: 5_000 });
+    await expect
+      .poll(() => api.callsTo("POST /me/icon-candidates").length, {
+        message: "다시 시도하기를 누르면 후보 요청이 한 번 더 간다",
+      })
+      .toBe(3);
+  });
+
   test("other_face_rate_limited_keeps_the_face_and_pauses_only_other_face", async ({
     page,
   }) => {
@@ -369,6 +399,23 @@ test.describe("face change request failures", () => {
       expect(api.iconTickets).toBe(1);
     });
   }
+
+  test("face_change_failure_toast_on_the_confirm_step_is_not_inert_behind_the_sheet", async ({
+    page,
+  }) => {
+    // 확인 단계에 남은 채 뜬 토스트(알림 줄)를 화면 읽기가 읽어야 한다: inert 조상 아래가 아니다(#655 QA M4)
+    const api = await openProfileEdit(page);
+    await startFaceChoosing(page);
+    api.on("PUT /me/icon", () => ({
+      status: 503,
+      body: { error: "unavailable" },
+    }));
+    await confirmFace(page);
+    const toast = statusWith(page, COPY.toastFaceFailed);
+    await expect(toast).toBeVisible();
+    await expect(confirmTitle(page)).toBeVisible();
+    expect(await underInert(toast), "토스트가 inert 조상 아래 있지 않다").toBe(false);
+  });
 
   test("after_a_failed_face_change_pressing_change_again_in_the_sheet_sends_again", async ({
     page,
