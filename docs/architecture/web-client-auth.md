@@ -197,11 +197,12 @@
 
 - 결정(대표 12-05): 웹에 제3자 측정 스크립트를 싣지 않는다. 화면 보기와 웹 속도(Web Vitals)는 웹이 우리 API로 보내고, 서버가 오류 보고(7절)와 같은 길로 GCP Cloud Logging에 남긴다.
 - 이유: 초대 링크는 주소 자체가 들어오는 열쇠다(능력 URL). W3C "Good Practices for Capability URLs"는 그런 페이지에 믿을 수 없는 제3자 스크립트를 두지 말라고 한다. 시즌 화면이 모두 `/i/{code}` 아래다. Cloudflare Web Analytics는 쿼리는 남기지 않지만 경로를 보내고 가리는 설정이 없다(PM 확인 12-05).
+- 결정(대표 12-22, #671): 방문 분석용으로 Cloudflare Web Analytics 비콘 하나를 더한다. 위 "싣지 않는다"의 예외는 이것 하나다. 조건: `/i/` 화면에서는 싣지 않고 `spa: false`로 화면 이동 보고를 끈다. 그래서 초대 코드가 비콘 요청으로 나가지 않는다. 구현 `lib/platform/analytics.ts`, 운영 절차 `docs/ops/analytics.md`. 우리 API로 보내는 화면 보기·Web Vitals는 그대로 둔다.
 - 결정: 행동 지표(초대 링크 열기 → 답 걸기 등)는 서버 이벤트로 센다(6-1).
 - 결정: 보호 규칙.
   1. 보내는 주소는 경로 틀(route id)이다. 예: `/i/[code]/write/[questionId]`. 실제 코드·id·쿼리·해시는 보내지 않는다(2-6 5).
   2. 웹 전체에 `Referrer-Policy: same-origin`을 둔다(`web-client.md` 1-3). 외부 링크로 나갈 때 초대 코드가 붙은 주소가 넘어가지 않는다.
-  3. CSP에 측정용 외부 출처를 더하지 않는다. `connect-src`는 `'self'`와 API 주소뿐이다.
+  3. CSP에 측정용 외부 출처를 더하지 않는다. `connect-src`는 `'self'`와 API 주소뿐이다. 예외(12-22, #671): `script-src`에 `https://static.cloudflareinsights.com/beacon.min.js` 한 개, `connect-src`에 `https://cloudflareinsights.com` 하나.
   4. 보내는 요청을 검사한다(`web-client-rules.md` 1-2 "측정 요청").
 - 추천: Web Vitals는 `web-vitals` 패키지로 잰다(가정: 판·크기는 첫 PR에서 확인). 화면 보기는 SvelteKit `afterNavigate`에서 경로 틀을 보낸다. 한 화면에 한 번, 화면을 떠날 때 `fetch(url, { method: 'POST', keepalive: true, credentials: 'omit' })`로 묶어 보낸다. `navigator.sendBeacon`은 쓰지 않는다. 이유: Beacon 명세는 credentials 모드를 `include`로 고정해서, 같은 사이트인 API로 세션 쿠키가 실린다. 오류 보고(7-1)도 같다.
 - 추천: 받는 엔드포인트는 오류 보고와 하나로 묶는다(서버 몫 8절 12). 크기·횟수 제한, 서버에서 다시 거름.

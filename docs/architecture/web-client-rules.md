@@ -53,7 +53,7 @@
 | 탭 여러 개 | 한 탭에서 로그아웃하면 다른 탭이 로그인 전 상태가 된다(`BroadcastChannel`). 알림 없이도 다음 요청 401에 로그인 전이 된다 | Playwright(한 context에 page 둘) |
 | 민감한 값이 새지 않음 | 시험 번호(`010-0000-xxxx` 표식), 받은 인증번호, 세션 토큰, 내 답 본문 표식이 로그인·남기기 흐름 동안 콘솔, URL(쿼리·해시 포함), 오류 화면 글에 없다. 기기 저장소에는 `Draft.body`의 내 본문만 있다(`web-client-auth.md` 2-6). 앱 `Token` 저장값에 `phone` 키가 없다 | Playwright, Vitest |
 | 오류 보고 | 일부러 낸 오류(메시지에 번호·인증번호·초대 코드·`Bearer` 표식)의 보고 본문에 표식이 없다. 경로는 경로 틀(`/i/[code]/…`)이다(`web-client-auth.md` 2-6 5, 7-1) | Vitest(거르기 함수), Playwright(요청 가로채기) |
-| 측정 요청 | 웹이 우리 API로 보내는 측정·오류 보고 요청에 실제 초대 코드·id(경로 틀만), 번호, 인증번호, 토큰, 답 본문, 쿼리·해시가 없다. 웹이 우리 API 밖으로 측정 요청을 보내지 않는다. CSP `script-src`·`connect-src`에 외부 출처가 없다. `Referrer-Policy: same-origin` | Playwright(요청 가로채기), 빌드 결과 `_headers` 검사 |
+| 측정 요청 | 웹이 우리 API로 보내는 측정·오류 보고 요청에 실제 초대 코드·id(경로 틀만), 번호, 인증번호, 토큰, 답 본문, 쿼리·해시가 없다. 웹이 우리 API 밖으로 보내는 측정 요청은 방문 분석 비콘(12-22 #671)뿐이고 `/i/` 화면에서는 없다. CSP `script-src`·`connect-src`에 외부 출처가 없다(예외 12-22 #671: 방문 분석 비콘 파일 한 개와 보고 주소 하나, `docs/ops/analytics.md`). `Referrer-Policy: same-origin` | Playwright(요청 가로채기), 빌드 결과 `_headers` 검사 |
 | XSS 줄이기 | `{@html}` 금지, CSP 헤더가 배포 결과에 있다 | eslint `svelte/no-at-html-tags`, 빌드 결과 `_headers` 검사(Vitest) |
 
 ### 1-3. 터치 48px · 글자 13px · 대비 AA · 움직임 줄이기
