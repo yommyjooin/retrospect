@@ -15,3 +15,11 @@
 
 - 문제: 로그아웃 상태로 공개 후 마당에 온 공개 전 참여자가 남기기에서 로그인하면 `newcomer`(로그인 직전 canRead=false)가 켜져 `revealWithoutMe`도 켜졌다. 안내·내 불빛이 빠졌다(main에서는 나옴).
 - 고침: 연출을 여는 조건(`newcomer`)은 그대로 두고, `revealWithoutMe`는 `refreshViewer` 뒤에 정한다. 주인이 아니고 이번 질문 말고 `viewer.answered`에 내 답이 없을 때만 켠다.
+
+## QA 결과 (qa-reviewer, 12-22, 2회)
+
+1차 반려: 로그아웃 상태로 남기기에서 로그인한 공개 전 참여자의 남긴 직후 연출에 4·5단계가 빠짐(origin/main에서는 나옴, 임시 탐침으로 확인). 2차 통과(07137707).
+- 인수 테스트 diff 없음(2048c4bc·0c599e4e 이후). check·lint 통과, vitest 1163, e2e history-entries·reveal-participants·flow-03* chromium/webkit-390 598 통과, hanmadi/solo·madang-delete·closed-season·read-sheet-login chromium-390 통과(1차).
+- 실제 서버 요약(pytest 임시 세계, 공개 전후 주인·참여자·외부인)이 `questions`·`participants`뿐이고 웹 가드(`extraKeys(SummaryResult)`)를 통과. 답 없는 주인 is_me 포함.
+- 가드 뮤턴트(MSW·흐름 03 가짜에 키 추가)와 수동 뮤턴트 6개(공개 전 얼굴, revealWithoutMe 끔, 빈 명단, is_me 무시, answered 검사 빼기, 이번 질문 제외 빼기) 모두 잡힘.
+- 남은 것: 로그인해서 남기는 답 없는 주인 시험 없음(test-designer), 나만 보는 답만 있던 사람의 4·5단계(planner, #684), 서버 문서의 ornament_rosters 설명(deploy.md 301, privacy-policy-facts.md 54, reveal-job.md), has_new_answers(#682), 대표 답(공개 후 처음 답한 사람·답 없는 주인 얼굴 — PM 기본 보이게).
