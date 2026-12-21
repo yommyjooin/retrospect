@@ -34,6 +34,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/health/db", "get"): {"200", "503"},
     ("/auth/otp/request", "post"): {"202", "400", "403", "429", "503"},
     ("/auth/otp/verify", "post"): {"200", "400", "403", "429", "503"},
+    ("/auth/methods", "get"): {"200"},
     ("/auth/me", "get"): {"200", "401", "503"},
     ("/auth/logout", "post"): {"204", "401", "403", "503"},
     ("/auth/kakao/start", "post"): {"200", "400", "403", "503"},
@@ -522,6 +523,7 @@ def test_real_responses_match_the_documented_models(
         stranger = _login(check, sender, "010-4444-5555")
         check.call("GET", "/auth/me", auth._CurrentUser, token=owner)
         check.call("GET", "/auth/me", None)
+        check.call("GET", "/auth/methods", auth._Methods)
 
         check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
         check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
