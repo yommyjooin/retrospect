@@ -21,7 +21,7 @@
 - 결정: 브라우저 JS는 세션 토큰을 읽지 않는다. 웹은 토큰을 저장하지 않는다.
 - 결정: 앱(Capacitor)은 `Authorization: Bearer` + Keychain/Keystore다(D-2, 3절).
 - 결정: 서버는 쿠키와 Bearer를 둘 다 받는다(8절 서버 몫).
-- 결정(조건): 웹과 API는 같은 사이트다. 웹은 `retrospective.dogu.im`, API는 `api.retrospect.dogu.im`이다(대표 12-05, D-3. API 주소는 12-21 #665에서 api.retrospect로, 웹 주소는 #658에서 바꿈). `dogu.im`은 대표가 가진 도메인이고 다른 서비스가 없다(같은 사이트에 남의 코드가 없음).
+- 결정(조건): 웹과 API는 같은 사이트다. 웹은 `retrospect.dogu.im`, API는 `api.retrospect.dogu.im`이다(대표 12-05, D-3. 주소는 12-21 #658, #665, 12-22 #668에서 바꿈). `dogu.im`은 대표가 가진 도메인이고 다른 서비스가 없다(같은 사이트에 남의 코드가 없음).
 - 근거(대표·PM이 준 것):
   1. RFC 10017(BCP 212, 2026-08). 개인정보를 다루는 앱에 서버 쪽 쿠키 세션(BFF 계열)을 권한다. 같은 도메인 앱은 서버 쪽 쿠키 세션 상태를 쓰라고 한다.
   2. `localStorage`는 그 출처의 악성 스크립트가 읽는다. OWASP HTML5 Security Cheat Sheet는 세션 식별자를 `localStorage`에 두지 말라고 한다.
@@ -171,7 +171,7 @@
 ### 5-1. CORS (서버 구현됨, #80)
 
 - 결정(ADR 0004): 웹(Cloudflare)과 API(Cloud Run)는 출처가 다르다. 같은 사이트여도 출처가 다르므로 CORS가 필요하다.
-- 사실(#80): 서버가 CORS·CSRF·캐시 금지를 한다. 허용 출처는 환경 변수 `WEB_ORIGINS`다(운영 `https://retrospective.dogu.im`, `docs/ops/deploy.md` 8절). 정확한 규칙은 `contracts/auth.md` "웹 세션"이 기준이고 이 표는 설계 배경이다.
+- 사실(#80): 서버가 CORS·CSRF·캐시 금지를 한다. 허용 출처는 환경 변수 `WEB_ORIGINS`다(운영 `https://retrospect.dogu.im`, `docs/ops/deploy.md` 8절). 정확한 규칙은 `contracts/auth.md` "웹 세션"이 기준이고 이 표는 설계 배경이다.
 - 예정: 앱 출처(`capacitor://localhost` 등)는 앱 작업(로드맵 9) 때 계약에 더한다. 지금 `WEB_ORIGINS` 형식은 `https://`와 로컬 `http://`만 받는다(다른 스킴을 넣으면 목록 전체가 빈다).
 - 결정(#80): 사용자 정의 헤더는 `X-Client: web`이다. 웹은 값을 정확히 `web`으로 보낸다(앞뒤 공백·대소문자가 다르면 `403`).
 

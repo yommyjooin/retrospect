@@ -257,7 +257,7 @@
 
 ## 웹 세션 (쿠키, CSRF, CORS, 캐시 — #80, 2026-12-06 대표 승인)
 
-설계: `docs/architecture/web-client-auth.md` 2·5절. 웹은 API와 같은 사이트(`retrospective.dogu.im` / `api.retrospect.dogu.im`)다.
+설계: `docs/architecture/web-client-auth.md` 2·5절. 웹은 API와 같은 사이트(`retrospect.dogu.im` / `api.retrospect.dogu.im`)다.
 
 ### 웹 요청
 

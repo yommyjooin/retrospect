@@ -90,7 +90,7 @@ curl -si -H 'X-Origin-Secret: wrong' https://api.retrospect.dogu.im/health/db
 
 # 사전 요청(CORS)이 Worker를 지나 서버의 허용 출처 규칙대로 오는지
 curl -si -X OPTIONS https://api.retrospect.dogu.im/me \
-  -H 'Origin: https://retrospective.dogu.im' -H 'Access-Control-Request-Method: GET'
+  -H 'Origin: https://retrospect.dogu.im' -H 'Access-Control-Request-Method: GET'
 ```
 
 Worker 쪽 503이면 `ORIGIN_SECRET`(없음·형식)이나 `UPSTREAM_URL`(형식)을 본다. 경유 요청이 404면 두 곳의 비밀값이 다르다.
