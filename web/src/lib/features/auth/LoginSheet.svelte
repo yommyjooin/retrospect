@@ -33,6 +33,7 @@
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import Toast from '#lib/ui/Toast.svelte';
+	import { authMethods } from './auth-methods.svelte';
 	import { FacePicker, type FaceView } from './faces';
 	import KakaoButton from './KakaoButton.svelte';
 	import { goKakao, type KakaoAction } from './kakao';
@@ -502,17 +503,27 @@
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>
-			{#if kakao}
-				<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
-				<p class="note">{messages.loginOneMethod}</p>
-			{/if}
-			<button type="button" class="btn primary" disabled={leaving} onclick={() => go('phone')}
-				>{messages.loginPhone}</button
-			>
-			{#if kakao}
-				<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
-				{#if kakaoError}
-					<InlineNote text={messages.kakaoLoginFailed} />
+			<!-- 로그인 방법(#649, web-client-auth.md 2-7): 결과 전에는 버튼·안내·꺼짐 문장을 그리지 않는다. 실패·20초는 둘 다 켜짐 -->
+			{#if authMethods.known}
+				{@const showPhone = authMethods.phone}
+				{@const showKakao = authMethods.kakao && !!kakao}
+				{#if showPhone && showKakao}
+					<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
+					<p class="note">{messages.loginOneMethod}</p>
+				{/if}
+				{#if showPhone}
+					<button type="button" class="btn primary" disabled={leaving} onclick={() => go('phone')}
+						>{messages.loginPhone}</button
+					>
+				{/if}
+				{#if showKakao}
+					<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
+					{#if kakaoError}
+						<InlineNote text={messages.kakaoLoginFailed} />
+					{/if}
+				{/if}
+				{#if !showPhone && !showKakao}
+					<p class="note">{messages.loginUnavailable}</p>
 				{/if}
 			{/if}
 		{:else if step === 'phone'}

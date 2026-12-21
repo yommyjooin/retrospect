@@ -14,6 +14,8 @@ export const messages = {
 	createLoginLine: '만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.',
 	/** 카카오 버튼 글자(docs/content/kakao-login-copy.md 최종 추천 표 loginKakao 2-A). 카카오 디자인 가이드 완성형 레이블 "카카오 로그인"을 쓴다(Q4-11) */
 	loginKakao: '카카오 로그인',
+	/** 둘 다 꺼짐(#649, web-client-auth.md 2-7 2, 대표 12-21): 웹 첫 주소와 시트 처음 단계 */
+	loginUnavailable: '지금은 로그인할 수 없어요.',
 	/** 두 계정 안내 한 줄(kakao-login-copy.md loginOneMethod 1-B, C-30a 자리는 designer) */
 	loginOneMethod: '처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.',
 	/** 카카오 실패 문장(kakao-login-copy.md kakaoLoginFailed 3-B). 취소(access_denied)에는 쓰지 않는다 */
