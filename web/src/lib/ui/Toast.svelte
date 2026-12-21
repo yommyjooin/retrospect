@@ -22,7 +22,7 @@
 	});
 </script>
 
-<div class="toast-zone" role="status">
+<div class="toast-zone" role="status" data-live-zone>
 	{#if text !== null}<p class="toast">{text}</p>{/if}
 </div>
 

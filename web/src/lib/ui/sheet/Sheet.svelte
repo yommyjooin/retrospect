@@ -5,7 +5,7 @@
   - 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)는 onclose로 알리기만 한다. history는 쓰는 쪽이 다룬다
     (열 때 pushState, 높이 바꾸기 replaceState, 닫기 history.back(), web-client-parts.md 1-3 "뒤로 가기").
   - 시트가 놓이는 곳은 뷰포트다. 아래 끝은 키보드(--kb) 위, 키보드가 있으면 위끝은 보이는 영역 위끝(--vv-top)에서 56px 아래, 시트 바탕은 키보드 뒤 화면 아래끝까지 이어진다(::after, #640).
-  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에, #487), 사라지면 연 요소로 돌려준다(WebKit은 누른 버튼에 포커스를 주지 않아 문서 pointerdown 캡처로 마지막 누른 요소를 기록해 쓴다. 전체 화면 글쓰기·읽기 시트 같은 dialog나 아래 시트 안의 버튼도 기록한다. 연 요소는 시트가 열리는 순간 정해진다, #304).
+  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert(토스트 알림 자리 `data-live-zone`은 빼서, 시트가 떠 있는 동안 뜬 토스트도 읽히고 눌린다, #644). 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에, #487), 사라지면 연 요소로 돌려준다(WebKit은 누른 버튼에 포커스를 주지 않아 문서 pointerdown 캡처로 마지막 누른 요소를 기록해 쓴다. 전체 화면 글쓰기·읽기 시트 같은 dialog나 아래 시트 안의 버튼도 기록한다. 연 요소는 시트가 열리는 순간 정해진다, #304).
 -->
 <script lang="ts" module>
 	/**
@@ -28,7 +28,7 @@
 </script>
 
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { settle, type SheetSize } from './settle';
 
 	type Props = {
@@ -43,6 +43,8 @@
 		closeDisabled?: boolean;
 		/** 열 때 포커스를 닫기 버튼이 아니라 제목에 둔다(프로필 수정 확인 시트 #487: 제목부터 읽는다). 기본은 닫기 버튼 */
 		focusTitle?: boolean;
+		/** 한 시트 안의 단계(#644 얼굴 시트: 고르기 → 확인). 값이 바뀌면 초점이 새 제목으로 간다. 처음 값은 열 때 초점 규칙을 따른다 */
+		step?: string;
 		/** 제목 위 왼쪽 줄(머리 ← 버튼, #290). 없으면 그리지 않는다 */
 		lead?: Snippet;
 		/** 바닥 영역(스크롤 밖 맨 아래, system.md 6절 "주 버튼은 스크롤 영역 밖 아래 고정", #459). 없으면 그리지 않는다 */
@@ -58,6 +60,7 @@
 		onclose,
 		closeDisabled = false,
 		focusTitle = false,
+		step,
 		lead,
 		foot,
 		children
@@ -90,7 +93,7 @@
 			const parent: HTMLElement | null = node.parentElement;
 			if (!parent) break;
 			for (const sibling of parent.children) {
-				if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+				if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert && !sibling.hasAttribute('data-live-zone')) {
 					sibling.inert = true;
 					inerted.push(sibling);
 				}
@@ -102,6 +105,15 @@
 			for (const el of inerted) el.inert = false;
 			if (opener?.isConnected) opener.focus();
 		};
+	});
+
+	// 단계가 바뀌면 새 제목으로(처음 그릴 때는 위 열기 규칙이 맡는다)
+	let shownStep = untrack(() => step);
+	$effect(() => {
+		const now = step;
+		if (now === shownStep) return;
+		shownStep = now;
+		titleEl.focus({ preventScroll: true });
 	});
 
 	function onkeydown(e: KeyboardEvent) {

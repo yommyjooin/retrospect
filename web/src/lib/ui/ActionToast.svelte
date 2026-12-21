@@ -58,7 +58,7 @@
 	});
 </script>
 
-<div class="toast-zone" role="status">
+<div class="toast-zone" role="status" data-live-zone>
 	{#if text !== null}
 		<!-- 멈춤 판단만 한다(포인터·포커스). 누르는 일은 안의 버튼이 한다 -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->

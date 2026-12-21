@@ -3,8 +3,13 @@
 	import { onMount } from 'svelte';
 
 	/** focusOnMount: 화면이 열리면 제목에 포커스를 둔다(스크린리더가 화면 이름부터 읽는다, 얼굴 바꾸기 #487) */
-	let { title, line, focusOnMount = false }: { title: string; line?: string; focusOnMount?: boolean } = $props();
-	let heading: HTMLHeadingElement | undefined = $state();
+	/** heading: 제목 요소. 부르는 쪽이 초점을 제목으로 옮길 때(돌아갈 단추가 없어졌을 때) 묶어 쓴다 */
+	let {
+		title,
+		line,
+		focusOnMount = false,
+		heading = $bindable()
+	}: { title: string; line?: string; focusOnMount?: boolean; heading?: HTMLHeadingElement } = $props();
 
 	onMount(() => {
 		if (focusOnMount) heading?.focus({ preventScroll: true });
