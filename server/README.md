@@ -91,6 +91,13 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 - WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사다(`/health`도 면제 없음). 틀리면 연결을 열지 않고
   HTTP `404`로 거절한다(uvicorn 기본 `--ws auto` = websockets-sansio에서 확인).
 
+### API 문서 주소 (`API_DOCS`, 계약: `contracts/auth.md` "API 문서 주소", #670)
+
+`/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`은 기본으로 닫혀 404다(`{"error":"not_found"}`).
+로컬에서 문서를 보려면 서버를 띄울 때 `API_DOCS=on`을 준다(정확히 소문자 `on`만. 앞뒤 공백·탭·줄바꿈은 지운다).
+`create_app()`이 불릴 때 한 번 읽는다. **운영에는 넣지 않는다.** `app.openapi()`는 이 값과 관계없이 같은
+문서를 돌려주므로 웹 타입 생성(`npm run api:types`)에는 필요 없다.
+
 ### 로그와 요청 id (계약: `contracts/events-and-logs.md`, 운영: `docs/ops/logging.md`, #80)
 
 - 앱의 모든 로그는 표준 출력에 JSON 한 줄이다(`severity`, `message`, `log_kind`, `logger`, `time` …).
@@ -394,9 +401,9 @@ DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect uv run pyth
 
 1000행씩 한 트랜잭션으로 지우고 남이 쥔 행은 기다리지 않고 건너뛴다(다음 실행이 지운다). 문장 하나는 1.5초까지만 걸린다.
 
-### OpenAPI (`/openapi.json`, #86)
+### OpenAPI (`app.openapi()`, #86)
 
-웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
+웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). HTTP 주소 `/openapi.json`은 `API_DOCS=on`일 때만 열린다(#670). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
 (200·201·202·204)와 응답 모델, 오류 상태 코드가 있다. 오류 응답은 모두 `Error`(`{"error": str}`)를 가리키고,
 그 엔드포인트가 내는 오류 코드는 응답 설명에 적는다. 예외는 `/health/db`의 503(`DatabaseHealth`).
 

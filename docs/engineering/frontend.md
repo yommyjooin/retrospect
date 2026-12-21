@@ -30,7 +30,7 @@ web/src/
 
 ## 2. API 연결
 
-- 서버 OpenAPI(`/openapi.json`)에서 TypeScript 타입을 생성한다(`openapi-typescript`). 생성 파일은 손으로 고치지 않는다.
+- 서버 OpenAPI(`app.openapi()`를 `web/scripts/gen-api-types.mjs`가 꺼내 `web/src/lib/api/openapi.json`에 둔다)에서 TypeScript 타입을 생성한다(`openapi-typescript`). 운영의 `/openapi.json` 주소는 닫혀 있다(#670). 생성 파일은 손으로 고치지 않는다.
 - 서버 응답 모양이 바뀌면 타입을 다시 생성하고, 깨지는 화면을 같은 PR에서 고친다. CI에서 "생성 결과가 커밋된 것과 같은가"를 검사한다.
 - 생성(#84): `cd web && npm run api:types`. 이 명령은 `server/`에서 `app.main:app.openapi()`를 실행해 `web/src/lib/api/openapi.json`(스냅샷)을 쓰고, `openapi-typescript`로 `web/src/lib/api/schema.d.ts`를 만든다. 두 파일을 커밋한다. 서버 없이 스냅샷만으로 다시 만들 때는 `npm run api:types -- --no-server`.
 - CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.

@@ -389,6 +389,7 @@ gcloud run deploy retrospect-api --region="$REGION" --image="$IMAGE" \
 - 근거: 변수 이름 `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, `KMS_KEK_URI`(`server/app/config.py`), `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`(같은 파일 `DatabaseSettings`), `WEB_ORIGINS`(`server/app/main.py` 환경 변수 읽기).
 - 이 명령은 **처음 한 번만** 쓴다. `--set-secrets`·`--set-env-vars`는 값을 통째로 바꾼다. 다시 돌리면 "나중에 켜기"로 더한 비밀·변수(`ORIGIN_SECRET`, `SOLAPI_*`, `KAKAO_*`, `SMS_SENDER`)가 사라진다. 설정을 바꿀 때는 `gcloud run services update retrospect-api --region="$REGION"`에 `--update-secrets`, `--update-env-vars`(더하거나 바꾼다), `--remove-secrets`, `--remove-env-vars`를 쓴다. 근거: Cloud Run 문서의 `--update-secrets`(위 `ORIGIN_SECRET` 절차가 이미 쓴다)는 기존 비밀을 남기고 더한다.
 - 배포 워크플로(`deploy.yml`)는 이미지만 바꾸고(`deploy-cloudrun`의 `image` 입력) 환경 변수·비밀은 그대로 둔다(가정: 그 액션은 `image`만 줄 때 서비스 설정을 유지한다. 첫 릴리즈 배포 뒤 `gcloud run services describe retrospect-api --region="$REGION"`으로 비밀이 남아 있는지 본다).
+- `API_DOCS`는 운영에 넣지 않는다(#670). 없으면 `/docs`, `/redoc`, `/openapi.json`이 404다.
 - `WEB_ORIGINS`는 이 명령에 들어 있다(아래 "WEB_ORIGINS" 항목). 풀 값 근거는 "연결 풀 계산".
 
 ### 나중에 켜기
