@@ -4,7 +4,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { msw } from 'msw/vite';
 import { loadEnv } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
-import { directives } from './csp.config.js';
+import { apiOrigin, buildDirectives, directives } from './csp.config.js';
 
 /** csp.config.js는 JS라 값이 string[]이다. SvelteKit의 지시어 타입으로 본다. */
 type KitConfig = NonNullable<Parameters<typeof sveltekit>[0]>;
@@ -36,8 +36,26 @@ export default defineConfig(({ command, mode }) => {
 	const devConnect = dev
 		? ['ws:', ...(env.VITE_API_BASE_URL ? [new URL(env.VITE_API_BASE_URL).origin] : [])]
 		: [];
+	// 빌드 CSP의 API 출처. 값이 잘못돼도 여기서는 던지지 않는다(svelte-kit sync·check도 이 설정을 읽는다).
+	// 빌드는 아래 requireApiBaseUrl 플러그인이 실패시킨다. 개발 서버는 .env.development 값을 쓴다.
+	let cspDirectives = directives;
+	if (!dev) {
+		try {
+			cspDirectives = buildDirectives(apiOrigin(env.VITE_API_BASE_URL));
+		} catch {
+			/* requireApiBaseUrl이 알린다 */
+		}
+	}
 	return {
 		plugins: [
+			// 빌드는 API 주소(VITE_API_BASE_URL)를 꼭 받는다. 없거나 https가 아니면 빌드를 멈추고 무엇이 빠졌는지 알린다(#658).
+			{
+				name: 'require-api-base-url',
+				apply: 'build',
+				buildStart() {
+					apiOrigin(env.VITE_API_BASE_URL);
+				}
+			},
 			sveltekit({
 				compilerOptions: {
 					runes: ({ filename }) =>
@@ -53,8 +71,8 @@ export default defineConfig(({ command, mode }) => {
 				csp: {
 					mode: 'hash',
 					directives: {
-						...directives,
-						'connect-src': [...(directives['connect-src'] ?? []), ...devConnect]
+						...cspDirectives,
+						'connect-src': [...(cspDirectives['connect-src'] ?? []), ...devConnect]
 					} as CspDirectives
 				}
 			}),
