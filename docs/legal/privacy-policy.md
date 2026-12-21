@@ -24,7 +24,7 @@ Retrospect는 질문에 답을 적어 남기고, 정해진 날 함께 보는 서
 
 Retrospect 서비스 운영자는 「개인정보 보호법」 제30조에 따라 이용자의 개인정보를 보호하고 이와 관련한 고충을 신속하고 원활하게 처리할 수 있도록 하기 위하여 다음과 같이 개인정보 처리방침을 수립·공개합니다. 모르는 말이 있으면 14절의 개인정보 보호책임자에게 물어 주세요.
 
-서비스 운영자: [대표 확인 1: 사업자 없음. 운영자 이름과 연락 이메일]
+서비스 운영자: 장예진(개인 운영, 사업자 등록 없음), ask.retrospect@gmail.com
 
 ## 1. 개인정보의 처리 목적
 
@@ -269,9 +269,9 @@ Cloudflare의 기록 기능:
 
 이용자는 서비스를 이용하면서 생기는 개인정보 관련 문의, 불만, 조언을 아래 개인정보 보호책임자에게 보낼 수 있습니다.
 
-- 성명: [대표 확인 12: 보호책임자 성명(운영자 본인)]
+- 성명: 장예진
 - 직책: 운영자
-- 연락처: [대표 확인 12: 서비스 전용 이메일]
+- 연락처: ask.retrospect@gmail.com
 
 ## 15. 권익침해 구제방법
 
@@ -398,7 +398,7 @@ Cloudflare의 기록 기능:
 
 | 번호 | 무엇 | 확인 방법 |
 |---|---|---|
-| 1 | 사업자 없음: 운영자 이름과 연락 이메일 | 대표 실명 대기. 대표가 정해서 알려 준다 |
+| 1 | 사업자 없음: 운영자 이름과 연락 이메일 | 결정됨(12-21): 장예진, ask.retrospect@gmail.com |
 | 2 | 카카오 로그인 동의 항목 | 카카오 개발자 콘솔 > 내 애플리케이션 > 카카오 로그인 > 동의항목 화면 확인. 서버 인가 주소에는 `scope`가 없다(`server/app/kakao.py:159-168`) |
 | 3 | 결정됨(12-21). 처리 근거: 제15조 제1항 제4호 하나. 동의 항목 없음, 별도 동의 창 없음, 제6호 안 씀. 링크: 로그인 화면 아래, 더보기(게시 PR에서) | 링크는 화면 작업이라 본문에 쓰지 않았다. 지금 웹에 처리방침 링크가 없다(`web/src` 검색 0건) |
 | 4 | 운영 자원(Cloud Run, Cloud SQL, KMS, Secret Manager)이 실제로 있는지와 리전 | `gcloud sql instances describe <이름> --format="value(region)"`, `gcloud run services describe retrospect-api --region asia-northeast3`, `gcloud kms keyrings list --location asia-northeast3`. 정리 작업·Scheduler: `gcloud run jobs describe retrospect-cleanup --region asia-northeast3`, `gcloud scheduler jobs list --location asia-northeast3`(`docs/ops/deploy.md:639`) |
@@ -409,7 +409,7 @@ Cloudflare의 기록 기능:
 | 9 | 일부 결정됨(12-21). Worker 요청 기록(invocation logs)과 tracing은 끄고 실패 때만 한 줄 남김(PR #648). 남은 것: 배포 뒤 확인, 실패 줄에 Cloudflare가 덧붙이는 필드, 그 밖의 Cloudflare 기록(Pages, 분석·보안 기록)과 기간, Cloudflare가 붙이는 쿠키(10절) | 배포 뒤 확인: `docs/ops/logging.md` "Worker 로그 (#647)" (가), 덧붙는 필드는 (나). Cloudflare 기록·기간은 대시보드와 개인정보 문서 확인. 쿠키는 브라우저에서 `retro.dogu.im`을 열어 목록 확인 |
 | 10 | 일부 결정됨(12-21). 카카오는 위탁으로 적지 않음. 카카오 보관은 카카오 처리방침을 따름. 남은 것: Google Cloud·Cloudflare 위탁 계약(약관 동의) 상태, 업체별 처리 나라, 국외 이전 표의 근거 조항·전송 방식 문구·거부 방법과 효과, 국외 이전으로 적을지 | 각 업체 약관과 처리 위치 문서 확인. 법 판단은 개인정보 포털 자가진단·공식 안내와 대조한다(references E). Google 로그 버킷·백업의 실제 위치는 `gcloud sql instances describe … backupConfiguration.location`과 로그 버킷 목록으로 본다 |
 | 11 | 결정됨(12-21). "만 14세 미만 아동의 개인정보는 원칙적으로 받지 않습니다." 로그인 화면 한 줄(게시 PR) | 로그인 화면 문구는 화면 작업이라 본문에 쓰지 않았다. 지금 코드는 나이를 묻지 않는다 |
-| 12 | 보호책임자 성명(운영자 본인), 직책 "운영자", 서비스 전용 이메일 | 대표 실명 대기. 대표가 정해서 알려 준다 |
+| 12 | 보호책임자 성명(운영자 본인), 직책 "운영자", 서비스 전용 이메일 | 결정됨(12-21): 장예진, 운영자, ask.retrospect@gmail.com |
 | 13 | 권리 침해 구제 기관의 최신 누리집과 전화번호 | 각 기관 누리집 확인 |
 | 14 | 결정됨(12-21). 시행일 2026년 12월 25일 | 대표 결정 |
 | 15 | 결정됨(12-21). 서비스 안 공지로 시행 7일 전에 알림. 이용자에게 중대한 변경은 개정 전에 알림 | 대표 결정. 2026 지침 references A-1〔78〕 |
@@ -419,7 +419,7 @@ Cloudflare의 기록 기능:
 | 19 | Cloud Run 기본 요청 로그를 버리는 `_Default` 제외 필터(`retro-api-all`)를 적용했는지, 이미 쌓인 `_Default` 로그의 기간 | `gcloud logging sinks describe _Default --format="yaml(exclusions)"`, `gcloud logging buckets describe _Default --location=global`(`docs/ops/logging.md:3,16,36-38`) |
 | 20 | Safari 말고 다른 브라우저(Chrome, Edge, Firefox 등)의 쿠키 설정 경로. `__Host-session`을 막는 설정인지 함께 본다(Chrome의 서드 파티 쿠키 차단은 이 쿠키를 막지 않는다) | 게시 전 각 브라우저에서 직접 확인 |
 
-본문에 남은 자리표시 위치(번호: 절): 1: 머리말, 2: 2절, 4: 3절·8절·13절, 5: 3절, 6: 3절, 7: 5절, 8: 8절, 9: 8절·9절·10절, 10: 8절·9절, 12: 14절, 13: 15절, 16: 3절, 19: 2절, 20: 10절. 3, 11, 14, 15, 17, 18은 본문 자리표시를 지웠다.
+본문에 남은 자리표시 위치(번호: 절): 2: 2절, 4: 3절·8절·13절, 5: 3절, 6: 3절, 7: 5절, 8: 8절, 9: 8절·9절·10절, 10: 8절·9절, 13: 15절, 16: 3절, 19: 2절, 20: 10절. 1, 3, 11, 12, 14, 15, 17, 18은 본문 자리표시를 지웠다.
 
 ## 쓰지 못했거나 비워 둔 것
 
