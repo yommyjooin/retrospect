@@ -290,6 +290,9 @@ jobs:
         run: npm run test:acceptance
       - name: 빌드 (index.html, _headers)
         if: steps.detect.outputs.present == 'true'
+        env:
+          # 빌드는 API 주소를 꼭 받는다(#658). 실제 운영 값은 배포 때 넣는다(deploy.md). 여기는 형식 검사용 값이다.
+          VITE_API_BASE_URL: https://api.example.test
         run: |
           npm run build
           test -f build/index.html

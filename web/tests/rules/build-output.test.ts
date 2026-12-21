@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const web = new URL('../..', import.meta.url).pathname;
 const build = join(web, 'build');
+const TEST_API = 'https://api.example.test';
 let headers = '';
 let html = '';
 
@@ -14,6 +15,7 @@ beforeAll(() => {
 	// 운영 빌드: 데모 플래그를 지운 환경으로 돈다(바깥 셸에 VITE_DEMO_ROUTES가 있어도). 데모 경로 /demo/*, /dev/*가 빠진 build/를 본다(frontend.md 5절).
 	const env = { ...process.env };
 	delete env.VITE_DEMO_ROUTES;
+	env.VITE_API_BASE_URL = TEST_API; // 빌드는 https 주소를 꼭 받는다(#658). 단위 테스트가 넣은 localhost 값은 쓰지 않는다
 	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe', env });
 	headers = readFileSync(join(build, '_headers'), 'utf8');
 	html = readFileSync(join(build, 'index.html'), 'utf8');
@@ -51,7 +53,7 @@ describe('빌드 결과', () => {
 	it('_headers CSP: connect-src는 self와 API뿐, 외부 스크립트 없음, frame-ancestors none', () => {
 		const line = /^\s+Content-Security-Policy: (.+)$/m.exec(headers)?.[1] ?? '';
 		const csp = cspDirectives(line);
-		expect(csp.get('connect-src')).toEqual(["'self'", 'https://api.retro.dogu.im']);
+		expect(csp.get('connect-src')).toEqual(["'self'", TEST_API]);
 		const script = csp.get('script-src') ?? [];
 		expect(script[0]).toBe("'self'");
 		for (const v of script.slice(1)) expect(v).toMatch(/^'sha256-[A-Za-z0-9+/=]+'$/);
@@ -59,7 +61,7 @@ describe('빌드 결과', () => {
 		expect(csp.get('object-src')).toEqual(["'none'"]);
 		expect(csp.get('base-uri')).toEqual(["'none'"]);
 		expect(csp.get('frame-ancestors')).toEqual(["'none'"]);
-		expect(line).not.toMatch(/https?:\/\/(?!api\.retro\.dogu\.im)/);
+		expect(line).not.toMatch(/https?:\/\/(?!api\.example\.test)/);
 	});
 
 	it('_headers의 스크립트 해시가 index.html meta CSP의 해시와 같다', () => {
