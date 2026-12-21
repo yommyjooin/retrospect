@@ -25,3 +25,11 @@
 - 들린 동안 다른 구역 카드 누르기: window capture click에서 들기만 풀고 그 클릭은 막는다(고치기 시트 안 열림). 이 구역 밖 다른 곳은 들기만 푼다.
 - ≡ 저장 중 `disabled` 대신 `aria-disabled` + 처리 무시(초점 유지). 알림 문구에 질문 글을 넣음(가안).
 - `frontend.md` 207줄의 위로·아래로 서술을 ≡로.
+
+## QA 결과 (qa-reviewer, 12-22, 2차): 통과
+
+- 1차 반려 두 가지 고침: 1.5초 길게 눌렀다 떼도 들린 채(suppress를 뗄 때 정함), frontend.md 207줄 ≡ 서술.
+- 인수 시험 diff 없음(45e6a98e..7a7c663d, 8be87a91 뒤). check, lint, vitest 1158, e2e flow-04 전체 3 프로젝트 570 통과·6 건너뜀.
+- 수동 뮤턴트 1차 4개·2차 2개 모두 잡힘. 살아남은 키 locked 검사는 moveTo·run이 다시 막아 동작 같음.
+- id로 찾기, 들기 없을 때 클릭 안 막음, 목록마다 window 리스너 정리, 저장 중 aria-disabled 처리 무시 확인.
+- 남은 일: 문구 가안 3개(content-writer), flows 05·10 ≡ 서술(planner, #684), 하나뿐인 구역 카드 폭(designer, #675 5절과 함께), 다른 구역 ≡ 누름을 한 번에 들지(권고).
