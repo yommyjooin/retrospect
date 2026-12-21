@@ -186,7 +186,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 | `solapi-sender-number` | 솔라피에 사전등록한 발신번호. 하이픈은 있어도 된다(대표, 아래) |
 | `kakao-rest-api-key` | 카카오 앱의 REST API 키(#30, 대표, 아래) |
 | `kakao-client-secret` | 같은 REST API 키의 클라이언트 시크릿(#30, 대표, 아래) |
-| `kakao-redirect-uri` | 카카오가 돌려보낼 웹 주소 `https://retrospective.dogu.im/auth/kakao`(웹 코드 `KAKAO_RETURN_PATH`, `web/src/lib/features/auth/kakao.ts`). 비밀은 아니지만 세 값을 한곳에 둔다(#30). 카카오 디벨로퍼스의 Redirect URI에도 같은 값을 등록한다 |
+| `kakao-redirect-uri` | 카카오가 돌려보낼 웹 주소 `https://retrospect.dogu.im/auth/kakao`(웹 코드 `KAKAO_RETURN_PATH`, `web/src/lib/features/auth/kakao.ts`). 비밀은 아니지만 세 값을 한곳에 둔다(#30). 카카오 디벨로퍼스의 Redirect URI에도 같은 값을 등록한다 |
 
 - 비밀은 모두 같은 옵션으로 만든다: `--replication-policy=user-managed --locations=asia-northeast3`(서울에만 둔다). 이 옵션이 없으면 비밀이 여러 지역에 복제된다. 근거: 4단계·위 솔라피 명령의 같은 옵션.
 - **비밀을 만든 뒤에는 읽기 권한을 준다(6단계 1번 "비밀 권한").** 권한 없이 Cloud Run을 배포하거나 실행하면 비밀을 읽지 못해 배포가 실패한다. 비밀을 나중에 하나 더 만들 때도(솔라피·카카오) 같은 권한 명령을 다시 실행한다. 이 순서를 어기는 것이 첫 배포에서 가장 흔한 막힘이다.
@@ -379,7 +379,7 @@ gcloud run deploy retrospect-api --region="$REGION" --image="$IMAGE" \
   --service-account="$RUN_SA" \
   --add-cloudsql-instances="$CONN_NAME" \
   --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest \
-  --set-env-vars=KMS_KEK_URI="$KMS_KEK_URI",DB_POOL_SIZE=4,DB_MAX_OVERFLOW=4,WEB_ORIGINS=https://retrospective.dogu.im \
+  --set-env-vars=KMS_KEK_URI="$KMS_KEK_URI",DB_POOL_SIZE=4,DB_MAX_OVERFLOW=4,WEB_ORIGINS=https://retrospect.dogu.im \
   --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=3 \
   --cpu-boost --allow-unauthenticated \
   --startup-probe=httpGet.path=/health,initialDelaySeconds=0,periodSeconds=2,failureThreshold=15 \
@@ -431,7 +431,7 @@ gcloud run services update retrospect-api --region="$REGION" \
   - 0021(#552 아지트 말풍선, `users.azit_bubbles` 열과 CHECK, `users` ACCESS EXCLUSIVE, `lock_timeout` 2초, 표 재작성 없음: 20만 행 약 30 ms)도 같은 `alembic upgrade head`로 올라간다. 배포 순서는 마이그레이션 먼저 → 새 코드. 옛 코드는 영향이 없다(열에 기본값이 있고 `select(User)`로 모든 열을 읽는 곳이 없다). 내리면 모든 말풍선 글을 잃으므로 운영에서 내리지 않는다.
   - 카카오 계정이 하나라도 생긴 뒤 `downgrade 0012`를 하면 값이 `kakao_id`에 남아 다시 `upgrade`가 사전 검사로 실패한다. 운영에서는 downgrade하지 않고 앞으로 고치는 리비전을 만든다.
 - 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패하면 `solapi send failed: reason=<이유>` WARNING이 남고 그 요청은 503이다.
-- `WEB_ORIGINS=https://retrospective.dogu.im`은 위 8단계 명령의 `--set-env-vars`에 들어 있다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retrospect.dogu.im/seasons -H 'Origin: https://retrospective.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retrospective.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
+- `WEB_ORIGINS=https://retrospect.dogu.im`은 위 8단계 명령의 `--set-env-vars`에 들어 있다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retrospect.dogu.im/seasons -H 'Origin: https://retrospect.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retrospect.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
 - `ORIGIN_SECRET`(#80, 기본 주소 직접 접근 막기). 처음 배포는 Worker의 `UPSTREAM_URL`에 Cloud Run 주소가 필요해서 이 순서다:
   1. 위 명령으로 `ORIGIN_SECRET` 없이 배포한다(검사 꺼짐). 출력된 기본 주소(`https://retrospect-api-….a.run.app`)를 적는다.
   2. Worker: 11-2단계 2–3번(`infra/worker/README.md` "배포 절차")대로 `origin-secret`을 만들고 같은 값을 `wrangler secret put ORIGIN_SECRET`, `UPSTREAM_URL`에 1의 주소, `wrangler deploy --domain api.retrospect.dogu.im`. `origin-secret`을 만든 직후 6단계 2번의 "비밀 권한"을 다시 실행한다(3번 전에).
@@ -511,7 +511,7 @@ gcloud run services update retrospect-api --region="$REGION" \
 5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
 
 6. (대표, 솔라피 비밀을 넣고 8단계 "나중에 켜기"를 한 뒤 한 번) 시작 로그에 `SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없는지 확인하고(기본 uvicorn 설정에서는 INFO `SMS sender: solapi`가 보이지 않는다), 대표 본인 번호로 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다. 보내는 방법은 둘 중 하나다(대표 결정 12-12: A).
-   - A (추천): 11단계로 웹이 올라간 뒤 `https://retrospective.dogu.im`에서 로그인 화면에 본인 번호를 넣는다. 사용자가 보는 길 전체(웹 → Worker → Cloud Run → 솔라피)를 한 번에 본다. 인증번호를 입력해 로그인까지 끝내면 계정이 하나 생긴다(시험 계정, 필요 없으면 `/more/delete`로 지운다).
+   - A (추천): 11단계로 웹이 올라간 뒤 `https://retrospect.dogu.im`에서 로그인 화면에 본인 번호를 넣는다. 사용자가 보는 길 전체(웹 → Worker → Cloud Run → 솔라피)를 한 번에 본다. 인증번호를 입력해 로그인까지 끝내면 계정이 하나 생긴다(시험 계정, 필요 없으면 `/more/delete`로 지운다).
    - B: 웹 없이 API만. 인증번호 요청만 하고 번호는 문자로만 받는다(응답에 번호가 없다).
      ```bash
      curl -si -X POST https://api.retrospect.dogu.im/auth/otp/request \
@@ -523,7 +523,7 @@ gcloud run services update retrospect-api --region="$REGION" \
 
 ## 11. 도메인, 웹, Worker (대표, 결정 12-05)
 
-웹 `retrospective.dogu.im`(Cloudflare Pages), API `api.retrospect.dogu.im`(Cloudflare Worker → Cloud Run). 도메인·DNS·Pages 도메인 연결·비용 절차는 `docs/ops/domain.md`. 아래는 웹과 Worker를 **올리는** 절차다.
+웹 `retrospect.dogu.im`(Cloudflare Pages), API `api.retrospect.dogu.im`(Cloudflare Worker → Cloud Run). 도메인·DNS·Pages 도메인 연결·비용 절차는 `docs/ops/domain.md`. 아래는 웹과 Worker를 **올리는** 절차다.
 
 **어디서 돌리나**: 대표의 Mac 터미널이다(추천). `wrangler login`이 브라우저를 열고 로컬 주소로 돌아오는 방식이라 Cloud Shell(원격)에서는 로그인이 안 될 수 있다(가정, `wrangler login --browser=false`는 주소만 출력하고 돌아오는 주소가 원격이라 안 맞는다). Cloud Shell에서 해야 하면 Cloudflare API 토큰(Workers 편집·Pages 편집 권한만)을 만들어 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` 환경 변수로 넣는다. 이 변수가 있으면 wrangler는 브라우저 로그인 대신 토큰을 쓴다. 토큰은 쓰고 나면 지운다. 근거: Context7 Cloudflare 문서(`wrangler login` 옵션 `--browser=false`, CI의 `CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID`). Mac에는 Node 22.17 이상이 필요하다(`web/package.json` `engines.node`).
 
@@ -555,12 +555,12 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
 
 - 근거: Context7 Cloudflare 문서 "Direct Upload": `wrangler pages project create`(빈 직접 올리기 프로젝트), `wrangler pages deploy <OUTPUT_DIRECTORY>`(production 올리기), `--branch=<이름>`(production이 아닌 브랜치는 미리 보기 환경으로 간다). 출력 폴더 이름 `build`는 `web/vite.config.ts`의 `pages: 'build'`다.
 - 이름 `$WEB_PROJECT`는 `retrospect-web`이다(대표 결정 12-12, #339). 올리면 `https://<이름>.pages.dev` 주소가 생긴다.
-- 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retrospective.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retrospective.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
+- 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retrospect.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retrospect.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
 - 확인:
   ```bash
-  curl -sI https://retrospective.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
-  curl -s -o /dev/null -w '%{http_code}\n' https://retrospective.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 SPA 동작)
-  curl -s -o /dev/null -w '%{http_code}\n' https://retrospective.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
+  curl -sI https://retrospect.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
+  curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 SPA 동작)
+  curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
   ```
   - `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, QA 확인 12-12). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
