@@ -39,6 +39,7 @@
 	let here = stayingHere();
 	$effect(() => {
 		void nickname;
+		void code;
 		untrack(() => {
 			here = stayingHere();
 			void gate.run();

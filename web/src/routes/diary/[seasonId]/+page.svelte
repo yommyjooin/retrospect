@@ -27,12 +27,17 @@
 	// 세션 확인의 끝 셋(#609): 로그인함 → 시즌 안, 401 → 웹 첫 주소, 확인 실패 → "처음 불러오기 실패" 줄 + 다시 시도하기
 	// 받아 둔 로그인이 있으면 처음부터 그린다(돌아온 화면이 보던 스크롤 자리를 잃지 않게, #544)
 	const gate = new SessionGate({ initialReady: auth.status === 'in' });
+	// 같은 라우트에서 시즌 id만 바뀌면 새 id로 다시 연 화면으로 본다(#625). 값이 그대로면 효과가 다시 돌지 않는다
+	const seasonId = $derived(page.params.seasonId ?? '');
+	// 이 화면이 보낸 요청의 401: 상태는 로그아웃. 이동은 아직 이 화면일 때만(#612). id가 바뀔 때마다 새로 잡는다
+	let here = stayingHere();
 	$effect(() => {
-		void untrack(() => gate.run());
+		void seasonId;
+		untrack(() => {
+			here = stayingHere();
+			void gate.run();
+		});
 	});
-
-	// 이 화면이 보낸 요청의 401: 상태는 로그아웃. 이동은 아직 이 화면일 때만(#612)
-	const here = stayingHere();
 	function unauthorized() {
 		diary.reset();
 		markLoggedOut();
@@ -45,7 +50,7 @@
 </svelte:head>
 
 {#if gate.ready}
-	<SeasonPage seasonId={page.params.seasonId ?? ''} onunauthorized={unauthorized} />
+	<SeasonPage {seasonId} onunauthorized={unauthorized} />
 	<TabBar items={APP_TABS} current="/diary" />
 {:else if gate.failed}
 	<Offline
