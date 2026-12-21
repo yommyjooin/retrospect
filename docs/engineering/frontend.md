@@ -40,6 +40,7 @@ web/src/
 - 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호·카카오, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `comments.ts` 한마디(#481), `account.ts` 계정 삭제, `azit.ts` 아지트 조회(#501), `reports.ts` 클라이언트 보고 `POST /client-reports`(#193))에 두고 `state.ts`가 공용 메모리 상태다. 핸들러 주소는 `apiUrl('/경로')`(API 기본 주소 + 경로, `apiUrl.ts`)다. `*/경로`로 쓰면 Vite 모듈 요청(`/src/routes/seasons/+page.svelte`)을 가로챈다(#450). 테스트는 `vite.config.ts` `test.env`로 `VITE_API_BASE_URL=http://localhost:8080`을 쓴다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
   - 로그인(`auth.ts`)
+    - `GET /auth/methods`(`auth-methods.ts`)는 기본 `{phone: true, kakao: true}`이고, 시험이 `setMockAuthMethods(value | null)`로 바꾼다. (#649)
     - 인증번호 `123456`이 맞다. (#89)
     - 인증번호 `999999`는 확인 429(잠금). (#89)
     - 번호 끝자리 `0000`: 쓰던 번호(닉네임 "털실"과 아이콘). (#89)

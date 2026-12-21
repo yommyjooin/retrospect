@@ -138,6 +138,8 @@
 7. 모의 API(MSW)의 기본값은 `{"phone": true, "kakao": true}`다. 시험은 이 값을 바꿀 수 있어야 한다.
 8. 절대 일어나지 않는다: 꺼진 방법의 버튼이 결과를 받은 뒤 보임. 둘 다 켜졌는데 버튼이 하나만 보임. 결과를 기다리는 동안 버튼이 보였다가 사라짐.
 
+적용(#649): `features/auth/auth-methods.svelte.ts`(`loadAuthMethods`는 `routes/+layout.ts`가 세션 확인과 함께 부름, `authMethods` 상태), `Landing`·`LoginSheet`가 읽는다. 응답 타입은 서버 OpenAPI에 올라올 때까지 `features/auth/pending-wire.ts`의 손으로 쓴 `AuthMethodsWire`다(서버 머지 뒤 `npm run api:types`로 다시 생성).
+
 ## 3. 앱 토큰 보관 (결정 12-05 D-2, 스토어 앱 예정)
 
 | 선택지 | 장점 | 단점 |
