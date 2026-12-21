@@ -10,6 +10,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.main import (
+    _BodyLimit,
     _CatchAll,
     _origin_secret_from_env,
     _OriginGuard,
@@ -400,8 +401,8 @@ def test_request_ids_is_outermost_then_origin_guard_only_when_checking(
     # FastAPI 자체 층(예외 원격 측정, 본문 크기 제한: max_body_size 없음)은 그대로 넘긴다.
     ours = [layer for layer in found if layer.__module__ == "app.main"]
     # 요청 id는 막힌 404에도 붙고, 요청 로그는 막힌 요청을 남기지 않는다(#80).
-    assert ours == [_RequestIds, _OriginGuard, _RequestLog, _WebHeaders, _CatchAll]
+    assert ours == [_RequestIds, _OriginGuard, _RequestLog, _WebHeaders, _CatchAll, _BodyLimit]
     assert found.index(ServerErrorMiddleware) < found.index(_RequestIds)
     monkeypatch.delenv("ORIGIN_SECRET")
     unguarded = [layer for layer in layers() if layer.__module__ == "app.main"]
-    assert unguarded == [_RequestIds, _RequestLog, _WebHeaders, _CatchAll]
+    assert unguarded == [_RequestIds, _RequestLog, _WebHeaders, _CatchAll, _BodyLimit]
