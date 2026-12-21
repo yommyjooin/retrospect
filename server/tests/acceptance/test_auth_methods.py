@@ -10,7 +10,9 @@
   - 값은 시작할 때(lifespan) 정해지고 앱이 도는 동안 바뀌지 않는다. 요청 처리 중 DB 오류,
     문자 발송 실패, 카카오 `5xx`는 이 값을 바꾸지 않는다.
 - DB에 접속하지 않고, 문자를 보내지 않고, 카카오를 부르지 않는다. DB에 접속할 수 없어도 `200`.
-- 응답·로그에 설정 값과 꺼진 이유가 나오지 않는다. 행동 이벤트를 남기지 않는다.
+- 이 요청의 응답과 이 요청을 처리하며 남기는 로그에 설정 값과 꺼진 이유가 나오지 않는다
+  (시작할 때의 기록은 "실행 환경"을 따른다, 5f2c944). 행동 이벤트를 남기지 않는다.
+- `ORIGIN_SECRET` 검사의 `404`는 "기본 주소 직접 접근 막기" 그대로다(5f2c944).
 
 시작할 때 준비 실패(키셋, DB 엔진)는 `test_auth_methods_unready.py`(새 프로세스),
 `phone`·`kakao`와 각 엔드포인트의 준비 실패 `503`이 맞는 성질은 `test_auth_methods_property.py`.
@@ -608,3 +610,30 @@ def test_the_session_cookie_name_is_not_set_by_methods(kweb: KakaoWeb) -> None:
     r = get_methods(kweb.client, {"Origin": ORIGIN, "X-Client": "web"})
     assert methods_of(r) == (True, True)
     assert SESSION_COOKIE not in "\n".join(r.headers.get_list("set-cookie"))
+
+
+# ======================================== ORIGIN_SECRET 404는 그대로(#649 모호점 7, 5f2c944)
+
+ORIGIN_SECRET_VALUE = "Abcdefghijklmnopqrstuvwxyz0123456789_-"
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [None, "", "wrong-" + "x" * 40, ORIGIN_SECRET_VALUE + "x"],
+    ids=["no-header", "empty", "wrong", "longer"],
+)
+def test_methods_is_404_without_the_right_origin_secret(
+    kakao_app_factory: KakaoAppFactory, secret: str | None
+) -> None:
+    w = kakao_app_factory(origin_secret=ORIGIN_SECRET_VALUE)
+    headers = {} if secret is None else {"X-Origin-Secret": secret}
+    r = get_methods(w.client, headers)
+    assert r.status_code == 404, r.text
+    assert r.json() == {"error": "not_found"}
+    assert "access-control-allow-origin" not in r.headers
+
+
+def test_methods_is_200_with_the_right_origin_secret(kakao_app_factory: KakaoAppFactory) -> None:
+    w = kakao_app_factory(origin_secret=ORIGIN_SECRET_VALUE)
+    r = get_methods(w.client, {"X-Origin-Secret": ORIGIN_SECRET_VALUE})
+    assert methods_of(r) == (True, True)

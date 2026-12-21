@@ -54,6 +54,12 @@ export const FAILURES: readonly { id: string; reply: Reply }[] = [
 	{ id: 'status_500', reply: { status: 500, body: { error: 'internal' } } },
 	{ id: 'status_502', reply: { status: 502 } },
 	{ id: 'status_503', reply: { status: 503, body: { error: 'unavailable' } } },
+	// 200이 아닌 모든 응답(5f2c944, 2-7 4): 4xx와 본문이 맞는 2xx도 결과가 아니다
+	{ id: 'status_401', reply: { status: 401, body: { error: 'unauthorized' } } },
+	{ id: 'status_404', reply: { status: 404, body: { error: 'not_found' } } },
+	{ id: 'status_429', reply: { status: 429, body: { error: 'too_many_requests' } } },
+	{ id: 'status_201_with_valid_body', reply: { status: 201, body: { phone: false, kakao: false } } },
+	{ id: 'status_203_with_valid_body', reply: { status: 203, body: { phone: false, kakao: false } } },
 	{ id: 'network_cut', reply: { status: 0, abort: true } },
 	{ id: 'shape_kakao_missing', reply: { status: 200, body: { phone: false } } },
 	{ id: 'shape_phone_missing', reply: { status: 200, body: { kakao: false } } },
@@ -94,11 +100,8 @@ export async function installHeldMethodsApi(
 const OUTSIDE_DIALOG = ':not([role="dialog"] *):not(dialog *)';
 const outside = (page: Page, l: Locator) => l.and(page.locator(OUTSIDE_DIALOG));
 
-/**
- * 번호로 로그인하는 부분. 웹 첫 주소는 "휴대폰 번호로 로그인" 버튼, 시트 처음 단계는 그 버튼 또는 번호 칸·"인증번호 받기"
- * (2-7 2와 flows 04-login 4-1이 다르게 적었다. README 모호한 점 1).
- */
-export const phonePart = (p: Page | Locator) => phoneLogin(p).or(phoneField(p)).or(requestCode(p));
+/** 시트 처음 단계(flows 04-login 4-1)에는 번호 칸·"인증번호 받기"가 없다(2-7 2, 5f2c944) */
+export const phoneStepParts = (p: Page | Locator) => phoneField(p).or(requestCode(p));
 export const oneMethodNotice = (p: Page | Locator) => p.getByText(exactly(ONE_METHOD_LINE));
 export const noLoginLine = (p: Page | Locator) => p.getByText(exactly(NO_LOGIN_LINE));
 const retryAction = (p: Page | Locator) =>
@@ -127,7 +130,7 @@ export function landingParts(page: Page): Parts {
 export function sheetParts(page: Page): Parts {
 	const sheet = dialog(page);
 	return {
-		phone: phonePart(sheet),
+		phone: phoneLogin(sheet),
 		kakao: kakaoLogin(sheet),
 		notice: oneMethodNotice(sheet),
 		none: noLoginLine(sheet),
@@ -164,12 +167,14 @@ export async function expectSheetFor(page: Page, m: Methods): Promise<void> {
 	await expect(dialog(page)).toBeVisible();
 	await expect(dialog(page).getByText(LOGIN_LINE_FOR_CREATE, { exact: true })).toBeVisible();
 	await expectParts(sheetParts(page), m, 'sheet');
+	await expect(phoneStepParts(dialog(page)), 'sheet: 처음 단계에 번호 칸 없음').toHaveCount(0);
 }
 
 /** 로그인 방법 부분이 하나도 없다(결과를 기다리는 중) */
 export async function expectNoParts(parts: Parts, where: string): Promise<void> {
 	await expect(parts.phone, `${where}: 번호 로그인`).toHaveCount(0);
 	await expect(parts.kakao, `${where}: 카카오`).toHaveCount(0);
+	await expect(parts.notice, `${where}: 두 계정 안내`).toHaveCount(0);
 	await expect(parts.none, `${where}: 한 줄`).toHaveCount(0);
 }
 

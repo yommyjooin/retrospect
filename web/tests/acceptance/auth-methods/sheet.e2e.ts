@@ -50,6 +50,14 @@ test.describe('login sheet first step shows only the enabled methods (2-7 2)', (
 	});
 });
 
+test.describe('extra keys are ignored in the sheet (2-7 4, 5f2c944)', () => {
+	test('login_sheet_ignores_extra_keys_and_draws_by_phone_and_kakao', async ({ page }) => {
+		await installMethodsApi(page, { status: 200, body: { phone: true, kakao: false, extra: { a: 1 } } });
+		await page.goto('/seasons/new');
+		await expectSheetFor(page, { phone: true, kakao: false });
+	});
+});
+
 test.describe('an open sheet waits for the result without closing (2-7 3, 5, 8)', () => {
 	for (const { id, m } of COMBOS) {
 		test(`open_login_sheet_draws_no_method_until_the_result_then_${id}_and_stays_open`, async ({ page }) => {

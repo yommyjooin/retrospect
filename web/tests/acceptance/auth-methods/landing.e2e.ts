@@ -46,6 +46,19 @@ test.describe('first address shows only the enabled login methods (2-7 2)', () =
 	});
 });
 
+test.describe('extra keys are ignored (2-7 4 body shape, 5f2c944)', () => {
+	test('first_address_ignores_extra_keys_and_draws_by_phone_and_kakao', async ({ page }) => {
+		await watchMethods(page);
+		await installMethodsApi(page, {
+			status: 200,
+			body: { phone: false, kakao: true, reason: 'no_sender', phone_ready: true, x: 1 }
+		});
+		await page.goto('/');
+		await expectLandingFor(page, { phone: false, kakao: true });
+		expect(await seenAt(page, 'page')).toEqual(allowedKinds({ phone: false, kakao: true }));
+	});
+});
+
 test.describe('before the result no login button is drawn (2-7 3, 8)', () => {
 	for (const { id, m } of COMBOS) {
 		test(`first_address_draws_no_login_button_until_the_result_then_${id}`, async ({ page }) => {
