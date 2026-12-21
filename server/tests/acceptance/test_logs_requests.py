@@ -9,7 +9,7 @@
   `/health`, 사전 요청, `ORIGIN_SECRET` `404`는 남기지 않는다. 그 밖(`/health/db`, 사전 요청이
   아닌 `OPTIONS`)은 남긴다.
 - `route`: API 엔드포인트에 맞을 때만 경로 틀. 없는 경로 `404`와 문서 경로(`/docs`, `/redoc`,
-  `/openapi.json`)는 `null`(12-06 명확화).
+  `/openapi.json`)는 `null`(12-06 명확화). 문서 경로 시험은 `API_DOCS=on`으로 연다(#670).
 - "줄 형식" `request_id`: 요청 처리 중에 만든 `app` 줄에도 있고, 값은 그 요청의 응답 `X-Request-Id`.
 - 등급: 응답 `500` 이상 `WARNING`, 그 밖 `INFO`.
 - `trace_id` 등 Cloud Run 추적 값은 없다. 요청의 `X-Cloud-Trace-Context`는 어느 줄에도
@@ -363,8 +363,10 @@ def test_an_options_request_that_is_not_a_preflight_leaves_one_request_line(
     "path", ["/openapi.json", "/docs", "/redoc"], ids=["openapi", "docs", "redoc"]
 )
 def test_fastapi_document_paths_have_null_route(
-    logs_app_factory: LogsAppFactory, path: str
+    logs_app_factory: LogsAppFactory, path: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # 문서 경로는 `API_DOCS=on`일 때만 열린다(`contracts/auth.md` "API 문서 주소", #670).
+    monkeypatch.setenv("API_DOCS", "on")
     w = logs_app_factory()
     with capture_lines() as cap:
         r = w.client.get(path)
@@ -373,7 +375,10 @@ def test_fastapi_document_paths_have_null_route(
     assert (line["method"], line["status"]) == ("GET", r.status_code)
 
 
-def test_openapi_json_200_request_line_has_null_route(logs_app_factory: LogsAppFactory) -> None:
+def test_openapi_json_200_request_line_has_null_route(
+    logs_app_factory: LogsAppFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("API_DOCS", "on")
     w = logs_app_factory()
     with capture_lines() as cap:
         r = w.client.get("/openapi.json")
