@@ -22,7 +22,7 @@ async function onBg(page: Page): Promise<string> {
 	});
 }
 
-/** ←의 글자색과, 안 그림(svg)의 칠·선 색 중 없음·투명이 아닌 것 모두 */
+/** [←의 글자색, 안 그림(svg)의 칠·선 색 중 없음·투명이 아닌 것들…] */
 async function arrowColors(arrow: Locator): Promise<string[]> {
 	return arrow.evaluate((el) => {
 		const out = [getComputedStyle(el).color];
@@ -63,7 +63,9 @@ test.describe('azit head (12-21 #644)', () => {
 		const token = await onBg(page);
 		expect(token, '토큰 --on-bg가 정의되어 있다').not.toBe('');
 		expect(luminance(token), `--on-bg는 흰색(${token})`).toBeGreaterThan(0.85);
-		const colors = await arrowColors(arrow);
-		for (const c of colors) expect(c, `← 색 ${colors.join(', ')}`).toBe(token);
+		const [own, ...paints] = await arrowColors(arrow);
+		expect(own, '←의 글자색(color)').toBe(token);
+		// 그림(svg)이면 칠·선 중 하나 이상이 --on-bg다(먹 그림자·테두리 같은 다른 색이 함께 있어도 된다: system.md 그림 위 헤더 "← (흰색, 그림자)")
+		if (paints.length > 0) expect(paints, `← 그림 색 ${paints.join(', ')}`).toContain(token);
 	});
 });
