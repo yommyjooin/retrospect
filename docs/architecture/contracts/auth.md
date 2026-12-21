@@ -245,7 +245,7 @@
 
 ## 웹 세션 (쿠키, CSRF, CORS, 캐시 — #80, 2026-12-06 대표 승인)
 
-설계: `docs/architecture/web-client-auth.md` 2·5절. 웹은 API와 같은 사이트(`retro.dogu.im` / `api.retro.dogu.im`)다.
+설계: `docs/architecture/web-client-auth.md` 2·5절. 웹은 API와 같은 사이트(`retrospective.dogu.im` / `api.retrospective.dogu.im`)다.
 
 ### 웹 요청
 
@@ -300,7 +300,7 @@
 
 ### 기본 주소 직접 접근 막기 (`ORIGIN_SECRET`, #80 Worker, 2026-12-06 대표 승인)
 
-API는 Cloudflare Worker(`api.retro.dogu.im`, `docs/ops/domain.md`)를 거쳐서만 받는다. Worker는 요청에 헤더 `X-Origin-Secret`을 붙인다.
+API는 Cloudflare Worker(`api.retrospective.dogu.im`, `docs/ops/domain.md`)를 거쳐서만 받는다. Worker는 요청에 헤더 `X-Origin-Secret`을 붙인다.
 
 - `create_app()`이 불릴 때 환경 변수 `ORIGIN_SECRET`을 한 번 읽는다. 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운다.
   - 없거나, 비었거나, 공백류뿐이면 **검사하지 않는다**(로컬·테스트).
@@ -341,4 +341,4 @@ API는 Cloudflare Worker(`api.retro.dogu.im`, `docs/ops/domain.md`)를 거쳐서
 - 인증 엔드포인트의 IP 제한·봇 차단: 운영 인프라 몫. (클라이언트 보고의 IP별 횟수는 `client-reports.md`가 정하고 테스트한다.)
 - 브라우저가 쿠키·CORS를 실제로 다루는 동작(`SameSite`, `__Host-` 강제, 사전 요청 캐시): 인수 테스트는 HTTP 헤더만 확인한다. 브라우저 확인은 로컬 끝까지 테스트(#80 PR 본문)로 한다.
 - 실제 카카오 서버(인가 화면, 토큰, 사용자 정보, 연결 끊기): 인수 테스트는 `KakaoClient` 가짜와 `KakaoApi` + `httpx.MockTransport`로 확인한다. 실제 카카오는 카카오 앱 설정(대표) 뒤 로컬 끝까지 테스트로 한 번 확인한다(`http://localhost` 돌아올 주소). 위 "근거"의 미확인 항목(오류 상태 코드, `id` 키, 인가 코드 유효 시간)도 이때 확인한다.
-- 카카오에서 돌아온 뒤 브라우저가 `SameSite=Strict` state 쿠키를 `api.retro.dogu.im` 요청에 붙이는지: 로컬 끝까지 테스트와 운영 첫 배포 뒤 한 번 확인한다(가정: 카카오에서 돌아온 페이지의 같은 사이트 fetch에는 붙는다).
+- 카카오에서 돌아온 뒤 브라우저가 `SameSite=Strict` state 쿠키를 `api.retrospective.dogu.im` 요청에 붙이는지: 로컬 끝까지 테스트와 운영 첫 배포 뒤 한 번 확인한다(가정: 카카오에서 돌아온 페이지의 같은 사이트 fetch에는 붙는다).

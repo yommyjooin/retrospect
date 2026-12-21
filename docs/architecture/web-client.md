@@ -55,7 +55,7 @@
 | `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
 | `/auth/kakao` | 카카오가 돌려보내는 주소(#30). 화면은 기다림 하나. 로그인과 계정 삭제 다시 확인이 같은 주소다(아래 3-3 "카카오") | 필요 없음 |
 
-- 결정(대표 12-05, D-3): 초대 링크 주소는 `https://retro.dogu.im/i/XXXX-XXXX`다(도메인 결정 12-05). 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
+- 결정(대표 12-05, D-3): 초대 링크 주소는 `https://retrospective.dogu.im/i/XXXX-XXXX`다(도메인 결정 12-05). 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
 - 이유: 짧다. 경로 첫 조각이 고정이라 유니버설 링크(1-4)의 경로 규칙 `/i/*` 하나로 앱에 넘긴다.
 - 초대 링크는 사람들에게 퍼진 뒤 바꿀 수 없다. 그래서 첫 링크 전에 정했다(`web-client-rules.md` D-3).
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
@@ -121,7 +121,7 @@
 - 결정: 앱이 있으면 초대 링크가 앱으로 열리고, 없으면 웹으로 열린다(11-18, overview.md).
 - 방식: 웹 주소 하나를 앱과 웹이 같이 쓴다. 앱이 없으면 같은 주소가 그대로 웹 마당이다. 따로 만드는 fallback 화면은 없다.
 - 확인한 사실(Capacitor 딥링크 안내, https://capacitorjs.com/docs/guides/deep-links):
-  - iOS: `https://retro.dogu.im/.well-known/apple-app-site-association`(확장자 없음), Xcode Associated Domains `applinks:retro.dogu.im`.
+  - iOS: `https://retrospective.dogu.im/.well-known/apple-app-site-association`(확장자 없음), Xcode Associated Domains `applinks:retrospective.dogu.im`.
   - Android: `/.well-known/assetlinks.json`.
   - 앱은 `App.addListener('appUrlOpen', …)`으로 열린 주소를 받는다.
 - 추천: 두 파일을 `web/static/.well-known/`에 두고 같은 배포로 올린다. 앱에 넘길 경로는 `/i/*`만이다.
@@ -234,7 +234,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   4. 내 답 고치기(#479): 질문 줄 "내 답"은 먼저 내 답 읽기(서버 본문, 읽기 전용, 포커스는 닫기 ×)를 연다. 읽기의 [고치기]가 고치기를 연다. 고치기 저장분은 새 답 쓰던 글과 다른 칸이다(`draft:{code}:{questionId}~edit`). 남기면 `PATCH /answers/{id}`, 토스트 "고쳐 남겼어요"다. 임시 저장된 글은 읽기 아래 임시 저장 줄에서 [불러와 고치기]·[지우기]로 정한다(#458, 아래 `frontend.md` 항목).
   5. 남긴 뒤 시즌 요약과 내 답을 다시 받는다. 눈길에 내 사람(`닉네임(나)`)이 선다. 1.5초 반짝은 장면 엔진에 반짝 상태가 생기면 더한다(예정).
 - 적용(#30) 카카오 로그인은 다른 화면으로 다녀온다(flows 4절 "카카오 로그인 [12/25]"). 규칙은 `features/auth/kakao.ts`, 조립은 `routes/auth/kakao/+page.svelte`와 `routes/i/[code]/+page.svelte`.
-  1. 돌아올 주소: `https://retro.dogu.im/auth/kakao`(`KAKAO_RETURN_PATH`, 쿼리·조각 없음). 운영 `KAKAO_REDIRECT_URI`와 카카오 앱에 이 값을 넣는다. 로그인과 계정 삭제 다시 확인이 같은 주소다.
+  1. 돌아올 주소: `https://retrospective.dogu.im/auth/kakao`(`KAKAO_RETURN_PATH`, 쿼리·조각 없음). 운영 `KAKAO_REDIRECT_URI`와 카카오 앱에 이 값을 넣는다. 로그인과 계정 삭제 다시 확인이 같은 주소다.
   2. 떠나기 전: 탭 저장소(`platform.tab`, 웹 `sessionStorage`, 키 `kakaoReturn` 하나)에 돌아갈 곳만 둔다. 동작(`hang` 남기기, `login`, `create` 시즌 만들기, `account_delete`)·대상(초대 코드·질문 id)·시작한 곳 경로. state·인가 코드·카카오 토큰·번호·글 본문은 두지 않는다(어댑터가 다른 칸을 거절한다). 쓰던 글은 이미 기기 저장(3-2)에 있다.
   3. `POST /auth/kakao/start` → `authorize_url`로 전체 페이지 이동(`location.assign`, https 또는 같은 출처만). start가 실패하면(503·403·끊김) 옮기지 않고 둔 것을 지우고 시트 오류 자리에 카카오 실패 문장.
   4. 돌아오면 code·state·error를 메모리로 읽고 바로 주소에서 쿼리를 지운다(`replaceState('/auth/kakao')`). 그다음 처리하고, 끝나면 시작한 곳으로 `goto(…, { replaceState: true })`. 그래서 기록·새로고침에 code·state가 남지 않는다.
