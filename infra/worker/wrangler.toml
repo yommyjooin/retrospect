@@ -24,8 +24,8 @@ invocation_logs = false
 enabled = false
 
 [vars]
-# 자리표시자. Cloud Run 서비스를 만든 뒤 기본 주소(경로 없는 https 출처)로 바꾼다.
+# Cloud Run 서비스 retrospect-api의 기본 주소(경로 없는 https 출처, 12-22 첫 배포).
 # 형식이 틀리면(경로·쿼리 포함, http 등) Worker는 모든 요청에 503을 돌려준다.
-UPSTREAM_URL = "https://REPLACE-WITH-CLOUD-RUN-URL.a.run.app"
+UPSTREAM_URL = "https://retrospect-api-mo7jdwghca-du.a.run.app"
 
 # ORIGIN_SECRET은 여기에 쓰지 않는다. `wrangler secret put ORIGIN_SECRET`으로만 넣는다.
