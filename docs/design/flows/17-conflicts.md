@@ -119,6 +119,7 @@
 | C-479d | 3절 분기표 "고치던 중 '나만 보기로 바꾸기' → '나만 보기'"(Q3-12 B 정함 12-09 #170: 고친 글을 함께 저장) ↔ 구현 `web/src/lib/features/answer/hang.ts` `patchBodyOf` `make_private`(본문 없이 `{"is_private": true}`), `i/[code]/+page.svelte` `send`(나만 보기 뒤 기기 저장분을 지우지 않음, 주석 "❓Q3-12, 시안") | 고친 글이 서버에 저장되지 않고 기기에 남는다. #479 뒤 남은 고치던 글은 다음에 지워져(Q3-479c A) 고친 글을 잃는다 | 규칙 쪽(Q3-12 B) | 풀림(159f3c7·53ed63d: 고치기 중 바뀐 글이 있으면 `{body, is_private: true}` 한 요청, 내 답 읽기에서는 본문 없이) |
 | C-479e | `docs/content/my-answer-read-edit-copy.md`(최종 문구, PM 판단 12-16) ↔ `design/current/my-answer-479.md`(a4494ae) 문구 자리: 확인 시트 "버리기"·"고친 글을 버릴까요?", 읽기 아래 줄 "{닉네임}으로 남긴 답이에요", 고치기 × "고치지 않고 닫기", 띠 "이 질문에는 이미 … 남겨 둘게요.", 미리보기 줄 이름 "{질문}, 내 답 읽기" | 시안의 임시 글자가 최종 문구와 다르다 | 문구 파일(flows 3·7절은 문구 파일 글자로 적음) | 풀림(designer 커밋 예정: 시안 글자만 고침. 모양 결정은 그대로) |
 | C-458b | 6절 93줄 "… `409 already_answered` … 뒤 내 답 고치기를 고름" ↔ 3절 "#458" 절 | 6절은 지금 웹의 길(띠 뒤 "남기기" = 고치기)을 말한다. #458 뒤 고치기는 "남긴 답 보기" → [고치기]로 간다 | 3절 | 풀림(뜻 같음: 고치기 성공이 연출 미룸을 지운다. 6절 문장은 그대로 읽힌다) |
+| C-623a | `docs/architecture/web-client.md` 1-2 "적용(#171)" 4("로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다"), 구현 `web/src/routes/i/[code]/manage/+page.svelte`(`SessionGate` `onOut`, `loadOwned`의 `unauthorized`, `unauthorized()`가 모두 마당으로) ↔ 10-D "관리 화면 × `401` → 웹 첫 주소", 1-C "다시 시도 × `401`"·다른 탭 로그아웃 줄, `web-client-auth.md` 2-2 12 | 관리의 `401`(열 때·쓰는 중)이 마당으로 간다 | 규칙 쪽(10-B "관리를 열 때와 쓰는 중의 로그인 갈래", planner 판단 12-21 #623). 남의 시즌·없는 시즌 → 마당은 그대로 | 남음(PM: `web-client.md` 1-2 4의 "로그인 전·" 빼기. frontend-dev #623) |
 
 ---
 
