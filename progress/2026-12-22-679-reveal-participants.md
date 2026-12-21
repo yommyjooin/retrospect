@@ -10,3 +10,8 @@
 - **남은 일**: `has_new_answers`는 서버에 없는 키인데 `pending-wire.ts`와 모의·흐름 02 가짜가 아직 쓴다(이슈로 따로 정한다). reveal-spec 1·6-3절, flows 06·07("공개 전 참여자만", 583줄 P10)을 planner가 맞춘다. 대표가 "공개 전 참여자만"으로 답하면 `reveal-participants/README.md`의 "바꾼 기존 시험"을 되돌린다.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/season/invite.ts` `loadViewer`, `web/src/routes/i/[code]/+page.svelte`의 `revealWithoutMe`.
+
+## QA 1차 반려 (12-22)
+
+- 문제: 로그아웃 상태로 공개 후 마당에 온 공개 전 참여자가 남기기에서 로그인하면 `newcomer`(로그인 직전 canRead=false)가 켜져 `revealWithoutMe`도 켜졌다. 안내·내 불빛이 빠졌다(main에서는 나옴).
+- 고침: 연출을 여는 조건(`newcomer`)은 그대로 두고, `revealWithoutMe`는 `refreshViewer` 뒤에 정한다. 주인이 아니고 이번 질문 말고 `viewer.answered`에 내 답이 없을 때만 켠다.

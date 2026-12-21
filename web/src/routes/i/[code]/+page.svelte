@@ -1220,6 +1220,7 @@
 		if (res.kind === 'done') {
 			pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
+			const leftQuestionId = writer.question.id;
 			const newcomer = revealed && (!canRead || revealAfterLeave) && action.kind === 'leave';
 			revealAfterLeave = false;
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
@@ -1244,7 +1245,9 @@
 				if (canRead && viewer !== null && !viewer.revealSeen) {
 					heldNotice = doneNotice(action.kind);
 					arrivalAfterReveal = true;
-					await openRevealAfterLeave(season.code, true);
+					// 로그인 직전엔 읽는 사람이 아니었어도, 공개 전부터 답이 있던 함께한 사람·주인은 걸어오는 사람 안에 둔다(안내·내 불빛 있음)
+					const first = !viewer.isOwner && [...viewer.answered].every((id) => id === leftQuestionId);
+					await openRevealAfterLeave(season.code, first);
 				} else {
 					notice(doneNotice(action.kind));
 					await showArrival();
