@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBody, draftQuestion, draftRevealQuestion, insertAtZoneEnd, limitHours, moveWithinZone, replaceQuestion } from './create';
+import { createBody, draftQuestion, draftRevealQuestion, insertAtZoneEnd, limitHours, moveToZoneIndex, replaceQuestion } from './create';
 import { dateRange, defaultRevealAt, seoulInstant, timeLabel } from './when';
 
 const texts = (l: { text: string }[]) => l.map((x) => x.text);
@@ -14,7 +14,13 @@ describe('질문 자리(flows 5 "고른 구역 맨 끝")', () => {
 	it('구역을 바꾸면 새 구역 맨 끝, 구역 안에서만 옮긴다', () => {
 		const moved = replaceQuestion(base, base[0]!.key, 'a2', 'future');
 		expect(texts(moved)).toEqual(['b', 'c', 'a2']);
-		expect(texts(moveWithinZone(base, base[0]!.key, 1))).toEqual(['a', 'b', 'c']);
+		expect(texts(moveToZoneIndex(base, base[0]!.key, 1))).toEqual(['a', 'b', 'c']);
+	});
+	it('구역 안 자리로 옮기고 다른 구역은 그대로', () => {
+		const list = [draftQuestion('a', 'past'), draftQuestion('b', 'past'), draftQuestion('c', 'past'), draftQuestion('d', 'present')];
+		expect(texts(moveToZoneIndex(list, list[2]!.key, 0))).toEqual(['c', 'a', 'b', 'd']);
+		expect(texts(moveToZoneIndex(list, list[0]!.key, 2))).toEqual(['b', 'c', 'a', 'd']);
+		expect(texts(moveToZoneIndex(list, list[0]!.key, 3))).toEqual(['a', 'b', 'c', 'd']);
 	});
 });
 

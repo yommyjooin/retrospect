@@ -29,8 +29,10 @@ export const createMessages = {
 	/** flows 5 확정 표 */
 	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.',
 	noQuestions: '질문을 하나 이상 두어 주세요.',
-	moveUp: '위로',
-	moveDown: '아래로',
+	/** #674 가안(content-writer 확정 전): ≡ 손잡이 이름·들었을 때 안내·옮긴 뒤 알림 */
+	handleName: (text: string, lifted: boolean) => `${text} ${lifted ? '들었어요' : '옮기기'}`,
+	liftedHint: '들었어요. 놓을 질문을 누르세요.',
+	moved: (from: number, to: number) => `${from}번째에서 ${to}번째로 옮겼어요.`,
 	editTitle: '질문 고치기',
 	addTitle: '질문 더하기',
 	zoneLabel: '구역',
