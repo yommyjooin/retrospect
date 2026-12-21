@@ -1018,6 +1018,25 @@
         "title": "LoginResult",
         "type": "object"
       },
+      "Methods": {
+        "additionalProperties": false,
+        "properties": {
+          "kakao": {
+            "title": "Kakao",
+            "type": "boolean"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "phone",
+          "kakao"
+        ],
+        "title": "Methods",
+        "type": "object"
+      },
       "MyAzit": {
         "additionalProperties": false,
         "properties": {
@@ -2556,6 +2575,25 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/auth/methods": {
+      "get": {
+        "description": "켜진 로그인 방법(#649). 인증·DB·문자·카카오 없이 `app.state.auth`만 읽는다.",
+        "operationId": "auth_methods_auth_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Methods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Methods"
       }
     },
     "/auth/otp/request": {

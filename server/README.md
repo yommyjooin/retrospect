@@ -132,7 +132,7 @@ curl -i -X POST localhost:8080/client-reports -H 'Content-Type: text/plain;chars
 그러면 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 글자 수만).
 `SMS_SENDER`가 없거나 모르는 값이면 발송기 없음이다. 시작할 때 WARNING 한 줄을 남기고,
 `POST /auth/otp/request`와 `POST /me/delete/otp`는 `503 {"error":"unavailable"}`이다. 다른
-엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
+엔드포인트는 그대로 동작한다. 켜진 로그인 방법은 `GET /auth/methods`(`{"phone":bool,"kakao":bool}`, 인증 없음, DB 없음, #649)로 볼 수 있다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
 `solapi`이면 `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`(영문자·숫자 1~128자), `SOLAPI_SENDER_NUMBER`(사전등록한
 발신번호, 하이픈 허용)를 함께 읽는다. 셋이 맞으면 시작할 때 INFO `SMS sender: solapi`, 하나라도 없거나 틀리면
 발송기 없음과 WARNING 한 줄(변수 이름만)이다. 기본 uvicorn 설정에서는 `app` INFO가 보이지 않으므로, 시작 로그에

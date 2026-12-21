@@ -8,6 +8,8 @@
 `POST /otp/request`는 발송기가 없으면(`AuthDeps.sms_sender`가 None, #47) 모든 검사보다 먼저 503이고
 DB에 가지 않는다.
 
+`GET /methods`(#649)는 인증·DB·문자·카카오 없이 `app.state.auth`만 읽어 `phone`·`kakao`를 알린다.
+
 OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
 `Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
 요청 본문은 직접 읽는다(`openapi_extra`로 문서에만).
@@ -166,6 +168,7 @@ _WebLoginResult = create_model(
     is_new_user=(bool, ...),
 )
 _CurrentUser = create_model("CurrentUser", __config__=CLOSED, user=(_AuthUser, ...))
+_Methods = create_model("Methods", __config__=CLOSED, phone=(bool, ...), kakao=(bool, ...))
 _KakaoStartRequest = create_model(
     "KakaoStartRequest",
     purpose=(_KakaoPurposeDoc, Field(description="state를 쓸 엔드포인트")),
@@ -186,6 +189,16 @@ _FORBIDDEN_DOC: Final[dict[int | str, dict[str, Any]]] = {403: {"description": "
 def _deps(request: Request) -> AuthDeps | None:
     deps: AuthDeps | None = getattr(request.app.state, "auth", None)
     return deps
+
+
+def _phone_on(deps: AuthDeps | None) -> bool:
+    """번호 로그인이 준비됐나(준비가 끝났고 발송기가 있다). `/auth/methods`와 같다."""
+    return deps is not None and deps.sms_sender is not None
+
+
+def _kakao_on(deps: AuthDeps | None) -> bool:
+    """카카오 로그인이 준비됐나(준비가 끝났고 카카오가 켜졌다). `/auth/methods`와 같다."""
+    return deps is not None and deps.kakao is not None
 
 
 def _phone(body: dict[str, Any]) -> str | None:
@@ -255,7 +268,7 @@ def _login_body(result: service.LoggedIn) -> dict[str, Any]:
 async def otp_request(request: Request) -> Response:
     deps = _deps(request)
     # 발송기 없음은 준비 실패와 같다: 본문 검사(400)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
-    if deps is None or deps.sms_sender is None:
+    if deps is None or not _phone_on(deps) or deps.sms_sender is None:
         return unavailable()
     if is_web_request(request) and not csrf_ok(request):
         return _forbidden()
@@ -343,6 +356,13 @@ async def otp_verify(request: Request) -> Response:
     max_age = int((result.expires_at - issued_at).total_seconds())
     set_session_cookie(response, result.token, max_age)
     return response
+
+
+@router.get("/methods", response_model=_Methods)
+async def auth_methods(request: Request) -> Response:
+    """켜진 로그인 방법(#649). 인증·DB·문자·카카오 없이 `app.state.auth`만 읽는다."""
+    deps = _deps(request)
+    return JSONResponse({"phone": _phone_on(deps), "kakao": _kakao_on(deps)})
 
 
 @router.get("/me", response_model=_CurrentUser, responses={**UNAUTHORIZED_DOC, **UNAVAILABLE_DOC})
@@ -443,7 +463,7 @@ async def call_kakao_login(kakao: KakaoClient, code: object) -> KakaoLogin | JSO
 
 
 def _kakao_ready(deps: AuthDeps | None) -> tuple[AuthDeps, KakaoClient] | None:
-    if deps is None or deps.kakao is None:
+    if deps is None or not _kakao_on(deps) or deps.kakao is None:
         return None
     return deps, deps.kakao
 

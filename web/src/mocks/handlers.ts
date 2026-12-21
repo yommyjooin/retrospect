@@ -8,6 +8,7 @@
 import { accountHandlers } from './account';
 import { answerHandlers } from './answers';
 import { authHandlers } from './auth';
+import { authMethodsHandlers } from './auth-methods';
 import { azitHandlers } from './azit';
 import { commentHandlers } from './comments';
 import { profileHandlers } from './profile';
@@ -20,6 +21,7 @@ restoreCarried();
 
 export const handlers = [
 	...authHandlers,
+	...authMethodsHandlers,
 	...profileHandlers,
 	...seasonHandlers,
 	...answerHandlers,

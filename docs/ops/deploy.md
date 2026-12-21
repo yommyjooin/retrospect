@@ -413,6 +413,8 @@ gcloud run services update retrospect-api --region="$REGION" \
 - 근거: `--update-secrets`와 `--update-env-vars`의 이름·값 형식은 기존 문서의 `ORIGIN_SECRET` 절차와 같고(`NAME=secret:version`, `NAME=value`), 변수 이름은 `server/app/main.py`(`SOLAPI_*`, `_KAKAO_ENV`, `SMS_SENDER`)와 같다.
 - 확인은 아래 "솔라피"·"카카오" 항목과 10단계 6번의 시작 로그 점검이다.
 - 솔라피나 카카오가 필요 없는 동안에는 아무것도 하지 않는다(발송기·카카오 꺼짐, 경고 없음).
+- 화면(#649): 웹은 `GET /auth/methods`로 켜진 로그인 방법만 보인다. 위 명령으로 켜면 웹을 다시 빌드하지 않아도 새 리비전이 뜬 뒤 그 버튼이 나타난다. 확인: `curl -s https://api.retro.dogu.im/auth/methods`가 `{"phone":true,"kakao":true}` 류. 둘 다 꺼진 동안 화면은 "지금은 로그인할 수 없어요."다.
+- 카카오는 한 번 켜면 끄지 않는다(#649, 대표 12-21). 끄면 카카오로 가입한 계정은 다시 들어올 수 없다(번호 계정과 합치기 없음). 비밀을 바꿀 때는 지우지 말고 새 버전을 넣는다.
 
 - 가정: `--startup-probe`, `--liveness-probe` 플래그는 설치한 gcloud 버전에 있다. 없으면 `gcloud beta run deploy`를 쓰거나 콘솔의 "상태 확인"에서 같은 값을 넣는다.
 - `--concurrency=40`은 시작값이다. 운영 사양 부하 테스트(#65) 뒤 다시 정한다.
