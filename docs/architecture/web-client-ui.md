@@ -73,6 +73,8 @@
 2. 화면 높이는 `100dvh`를 쓴다.
 3. `lib/ui/viewport.ts`의 액션이 `visualViewport`의 `resize`·`scroll`을 듣는다.
 4. 키보드 높이 `--kb` = max(0, `window.innerHeight` − (`visualViewport.height` + `visualViewport.offsetTop`))를 `<html>`에 적는다.
+4-1. 키보드가 있을 때 `visualViewport.offsetTop`(iOS가 보이는 영역을 아래로 민 만큼)을 `--vv-top`으로 `<html>`에 적는다(없으면 0px, #640). 시트 위끝이 밀린 화면 밖으로 나가지 않게 쓴다.
+4-2. 프로그램 포커스(시트를 열 때 닫기 버튼, 로그인 시트의 번호·인증번호 칸)는 `focus({ preventScroll: true })`다. 올라오는 중인 시트에 일반 `focus()`를 하면 iOS가 칸을 화면 밖 아래로 보고 화면을 밀어, 키보드를 연 뒤 시트 아래 빈 곳이 보였다(#640).
 5. 레이아웃이 함께 줄어드는 환경(Android Chrome, Capacitor)에서는 `--kb`가 0이 된다. iOS Safari에서만 키보드 높이가 된다. 그래서 코드 길이 하나다.
 - 가정: iOS Safari에서 입력칸에 포커스하면 페이지가 스크롤되어 `offsetTop`이 생긴다. 4단계 식이 그것을 뺀다. 실제 기기로 확인한다(아이폰 1대 이상).
 - 키보드 높이를 숫자로 고정하지 않는다. 시안의 336px는 그림 값이다(flow-01-entry.md "키보드가 열렸을 때").
