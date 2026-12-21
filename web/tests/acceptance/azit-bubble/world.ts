@@ -84,10 +84,31 @@ export async function openMine(page: Page, o: MineOptions = {}): Promise<Mine> {
 export const myRoom = (p: Page) => p.getByRole('img', { name: '내 아지트 방', exact: true });
 export const myIcon = (p: Page) => p.getByRole('img', { name: '내 아이콘', exact: true });
 
-/** 안내 말풍선 단추(이름 "말풍선 쓰기", 어느 안내가 보이든 같다) */
-export const guideButton = (p: Page) => p.getByRole('button', { name: COPY.guideButton, exact: true });
-/** 연필 배지가 붙은 내 말풍선 단추(이름이 "말풍선 고치기"로 시작) */
-export const editButton = (p: Page) => p.getByRole('button', { name: new RegExp(`^${COPY.editButtonPrefix}`) });
+/**
+ * 12-21 #644 말풍선 편집 단추: 내 아지트 방 바닥 오른쪽 아래, 연필 아이콘 + 보이는 글자 "말풍선 편집", 접근 이름 정확히 "말풍선 편집".
+ * 판 보통 × 불러오기 받음 × 닉네임 있음이면 목록 빔·하나·여럿 모두 있다(flows 11 "말풍선 단추 자리 (12-21 #644)").
+ */
+export const editButton = (p: Page) => p.getByRole('button', { name: COPY.editBubble, exact: true });
+/**
+ * 옛 말풍선 단추(#552 안내 말풍선 "말풍선 쓰기", 연필 배지 말풍선 "말풍선 고치기. 지금 …"). 12-21 #644로 내 아지트 말풍선은
+ * 단추가 아니라 글이다. 이 단추는 어디에도 없어야 한다
+ */
+export const oldBubbleButton = (p: Page) =>
+	p.getByRole('button', { name: new RegExp(`^(${COPY.oldGuideButton}$|${COPY.oldEditButtonPrefix})`) });
+
+/** 보이는 말풍선 글(text) 상자의 가운데 */
+export async function bubbleCenter(page: Page, text: string): Promise<{ x: number; y: number }> {
+	const [shown] = await shownTexts(page, [text]);
+	if (!shown) throw new Error(`"${text}"가 보이지 않는다`);
+	return { x: shown.box.x + shown.box.width / 2, y: shown.box.y + shown.box.height / 2 };
+}
+
+/** 보이는 말풍선 글을 마우스로 누른다(12-21 #644: 말풍선은 단추가 아니라 역할로 찾지 않는다). 누른 뒤 마우스를 멀리 둔다 */
+export async function clickBubble(page: Page, text: string): Promise<void> {
+	const c = await bubbleCenter(page, text);
+	await page.mouse.click(c.x, c.y);
+	await page.mouse.move(1, 1);
+}
 
 export const PUT_KEY = 'PUT /me/azit/bubbles';
 

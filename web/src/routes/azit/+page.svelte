@@ -3,7 +3,7 @@
   조립만 한다: 설정 확인 → 세션 확인 → 방 화면(features/azit `MyAzit`) + 아래 탭(지금 탭은 아지트).
   - 설정 `AZIT_TAB_ON`이 꺼져 있으면(대비책) 이 주소는 웹 첫 주소로 간다(로그인했으면 거기서 시즌 탭으로). `GET /me/azit`도 부르지 않는다.
   - 첫 책장 장면: 이 기기에 `seen:furniture-bookshelf`가 없으면 장면을 띄우고 키를 적는다(적지 못하면 띄우지 않는다). 장면 동안 아래 탭을 그리지 않는다.
-  - 빈 방 버튼: "초대 코드로 들어가기"는 시즌 탭과 같은 길(같은 주소의 shallow 상태 code + CodeEntry), "새 시즌 만들기"는 /seasons/new.
+  - 시작하기 카드(#644 B1, 링크 요소): "초대 코드로 들어가기"는 시즌 탭과 같은 길(같은 주소의 shallow 상태 code + CodeEntry), "새 시즌 만들기"는 /seasons/new 링크.
   - 아래 탭 목록은 ../app-tabs.ts 한 곳.
 -->
 <script lang="ts">
@@ -64,7 +64,7 @@
 </svelte:head>
 
 {#if gate.failed}
-	<MyAzit {topSignal} oncreate={() => {}} oncode={() => {}} onunauthorized={unauthorized} blocked={{ retry: () => void gate.run(true) }} />
+	<MyAzit {topSignal} oncode={() => {}} onunauthorized={unauthorized} blocked={{ retry: () => void gate.run(true) }} />
 	<TabBar items={APP_TABS} current="/azit" onsame={() => (topSignal += 1)} />
 {:else if gate.ready}
 	{#if codeOpen}
@@ -73,7 +73,6 @@
 	<div hidden={codeOpen}>
 		<MyAzit
 			{topSignal}
-			oncreate={() => void goto(resolve('/seasons/new'))}
 			oncode={() => void pushState('', { code: true })}
 			onunauthorized={unauthorized}
 		/>

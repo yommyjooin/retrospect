@@ -3,24 +3,28 @@
   방 그림(`Room`: 남의 아지트와 같은 부품. 빈 방 + 책장 + 내 사람 아이콘 + 받은 기념품) 아래에 상태 하나:
   - 불러오는 중: 한 줄 "불러오는 중…"(잠깐이면 띄우지 않는다). 방 그림은 그대로 보인다. 말풍선은 받은 뒤에 정한다.
   - 불러오지 못함: 한 줄 + "다시 시도하기". 방만 보인다. 실패를 "목록 없음"으로 보이지 않는다(기념품 없음으로 잘못 알리지 않는다).
-  - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 버튼 둘(흰 바탕·검정 글씨). 목록 틀을 그리지 않는다.
+  - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 시작하기 카드 둘(#644 B1: "새 시즌 만들기" 강조 면 + 설명, "초대 코드로 들어가기" 바탕 없음 + 흰 테두리 + 설명, 링크 요소). 목록 틀을 그리지 않는다.
   - 목록 있음: 방 아래 줄 목록. 곧 올 기념품은 그림을 흐리게 + 공개일 줄, 받은 기념품은 이름뿐. 방에는 받은 기념품만 놓는다.
   배치(#543): 머리·방(높이 고정 `--azit-room-h`)·목록 칸 머리·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다. 방 아래 자리는 상태가 달라도 같은 크기다.
   곧 올 기념품 그림은 blur(4px)(`KeepsakeArt`).
   말풍선 자리(#552, flows 11 "분기표: 내 아지트"): 사람 머리 위 한 자리(`SpeechBubble`). 받은 뒤에만 정한다(불러오는 중·실패는 비운다).
-  - 닉네임 있음 + 내 말풍선 있음: 내 말풍선(연필 배지, 눌러 쓰기 시트). 목록이 여럿이면 4초마다 끝없이 돈다.
-  - 닉네임 있음 + 목록 빔: 안내 말풍선(누르면 쓰기 시트). 기념품 목록 없음이면 ① 기념품 안내 → ② 쓰기 안내가 차례로 돈다(대표 12-19, 움직임 줄이기면 ①에서 멈춘다). 기념품이 있으면 쓰기 안내만.
+  - 닉네임 있음 + 내 말풍선 있음: 내 말풍선(글자만, 마우스·손가락으로 누르면 쓰기 시트). 목록이 여럿이면 4초마다 끝없이 돈다.
+  - 닉네임 있음 + 목록 빔: 안내 말풍선(글자만, 마우스·손가락으로 누르면 쓰기 시트). 기념품 목록 없음이면 ① 기념품 안내 → ② 쓰기 안내가 차례로 돈다(대표 12-19, 움직임 줄이기면 ①에서 멈춘다). 기념품이 있으면 쓰기 안내만.
   - 닉네임 짓기 전: 기념품 목록 없음일 때만 기념품 안내 하나(단추 아님, 돌지 않는다). 기념품이 있으면 아무것도 없다.
   - 숨김 판(`bubbleEnabled()` false): 말풍선·안내·시트가 없다. 기념품 목록 없음이면 기념품 안내 하나(옛 모양 그대로).
-  움직이는 말풍선(내 말풍선 여럿, 안내 말풍선)에는 왼쪽 위 멈춤 배지(#593, `SpeechBubble` `pausable`). 혼자 뜬 기념품 안내는 흔들지 않고 배지도 없다.
+  방 오른쪽 아래 단추(#644, flows 11 "말풍선 단추 자리"): "말풍선 편집"(연필 + 글자, 쓰기 시트를 연다)은 판 보통 × 받음 × 닉네임 있음이면 늘 있고, 그 왼쪽 멈춤 단추("멈추기" ⏸ / "이어 보기" ▶, 이름 "말풍선 멈추기"/"말풍선 이어 보기")는
+  움직이는 말풍선(내 말풍선 여럿, 안내 말풍선)이 있고 움직임 줄이기가 꺼졌을 때만 있다(#593). 오른쪽 끝에 붙여 두 단추 중 편집 단추 자리가 고정된다. 혼자 뜬 기념품 안내는 흔들지 않고 멈춤 단추도 없다.
+  쓰기 시트를 닫으면(저장·닫기·Esc, 말풍선을 눌러 열었어도) 초점은 편집 단추로 간다.
   쓰기 시트가 열린 동안 돌기를 멈추고 닫으면 첫 글부터. 저장하면 서버가 돌려준 목록으로 그린다(다시 부르지 않는다).
   기념품 셈은 서버가 한다(계약 azits.md `GET /me/azit`). 화면은 서버가 준 순서 그대로 그리고 `state`로 나눌 뿐 세지 않는다. 누르는 곳이 없다(12/25).
 -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { MyAzitWire } from '#lib/api/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { loadMyAzit } from './api';
@@ -32,17 +36,23 @@
 	import KeepsakeArt from './KeepsakeArt.svelte';
 	import ListArea from './ListArea.svelte';
 	import Room from './Room.svelte';
+	import StartArt from './StartArt.svelte';
+
+	const uid = $props.id();
+	const newTitleId = `${uid}-new-title`;
+	const newLineId = `${uid}-new`;
+	const codeTitleId = `${uid}-code-title`;
+	const codeLineId = `${uid}-code`;
 
 	/** `topSignal`: 값이 바뀌면 목록 영역을 맨 위로(같은 탭을 다시 눌렀을 때, 방은 그대로) */
 	let {
 		oncode,
-		oncreate,
 		onunauthorized,
 		topSignal = 0,
 		blocked
 	}: {
+		/** "초대 코드로 들어가기" 카드: 코드 입력 화면(같은 주소의 shallow 상태)을 연다 */
 		oncode: () => void;
-		oncreate: () => void;
 		onunauthorized: () => void;
 		topSignal?: number;
 		/** 세션 확인이 실패했다(#609): 아지트를 받지 않고 "불러오기 실패" 줄을 그린다. 다시 시도는 세션 확인부터 */
@@ -100,20 +110,56 @@
 	let toast = $state<string | null>(null);
 	let toastKey = $state(0);
 
-	type Spot = { texts: string[]; tone: 'paper' | 'guide'; label?: string; badge?: boolean; press: boolean; pausable?: boolean; still?: boolean } | null;
+	type Spot = { texts: string[]; tone: 'paper' | 'guide'; press: boolean; pausable?: boolean; still?: boolean } | null;
 	const spot = $derived.by((): Spot => {
 		if (view.kind !== 'ready') return null;
 		const keepsakeGuide = { texts: [messages.bubble], tone: 'guide' as const, press: false, still: true };
 		if (!bubblesOn || !named) return empty ? keepsakeGuide : null;
 		const first = bubbles[0];
-		if (first !== undefined) return { texts: bubbles, tone: 'paper', label: messages.bubbleEditLabel(first), badge: true, press: true, pausable: bubbles.length > 1 };
+		if (first !== undefined) return { texts: bubbles, tone: 'paper', press: true, pausable: bubbles.length > 1 };
 		const texts = empty ? [messages.bubble, messages.writeGuide] : [messages.writeGuide];
-		return { texts, tone: 'guide', label: messages.bubbleSheetTitle, press: true, pausable: true };
+		return { texts, tone: 'guide', press: true, pausable: true };
 	});
+
+	// --- 방 오른쪽 아래 단추 둘(#644) ---
+	let reduced = $state(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+	$effect(() => {
+		const mq = matchMedia('(prefers-reduced-motion: reduce)');
+		const on = () => (reduced = mq.matches);
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+	/** 멈춤 단추로 건 멈춤(화면이 떠 있는 동안만, 저장하지 않는다). 말풍선 부품이 쥐고 단추가 바꾼다 */
+	let userPaused = $state(false);
+	/** 말풍선 편집 단추: 판 보통 × 받음 × 닉네임 있음이면 늘 있다 */
+	const showEdit = $derived(view.kind === 'ready' && bubblesOn && named);
+	const showPause = $derived(showEdit && spot?.pausable === true && !reduced);
+	let editButton: HTMLButtonElement | undefined = $state();
+	let pauseButton: HTMLButtonElement | undefined = $state();
+	// 초점이 멈춤 단추에 있는데 그 단추가 없어지면(움직임 줄이기가 켜짐) 초점은 편집 단추로 간다(문서 맨 앞으로 튀지 않게)
+	let pauseHadFocus = false;
+	$effect.pre(() => {
+		const shown = showPause;
+		untrack(() => {
+			pauseHadFocus = !shown && pauseButton !== undefined && document.activeElement === pauseButton;
+		});
+	});
+	$effect(() => {
+		if (!showPause && pauseHadFocus) {
+			pauseHadFocus = false;
+			editButton?.focus();
+		}
+	});
+
+	/** 쓰기 시트를 닫는다. 어느 길로 열었든 초점은 편집 단추(말풍선은 초점을 받지 않는다) */
+	function closeSheet() {
+		sheetOpen = false;
+		void tick().then(() => editButton?.focus());
+	}
 
 	function saved(list: string[]) {
 		savedList = list;
-		sheetOpen = false;
+		closeSheet();
 		toast = list.length > 0 ? messages.bubbleSaved : messages.bubbleCleared;
 		toastKey += 1;
 	}
@@ -134,20 +180,39 @@
 				texts={spot.texts}
 				tone={spot.tone}
 				icon={icon !== null}
-				label={spot.label}
-				badge={spot.badge}
-				pausable={spot.pausable}
 				still={spot.still}
+				bind:userPaused
 				paused={sheetOpen}
 				onpress={spot.press ? () => (sheetOpen = true) : undefined}
 			/>
+		{/if}
+		{#if showEdit}
+			<!-- 방 오른쪽 아래 단추 둘(#644). 오른쪽 끝에 붙여 멈춤 단추가 생기고 없어져도 편집 단추 자리는 그대로다 -->
+			<div class="tools">
+				{#if showPause}
+					<button
+						bind:this={pauseButton}
+						type="button"
+						class="tool"
+						aria-label={userPaused ? messages.bubbleResume : messages.bubblePause}
+						onclick={() => (userPaused = !userPaused)}
+					>
+						<PixelIcon glyph={userPaused ? 'play' : 'pause'} />
+						<span>{userPaused ? messages.bubbleResumeText : messages.bubblePauseText}</span>
+					</button>
+				{/if}
+				<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
+					<PixelIcon glyph="pencil" />
+					<span>{messages.bubbleEditButton}</span>
+				</button>
+			</div>
 		{/if}
 	</Room>
 
 	{#if sheetOpen}
 		<BubbleSheet
 			initial={bubbles}
-			onclose={() => (sheetOpen = false)}
+			onclose={closeSheet}
 			onsaved={saved}
 			onnickname={() => {
 				sheetOpen = false;
@@ -185,9 +250,37 @@
 					<button type="button" class="btn line" onclick={() => (blocked ? blocked.retry() : void load())}>{commonMessages.retry}</button>
 				</div>
 			{:else if empty}
+				<!-- 시작하기 카드 둘(#644 B1): 카드 하나가 링크 하나. 이름 = 제목(aria-labelledby, 설명을 이름에 합치지 않는다), 설명은 aria-describedby, 그림은 장식. 무게 차는 모양뿐이다 -->
 				<div class="start">
-					<button type="button" class="btn line" onclick={oncode}>{messages.enterByCode}</button>
-					<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
+					<a class="card main" href={resolve('/seasons/new')} aria-labelledby={newTitleId} aria-describedby={newLineId}>
+						<span class="art" aria-hidden="true"><StartArt kind="tree" /></span>
+						<span class="tx">
+							<b id={newTitleId}>{messages.newSeason}</b>
+							<span id={newLineId}>{messages.newSeasonLine}</span>
+						</span>
+						<svg class="chev" viewBox="0 0 3 5" width="9" height="15" shape-rendering="crispEdges" aria-hidden="true" focusable="false"
+							><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM1 3h1v1H1zM0 4h1v1H0z" fill="currentColor" /></svg
+						>
+					</a>
+					<a
+						class="card quiet"
+						href={resolve('/azit')}
+						aria-labelledby={codeTitleId}
+						aria-describedby={codeLineId}
+						onclick={(e) => {
+							e.preventDefault();
+							oncode();
+						}}
+					>
+						<span class="art" aria-hidden="true"><StartArt kind="letter" /></span>
+						<span class="tx">
+							<b id={codeTitleId}>{messages.enterByCode}</b>
+							<span id={codeLineId}>{messages.enterByCodeLine}</span>
+						</span>
+						<svg class="chev" viewBox="0 0 3 5" width="9" height="15" shape-rendering="crispEdges" aria-hidden="true" focusable="false"
+							><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM1 3h1v1H1zM0 4h1v1H0z" fill="currentColor" /></svg
+						>
+					</a>
 				</div>
 			{/if}
 		</div>
@@ -231,6 +324,106 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+	/* 시작하기 카드(#644 B1, 시안 `.ac2`): 주 카드 = 강조 면 + 그림자, 보조 카드 = 바탕 없음 + 흰 테두리(system.md 5-1 버튼 단계를 카드로) */
+	.card {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		box-sizing: border-box;
+		width: 100%;
+		min-height: 72px;
+		padding: 12px 14px;
+		border-radius: var(--r);
+		text-align: left;
+		text-decoration: none;
+	}
+	.card .art {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		box-sizing: border-box;
+		border: 2px solid var(--ink);
+		border-radius: var(--r);
+		background: var(--paper);
+	}
+	.card .tx {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.card .tx b {
+		font: var(--t-row);
+	}
+	.card .tx span {
+		font: var(--t-meta);
+	}
+	.card .chev {
+		flex: none;
+		margin: 0 7px;
+	}
+	.card.main {
+		border: 2px solid var(--ink);
+		background: var(--cta);
+		color: var(--cta-ink);
+		box-shadow: var(--shadow);
+	}
+	.card.main:active {
+		transform: translateY(3px);
+		box-shadow: var(--shadow-press);
+	}
+	.card.quiet {
+		border: 2px solid var(--on-bg);
+		background: transparent;
+		color: var(--on-bg);
+	}
+	.card.quiet .tx span {
+		color: var(--on-bg-sub);
+	}
+	.card:focus-visible {
+		outline: 3px solid var(--on-bg);
+		outline-offset: 3px;
+	}
+	/* 방 오른쪽 아래 단추 둘(#644, 시안 B-B). 방 그림 위 겹침 칸은 누르지 못하는 층이라 단추만 누를 수 있게 연다. 오른쪽 끝 기준이라 편집 단추 자리는 멈춤 단추와 상관없이 고정 */
+	.tools {
+		position: absolute;
+		right: 10px;
+		bottom: 6px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		pointer-events: none;
+	}
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		box-sizing: border-box;
+		min-width: 48px;
+		min-height: 48px;
+		padding: 0 14px 0 12px;
+		border: 2px solid var(--ink);
+		border-radius: var(--r-pill);
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: var(--shadow-press);
+		font: var(--t-button-s);
+		white-space: nowrap;
+		cursor: pointer;
+		pointer-events: auto;
+	}
+	.tool:active {
+		transform: translateY(1px);
+		box-shadow: none;
+	}
+	.tool:focus-visible {
+		outline: 3px solid var(--link);
+		outline-offset: 3px;
 	}
 	.item {
 		display: flex;

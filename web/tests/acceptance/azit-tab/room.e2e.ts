@@ -52,14 +52,6 @@ const ON = () => test.skip(!AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책): /azit �
 /** 방 그림 안에 기념품 그림이 없다(이름이 "…크리스마스 트리"·"…기념품"인 img) */
 const anyKeepsakeImg = (p: Page) => p.getByRole('img', { name: /\d{4}\s*(크리스마스 트리|기념품)$/ });
 
-/** 색 글자 "rgb(a, b, c)"의 밝기(0–1) */
-function luminance(rgb: string): number {
-	const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb);
-	if (!m) return NaN;
-	const [r, g, b] = [m[1], m[2], m[3]].map((x) => Number(x) / 255);
-	return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
-}
-
 test.describe('address', () => {
 	test('logged_out_person_opening_the_azit_address_lands_on_the_first_address', async ({ page }) => {
 		await installApi(page, { loggedIn: false });
@@ -158,20 +150,7 @@ test.describe('no keepsakes (목록 없음)', () => {
 		}
 	});
 
-	test('empty_room_buttons_are_white_with_black_text', async ({ page }) => {
-		// G1 ①(12-17 대표): 흰 바탕·검정 글씨
-		ON();
-		await openAzit(page, { keepsakes: [] });
-		for (const b of [enterByCodeButton(page), newSeasonButton(page)]) {
-			await expect(b).toBeVisible();
-			const { bg, fg } = await b.evaluate((el) => {
-				const cs = getComputedStyle(el);
-				return { bg: cs.backgroundColor, fg: cs.color };
-			});
-			expect(luminance(bg), `바탕 ${bg}`).toBeGreaterThan(0.85);
-			expect(luminance(fg), `글자 ${fg}`).toBeLessThan(0.15);
-		}
-	});
+	// 12-21 #644 B1이 G1 ①(흰 바탕·검정 글씨)을 덮었다: 두 카드의 무게 차는 start-cards.e2e.ts가 본다
 
 	test('empty_room_draws_no_keepsake_list_frame', async ({ page }) => {
 		ON();
@@ -322,22 +301,18 @@ test.describe('received (받은 것 있음)', () => {
 		ON();
 		await openAzit(page, { keepsakes: [upcoming(XMAS), received(2025), received(2024)] });
 		await expect(keepsakeItems(page)).toHaveCount(3);
-		// #552(flows 11 "아지트 말풍선" 분기표: 곧 올 것만·받은 것 있음 × 닉네임 있음 × 말풍선 목록 빔 → 쓰기 안내만):
-		// 안내 말풍선 단추("말풍선 쓰기") 하나만 예외다. 숨김 판이면 그 단추도 없어 누를 곳이 하나도 없다
-		const guide = page.getByRole('button', { name: '말풍선 쓰기', exact: true });
-		expect(await guide.count(), '안내 말풍선 단추는 많아야 하나').toBeLessThanOrEqual(1);
-		const guideNames =
-			(await guide.count()) === 1
-				? [(await guide.innerText()).trim(), ((await guide.getAttribute('aria-label')) ?? '').trim()]
-				: [];
-		// #593(flows 11 "멈춤 (#593)"): 쓰기 안내만인 안내 말풍선은 흔들려서 멈춤 배지("말풍선 멈추기") 하나가 붙는다. 숨김 판이면 없다
+		// 12-21 #644(flows 11 "말풍선 단추 자리"): 방 오른쪽 아래 말풍선 편집 단추("말풍선 편집", 닉네임 있음 × 판 보통이면 늘 하나)와
+		// 쓰기 안내가 흔들리는 동안 멈춤 단추("말풍선 멈추기") 하나만 예외다. 숨김 판이면 둘 다 없어 누를 곳이 하나도 없다
+		const edit = page.getByRole('button', { name: '말풍선 편집', exact: true });
 		const badge = page.getByRole('button', { name: /^말풍선 (멈추기|이어 보기)$/ });
-		expect(await badge.count(), '멈춤 배지는 많아야 안내 말풍선 단추 수만큼').toBeLessThanOrEqual(await guide.count());
-		const badgeNames =
-			(await badge.count()) === 1
-				? [(await badge.innerText()).trim(), ((await badge.getAttribute('aria-label')) ?? '').trim()]
-				: [];
-		const others = (await controlsOutsideTabs(page)).filter((n) => !guideNames.includes(n) && !badgeNames.includes(n));
+		expect(await edit.count(), '말풍선 편집 단추는 많아야 하나').toBeLessThanOrEqual(1);
+		expect(await badge.count(), '멈춤 단추는 많아야 편집 단추 수만큼').toBeLessThanOrEqual(await edit.count());
+		const allowed: string[] = [];
+		for (const b of [edit, badge]) {
+			if ((await b.count()) === 1) allowed.push((await b.innerText()).trim(), ((await b.getAttribute('aria-label')) ?? '').trim());
+		}
+		expect(await page.getByRole('button', { name: /^말풍선 (쓰기$|고치기)/ }).count(), '옛 말풍선 단추 없음').toBe(0);
+		const others = (await controlsOutsideTabs(page)).filter((n) => !allowed.includes(n));
 		expect(others).toEqual([]);
 		const text = await page.evaluate(() => document.body.innerText);
 		expect(text).not.toMatch(/꾸미기|한마디|참여 중|하늘/);

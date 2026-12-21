@@ -44,9 +44,11 @@ export const messages = {
 	bubble: '시즌에 답을 남기면 기념품이 도착해요',
 	/** 내 아지트 목록 칸 머리(#543). 목록 영역 접근 이름도 이 글자 */
 	keepsakesLabel: '기념품',
-	/** 방 아래 두 버튼(3절, 시즌 탭과 같은 글자) */
+	/** 방 아래 시작하기 카드 둘(3절, 시즌 탭 버튼과 같은 제목). 설명은 12-21 대표 #644 문구 그대로 */
 	enterByCode: '초대 코드로 들어가기',
 	newSeason: '새 시즌 만들기',
+	newSeasonLine: '질문을 직접 만들고 함께할 사람을 초대해요',
+	enterByCodeLine: '초대받은 시즌에 함께해요',
 	/** 곧 올 기념품의 공개일 줄(4절). day는 ui/day.ts */
 	upcomingLine: (day: string) => `${day}에 열린 뒤 받아요`,
 	/** 불러오기 실패 한 줄(6절). 버튼은 ui commonMessages.retry */
@@ -71,9 +73,12 @@ export const messages = {
 	bubbleSheetSub: '아지트에 방문한 사람에게 보여요.',
 	/** 쓰기 안내(5·7절 ②, 대표 12-19 기념품 안내가 먼저). 기념품 안내(7절 ①)는 `bubble` */
 	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
-	/** 연필 배지가 붙은 말풍선 단추 이름(5절) */
-	bubbleEditLabel: (first: string) => `말풍선 고치기. 지금 ${first}`,
-	/** 멈춤 배지 이름(9절, #593). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	/** 12-21 #644: 내 말풍선은 글자만이다. 쓰는 길은 방 오른쪽 아래 단추 "말풍선 편집"(이름 = 보이는 글자) */
+	bubbleEditButton: '말풍선 편집',
+	/** 멈춤 단추의 보이는 글자(flows 11 "멈춤 단추 글자"). 이름은 아래 `bubblePause`·`bubbleResume`이 이 글자를 품는다 */
+	bubblePauseText: '멈추기',
+	bubbleResumeText: '이어 보기',
+	/** 멈춤 단추 이름(9절, #593, 12-21 #644로 배지가 단추가 됨). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
 	bubblePause: '말풍선 멈추기',
 	bubbleResume: '말풍선 이어 보기',
 	/** 남의 방 말풍선 단추 이름·설명(10절, #593). 목록이 여럿일 때만 */

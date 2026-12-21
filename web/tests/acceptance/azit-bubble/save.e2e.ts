@@ -14,7 +14,7 @@ import {
 	expectShown,
 	field,
 	fieldValues,
-	guideButton,
+	oldBubbleButton,
 	moveButton,
 	openMine,
 	putBodies,
@@ -33,7 +33,7 @@ const GUIDES = [COPY.writeGuide, COPY.keepsakeGuide];
 
 async function openEmptySheet(page: Page) {
 	const m = await openMine(page, { bubbles: [], keepsakes: [] });
-	await guideButton(page).click();
+	await editButton(page).click();
 	const s = sheet(page);
 	await expect(s).toBeVisible();
 	return { ...m, s };
@@ -111,7 +111,7 @@ test.describe('saving bubbles', () => {
 		await expect(sheet(page)).toHaveCount(0);
 		await expect(toast(page, COPY.savedToast)).toBeVisible();
 		await expectShown(page, ['새로 쓴 말', '두 번째 말', ...GUIDES], '새로 쓴 말', '저장 뒤 첫 글부터');
-		await expect(guideButton(page), '안내 말풍선이 없어진다').toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(1);
 	});
 
@@ -133,7 +133,9 @@ test.describe('saving bubbles', () => {
 		await expectFirstShown(page, GUIDES, COPY.keepsakeGuide, '비운 뒤 기념품 안내부터');
 		await expect(toast(page, COPY.clearedToast)).toBeVisible();
 		await expectShown(page, ['지울 말', ...GUIDES], COPY.keepsakeGuide, '비운 뒤 기념품 안내부터');
-		await expect(guideButton(page)).toHaveCount(1);
+		// 12-21 #644: 안내 말풍선은 단추가 아니다. 말풍선 편집 단추는 그대로 있다
+		await expect(oldBubbleButton(page)).toHaveCount(0);
+		await expect(editButton(page)).toHaveCount(1);
 	});
 
 	test('save_with_no_changes_sends_nothing_and_closes_without_a_toast', async ({ page }) => {

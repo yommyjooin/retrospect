@@ -3,7 +3,7 @@
   색은 버튼의 color(currentColor)가 정한다. shadow는 장면 위 머리 아이콘만(D-198b): drop-shadow(2px 2px 0 var(--ink)).
 -->
 <script lang="ts">
-	type Glyph = 'back' | 'share' | 'close' | 'more' | 'pencil';
+	type Glyph = 'back' | 'share' | 'close' | 'more' | 'pencil' | 'pause' | 'play';
 	type Props = { glyph: Glyph; shadow?: boolean };
 
 	let { glyph, shadow = false }: Props = $props();
@@ -14,6 +14,9 @@
 			'M3 0h1v5H3zM2 1h1v1H2zM4 1h1v1H4zM1 2h1v1H1zM5 2h1v1H5zM0 4h1v2H0zM6 4h1v2H6zM0 6h7v1H0z',
 		/** 연필(#487 얼굴 바꾸기 배지): 오른쪽 위에서 왼쪽 아래로 눕고 끝이 왼쪽 아래 */
 		pencil: 'M5 0h2v1H5zM4 1h3v1H4zM3 2h3v1H3zM2 3h3v1H2zM1 4h3v1H1zM1 5h2v1H1zM0 6h1v1H0z',
+		/** 멈춤 ⏸·이어 보기 ▶(#644 방 오른쪽 아래 멈춤 단추) */
+		pause: 'M1 1h2v5H1zM4 1h2v5H4z',
+		play: 'M1 0h1v7H1zM2 1h1v5H2zM3 2h1v3H3zM4 3h1v1H4z',
 		/** 가로 점 셋(⋯) */
 		more: 'M0 3h1v1H0zM3 3h1v1H3zM6 3h1v1H6z',
 		close:

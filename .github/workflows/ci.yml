@@ -408,8 +408,8 @@ jobs:
           for f in room states season entry principles slash-nickname yard-link; do
             grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513)
-          for f in tabs room shelf arrival keepsake-line logout principles; do
+          # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513), 시작하기 두 카드(#644)
+          for f in tabs room shelf arrival keepsake-line logout principles start-cards; do
             grep -q "acceptance/azit-tab/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 읽기 시트 (나)·[함께한 사람] 사람 아래 답 목록(#459, #460)
@@ -476,12 +476,12 @@ jobs:
           for f in branches everywhere nickname nickname-same profile screen; do
             grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567)
-          for f in mine visit season-band wide room-height; do
+          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567), 머리 "나의 아지트"·남의 방 ← 흰색(#644)
+          for f in mine visit season-band wide room-height head-644; do
             grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아지트 주인 말풍선(#552), 말풍선 멈춤(#593)
-          for f in delete-line hidden mine pause principles save sheet visit; do
+          # 아지트 주인 말풍선(#552), 말풍선 멈춤(#593), 단추 자리·그림자 1px(#644)
+          for f in buttons delete-line hidden mine pause principles save shadow sheet visit; do
             grep -q "acceptance/azit-bubble/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)

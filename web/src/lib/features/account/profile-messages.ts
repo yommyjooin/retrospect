@@ -18,7 +18,8 @@ export const profileMessages = {
 	changeFace: '얼굴 바꾸기',
 	otherFace: authMessages.otherFace,
 	submitFace: '이 얼굴로 바꾸기',
-	stopFace: '그만두기',
+	/** 얼굴 시트 확인 단계의 보조 단추(12-21 #644). 문구는 content-writer 전 기본값 */
+	backToPick: '다시 고르기',
 	changeNickname: '닉네임 바꾸기',
 	/** 지금 얼굴 그림(보기) */
 	nowFaceAria: authMessages.faceLabel,
@@ -36,6 +37,9 @@ export const profileMessages = {
 	},
 	/** 확인 시트 둘 */
 	faceSheet: {
+		/** 고르기 단계 제목(12-21 #644, content-writer 전 기본값) */
+		pickTitle: '얼굴 고르기',
+		/** 확인 단계 제목 */
 		title: '얼굴을 바꿀까요?',
 		nowAria: (words: string) => `지금 얼굴: ${words}`,
 		nextAria: (words: string) => `바꿀 얼굴: ${words}`

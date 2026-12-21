@@ -82,6 +82,20 @@ describe('후보와 다른 얼굴', () => {
 		expect(t.picker.icon).toEqual(icon(8));
 	});
 
+	it('rewind: 받은 후보를 첫째부터 다시 본다(요청하지 않는다). 후보가 없으면 아무 일도 없다(#644)', async () => {
+		const t = setup();
+		t.picker.rewind();
+		expect(t.views).toEqual([]);
+		await t.picker.start();
+		await t.picker.next();
+		await t.picker.next();
+		expect(t.picker.icon).toEqual(icon(2));
+		t.picker.rewind();
+		expect(t.picker.icon).toEqual(icon(0));
+		expect(t.views.at(-1)).toMatchObject({ kind: 'shown', icon: icon(0) });
+		expect(t.fetchCandidates).toHaveBeenCalledTimes(1);
+	});
+
 	it('후보 429: 얼굴 그대로, 다른 얼굴은 쉬고, 시간이 지나면 다시 된다', async () => {
 		const t = setup({ replies: [{ kind: 'ok', candidates: [icon(3)] }, { kind: 'wait', seconds: 37 }] });
 		await t.picker.start();

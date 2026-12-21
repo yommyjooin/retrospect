@@ -99,12 +99,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 안 화면 공통: 목록 카드·한 장 화면(#568), 한 장 한마디·높이·한마디 있음(#590, #587) 열 파일
 		const seasonView = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/season-view\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(seasonView?.[1]?.split(' ').sort()).toEqual(['diary', 'draft', 'failure', 'has-comments', 'height', 'list-card', 'loading', 'one-page', 'one-page-hanmadi', 'wide']);
-		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일
+		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일 + 시작하기 두 카드(#644)
 		const azitTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-tab\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'tabs']);
-		// 아지트 주인 말풍선(#552), 말풍선 멈춤(#593) 여덟 파일
+		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'start-cards', 'tabs']);
+		// 아지트 주인 말풍선(#552), 말풍선 멈춤(#593) 여덟 파일 + 단추 자리·그림자 1px(#644) 두 파일
 		const azitBubble = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-bubble\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitBubble?.[1]?.split(' ').sort()).toEqual(['delete-line', 'hidden', 'mine', 'pause', 'principles', 'save', 'sheet', 'visit']);
+		expect(azitBubble?.[1]?.split(' ').sort()).toEqual(['buttons', 'delete-line', 'hidden', 'mine', 'pause', 'principles', 'save', 'shadow', 'sheet', 'visit']);
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
@@ -144,9 +144,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 프로필과 프로필 수정(#487) 다섯 파일 + 닉네임 정리 비교(#551)
 		const faceChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/face-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'nickname', 'nickname-same', 'profile', 'screen']);
-		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일
+		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일 + 머리(#644)
 		const azitLayout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-layout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['mine', 'room-height', 'season-band', 'visit', 'wide']);
+		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['head-644', 'mine', 'room-height', 'season-band', 'visit', 'wide']);
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
