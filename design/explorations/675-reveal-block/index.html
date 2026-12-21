@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#675 시즌 만들기 마지막 손질 넷 — 시안</title>
+<link rel="stylesheet" href="../../current/a4-base.css">
+<style>
+body{background:#2A2A33;color:#fff;font-family:var(--f-body);margin:0;padding:24px;word-break:keep-all}
+h1.pg{font:var(--t-scene);margin:0 0 4px}
+.lede{font-size:14px;color:#D8D8E4;max-width:900px;margin:0 0 16px;line-height:1.6}
+h2.sec{font:700 20px/1.4 var(--f-body);margin:48px 0 4px;padding-top:16px;border-top:2px solid #777}
+.sechint{font-size:14px;color:#D8D8E4;max-width:900px;margin:0 0 16px;line-height:1.6}
+h3.sub{font:700 16px/1.4 var(--f-body);margin:28px 0 8px;color:#fff}
+.board{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.shot{flex:none}
+.shot h4{font:700 14px/1.4 var(--f-body);margin:0 0 2px}
+.shot .memo{font-size:13px;line-height:1.5;color:#D8D8E4;margin:0 0 8px;max-width:390px}
+.rec{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:#F5C842;color:#141414;font:700 13px/20px var(--f-body)}
+/* 폰 틀: 높이는 내용만큼 */
+.phone{height:auto;overflow:visible;padding-bottom:20px}
+.phone.w390{width:390px}.phone.w360{width:360px}
+.hd{flex:none;height:56px;display:flex;align-items:center;padding:0 8px}
+.hd h1{flex:1;font:var(--t-scene);color:var(--ink);padding-left:4px}
+.ib{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:var(--ink);font:400 24px/1 var(--f-body)}
+.pb{padding:8px var(--pad) 0;display:flex;flex-direction:column;gap:20px}
+.phone.paper{--tx:var(--ink);--tx-sub:var(--sub)}
+.label{font:var(--t-label);color:var(--tx)}
+/* 버튼(system.md 5-1) */
+.btn.line{height:52px;background:var(--paper);color:var(--ink);box-shadow:none;border:2px solid var(--ink);font:var(--t-button)}
+.btn.line:active{transform:translateY(2px)}
+.btn.line.sm{height:48px;width:auto;align-self:flex-start;padding:0 16px;font:var(--t-button-s)}
+.btn.ghost{width:auto;align-self:flex-start;padding:0 8px 0 0;margin-left:0;font:var(--t-button-s);color:var(--link);justify-content:flex-start}
+.plus{font:700 18px/1 var(--f-body)}
+/* 입력칸(system.md 8-1) */
+.field{display:flex;flex-direction:column;gap:8px}
+.box{position:relative;display:flex;align-items:center;min-height:56px;padding:0 14px;border:2px solid var(--ink);border-radius:var(--r);background:#fff;font:var(--t-input);color:var(--ink)}
+.box.focus{border-width:3px;padding:0 13px;box-shadow:0 0 0 3px var(--cta)}
+.box.err{background:#FFE8E6}
+.box .txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.box .ph{color:var(--meta)}
+.caret{display:inline-block;width:2px;height:22px;background:var(--ink);vertical-align:-4px;margin-left:1px}
+.sel{background:#BBD7FA}
+.clr{flex:none;width:48px;height:48px;margin-right:-10px;display:grid;place-items:center;background:none;border:0}
+.clr span{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:700 16px/1 var(--f-body)}
+.fnote{font:var(--t-meta);color:var(--meta);margin-top:-4px}
+.errtag{display:flex;gap:8px;align-items:flex-start;font:var(--t-error);color:var(--err);margin-top:-4px}
+.errtag svg{flex:none;margin-top:4px}
+.drow{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border:2px solid var(--ink);border-radius:var(--r);background:#fff;font:var(--t-body)}
+.drow b{width:48px;font:var(--t-label)}.drow i{margin-left:auto;font-style:normal;color:var(--sub);font:var(--t-row)}
+/* ───── 1절: 공개일 질문 묶음 ───── */
+.rq{display:flex;flex-direction:column;gap:8px}
+.rh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
+.rh.col{flex-direction:column;align-items:flex-start}
+.chip-open{padding:4px 8px;border-radius:var(--r-pill);background:#ffd6de;color:var(--ink);font:var(--t-pixel)}
+.rq-list{display:flex;flex-direction:column;gap:8px;list-style:none}
+.rqcard{display:flex;width:100%;align-items:center;gap:8px;min-height:56px;padding:12px;border:2px solid var(--line);border-radius:var(--r);background:#fff;color:var(--ink);text-align:left;box-shadow:0 3px 0 var(--ink);font:var(--t-body)}
+.rqcard .qt{flex:1;overflow-wrap:anywhere}.rqcard .arr{font:var(--t-row);color:var(--sub)}
+.addw.afterlist.a{margin-top:var(--sp-4)}   /* 안 A: 카드 gap 8 + 16 = 24 */
+.addw.afterlist.b{margin-top:var(--sp-3)}
+.addw.afterlist.c{margin-top:var(--sp-1)}
+.addw{display:flex;flex-direction:column}
+/* 질문 다듬기·관리 */
+.zh{font:var(--t-label);color:var(--tx);margin-bottom:8px}
+.zl{display:flex;flex-direction:column;gap:10px;list-style:none}
+.q13{display:flex;align-items:center;min-height:56px;padding:10px 12px;border:2px solid var(--line);border-radius:var(--r);background:#fff;box-shadow:0 3px 0 var(--ink);font:var(--t-body);gap:8px}
+.q13 .qt{flex:1}.q13 .arr{font:var(--t-row);color:var(--sub)}
+.qpage{display:flex;flex-direction:column}
+.rows{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:var(--r);background:#fff;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;background:none;border:0;text-align:left;color:var(--ink);width:100%}
+.mrow+.mrow{border-top:1px solid var(--hair)}
+.mrow .key{flex:none;width:96px;font:var(--t-label);color:var(--sub)}.mrow .val{flex:1;font:var(--t-body)}.mrow .arr{font:var(--t-row);color:var(--sub)}
+.mbh{display:flex;align-items:center;gap:8px}
+/* ───── 2절: 선택지 ───── */
+.who{display:flex;flex-direction:column;gap:12px}
+.ocard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:72px;padding:14px 52px 14px 16px;border:2px solid var(--line);border-radius:var(--r);background:#fff;color:var(--ink);text-align:left;box-shadow:var(--shadow);width:100%}
+.ocard .name{font:var(--t-row)}.ocard .line{font:var(--t-body);color:var(--sub)}
+.ocard .chk{position:absolute;right:14px;top:50%;width:30px;height:30px;margin-top:-15px;display:none;place-items:center;border-radius:50%;background:var(--ink);color:#fff;font:var(--t-button-s)}
+.ocard .ring{position:absolute;right:14px;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;border:2px solid var(--ink);background:#fff;display:none;place-items:center;font:var(--t-button-s)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tile2{position:relative;display:flex;flex-direction:column;align-items:stretch;min-height:96px;padding:0;overflow:hidden;background:#fff;border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);text-align:left;color:var(--ink)}
+.tile2 .face{height:44px;display:grid;place-items:center;background:var(--paper2);border-bottom:2px solid var(--ink);font:var(--t-pixel)}
+.tile2 .nm2{display:flex;flex-direction:column;padding:8px 12px 10px}.tile2 .tname{font:var(--t-row)}.tile2 .tline{font:var(--t-meta);color:var(--sub)}
+.tile2 .chk{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;border:2px solid #fff;display:none;place-items:center;font:var(--t-button-s)}
+/* 지금: 겉 테두리 한 줄 더 + 검은 원 체크 */
+.v-now [aria-checked=true]{outline:3px solid var(--ink);outline-offset:3px;transform:translateY(3px);box-shadow:var(--shadow-press)}
+.v-now [aria-checked=true] .chk{display:grid}
+/* 안 A: 바탕 채움 + 눌림 + 체크 (바깥 줄 없음) */
+.v-a [aria-checked=true]{background:var(--cta-soft,#FFF4CF);transform:translateY(3px);box-shadow:var(--shadow-press)}
+.v-a [aria-checked=true] .chk{display:grid}
+.v-a .tile2[aria-checked=true] .face{background:transparent}
+/* 안 B: 왼쪽 굵은 띠 + 오른쪽 라디오 동그라미 + 눌림 */
+.v-b .ocard{padding-left:28px}
+.v-b .ocard .ring{display:grid}
+.v-b [aria-checked=true]{box-shadow:inset 10px 0 0 var(--ink),var(--shadow-press);transform:translateY(3px)}
+.v-b .ocard[aria-checked=true] .ring{background:var(--ink);color:#fff}
+.v-b .tile2{padding-left:0}
+.v-b .tile2[aria-checked=true]{box-shadow:inset 10px 0 0 var(--ink),var(--shadow-press)}
+.v-b .tile2[aria-checked=true] .nm2{padding-left:18px}.v-b .tile2[aria-checked=true] .face{padding-left:10px}
+.v-b .tile2[aria-checked=true] .chk{display:grid}
+/* 안 C: 눌림 + 이름 앞 체크 글자(가장 조용함) */
+.v-c [aria-checked=true]{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.v-c [aria-checked=true] .name::before,.v-c [aria-checked=true] .tname::before{content:"✓ ";font-weight:700}
+.v-c .ocard{padding-right:16px}
+/* ───── 3절: 요약 ───── */
+.sumnow dl{display:flex;flex-direction:column;gap:6px}
+.sumnow dl div{display:flex;gap:12px}
+.sumnow dt{flex:none;width:88px;font:var(--t-label);color:var(--tx)}
+.sumnow dd{font:var(--t-body);color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.sumnow{display:flex;flex-direction:column;gap:8px}
+.sumA{display:flex;flex-direction:column;gap:8px}
+.sumA .paperc{border:2px solid var(--ink);border-radius:var(--r);background:#fff;overflow:hidden}
+.sumA .sr{padding:12px 16px}.sumA .sr+.sr{border-top:1px solid var(--hair)}
+.sumA dt{font:var(--t-label);color:var(--tx)}
+.sumA dd{font:var(--t-body);color:var(--ink);overflow-wrap:anywhere}
+.sumA dd.big{font:var(--t-title)}
+.sumA dd small{display:block;font:var(--t-meta);color:var(--meta)}
+.sumA dl{margin:0}
+.sumB{display:flex;flex-direction:column;gap:8px}
+.post{position:relative;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper2);padding:16px;overflow:hidden}
+.post .ptop{display:flex;gap:12px;align-items:flex-start}
+.post .msg{flex:1;min-width:0}
+.post .msg .kicker{font:var(--t-meta);color:var(--meta)}
+.post .msg h3{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere;margin:2px 0 8px}
+.post .msg p{font:var(--t-body);color:var(--ink);overflow-wrap:anywhere}
+.post .msg p+p{margin-top:2px}
+.post .msg small{font:var(--t-meta);color:var(--meta)}
+.vstamp{flex:none;width:92px;padding:10px 6px;background:#fff;text-align:center;color:var(--ink);outline:2px dashed var(--ink);outline-offset:-6px;border:2px solid transparent;display:flex;flex-direction:column;gap:2px;transform:rotate(2deg)}
+.vstamp b{font:var(--t-label)}.vstamp span{font:var(--t-meta)}.vstamp .big{font:var(--t-row)}
+.post .addr{margin-top:14px;padding-top:10px;border-top:2px dashed var(--ink);display:flex;gap:8px;align-items:baseline}
+.post .addr b{flex:none;font:var(--t-label)}.post .addr span{font:var(--t-row);color:var(--ink)}
+/* 4절 */
+.pair{display:flex;gap:12px;align-items:stretch}
+.arrow{align-self:center;font:700 24px/1 var(--f-body);color:#F5C842}
+.shot.mini .phone{width:390px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<h1 class="pg">#675 시즌 만들기 마지막 손질 (12-22)</h1>
+<p class="lede">절 넷. ① 공개일 질문 묶음(칩 자리, 더하기 버튼) ② 누가 들어올까요? 고른 선택지 표시 ③ "이렇게 만들어요" 요약 ④ 시즌 이름 미리 채우기(안 B). 모두 토큰만 쓴 목업이고 글은 모두 가안이다(문구는 content-writer). 노란 "추천" 꼬리표가 추천안이다. 참고: docs/design/references.md "N. 시즌 만들기 마지막 단계 (#675)".</p>
+<div id="root"></div>
+<script>
+const Q=['지금 이 답들을 읽는 기분은?','올해의 나에게 한마디 한다면?','내년 이맘때의 나에게 바라는 것은?'];
+let uid=0;
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const WARN='<svg width="14" height="14" viewBox="0 0 7 7" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 0h1v1h1v1h1v1h1v1H6v1H5v1H2V6H1V5H0V4h1V3h1V2h1z" fill="#A81B2E"/></svg>';
+function phone(w,theme,inner,label){return `<div class="phone paper theme-${theme||'fir'} w${w}" role="group" aria-label="${label||''}">${inner}</div>`}
+function shot(title,memo,html,rec){return `<div class="shot"><h4>${title}${rec?'<span class="rec">추천</span>':''}</h4><p class="memo">${memo}</p>${html}</div>`}
+function head(t){return `<div class="hd"><button class="ib" aria-label="앞 단계로">←</button><h1>${t}</h1><button class="ib" aria-label="시즌 만들기 그만두기">×</button></div>`}
+function titleField(val,opt={}){
+  const id='t'+(++uid);
+  let inner;
+  if(opt.sel) inner=`<span class="txt"><span class="sel">${esc(val)}</span></span>`;
+  else if(val) inner=`<span class="txt">${esc(val)}${opt.focus?'<span class="caret"></span>':''}</span>`;
+  else inner=`<span class="txt">${opt.ph?`<span class="ph">${opt.ph}</span>`:''}${opt.focus?'<span class="caret"></span>':''}</span>`;
+  const x=opt.clear&&val?`<button class="clr" aria-label="시즌 이름 지우기"><span aria-hidden="true">×</span></button>`:'';
+  return `<div class="field"><div class="label" id="${id}">시즌 이름</div><div class="box${opt.focus?' focus':''}${opt.err?' err':''}" role="textbox" aria-labelledby="${id}">${inner}${x}</div>${opt.err?`<div class="errtag" role="alert">${WARN}<span>${opt.err}</span></div>`:''}${opt.note?`<p class="fnote">${opt.note}</p>`:''}</div>`}
+/* ───── 1절 ───── */
+function rqBlock(v,n){
+  const i=++uid, hid='rh'+i, cid='rc'+i;
+  const cards=Q.slice(0,n).map(q=>`<li><button class="rqcard"><span class="qt">${q}</span><span class="arr" aria-hidden="true">›</span></button></li>`).join('');
+  let add='';
+  if(n<3){
+    const cls={now:'btn line',a:'btn line',b:'btn line sm',c:'btn ghost'}[v];
+    const txt=(v==='b'||v==='c')?'<span class="plus" aria-hidden="true">+</span>&nbsp;질문 더하기':'질문 더하기';
+    const btn=`<button class="${cls}">${txt}</button>`;
+    add=v==='now'?btn:`<div class="addw${n?' afterlist':''} ${v}">${btn}</div>`;
+  }
+  const hdr=v==='now'?`<div class="rh col"><h2 class="label" id="${hid}">공개일 질문</h2><span class="chip-open" id="${cid}">공개일에 공개돼요</span></div>`
+   :`<div class="rh"><h2 class="label" id="${hid}">공개일 질문</h2><span class="chip-open" id="${cid}">공개일에 공개돼요</span></div>`;
+  return `<section class="rq" aria-labelledby="${hid}" aria-describedby="${cid}">${hdr}${n?`<ul class="rq-list" role="list">${cards}</ul>`:''}${add}</section>`}
+function step3(v,n,w){return phone(w,'fir',head('공개일 · 시즌 이름')+`<div class="pb"><div class="drow"><b>날짜</b>12월 25일 금요일<i aria-hidden="true">›</i></div>${titleField('2026 연말 회고')}${rqBlock(v,n)}</div>`,'공개일·시즌 이름 단계')}
+const V1={now:'지금',a:'안 A · 칩 옆 + 간격 24, 버튼 그대로',b:'안 B · 칩 옆 + 작은 보조 버튼',c:'안 C · 칩 옆 + 글자 링크'};
+const M1={now:'칩이 머리글 아래 줄. 카드와 버튼이 같은 폭·같은 테두리, 간격 8.',a:'칩을 머리글 오른쪽에(좁으면 아래로 접힘). 마지막 카드와 버튼 사이 24(--sp-6). 버튼은 그대로 큰 보조 버튼(52).',b:'칩 옆. 버튼은 .btn.line.sm(48, 내용 폭, 왼쪽 정렬) + "+" 글자. 카드와 간격 12.',c:'칩 옆. 버튼은 .btn.ghost 글자 링크(밑줄 없이 + 와 링크색, 48). 테두리 상자 없음.'};
+function sec1(){
+  let h=`<h2 class="sec">1. 공개일 질문 묶음</h2><p class="sechint">대표 방향 ① 칩을 머리글 옆 ② 마지막 카드와 더하기 사이 간격 ③ 더하기를 다른 모양. 질문 0개(버튼만) · 1개 · 3개(상한, 버튼 사라짐: flows 10 "3개면 더하기를 닫는다"). 세로로 모두 390, 아래에 360. 세 칸 순서는 0 · 1 · 3.</p>`;
+  for(const v of ['now','a','b','c']){
+    h+=`<h3 class="sub">${V1[v]}${v==='b'?'<span class="rec">추천</span>':''}</h3><p class="sechint">${M1[v]}</p><div class="board">`;
+    for(const n of [0,1,3]) h+=shot(`질문 ${n}개 · 390`,'',step3(v,n,390));
+    h+=`</div>`;
+  }
+  h+=`<h3 class="sub">360 폭 (질문 1개)</h3><div class="board">`;
+  for(const v of ['now','a','b','c']) h+=shot(V1[v]+' · 360','',step3(v,1,360));
+  h+=`</div><h3 class="sub">질문 다듬기(2단계)와 관리 화면 — 같은 규칙을 쓸 때</h3><p class="sechint">2단계의 맨 아래 "질문 더하기"도 같은 모양이어야 어긋나지 않는다. 안 A는 간격만 24로 늘린다(지금 16). 안 B·C는 이 화면도 같은 작은 버튼·링크로 바꾼다. 관리 화면의 "공개일 질문"은 묶음이 아니라 정보 카드의 줄(왼쪽 이름·오른쪽 값)이고 더하기 단추가 없어서 바뀌는 것이 없다. 질문 다듬기(관리, view=questions)는 2단계와 같은 부품이다.</p><div class="board">`;
+  const qz=v=>{const cls={a:'btn line',b:'btn line sm',c:'btn ghost',now:'btn line'}[v];const txt=(v==='b'||v==='c')?'<span class="plus" aria-hidden="true">+</span>&nbsp;질문 더하기':'질문 더하기';
+    const gap={now:16,a:24,b:16,c:8}[v];
+    return phone(390,'fir',head('질문 다듬기')+`<div class="pb"><div class="qpage" style="gap:${gap}px"><section aria-label="오늘"><h2 class="zh">오늘</h2><ul class="zl"><li class="q13"><span class="qt">지금 이 순간 가장 마음에 남는 것은?</span><span class="arr" aria-hidden="true">›</span></li><li class="q13"><span class="qt">요즘 나를 웃게 하는 것은?</span><span class="arr" aria-hidden="true">›</span></li></ul></section><button class="${cls}">${txt}</button></div></div>`,'질문 다듬기')};
+  for(const v of ['now','a','b','c']) h+=shot('질문 다듬기 · '+V1[v],'',qz(v));
+  h+=shot('관리 · 정보 카드(바뀜 없음)','"공개일 질문" 줄은 키·값 줄. 칩·더하기 없음.',phone(390,'fir',head('시즌 관리')+`<div class="pb"><section><div class="mbh"><h2 class="label">정보</h2></div><div class="rows"><div class="mrow"><span class="key">시즌 이름</span><span class="val">2026 연말 회고</span></div><div class="mrow"><span class="key">공개일</span><span class="val">12월 25일 금요일 저녁 7시</span><span class="arr" aria-hidden="true">›</span></div><div class="mrow"><span class="key">공개일 질문</span><span class="val">지금 이 답들을 읽는 기분은?</span><span class="arr" aria-hidden="true">›</span></div></div></section></div>`,'관리 정보'));
+  return h+'</div>'}
+/* ───── 2절 ───── */
+function whoPhone(v,sel,w){
+  const row=(k,name,line)=>`<button class="ocard" role="radio" aria-checked="${sel===k}"><span class="name">${name}</span><span class="line">${line}</span><span class="chk" aria-hidden="true">✓</span><span class="ring" aria-hidden="true">${sel===k?'✓':''}</span></button>`;
+  const tile=(k,n,l,f)=>`<button class="tile2" role="radio" aria-checked="${sel2===k}"><span class="face" aria-hidden="true">${f}</span><span class="nm2"><span class="tname">${n}</span><span class="tline">${l}</span></span><span class="chk" aria-hidden="true">✓</span></button>`;
+  const sel2='year_end';
+  return phone(w,'fir',head('누가 들어올까요?')+`<div class="pb v-${v}"><div class="who" role="radiogroup" aria-label="누가 들어올까요?">${row('link','링크가 있는 사람','링크를 받은 친구들과 함께 남겨요.')}${row('private','나만','혼자 돌아보는 시즌이에요.')}</div><div><div class="label" style="margin-bottom:8px">같은 규칙 · 1단계 질문 세트</div><div class="tiles" role="radiogroup" aria-label="무엇을 돌아볼까요?">${tile('year_end','연말 회고','크리스마스 트리','TREE')}${tile('relationship','관계 회고','곁에 있는 사람','TWO')}</div></div></div>`,'누가 들어올까요?')}
+const V2={now:'지금 · 겉 테두리 한 줄 더 + 검은 원 체크',a:'안 A · 바탕 채움 + 눌림 + 체크',b:'안 B · 왼쪽 굵은 띠 + 라디오 동그라미 + 눌림',c:'안 C · 눌림 + 이름 앞 체크 글자'};
+const M2={now:'고른 카드의 바깥에 3px 줄이 하나 더 둘러진다. 대표가 싫다고 한 모양.',a:'바깥 줄을 없앤다. 고른 카드는 --cta-soft 바탕(system.md 5-2가 "고른 선택지 카드 바탕"으로 정한 값), 그림자가 3px 내려앉아 얕아지고(눌린 버튼과 같은 규칙), 오른쪽에 체크 원. 안 고른 카드는 흰 바탕·그림자 4. 색을 빼도 눌림과 체크가 남는다.',b:'모든 카드 오른쪽에 라디오 동그라미(안 고른 것은 빈 원). 고른 카드는 왼쪽에 10px 먹 띠 + 눌림 + 원이 차고 체크. 처음부터 "둘 중 하나"가 보인다. 띠가 책갈피·카세트 옆면 같은 레트로 느낌. 누르기 전 카드도 왼쪽 글자 자리를 같게 비워 둔다(padding-left 28).',c:'가장 조용한 안. 고른 카드는 눌림(그림자 얕아짐)과 이름 앞 ✓ 글자만. 면 색·원 없음. 눈에 띄는 정도가 약해 4개 이상 카드에서는 부족할 수 있다.'};
+function sec2(){
+  let h=`<h2 class="sec">2. 누가 들어올까요? 고른 선택지 표시</h2><p class="sechint">같은 부품(WhoCards)이 시즌 관리의 "누가" 시트에도 쓰이고, 질문 세트 고르기(1단계 타일)도 같은 규칙(눌림 + 바깥 줄 + 체크)이다. 그래서 아래 시안마다 아래쪽에 세트 타일을 같이 보인다. 고르지 않은 쪽과의 차이는 색만이 아니다(WCAG 1.4.1): 눌림(그림자 있음/얕음)과 체크·띠·동그라미 모양. 연말 회고는 장식 그림 자리를 "TREE" 글자로 둔 가짜.</p><div class="board">`;
+  for(const v of ['now','a','b','c']) h+=shot(V2[v],M2[v],whoPhone(v,'link',390),v==='a');
+  h+=`</div><h3 class="sub">고른 쪽이 "나만"일 때 · 360</h3><div class="board">`;
+  for(const v of ['a','b','c']) h+=shot(V2[v].split(' · ')[0]+' · 360','',whoPhone(v,'private',360));
+  return h+'</div>'}
+/* ───── 3절 ───── */
+const S={ // 상태
+  d:{title:'2026 연말 회고',theme:'연말 회고',q:['지금 이 답들을 읽는 기분은?','올해의 나에게 한마디 한다면?','내년 이맘때의 나에게 바라는 것은?'],when:['12월 25일 금요일','저녁 7시'],who:'링크가 있는 사람'},
+  l:{title:'🎄 우리 가족 2026 연말 회고 모임 · 마음 기울여 쓰기 🎁',theme:'함께한 한 해를 천천히 돌아보며',q:['올해 가장 오래 기억에 남을 장면은?'],when:['1월 1일 금요일','저녁 7시'],who:'링크가 있는 사람'},
+  p:{title:'나 혼자 돌아보기',theme:'',q:['올해 나에게 고마운 일은?'],when:['12월 31일 목요일','밤 9시 30분'],who:'나만'}};
+// 40자 확인
+S.l.title=S.l.title;
+function sumNow(s){return `<section class="sumnow"><h2 class="label">이렇게 만들어요</h2><dl><div><dt>시즌 이름</dt><dd>${esc(s.title)}</dd></div>${s.theme?`<div><dt>테마</dt><dd>${esc(s.theme)}</dd></div>`:''}<div><dt>질문</dt><dd>${esc(s.q[0])}${s.q.length>1?' …':''}</dd></div><div><dt>날짜</dt><dd>${s.when.join(' ')}</dd></div><div><dt>누가 들어올까요?</dt><dd>${s.who}</dd></div></dl></section>`}
+function sumA(s){const r=(k,v,big,sm)=>`<div class="sr"><dt>${k}</dt><dd${big?' class="big"':''}>${v}${sm?`<small>${sm}</small>`:''}</dd></div>`;
+  return `<section class="sumA"><h2 class="label">이렇게 만들어요</h2><dl class="paperc">${r('시즌 이름',esc(s.title),true)}${s.theme?r('테마',esc(s.theme)):''}${r('질문',esc(s.q[0]),false,s.q.length>1?`외 ${s.q.length-1}개`:'')}${r('공개일',s.when.join(' · '))}${r('누가',s.who)}</dl></section>`}
+function sumB(s){const [d,t]=s.when;const m=d.match(/^(\d+월 \d+일) (.+)$/);
+  return `<section class="sumB"><h2 class="label">이렇게 만들어요</h2><div class="post"><div class="ptop"><div class="msg"><div class="kicker">시즌 이름</div><h3>${esc(s.title)}</h3>${s.theme?`<p>${esc(s.theme)}</p>`:''}<p>${esc(s.q[0])}</p>${s.q.length>1?`<small>외 ${s.q.length-1}개 질문</small>`:''}</div><div class="vstamp" aria-label="공개일 ${d} ${t}"><span>공개일</span><b class="big">${m[1]}</b><span>${m[2]}</span><b>${t}</b></div></div><div class="addr"><b>누가</b><span>${s.who}</span></div></div></section>`}
+const SUMF={now:sumNow,a:sumA,b:sumB};
+const V3={now:'지금 · 이름 칸 + 값의 맨 글자 표',a:'안 A · 종이 카드 한 장, 이름 위·값 아래',b:'안 B · 엽서 뒷면: 이름·글은 왼쪽, 우표 자리에 공개일, 아래 받는 사람 줄'};
+const M3={now:'"누가 들어올까요?"가 88px 칸에서 두 줄로 접히고, 긴 값은 오른쪽 좁은 칸에 쌓인다. 값이 첫 질문 뒤 " …"로만 끝난다.',a:'카드 하나(테두리 2px, 그림자 없음 = 눌러도 안 되는 면), 줄마다 이름(--t-label) 위·값 아래라서 폭을 다 쓴다. 이름 칸 "누가 들어올까요?"는 요약에서 "누가"로 줄인다(문구 제안). 시즌 이름은 --t-title로 한 단계 키운다. 질문은 첫 질문 + 작은 "외 N개".',b:'레트로 방향: 엽서 뒷면. 왼쪽은 이름과 글, 오른쪽 위 우표 자리에는 점선 틀 안에 공개일(우표 = 공개일에 도착한다는 뜻), 아래 점선 아래에 "누가 · 받는 사람" 한 줄. 종이 바탕 --paper2. 긴 이름은 왼쪽 칸에서 줄바꿈. 우표 폭 92 때문에 이름 칸이 좁아진다(약 210).'};
+function sumPhone(v,sKey,w){return phone(w,'fir',head('누가 들어올까요?')+`<div class="pb">${SUMF[v](S[sKey])}</div>`,'요약')}
+function sec3(){
+  let h=`<h2 class="sec">3. "이렇게 만들어요" 요약</h2><p class="sechint">아래 세 상태를 각 안마다. ① 기본 ② 긴 이름(40자·이모지)·질문 많음·테마 있음 ③ 나만 시즌(테마 없음·질문 1개). 요약은 보기만 하는 면이라 누를 영역 없음(스크린리더는 dl로 읽는다). 점수·달성 표시 없음. 위쪽 "누가 들어올까요?" 선택 카드는 생략하고 요약 부분만 보인다.</p>`;
+  const names={d:'기본',l:'긴 이름(40자)·이모지·질문 3개',p:'나만 · 테마 없음 · 질문 1개'};
+  for(const v of ['now','a','b']){h+=`<h3 class="sub">${V3[v]}${v==='b'?'<span class="rec">추천</span>':''}</h3><p class="sechint">${M3[v]}</p><div class="board">`;
+    for(const k of ['d','l','p']) h+=shot(names[k]+' · 390','',sumPhone(v,k,390));
+    h+=shot('긴 이름 · 360','',sumPhone(v,'l',360));h+='</div>'}
+  return h}
+/* ───── 4절 ───── */
+const ST4=(inner,extra)=>phone(390,'fir',head('공개일 · 시즌 이름')+`<div class="pb"><div class="drow"><b>날짜</b>12월 25일 금요일<i aria-hidden="true">›</i></div>${inner}${extra||''}</div>`,'공개일·시즌 이름');
+function sec4(){
+  let h=`<h2 class="sec">4. 시즌 이름 미리 채우기 (안 B)</h2><p class="sechint">규칙(가정): 질문 세트를 고르면 시즌 이름 칸이 "{올해} {세트 이름}"으로 미리 채워진다. 세트 이름은 연말 회고·관계 회고(고를 수 있는 것)·직접 짓기(비어 있음)·n일 챌린지(준비 중, 못 고름). 올해는 서울 기준 지금 해. 이 칸은 "손댄 적 있나" 하나만 기억한다(기존 테마 칸 <code>themeTouched</code>와 같은 방식). 손대지 않았으면 세트를 바꿀 때 새 세트 이름으로 다시 채우고, 한 번이라도 고치거나 지웠으면 그대로 둔다. 이름은 그대로 1–40자 필수. <b>충돌 두 가지</b>: (1) flows 10은 "자동 규칙 없음"이라 B를 고르면 planner가 이 줄을 바꿔야 한다. (2) system.md 9-3은 자리표시자(칸 안 회색 글)를 쓰지 않는다. 그래서 아래 ③은 회색 예시 없는 빈 칸이고, 안 A 비교 프레임에서만 회색 예시를 보인다.</p>`;
+  h+=`<h3 class="sub">① 처음 들어왔을 때</h3><div class="board">`;
+  h+=shot('① 안 1 · 보통 글, 안내 없음','미리 채운 글도 다른 입력과 같은 먹색 400. 옅게 하면 "아직 안 채운 칸"으로 읽히고 대비도 모자란다. 칸 아래는 오류 자리라서 비워 둔다(9-3).',ST4(titleField('2026 연말 회고')),true);
+  h+=shot('① 안 2 · 보통 글 + 칸 아래 한 줄','"바꿔도 돼요." 한 줄을 칸 아래에 둔다. 처음 보는 사람에게는 친절하지만, 9-3의 "칸 아래는 오류 자리"와 부딪히고 매번 같은 말이 남는다.',ST4(titleField('2026 연말 회고',{note:'바꿔도 돼요.'})));
+  h+=shot('비교 · 안 A (빈 칸 + 회색 예시)','자리표시자는 9-3이 금지한다(치면 사라짐, 대비 모자람, 채운 칸처럼 보임). 대표가 보려고 그린 비교용. 이름을 매번 새로 지어야 해서 다음 단계가 한 번 더 걸린다.',ST4(titleField('',{ph:'예: 우리 가족 연말 회고'})));
+  h+=`</div><h3 class="sub">② 칸을 눌렀을 때 — 두 안</h3><div class="board">`;
+  h+=shot('② 안 1 · 커서는 끝, 지우기 × 단추','칸을 누르면 커서가 글 끝에 놓이고, 칸 안 오른쪽에 × (48×48)가 나타난다. 누르면 한 번에 비우고 포커스는 칸에 남는다. 글 뒤에 "· 우리 가족"을 덧붙이는 일이 가장 흔해서 끝 커서가 맞다. × 이름: "시즌 이름 지우기". 값이 없으면 × 없음. 키보드 사용자는 Tab으로 ×에 간다.',ST4(titleField('2026 연말 회고',{focus:true,clear:true})),true);
+  h+=shot('② 안 2 · 전체 선택','누르면 글 전체가 선택되고, 치면 바뀐다. 처음부터 새로 짓기는 빠르지만, 덧붙이려는 사람은 첫 글자에 실수로 다 지운다. 모바일은 선택 핸들이 따로 떠서 어수선하다. 지우기 단추 없음.',ST4(titleField('2026 연말 회고',{focus:true,sel:true})));
+  h+=`</div><h3 class="sub">③ 지운 뒤 ④ 고친 뒤</h3><div class="board">`;
+  h+=shot('③ 지운 뒤 빈 칸 (포커스)','× 가 사라지고 빈 칸. 회색 예시는 두지 않는다(9-3). 직접 짓기를 고른 사람도 처음에 이 모양.',ST4(titleField('',{focus:true})),true);
+  h+=shot('④ 고친 뒤','"2026 연말 회고 · 우리 가족". 아무 표시 없다("고쳤어요" 같은 글 없음). 이 순간부터 손댄 이름이다.',ST4(titleField('2026 연말 회고 · 우리 가족',{focus:true,clear:true})));
+  h+=`</div><h3 class="sub">⑤ 앞 단계로 가서 질문 세트를 바꾸고 돌아왔을 때</h3><div class="board">`;
+  const five=(a,b,c)=>`<div class="pair">${a}</div>`;
+  h+=shot('⑤-1 손대지 않았으면 새 세트 이름','1단계에서 "관계 회고"를 고르고 돌아오면 칸이 "2026 관계 회고"로 바뀐다. 바뀐 줄이 안 보여도 되게 소리(스크린리더)는 따로 알리지 않는다(화면이 바뀐 것이 아니라 새 단계에 들어온 것).',ST4(titleField('2026 관계 회고')),true);
+  h+=shot('⑤-2 고친 이름이면 그대로','"2026 연말 회고 · 우리 가족"을 적은 뒤 세트를 바꿔도 이름은 그대로. 질문 문장과 같은 규칙이다(주인이 고친 것은 두기).',ST4(titleField('2026 연말 회고 · 우리 가족')));
+  h+=shot('⑤-3 지우고 돌아오면 그대로 비어 있음','한 번 비운 칸은 손댄 것으로 센다. 새 세트 이름으로 다시 채우지 않는다. 빈 칸으로 다음을 누르면 ⑥-1 오류.',ST4(titleField('')));
+  h+=shot('⑤-4 "직접 짓기"를 고르면','세트 이름이 없어서 비어 있다(손대지 않았을 때). 연말 회고를 고르고 이름을 안 고쳤다가 직접 짓기로 바꾸면 비워지는 것이 규칙대로이다.',ST4(titleField('')));
+  h+=`</div><h3 class="sub">⑥ 오류</h3><div class="board">`;
+  h+=shot('⑥-1 빈 칸으로 다음','flows 10 그대로. 칸 바탕 분홍 + 아래 오류 한 줄 "시즌 이름을 적어 주세요."(createMessages.emptyTitle). 다음 단계로 가지 않는다. 치는 순간 오류가 사라진다.',ST4(titleField('',{err:'시즌 이름을 적어 주세요.'})));
+  const v40=('2026 연말 회고 · 우리 가족과 함께 쓰는 한 해를 천천히 돌아보며 남기는 기록 모음').slice(0,40);
+  h+=shot('⑥-2 40자에서 멈춤','칸의 maxlength=40이라 더 치거나 붙여 넣어도 40자에서 멈춘다(예: '+v40.length+'자). 글자 수 표시는 두지 않는다. 그래서 이 단계에는 "40자 넘음" 오류 줄이 안 나온다. 서버가 거절할 때의 문장 invalidTitle("시즌 이름은 40자까지 적을 수 있어요.")은 관리의 이름 시트가 쓴다. 미리 채운 글은 가장 긴 세트 이름도 15자 안쪽이라 넘지 않는다.',ST4(titleField(v40,{focus:true,clear:true})));
+  h+=`</div><h3 class="sub">⑦ 요약에 이름이 보이는 모습 (3절 추천안 B 엽서)</h3><div class="board">`;
+  h+=shot('⑦ 미리 채운 이름 그대로','"2026 연말 회고"가 엽서 왼쪽 위에 --t-title로 보인다. 4단계에서 이름을 고치러 돌아가려면 ← (앞 단계로).',phone(390,'fir',head('누가 들어올까요?')+`<div class="pb">${sumB(S.d)}</div>`,'요약'));
+  h+=shot('⑦ 고친 이름','고친 이름도 같은 자리.',phone(390,'fir',head('누가 들어올까요?')+`<div class="pb">${sumB(Object.assign({},S.d,{title:'2026 연말 회고 · 우리 가족'}))}</div>`,'요약'));
+  return h+'</div>'}
+document.getElementById('root').innerHTML=sec1()+sec2()+sec3()+sec4();
+</script>
+</body>
+</html>

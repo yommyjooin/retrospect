@@ -529,3 +529,27 @@
 - **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+## N. 시즌 만들기 마지막 단계 (#675, 2026-12-22)
+
+공개일 질문 묶음, 고른 선택지 표시, 요약, 이름 미리 채우기를 다듬으며 본 것. 이미지 파일은 레포에 넣지 않았다. 원리만 가져왔다.
+
+### N-1. GOV.UK 디자인 시스템 "Check answers"와 요약 목록
+- URL: https://design-system.service.gov.uk/patterns/check-answers · https://design-system.service.gov.uk/components/summary-list/
+- 가져올 점: 끝 단계에서 "내가 적은 것"을 이름(키)과 값 한 쌍씩 보여 주고, 틀린 곳은 앞 단계로 돌아가 고친다.
+- 피할 점: 줄마다 "Change" 링크를 붙여 수정 단추를 늘리는 것(우리는 ←로 한 단계씩 돌아간다). 값이 길면 오른쪽 좁은 칸에 쌓이는 표 모양.
+
+### N-2. WCAG 1.4.1 "색만으로 알리지 않기"와 선택 카드 접근성 글
+- URL: https://www.w3.org/WAI/WCAG21/Understanding/use-of-color · https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast
+- 가져올 점: 고른 상태는 색 말고 모양(체크, 띠, 굵기, 눌림)이 하나 더 있어야 한다. 표시가 3:1 이상 대비.
+- 피할 점: 색 바탕만 바꾸는 선택 표시. 같은 카드 겉에 줄을 겹쳐 두르는 것(대표 12-22 반려).
+
+### N-3. 엽서 뒷면 배치 (인쇄·우편 안내 글 모음)
+- URL: https://v2.4over4.com/guide/what-goes-on-the-back-of-a-postcard · https://v2.4over4.com/guide/anatomy-of-a-postcard-key-parts-and-design
+- 가져올 점: 왼쪽에 쓴 글, 오른쪽 위 우표 자리, 아래 받는 사람 줄. 요약을 "엽서 한 장"으로 읽히게 한다.
+- 피할 점: 소인·우표 그림을 그대로 베끼기, 우표를 모으는 "수집" 느낌(개수 경쟁), 빈 우표 칸(빈 슬롯).
+
+### N-4. Apple HIG 텍스트 필드(지우기 단추, 자리표시자)
+- URL: https://developer.apple.com/design/human-interface-guidelines/text-fields
+- 가져올 점: 값이 있고 포커스일 때만 칸 안 오른쪽에 지우기(×) 단추. 미리 채운 값은 보통 글자 그대로.
+- 피할 점: 자리표시자에 필요한 정보를 넣는 것(치면 사라짐, 우리 system.md 9-3도 금지).
