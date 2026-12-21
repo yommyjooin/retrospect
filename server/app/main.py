@@ -202,6 +202,14 @@ def _document_csrf(operation: dict[str, Any]) -> dict[str, Any]:
     return responses
 
 
+_API_DOCS_BLANKS: Final = " \t\n\r"
+
+
+def _api_docs_open_from_env() -> bool:
+    """`API_DOCS`가 정확히 `on`일 때만 참(contracts/auth.md "API 문서 주소")."""
+    return os.environ.get("API_DOCS", "").strip(_API_DOCS_BLANKS) == "on"
+
+
 class _Api(FastAPI):
     def openapi(self) -> dict[str, Any]:
         return _document_errors(super().openapi())
@@ -438,6 +446,26 @@ class _OriginGuard:
         if self.secret is None or len(values) != 1:
             return False
         return hmac.compare_digest(values[0], self.secret)
+
+
+_DOC_PATHS: Final = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
+
+
+class _ClosedDocs:
+    """`API_DOCS`가 `on`이 아닐 때 네 문서 경로에 `404 {"error":"not_found"}`(#670).
+
+    `_WebHeaders` 안쪽이라 no-store·CORS 헤더가 붙고, `_RequestIds`가 `X-Request-Id`를 붙인다.
+    `ORIGIN_SECRET` 검사는 더 바깥이라 먼저다. 라우터를 거치지 않으니 요청 로그의 route는 null이다.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] in _DOC_PATHS:
+            await JSONResponse({"error": "not_found"}, status_code=404)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 class _WebHeaders:
@@ -799,14 +827,25 @@ def create_app(
     # `create_app()`이 불릴 때 한 번 읽는다(lifespan이 아니다). CSRF와 CORS가 같은 집합을 쓴다.
     web_origins = _web_origins_from_env()
     guarding, origin_secret = _origin_secret_from_env()
-    app = _Api(title="Retrospect API", lifespan=lifespan)
+    # 닫히면 docs_url·redoc_url·openapi_url이 None이라 네 경로는 없는 경로 404와 같다.
+    # `openapi()`는 이 값과 관계없이 같은 문서를 만든다(웹 타입 생성이 쓴다).
+    docs_open = _api_docs_open_from_env()
+    app = _Api(
+        title="Retrospect API",
+        lifespan=lifespan,
+        docs_url="/docs" if docs_open else None,
+        redoc_url="/redoc" if docs_open else None,
+        openapi_url="/openapi.json" if docs_open else None,
+    )
     app.state.web_origins = web_origins
     # 클라이언트 보고(#80)가 횟수 창과 분을 이 시계로 판단한다(contracts/client-reports.md).
     app.state.clock = now
     app.add_middleware(_BodyLimit)
     app.add_middleware(_CatchAll)
+    if not docs_open:
+        app.add_middleware(_ClosedDocs)
     # 나중에 넣은 미들웨어가 바깥이다. 바깥부터: ServerErrorMiddleware → _RequestIds →
-    # (_OriginGuard) → _RequestLog → _WebHeaders → _CatchAll → _BodyLimit → 라우터.
+    # (_OriginGuard) → _RequestLog → _WebHeaders → (_ClosedDocs) → _CatchAll → _BodyLimit → 라우터.
     app.add_middleware(_WebHeaders, origins=web_origins)
     app.add_middleware(_RequestLog)
     if guarding:
