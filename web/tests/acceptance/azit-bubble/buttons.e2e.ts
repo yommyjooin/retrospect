@@ -58,6 +58,23 @@ async function boxOf(l: Locator, what: string): Promise<Box> {
 	return b;
 }
 
+/**
+ * 자리가 멈춘 뒤의 상자(12-22 #677). 단추 줄이 방 아래 흐름 안에 와서 위쪽 배치(글꼴, 방 그림, 시트 닫힘 전환)가 끝나기 전에
+ * 재면 몇 px 다르게 나온다. 글꼴 준비 뒤 150ms 사이로 두 번 잰 값이 같을 때까지 기다린다(3초).
+ * 실제로 자리가 옮겨진 경우는 멈춘 값끼리 비교하므로 그대로 잡힌다.
+ */
+async function settledBoxOf(l: Locator, what: string): Promise<Box> {
+	await l.page().evaluate(() => document.fonts.ready.then(() => undefined));
+	let prev = await boxOf(l, what);
+	for (let i = 0; i < 20; i++) {
+		await l.page().waitForTimeout(150);
+		const now = await boxOf(l, what);
+		if (Math.abs(now.x - prev.x) < 0.5 && Math.abs(now.y - prev.y) < 0.5) return now;
+		prev = now;
+	}
+	throw new Error(`${what} 자리가 3초 안에 멈추지 않는다`);
+}
+
 const overlaps = (a: Box, b: Box) =>
 	a.x < b.x + b.width - 0.5 && a.x + a.width > b.x + 0.5 && a.y < b.y + b.height - 0.5 && a.y + a.height > b.y + 0.5;
 
@@ -379,15 +396,15 @@ test.describe('edit button stays put (12-21 #644)', () => {
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
 		await expect(pauseBadge(page)).toHaveCount(1);
-		const before = await boxOf(editButton(page), '편집 단추');
+		const before = await settledBoxOf(editButton(page), '편집 단추');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await expect(anyBadge(page)).toHaveCount(0);
-		const without = await boxOf(editButton(page), '편집 단추');
+		const without = await settledBoxOf(editButton(page), '편집 단추');
 		expect(Math.abs(without.x - before.x), '가로 자리 그대로').toBeLessThan(1);
 		expect(Math.abs(without.y - before.y), '세로 자리 그대로').toBeLessThan(1);
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		await expect(pauseBadge(page)).toHaveCount(1);
-		const again = await boxOf(editButton(page), '편집 단추');
+		const again = await settledBoxOf(editButton(page), '편집 단추');
 		expect(Math.abs(again.x - before.x)).toBeLessThan(1);
 		expect(Math.abs(again.y - before.y)).toBeLessThan(1);
 	});
@@ -395,7 +412,7 @@ test.describe('edit button stays put (12-21 #644)', () => {
 	test('edit_button_does_not_move_when_saving_down_to_one_bubble_removes_the_pause_button', async ({ page }) => {
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
-		const before = await boxOf(editButton(page), '편집 단추');
+		const before = await settledBoxOf(editButton(page), '편집 단추');
 		await editButton(page).click();
 		const s = sheet(page);
 		await expect(s).toBeVisible();
@@ -404,7 +421,7 @@ test.describe('edit button stays put (12-21 #644)', () => {
 		await saveButton(s).click();
 		await expect(sheet(page)).toHaveCount(0);
 		await expect(anyBadge(page), '하나면 멈춤 단추가 없다').toHaveCount(0);
-		const after = await boxOf(editButton(page), '편집 단추');
+		const after = await settledBoxOf(editButton(page), '편집 단추');
 		expect(Math.abs(after.x - before.x)).toBeLessThan(1);
 		expect(Math.abs(after.y - before.y)).toBeLessThan(1);
 	});

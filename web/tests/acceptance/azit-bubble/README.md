@@ -181,3 +181,4 @@
 - `pause.e2e.ts`: `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_at_the_room_bottom_right` → `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_below_the_room`(방 아래쪽 절반 → 방 그림 아래).
 - 그대로 둔 것: "편집 단추 자리 그대로" 두 시험, 초점 순서(편집 단추 다음은 방 아래), 말풍선 위에 단추 없음.
 - 머리 닉네임(PM 기본값 2)은 대표가 시안을 먼저 보기로 해 쓰지 않았다(12-22).
+- 12-22 #677 뒤: "편집 단추 자리 그대로" 두 시험은 `settledBoxOf`로 잰다(글꼴 준비 뒤 150ms 사이 두 번 같은 값). 단추 줄이 방 아래 흐름 안이라 위쪽 배치가 끝나기 전에 재면 몇 px 다르다(webkit-390 병렬에서 8.4px 한 번). 멈춘 값끼리 비교라 실제 자리 옮김은 그대로 잡힌다.
