@@ -1,10 +1,10 @@
 <!--
   시즌 안 화면 목록 카드(#568, flows 11 "시즌 안 화면 공통" "목록 카드", design/current/u1-568.md 안 B `x-b-390`). 남의 아지트·다이어리가 같이 쓴다.
   - 평평한 종이 카드: 2px 먹 테두리, 모서리 `--r`, 그림자 없음. 나만 보는 답은 점선.
-  - 위에서 아래로 날짜 줄(날짜 + 표시 + 부르는 쪽 ⋯) → 질문 단추 → 본문(4줄 뒤 흐림) → 카드 아래 띠(미리보기 + › 또는 "열기" + ›).
+  - 위에서 아래로 날짜 줄(날짜 + 표시 + 부르는 쪽 ⋯) → 질문 단추 → 본문(4줄 뒤 흐림) → 한마디가 있으면 카드 아래 띠(미리보기 + ›), 없으면 오른쪽 아래 › 하나.
   - 누르는 곳: 질문 단추 하나가 카드 전체를 덮는다(::after). 읽는 이름은 질문 글, 카드 aria-label은 "{날짜}에 남긴 답". 띠는 aria-hidden 장식.
     ⋯ 만 따로 눌린다(위에 얹는다). 카드 안에 글자 링크·다른 단추·입력 줄이 없다.
-  - 미리보기: 받은 한마디(최신순) 중 숨김 표시가 아닌 첫 한마디. 날짜 없음, 내 것은 "(나)". 그 밖 모든 상태는 "열기". 띠 높이는 같다(받아도 카드가 밀리지 않는다).
+  - 미리보기: 받은 한마디(최신순) 중 숨김 표시가 아닌 첫 한마디. 날짜 없음, 내 것은 "(나)". 한마디가 없으면(그 밖 모든 상태) 띠 없이 카드 오른쪽 아래에 › 하나(#644). 카드가 한마디를 받으면 띠가 생겨 조금 커진다.
   미리보기가 있을 때만 질문 단추에 설명 "한마디 있음"(aria-describedby, Q11-590a 정함 B). 알리지 않는다(aria-live 없음). 개수는 어디에도 없다.
 -->
 <script lang="ts">
@@ -61,6 +61,12 @@
 	}
 </script>
 
+{#snippet arrow()}
+	<svg viewBox="0 0 9 9" width="16" height="16" shape-rendering="crispEdges" focusable="false"
+		><path d="M1 4h7v1H1zM6 3h1v1H6zM5 2h1v1H5zM4 1h1v1H4zM6 5h1v1H6zM5 6h1v1H5zM4 7h1v1H4z" fill="currentColor" /></svg
+	>
+{/snippet}
+
 <article class="kc" class:priv={item.isPrivate} aria-label={messages.listCardLabel(day)} data-answer-card={item.id} use:near>
 	<div class="hd">
 		<span class="dm">{day}</span>
@@ -70,19 +76,15 @@
 	<p class="q"><button type="button" class="go" data-answer-go={item.id} aria-describedby={preview ? hintId : undefined} onclick={onopen}>{item.questionText}</button></p>
 	<p class="b" class:cut bind:this={bodyEl}>{item.body}</p>
 	{#if preview}<span id={hintId} class="sr-only">{messages.cardHasComments}</span>{/if}
-	<div class="band" aria-hidden="true">
-		{#if preview}
+	{#if preview}
+		<div class="band" aria-hidden="true">
 			<span class="fav"><PersonIcon icon={preview.author_icon} size="face" cell={2} /></span>
 			<p class="pv"><b>{preview.author_nickname}{#if preview.is_mine}<span class="own">{messages.me}</span>{/if}</b>{preview.body}</p>
-		{:else}
-			<span class="lb">{messages.openWord}</span>
-		{/if}
-		<span class="chv"
-			><svg viewBox="0 0 9 9" width="16" height="16" shape-rendering="crispEdges" focusable="false"
-				><path d="M1 4h7v1H1zM6 3h1v1H6zM5 2h1v1H5zM4 1h1v1H4zM6 5h1v1H6zM5 6h1v1H5zM4 7h1v1H4z" fill="currentColor" /></svg
-			></span
-		>
-	</div>
+			<span class="chv">{@render arrow()}</span>
+		</div>
+	{:else}
+		<span class="tail" aria-hidden="true">{@render arrow()}</span>
+	{/if}
 </article>
 
 <style>
@@ -205,19 +207,20 @@
 		font-weight: 400;
 		opacity: 0.75;
 	}
-	.lb {
-		flex: 1;
-		font: var(--t-label);
-		color: var(--sub);
-	}
+	/* 띠 안 ›: 원 없는 › 하나(#644) */
 	.chv {
 		flex: none;
 		width: 34px;
 		height: 34px;
 		display: grid;
 		place-items: center;
-		border: 2px solid var(--ink);
-		border-radius: 50%;
-		background: var(--paper);
+	}
+	/* 한마디가 없을 때: 띠 없이 카드 오른쪽 아래에 › 하나(#644, 대표 12-21). 누르는 면은 카드 전체 그대로 */
+	.tail {
+		display: flex;
+		justify-content: flex-end;
+		padding: 0 0 10px;
+		margin-right: -4px;
+		color: var(--ink);
 	}
 </style>

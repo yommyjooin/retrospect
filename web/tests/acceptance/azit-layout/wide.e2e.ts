@@ -129,8 +129,10 @@ test.describe('wide screen 1280x800', () => {
 		await installApi(page, {
 			loggedIn: true,
 			seasons: [
+				// 12-21 #644: 한마디 없는 카드는 띠가 없어 낮아졌다. 문서가 띠(174)를 넉넉히 지나 내려가게 답을 넷(질문 넷 모두)으로 둔다
 				xmas([
 					{ by: O, q: 0, body: VERY_LONG_BODY },
+					{ by: O, q: 1, body: VERY_LONG_BODY },
 					{ by: O, q: 2, body: VERY_LONG_BODY },
 					{ by: O, q: 3, body: VERY_LONG_BODY }
 				])

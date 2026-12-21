@@ -23,7 +23,10 @@ export { GONE_LINE, MY_PLACEHOLDER, RETRY, WROTE_TOAST, escapeRe, meMark };
 
 /** 미리보기 실패 줄·한 장 한마디 자리 실패 줄의 글(flows 11 이름 표 "미리보기 실패 줄", 07 Q7-19 문장) */
 export const PREVIEW_FAIL = "한마디를 불러오지 못했어요.";
-/** 카드 아래 띠의 미리보기 없는 모양 "열기" + ›(flows 11 "목록 카드") */
+/**
+ * 앞 판(12-19 #568) 카드 아래 띠의 미리보기 없는 모양 "열기" + ›. 12-21 대표 #644 3번("카드열기는 안b가 좋은데, 댓글 없을 때 화살표도
+ * 가운데가 아니라 아래쪽 우측에 위치.")으로 이 글자는 카드에 없다. 없는지 볼 때만 쓴다.
+ */
 export const OPEN_WORD = "열기";
 /** 다이어리 ⋯ 의 읽는 이름(flows 11 "목록 카드" 접근성) */
 export const ACTIONS_NAME = "이 답에 할 수 있는 것";
@@ -353,3 +356,172 @@ export const pageSend = (p: Page) =>
 
 /** 실제 시간으로 잠깐 기다린다(요청이 더 나가지 않는지 볼 때) */
 export const settle = (page: Page, ms = 1_200) => page.waitForTimeout(ms);
+
+// ----- 카드 아래 띠와 꺾쇠(12-21 대표 #644 3번) -----
+// 한마디가 있으면(미리보기할 한마디를 받음) 카드 아래 띠 = 최근 한마디 + ›(띠 안 ›는 원 없음).
+// 그 밖 모든 상태(한마디 0, 부르지 않음, 불러오는 중, 불러오기 실패, 읽을 수 없게 된 답, 모두 숨김)는 "열기" 띠가 없고 카드 오른쪽 아래 › 하나(장식).
+// 높이: 띠가 없던 카드에 한마디가 오면 띠가 생겨 카드가 커진다(12-21 대표 "밀림 받아들이기").
+
+/** 이 폴더 시험이 쓰는 한마디 글(미리보기가 없음을 볼 때 이 글이 카드에 없어야 한다) */
+export const KNOWN_COMMENTS = [
+  C_OLD,
+  C_NEW,
+  C_MINE,
+  C_HIDDEN,
+  "다온의 한마디",
+] as const;
+
+/** 카드 상자 기준 꺾쇠 하나의 자리와 성질 */
+export interface Chevron {
+  /** 카드 위 끝에서 꺾쇠 가운데까지 ÷ 카드 높이 */
+  cy: number;
+  /** 카드 왼쪽 끝에서 꺾쇠 가운데까지 ÷ 카드 폭 */
+  cx: number;
+  /** 카드 아래 끝 − 꺾쇠 아래 끝(px) */
+  bottomGap: number;
+  /** 카드 오른쪽 끝 − 꺾쇠 오른쪽 끝(px) */
+  rightGap: number;
+  /** 자신이나 조상이 aria-hidden="true"(장식) */
+  hidden: boolean;
+  /** 꺾쇠를 감싼 48px 이하 상자에 둥근 테두리나 바탕이 있다(원) */
+  ring: boolean;
+}
+
+export interface CardCorner {
+  text: string;
+  /** 카드 오른쪽 30% 안의 꺾쇠 후보(글이 "›"뿐인 요소, 32px 이하 svg). 다이어리 ⋯ 단추 안은 뺀다 */
+  chevrons: Chevron[];
+}
+
+/** 카드의 글과 오른쪽 꺾쇠 후보를 잰다. 클래스 이름에 기대지 않는다 */
+export async function cardCorner(c: Locator): Promise<CardCorner> {
+  return c.evaluate((card, actionsName) => {
+    const cr = card.getBoundingClientRect();
+    const out: {
+      cy: number;
+      cx: number;
+      bottomGap: number;
+      rightGap: number;
+      hidden: boolean;
+      ring: boolean;
+    }[] = [];
+    const shown = (el: Element) => {
+      for (let n: Element | null = el; n && n !== card; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (
+          cs.display === "none" ||
+          cs.visibility === "hidden" ||
+          parseFloat(cs.opacity) === 0
+        )
+          return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const transparent = (v: string) =>
+      v === "transparent" || /rgba\([^)]*,\s*0\)$/.test(v);
+    for (const el of Array.from(card.querySelectorAll("*"))) {
+      const own = Array.from(el.childNodes)
+        .filter((n) => n.nodeType === Node.TEXT_NODE)
+        .map((n) => n.textContent ?? "")
+        .join("")
+        .trim();
+      const tag = el.tagName.toLowerCase();
+      const isSvg = tag === "svg" && !el.parentElement?.closest("svg");
+      if (own !== "›" && !isSvg) continue;
+      const b = el.closest("button");
+      if (
+        b &&
+        (b.getAttribute("aria-label") === actionsName ||
+          (b.textContent ?? "").includes(actionsName))
+      )
+        continue;
+      if (!shown(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (isSvg && (r.width > 32 || r.height > 32)) continue;
+      const cx = (r.left + r.width / 2 - cr.left) / cr.width;
+      if (cx < 0.7) continue;
+      let ring = false;
+      for (let n: Element | null = el; n && n !== card; n = n.parentElement) {
+        const nr = n.getBoundingClientRect();
+        if (nr.width > 48 || nr.height > 48) break;
+        const cs = getComputedStyle(n);
+        const rounded = parseFloat(cs.borderTopLeftRadius) > 0;
+        const edge =
+          parseFloat(cs.borderTopWidth) > 0 &&
+          cs.borderTopStyle !== "none" &&
+          !transparent(cs.borderTopColor);
+        const fill = !transparent(cs.backgroundColor);
+        if (rounded && (edge || fill)) ring = true;
+      }
+      out.push({
+        cy: (r.top + r.height / 2 - cr.top) / cr.height,
+        cx,
+        bottomGap: cr.bottom - r.bottom,
+        rightGap: cr.right - r.right,
+        hidden: el.closest('[aria-hidden="true"]') !== null,
+        ring,
+      });
+    }
+    return { text: card.textContent ?? "", chevrons: out };
+  }, ACTIONS_NAME);
+}
+
+/** 꺾쇠가 카드 오른쪽 아래 구석에 하나, 장식인가. 문제 목록(없으면 빈 배열) */
+function cornerProblems(s: CardCorner, ring: "no-ring" | "any"): string[] {
+  const p: string[] = [];
+  if (s.chevrons.length !== 1) {
+    p.push(`카드 오른쪽의 꺾쇠 수 ${s.chevrons.length}(하나여야 한다)`);
+    return p;
+  }
+  const v = s.chevrons[0] as Chevron;
+  if (v.cy < 0.75 || v.bottomGap > 32)
+    p.push(
+      `꺾쇠가 아래가 아니다(세로 가운데 ${v.cy.toFixed(2)}, 아래 틈 ${v.bottomGap.toFixed(0)}px)`,
+    );
+  if (v.rightGap > 32)
+    p.push(`꺾쇠가 오른쪽 끝이 아니다(오른쪽 틈 ${v.rightGap.toFixed(0)}px)`);
+  if (!v.hidden) p.push("꺾쇠가 aria-hidden 장식이 아니다");
+  if (ring === "no-ring" && v.ring) p.push("띠 안 꺾쇠에 원이 있다");
+  return p;
+}
+
+/** 띠 없는 카드의 문제 목록 */
+async function noBandProblems(c: Locator): Promise<string[]> {
+  const s = await cardCorner(c);
+  const p: string[] = [];
+  if (s.text.includes(OPEN_WORD)) p.push(`"${OPEN_WORD}" 글자가 있다`);
+  for (const t of KNOWN_COMMENTS)
+    if (s.text.includes(t)) p.push(`미리보기 글 "${t}"이 있다`);
+  if (/\(나\)/.test(s.text)) p.push("미리보기의 (나)가 있다");
+  return [...p, ...cornerProblems(s, "any")];
+}
+
+/**
+ * 한마디 미리보기가 없는 카드(12-21 #644 3번): "열기" 띠가 없고 미리보기 글이 없고, 카드 오른쪽 아래에 장식 › 하나.
+ * 상태가 바뀌는 중이면 맞을 때까지 기다린다.
+ */
+export async function expectNoBand(c: Locator, what = ""): Promise<void> {
+  await expect
+    .poll(() => noBandProblems(c), {
+      message: `${what} 띠 없는 카드(열기 없음, 오른쪽 아래 › 하나)`,
+      timeout: 5_000,
+    })
+    .toEqual([]);
+}
+
+/** 한마디 미리보기 띠가 있는 카드: 미리보기 글, "열기" 없음, 띠 오른쪽(카드 오른쪽 아래) › 하나, 원 없음 */
+export async function expectBand(
+  c: Locator,
+  preview: string,
+  what = "",
+): Promise<void> {
+  await expect(c, `${what} 미리보기`).toContainText(preview);
+  await expect(c).not.toContainText(OPEN_WORD);
+  await expect
+    .poll(async () => cornerProblems(await cardCorner(c), "no-ring"), {
+      message: `${what} 띠의 › (오른쪽 아래, 장식, 원 없음)`,
+      timeout: 5_000,
+    })
+    .toEqual([]);
+}

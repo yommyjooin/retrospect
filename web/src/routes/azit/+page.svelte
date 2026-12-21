@@ -71,7 +71,6 @@
 		<CodeEntry onback={closeCode} />
 	{/if}
 	<div hidden={codeOpen}>
-		{#if !shelf}<h1 class="sr-only">{screenNames.azit}</h1>{/if}
 		<MyAzit
 			{topSignal}
 			oncreate={() => void goto(resolve('/seasons/new'))}

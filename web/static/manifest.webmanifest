@@ -1,0 +1,13 @@
+{
+	"name": "Retrospect",
+	"short_name": "Retrospect",
+	"start_url": "/",
+	"display": "browser",
+	"background_color": "#16224A",
+	"theme_color": "#16224A",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	]
+}

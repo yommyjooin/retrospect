@@ -11,7 +11,8 @@ import {
   C_NEW,
   C_OLD,
   LONG_TAIL,
-  OPEN_WORD,
+  expectNoBand,
+  expectBand,
   WROTE_TOAST,
   answers,
   card,
@@ -354,7 +355,7 @@ for (const screen of SCREENS) {
         comments: twoOn(screen, 0),
       });
       const q = o.questions[1] ?? "";
-      await expect(card(page, q)).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, q));
       await openCard(page, q);
       await pageInput(page, o).fill("한 장에서 쓴 한마디");
       await pageSend(page).click();
@@ -369,7 +370,7 @@ for (const screen of SCREENS) {
       await pageBack(page).click();
       await expect(card(page, q)).toContainText("한 장에서 쓴 한마디");
       await expect(card(page, q)).toContainText(meMark(ME));
-      await expect(card(page, q)).not.toContainText(OPEN_WORD);
+      await expectBand(card(page, q), "한 장에서 쓴 한마디");
     });
 
     test("the_single_input_writes_to_the_page_now_shown", async ({ page }) => {

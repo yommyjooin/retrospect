@@ -9,7 +9,7 @@ import {
   C_HIDDEN,
   C_MINE,
   C_NEW,
-  OPEN_WORD,
+  expectNoBand,
   answers,
   card,
   cardButton,
@@ -98,7 +98,7 @@ for (const screen of SCREENS) {
       const o = await open(page, screen, twoOn(screen, 0));
       const q1 = o.questions[1] ?? "";
       await expect(card(page, o.questions[0] ?? "")).toContainText(C_NEW);
-      await expect(card(page, q1)).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, q1));
       await expect.poll(() => o.comments.getsOf(o.ids[1] ?? "")).toBe(1);
       await expectNotDescribed(page, q1);
     });
@@ -116,7 +116,7 @@ for (const screen of SCREENS) {
       const q0 = o.questions[0] ?? "";
       await expect(card(page, q0)).toBeVisible();
       await expect.poll(() => hold.reached()).toBe(true);
-      await expect(card(page, q0)).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, q0));
       await expectNotDescribed(page, q0);
       hold.release();
       await expect(card(page, q0)).toContainText(C_NEW);
@@ -163,7 +163,7 @@ for (const screen of SCREENS) {
         await page.goto(o.path);
         await expect.poll(() => o.comments.getsOf(o.ids[0] ?? "")).toBe(1);
         await page.waitForTimeout(300);
-        await expect(card(page, o.questions[0] ?? "")).toContainText(OPEN_WORD);
+        await expectNoBand(card(page, o.questions[0] ?? ""));
         await expectNotDescribed(page, o.questions[0] ?? "");
       });
     }
@@ -210,7 +210,7 @@ for (const screen of SCREENS) {
         .click();
       await expect(pageItems(page)).toHaveCount(0);
       await pageBack(page).click();
-      await expect(card(page, q0)).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, q0));
       await expectNotDescribed(page, q0);
     });
   });
@@ -226,7 +226,7 @@ test.describe("has-comments description on diary cards only", () => {
     const q0 = o.questions[0] ?? "";
     await expect.poll(() => o.comments.getsOf(o.ids[0] ?? "")).toBe(1);
     await page.waitForTimeout(300);
-    await expect(card(page, q0)).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, q0));
     await expectNotDescribed(page, q0);
   });
 
@@ -246,7 +246,7 @@ test.describe("has-comments description on diary cards only", () => {
       .click();
     await expect(pageItems(page).filter({ hasText: C_NEW })).toHaveCount(0);
     await pageBack(page).click();
-    await expect(card(page, q0)).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, q0));
     await expectNotDescribed(page, q0);
   });
 

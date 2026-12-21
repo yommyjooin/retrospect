@@ -21,6 +21,7 @@
 	import type { MyAzitWire } from '#lib/api/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { loadMyAzit } from './api';
 	import { bubbleEnabled } from './bubble-flag';
@@ -119,6 +120,7 @@
 </script>
 
 <main class="screen surface-theme">
+	<TabHead title={messages.myAzitTitle} />
 	<Room
 		keepsakes={received}
 		{icon}

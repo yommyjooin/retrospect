@@ -13,7 +13,7 @@ import {
   SHORT_BODIES,
   expectShown,
   nextButton,
-  OPEN_WORD,
+  expectNoBand,
   PREVIEW_FAIL,
   RETRY,
   answers,
@@ -73,8 +73,7 @@ for (const screen of SCREENS) {
       expect((line?.y ?? 0) + (line?.height ?? 0)).toBeLessThanOrEqual(
         (first?.y ?? 0) + 1,
       );
-      for (const q of o.questions)
-        await expect(card(page, q)).toContainText(OPEN_WORD);
+      for (const q of o.questions) await expectNoBand(card(page, q));
       // 실패한 카드도 열린다
       await openCard(page, o.questions[2] ?? "");
       await expect(pageInput(page, o)).toBeVisible();
@@ -169,8 +168,8 @@ for (const screen of SCREENS) {
       await settle(page, 500);
       await expect(previewFailLine(page)).toHaveCount(0);
       await expect(visibleRetries(page)).toHaveCount(0);
-      await expect(card(page, o.questions[0] ?? "")).toContainText(OPEN_WORD);
-      await expect(card(page, o.questions[1] ?? "")).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, o.questions[0] ?? ""));
+      await expectNoBand(card(page, o.questions[1] ?? ""));
       // 한 장: 읽을 수 없게 된 답 한 줄, 다시 시도 없음, 본문과 입력 줄은 그대로
       await openCard(page, o.questions[0] ?? "");
       await expect(onePage(page)).toContainText(GONE_LINE);
@@ -195,7 +194,7 @@ for (const screen of SCREENS) {
       await expect(visibleRetries(page)).toHaveCount(1);
     });
 
-    test("a_retry_answered_with_404_leaves_the_failures_and_the_card_says_open", async ({
+    test("a_retry_answered_with_404_leaves_the_failures_and_the_card_has_no_band", async ({
       page,
     }) => {
       const o = await openList(page, screen, {
@@ -209,7 +208,7 @@ for (const screen of SCREENS) {
       await visibleRetries(page).click();
       await expect.poll(() => o.comments.getsOf(o.ids[1] ?? "")).toBe(2);
       await expect(previewFailLine(page)).toHaveCount(0);
-      await expect(card(page, o.questions[1] ?? "")).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, o.questions[1] ?? ""));
     });
 
     test("the_line_appearing_does_not_move_the_card_being_read", async ({

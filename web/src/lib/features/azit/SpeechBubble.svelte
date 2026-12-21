@@ -313,7 +313,7 @@
 		border: 2px solid var(--ink);
 		border-radius: 50%;
 		background: var(--paper);
-		box-shadow: 0 2px 0 var(--ink);
+		box-shadow: var(--shadow-press);
 	}
 	.pz svg {
 		position: relative;
@@ -342,7 +342,7 @@
 		font: 600 var(--fs-px) / 1.35 var(--f-body);
 		text-align: center;
 		overflow-wrap: anywhere;
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow-press);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -388,7 +388,7 @@
 		border-radius: 50%;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 2px 0 var(--ink);
+		box-shadow: var(--shadow-press);
 	}
 	.badge :global(svg) {
 		width: 17px;

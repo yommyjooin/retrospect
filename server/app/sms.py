@@ -5,7 +5,8 @@
 - `SolapiSender`: 운영 발송기(#64). 솔라피 `POST /messages/v4/send-many/detail`로 단문을 보낸다.
   실패하면 `SmsSendError(reason)`를 올리고 `app.sms` WARNING 한 줄을 남긴다.
 
-로그·예외에는 번호(마스킹 제외), 본문, 인증번호, 키, 시크릿, 서명, 응답 본문을 남기지 않는다.
+로그·예외에는 번호(마스킹한 것, 끝 4자리 포함), 본문, 인증번호, 키, 시크릿, 서명,
+응답 본문을 남기지 않는다.
 """
 
 from __future__ import annotations
@@ -23,8 +24,6 @@ from typing import Any, Final, Protocol
 
 import httpx
 
-from app.security.phone import mask_phone
-
 logger = logging.getLogger(__name__)
 
 
@@ -33,14 +32,14 @@ class SmsSender(Protocol):
 
 
 class ConsoleSender:
-    """실제로 보내지 않는 로컬·테스트용 구현. 본문은 로그에 남기지 않는다."""
+    """실제로 보내지 않는 로컬·테스트용 구현. 번호와 본문은 로그에 남기지 않는다(#618)."""
 
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []
 
     async def send(self, to_e164: str, text: str) -> None:
         self.sent.append((to_e164, text))
-        logger.info("sms not sent (console) to=%s chars=%d", mask_phone(to_e164), len(text))
+        logger.info("sms not sent (console) chars=%d", len(text))
 
 
 class SmsSendError(Exception):

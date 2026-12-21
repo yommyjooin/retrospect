@@ -53,15 +53,13 @@ def test_health_db_failure_log_has_no_connection_details(
         assert secret not in logged
 
 
-async def test_console_sender_logs_masked_number_and_length_only(
+async def test_console_sender_logs_length_only(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, logger="app.sms")
     sender = ConsoleSender()
     await sender.send("+821012345678", "인증번호 123456")
-    assert [r.getMessage() for r in caplog.records] == [
-        "sms not sent (console) to=+8210****5678 chars=11"
-    ]
+    assert [r.getMessage() for r in caplog.records] == ["sms not sent (console) chars=11"]
 
 
 def test_console_senders_do_not_share_history() -> None:

@@ -5,7 +5,7 @@
   - 책장도 이름이 있는 그림이다("책장"). 사람 아이콘은 `iconLabel`을 주면 이름이 있는 그림("내 아이콘"), 아니면 장식이다. `icon`이 null이면(닉네임 전) 그리지 않는다.
   - 그림 전체의 역할은 `artRole`: 남의 방은 group(안의 그림 이름이 읽힌다), 내 방은 img(이름 "내 아지트 방", 문구 9절).
   - `describeParts` false: 장면이 쓴다. 책장·기념품 그림을 장식으로 두고(장면 그림이 이름을 말한다) 방 전체 이름만 둔다.
-  - `highlight`: 장면의 강조(W-4): 책장 또는 기념품 하나에 빛 테두리 + 제자리에서 8px 튀기(1.1초 주기). 움직임 줄이기면 global.css가 애니메이션을 꺼서 테두리만 남는다.
+  - `highlight`: 장면의 강조(W-4): 책장 또는 기념품 하나가 제자리에서 8px 튀기(1.1초 주기). 노란 테두리는 뺐다(#644 대표 12-21 안 A). 움직임 줄이기면 global.css가 애니메이션을 꺼서 강조 표시가 없다(별은 넣지 않는다).
     `drop`이면 그 기념품이 위에서 떨어진다(도착 장면). 방 위에 올릴 것(말풍선 등)은 `children`.
   - 방 그림은 장식이다: 누르는 곳이 없다. 넓은 화면은 칸 폭에 맞춰 커진다.
 -->
@@ -46,17 +46,10 @@
 	const person = $derived(toPersonIcon(icon));
 
 	const sameKey = (a: KeepsakeKey, b: KeepsakeKey) => a.object_type === b.object_type && a.year === b.year;
-	const GLOW = 3;
-	const grow = (b: Rect) => ({ x: b.x - GLOW, y: b.y - GLOW, width: b.w + GLOW * 2, height: b.h + GLOW * 2 });
 </script>
 
 {#snippet rects(list: readonly Rect[])}
 	{#each list as r, k (k)}<rect x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />{/each}
-{/snippet}
-
-{#snippet glow(b: Rect)}
-	{@const g = grow(b)}
-	<rect class="glow" x={g.x} y={g.y} width={g.width} height={g.height} fill="none" stroke="#F5C842" stroke-width={GLOW} />
 {/snippet}
 
 {#snippet node(item: Draw)}
@@ -81,7 +74,6 @@
 			aria-hidden={describeParts ? undefined : true}
 		>
 			{#each item.draws as inner, n (n)}{@render node(inner)}{/each}
-			{#if hot}{@render glow(item.box)}{/if}
 		</g>
 	{:else}
 		{@const hot = highlight?.kind === 'keepsake' && sameKey(highlight.key, item.key)}
@@ -94,7 +86,6 @@
 			aria-hidden={describeParts ? undefined : true}
 		>
 			{@render rects(item.rects)}
-			{#if hot}{@render glow(item.box)}{/if}
 		</g>
 	{/if}
 {/snippet}
@@ -155,7 +146,7 @@
 		inset: 0;
 		pointer-events: none;
 	}
-	/* 장면의 강조(W-4): 튀기는 0%→25% 위로 8px, 25%→55% 제자리, 나머지 쉼(1.1초 주기). 빛 테두리는 투명도만 깜박인다 */
+	/* 장면의 강조(W-4): 튀기는 0%→25% 위로 8px, 25%→55% 제자리, 나머지 쉼(1.1초 주기). 빛 테두리는 없다(#644) */
 	.hop {
 		animation: hop 1.1s ease-in-out infinite;
 	}
@@ -164,10 +155,6 @@
 		animation:
 			drop 0.9s cubic-bezier(0.3, 0, 0.7, 1) both,
 			hop 1.1s ease-in-out 1.2s infinite;
-	}
-	.glow {
-		filter: drop-shadow(0 0 5px #f5c842);
-		animation: blink 1.2s ease-in-out infinite;
 	}
 	@keyframes hop {
 		0%,
@@ -190,15 +177,6 @@
 		to {
 			transform: translateY(0);
 			opacity: 1;
-		}
-	}
-	@keyframes blink {
-		0%,
-		100% {
-			opacity: 1;
-		}
-		50% {
-			opacity: 0.5;
 		}
 	}
 </style>

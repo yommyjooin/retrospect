@@ -3,6 +3,8 @@
 // 입력 줄 0, 카드 아래 띠 × 받음/그 밖, 미리보기할 한마디, "(나)", 개수, 접근성), "한마디를 부르는 답"(남의 아지트 모든 답, 다이어리 그 밖),
 // 07-after-reveal.md "시즌 안 화면 목록 카드". features.json season-view-unified steps 1·3·4·8.
 // 대표 원문(12-19 #568): "같은 기능을 하는건데 화면이 다른게 이상해", "평평한카드로 해줘", 4줄 "ㅇㅇ", 표시 "x-b-390 · 안 B · 아래 띠 (최근 한마디 + ›)".
+// 12-21 대표 #644 3번: "카드열기는 안b가 좋은데, 댓글 없을 때 화살표도 가운데가 아니라 아래쪽 우측에 위치." → 한마디가 없으면 "열기" 띠 없이
+// 카드 오른쪽 아래 › 하나(장식). 높이 질문에 "밀림 받아들이기" → 한마디가 오면 띠가 생겨 아래 카드가 밀린다.
 import { expect, test } from "@playwright/test";
 import { ME, type ScreenId } from "./fake";
 import {
@@ -14,6 +16,8 @@ import {
   LONG_TAIL,
   OPEN_WORD,
   answers,
+  expectBand,
+  expectNoBand,
   card,
   cardButton,
   clippedLines,
@@ -143,21 +147,36 @@ for (const screen of SCREENS) {
       await expect(c).not.toContainText(C_OLD);
       await expect(c).not.toContainText("하늘");
       await expect(c).not.toContainText(commentDay(screen));
-      await expect(c).not.toContainText(OPEN_WORD);
+      await expectBand(c, C_NEW);
     });
 
-    test("the_band_says_open_when_the_answer_has_no_comment", async ({
+    test("a_card_without_comments_has_no_band_and_only_a_decorative_arrow_at_the_bottom_right", async ({
       page,
     }) => {
       const o = await openList(page, screen, {
         answers: answers(2),
         comments: twoOn(screen, 0),
       });
-      await expect(card(page, o.questions[0] ?? "")).toContainText(C_NEW);
+      const withBand = card(page, o.questions[0] ?? "");
+      await expectBand(withBand, C_NEW);
       const empty = card(page, o.questions[1] ?? "");
-      await expect(empty).toContainText(OPEN_WORD);
-      await expect(empty).not.toContainText(C_NEW);
+      await expect.poll(() => o.comments.getsOf(o.ids[1] ?? "")).toBe(1);
+      await expectNoBand(empty);
       await expect(empty).not.toContainText(/아직|없어요/);
+      // 띠 자리를 비워 두지 않는다: 두 카드는 본문 한 줄씩인데, 띠 없는 카드가 띠(사람 아이콘 28)만큼 이상 낮다
+      const h = (l: typeof empty) =>
+        l.evaluate((el) => el.getBoundingClientRect().height);
+      expect(
+        (await h(withBand)) - (await h(empty)),
+        "띠 없는 카드는 띠 높이를 차지하지 않는다",
+      ).toBeGreaterThanOrEqual(28);
+      // 접근 이름은 그대로: 카드 "{날짜}에 남긴 답", 단추는 질문 글. ›는 읽히지 않는다
+      await expect(empty).toHaveAccessibleName(/에 남긴 답$/);
+      await expect(cardButton(page, o.questions[1] ?? "")).toHaveAccessibleName(
+        o.questions[1] ?? "",
+      );
+      expect(await empty.ariaSnapshot()).not.toContain("›");
+      expect(await empty.ariaSnapshot()).not.toContain(OPEN_WORD);
     });
 
     test("my_comment_in_the_band_has_the_me_mark", async ({ page }) => {
@@ -202,7 +221,7 @@ for (const screen of SCREENS) {
       );
     });
 
-    test("while_comments_load_the_band_says_open_and_the_next_card_does_not_move", async ({
+    test("while_comments_load_the_card_has_no_band_and_the_arriving_preview_pushes_the_next_card_down_by_its_band", async ({
       page,
     }) => {
       const o = await openList(page, screen, {
@@ -215,14 +234,19 @@ for (const screen of SCREENS) {
       const first = card(page, o.questions[0] ?? "");
       await expect(first).toBeVisible();
       await expect.poll(() => hold.reached()).toBe(true);
-      await expect(first).toContainText(OPEN_WORD);
+      await expectNoBand(first, "불러오는 중");
+      const hOf = () =>
+        first.evaluate((el) => el.getBoundingClientRect().height);
+      const h0 = await hOf();
       const before = await viewportTop(card(page, o.questions[1] ?? ""));
       hold.release();
-      await expect(first).toContainText(C_NEW);
+      await expectBand(first, C_NEW);
+      const grow = (await hOf()) - h0;
       const after = await viewportTop(card(page, o.questions[1] ?? ""));
+      expect(grow, "띠가 생겨 카드가 커진다").toBeGreaterThanOrEqual(28);
       expect(
-        Math.abs(after - before),
-        "미리보기가 들어와도 다음 카드가 밀리지 않는다",
+        Math.abs(after - before - grow),
+        `다음 카드는 띠만큼(${grow}) 밀린다: ${before} → ${after}`,
       ).toBeLessThanOrEqual(1);
     });
 
@@ -250,6 +274,27 @@ for (const screen of SCREENS) {
         await pageBack(page).click();
         await expect(onePage(page)).toHaveCount(0);
       }
+      // 띠 없는 카드의 오른쪽 아래 ›를 눌러도 그 답이 열린다(누르는 면은 카드 전체)
+      const bare = o.questions[2] ?? "";
+      await expectNoBand(card(page, bare));
+      // 좁은 화면(360×740)에서는 scrollIntoViewIfNeeded가 카드 아래 끝을 아래 탭 막대 뒤에 둔다. 가운데로 올린 뒤,
+      // 누를 점이 정말 이 카드 위인지(아래 탭·다음 카드가 아닌지) 먼저 본다
+      await card(page, bare).evaluate((el) =>
+        el.scrollIntoView({ block: "center" }),
+      );
+      const box = await card(page, bare).boundingBox();
+      if (!box) throw new Error("카드가 보이지 않는다");
+      const spot = { x: box.x + box.width - 20, y: box.y + box.height - 16 };
+      expect(
+        await card(page, bare).evaluate(
+          (el, p) => el.contains(document.elementFromPoint(p.x, p.y)),
+          spot,
+        ),
+        "오른쪽 아래 › 자리가 화면에 보이고 다른 요소에 덮이지 않았다",
+      ).toBe(true);
+      await page.mouse.click(spot.x, spot.y);
+      await expect(onePage(page), "오른쪽 아래 ›").toBeVisible();
+      await expectShown(page, o.questions, bare);
     });
 
     test("cards_are_flat_paper_with_a_two_pixel_border_and_no_shadow", async ({
