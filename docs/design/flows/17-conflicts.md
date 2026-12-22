@@ -6,8 +6,9 @@
 |---|---|---|---|---|
 | C-714a | `reveal-spec.md` 6-2 "나는 번호 8(뒷줄 왼쪽)", `web-client-scene.md` 4-3 끝 줄 "공개일 연출 걸어옴은 이 차례를 쓰지 않는다", 구현 `RevealStage.svelte` `SNOW_SEATS`·`crowd.ts` `STAND_SEATS` ↔ 12-22 대표 #714 1 "사람 배치도 가운데부터" | 연출·31명 이상 눈길의 서는 차례 | 6절 "연출의 사람 자리와 '나' 표"(`waitingSeatOrder`, 나 먼저) | 남음(designer: reveal-spec, frontend-dev: 구현·web-client-scene) |
 | C-714b | `reveal-spec.md` 2절 "5초 표시: 안내 문구 '기다려도 괜찮아요'가 그 역할" ↔ 12-22 대표 #714 1 "다른 워딩" | 문구가 바뀌면 그 줄의 근거가 없어진다 | 6절: 5초 규칙은 그대로, 문구는 content-writer | 남음(designer, `docs/content/reveal-light-copy-714.md`) |
-| C-714c | 11절 "남의 아지트" 들어가는 길 ②(12/25는 PM)·③(1/8), 7절 "누르는 곳" 얼굴 장식 → 사람별 넘겨보기, 2절 공개 전 사람 → 말풍선 ↔ 12-22 대표 #714 4 "어디서나 사람 아이콘 누르면 아지트" | 얼굴 누름의 뜻이 자리마다 다르다 | 11절 "얼굴 누르기 → 아지트"(②③ 덮음, 나머지 ❓Q11-714a·b·d) | 남음(대표 답) |
-| C-714d | 7절 "질문 줄 오른쪽 '내 답'"(#479), 11-18 "내 답 맨 위" ↔ 12-22 대표 #714 6 | 펼친 줄에서 같은 답을 두 번 가리킨다 | ❓Q7-714e | 남음(대표 답) |
+| C-714c | 11절 "남의 아지트" 들어가는 길 ②(12/25는 PM)·③(1/8), 7절 "누르는 곳" 얼굴 장식 → 사람별 넘겨보기, 2절 공개 전 사람 → 말풍선 ↔ 12-22 대표 #714 4 "어디서나 사람 아이콘 누르면 아지트" | 얼굴 누름의 뜻이 자리마다 다르다 | 11절 "얼굴 누르기 → 아지트"(②③ 덮음, 12-22 대표 Q11-714a C·Q11-714b, PM 판단 Q11-714d B) | 흐름 쪽 풀림(12-22 대표 답). 남음: 시안 G "아직 못 보는 아지트"(designer), 글(content-writer) |
+| C-714d | 7절 "질문 줄 오른쪽 '내 답'"(#479), 11-18 "내 답 맨 위" ↔ 12-22 대표 #714 6 | 펼친 줄에서 같은 답을 두 번 가리킨다 | 12-22 대표 Q7-714e A(접힌 줄에만) | 풀림(12-22 대표 답) |
+| C-714e | `features.json`(`azit-visit` 설명의 "볼 수 없는 아지트" 글), 인수 테스트 `web/tests/acceptance/azit-visit/helpers.ts`의 방문 불가 글 ↔ 12-22 대표 #714 "아직 못 보는 아지트" | 방문 불가 화면의 모양·글이 바뀐다 | 11절 "아직 못 보는 아지트" | 남음(content-writer 글 후보, designer G, PM: features.json, test-designer: 인수 테스트 글 상수) |
 | C-1 | `roadmap.md` 5 ↔ (12-04) | 하늘 등을 "첫 모임 이후"로 ↔ 12/25 | 12-04 | 풀림(roadmap 2026-12-05 갱신) |
 | C-2 | `mvp.md` "걸린 개수만 보인다", `features.json` `guest-answer`·`tree-view`·`reveal-hidden` 단계, 용어집 "공개 전"(개수·닉네임), [계약 answers] 시즌 요약 `answer_count`, [계약 seasons] `InviteSeason`·`SeasonDetail` `answer_count` ↔ (12-04) Q2-5 | 개수가 보인다 ↔ 화면·API 모두 개수 없음 | 12-04 | 남음(#76, PM: mvp·features·용어집) |
 | C-3 | [계약 answers] `GET /invites/{code}/answers` 공개 전 남의 답 행(`question_id`, 닉네임, `created_at`) ↔ (12-04) Q2-5 | 누가 어느 질문에 언제 답했는지 내려준다 ↔ 없음 | 12-04 | 남음(#76, [로드맵] 14). v1의 `list_answers`는 main #69에서 지움 |
