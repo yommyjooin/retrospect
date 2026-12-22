@@ -1,10 +1,10 @@
-// #714 1b R3: 공개 후 마당에서 트리 → 읽기 시트 → 바깥을 눌러 닫으면 "공개일 질문이 열렸어요" 말풍선이 나타나지 않는다(한 프레임도).
+// #714 1b R3: 공개 후 마당의 "공개일 질문이 열렸어요" 말풍선은 없다. 읽기 시트를 어떤 방법으로 닫아도 한 프레임도 나오지 않는다.
 // 대표 원문(12-22 밤): "시즌>시즌하나선택>트리클릭>바깥클릭해서 다시마당으로 가면 1초정도 말풍선에 "공개일 질문이 열렸어요~~" 이거 뜨는데
-// 이거 버그임. 이렇게 되면 안됨."
-// PM 규칙 R3(12-22): 시즌 탭 → 시즌 → 마당 길과 바로 /i/{code} 길 둘 다. 그 말풍선이 원래 뜨는 때는 그대로 뜬다(기존 시험).
-// 감시: 시트를 연 뒤 페이지 안에 MutationObserver를 심어 문서 어디에든 그 글이 생기면 적는다. 닫힘은 조건으로 기다리고,
-// 닫힌 뒤의 시간은 멈춘 페이지 시계로만 민다(실제 시간으로 기다리지 않는다). 공개일 질문 말풍선은 흐름 07 "공개일 질문 말풍선"(시안 2-7)의 글이다(../flow-03/helpers RQ_BUBBLE).
-// README "모호한 점" 1: 흐름 07 "공개 후 처음 읽기 시트를 닫을 때 한 번"과 부딪힌다.
+// 이거 버그임. 이렇게 되면 안됨." 12-23: "그 말풍선은 공개 후 읽기 시트를 닫을 때 보여주는 흐름이 이상한 것 같아. 이 흐름으로 유지할거라면
+// 없애는게 낫고 아니면 로직 수정" → PM 12-23: 말풍선을 없앤다. 닫는 방법 넷(바깥 누름, "닫기" 단추, Esc, 기기 뒤로) 모두.
+// 공개일 질문은 읽기 시트 맨 아래에 그대로 있다. 길은 시즌 탭 → 시즌 → 마당과 바로 /i/{code} 둘.
+// 바로 /i/{code}로 연 문서에서 기기 뒤로는 앱 밖으로 나가므로 그 길은 시즌 탭 길에서만 본다.
+// 감시는 ./bubble-watch.ts(MutationObserver, 멈춘 시계). flow-03/yard.e2e.ts "reveal question bubble (2-7)" 세 시험도 이 규칙으로 바꿨다.
 import { expect, test, type Page } from "@playwright/test";
 import {
   CODE,
@@ -19,62 +19,51 @@ import {
   readSheet,
   readTree,
 } from "../flow-03/helpers";
-import { freezeClock } from "../yard-loading/helpers";
+import { expectNoBubble, watchBubble, watchOnYard } from "./bubble-watch";
 import { outsidePoint } from "./outside";
 import { seasonCard } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-/** 말풍선 첫 줄(정한 문구, flows 7 Q7-2) */
-const RQ_LINE = "공개일 질문이 열렸어요";
-/** 닫은 뒤 페이지 시계로 지켜보는 시간(첫 진입 안내 2.5초·말풍선이 뜨는 지연보다 넉넉히) */
-const WATCH_MS = 6_000;
-const STEP = 100;
+type How =
+  "tapping_outside" | "the_close_button" | "escape" | "the_device_back";
+const HOWS: readonly How[] = [
+  "tapping_outside",
+  "the_close_button",
+  "escape",
+  "the_device_back",
+];
 
-/** 지금부터 문서에 RQ_LINE이 생기면 적는다(이미 심었으면 그대로 이어 적는다) */
-async function watchBubble(page: Page): Promise<void> {
-  await page.evaluate((line) => {
-    const w = window as unknown as { __rq714?: string[] };
-    if (w.__rq714) return;
-    w.__rq714 = [];
-    const look = () => {
-      const t = document.body?.textContent ?? "";
-      if (t.includes(line)) w.__rq714?.push(location.pathname);
-    };
-    look();
-    new MutationObserver(look).observe(document, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-  }, RQ_LINE);
+/** 읽기 시트를 how로 닫는다(시계는 흐르는 채로, 닫힘은 조건으로 기다린다) */
+async function closeSheet(page: Page, how: How): Promise<void> {
+  if (how === "tapping_outside") {
+    const at = await outsidePoint(page, readSheet(page));
+    await page.mouse.click(at.x, at.y);
+  } else if (how === "the_close_button") {
+    await readSheet(page)
+      .getByRole("button", { name: "닫기", exact: true })
+      .click();
+  } else if (how === "escape") {
+    await page.keyboard.press("Escape");
+  } else {
+    await page.goBack();
+  }
+  await expect(readSheet(page), "읽기 시트가 닫힌다").toBeHidden();
 }
 
-const bubbleSeen = (page: Page) =>
-  page.evaluate(
-    () => (window as unknown as { __rq714?: string[] }).__rq714 ?? [],
-  );
-
-/** 읽기 시트 바깥(다 올라온 시트 위쪽의 빈 하늘)을 누른다 */
-async function tapOutsideSheet(page: Page): Promise<void> {
-  const at = await outsidePoint(page, readSheet(page));
-  await page.mouse.click(at.x, at.y);
+/** 시즌 탭에서 그 시즌 카드를 눌러 마당에 선다 */
+async function intoYardFromSeasonTab(page: Page): Promise<void> {
+  await seasonCard(page, DEFAULT_TITLE).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(YARD_PATH);
+  await expect(readTree(page)).toBeVisible();
 }
 
-/**
- * 바깥을 눌러 닫고(시계는 흐르는 채로, 닫힘은 조건으로 기다린다), 닫힌 뒤 시계를 멈춰 WATCH_MS를 민다.
- * 감시는 누르기 전에 심으므로 닫히는 동안 잠깐 뜬 말풍선도 적힌다.
- */
-async function closeByOutsideAndWatch(page: Page): Promise<void> {
-  await watchBubble(page);
-  await tapOutsideSheet(page);
-  await expect(
-    readSheet(page),
-    "바깥을 누르면 읽기 시트가 닫힌다",
-  ).toBeHidden();
-  await freezeClock(page);
-  for (let t = 0; t < WATCH_MS; t += STEP) await page.clock.runFor(STEP);
-  await expect(readTree(page), "마당에 돌아왔다").toBeVisible();
+/** 닫은 뒤 마당에 있지 않으면(기기 뒤로가 시즌 탭으로 갔으면) 같은 마당으로 다시 들어간다 */
+async function backOnYard(page: Page): Promise<void> {
+  if (new URL(page.url()).pathname !== YARD_PATH) {
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/seasons");
+    await intoYardFromSeasonTab(page);
+  }
 }
 
 function addSeasonList(api: FakeApi): void {
@@ -97,37 +86,37 @@ function addSeasonList(api: FakeApi): void {
   }));
 }
 
-test.describe("closing the read sheet by tapping outside shows no reveal question bubble (R3)", () => {
-  test("from_the_season_tab_closing_the_read_sheet_by_tapping_outside_never_shows_the_reveal_question_bubble", async ({
-    page,
-  }) => {
-    const api = await installApi(page);
-    addSeasonList(api);
-    await page.goto("/seasons");
-    await seasonCard(page, DEFAULT_TITLE).click();
-    await expect.poll(() => new URL(page.url()).pathname).toBe(YARD_PATH);
-    await expect(readTree(page)).toBeVisible();
-    await openReadSheet(page);
-    await closeByOutsideAndWatch(page);
-    expect(
-      await bubbleSeen(page),
-      `"${RQ_LINE}"이 문서에 생긴 적 없음`,
-    ).toEqual([]);
-  });
+test.describe("closing the read sheet never shows the reveal question bubble (R3)", () => {
+  for (const how of HOWS) {
+    test(`from_the_season_tab_closing_the_read_sheet_by_${how}_never_shows_the_reveal_question_bubble`, async ({
+      page,
+    }) => {
+      const api = await installApi(page);
+      addSeasonList(api);
+      await page.goto("/seasons");
+      await intoYardFromSeasonTab(page);
+      await openReadSheet(page);
+      await watchBubble(page);
+      await closeSheet(page, how);
+      await backOnYard(page);
+      await watchOnYard(page);
+      await expectNoBubble(page);
+    });
 
-  test("on_the_yard_address_closing_the_read_sheet_by_tapping_outside_never_shows_the_reveal_question_bubble", async ({
-    page,
-  }) => {
-    await installApi(page);
-    await page.goto(YARD_PATH);
-    await expect(readTree(page)).toBeVisible();
-    await openReadSheet(page);
-    await closeByOutsideAndWatch(page);
-    expect(
-      await bubbleSeen(page),
-      `"${RQ_LINE}"이 문서에 생긴 적 없음`,
-    ).toEqual([]);
-  });
+    if (how === "the_device_back") continue;
+    test(`on_the_yard_address_closing_the_read_sheet_by_${how}_never_shows_the_reveal_question_bubble`, async ({
+      page,
+    }) => {
+      await installApi(page);
+      await page.goto(YARD_PATH);
+      await expect(readTree(page)).toBeVisible();
+      await openReadSheet(page);
+      await watchBubble(page);
+      await closeSheet(page, how);
+      await watchOnYard(page);
+      await expectNoBubble(page);
+    });
+  }
 
   test("going_back_to_the_season_tab_and_into_the_yard_again_then_closing_by_tapping_outside_shows_no_bubble_either", async ({
     page,
@@ -136,23 +125,49 @@ test.describe("closing the read sheet by tapping outside shows no reveal questio
     const api = await installApi(page);
     addSeasonList(api);
     await page.goto("/seasons");
-    await seasonCard(page, DEFAULT_TITLE).click();
-    await expect(readTree(page)).toBeVisible();
+    await intoYardFromSeasonTab(page);
     await openReadSheet(page);
     await watchBubble(page);
-    await tapOutsideSheet(page);
-    await expect(readSheet(page)).toBeHidden();
+    await closeSheet(page, "tapping_outside");
     await page
       .getByRole("button", { name: "시즌 목록으로", exact: true })
       .click();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/seasons");
-    await seasonCard(page, DEFAULT_TITLE).click();
+    await intoYardFromSeasonTab(page);
+    await openReadSheet(page);
+    await closeSheet(page, "tapping_outside");
+    await watchOnYard(page);
+    await expectNoBubble(page);
+  });
+
+  test("the_reveal_question_stays_at_the_bottom_of_the_read_sheet_after_closing_and_opening_again", async ({
+    page,
+  }) => {
+    // 말풍선이 없어도 공개일 질문은 읽기 시트 맨 아래에 그대로 있다(flows 07 시안 2-7 "맨 아래")
+    await installApi(page);
+    await page.goto(YARD_PATH);
     await expect(readTree(page)).toBeVisible();
     await openReadSheet(page);
-    await closeByOutsideAndWatch(page);
-    expect(
-      await bubbleSeen(page),
-      `"${RQ_LINE}"이 문서에 생긴 적 없음`,
-    ).toEqual([]);
+    await closeSheet(page, "the_close_button");
+    await openReadSheet(page);
+    const tag = readSheet(page).getByText("공개일 질문", { exact: true });
+    await expect(tag, "공개일 질문 줄").toBeVisible();
+    const last = await readSheet(page).evaluate((sheet) => {
+      const tagEl = Array.from(sheet.querySelectorAll("*")).find(
+        (e) =>
+          e.childElementCount === 0 && e.textContent?.trim() === "공개일 질문",
+      );
+      if (!tagEl) return null;
+      const tagTop = tagEl.getBoundingClientRect().top;
+      // 공개일 질문 표시 아래에 다른 질문 줄(물음표로 끝나는 글)이 없다
+      return Array.from(sheet.querySelectorAll("*"))
+        .filter(
+          (e) =>
+            e.childElementCount === 0 && /\?\s*$/.test(e.textContent ?? ""),
+        )
+        .filter((e) => e.getBoundingClientRect().top > tagTop + 60)
+        .map((e) => e.textContent?.trim() ?? "");
+    });
+    expect(last, "공개일 질문 아래에 다른 질문이 없다").toEqual([]);
   });
 });

@@ -38,10 +38,11 @@
 | R1 넓은 화면(1280)·보통 움직임(가로만) | `my_azit_list_wait_dots_are_at_the_viewport_center_at_1280`, `visited_azit_…`, `my_azit_list_wait_dots_are_horizontally_centered_while_hopping`, `visited_azit_…` |
 | R1 "같은 모양"(시즌 탭 점과 크기·색·움직임이 같다) | `../yard-loading/small-dots.e2e.ts` `my_azit_loading_dots_have_the_same_size_color_and_motion_as_the_season_tab_dots`, `visited_azit_…`, 움직임 줄이기 둘 |
 | R2 반짝 쉼은 공개 전·후 마당 어디에서도 없다 | `../yard-loading/tree-pulse.e2e.ts` 열 개, `../yard-loading/tree-focus.e2e.ts` 마지막 하나(`../yard-loading/README.md` 표) |
-| R3 공개 후 마당 트리 → 읽기 시트 → 바깥 눌러 닫음: "공개일 질문이 열렸어요" 말풍선이 한 프레임도 없다. 시즌 탭 → 시즌 → 마당 길 | `reveal-bubble` `from_the_season_tab_closing_the_read_sheet_by_tapping_outside_never_shows_the_reveal_question_bubble` |
-| R3 같은 문장, 바로 `/i/{code}` | `on_the_yard_address_closing_the_read_sheet_by_tapping_outside_never_shows_the_reveal_question_bubble` |
+| R3(12-23 PM: 말풍선 없앰) 읽기 시트를 바깥 누름·"닫기" 단추·Esc·기기 뒤로 어느 것으로 닫아도 "공개일 질문이 열렸어요"가 한 프레임도 없다. 시즌 탭 → 시즌 → 마당 길 | `reveal-bubble` `from_the_season_tab_closing_the_read_sheet_by_{tapping_outside,the_close_button,escape,the_device_back}_never_shows_the_reveal_question_bubble` |
+| R3 같은 문장, 바로 `/i/{code}`(기기 뒤로는 앱 밖으로 나가므로 뺌) | `on_the_yard_address_closing_the_read_sheet_by_{tapping_outside,the_close_button,escape}_never_shows_the_reveal_question_bubble` |
 | R3 두 번 들어와도(시즌 탭으로 갔다가 다시 마당) | `going_back_to_the_season_tab_and_into_the_yard_again_then_closing_by_tapping_outside_shows_no_bubble_either` |
-| R3 원래 뜨는 때는 그대로 | 고치지 않음: `../flow-03/yard.e2e.ts` `closing_the_reading_sheet_the_first_time_shows_the_reveal_question_bubble`, `the_reveal_question_bubble_shows_only_once`, `the_owner_also_gets_the_reveal_question_bubble`(아래 모호한 점 1) |
+| R3 공개일 질문은 읽기 시트 맨 아래에 그대로 | `the_reveal_question_stays_at_the_bottom_of_the_read_sheet_after_closing_and_opening_again` |
+| R3 앞 판 "처음 닫을 때 한 번"을 바꿈 | `../flow-03/yard.e2e.ts` `closing_the_reading_sheet_the_first_time_shows_no_reveal_question_bubble`, `opening_and_closing_the_reading_sheet_twice_shows_no_reveal_question_bubble`, `the_owner_gets_no_reveal_question_bubble_either` |
 | R4 한 번 받은 뒤 다른 탭 갔다 돌아오면 점 없이 이전 목록이 바로(첫 그림에 점 없음), 뒤에서 같은 API 한 번 | `list-cache` `season_tab_comes_back_at_once_without_dots_and_asks_the_server_once_in_the_background`, `diary_…`, `my_azit_…` |
 | R4 다시 받은 값이 다르면 새 값으로 | `season_tab_shows_the_new_list_when_the_background_answer_differs`, `diary_…`, `my_azit_…` |
 | R4 세 탭이 각자 목록을 지킨다(두 바퀴) | `the_three_tabs_each_keep_their_own_list_while_going_round_them_twice` |
@@ -65,11 +66,12 @@
 | `../azit-layout/mine.e2e.ts`, `room-height.e2e.ts`, `visit.e2e.ts`, `../azit-bubble/buttons.e2e.ts`, `../azit-visit/states.e2e.ts`, `../azit-layout/head-677.e2e.ts` | 보이는 "불러오는 중…" 글 찾기 → 화면 읽기 "불러오는 중"(states는 보이는 글 없음도) | R1 |
 | `../azit-layout/head-677.e2e.ts` | `when_coming_back_to_the_azit_tab_the_old_nickname_is_not_shown_while_my_azit_loads_again` → `when_coming_back_to_the_azit_tab_the_nickname_already_received_stays_while_my_azit_is_asked_again` | R4(같은 계정의 캐시는 바로 보인다) |
 | `../azit-bubble/copy.ts` | `pauseText`/`resumeText` "멈추기"/"이어 보기" → "정지"/"재생", `pauseBadge`/`resumeBadge` "말풍선 멈추기"/"말풍선 이어 보기" → "정지"/"재생" | R6 |
+| `../flow-03/yard.e2e.ts` "reveal question bubble (2-7)" 세 시험, `../flow-03/README.md` | "처음 닫을 때 뜬다" → "어떤 닫기에도 없다"(이름은 위 표) | R3(12-23) |
 | `../azit-bubble/buttons.e2e.ts`, `pause.e2e.ts`, `visit.e2e.ts`, `../azit-691/play.e2e.ts`, `../azit-bubble/README.md` | 글자로 적은 "멈추기"를 "정지"로, 멈춤 단추를 찾는 정규식에 "정지"/"재생" | R6 |
 
 ## 모호한 점
 
-1. **R3과 흐름 07의 충돌.** flows 07 "공개 후 처음 읽기 시트를 닫을 때 한 번"이 이 말풍선이 뜨는 유일한 때이고(`web-client.md` "한 페이지 안에서 한 번"), `../flow-03/yard.e2e.ts`의 세 시험이 "닫기" 단추로 닫을 때 뜨는 것을 본다. 대표 원문은 바깥 눌러 닫는 길을 "버그"라 했다. 시험은 R3을 글자 그대로 "바깥을 눌러 닫으면 뜨지 않는다"로 썼고 "닫기" 단추 시험은 두었다. 닫는 방법에 따라 다르게 하는 것이 맞는지, 말풍선을 아예 없애는지(그러면 앞 세 시험을 바꾼다), 1초 깜빡임만 버그인지 planner·PM 확인이 필요하다.
+1. (풀림, 12-23 대표 "없애는게 낫고" → PM: 말풍선 없앰) **R3과 흐름 07의 충돌.** flows 07 "공개 후 처음 읽기 시트를 닫을 때 한 번"은 planner가 고친다.
 2. **R6 접근 이름.** "말풍선 정지"가 아니라 정확히 "정지"/"재생"으로 썼다(PM 문장과 wave2 문구 "정함 (12-23)"의 마당 이름과 같게). 남의 아지트에는 멈춤 단추가 없다(`../azit-bubble/visit.e2e.ts`가 없음을 본다).
 3. **R2 공개일 연출의 반짝.** "공개일 연출에서만 남는다"의 모양·때가 문서에 없다. 연출 안 반짝은 시험하지 않았다.
 4. **R4 "바뀐 값이 보인다"(만들기·지우기·이름 바꾸기).** 돌아와 다시 받는 동안 앞 값을 보이지 않는 것으로 읽었다(캐시를 비우거나 바뀐 값으로 고쳐 둠). 다시 받는 동안 점을 보일지 바뀐 값을 바로 보일지는 열어 두었다.
