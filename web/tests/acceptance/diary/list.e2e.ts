@@ -8,6 +8,7 @@
 // #480 acceptance-change: 앞 판은 한 화면 목록(묶음 머리 아래 답)이었다. 바뀐 것은 README "#480 #483 바꾼 테스트".
 import { expect, test } from "@playwright/test";
 import { installApi, type DiarySeason } from "./fake-api";
+import { spokenHas, visibleTextsMatching } from "../feedback-714/helpers";
 import {
   B1,
   B2,
@@ -85,17 +86,30 @@ const VERY_LONG_TAIL = "VERY-LONG-END 마지막 문장은 펼쳐야만 보인다
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 test.describe("loading, failure, empty", () => {
-  test("shows_loading_line_while_the_season_list_is_on_its_way", async ({
+  test("while_the_season_list_is_on_its_way_no_loading_text_shows_but_screen_readers_hear_it", async ({
     page,
   }) => {
+    // 12-22 #714(flows 0-17): 다이어리 불러오기에는 보이는 글이 없다(점만, 자리는 ../feedback-714/loading-center.e2e.ts).
+    // 화면 읽기에는 "불러오는 중"을 읽는다. 앞 판(#480)은 보이는 글 "불러오는 중…"이었다
     const api = await installApi(page, { seasons: [yearEnd()] });
     api.on("GET /me/diary", (call, a) => ({
       ...a.defaultReply(call),
       delayMs: 2000,
     }));
     await page.goto(DIARY_PATH);
-    await expect(page.getByText(exactly(LOADING)).first()).toBeVisible();
+    await expect
+      .poll(() => spokenHas(page, /불러오는\s*중/), {
+        message: "화면 읽기에 불러오는 중",
+      })
+      .toBe(true);
+    expect(
+      await visibleTextsMatching(page, /불러오/),
+      "보이는 글 없음",
+    ).toEqual([]);
     await expect(cover(page, T_YEAR_END)).toBeVisible({ timeout: 10_000 });
+    expect(await spokenHas(page, /불러오는\s*중/), "받은 뒤에는 없다").toBe(
+      false,
+    );
     await expect(page.getByText(exactly(LOADING))).toHaveCount(0);
   });
 
