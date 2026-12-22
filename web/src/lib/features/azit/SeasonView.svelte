@@ -16,6 +16,7 @@
 	import type { CommentItemWire } from '#lib/api/index.js';
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import { resolve } from '$app/paths';
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -180,7 +181,7 @@
 			end={yardLink}
 		/>
 		{#if status === 'loading'}
-			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+			<p class="center" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
 		{:else if answers.length === 0}
 			<p class="center">{messages.seasonEmpty}</p>
 		{:else}

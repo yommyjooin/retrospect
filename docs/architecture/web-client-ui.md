@@ -151,4 +151,5 @@
 - 오류는 `role="alert"`, 토스트·기다림 꼬리표는 `role="status"`(system.md 10절, flow-01-entry.md).
 - 글자 간격: 사용자가 줄 간격 1.5·자간 0.12em으로 바꿔도 잘리지 않게 고정 폭 상자에 여러 줄 글을 넣지 않는다(system.md 1-5 규칙 4, WCAG 1.4.12).
 - 움직임 줄이기: 전역 CSS(`a4-base.css` 마지막 줄과 같은 규칙) + 장면 엔진의 `matchMedia` 검사 둘 다 둔다. CSS 규칙은 canvas 그리기를 멈추지 못하기 때문이다.
+  - 예외(#691): 불러오기 점 `PixelDots`는 움직임 줄이기에서도 점 하나씩 밝아지는 밝기(opacity) 애니메이션만 `!important`로 켠다(위치는 안 움직임, system.md 7-1).
 - 검사 방법은 `web-client-rules.md` 1절.

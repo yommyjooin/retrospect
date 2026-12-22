@@ -22,6 +22,7 @@
 	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
@@ -459,7 +460,7 @@
 				<AnswerList {items} {pageHead} menu={cardMenu} note={beforeNote} />
 			</main>
 		{:else}
-			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+			<p class="center" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
 		{/if}
 	</div>
 {/if}
