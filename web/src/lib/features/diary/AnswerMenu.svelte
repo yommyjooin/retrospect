@@ -52,36 +52,42 @@
 	});
 
 	// ── 열기 ──────────────────────────────────────────────
-	// 포인터: 누르기가 ⋯ 안에서 끝날 때 연다. 키보드·화면 읽기의 click(포인터 없이 온 것)은 키보드로 엶으로 본다.
+	// 시간 짐작 없이 "누름 한 번" 단위로 본다.
+	// - armed: ⋯ 위에서 시작한 누름이 아직 끝나지 않았다. 누름이 새로 시작할 때마다 다시 정한다.
+	// - eatClick: ⋯ 안에서 끝난 누름은 이미 pointerup에서 처리했다. 그 누름이 만든 click(손을 뗀 뒤 따라오는 합성 click) 하나를 버린다.
+	//   click이 안 오는 누름(iOS 길게 누름)이면 다음 누름의 시작이나 키 입력에서 풀린다. 포인터 없이 온 click(키보드·화면 읽기)은 표시가 없어 늘 처리한다.
 	let armed = false;
-	let lastUp = -Infinity;
+	let eatClick = false;
 
 	function inside(e: PointerEvent, el: HTMLElement): boolean {
 		const r = el.getBoundingClientRect();
 		return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
 	}
 	function onTriggerDown(e: PointerEvent) {
-		if (e.pointerType === 'mouse' && e.button !== 0) return;
-		armed = true;
+		eatClick = false;
+		armed = !(e.pointerType === 'mouse' && e.button !== 0);
 	}
 	function onTriggerUp(e: PointerEvent) {
-		lastUp = performance.now();
 		if (!armed || !trigger) return;
 		armed = false;
 		if (!inside(e, trigger)) return;
+		eatClick = true;
 		void openMenu(false);
 	}
 	function onTriggerCancel() {
 		armed = false;
-		lastUp = performance.now();
+		eatClick = false;
 	}
-	function onTriggerClick(e: MouseEvent) {
-		// 키보드의 click(detail 0)은 늘 연다. 포인터가 방금 다룬 click(손을 뗀 뒤 따라오는 합성 click 포함)은 이미 처리했다
-		if (e.detail !== 0 && (armed || performance.now() - lastUp < 600)) return;
+	function onTriggerClick() {
+		if (eatClick) {
+			eatClick = false;
+			return;
+		}
 		if (open) close(true);
 		else void openMenu(true);
 	}
 	function onTriggerKey(e: KeyboardEvent) {
+		eatClick = false;
 		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
 			e.preventDefault();
 			void openMenu(true);
@@ -92,7 +98,7 @@
 		if (open) return;
 		pressed = null;
 		pressRow = null;
-		scrimDown = false;
+		scrimPress = null;
 		current = null;
 		placed = false;
 		open = true;
@@ -138,23 +144,30 @@
 		open = false;
 		current = null;
 		pressed = null;
-		scrimDown = false;
+		scrimPress = null;
 		if (returnFocus) trigger?.focus({ preventScroll: true });
 	}
 
-	// ── 덮개: 덮개 위에서 시작한 누르기만 닫는다 ─────────────
-	let scrimDown = false;
-	function scrimPointerDown() {
-		scrimDown = true;
+	// ── 덮개: 덮개 위에서 시작해 제자리에서 끝난 누름(탭) 하나만 닫는다 ─────
+	// 누름이 시작될 때마다 앞 기록을 덮어쓴다(남는 표시 없음). 탭이 끝나면 `tapped`로 적고, 그 누름의 click에서 닫는다.
+	// 닫는 일을 pointerup이 아니라 그 click에서 하는 이유: 덮개가 그 click을 받아야 덮개 밑 화면(아래 탭 등)이 그 click을 받지 않는다(M-4 "그 자리의 동작은 하지 않는다").
+	// 열 때 따라오는 합성 click(포인터 기록 없음, detail > 0)은 무시한다. 포인터 없이 온 click(detail 0: 키보드·화면 읽기)만 바로 닫는다.
+	/** 끌기로 보는 거리(px). 손가락·마우스가 이보다 움직이면 탭이 아니다 */
+	const TAP_SLOP = 10;
+	let scrimPress: { id: number; x: number; y: number; tapped: boolean } | null = null;
+	function scrimPointerDown(e: PointerEvent) {
+		scrimPress = { id: e.pointerId, x: e.clientX, y: e.clientY, tapped: false };
 	}
-	/** 덮개를 누른 채 끌어 뗐다(click 없음): 누름 표시가 남지 않게 풀되, 뒤따르는 click은 받도록 잠깐 뒤에 푼다 */
-	function scrimUp() {
-		setTimeout(() => (scrimDown = false), 400);
+	function scrimPointerUp(e: PointerEvent) {
+		const p = scrimPress;
+		if (!p || p.id !== e.pointerId) return;
+		if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP) scrimPress = null;
+		else p.tapped = true;
 	}
-	function scrimClick() {
-		if (!scrimDown) return;
-		scrimDown = false;
-		close(true);
+	function scrimClick(e: MouseEvent) {
+		const tapped = scrimPress?.tapped === true;
+		scrimPress = null;
+		if (tapped || e.detail === 0) close(true);
 	}
 
 	// ── 줄 ────────────────────────────────────────────────
@@ -239,7 +252,8 @@
 		).filter(
 			(el) =>
 				!el.closest('.dm-layer') &&
-				!(el as HTMLButtonElement).disabled &&
+				!el.matches(':disabled') &&
+				!el.closest('[inert]') &&
 				el.tabIndex >= 0 &&
 				el.checkVisibility()
 		);
@@ -292,8 +306,8 @@
 			class="dm-scrim"
 			aria-hidden="true"
 			onpointerdown={scrimPointerDown}
-			onpointerup={scrimUp}
-			onpointercancel={() => (scrimDown = false)}
+			onpointerup={scrimPointerUp}
+			onpointercancel={() => (scrimPress = null)}
 			onmousedown={keepFocus}
 			onwheel={() => close(true)}
 			onclick={scrimClick}

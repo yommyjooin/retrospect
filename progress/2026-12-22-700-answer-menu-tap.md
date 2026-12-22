@@ -48,3 +48,12 @@
 - 권고: `tabNeighbor`가 `inert` 조상(`el.closest('[inert]')`)과 disabled `fieldset` 안 요소를 건너뛰지 않는다. 지금 ⋯ 둘레에 그런 요소는 없다(ConfirmWindow의 inert는 메뉴가 닫힌 뒤). 
 - 권고(test-designer): `bare-click.e2e.ts`는 click 시각이 600ms를 넘으면 경계를 보지 못한다. 뮤턴트 `lastUp = 0`이 살아남았다(이 실행에서 click이 600ms 뒤에 갔다). 시각이 600 미만인지 확인하거나 다른 방법으로 경계를 잡는다.
 - 수동 뮤테이션 4개: 열 때·닫을 때 `scrimDown` 풀기 제거, Tab 방향 뒤집기는 잡힘. `lastUp = 0`(위 권고)과 resize 다시 잡기 제거(명세에 없는 동작, 시험 없음)는 살아남음.
+
+## QA 2차 뒤: 시간 짐작을 없앤 이유와 새 판단 규칙
+왜 없앴나: 덮개 400ms 타이머와 ⋯ 600ms 창은 "손을 뗀 뒤 따라오는 합성 click이 몇 ms 안에 온다"는 짐작이었다. 느린 기기에서는 틀리고(click이 늦으면 덮개가 닫아 버리거나, 빠른 새 누름을 무시한다), 시험이 시간 경계를 더 파고든다. 누름 한 번 단위로 바꿔 시간이 판단에 들어가지 않게 했다. `setTimeout`·`lastUp`은 없다.
+- ⋯: `armed`(⋯에서 시작해 안 끝난 누름), `eatClick`(⋯ 안에서 끝난 누름이 만든 click 하나를 버린다). pointerdown마다 다시 정하고, pointercancel·키 입력에서도 푼다. click이 안 오는 누름(iOS 길게 누름)이면 다음 pointerdown이나 키에서 풀린다. 포인터 없이 온 click(키보드·화면 읽기)은 표시가 없어 늘 열고 닫는다. 문서를 연 직후 click도 같다.
+- 덮개: pointerdown이 `{pointerId, 시작점}`을 덮어쓴다. 같은 pointerId의 pointerup이 시작점에서 10px 안(`TAP_SLOP`, 손가락 탭 오차의 보통 크기)이면 `tapped`. 더 움직였으면(끌기) 기록을 지운다. pointercancel도 지운다. 닫기는 그 누름의 click에서 한다. `tapped`이거나 `detail === 0`(포인터 없이 온 click)일 때만 닫고, 열 때 따라오는 합성 click(기록 없음, detail > 0)은 무시한다.
+- 닫기를 pointerup이 아니라 click에서 하는 이유: pointerup에서 덮개를 치우면 터치의 합성 click이 덮개 밑 화면(아래 탭 등)에 닿아 "그 자리의 동작은 하지 않는다"(M-4)가 깨진다. 덮개가 그 click을 받아야 한다. 끌기가 닫는지는 명세에 없어 닫지 않는다(시험이 기대하는 대로).
+- 줄 `pressRow`: 타이머 없음. pointerdown마다 덮어쓰고 열 때 지운다.
+- `tabNeighbor`는 `[inert]` 안 요소와 `:disabled`(disabled fieldset 포함)를 건너뛴다.
+- 시험 `bare-click`은 새로 고침 뒤 600ms 안 click이라는 전제를 부하에서 못 맞춰 3개 프로젝트 병렬 실행 중 한 번 실패했다(전제 단언). 혼자 6회 돌리면 통과한다.
