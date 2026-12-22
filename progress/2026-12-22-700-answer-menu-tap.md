@@ -65,9 +65,10 @@ Context7 근거:
 - React Aria `usePress`(/websites/react-aria_adobe): `onPress`는 포인터가 대상 위에서 풀렸을 때, 화면 읽기 가상 click·Enter·Space도 한 길로 묶는다. 대상 밖에서 떼면 눌림이 풀리고 `onPress`가 없다. 곧 "눌림 상태를 직접 추적하지 않고 click에 맡긴다"는 구조다.
 - Radix `DismissableLayer`(/radix-ui/primitives): 메뉴 밖 `pointerdown`에서 닫는다(`onPointerDownOutside`). 모달이면 `disableOutsidePointerEvents`가 body `pointer-events: none`을 건다. 터치는 `deferPointerDownOutside`로 click까지 기다릴 수 있다.
 새 구조(370줄, 앞 판 461줄):
-- ⋯: 평범한 button의 `onclick`에서 토글. `detail > 0`(포인터) 메뉴 상자 포커스·강조 없음, `detail === 0`(Enter·Space·화면 읽기, Q11-700b A)·↓·↑ keydown은 첫 줄. 지운 것: pointerdown·pointerup·pointercancel 처리, `armed`, `eatClick`, 문서 캡처 click 버리기, `startEat`·`release`, 덮개 요소와 `scrimPress`·`TAP_SLOP`, `pressRow`.
+- ⋯: 평범한 button의 `onclick`에서 토글. click의 `pointerType`이 있으면(포인터) 메뉴 상자 포커스·강조 없음, 비어 있으면(Enter·Space·화면 읽기·만든 click, Q11-700b A)·↓·↑ keydown은 첫 줄. 지운 것: pointerdown·pointerup·pointercancel 처리, `armed`, `eatClick`, 문서 캡처 click 버리기, `startEat`·`release`, 덮개 요소와 `scrimPress`·`TAP_SLOP`, `pressRow`.
 - 메뉴 밖: 덮개 없음. 열려 있는 동안만(`$effect`, 닫히면 AbortController로 걷음) 문서 캡처 `pointerdown`에서 대상이 메뉴·⋯ 밖이면 `preventDefault`(compat 마우스 이벤트·포커스 이동 없음)하고 닫는다. 메뉴·⋯ 안 누름은 닫지 않는다.
 - 아래 요소로 안 새게 하는 방법: Radix 모달의 body `pointer-events: none` 대신 "그 누름의 뒤따르는 click을 캡처에서 한 번 막기"(`swallowClick`)를 골랐다. 이유: body에 pointer-events를 걸면 닫는 순간 되돌려야 하는데, 터치의 합성 click은 그 뒤에 다시 hit-test해 아래 요소에 닿는다(Radix가 터치에 `deferPointerDownOutside`를 두는 까닭). click 캡처 차단은 누름 하나가 만든 click 하나만 막고, 오지 않는 경우(끌기)는 다음 pointerdown·keydown에서 풀리며 타이머가 없다.
 - 줄: 평범한 `onclick`(같은 줄에서 누르고 뗀 것만 click이 온다). 눌림 모양만 pointer 이벤트로 그린다.
 - 유지: 키(↓↑ Home End Esc, Tab은 닫고 `tabNeighbor`), 포털, 위치·`onresize`, 뒤로 가기, 지연 로드, 올림·눌림 모양. wheel은 메뉴 밖이면 닫는다(덮개가 하던 일).
 - e2e는 PM이 부를 때 돈다(지금은 lint·check·vitest까지).
+- e2e 뒤 고침: (1) 누름 없는 click 판별을 `detail`에서 `click.pointerType`으로 바꿨다(시험의 만든 click은 detail 1이라 `detail`로는 못 가른다). (2) 메뉴 밖 누름이 둥근 모서리 바깥 한 점이어도 메뉴 상자 안이면 닫지 않는다(시험의 테두리 점 `m.x+2, m.y+2`가 반지름 12px 곡선 바깥이다).

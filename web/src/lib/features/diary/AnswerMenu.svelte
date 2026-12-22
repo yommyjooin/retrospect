@@ -2,7 +2,7 @@
   다이어리 답 동작 메뉴(#483, design/current/action-menu-1216.md 안 ① 다듬은 안 M-1–M-7, 열기·포커스 #700): ⋯ 옆에 붙는 작은 메뉴.
   표준 메뉴 버튼 동작(WAI-ARIA 메뉴 버튼 패턴, 대표 12-22 "표준방식으로 바꿔")을 직접 쓴다. Bits UI는 안 쓴다: 이유는 `docs/engineering/frontend.md`.
   - 열기: ⋯는 평범한 button이다. click에서 열고 닫는다(토글). ↓·↑ keydown에서도 연다. 누름(pointerdown·up)은 다루지 않는다.
-    포인터가 만든 click(`detail` > 0)이면 포커스는 메뉴 상자(`role="menu"`)·줄 강조 없음. 누름 없는 click(`detail` 0: Enter·Space·화면 읽기)·↓·↑이면 첫 줄 포커스·강조(`data-highlighted`).
+    포인터가 만든 click(`pointerType` 있음)이면 포커스는 메뉴 상자(`role="menu"`)·줄 강조 없음. 누름 없는 click(`pointerType` 비어 있음: Enter·Space·화면 읽기)·↓·↑이면 첫 줄 포커스·강조(`data-highlighted`).
   - 메뉴 밖 누름: 열려 있는 동안 문서 캡처 pointerdown의 대상이 메뉴·⋯ 밖이면 그때 닫고(포커스는 ⋯), 그 누름의 pointerdown을 막아 아래 요소의 동작을 없앤다(compat 마우스 이벤트·포커스 이동이 안 온다).
     뒤따르는 click은 그 누름 한 번 몫만 캡처에서 막는다(`swallowClick`, 다음 pointerdown·keydown에서 풀림, 시간 짐작 없음). 덮개 요소는 없다.
   - 줄: 평범한 click. 같은 줄에서 누르고 뗀 것만 click이 온다. 눌림 모양만 pointer 이벤트로 그린다. 키는 ↓↑(처음 누르면 첫 줄)·Home·End·Esc·Tab(닫고 ⋯ 둘레 다음·이전 요소로)·Enter·Space.
@@ -64,7 +64,10 @@
 				// 아래 요소가 이 누름으로 동작하지 않게 한다: compat 마우스 이벤트·포커스 이동을 막고, 뒤따르는 click은 한 번 막는다
 				e.preventDefault();
 				swallowClick();
-				close(true);
+				// 둥근 모서리 바깥 한 점도 메뉴 상자 안이다(눌러도 닫지 않는다)
+				const r = menu?.getBoundingClientRect();
+				const inBox = r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+				if (!inBox) close(true);
 			},
 			opts
 		);
@@ -93,8 +96,10 @@
 
 	// ── 열기·닫기 ──────────────────────────────────────────
 	function onTriggerClick(e: MouseEvent) {
+		// 포인터가 만든 click은 `pointerType`이 있다(마우스·터치·펜). 키보드·화면 읽기·만든 click은 비어 있다(React Aria 가상 click 판별과 같은 뜻)
+		const byPointer = typeof (e as PointerEvent).pointerType === 'string' && (e as PointerEvent).pointerType !== '';
 		if (open) close(true);
-		else void openMenu(e.detail === 0);
+		else void openMenu(!byPointer);
 	}
 	function onTriggerKey(e: KeyboardEvent) {
 		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
