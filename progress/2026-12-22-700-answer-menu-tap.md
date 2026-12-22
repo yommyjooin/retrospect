@@ -51,7 +51,7 @@
 
 ## QA 2차 뒤: 시간 짐작을 없앤 이유와 새 판단 규칙
 왜 없앴나: 덮개 400ms 타이머와 ⋯ 600ms 창은 "손을 뗀 뒤 따라오는 합성 click이 몇 ms 안에 온다"는 짐작이었다. 느린 기기에서는 틀리고(click이 늦으면 덮개가 닫아 버리거나, 빠른 새 누름을 무시한다), 시험이 시간 경계를 더 파고든다. 누름 한 번 단위로 바꿔 시간이 판단에 들어가지 않게 했다. `setTimeout`·`lastUp`은 없다.
-- ⋯: `armed`(⋯에서 시작해 안 끝난 누름), `eatClick`(⋯ 안에서 끝난 누름이 만든 click 하나를 버린다). pointerdown마다 다시 정하고, pointercancel·키 입력에서도 푼다. click이 안 오는 누름(iOS 길게 누름)이면 다음 pointerdown이나 키에서 풀린다. 포인터 없이 온 click(키보드·화면 읽기)은 표시가 없어 늘 열고 닫는다. 문서를 연 직후 click도 같다.
+- ⋯: `armed`(⋯에서 시작해 안 끝난 누름), `eatClick`(⋯ 안에서 끝난 누름이 만든 click 하나를 버린다). 표시는 ⋯ 안에서 뗀 때 걸고, 걸려 있는 동안만 문서 캡처 리스너를 둔다. 어디서든 다음 pointerdown·keydown, ⋯ 밖으로 간 click(열린 덮개로 간 합성 click), ⋯의 click(버리며), pointercancel에서 풀고 리스너도 걷는다(부품이 사라질 때도). 그래서 표시가 그 누름 밖으로 새지 않는다(f1402ece bare-click (b)(c)). click이 안 오는 누름(iOS 길게 누름)이면 다음 pointerdown이나 키에서 풀린다. 포인터 없이 온 click(키보드·화면 읽기)은 표시가 없어 늘 열고 닫는다. 문서를 연 직후 click도 같다.
 - 덮개: pointerdown이 `{pointerId, 시작점}`을 덮어쓴다. 같은 pointerId의 pointerup이 시작점에서 10px 안(`TAP_SLOP`, 손가락 탭 오차의 보통 크기)이면 `tapped`. 더 움직였으면(끌기) 기록을 지운다. pointercancel도 지운다. 닫기는 그 누름의 click에서 한다. `tapped`이거나 `detail === 0`(포인터 없이 온 click)일 때만 닫고, 열 때 따라오는 합성 click(기록 없음, detail > 0)은 무시한다.
 - 닫기를 pointerup이 아니라 click에서 하는 이유: pointerup에서 덮개를 치우면 터치의 합성 click이 덮개 밑 화면(아래 탭 등)에 닿아 "그 자리의 동작은 하지 않는다"(M-4)가 깨진다. 덮개가 그 click을 받아야 한다. 끌기가 닫는지는 명세에 없어 닫지 않는다(시험이 기대하는 대로).
 - 줄 `pressRow`: 타이머 없음. pointerdown마다 덮어쓰고 열 때 지운다.

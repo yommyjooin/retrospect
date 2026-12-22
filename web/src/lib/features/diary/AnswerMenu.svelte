@@ -36,6 +36,9 @@
 	const GAP = 6;
 	const WIDTH = 232;
 
+	// 부품이 사라지면 문서 리스너도 걷는다
+	$effect(() => release);
+
 	$effect(() => {
 		diary.menuOpen = open;
 		return () => {
@@ -54,40 +57,65 @@
 	// ── 열기 ──────────────────────────────────────────────
 	// 시간 짐작 없이 "누름 한 번" 단위로 본다.
 	// - armed: ⋯ 위에서 시작한 누름이 아직 끝나지 않았다. 누름이 새로 시작할 때마다 다시 정한다.
-	// - eatClick: ⋯ 안에서 끝난 누름은 이미 pointerup에서 처리했다. 그 누름이 만든 click(손을 뗀 뒤 따라오는 합성 click) 하나를 버린다.
+	// - eatClick: ⋯ 안에서 끝난 누름은 이미 pointerup에서 처리했다. 그 누름이 만든 click(손을 뗀 뒤 따라오는 합성 click) 하나를 버린다. 표시가 새지 않게 걸려 있는 동안만 문서 캡처 리스너(다음 pointerdown·keydown·⋯ 밖으로 간 click)가 푼다.
 	//   click이 안 오는 누름(iOS 길게 누름)이면 다음 누름의 시작이나 키 입력에서 풀린다. 포인터 없이 온 click(키보드·화면 읽기)은 표시가 없어 늘 처리한다.
 	let armed = false;
 	let eatClick = false;
+	let eatWatch: AbortController | null = null;
+
+	/** 버림 표시를 걸고, 그 누름 밖으로 새지 않게 문서 캡처 리스너를 건다. 풀리면 리스너도 걷는다 */
+	function startEat() {
+		release();
+		eatClick = true;
+		const ctl = new AbortController();
+		eatWatch = ctl;
+		const opts = { capture: true, signal: ctl.signal };
+		// 다음 누름의 시작·키 입력, 또는 ⋯ 밖으로 간 click(열린 덮개로 간 합성 click)에서 푼다
+		window.addEventListener('pointerdown', release, opts);
+		window.addEventListener('keydown', release, opts);
+		window.addEventListener(
+			'click',
+			(e) => {
+				if (!(e.target instanceof Node && trigger?.contains(e.target))) release();
+			},
+			opts
+		);
+	}
+	function release() {
+		eatClick = false;
+		eatWatch?.abort();
+		eatWatch = null;
+	}
 
 	function inside(e: PointerEvent, el: HTMLElement): boolean {
 		const r = el.getBoundingClientRect();
 		return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
 	}
 	function onTriggerDown(e: PointerEvent) {
-		eatClick = false;
+		release();
 		armed = !(e.pointerType === 'mouse' && e.button !== 0);
 	}
 	function onTriggerUp(e: PointerEvent) {
 		if (!armed || !trigger) return;
 		armed = false;
 		if (!inside(e, trigger)) return;
-		eatClick = true;
+		startEat();
 		void openMenu(false);
 	}
 	function onTriggerCancel() {
 		armed = false;
-		eatClick = false;
+		release();
 	}
 	function onTriggerClick() {
 		if (eatClick) {
-			eatClick = false;
+			release();
 			return;
 		}
 		if (open) close(true);
 		else void openMenu(true);
 	}
 	function onTriggerKey(e: KeyboardEvent) {
-		eatClick = false;
+		release();
 		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
 			e.preventDefault();
 			void openMenu(true);
