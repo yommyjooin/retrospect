@@ -449,8 +449,8 @@ jobs:
           for f in flow window-lines failures same-window; do
             grep -q "acceptance/madang-delete/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 답 동작 메뉴 짧은 탭·포인터로 엶 포커스·덮개 누름 남음·Tab(#700)
-          for f in tap touch-phases press keys stale-scrim tab bare-click scrim-second-press; do
+          # 답 동작 메뉴 짧은 탭·포인터로 엶 포커스·메뉴 밖 누름·Tab(#700)
+          for f in tap touch-phases press keys tab bare-click outside-press; do
             grep -q "acceptance/answer-menu/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)

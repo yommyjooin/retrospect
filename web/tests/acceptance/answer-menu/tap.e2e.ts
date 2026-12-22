@@ -1,11 +1,12 @@
 // 답 동작 메뉴를 손가락으로 짧게 한 번 눌러 연다(#700, 12-22 대표 실기기: "가볍게 누르면 아래 선택 박스들 안 뜨고 길게 눌러야지 뜨고").
-// 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "열기" 표(짧게 한 번 누르고 뗌, 메뉴를 연 그 누르기,
-// 열린 채 같은 ⋯를 다시 누름, 빠르게 두 번), "포커스" 표(포인터로 엶), "경계" 표(키보드를 붙인 태블릿에서 손가락으로 엶),
-// "줄 누르기" 표(같은 줄 위에서 뗌, 키보드로 엶 × 손가락으로 줄을 누름), 03-answer.md "내 답 읽기의 [지우기]"(마당 ⋯도 같은 규칙).
+// 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "열기" 표(짧게 한 번 누르고 뗌, 여는 click 뒤 메뉴를 연 누름이
+// 메뉴를 닫는 일은 없음, 열린 채 같은 ⋯에 click, 빠르게 두 번), "메뉴 밖 누름" 표, "포커스" 표(포인터로 엶),
+// "경계" 표(키보드를 붙인 태블릿에서 손가락으로 엶), "줄 누르기" 표(그 줄에 click이 옴, 키보드로 엶 × 손가락으로 줄을 누름),
+// 03-answer.md "내 답 읽기의 [지우기]"(마당 ⋯도 같은 규칙).
 //
-// 재현 방법: locator.tap()은 터치 시작·끝 뒤에 브라우저가 만드는 합성 click까지 보낸다(Chromium·WebKit 모두, 2026-12-22 확인).
-// 실기기 원인(추정)은 "손을 뗄 때(pointerup) 메뉴가 열리고, 바로 붙는 화면 덮개가 iOS의 합성 click을 받아 메뉴를 닫는다"이다.
-// tap()이 이 순서(pointerdown → pointerup → 메뉴 열림 → click이 덮개에 닿음 → 닫힘)를 그대로 재현해서 따로 click을 보내지 않는다.
+// 재현 방법: locator.tap()은 터치 시작·끝 뒤에 브라우저가 만드는 click까지 보낸다(Chromium·WebKit 모두, 2026-12-22 확인).
+// 첫 판 구현은 손을 뗄 때(pointerup) 메뉴를 열고, 따라온 click을 메뉴 밖을 받는 요소가 받아 메뉴를 닫았다(#700 고장).
+// 명세는 "⋯에 click이 올 때 연다"(12-22 대표 "표준방식")라 tap() 한 번으로 이 순서를 본다. 따로 click을 보내지 않는다.
 // 그래서 이 파일은 WebKit job 목록에도 있다(실기기 iOS 버그).
 import { expect, test, type Page } from "@playwright/test";
 import { deleteSheet, menuRow, ROW_DELETE } from "../diary/helpers";
@@ -105,7 +106,7 @@ test.describe("tap on the diary card more button", () => {
     expect(await menuStaysFor(page, 400), "첫 탭으로 열린 채 남는다").toBe(
       true,
     );
-    // 열린 동안 ⋯ 위에는 바깥 누르기를 받는 덮개가 있을 수 있다. 요소가 아니라 ⋯의 자리를 누른다
+    // 열린 동안 ⋯ 위를 다른 요소가 덮을 수 있다(구현에 따라). 요소가 아니라 ⋯의 자리를 누른다
     const c = await centerOf(o.more);
     await page.touchscreen.tap(c.x, c.y);
     await expect(actionMenu(page), "둘째 탭이 닫는다").toHaveCount(0);

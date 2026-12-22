@@ -119,9 +119,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 마당 내 답 지우기(#525) 네 파일
 		const madangDelete = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/madang-delete\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(madangDelete?.[1]?.split(' ').sort()).toEqual(['failures', 'flow', 'same-window', 'window-lines']);
-		// 답 동작 메뉴 짧은 탭·포인터로 엶 포커스(#700) 네 파일 + 덮개 누름 남음·Tab·click만(#700 QA) 세 파일 + 덮개 둘째 누름(#700 QA 2차)
+		// 답 동작 메뉴 짧은 탭·포인터로 엶 포커스(#700) 일곱 파일(짧은 탭, 터치 단계, 마우스, 키, Tab, 누름 없는 click, 메뉴 밖 누름)
 		const answerMenu = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/answer-menu\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(answerMenu?.[1]?.split(' ').sort()).toEqual(['bare-click', 'keys', 'press', 'scrim-second-press', 'stale-scrim', 'tab', 'tap', 'touch-phases']);
+		expect(answerMenu?.[1]?.split(' ').sort()).toEqual(['bare-click', 'keys', 'outside-press', 'press', 'tab', 'tap', 'touch-phases']);
 		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
 		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
 		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
@@ -229,7 +229,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 	});
 
 	it('web-e2e-webkit 작업이 답 동작 메뉴 폴더를 돌린다(#700)', () => {
-		// 짧은 탭이 메뉴를 열자마자 닫는 고장은 iOS 실기기에서 나왔다(합성 click이 덮개에 닿음). WebKit에서도 본다
+		// 짧은 탭이 메뉴를 열자마자 닫는 고장은 iOS 실기기에서 나왔다(따라온 click이 메뉴를 닫음). WebKit에서도 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/answer-menu$/m);
 	});

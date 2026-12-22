@@ -1,8 +1,10 @@
 // 손가락을 누르고·움직이고·떼는 사이를 나눠 보는 답 동작 메뉴 시험(#700).
-// 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "열기" 표(⋯를 길게 누르고 뗌, 여는 때 = 손을 뗄 때,
-// ⋯를 누른 채 끌어 스크롤이 됨, ⋯를 누른 채 ⋯ 밖으로 미끄러져 뗌), "줄 누르기" 표(누른 채 줄 밖으로 미끄러져 뗌, 누른 채 끌어 스크롤됨).
-// Playwright의 터치 API는 tap뿐이라 Chromium의 CDP 터치(places.ts Touch)를 쓴다. CDP 터치도 떼면 합성 click을 보낸다(길게 눌러도,
-// 2026-12-22 확인). 같은 규칙의 마우스 시험은 press.e2e.ts에 있고 두 브라우저에서 돈다.
+// 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "열기" 표("여는 때": ⋯에 click이 올 때 연다,
+// "⋯를 길게 누르고 뗌": click이 오면 열리고 오지 않으면 열리지 않는다, 끌어 스크롤, ⋯ 밖으로 미끄러져 뗌), "줄 누르기" 표(누른 채 줄 밖으로
+// 미끄러져 뗌, 누른 채 끌어 스크롤, 줄을 길게 누르고 뗌), "시험" 1·6.
+// Playwright의 터치 API는 tap뿐이라 Chromium의 CDP 터치(places.ts Touch)를 쓴다. CDP 터치는 떼면 click을 보낸다(길게 눌러도, 2026-12-22 확인).
+// 그래서 "click이 오지 않는 길게 누름"(아이폰 Safari)은 pointerdown·pointerup만 보내 만든다(places.ts pointerPressWithoutClick).
+// 같은 규칙의 마우스 시험은 press.e2e.ts에 있고 두 브라우저에서 돈다.
 import { expect, test } from "@playwright/test";
 import {
   actionsButton,
@@ -23,6 +25,7 @@ import {
   menuNeverAppearsFor,
   menuStaysFor,
   openPlace,
+  pointerPressWithoutClick,
   visibleWindows,
 } from "./places";
 
@@ -52,7 +55,7 @@ test.describe("opening by touch phases", () => {
   test("the_menu_opens_when_the_finger_lifts_not_when_it_touches", async ({
     page,
   }) => {
-    // "열기" 표 "여는 때": 누르기가 끝날 때(손을 뗄 때) 연다. 누를 때 열지 않는다(planner 판단 A)
+    // "열기" 표 "여는 때": ⋯에 click이 올 때 연다. 누름이 시작될 때 열지 않는다. click은 손을 뗀 뒤에 오므로 결과는 "뗀 뒤 열림"이다("시험" 6)
     const o = await openPlace(page, "diary-card");
     const t = await Touch.open(page);
     const c = await centerOf(o.more);
@@ -67,10 +70,24 @@ test.describe("opening by touch phases", () => {
     await expectPointerOpenedState(page);
   });
 
-  test("a_long_press_on_the_more_button_opens_the_menu_like_a_short_tap", async ({
+  test("pointerdown_and_pointerup_without_a_click_on_the_more_button_do_not_open_the_menu", async ({
     page,
   }) => {
-    // "열기" 표: 길게 누르고 뗌 = 짧게 누름. 누르는 길이로 동작이 달라지지 않는다
+    // "시험" 1 (가), "열기" 표 "⋯를 길게 누르고 뗌": 브라우저가 click을 보내지 않으면 열리지 않는다(아이폰 Safari 길게 누름).
+    // 앱이 길게 누름을 따로 잡아 열지 않는다
+    const o = await openPlace(page, "diary-card");
+    await pointerPressWithoutClick(page, o.more);
+    expect(await menuNeverAppearsFor(page, 400), "열리지 않는다").toBe(true);
+    // "경계" 표 "아이폰에서 길게 누름": 다시 짧게 누르면 열린다. 앞의 길게 누름은 뒤 누름에 영향이 없다
+    await o.more.tap();
+    await expect(actionMenu(page)).toBeVisible();
+    expect(await menuStaysFor(page, 500), "뗀 뒤에도 남는다").toBe(true);
+  });
+
+  test("a_long_press_on_the_more_button_followed_by_a_click_opens_the_menu", async ({
+    page,
+  }) => {
+    // "시험" 1 (나), "열기" 표 "⋯를 길게 누르고 뗌": 브라우저가 ⋯에 click을 보내면 열린다(CDP 터치는 길게 눌러도 click을 보낸다)
     const o = await openPlace(page, "diary-card");
     const t = await Touch.open(page);
     const c = await centerOf(o.more);
@@ -162,5 +179,37 @@ test.describe("row press by touch phases", () => {
     await expect(deleteSheet(page), "지우기 창이 뜨지 않는다").toHaveCount(0);
     await expect(visibleWindows(page), "고치기도 하지 않는다").toHaveCount(0);
     await expect(paper(page), "글쓰기가 열리지 않는다").toHaveCount(0);
+  });
+});
+
+test.describe("long press on a row", () => {
+  test("a_long_press_on_a_row_followed_by_a_click_does_that_rows_action", async ({
+    page,
+  }) => {
+    // "줄 누르기" 표 "줄을 길게 누르고 뗌": click이 오면 그 줄의 동작을 한다
+    const o = await openPlace(page, "diary-card");
+    await o.more.click();
+    await expect(actionMenu(page)).toBeVisible();
+    const c = await centerOf(menuRow(actionMenu(page), ROW_DELETE));
+    const t = await Touch.open(page);
+    await t.start(c.x, c.y);
+    // 누르고 있는 시간(800ms) 자체가 이 시험의 조건이다
+    await page.waitForTimeout(800);
+    await t.end();
+    await expect(deleteSheet(page)).toBeVisible();
+    await expect(actionMenu(page)).toHaveCount(0);
+  });
+
+  test("pointerdown_and_pointerup_without_a_click_on_a_row_do_nothing_and_keep_the_menu_open", async ({
+    page,
+  }) => {
+    // "줄 누르기" 표 "줄을 길게 누르고 뗌": click이 오지 않으면 동작 없음, 메뉴는 열린 채다
+    const o = await openPlace(page, "diary-card");
+    await o.more.click();
+    await expect(actionMenu(page)).toBeVisible();
+    await pointerPressWithoutClick(page, menuRow(actionMenu(page), ROW_DELETE));
+    expect(await menuStaysFor(page, 400), "메뉴는 열린 채다").toBe(true);
+    await expect(deleteSheet(page)).toHaveCount(0);
+    await expect(visibleWindows(page)).toHaveCount(0);
   });
 });

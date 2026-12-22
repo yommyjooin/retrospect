@@ -1,5 +1,5 @@
 // 답 동작 메뉴를 마우스(포인터)로 누르고·떼고·미끄러지는 시험(#700). 두 브라우저에서 돈다.
-// 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "열기" 표(여는 때 = 손을 뗄 때, ⋯ 밖으로 미끄러져 뗌,
+// 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "열기" 표(여는 때 = ⋯에 click이 올 때, ⋯ 밖으로 미끄러져 뗌,
 // 열린 채 같은 ⋯를 다시 누름, 빠르게 두 번), "포커스" 표(포인터로 엶: 메뉴 상자, 고리 없음, 메뉴 이름), "줄 누르기" 표(누른 채 줄 밖으로
 // 미끄러져 뗌, 눌림 모양은 떼면 사라짐, 마우스 올림 = ❓Q11-700a 추천 A), "닫은 뒤와 다시 열기" 표(포인터로 닫음),
 // "경계" 표(컴퓨터에서 마우스로 엶 = 포인터로 엶).
@@ -84,7 +84,8 @@ test.describe("when the press opens the menu", () => {
   test("the_menu_opens_when_the_mouse_button_is_released_not_when_pressed", async ({
     page,
   }) => {
-    // "열기" 표 "여는 때": 누르기가 끝날 때(손을 뗄 때) 연다. 누를 때 열지 않는다
+    // "열기" 표 "여는 때": ⋯에 click이 올 때 연다. 누름이 시작될 때(pointerdown) 열지 않는다.
+    // click은 단추를 뗀 뒤에 오므로 결과는 "뗀 뒤 열림"이다("시험" 6: 결과 그대로, 근거만 click)
     const o = await openPlace(page, "diary-card");
     const c = await centerOf(o.more);
     await page.mouse.move(c.x, c.y);
