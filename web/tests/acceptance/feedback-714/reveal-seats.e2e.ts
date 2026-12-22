@@ -31,6 +31,8 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 /** 장면 가운데와 앞줄 가운데의 허용 차이(px): 연출 한 칸(배율 4–7) + 반올림 */
 const CENTER_TOL = 8;
+/** 한 장면 칸의 가장 큰 값(px): 연출 배율 4–7. 이웃과 테두리 한 칸 겹침을 받는 한도 */
+const SCENE_CELL_MAX = 7;
 /** 같은 줄로 보는 발끝 차이(px) */
 const SAME_ROW = 1;
 
@@ -122,11 +124,17 @@ function cases(): void {
       Math.abs(me.bottom - other.bottom),
       `같은 줄. ${msg}`,
     ).toBeLessThanOrEqual(SAME_ROW);
-    // 나란히: 그림이 겹치지 않고 옆에 선다
-    expect(
-      me.right <= other.left || other.right <= me.left,
-      `나란히. ${msg}`,
-    ).toBe(true);
+    // 나란히: 옆에 선다. 앞줄 자리 간격은 공개 전 마당(#95 fitRow)과 같은 45px이고 그림은 테두리까지 8–9칸이라
+    // 이웃과 테두리 한 칸이 겹친다(공개 전 마당에 이미 있는 모양, PM 12-22). 그래서 한 장면 칸까지 겹침을 받는다.
+    // 공개 전 마당 인수 시험은 canvas 안 그림 겹침을 보지 않는다(../visible.ts 머리말).
+    const [l, r] = me.cx < other.cx ? [me, other] : [other, me];
+    expect(l.right, `나란히(한 칸까지 겹침). ${msg}`).toBeLessThanOrEqual(
+      r.left + SCENE_CELL_MAX,
+    );
+    // 반례: 한 칸 넘게 겹치거나 포개 서지 않는다(가운데 사이가 그림 폭의 반보다 넓다)
+    expect(r.cx - l.cx, `포개 서지 않음. ${msg}`).toBeGreaterThan(
+      Math.max(l.right - l.left, r.right - r.left) / 2,
+    );
     // 자리 차례: 나 = 차례 첫 자리, 다른 사람 = 둘째 자리. 자리 번호가 크면 오른쪽
     if (nextSeat > mySeat)
       expect(other.cx, `다른 사람은 오른쪽. ${msg}`).toBeGreaterThan(me.cx);
