@@ -117,3 +117,15 @@ PM 결정(12-17): `web/src/lib/features/azit/tab-switch.ts`의 `export const AZI
 새 파일: `start-cards.e2e.ts`. 바꾼 기존 테스트: `room.e2e.ts` `empty_room_buttons_are_white_with_black_text` 지움(G1 ①을 B1이 덮음), `room_has_nothing_to_tap_…` 예외 이름(말풍선 편집·멈춤 단추).
 
 모호한 점: "순서(위 → 아래)"는 flows가 "가정: 시안 B1 순서(planner 미확인)"라 적었다. 시안이 반대면 `start-cards.e2e.ts` 순서 두 시험을 PM이 고친다. "흰 테두리"는 카드 링크 요소 자신의 `border`로 본다(안쪽 요소에 그리면 실패한다).
+
+## 12-22 #691: 기념품 이름 표·엽서 카드·받은 기념품 카드 누름
+
+명세: flows 11 "기념품 이름 줄과 우표 (12-22 #691)"(이름 표 트리 × 2026 = "2026 회고 트리", 표에 없으면 "{해} {오브제 기본 이름}", 소인은 해만·`aria-hidden`), "기념품 카드 누름 (12-22 #691)"(받은 카드는 단추 "{이름}, 방에서 보기"). 새 시험은 `../azit-691/`.
+
+바꾼 기존 테스트(acceptance-change):
+- `helpers.ts`: `keepsakeName`이 이름 표(`NAME_TABLE`)를 먼저 본다(2026 트리 = "2026 회고 트리", 그 밖 트리 = "{해} 크리스마스 트리", 기본 이름 없는 오브제 = "{해} 기념품"). 이 이름을 쓰는 `arrival`·`keepsake-line`·`principles`·`room`, `../madang-delete`, `../azit-layout`의 기대가 함께 바뀐다(지우기 확인 줄 "이 답을 지우면 방의 2026 회고 트리도 사라져요", flows 11 "빠지는 지우기" 줄).
+- `helpers.ts`: `itemOf`는 항목 글이 이름으로 시작하는지 대신 "글이 정확히 이름인 요소를 품은 항목"으로 찾는다(엽서 소인의 해가 보이는 글이라 항목 글 맨 앞에 올 수 있다). `itemTexts`는 `innerText` 대신 읽히는 글(`readableTextOf`, `aria-hidden` 소인·우표 그림 뺌).
+- `room.e2e.ts`: `received_item_shows_only_the_name_and_is_not_blurred`, `unknown_object_type_is_named_year_keepsake`는 읽히는 글로 비교. `room_has_nothing_to_tap_no_window_no_button_row_no_cards_no_item_links` → `room_has_nothing_to_tap_but_the_edit_button_and_received_keepsake_cards_no_window_no_button_row_no_links`(받은 카드 단추 허용, 곧 올 카드 단추 아님, 목록 빔이라 멈춤 단추 0). `anyKeepsakeImg`·`keepsakeNames` 정규식에 "회고 트리".
+- `principles.e2e.ts` 성질 시험: 숫자 검사에서 소인의 해 네 자리를 뺀다.
+- `arrival.e2e.ts` 새: `arrival_scene_lays_one_postcard_with_the_name_line_and_a_hidden_postmark_year_above_the_place_button`.
+- `../azit-layout/mine.e2e.ts` `itemOf`: 위와 같은 이유로 이름 줄 요소로 찾는다. `../azit-visit/helpers.ts` `keepsakeName` 정규식에 "회고".

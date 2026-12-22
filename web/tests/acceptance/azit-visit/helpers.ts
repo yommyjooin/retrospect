@@ -151,8 +151,11 @@ export const buttonOrLink = (scope: Page | Locator, name: string) =>
 	scope.getByRole('button', { name, exact: true }).or(scope.getByRole('link', { name, exact: true }));
 export const tryAgain = (p: Page) => p.getByRole('button', { name: TRY_AGAIN, exact: true });
 
-/** 기념품 이름(해 + 오브제, 예 "2026 크리스마스 트리", flows 11 기념품 목록 "글"). 띄어쓰기·"년"은 받는다 */
-export const keepsakeName = (year: number) => new RegExp(`${year}\\s*(년\\s*)?(크리스마스\\s*)?트리`);
+/**
+ * 기념품 이름(해 + 오브제, 예 "2025 크리스마스 트리", flows 11 기념품 목록 "글"). 띄어쓰기·"년"은 받는다.
+ * 12-22 #691 이름 표: 트리 × 2026 = "2026 회고 트리"(flows 11 "기념품 이름 줄과 우표")라 "회고"도 받는다
+ */
+export const keepsakeName = (year: number) => new RegExp(`${year}\\s*(년\\s*)?(크리스마스\\s*|회고\\s*)?트리`);
 /** 방의 받은 기념품: 이름이 기념품 이름인 그림(role=img) 또는 보이는 글 */
 export const keepsakeIn = (p: Page, year: number) =>
 	p

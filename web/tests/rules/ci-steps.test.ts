@@ -108,6 +108,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 아지트 주인 말풍선(#552), 말풍선 멈춤(#593) 여덟 파일 + 단추 자리·그림자 1px(#644) 두 파일
 		const azitBubble = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-bubble\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitBubble?.[1]?.split(' ').sort()).toEqual(['buttons', 'delete-line', 'hidden', 'mine', 'pause', 'principles', 'save', 'shadow', 'sheet', 'visit']);
+		// 아지트 12-22(#691): 한 번 재생, 쓰기 안내 숨김, 기념품 카드 누름, 엽서
+		const azit691 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-691\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(azit691?.[1]?.split(' ').sort()).toEqual(['card', 'hint', 'play', 'postcard']);
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
@@ -399,6 +402,8 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/azit-bubble/sheet.e2e.ts',
 			'tests/acceptance/azit-bubble/save.e2e.ts',
 			'tests/acceptance/azit-bubble/pause.e2e.ts',
+			'tests/acceptance/azit-691/play.e2e.ts',
+			'tests/acceptance/azit-691/card.e2e.ts',
 			'tests/acceptance/season-view/one-page.e2e.ts',
 			'tests/acceptance/season-view/height.e2e.ts',
 			'tests/acceptance/auth-check-failure',

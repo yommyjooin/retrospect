@@ -12,6 +12,7 @@ import {
 	editButton,
 	expectFirstShown,
 	expectShown,
+	expectStays,
 	field,
 	fieldValues,
 	oldBubbleButton,
@@ -123,16 +124,19 @@ test.describe('saving bubbles', () => {
 		await expectShown(page, ['AB 안녕', 'ＡＢ 안녕', ...GUIDES], 'AB 안녕');
 	});
 
-	test('saving_an_empty_list_clears_brings_the_two_guides_back_and_shows_the_cleared_toast', async ({ page }) => {
+	test('saving_an_empty_list_clears_shows_the_cleared_toast_and_leaves_only_the_keepsake_guide_standing', async ({ page }) => {
+		// 12-22 #691 "쓰기 안내 숨김": 0개 저장으로 시트가 닫히면 쓰기 안내 숨김이 있음이 된다. 기념품 목록 없음이면 기념품 안내만 서 있다.
+		// 옛 기대(두 안내가 돌아온다)는 12-22가 덮었다
 		const { s, api } = await openSheetWith(page, ['지울 말']);
 		await field(s, 0).fill('');
 		await saveButton(s).click();
 		await expect(sheet(page)).toHaveCount(0);
 		expect(sentLists(putBodies(api))).toEqual([[]]);
 		await expect(page.getByRole('alertdialog'), '확인 창 없음').toHaveCount(0);
-		await expectFirstShown(page, GUIDES, COPY.keepsakeGuide, '비운 뒤 기념품 안내부터');
+		await expectFirstShown(page, GUIDES, COPY.keepsakeGuide, '비운 뒤 기념품 안내');
 		await expect(toast(page, COPY.clearedToast)).toBeVisible();
-		await expectShown(page, ['지울 말', ...GUIDES], COPY.keepsakeGuide, '비운 뒤 기념품 안내부터');
+		await expectShown(page, ['지울 말', ...GUIDES], COPY.keepsakeGuide, '비운 뒤 기념품 안내');
+		await expectStays(page, ['지울 말', ...GUIDES], COPY.keepsakeGuide, '쓰기 안내로 바뀌지 않는다', 4_600);
 		// 12-21 #644: 안내 말풍선은 단추가 아니다. 말풍선 편집 단추는 그대로 있다
 		await expect(oldBubbleButton(page)).toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(1);

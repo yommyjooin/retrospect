@@ -47,10 +47,11 @@ const TWO: MyKeepsake[] = [upcoming(XMAS), received(2025)];
  */
 const FITS: MyKeepsake[] = [received(2025)];
 
+/** 이름 줄(글이 정확히 기념품 이름인 요소)을 품은 항목. 12-22 #691 엽서 카드는 소인에 해가 보이는 글로 있어 항목 글이 이름으로 시작하지 않을 수 있다 */
 const itemOf = (p: Page, name: string) =>
 	myList(p)
 		.getByRole('listitem')
-		.filter({ hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+		.filter({ has: p.getByText(name, { exact: true }) });
 
 /** 방이 보이고, 목록 없음이면 말풍선, 아니면 목록의 항목이 다 보일 때까지 */
 async function waitMine(page: Page, keepsakes: MyKeepsake[]): Promise<void> {

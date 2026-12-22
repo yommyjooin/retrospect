@@ -46,8 +46,21 @@ export const COPY = {
 	lostPrivate: (name: string) => `이 답을 나만 보기로 바꾸면 방의 ${name}도 사라져요`
 } as const;
 
-/** 5절 기념품 이름: "{해} 크리스마스 트리", 모르는 오브제는 "{해} 기념품" */
+/**
+ * 기념품 이름 표(12-22 #691, flows 11 "기념품 이름 줄과 우표"): 대표가 (오브제, 해)마다 짓는다. 12/25 줄은 트리 × 2026 = "2026 회고 트리".
+ * 우표 색 번호(0–11)도 이 표에 둔다(비면 공식 색). 대표가 새 이름을 지으면 PM이 이 표에 한 줄을 더한다.
+ */
+export const NAME_TABLE: readonly { objectType: string; year: number; name: string; postage: number | null }[] = [
+	{ objectType: 'tree', year: 2026, name: '2026 회고 트리', postage: 0 }
+];
+
+/**
+ * 기념품 이름: 이름 표에 있으면 그 이름, 없으면 "{해} {오브제 기본 이름}"(트리 = "크리스마스 트리", 예 "2027 크리스마스 트리").
+ * 기본 이름이 정해지지 않은 오브제는 옛 5절 그대로 "{해} 기념품"(README "모호한 점" #691).
+ */
 export function keepsakeName(year: number, objectType = 'tree'): string {
+	const row = NAME_TABLE.find((r) => r.objectType === objectType && r.year === year);
+	if (row) return row.name;
 	return objectType === 'tree' ? `${year} 크리스마스 트리` : `${year} 기념품`;
 }
 
@@ -147,9 +160,12 @@ export const keepsakeList = (p: Page) =>
 	p.locator(':is(ul, ol, [role="list"]):not(nav *):not([role="navigation"] *)');
 /** 기념품 목록의 항목(한 줄에 기념품 하나) */
 export const keepsakeItems = (p: Page) => keepsakeList(p).getByRole('listitem');
-/** 그 기념품의 항목 */
+/**
+ * 그 기념품의 항목: 이름 줄(글이 정확히 기념품 이름인 요소)을 품은 항목. 12-22 #691 엽서 카드는 우표 소인에 해가 보이는 글로 있어
+ * 항목 글이 이름으로 시작하지 않을 수 있다(소인은 aria-hidden)
+ */
 export const itemOf = (p: Page, year: number, objectType = 'tree') =>
-	keepsakeItems(p).filter({ hasText: new RegExp(`^\\s*${escapeRe(keepsakeName(year, objectType))}`) });
+	keepsakeItems(p).filter({ has: p.getByText(keepsakeName(year, objectType), { exact: true }) });
 
 export const loadingLine = (p: Page) => p.getByText(COPY.loading, { exact: true });
 export const failedLine = (p: Page) => p.getByText(COPY.loadFailed, { exact: true });
@@ -292,9 +308,37 @@ export async function waitRoom(page: Page): Promise<void> {
 	await expect(roomArt(page)).toBeVisible();
 }
 
-/** 목록 항목들의 글(위에서 아래) */
+/**
+ * 화면 읽기가 읽는 글의 근사: aria-hidden·display none·visibility hidden 밖의 글 마디를 문서 차례로 한 칸 띄워 잇는다.
+ * 12-22 #691: 엽서 카드의 소인(해)과 우표 그림은 aria-hidden이라 빠진다
+ */
+export async function readableTextOf(l: Locator): Promise<string> {
+	return l.evaluate((root) => {
+		const parts: string[] = [];
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+			const el = n.parentElement;
+			if (!el) continue;
+			if (el.closest('[aria-hidden="true"]')) continue;
+			let hidden = false;
+			for (let e: Element | null = el; e; e = e.parentElement) {
+				const cs = getComputedStyle(e);
+				if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true;
+			}
+			if (hidden) continue;
+			const t = (n.textContent ?? '').trim();
+			if (t) parts.push(t);
+		}
+		return parts.join(' ').replace(/\s+/g, ' ').trim();
+	});
+}
+
+/** 목록 항목들의 읽히는 글(위에서 아래). 소인·우표 그림(aria-hidden)은 빠진다 */
 export async function itemTexts(page: Page): Promise<string[]> {
-	return (await keepsakeItems(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+	const n = await keepsakeItems(page).count();
+	const out: string[] = [];
+	for (let i = 0; i < n; i += 1) out.push(await readableTextOf(keepsakeItems(page).nth(i)));
+	return out;
 }
 
 // ----- 장면의 빛 테두리(12-21 대표 #644 5번 "5-A": 기념품 놓기 장면의 노란 네모 없음, 튀기는 그대로) -----

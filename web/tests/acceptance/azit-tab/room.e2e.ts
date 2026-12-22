@@ -16,6 +16,7 @@ import {
 	bubble,
 	controlsOutsideTabs,
 	enterByCodeButton,
+	escapeRe,
 	failedLine,
 	hasBlur,
 	isInTheMiddleOf,
@@ -31,6 +32,7 @@ import {
 	newSeasonButton,
 	openAzit,
 	pathOf,
+	readableTextOf,
 	retryButton,
 	roomArt,
 	seedDeviceKeys,
@@ -49,8 +51,8 @@ const EVE = '2026-12-31T14:59:59.999Z';
 
 const ON = () => test.skip(!AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책): /azit 방 화면이 없다');
 
-/** 방 그림 안에 기념품 그림이 없다(이름이 "…크리스마스 트리"·"…기념품"인 img) */
-const anyKeepsakeImg = (p: Page) => p.getByRole('img', { name: /\d{4}\s*(크리스마스 트리|기념품)$/ });
+/** 방 그림 안에 기념품 그림이 없다(이름이 "…크리스마스 트리"·"…회고 트리"(12-22 #691 이름 표)·"…기념품"인 img) */
+const anyKeepsakeImg = (p: Page) => p.getByRole('img', { name: /\d{4}\s*(크리스마스 트리|회고 트리|기념품)$/ });
 
 test.describe('address', () => {
 	test('logged_out_person_opening_the_azit_address_lands_on_the_first_address', async ({ page }) => {
@@ -245,7 +247,8 @@ test.describe('received (받은 것 있음)', () => {
 		await openAzit(page, { keepsakes: [received(2025)] });
 		const item = itemOf(page, 2025);
 		await expect(item).toBeVisible();
-		const text = (await item.innerText()).replace(/\s+/g, ' ').trim();
+		// 12-22 #691: 엽서 카드의 소인(해)은 aria-hidden 장식이라 읽히는 글에서 뺀다. 읽히는 글은 이름뿐
+		const text = await readableTextOf(item);
 		expect(text).toBe(keepsakeName(2025));
 		expect(await hasBlur(item), '받은 기념품은 또렷하다').toBe(false);
 	});
@@ -282,7 +285,7 @@ test.describe('received (받은 것 있음)', () => {
 		ON();
 		await openAzit(page, { keepsakes: [received(2025, null, 'cake')] });
 		await expect(itemOf(page, 2025, 'cake')).toBeVisible();
-		expect((await itemOf(page, 2025, 'cake').innerText()).trim()).toBe(keepsakeName(2025, 'cake'));
+		expect(await readableTextOf(itemOf(page, 2025, 'cake'))).toBe(keepsakeName(2025, 'cake'));
 	});
 
 	test('received_room_has_no_bubble_and_no_start_buttons', async ({ page }) => {
@@ -296,19 +299,25 @@ test.describe('received (받은 것 있음)', () => {
 		await expect(myIcon(page)).toBeVisible();
 	});
 
-	test('room_has_nothing_to_tap_no_window_no_button_row_no_cards_no_item_links', async ({ page }) => {
-		// 창문 누름 없음, 버튼 줄(꾸미기·다이어리·한마디)·참여 중 카드 없음, 항목 누름 없음(flows 11 자리 표, 기념품 목록 "누름")
+	test('room_has_nothing_to_tap_but_the_edit_button_and_received_keepsake_cards_no_window_no_button_row_no_links', async ({
+		page
+	}) => {
+		// 창문 누름 없음, 버튼 줄(꾸미기·다이어리·한마디)·참여 중 카드 없음, 항목 링크 없음(flows 11 자리 표, 기념품 목록 "누름")
 		ON();
 		await openAzit(page, { keepsakes: [upcoming(XMAS), received(2025), received(2024)] });
 		await expect(keepsakeItems(page)).toHaveCount(3);
-		// 12-21 #644(flows 11 "말풍선 단추 자리"): 방 오른쪽 아래 말풍선 편집 단추("말풍선 편집", 닉네임 있음 × 판 보통이면 늘 하나)와
-		// 쓰기 안내가 흔들리는 동안 멈춤 단추("말풍선 멈추기") 하나만 예외다. 숨김 판이면 둘 다 없어 누를 곳이 하나도 없다
+		// 12-21 #644(flows 11 "말풍선 단추 자리"): 말풍선 편집 단추("말풍선 편집", 닉네임 있음 × 판 보통이면 늘 하나)가 예외다.
+		// 12-22 #691: 말풍선 목록이 비어 멈춤 단추는 없다(목록 여럿일 때만). 받은 기념품 카드는 단추 "{이름}, 방에서 보기"(기념품 카드 누름),
+		// 곧 올 기념품 카드는 단추가 아니다. 숨김 판이면 편집 단추가 없다
 		const edit = page.getByRole('button', { name: '말풍선 편집', exact: true });
 		const badge = page.getByRole('button', { name: /^말풍선 (멈추기|이어 보기)$/ });
 		expect(await edit.count(), '말풍선 편집 단추는 많아야 하나').toBeLessThanOrEqual(1);
-		expect(await badge.count(), '멈춤 단추는 많아야 편집 단추 수만큼').toBeLessThanOrEqual(await edit.count());
+		expect(await badge.count(), '말풍선 목록이 비면 멈춤 단추가 없다(12-22 #691)').toBe(0);
+		const cards = [2025, 2024].map((y) => page.getByRole('button', { name: `${keepsakeName(y)}, 방에서 보기`, exact: true }));
+		for (const c of cards) await expect(c, '받은 기념품 카드는 단추 하나').toHaveCount(1);
+		await expect(page.getByRole('button', { name: new RegExp(escapeRe(keepsakeName(2026))) }), '곧 올 기념품은 단추가 아니다').toHaveCount(0);
 		const allowed: string[] = [];
-		for (const b of [edit, badge]) {
+		for (const b of [edit, ...cards]) {
 			if ((await b.count()) === 1) allowed.push((await b.innerText()).trim(), ((await b.getAttribute('aria-label')) ?? '').trim());
 		}
 		expect(await page.getByRole('button', { name: /^말풍선 (쓰기$|고치기)/ }).count(), '옛 말풍선 단추 없음').toBe(0);
@@ -388,10 +397,10 @@ test.describe('loading and failure', () => {
 });
 
 test.describe('my room and my room seen by others (#9)', () => {
-	/** 받은 기념품 이름(img 이름 + 보이는 글에서 "YYYY 크리스마스 트리"·"YYYY 기념품") */
+	/** 받은 기념품 이름(img 이름 + 보이는 글에서 "YYYY 크리스마스 트리"·"YYYY 회고 트리"(12-22 #691)·"YYYY 기념품") */
 	async function keepsakeNames(page: Page, withText: boolean): Promise<string[]> {
 		return page.evaluate((text) => {
-			const re = /\d{4}\s*(?:년\s*)?(?:크리스마스\s*트리|기념품)/g;
+			const re = /\d{4}\s*(?:년\s*)?(?:크리스마스\s*트리|회고\s*트리|기념품)/g;
 			const out = new Set<string>();
 			const norm = (s: string) => s.replace(/\s+/g, ' ').replace(/ ?년/, '').trim();
 			for (const el of Array.from(document.querySelectorAll('[role="img"], img, svg'))) {
