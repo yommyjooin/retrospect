@@ -7,6 +7,7 @@
   - 이 화면은 초대 코드 요청을 하지 않고, 남의 답·닉네임·개수를 받지도 그리지도 않는다. 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
@@ -87,7 +88,7 @@
 		<TabHead title={messages.title} />
 		<main>
 			{#if diary.status !== 'ready'}
-				<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+				<p class="center" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
 			{:else if diary.seasons.length === 0}
 				<p class="center">{messages.empty}</p>
 			{:else}

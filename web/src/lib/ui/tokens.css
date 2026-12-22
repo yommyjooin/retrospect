@@ -31,6 +31,12 @@
 	--sp-8: 32px;
 	--shadow: 0 4px 0 var(--ink);
 	--shadow-press: 0 1px 0 var(--ink);
+	--dot-size: 8px;
+	--dot-gap: 8px;
+	--dot-color: var(--gold);
+	--dot-rise: 12px;
+	--dot-period: 1.4s;
+	--dot-stagger: .18s;
 	--f-body: "Gothic A1", "Noto Sans KR", system-ui, sans-serif;
 	--f-title: "Black Han Sans", "Title Fill", "Gothic A1", sans-serif;
 	--f-pixel: "Galmuri14", "Galmuri11", monospace;

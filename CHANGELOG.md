@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/yommyjooin/retrospect/compare/v0.8.0...v0.9.0) (2026-12-22)
+
+
+### Features
+
+* **web:** [#675](https://github.com/yommyjooin/retrospect/issues/675) 시즌 만들기 다듬기 ([#701](https://github.com/yommyjooin/retrospect/issues/701)) ([5de61b1](https://github.com/yommyjooin/retrospect/commit/5de61b1fba6a1b0acaeb5106dc5a77dfd34d353f))
+* **web:** [#677](https://github.com/yommyjooin/retrospect/issues/677) 나의 아지트 머리에 닉네임 ([#692](https://github.com/yommyjooin/retrospect/issues/692)) ([41b4875](https://github.com/yommyjooin/retrospect/commit/41b4875243aced437d87902bd810ff0a8979075f))
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 마당 불러오기 픽셀 점·트리 반짝 쉼·트리 초점 모양 ([#707](https://github.com/yommyjooin/retrospect/issues/707)) ([8d75d5d](https://github.com/yommyjooin/retrospect/commit/8d75d5d864394a01e4f31fdadadd070afd534cdc))
+
+
+### Bug Fixes
+
+* **web:** [#700](https://github.com/yommyjooin/retrospect/issues/700) 답 동작 메뉴를 표준 메뉴 버튼 동작으로 ([#704](https://github.com/yommyjooin/retrospect/issues/704)) ([2db3d96](https://github.com/yommyjooin/retrospect/commit/2db3d96634a3cc443282e28b76c263adac5cecca))
+
 ## [0.8.0](https://github.com/yommyjooin/retrospect/compare/v0.7.0...v0.8.0) (2026-12-21)
 
 
