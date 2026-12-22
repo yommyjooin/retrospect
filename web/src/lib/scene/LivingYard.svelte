@@ -157,8 +157,9 @@
 	const loop = createFrameLoop((dt) => {
 		clock += dt;
 		watchSpeed(dt);
+		// 배치를 다시 읽는 것도 걸음(8fps)마다 한 번만: 관찰자는 표시만 하고 읽기는 여기서 한다
 		const tick = Math.floor(clock / STEP_MS);
-		if (tick === lastTick && !dirty) return;
+		if (tick === lastTick) return;
 		lastTick = tick;
 		if (dirty) rebuild();
 		render(tick * STEP_MS);
@@ -198,7 +199,8 @@
 		resize.observe(el);
 		const watch = el.parentElement;
 		const mutation = new MutationObserver((list) => {
-			if (list.every((m) => el.contains(m.target))) return;
+			// 내 캔버스와 다른 장면 캔버스의 투명도 변화(트리 가장자리 반짝 쉼)는 배치가 아니다
+			if (list.every((m) => el.contains(m.target) || m.target instanceof HTMLCanvasElement)) return;
 			markDirty();
 		});
 		if (watch) mutation.observe(watch, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'aria-label'] });
