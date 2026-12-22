@@ -1,6 +1,7 @@
 <!--
   내 아지트 방 화면 `/azit`(#489, flows 11 "12/25 아지트 탭 화면", design/current/azit-room-1216.md). 로그인한 사람만(부르는 쪽 routes가 확인한다). 아래 탭도 부르는 쪽이 둔다.
   방 그림(`Room`: 남의 아지트와 같은 부품. 빈 방 + 책장 + 내 사람 아이콘 + 받은 기념품) 아래에 상태 하나:
+  - 목록 캐시(#714, `api/list-cache.ts`): 받아 둔 방이 있으면 점 없이 바로 그리고 뒤에서 `GET /me/azit`를 한 번 다시 부른다(실패해도 알리지 않는다). 없으면 아래 불러오는 중.
   - 불러오는 중: 뷰포트 가운데 점 셋(`ScreenDots`, 보이는 글 없음, 0.4초 CSS 지연 뒤에 보임, #714). 방 그림은 그대로 보인다. 말풍선은 받은 뒤에 정한다.
   - 불러오지 못함: 한 줄 + "다시 시도하기". 방만 보인다. 실패를 "목록 없음"으로 보이지 않는다(기념품 없음으로 잘못 알리지 않는다).
   - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 시작하기 카드 둘(#644 B1: "새 시즌 만들기" 강조 면 + 설명, "초대 코드로 들어가기" 바탕 없음 + 흰 테두리 + 설명, 링크 요소). 목록 틀을 그리지 않는다.
@@ -32,7 +33,7 @@
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { loadMyAzit } from './api';
+	import { cachedMyAzit, loadMyAzit } from './api';
 	import { bubbleEnabled } from './bubble-flag';
 	import BubbleSheet from './BubbleSheet.svelte';
 	import SpeechBubble from './SpeechBubble.svelte';
@@ -66,18 +67,29 @@
 	} = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; azit: MyAzitWire };
-	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed' } : { kind: 'loading' })));
+	/** 처음 보이는 것: 받아 둔 방(목록 캐시, 뒤에서 다시 받는다)이 있으면 그것, 없으면 불러오는 중 */
+	function first(): View {
+		if (blocked) return { kind: 'failed' };
+		const kept = cachedMyAzit();
+		return kept ? { kind: 'ready', azit: kept } : { kind: 'loading' };
+	}
+	let view = $state<View>(untrack(first));
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 	/** 쓰기 안내 숨김(#691): 이 화면이 열릴 때 기기 키를 읽는다. 다른 탭에서 바뀐 것은 다시 그릴 때만 본다 */
 	let hintHidden = $state(false);
+	/** 숨김 키를 읽었다. 읽기 전에는 사람 위 말풍선을 그리지 않는다(숨긴 사람에게 안내가 잠깐 보이지 않게) */
+	let hintKnown = $state(false);
 	let hintLoaded: Promise<void> = Promise.resolve();
 
-	async function load() {
+	/** `quiet`: 받아 둔 방을 보이는 채로 뒤에서 다시 받는다. 실패해도 알리지 않고 받아 둔 방을 그대로 둔다 */
+	async function load(quiet = false) {
 		const mine = (token += 1);
-		view = { kind: 'loading' };
-		savedList = null;
-		pulse = null;
+		if (!quiet) {
+			view = { kind: 'loading' };
+			savedList = null;
+			pulse = null;
+		}
 		const res = await loadMyAzit();
 		// 쓰기 안내 숨김은 방을 그리기 전에 안다(숨긴 사람에게 안내가 잠깐 보이지 않게)
 		await hintLoaded;
@@ -85,15 +97,21 @@
 		if (res.kind === 'login') onunauthorized();
 		if (mine !== token) return;
 		if (res.kind === 'login') return;
-		if (res.kind === 'failed') view = { kind: 'failed' };
-		else view = { kind: 'ready', azit: res.azit };
+		if (res.kind === 'failed') {
+			if (!quiet) view = { kind: 'failed' };
+		} else if (!quiet || savedList === null) {
+			// 뒤에서 다시 받는 동안 말풍선을 저장했으면 그 응답(서버가 정리한 목록)이 더 새롭다
+			savedList = null;
+			view = { kind: 'ready', azit: res.azit };
+		}
 	}
 
 	onMount(() => {
 		hintLoaded = readHintHidden().then((hidden) => {
 			hintHidden = hidden;
+			hintKnown = true;
 		});
-		if (!blocked) void load();
+		if (!blocked) void load(view.kind === 'ready');
 		return () => (token += 1);
 	});
 
@@ -116,7 +134,7 @@
 
 	type Spot = { texts: string[]; tone: 'paper' | 'guide'; press: boolean; still?: boolean } | null;
 	const spot = $derived.by((): Spot => {
-		if (view.kind !== 'ready') return null;
+		if (view.kind !== 'ready' || !hintKnown) return null;
 		const keepsakeGuide = { texts: [messages.bubble], tone: 'guide' as const, press: false, still: true };
 		if (!bubblesOn || !named) return empty ? keepsakeGuide : null;
 		const first = bubbles[0];
@@ -196,7 +214,7 @@
 {/snippet}
 
 <main class="screen surface-theme">
-	<!-- 머리 닉네임(#677)은 `GET /me/azit`가 ready일 때만: 불러오는 중·실패·다시 받는 동안은 없다 -->
+	<!-- 머리 닉네임(#677)은 `GET /me/azit`를 받았을 때만: 불러오는 중·실패는 없고, 받아 둔 방을 보이며 다시 받는 동안은 받아 둔 닉네임이다(목록 캐시, #714) -->
 	<TabHead
 		title={messages.myAzitTitle}
 		nickname={view.kind === 'ready' ? view.azit.nickname : null}

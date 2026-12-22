@@ -4,6 +4,7 @@
 //  - 시즌 목록 화면으로 돌아올 때: 시즌 안에서 서버 상태를 바꾼 동작이나 다시 부름이 있었으면(`dirty`) 지금까지 받은 시즌 수 N만큼 처음부터 다시 받는다
 //    (limit = N을 20–50으로, 50 넘으면 next_cursor로 이어 받음). 없었으면 받은 목록을 그대로 보인다.
 //  - 시즌 안 화면의 다시 부름: 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
+import { listTicket, listTicketValid, type ListTicket } from '#lib/api/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 import { onLogin, onLogout } from '#lib/features/auth/index.js';
 import { loadDiaryPage } from './api';
@@ -39,6 +40,11 @@ class DiaryStore {
 	notice: string | null = null;
 	/** 처음부터 다시 받을 때마다 올린다. 늦게 온 옛 응답을 버린다 */
 	private generation = 0;
+	/**
+	 * 목록 캐시(#714, `api/list-cache.ts`): 지금 받은 목록을 받기 시작한 때의 표. 그 뒤로 비워지지도(로그아웃·401·답 쓰기 같은 바꾸는 요청) 세션이 바뀌지도 않았으면
+	 * 다른 탭에 갔다 돌아와도 받은 목록을 바로 보이고 뒤에서 다시 받는다. 없으면 점을 보이고 처음부터 받는다.
+	 */
+	private ticket: ListTicket | null = null;
 
 	/** 이 화면에 온 길이 시즌 목록 화면인가(routes가 afterNavigate에서 알린다. 시즌 안 화면 덩어리는 늦게 와서 스스로 알 수 없다) */
 	setFromList(value: boolean): void {
@@ -47,6 +53,7 @@ class DiaryStore {
 
 	reset(): void {
 		this.generation += 1;
+		this.ticket = null;
 		this.seasons = [];
 		this.nextCursor = null;
 		this.status = 'idle';
@@ -69,6 +76,8 @@ class DiaryStore {
 			return this.dirty ? this.loadFirst(true) : Promise.resolve('ok');
 		}
 		this.reuse = false;
+		// 목록 캐시: 받은 목록이 아직 믿을 만하면 보이는 채로 뒤에서 다시 받는다(실패해도 알리지 않는다)
+		if (this.status === 'ready' && this.ticket !== null && listTicketValid(this.ticket)) return this.loadFirst(true);
 		return this.loadFirst(false);
 	}
 
@@ -78,8 +87,12 @@ class DiaryStore {
 	 */
 	async loadFirst(keep: boolean): Promise<Settled> {
 		const gen = ++this.generation;
+		const sent = listTicket();
 		const want = keep ? this.seasons.length : 0;
-		if (!keep) this.status = 'loading';
+		if (!keep) {
+			this.status = 'loading';
+			this.ticket = null;
+		}
 		this.moreState = 'idle';
 		let res = await loadDiaryPage(null, keep ? Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, want)) : undefined);
 		if (gen !== this.generation) return 'ok';
@@ -90,10 +103,16 @@ class DiaryStore {
 			if (res.kind === 'ok') got = mergeSeasons(got, res.seasons);
 		}
 		if (res.kind === 'ok') {
+			// 뒤에서 다시 받는 동안 목록을 바꾸는 요청이 있었다면 이 응답은 옛 값일 수 있다: 쓰지 않고 다음에 처음부터 받는다
+			if (keep && !listTicketValid(sent)) {
+				this.ticket = null;
+				return 'ok';
+			}
 			this.seasons = mergeSeasons([], got);
 			this.nextCursor = res.nextCursor;
 			this.status = 'ready';
 			this.dirty = false;
+			this.ticket = sent;
 			return 'ok';
 		}
 		if (res.kind === 'login') return 'login';

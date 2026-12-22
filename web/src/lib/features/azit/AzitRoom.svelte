@@ -241,18 +241,12 @@
 		font: var(--t-body);
 		color: var(--on-bg-sub);
 	}
-	/* 불러오는 중·실패: 방 아래 남는 자리(목록 영역과 같은 자리) */
+	/* 실패(불러오는 중은 점만): 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
 		padding: 20px var(--pad) 12px;
-	}
-	.note {
-		min-height: 24px;
-		font: var(--t-body);
-		color: var(--on-bg-sub);
-		text-align: center;
 	}
 	.failbox {
 		display: flex;
