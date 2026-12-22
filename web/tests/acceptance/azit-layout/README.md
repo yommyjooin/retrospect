@@ -97,3 +97,59 @@ PM 판단(12-18, 대표 결정 아님): ❓Q11-543a = A(내 아지트도 목록�
 ## 12-22 #677: 넘치지 않는 목록은 한 항목으로
 
 단추 줄(56px)이 방 아래로 와서 360×740은 목록 영역이 145px, 두 항목(174px)이 넘친다(PM 판단: 받아들임). `mine.e2e.ts`의 `keepsake_list_overflows_only_when_the_items_are_taller_than_the_area`·`keepsake_list_that_fits_has_no_shading`은 "든다" 경우를 두 항목(`TWO`) → 한 항목(`FITS`)으로 바꿨다. 단언은 그대로. 360에서 아래 그림자 늘 켬·넘침 늘 끔 변형이 잡힌다.
+
+## 12-22 #677: 내 아지트 머리 닉네임(`head-677.e2e.ts`)
+
+작성: test-designer, 2026-12-22. 명세 커밋 976603b(flows 11 "방 화면 공통 배치" 표 "내 아지트 머리 닉네임:" 여섯 줄, "남의 아지트 머리(12-22 #677)" 줄). 대표 12-22 "점 모양: 가운데점 / 닉네임크기: 나의 아지트와 같게 / 장식 더하기: 없음". 계약 `GET /me/azit` `nickname: str | null`(바뀌지 않음). 상태: 구현 전(닉네임이 있어야 하는 테스트는 실패가 정상).
+
+실행: `PW_PORT=4185 npx playwright test tests/acceptance/azit-layout/head-677.e2e.ts --project=chromium-390 --project=webkit-390`. 테스트가 창 크기(390×844, 360×740)를 스스로 정하므로 chromium-360에서는 건너뛴다.
+
+### 재는 방법
+
+- 머리: `h1`에서 위로 올라가며 처음으로 화면 폭을 채우는 조상. 높이 56(±0.5), `h1` 왼쪽 = 머리 왼쪽 + 20(±1)(system.md 4-1).
+- 가운뎃점: 머리 안에서 글이 정확히 "·"(U+00B7)인 가장 안쪽 요소. 닉네임: 머리 안에서 글이 닉네임(또는 "…"로 끝나는 그 앞부분)인 가장 안쪽 요소, 닉네임 칸 = 그 요소부터 `h1`·점을 품지 않는 가장 바깥 조상.
+- 아래선(baseline): 요소 끝에 0×0 inline-block을 잠깐 넣어 그 아래 끝 y를 잰다. 세 아래선이 ±1 안.
+- 간격: 점 왼쪽 − `h1` 오른쪽 = 8(±1), 닉네임 칸 왼쪽 − 점 오른쪽 = 8(±1).
+- 한 줄: 글 Range의 상자 위 y가 한 가지.
+- "…": 닉네임 칸 안 요소 중 `text-overflow: ellipsis`이면서 `scrollWidth > clientWidth`인 것이 있거나, 글이 "…"로 끝나고 앞이 닉네임의 앞부분.
+- 글자: 닉네임의 계산된 `font-family`·`font-size`·`font-weight`·`color`·`text-shadow`가 `h1`과 같고 `color`는 `var(--on-bg)`. 점은 `font-family`·`font-size`가 `h1`과 같고 `color`가 `var(--on-bg-sub)`, `text-shadow: none`. 재기 전 `document.fonts.ready`를 기다린다.
+- 읽기: 머리의 `ariaSnapshot()`에 점 글자가 없고, `heading "나의 아지트" [level=1]` 다음 줄(이름 없는 묶음 줄 건너뜀)이 닉네임 글이다.
+- 장식 없음: 머리 안 svg·img·canvas·picture·`role=img`가 0개, 닉네임 칸에 테두리·바탕이 없다.
+- 남의 아지트: 위 100px 안 글에 점 비슷한 글자(U+00B7, U+2022, U+2219, U+22C5, U+30FB, U+FF65)와 "나의 아지트"가 없고 O 닉네임이 있다.
+- 늦은 응답: `../diary/accounts.ts`(계정 A·B, 더보기 로그아웃, 번호 로그인)와 `textWatch`. A의 `GET /me/azit`을 문(gate)으로 붙잡고 로그아웃·B 로그인 뒤 연다. 없음을 보는 창 0.6초가 이 파일의 유일한 고정 기다림이다(`../diary/late-response.e2e.ts`와 같다).
+
+### 명세 문장 ↔ 테스트
+
+| 명세 줄 | 문장 | 테스트 |
+|---|---|---|
+| 모양 | 한 줄: "나의 아지트" · {닉네임}, 왼쪽부터 h1·점·닉네임, 아래선 맞춤, 간격 8, 높이 56, 제목 자리 왼쪽 20 | `nickname_sits_right_of_the_h1_after_a_middle_dot_on_one_line`(390·360) |
+| 모양 | 전구 줄·문패·깃발·픽셀 점·별이 없다 | 같은 테스트(`expectNamedHead` 장식 없음), 모든 닉네임 있는 테스트 |
+| 글자 | 닉네임 = h1과 같은 글꼴·크기·색(`--on-bg`)·그림자. 점 = 같은 글꼴·크기, 색 `--on-bg-sub`, 그림자 없음 | `nickname_has_the_same_font_size_colour_and_shadow_as_the_h1_and_the_dot_is_sub_coloured` |
+| 긴 닉네임 | 닉네임만 줄인다, 한 줄 끝 "…", 두 줄이 되지 않는다, 높이 56 | `twenty_character_nickname_shrinks_to_one_line_ending_with_an_ellipsis_and_head_stays_56`(390·360), `twenty_emoji_nickname_also_stays_on_one_line_with_an_ellipsis` |
+| 긴 닉네임 | h1과 가운뎃점은 줄지 않는다, 머리 높이 그대로 | `long_nickname_does_not_shrink_the_h1_or_the_dot_and_does_not_move_the_room` |
+| 긴 닉네임(성질) | 1–20자 아무 닉네임: 한 줄, 56, h1 자리 그대로, 넘치지 않으면 다 보임 | `for_any_nickname_up_to_twenty_characters_the_head_is_one_line_56_high_and_the_h1_does_not_move`(fast-check seed 677 표본 14 + 경계 4, 360) |
+| (이모지, PM 브리핑) | 이모지 닉네임도 한 줄 | `emoji_nickname_stays_on_one_line` |
+| 없는 때 (1) | `nickname` null → h1만 | `before_a_nickname_is_made_the_head_has_only_the_h1` |
+| 없는 때 (2) | 불러오는 중 → 없음. 받은 뒤 붙어도 h1 자리 그대로 | `while_my_azit_is_loading_there_is_no_dot_or_nickname_and_the_h1_keeps_its_place_when_it_arrives`, `while_my_azit_is_loading_at_360_the_h1_keeps_its_place_when_the_nickname_arrives`, `when_coming_back_to_the_azit_tab_the_old_nickname_is_not_shown_while_my_azit_loads_again` |
+| 없는 때 (3) | 불러오기 실패 → 없음. (다시 시도로) 받은 뒤 붙어도 h1 자리 그대로 | `when_my_azit_fails_to_load_{server_error,network_cut}_there_is_no_dot_or_nickname_and_retry_success_adds_them_without_moving_the_h1` |
+| 없는 때 (3) | 세션 확인 실패 → 없음 | `when_the_session_check_fails_{server_error,network_cut}_my_azit_shows_no_dot_or_nickname` |
+| 읽기 | h1 다음 닉네임, 점은 읽지 않음(`aria-hidden="true"`) | `screen_reader_reads_the_h1_then_the_nickname_and_never_the_dot`, `the_dot_element_is_aria_hidden_true` |
+| 읽기 | h1은 하나, 닉네임은 h1 밖(제목 아님) | `there_is_exactly_one_h1_and_the_nickname_is_not_a_heading` |
+| 바꾼 뒤 | 머리 닉네임 = 마지막으로 받은 `GET /me/azit`의 `nickname` | `head_nickname_is_the_nickname_of_the_my_azit_response_not_the_profile` |
+| 바꾼 뒤 | 같은 기기에서 프로필 수정으로 바꾸고 아지트 탭을 열면 새 닉네임 | `after_changing_the_nickname_in_profile_edit_on_this_device_opening_the_azit_tab_shows_the_new_nickname` |
+| 바꾼 뒤 | 다른 기기에서 바꾸면 다음 `GET /me/azit`에서 새 닉네임 | `after_another_device_changes_the_nickname_the_next_my_azit_response_shows_the_new_nickname` |
+| (세션 세대, web-client-auth.md) | 로그아웃·다른 계정 로그인 뒤 늦게 온 앞 계정 응답의 닉네임이 보이지 않는다 | `late_my_azit_response_of_the_account_before_logout_never_shows_its_nickname_{before_b_opens_the_azit,while_b_is_on_the_azit}` |
+| 남의 아지트 머리 | 바꾸지 않는다, 가운뎃점·장식을 더하지 않는다 | `visited_azit_head_has_no_middle_dot_and_no_my_azit_title`(390·360) |
+
+### 테스트하지 않는 것
+
+- 예의 글자 수("390에서 약 11자, 360에서 약 9자"): 명세가 "약"이라 값으로 보지 않는다. 넘침과 "…"만 본다.
+- 간판체에 없는 점을 Title Fill로 그리는지: 계산된 `font-family`가 h1과 같은지만 본다(실제로 쓰인 글꼴은 브라우저가 알려 주지 않는다).
+- 남의 아지트 머리가 1차와 픽셀까지 같은지: 점·"나의 아지트"가 없는지만 본다. ← 색은 `head-644.e2e.ts`.
+
+### 모호한 점(#677)
+
+1. 가운뎃점을 CSS `::before`(DOM 글 없음)로 그려도 되는지: 명세가 "가운뎃점 글자"와 `aria-hidden="true"`를 말해서 DOM 요소 + `aria-hidden`으로 본다. `::before`로 그리면 실패한다.
+2. 긴 닉네임을 화면 읽기 프로그램이 다 읽는지(줄인 글을 읽는지) 명세에 없다. 짧은 닉네임에서만 읽기 순서를 본다.
+3. 머리 오른쪽 안쪽 여백(20)을 닉네임 칸이 지켜야 하는지 이 줄에 없다(system.md 4-1은 "좌우 20"). 테스트는 화면 오른쪽 끝을 넘지 않는지만 본다.
+4. 세션 확인 실패 화면에 h1이 있어야 하는지 명세에 없다. 닉네임 글과 점 글자가 화면 어디에도 없는지만 본다.

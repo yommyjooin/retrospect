@@ -148,9 +148,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 프로필과 프로필 수정(#487) 다섯 파일 + 닉네임 정리 비교(#551)
 		const faceChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/face-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'nickname', 'nickname-same', 'profile', 'screen']);
-		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일 + 머리(#644)
+		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일 + 머리(#644) + 내 아지트 머리 닉네임(#677)
 		const azitLayout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-layout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['head-644', 'mine', 'room-height', 'season-band', 'visit', 'wide']);
+		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['head-644', 'head-677', 'mine', 'room-height', 'season-band', 'visit', 'wide']);
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);

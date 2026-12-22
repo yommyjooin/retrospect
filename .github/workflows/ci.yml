@@ -481,8 +481,8 @@ jobs:
           for f in branches everywhere nickname nickname-same profile screen; do
             grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567), 머리 "나의 아지트"·남의 방 ← 흰색(#644)
-          for f in mine visit season-band wide room-height head-644; do
+          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567), 머리 "나의 아지트"·남의 방 ← 흰색(#644), 내 아지트 머리 닉네임(#677)
+          for f in mine visit season-band wide room-height head-644 head-677; do
             grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 아지트 주인 말풍선(#552), 말풍선 멈춤(#593), 단추 자리·그림자 1px(#644)
