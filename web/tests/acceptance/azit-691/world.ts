@@ -559,9 +559,12 @@ export async function staysEachStep(
 }
 
 /**
- * 글이 DOM에 처음 나타난 때를 페이지 시계(Date.now)로 적어 둔다. 나타나기 전에 부른다.
- * 시험 쪽에서 나타남을 늦게 알아채도(느린 러너) 기준점은 브라우저가 적은 그때다(CI #708).
- * MutationObserver 콜백은 마이크로태스크라 페이지 시계와 무관하게 돈다.
+ * 글이 처음 "보이게 된" 때를 페이지 시계(Date.now)로 적어 둔다. 나타나기 전에 부른다(명세 "0초 = 나타난 때" = 보인 때).
+ * 보임 조건은 shownTexts(azit-bubble/world.ts)와 같다: 상자 8px 이상, 창 안, 조상에 visibility hidden·display none 없음,
+ * 조상까지 곱한 opacity 0.5 이상, 가운데 점을 그 글이 맞음. DOM에 들어온 때가 아니다(숨겼다가 보이면 보인 때).
+ * opacity transition은 DOM 바뀜이 없어 MutationObserver로 못 잡는다. 그래서 그리기마다 본다.
+ * 그리기 신호는 시험이 만든 16ms element.animate의 끝이다(실제 시간 document.timeline: page.clock이 rAF를 가짜로 바꿔도 돈다).
+ * 시험 쪽에서 보임을 늦게 알아채도(느린 러너) 기준점은 브라우저가 적은 그때다(CI #708, QA 4차).
  */
 export async function watchAppearance(page: Page, text: string): Promise<void> {
   await page.evaluate((t) => {
@@ -569,25 +572,73 @@ export async function watchAppearance(page: Page, text: string): Promise<void> {
     const key = `__test691_appear_${t}`;
     w[key] = undefined;
     const norm = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
-    const seen = () =>
-      Array.from(document.querySelectorAll("body *")).some(
-        (e) => norm(e.textContent) === t,
+    const visible = () => {
+      const els = Array.from(
+        document.querySelectorAll<HTMLElement>("body *"),
+      ).filter(
+        (el) =>
+          norm(el.textContent) === t &&
+          !Array.from(el.children).some((c) => norm(c.textContent) === t),
       );
-    if (seen()) {
+      return els.some((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 8 || r.height < 8) return false;
+        if (
+          r.bottom <= 0 ||
+          r.right <= 0 ||
+          r.top >= innerHeight ||
+          r.left >= innerWidth
+        )
+          return false;
+        let opacity = 1;
+        for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+          const cs = getComputedStyle(n);
+          if (cs.visibility === "hidden" || cs.display === "none") return false;
+          opacity *= Number(cs.opacity);
+        }
+        if (opacity < 0.5) return false;
+        const touched = [
+          el,
+          ...Array.from(el.querySelectorAll<HTMLElement>("*")),
+        ];
+        const saved = touched.map((n) => n.style.pointerEvents);
+        for (const n of touched) n.style.pointerEvents = "auto";
+        const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
+        const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+        const hit = document.elementFromPoint(x, y);
+        touched.forEach((n, i) => (n.style.pointerEvents = saved[i] ?? ""));
+        return hit !== null && (hit === el || el.contains(hit));
+      });
+    };
+    if (visible()) {
       w[key] = Date.now();
       return;
     }
-    const mo = new MutationObserver(() => {
-      if (seen()) {
-        w[key] = Date.now();
-        mo.disconnect();
+    const probe = document.createElement("div");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText =
+      "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none;";
+    document.body.appendChild(probe);
+    const now = () => Number(document.timeline.currentTime ?? 0);
+    const start = now();
+    void (async () => {
+      // 30초(실제 시간)까지 그리기마다 본다
+      for (
+        let frames = 0;
+        now() - start < 30_000 && frames < 30_000 / 4;
+        frames += 1
+      ) {
+        await probe.animate(
+          [{ transform: "translateX(0)" }, { transform: "translateX(1px)" }],
+          { duration: 16 },
+        ).finished;
+        if (visible()) {
+          w[key] = Date.now();
+          break;
+        }
       }
-    });
-    mo.observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-    });
+      probe.remove();
+    })();
   }, text);
 }
 

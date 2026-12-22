@@ -412,6 +412,8 @@ test.describe("pressing a received keepsake card with reduced motion (12-22 #691
   }) => {
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(keepsakeImg(page, 2025).first()).toBeVisible();
+    // 알림 줄 2초는 페이지 시계로 센다: 멈춰 두면 느린 러너에서도 재기(1.5초, 실제 시간) 뒤에 알림 줄이 남아 있다
+    await freezeClock(page);
     expect(
       await artRangeWhilePressing(page, 2025, () =>
         receivedCard(page, 2025).click(),

@@ -216,6 +216,11 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await watchAppearance(page, COPY.keepsakeGuide);
     release();
     await expectFirstShown(page, ALL, COPY.keepsakeGuide, "나타난 때가 0초");
+    await expect
+      .poll(() => sinceAppearance(page, COPY.keepsakeGuide), {
+        message: "브라우저가 보인 때를 적었다",
+      })
+      .not.toBeNull();
     await freezeClock(page);
     const since = await sinceAppearance(page, COPY.keepsakeGuide);
     if (since === null) throw new Error("나타난 때를 적지 못했다");
