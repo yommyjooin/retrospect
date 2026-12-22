@@ -72,3 +72,17 @@ Context7 근거:
 - 유지: 키(↓↑ Home End Esc, Tab은 닫고 `tabNeighbor`), 포털, 위치·`onresize`, 뒤로 가기, 지연 로드, 올림·눌림 모양. wheel은 메뉴 밖이면 닫는다(덮개가 하던 일).
 - e2e는 PM이 부를 때 돈다(지금은 lint·check·vitest까지).
 - e2e 뒤 고침: (1) 누름 없는 click 판별을 `detail`에서 `click.pointerType`으로 바꿨다(시험의 만든 click은 detail 1이라 `detail`로는 못 가른다). (2) 메뉴 밖 누름이 둥근 모서리 바깥 한 점이어도 메뉴 상자 안이면 닫지 않는다(시험의 테두리 점 `m.x+2, m.y+2`가 반지름 12px 곡선 바깥이다).
+
+## QA 3차 (qa-reviewer, 2026-12-22, HEAD fb67e1b9): 반려
+
+- 실행: lint 0, check 0 오류, vitest 1206 통과, UI 인수 vitest 231 통과. e2e answer-menu·diary·season-view·madang-delete × chromium-390·webkit-390·chromium-360: 2013 통과, 24 건너뜀. `git diff eb10e066..fb67e1b9 -- web/tests/` 비어 있음(구현 커밋은 시험을 안 건드림).
+- 구조: 덮개·타이머·시간 비교가 없다. ⋯는 click 토글, 메뉴 밖은 문서 캡처 pointerdown(Radix DismissableLayer와 같은 꼴). 1·2차 재현(끌어 뗀 뒤 Esc·뒤로·줄 고르기, 250ms 뒤 새 누름)은 모두 풀림.
+- click.pointerType: Playwright Chromium·WebKit(webkit-2388)에서 click은 `PointerEvent`, 탭 "touch"·마우스 "mouse"·Enter "" (QA 재현). MDN은 click이 PointerEvent이고 옛 명세·옛 브라우저는 MouseEvent라고 적는다(Context7 /mdn/content). Safari가 몇 판부터 바꿨는지는 Context7 3번 안에서 확인하지 못했다.
+- 반려 (명세 "메뉴 밖 누름" 표 2줄 "그 누름 아래의 요소 … 그 누름으로 동작하지 않는다", M-3): 메뉴 밖 누름의 pointerdown에 `preventDefault`만 하고 전파를 막지 않아, pointer 이벤트로 움직이는 아래 요소가 그 누름으로 동작한다. 다이어리 한 장 화면에서 메뉴가 열린 채 메뉴 밖을 가로로 끌면 메뉴가 닫히고 다음 답으로 넘어간다(chromium-390·webkit-390 마우스, 재현). 같은 꼴로 마당 시트 손잡이(`Sheet.svelte` pointerdown 끌기)도 움직일 것으로 보인다(확인 안 함). Bits UI 판은 덮개가 막았다.
+  - 고칠 것: `web/src/lib/features/diary/AnswerMenu.svelte` 문서 캡처 pointerdown에서 메뉴 밖이면 `e.stopPropagation()`도 한다. QA가 이 한 줄을 넣어 보니 넘김이 멈췄고 answer-menu·diary/action-menu 267개(chromium-390·webkit-390)가 통과했다(되돌려 둠).
+  - 시험(test-designer): 메뉴가 열린 채 한 장 화면 밖 끌기 → 답이 넘어가지 않음. 마당 시트 손잡이 끌기 → 시트 그대로.
+- 권고 1 (옛 브라우저): click이 MouseEvent인 브라우저에서는 `pointerType`이 없어 포인터 탭이 키보드로 엶(첫 줄 강조)이 된다. 대표가 본 고장과 같은 모양이다. React Aria `isVirtualClick`처럼 `detail === 0 && !pointerType`일 때만 누름 없는 click으로 본다.
+- 권고 2: `swallowClick`은 click이 오지 않은 끌기 뒤 다음 pointerdown·keydown까지 문서 전체에 남는다. 그 사이 pointerdown 없이 오는 click(화면 읽기)은 먹힌다. 메뉴 밖 끌기 뒤 ⋯에 누름 없는 click을 보내면 열리지 않았다(QA 재현). Radix도 같은 꼴(터치 click 대기)이라 반려하지 않는다. `pointercancel`에서도 풀면 스크롤 끌기 경우는 줄어든다.
+- 권고 3: 포커스가 메뉴 밖으로 나가면 닫기(Radix `onFocusOutside`)가 없다. 화면 읽기로 메뉴 밖에 가도 메뉴가 남는다.
+- 시험과 명세: 새 시험은 명세 표를 따르고 구현 이름(덮개·class)에 기대지 않는다. 빠진 줄: 위 반려 줄(pointer로 움직이는 아래 요소), 메뉴 밖 끌기 뒤 누름 없는 click.
+- 수동 뮤테이션 5개 모두 잡힘: `swallowClick()` 제거, 밖 pointerdown `preventDefault` 제거, 포인터 엶을 키보드 엶으로, swallow의 pointerdown 풂 제거, 메뉴 상자 안 점 검사 제거.
