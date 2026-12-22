@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { createBody, draftQuestion, draftRevealQuestion, insertAtZoneEnd, limitHours, moveToZoneIndex, replaceQuestion } from './create';
+import {
+	createBody,
+	defaultTitle,
+	draftQuestion,
+	draftRevealQuestion,
+	insertAtZoneEnd,
+	insertAtZoneIndex,
+	limitHours,
+	moveToZoneIndex,
+	replaceQuestion,
+	rowAfterRemoval
+} from './create';
 import { dateRange, defaultRevealAt, seoulInstant, timeLabel } from './when';
 
 const texts = (l: { text: string }[]) => l.map((x) => x.text);
@@ -21,6 +32,42 @@ describe('질문 자리(flows 5 "고른 구역 맨 끝")', () => {
 		expect(texts(moveToZoneIndex(list, list[2]!.key, 0))).toEqual(['c', 'a', 'b', 'd']);
 		expect(texts(moveToZoneIndex(list, list[0]!.key, 2))).toEqual(['b', 'c', 'a', 'd']);
 		expect(texts(moveToZoneIndex(list, list[0]!.key, 3))).toEqual(['a', 'b', 'c', 'd']);
+	});
+});
+
+describe('빼기와 되돌리기(#675 5절)', () => {
+	const list = [draftQuestion('a', 'past'), draftQuestion('b', 'past'), draftQuestion('c', 'past'), draftQuestion('d', 'present')];
+	it('뺀 질문은 원래 구역의 원래 자리로 돌아온다', () => {
+		const b = list[1]!;
+		const rest = list.filter((x) => x.key !== b.key);
+		expect(texts(insertAtZoneIndex(rest, b, 1))).toEqual(['a', 'b', 'c', 'd']);
+		const a = list[0]!;
+		expect(texts(insertAtZoneIndex(list.filter((x) => x.key !== a.key), a, 0))).toEqual(['a', 'b', 'c', 'd']);
+	});
+	it('자리가 없으면 그 구역 맨 끝, 구역이 비어도 구역 차례를 지킨다', () => {
+		const rest = [list[0]!, list[3]!];
+		expect(texts(insertAtZoneIndex(rest, list[2]!, 5))).toEqual(['a', 'c', 'd']);
+		expect(texts(insertAtZoneIndex([list[3]!], list[0]!, 0))).toEqual(['a', 'd']);
+		expect(texts(insertAtZoneIndex([], list[0]!, 3))).toEqual(['a']);
+	});
+	it('뺀 뒤 포커스: 같은 구역 다음 줄, 앞 줄, 다음 구역 첫 줄, 앞 구역 끝 줄', () => {
+		const zone = (x: { zone: string }) => x.zone as 'past' | 'present' | 'future';
+		const a = draftQuestion('a', 'past');
+		const b = draftQuestion('b', 'past');
+		const c = draftQuestion('c', 'present');
+		const d = draftQuestion('d', 'future');
+		expect(rowAfterRemoval([a, b, c, d], zone, 'past', 0)?.text).toBe('a');
+		expect(rowAfterRemoval([a, c, d], zone, 'past', 1)?.text).toBe('a');
+		expect(rowAfterRemoval([a, d], zone, 'present', 0)?.text).toBe('d');
+		expect(rowAfterRemoval([a, b, c], zone, 'future', 0)?.text).toBe('c');
+		expect(rowAfterRemoval([], zone, 'past', 0)).toBeNull();
+	});
+});
+
+describe('시즌 이름 미리 채우기(#675 4절)', () => {
+	it('연말·관계 회고는 "{올해} {세트 이름}", 직접 짓기는 빈 칸', () => {
+		expect(defaultTitle('연말 회고', '2026')).toBe('2026 연말 회고');
+		expect(defaultTitle(null, '2026')).toBe('');
 	});
 });
 

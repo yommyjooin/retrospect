@@ -231,3 +231,25 @@ flows 0-15 "공유 결과 표(#357)"를 `invite-share.e2e.ts`에 더하고 가�
 변형 확인(버린 사본, 지금 CreateSeason에 ≡를 임시로 붙임): 구역 끝 ↑↓가 이웃 구역으로 옮기는 변형은 `create_arrow_keys_on_a_handle_…`·`create_arrow_keys_at_a_zone_edge_…`가, 알림 없는 변형은 `create_lift_then_press_…_and_announces`·`create_moving_by_keyboard_announces_each_move`가 잡았다. 화면 y 차례만으로는 구역 머리글 아래로 넘어간 것을 못 볼 수 있어 요청의 구역을 함께 본다.
 
 상태: 구현 전(새 테스트는 실패하는 것이 정상). `manage_has_no_handles_when_order_cannot_change_{after-reveal,closed}`는 지금도 통과한다(▲▼도 ≡도 없는 화면).
+
+### #675 (2026-12-22, test-designer): ≡ 는 편집 모드 안으로
+
+대표 12-22 #675 5절 "p2 ios 그대로로 해줘"(flows 10 "질문 다듬기의 편집 모드", 05 확정 표). 평소 줄은 [글 ›] 하나이고, "편집"을 누른 편집 모드에서만 [−][글][≡]이다. 편집 모드의 글은 버튼이 아니다. 들린 줄이 있으면 글을 눌러 그 자리에 놓는다(#674 그대로). 새 시험은 `../create-polish/`.
+
+바꾼 기존 테스트와 이유:
+
+| 파일 · 테스트 | 바꾼 것 | 이유 |
+|---|---|---|
+| `helpers.ts` `questionCard` | 이름에 "빼기"·"보관하기"가 든 버튼(편집 모드의 −, 이름 "{질문 글} 빼기")도 빼고 찾는다 | − 이름이 질문 글로 시작해 카드와 섞인다. 평소 모드에서는 결과가 같다 |
+| `create-steps.e2e.ts` `empty_season_name_blocks_next_with_an_error_under_the_field` | 3단계에서 "다음" 전에 이름 칸을 비운다(`fill('')`) | 연말 회고는 이름 칸을 "2026 연말 회고"로 미리 채운다(10 "시즌 이름 칸"). 빈 칸이 저절로 생기지 않는다 |
+| `question-drag.e2e.ts` `openCreateStep2`·`openManageQuestions` | 열고 나서 "편집"을 누른다(`{ edit: false }`면 누르지 않는다) | ≡ 는 편집 모드에서만 보인다 |
+| `question-drag.e2e.ts` 놓을 자리·끌기 목표(`create_lift_then_press_…` 둘, `create_while_lifted_…`, 끌기·길게 누르기 여섯, `manage_lift_then_press_…`, `manage_mouse_drag_…`, `manage_finger_drag_…`, `manage_a_long_press_…`, `manage_dragging_into_another_zone_…`) | `questionCard(…)` 대신 줄의 글(`rowText`)을 누르거나 목표로 삼는다 | 편집 모드의 글은 버튼이 아니다(`questionCard`는 버튼을 찾는다) |
+| `create_has_no_up_down_buttons_and_a_handle_per_question_in_zones_with_two_or_more` | 질문을 더할 때 "완료" → 더하기 → "편집". 평소 모드에 ≡ 0개도 본다 | 편집 모드에는 "+ 질문 더하기"가 없다 |
+| `create_handle_is_at_least_48px_…_does_not_overlap_its_question` → `…_does_not_overlap_its_minus`, `manage_handle_is_at_least_48px_and_does_not_overlap_its_question` → `…_its_minus` | 겹침을 같은 줄의 −와 본다 | 편집 모드에는 질문 카드 버튼이 없다. 누르는 자리는 −와 ≡다 |
+| `create_pressing_a_question_opens_its_edit_sheet_and_pressing_its_handle_lifts_it_without_a_sheet`, `manage_pressing_a_question_opens_its_sheet_and_pressing_its_handle_does_not` | 평소 모드에서 질문 → 고치기 시트를 보고, "편집"을 누른 뒤 ≡ 들기를 본다 | 두 동작이 다른 모드에 있다 |
+| `create_pressing_the_same_handle_again_or_escape_cancels_without_moving` | 끝의 "취소 뒤 질문 누르기는 고치기 시트"를 "편집 모드에서 글 누르기는 아무 일 없음 → '완료' 뒤 질문 누르기는 고치기 시트"로 | 편집 모드의 글은 눌러도 아무 일이 없다 |
+| `create_arrow_keys_on_a_handle_…`, `create_arrow_keys_at_a_zone_edge_…` | 평소 모드에서 질문을 더한 뒤 "편집" | 편집 모드에는 더하기가 없다 |
+| `create_handle_is_reached_by_tab_from_its_question_before_the_next_question` → `create_handle_is_reached_by_tab_from_its_minus_before_the_next_row` | − 에서 Tab → 그 줄 ≡, 다음 줄 − 보다 먼저 | 편집 모드 Tab 순서는 − → ≡ → 다음 줄 −(10 포커스 1). 글은 버튼이 아니다 |
+| `manage_has_no_handles_when_order_cannot_change_{after-reveal,closed}` | "편집"을 누른 뒤 − 는 있고 ≡ 는 없다 | Q10-675d 기본값 A: 공개 후·닫힌 시즌에도 "편집"이 있고 줄은 [−][글] |
+
+≡ 동작(들기·놓기·끌기·화살표·알림·요청)의 기대는 바꾸지 않았다.

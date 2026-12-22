@@ -529,3 +529,52 @@
 - **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+## N. 시즌 만들기 마지막 단계 (#675, 2026-12-22)
+
+공개일 질문 묶음, 고른 선택지 표시, 요약, 이름 미리 채우기를 다듬으며 본 것. 이미지 파일은 레포에 넣지 않았다. 원리만 가져왔다.
+
+### N-1. GOV.UK 디자인 시스템 "Check answers"와 요약 목록
+- URL: https://design-system.service.gov.uk/patterns/check-answers · https://design-system.service.gov.uk/components/summary-list/
+- 가져올 점: 끝 단계에서 "내가 적은 것"을 이름(키)과 값 한 쌍씩 보여 주고, 틀린 곳은 앞 단계로 돌아가 고친다.
+- 피할 점: 줄마다 "Change" 링크를 붙여 수정 단추를 늘리는 것(우리는 ←로 한 단계씩 돌아간다). 값이 길면 오른쪽 좁은 칸에 쌓이는 표 모양.
+
+### N-2. WCAG 1.4.1 "색만으로 알리지 않기"와 선택 카드 접근성 글
+- URL: https://www.w3.org/WAI/WCAG21/Understanding/use-of-color · https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast
+- 가져올 점: 고른 상태는 색 말고 모양(체크, 띠, 굵기, 눌림)이 하나 더 있어야 한다. 표시가 3:1 이상 대비.
+- 피할 점: 색 바탕만 바꾸는 선택 표시. 같은 카드 겉에 줄을 겹쳐 두르는 것(대표 12-22 반려).
+
+### N-3. 엽서 뒷면 배치 (인쇄·우편 안내 글 모음)
+- URL: https://v2.4over4.com/guide/what-goes-on-the-back-of-a-postcard · https://v2.4over4.com/guide/anatomy-of-a-postcard-key-parts-and-design
+- 가져올 점: 왼쪽에 쓴 글, 오른쪽 위 우표 자리, 아래 받는 사람 줄. 요약을 "엽서 한 장"으로 읽히게 한다.
+- 피할 점: 소인·우표 그림을 그대로 베끼기, 우표를 모으는 "수집" 느낌(개수 경쟁), 빈 우표 칸(빈 슬롯).
+
+### N-4. Apple HIG 텍스트 필드(지우기 단추, 자리표시자)
+- URL: https://developer.apple.com/design/human-interface-guidelines/text-fields
+- 가져올 점: 값이 있고 포커스일 때만 칸 안 오른쪽에 지우기(×) 단추. 미리 채운 값은 보통 글자 그대로.
+- 피할 점: 자리표시자에 필요한 정보를 넣는 것(치면 사라짐, 우리 system.md 9-3도 금지).
+
+## O. 질문 목록에서 바로 빼기 (#675 2차, 2026-12-22)
+
+한 줄에 누르는 곳이 셋 이상 되지 않는 방법을 찾으며 본 것. 검색으로 확인한 것과 확인하지 못한 것을 나눠 적는다.
+
+### O-1. Apple HIG 목록과 표, iOS 편집 모드
+- URL: https://developer.apple.com/design/human-interface-guidelines/lists-and-tables · https://learn.microsoft.com/en-gb/previous-versions/xamarin/ios/user-interface/controls/tables/editing
+- 가져올 점: 평소에는 줄이 글 하나만 누르게 두고, "편집"을 눌러야 줄마다 빼기 단추(왼쪽 빨간 원)와 순서 손잡이(오른쪽)가 나타난다. 빼기 단추를 누르면 한 번 더 "삭제"가 나온다(실수 방지). 편집 모드에서 줄을 눌러 고치지 않는다.
+- 피할 점: 두 번 누르는 확인을 만들기(서버 저장 전)에도 그대로 쓰는 것. 빨간색을 되돌릴 수 있는 빼기에 쓰는 것(우리 5-1: 꽉 찬 빨강은 되돌릴 수 없는 일에만).
+- 확인 못 한 것: HIG 본문의 삭제 단추 문장은 검색 요약만 봤다. 동작은 Xamarin 문서가 설명한다.
+
+### O-2. Material 3 목록 항목의 뒤쪽 내용과 메뉴
+- URL: https://developer.android.com/reference/kotlin/androidx/compose/material3/ListItem.composable · https://www.sap.com/design-system/fiori-design-android/v26-4/components/menu/usage
+- 가져올 점: 줄 맨 뒤에 점 세 개(⋯) 아이콘 하나를 두고 그 안에 줄 동작(옮기기, 빼기)을 모은다. 줄은 "글 + 단추 하나"다.
+- 피할 점: 메뉴 안으로 숨은 빼기를 처음 쓰는 사람이 못 찾는 것. 메뉴 열기가 한 번 더 든다.
+- 확인 못 한 것: m3.material.io 본문의 스와이프 지우기·스낵바 되돌리기 규칙은 이번 검색에서 못 찾았다.
+
+### O-3. 체크리스트 순서 손잡이 (Keep 계열, ClickUp 요청 글)
+- URL: https://feedback.clickup.com/new-mobile-app/p/enable-drag-drop-reordering-of-checklist-items-on-mobile-app
+- 가져올 점: 손잡이는 한 군데(줄 한쪽 끝)에 두고, 모바일에서는 늘 보이게 둔다. 우리 ≡ 규칙과 같다.
+- 피할 점: 사용자 요청 글이라 앱의 규정이 아니다. Todoist·Google Keep 모바일 동작은 공식 문서에서 확인하지 못했다.
+
+### O-4. 우리 말풍선 쓰기 시트 (`docs/design/flows/11-azit-diary.md` 975~977행)
+- 가져올 점: 칸 안 ×는 바로 없애고 확인이 없다. ≡는 끌기·눌러 옮기기·길게 누르기·키보드. 지금 말풍선 칸은 "글 + × + ≡"이지만 글이 입력칸(쓰는 곳)이라 누르는 곳이 둘로 센다.
+- 피할 점: 질문 줄의 글은 입력칸이 아니라 시트를 여는 단추라서, × 와 ≡ 를 같은 줄에 모두 놓으면 누르는 곳이 셋이 된다(대표 12-22 "버튼이 세개").

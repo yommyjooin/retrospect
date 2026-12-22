@@ -198,7 +198,7 @@
 		cursor: pointer;
 	}
 	.nav:hover {
-		background: var(--cta-soft, #ffe9d2);
+		background: var(--cta-soft);
 	}
 	.week,
 	.row {
@@ -231,7 +231,7 @@
 		cursor: pointer;
 	}
 	.day:hover:not(.off):not(.sel) {
-		background: var(--cta-soft, #ffe9d2);
+		background: var(--cta-soft);
 	}
 	.day:focus-visible {
 		outline: 3px dashed var(--link);

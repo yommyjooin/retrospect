@@ -7,6 +7,9 @@
 // 대표 12-17 "≡ 끌기 만 … 그 버튼 눌러서 옮기거나, 길게 눌러 옮기거나 해야함, 위아래 버튼은 없앰", flows 11 "쓰기 시트" 순서 줄,
 // 시안 design/current/azit-bubble-552.md "순서 (order-idle · order-lifted · order-dropped)".
 // 말풍선과 다른 것(20자·3개 상한·"첫째 말풍선" 이름·문구)은 가져오지 않는다. 명세에 없어 가정한 것은 README "#674" 절.
+// #675(대표 12-22 "p2 ios 그대로로 해줘", flows 10 "질문 다듬기의 편집 모드"): ≡ 는 "편집"을 누른 편집 모드에서만 보인다.
+// 편집 모드의 질문 글은 버튼이 아니다. 들린 줄이 있으면 글을 눌러 그 자리에 놓는다(#674 그대로). 그래서 여는 손잡이가 "편집"을 누르고,
+// 놓을 자리는 글(rowText)로 누른다. 평소 모드의 글 누르기 = 고치기 시트는 평소 모드에서 본다(README "#675").
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installApi, q, type FakeApi, type SeedSeason } from './fake-api';
 import {
@@ -37,6 +40,20 @@ const handle = (p: Page | Locator, text: string) =>
 const allHandles = (p: Page) => p.getByRole('button', { name: /옮기기|들었어요/ });
 /** 지금 들린 손잡이(aria-pressed="true", 시안 order-lifted) */
 const liftedHandles = (p: Page) => allHandles(p).and(p.locator('[aria-pressed="true"]'));
+/** #675 편집 모드: "편집" / "완료" 단추, 줄의 −("{글} 빼기" 또는 "{글} 보관하기"), 줄의 글(편집 모드에서는 버튼이 아니다) */
+const editButton = (p: Page) => p.getByRole('button', { name: '편집', exact: true });
+const doneButton = (p: Page) => p.getByRole('button', { name: '완료', exact: true });
+const minus = (p: Page, text: string) =>
+	p.getByRole('button', { name: new RegExp(`^\\s*${escapeRe(text)}\\s*(빼기|보관하기)\\s*$`) });
+const rowText = (p: Page, text: string) => p.getByText(text, { exact: true }).first();
+async function enterEdit(page: Page): Promise<void> {
+	await editButton(page).click();
+	await expect(doneButton(page)).toBeVisible();
+}
+async function leaveEdit(page: Page): Promise<void> {
+	await doneButton(page).click();
+	await expect(editButton(page)).toBeVisible();
+}
 /** 옛 ▲▼ 버튼(#171 "끌기 대신"): 이름이 "위로"·"아래로"로 끝나거나(질문 글 뒤에 붙은 꼴 포함) ▲▼가 든 버튼, 또는 ▲▼ 글 */
 const upDownButtons = (p: Page) =>
 	p
@@ -134,10 +151,11 @@ const [P1, P2, P3, P4, NOW_Q, NEXT_Q] = YEAR_END.map((x) => x.text) as [string, 
 const PAST = [P1, P2, P3, P4];
 const ALL_CREATE = [P1, P2, P3, P4, NOW_Q, NEXT_Q];
 
-async function openCreateStep2(page: Page): Promise<FakeApi> {
+async function openCreateStep2(page: Page, { edit = true }: { edit?: boolean } = {}): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true });
 	await toStep2(page, '연말 회고');
 	await expectOrder(page, ALL_CREATE);
+	if (edit) await enterEdit(page);
 	return api;
 }
 
@@ -160,37 +178,43 @@ test.describe('create step 2: question order by handle', () => {
 		await expect(handle(page, NOW_Q)).toHaveCount(0);
 		await expect(handle(page, NEXT_Q)).toHaveCount(0);
 		await expect(allHandles(page)).toHaveCount(4);
+		// #675: 편집 모드에서는 "+ 질문 더하기"가 없다. 평소 모드에서 더하고 다시 편집 모드로
+		await leaveEdit(page);
+		await expect(allHandles(page), '#675: 평소 모드에는 ≡ 가 없다').toHaveCount(0);
 		await addQuestion(page, '오늘 더한 질문은?', '오늘');
+		await enterEdit(page);
 		await expect(handle(page, NOW_Q), '오늘 구역이 둘이 되면 ≡가 생긴다').toHaveCount(1);
 		await expect(handle(page, '오늘 더한 질문은?')).toHaveCount(1);
 	});
 
-	test('create_handle_is_at_least_48px_inside_the_screen_and_does_not_overlap_its_question', async ({ page }) => {
+	test('create_handle_is_at_least_48px_inside_the_screen_and_does_not_overlap_its_minus', async ({ page }) => {
 		await openCreateStep2(page);
 		const vw = page.viewportSize()?.width ?? 0;
 		for (const t of PAST) {
 			const h = await handle(page, t).boundingBox();
-			const c = await questionCard(page, t).boundingBox();
+			// #675: 편집 모드의 글은 버튼이 아니라 겹침은 같은 줄의 −(누르는 자리)와 본다
+			const c = await minus(page, t).boundingBox();
 			expect(h, `≡ 상자: ${t}`).not.toBeNull();
-			expect(c, `질문 상자: ${t}`).not.toBeNull();
+			expect(c, `− 상자: ${t}`).not.toBeNull();
 			if (!h || !c) continue;
 			expect(h.width, '≡ 폭 48 이상(시안 azit-bubble-552 "≡ 48×48")').toBeGreaterThanOrEqual(47.5);
 			expect(h.height, '≡ 높이 48 이상').toBeGreaterThanOrEqual(47.5);
 			expect(h.x, '≡가 화면 왼쪽 안').toBeGreaterThanOrEqual(0);
 			expect(h.x + h.width, '≡가 화면 오른쪽 안').toBeLessThanOrEqual(vw + 0.5);
-			expect(overlaps(h, c), '≡와 질문 누르는 자리가 겹치지 않는다').toBe(false);
+			expect(overlaps(h, c), '≡와 − 누르는 자리가 겹치지 않는다').toBe(false);
 		}
 	});
 
 	test('create_pressing_a_question_opens_its_edit_sheet_and_pressing_its_handle_lifts_it_without_a_sheet', async ({
 		page
 	}) => {
-		await openCreateStep2(page);
+		await openCreateStep2(page, { edit: false });
 		await questionCard(page, P2).click();
-		await expect(dialog(page), '질문 누르기 = 고치기 시트(flows 5 화면 순서)').toBeVisible();
+		await expect(dialog(page), '평소 모드: 질문 누르기 = 고치기 시트(flows 5 화면 순서)').toBeVisible();
 		await expect(liftedHandles(page), '질문 누르기는 들지 않는다').toHaveCount(0);
 		await page.keyboard.press('Escape');
 		await expect(dialog(page)).toHaveCount(0);
+		await enterEdit(page);
 		await handle(page, P2).click();
 		await expect(handle(page, P2), '≡ 누르기 = 들기(aria-pressed, 시안 order-lifted)').toHaveAttribute(
 			'aria-pressed',
@@ -206,7 +230,7 @@ test.describe('create step 2: question order by handle', () => {
 		await openCreateStep2(page);
 		await handle(page, P4).click();
 		const before = await statusTexts(page);
-		await questionCard(page, P1).click();
+		await rowText(page, P1).click();
 		// 들린 줄이 그 줄 자리로 들어가고 나머지는 한 칸씩 밀린다(시안 "누르기만")
 		await expectOrder(page, [P4, P1, P2, P3, NOW_Q, NEXT_Q]);
 		await expect(dialog(page), '들린 동안 질문 누르기는 놓기이고 고치기 시트가 아니다').toHaveCount(0);
@@ -217,7 +241,7 @@ test.describe('create step 2: question order by handle', () => {
 	test('create_lift_then_press_a_lower_question_puts_it_in_that_place', async ({ page }) => {
 		await openCreateStep2(page);
 		await handle(page, P1).click();
-		await questionCard(page, P3).click();
+		await rowText(page, P3).click();
 		await expectOrder(page, [P2, P3, P1, P4, NOW_Q, NEXT_Q]);
 	});
 
@@ -233,7 +257,11 @@ test.describe('create step 2: question order by handle', () => {
 		await page.keyboard.press('Escape');
 		await expect(liftedHandles(page), 'Esc는 취소').toHaveCount(0);
 		await expectOrder(page, ALL_CREATE);
-		// 취소 뒤 질문 누르기는 다시 고치기 시트
+		// 취소 뒤: 편집 모드의 글 누르기는 아무 일 없다(#675). "완료" 뒤 평소 모드에서 질문 누르기는 다시 고치기 시트
+		await rowText(page, P1).click();
+		await expect(dialog(page)).toHaveCount(0);
+		await expectOrder(page, ALL_CREATE);
+		await leaveEdit(page);
 		await questionCard(page, P1).click();
 		await expect(dialog(page)).toBeVisible();
 	});
@@ -244,7 +272,7 @@ test.describe('create step 2: question order by handle', () => {
 		const api = await openCreateStep2(page);
 		await handle(page, P1).click();
 		await expect(handle(page, P1)).toHaveAttribute('aria-pressed', 'true');
-		await questionCard(page, NEXT_Q).click();
+		await rowText(page, NEXT_Q).click();
 		// PM 결정(#674 QA 1차): 들린 동안 다른 구역 질문 누르기는 들기만 취소한다. 고치기 시트를 열지 않는다
 		await expect(dialog(page), '들린 동안 누름은 고치기 시트를 열지 않는다').toHaveCount(0);
 		await expect(liftedHandles(page), '다른 구역 누름 = 들기 취소').toHaveCount(0);
@@ -257,7 +285,7 @@ test.describe('create step 2: question order by handle', () => {
 	test('create_dragging_the_handle_with_a_mouse_moves_the_question_within_its_zone_and_announces', async ({ page }) => {
 		await openCreateStep2(page);
 		const before = await statusTexts(page);
-		const target = await center(questionCard(page, P4));
+		const target = await center(rowText(page, P4));
 		await mouseDrag(page, handle(page, P1), {
 			x: target.x,
 			y: target.box.y + target.box.height * 0.8
@@ -270,7 +298,7 @@ test.describe('create step 2: question order by handle', () => {
 	test('create_dragging_the_handle_with_a_finger_moves_the_question_within_its_zone', async ({ page, browserName }) => {
 		test.skip(browserName !== 'chromium', '터치 끌기는 Chromium CDP 터치로 흉내 낸다');
 		await openCreateStep2(page);
-		const target = await center(questionCard(page, P1));
+		const target = await center(rowText(page, P1));
 		await touchDrag(page, handle(page, P4), {
 			x: target.x,
 			y: target.box.y + target.box.height * 0.2
@@ -281,7 +309,7 @@ test.describe('create step 2: question order by handle', () => {
 
 	test('create_dragging_past_the_zone_edge_keeps_the_question_in_its_zone', async ({ page }) => {
 		const api = await openCreateStep2(page);
-		const target = await center(questionCard(page, NEXT_Q));
+		const target = await center(rowText(page, NEXT_Q));
 		await mouseDrag(page, handle(page, P1), { x: target.x, y: target.y });
 		await expect(dialog(page)).toHaveCount(0);
 		const order = await screenOrder(page, ALL_CREATE);
@@ -297,7 +325,7 @@ test.describe('create step 2: question order by handle', () => {
 		// 대표 12-17 "길게 눌러 옮기거나": 400ms 넘게 누른 뒤 떼고, 놓을 자리를 누른다(시안 "길게 누르기")
 		await touchDrag(page, handle(page, P3), null, 700);
 		await expect(handle(page, P3)).toHaveAttribute('aria-pressed', 'true');
-		const place = await center(questionCard(page, P1));
+		const place = await center(rowText(page, P1));
 		await page.touchscreen.tap(place.x, place.y);
 		await expectOrder(page, [P3, P1, P2, P4, NOW_Q, NEXT_Q]);
 		await expect(dialog(page)).toHaveCount(0);
@@ -311,14 +339,15 @@ test.describe('create step 2: question order by handle', () => {
 		await expect(handle(page, P3)).toHaveAttribute('aria-pressed', 'true');
 		await page.waitForTimeout(400);
 		await expect(handle(page, P3), '뗀 뒤에도 들린 채').toHaveAttribute('aria-pressed', 'true');
-		const place = await center(questionCard(page, P1));
+		const place = await center(rowText(page, P1));
 		await page.touchscreen.tap(place.x, place.y);
 		await expectOrder(page, [P3, P1, P2, P4, NOW_Q, NEXT_Q]);
 	});
 
 	test('create_arrow_keys_on_a_handle_move_it_one_step_within_its_zone_and_keep_focus', async ({ page }) => {
-		await openCreateStep2(page);
+		await openCreateStep2(page, { edit: false });
 		await addQuestion(page, '오늘 더한 질문은?', '오늘');
+		await enterEdit(page);
 		const NOW2 = '오늘 더한 질문은?';
 		const all = [P1, P2, P3, P4, NOW_Q, NOW2, NEXT_Q];
 		await expectOrder(page, all);
@@ -340,9 +369,10 @@ test.describe('create step 2: question order by handle', () => {
 	});
 
 	test('create_arrow_keys_at_a_zone_edge_change_neither_the_order_nor_the_zone_in_the_request', async ({ page }) => {
-		const api = await openCreateStep2(page);
+		const api = await openCreateStep2(page, { edit: false });
 		const NOW2 = '오늘 더한 질문은?';
 		await addQuestion(page, NOW2, '오늘');
+		await enterEdit(page);
 		await handle(page, P4).focus();
 		await page.keyboard.press('ArrowDown');
 		await handle(page, NOW_Q).focus();
@@ -375,17 +405,18 @@ test.describe('create step 2: question order by handle', () => {
 		await expectAnnouncedAfter(page, first);
 	});
 
-	test('create_handle_is_reached_by_tab_from_its_question_before_the_next_question', async ({ page, browserName }) => {
+	test('create_handle_is_reached_by_tab_from_its_minus_before_the_next_row', async ({ page, browserName }) => {
 		test.skip(browserName !== 'chromium', 'WebKit은 기본 설정에서 Tab이 단추를 건너뛴다(azit-bubble README 6)');
 		await openCreateStep2(page);
-		await questionCard(page, P2).focus();
+		// #675: 편집 모드 Tab 순서는 − → ≡ → 다음 줄 −(글은 버튼이 아니다)
+		await minus(page, P2).focus();
 		let reached = false;
 		for (let i = 0; i < 3 && !reached; i += 1) {
 			await page.keyboard.press('Tab');
-			if (await questionCard(page, P3).evaluate((el) => el === document.activeElement)) break;
+			if (await minus(page, P3).evaluate((el) => el === document.activeElement)) break;
 			reached = await handle(page, P2).evaluate((el) => el === document.activeElement);
 		}
-		expect(reached, '질문 → (Tab) → 그 질문의 ≡, 다음 질문보다 먼저').toBe(true);
+		expect(reached, '− → (Tab) → 그 줄의 ≡, 다음 줄보다 먼저').toBe(true);
 	});
 
 	test('create_the_moved_order_is_the_order_in_the_create_request', async ({ page }) => {
@@ -433,7 +464,11 @@ const savedOrder = (api: FakeApi) =>
 		.sort((a, b) => a.position - b.position)
 		.map((x) => x.text);
 
-async function openManageQuestions(page: Page, seed: SeedSeason = {}): Promise<FakeApi> {
+async function openManageQuestions(
+	page: Page,
+	seed: SeedSeason = {},
+	{ edit = true }: { edit?: boolean } = {}
+): Promise<FakeApi> {
 	const api = await installApi(page, {
 		loggedIn: true,
 		seasons: [{ questions: seedQuestions(), ...seed }]
@@ -442,6 +477,7 @@ async function openManageQuestions(page: Page, seed: SeedSeason = {}): Promise<F
 	await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
 	await manageRow(page, '질문').click();
 	await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+	if (edit) await enterEdit(page);
 	return api;
 }
 
@@ -458,12 +494,12 @@ test.describe('manage tidy questions: question order by handle', () => {
 		await expect(handle(page, F.text), '가정: 구역에 하나면 ≡ 없음').toHaveCount(0);
 	});
 
-	test('manage_handle_is_at_least_48px_and_does_not_overlap_its_question', async ({ page }) => {
+	test('manage_handle_is_at_least_48px_and_does_not_overlap_its_minus', async ({ page }) => {
 		await openManageQuestions(page);
 		const vw = page.viewportSize()?.width ?? 0;
 		for (const x of [A, B, D]) {
 			const h = await handle(page, x.text).boundingBox();
-			const c = await questionCard(page, x.text).boundingBox();
+			const c = await minus(page, x.text).boundingBox();
 			expect(h).not.toBeNull();
 			expect(c).not.toBeNull();
 			if (!h || !c) continue;
@@ -475,12 +511,13 @@ test.describe('manage tidy questions: question order by handle', () => {
 	});
 
 	test('manage_pressing_a_question_opens_its_sheet_and_pressing_its_handle_does_not', async ({ page }) => {
-		const api = await openManageQuestions(page);
+		const api = await openManageQuestions(page, {}, { edit: false });
 		await questionCard(page, A.text).click();
 		await expect(dialog(page)).toBeVisible();
 		await expect(liftedHandles(page)).toHaveCount(0);
 		await page.keyboard.press('Escape');
 		await expect(dialog(page)).toHaveCount(0);
+		await enterEdit(page);
 		await handle(page, A.text).click();
 		await expect(handle(page, A.text)).toHaveAttribute('aria-pressed', 'true');
 		await expect(dialog(page)).toHaveCount(0);
@@ -506,7 +543,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 	test('manage_lift_then_press_a_place_saves_zone_index_and_the_order_stays_after_reopening', async ({ page }) => {
 		const api = await openManageQuestions(page);
 		await handle(page, C.text).click();
-		await questionCard(page, A.text).click();
+		await rowText(page, A.text).click();
 		await expect(dialog(page)).toHaveCount(0);
 		await expectOrder(page, [C.text, A.text, B.text, D.text, E.text, F.text]);
 		await expect.poll(() => questionPatches(api).length).toBe(1);
@@ -526,7 +563,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 	test('manage_mouse_drag_saves_zone_index_and_announces', async ({ page }) => {
 		const api = await openManageQuestions(page);
 		const before = await statusTexts(page);
-		const target = await center(questionCard(page, C.text));
+		const target = await center(rowText(page, C.text));
 		await mouseDrag(page, handle(page, A.text), {
 			x: target.x,
 			y: target.box.y + target.box.height * 0.8
@@ -542,7 +579,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 	test('manage_finger_drag_saves_zone_index', async ({ page, browserName }) => {
 		test.skip(browserName !== 'chromium', '터치 끌기는 Chromium CDP 터치로 흉내 낸다');
 		const api = await openManageQuestions(page);
-		const target = await center(questionCard(page, D.text));
+		const target = await center(rowText(page, D.text));
 		await touchDrag(page, handle(page, E.text), {
 			x: target.x,
 			y: target.box.y + target.box.height * 0.2
@@ -558,7 +595,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 		await touchDrag(page, handle(page, C.text), null, 1500);
 		await page.waitForTimeout(400);
 		await expect(handle(page, C.text), '뗀 뒤에도 들린 채').toHaveAttribute('aria-pressed', 'true');
-		const place = await center(questionCard(page, A.text));
+		const place = await center(rowText(page, A.text));
 		await page.touchscreen.tap(place.x, place.y);
 		await expectOrder(page, [C.text, A.text, B.text, D.text, E.text, F.text]);
 		await expect.poll(() => questionPatches(api).length).toBe(1);
@@ -577,7 +614,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 
 	test('manage_dragging_into_another_zone_never_changes_its_zone', async ({ page }) => {
 		const api = await openManageQuestions(page);
-		const target = await center(questionCard(page, F.text));
+		const target = await center(rowText(page, F.text));
 		await mouseDrag(page, handle(page, A.text), { x: target.x, y: target.y });
 		await expect(dialog(page)).toHaveCount(0);
 		await expect.poll(() => screenOrder(page, VISIBLE).then((o) => o.slice(3))).toEqual([D.text, E.text, F.text]);
@@ -624,8 +661,10 @@ test.describe('manage tidy questions: question order by handle', () => {
 	for (const [id, seed] of noHandleCases) {
 		test(`manage_has_no_handles_when_order_cannot_change_${id}`, async ({ page }) => {
 			// flows 5 분기표: 공개 후·닫힌 시즌은 순서 끌기 없음(Q5-7, Q5-14, Q10-10)
+			// #675 Q10-675d 기본값 A: 이 단계에도 "편집"이 있고 편집 모드의 줄은 [−][글], ≡ 없음
 			await openManageQuestions(page, seed);
 			await expect(page.getByText(A.text, { exact: true }).first()).toBeVisible();
+			await expect(minus(page, A.text), '편집 모드의 −').toHaveCount(1);
 			await expect(allHandles(page)).toHaveCount(0);
 			await expect(upDownButtons(page)).toHaveCount(0);
 		});
