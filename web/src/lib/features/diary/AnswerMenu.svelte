@@ -22,7 +22,7 @@
 		answerId: string;
 		rows: readonly Row[];
 		onpick: (row: Row) => void;
-		/** 답 화면(#691, system.md 6-0): 폭은 내용 맞춤(최소 128, 최대 min(240, 화면 폭 − 40)), 줄 높이 48. 다이어리 목록은 지금 그대로(232 고정, 줄 52) */
+		/** 답 화면(#691, system.md 6-0): 폭은 내용 맞춤(최소 128, 최대 min(240, 화면 폭 − 40)), 줄 높이 48. 다이어리 목록은 폭 232 고정이다. 줄 높이는 모든 ⋯ 메뉴가 48(system.md 6-0) */
 		fit?: boolean;
 	};
 	let { answerId, rows, onpick, fit = false }: Props = $props();
@@ -353,7 +353,7 @@
 	:global(.dm-item) {
 		display: flex;
 		align-items: center;
-		min-height: 52px;
+		min-height: 48px;
 		padding: 0 12px;
 		border-radius: 8px;
 		font: var(--t-row);
@@ -369,7 +369,6 @@
 		max-width: min(240px, calc(100vw - 40px));
 	}
 	:global(.dm-fit .dm-item) {
-		min-height: 48px;
 		padding: 0 14px;
 	}
 	:global(.dm-item + .dm-item) {
