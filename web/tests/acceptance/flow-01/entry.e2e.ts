@@ -4,16 +4,19 @@
 // docs/design/mobile-a4.md 12-06 6차(Q7-14)·8차 1·2·27·28·9차 16·10차(Q1-10 20초),
 // docs/architecture/web-client.md 1-2(경로), web-client-scene.md 3-3·4-4, contracts/seasons.md GET /invites/{code}(people_count).
 import { expect, test, type Page } from '@playwright/test';
+import { dayLabel } from '../date-rule/date-label';
 import { CODE, CODE_NORMAL, installApi } from './fake-api';
 import {
 	CLOTH_HEX,
 	HAIR_HEX,
+	SAME_YEAR_REVEAL_AT,
 	SKIN_HEX,
 	YARD_PATH,
 	alertWith,
 	anyStatusText,
 	colorCounts,
 	openSheet,
+	pinDeviceClock,
 	questionSheet,
 	statusWith,
 	tree,
@@ -47,7 +50,9 @@ test.describe('invite link opens the yard', () => {
 	});
 
 	test('yard_shows_reveal_chip_with_the_seasons_reveal_date', async ({ page }) => {
-		await installApi(page);
+		// #717: 기기와 공개일을 같은 해로 고정한다(실제 날짜에 기대면 서울 12-23부터 공개일이 다음 해가 된다)
+		await pinDeviceClock(page);
+		await installApi(page, { revealAt: SAME_YEAR_REVEAL_AT });
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		await expect(page.getByText('12월 25일 공개 예정')).toBeVisible();
@@ -243,7 +248,9 @@ test.describe('first load fails', () => {
 
 test.describe('bubbles on entering the yard', () => {
 	test('invite_bubble_says_leave_one_answer_and_the_seasons_reveal_date', async ({ page }) => {
-		await installApi(page);
+		// #717: 기기 서울 2026-12-20, 공개일 서울 2026-12-25(같은 해). 실제 날짜에 기대지 않는다.
+		await pinDeviceClock(page);
+		await installApi(page, { revealAt: SAME_YEAR_REVEAL_AT });
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		// 12-06 8차 2: "답을 하나 남겨 주세요. / {날짜}에 함께 공개돼요." 가짜 시즌의 공개일은 12월 25일(서울).
@@ -356,6 +363,64 @@ async function figureSignatures(page: Page): Promise<string[]> {
 	}
 	return out;
 }
+
+/**
+ * 초대 말풍선 본문의 날짜(#717). 01-entry 2: "12월 25일"은 그 시즌 공개일로 바뀐다. 날짜 글자는 0-16 규칙(모든 화면 같은 규칙):
+ * 서울 날짜, 기준 해는 기기 지금의 서울 해, 같은 해면 "12월 25일", 다르면 "2027년 1월 5일". 공개일이 가까워도 본문은 그대로다.
+ * 기대값은 date-rule/date-label.ts(명세 표를 옮긴 계산기)로 낸다. 말풍선 본문에서 "{날짜}에 함께 공개돼요." 앞의 날짜 글자를 통째로 비교한다.
+ */
+async function inviteBubbleDate(page: Page, device: string, revealAt: string): Promise<string> {
+	await pinDeviceClock(page, device);
+	await installApi(page, { revealAt });
+	await page.goto(YARD_PATH);
+	await expect(tree(page)).toBeVisible();
+	const bubble = statusWith(page, /답을 하나 남겨 주세요\./);
+	await expect(bubble).toBeVisible();
+	const text = (await bubble.innerText()).replace(/\s+/g, ' ').trim();
+	const m = /답을 하나 남겨 주세요\.\s*(.+?)에 함께 공개돼요\./.exec(text);
+	if (!m?.[1]) throw new Error(`말풍선 본문 모양이 다르다: ${text}`);
+	return m[1].trim();
+}
+
+test.describe('invite bubble reveal date follows the screen date rule', () => {
+	for (const [id, device, revealAt] of [
+		// 오늘(#717에서 깨진 날): 공개일 이틀 전에도 같은 본문
+		['two_days_before_reveal', '2026-12-23T09:00:00+09:00', SAME_YEAR_REVEAL_AT],
+		['day_before_reveal', '2026-12-24T12:00:00+09:00', SAME_YEAR_REVEAL_AT],
+		['three_weeks_before_reveal', '2026-12-04T12:00:00+09:00', SAME_YEAR_REVEAL_AT],
+		// 공개일이 다음 해(서울 12-23부터 가짜 API 기본값이 이렇다)
+		['reveal_next_year', '2026-12-23T09:00:00+09:00', '2027-12-25T00:00:00+09:00']
+	] as const) {
+		test(`invite_bubble_date_${id}`, async ({ page }) => {
+			const got = await inviteBubbleDate(page, device, revealAt);
+			expect(got).toBe(dayLabel(revealAt, device));
+		});
+	}
+
+	test.describe('device clock in UTC', () => {
+		// 기기 시간대나 UTC로 날짜·해를 계산하면 아래 반례에서 걸린다(0-16 시간대·기준 해)
+		test.use({ timezoneId: 'UTC' });
+		const NEW_YEAR_REVEAL = '2027-01-05T00:00:00+09:00';
+
+		test('invite_bubble_date_has_the_year_one_minute_before_seoul_new_year', async ({ page }) => {
+			// 서울 2026-12-31 23:59(UTC 14:59). 페이지가 뜨는 사이 시계가 흘러도 서울 해가 바뀌지 않게 1분 앞
+			const got = await inviteBubbleDate(page, '2026-12-31T14:59:00Z', NEW_YEAR_REVEAL);
+			expect(got).toBe('2027년 1월 5일');
+		});
+
+		test('invite_bubble_date_drops_the_year_at_seoul_new_year_while_utc_is_still_dec_31', async ({ page }) => {
+			// 서울 2027-01-01 0시(UTC로는 아직 2026-12-31 15:00)
+			const got = await inviteBubbleDate(page, '2026-12-31T15:00:00Z', NEW_YEAR_REVEAL);
+			expect(got).toBe('1월 5일');
+		});
+
+		test('invite_bubble_date_is_the_seoul_date_of_a_utc_reveal_at', async ({ page }) => {
+			// reveal_at을 UTC로 받아도(서울 12-25 0시 = UTC 12-24 15:00) 서울 날짜로 보인다
+			const got = await inviteBubbleDate(page, '2026-12-20T03:00:00Z', '2026-12-24T15:00:00Z');
+			expect(got).toBe('12월 25일');
+		});
+	});
+});
 
 test.describe('back figures on the snow path before leaving an answer', () => {
 	for (const count of [0, 3, 7]) {
