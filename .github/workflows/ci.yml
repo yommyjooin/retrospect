@@ -596,6 +596,7 @@ jobs:
           tests/acceptance/season-view/one-page.e2e.ts
           tests/acceptance/season-view/height.e2e.ts
           tests/acceptance/auth-check-failure
+          tests/acceptance/create-polish/edit-create.e2e.ts
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
