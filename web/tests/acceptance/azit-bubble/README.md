@@ -182,3 +182,12 @@
 - 그대로 둔 것: "편집 단추 자리 그대로" 두 시험, 초점 순서(편집 단추 다음은 방 아래), 말풍선 위에 단추 없음.
 - 머리 닉네임(PM 기본값 2)은 대표가 시안을 먼저 보기로 해 쓰지 않았다(12-22).
 - 12-22 #677 뒤: "편집 단추 자리 그대로" 두 시험은 `settledBoxOf`로 잰다(글꼴 준비 뒤 150ms 사이 두 번 같은 값). 단추 줄이 방 아래 흐름 안이라 위쪽 배치가 끝나기 전에 재면 몇 px 다르다(webkit-390 병렬에서 8.4px 한 번). 멈춘 값끼리 비교라 실제 자리 옮김은 그대로 잡힌다.
+
+## 12-22 #691: 안내 말풍선 한 번 재생·멈춤 단추 조건·쓰기 안내 숨김
+
+명세: flows 11 "안내 말풍선의 한 번 재생 (12-22 #691)", "쓰기 안내 숨김 (12-22 #691)", 멈춤 단추 보이는 조건(목록 여럿만). 대표 원문 "a로 하고"(Q11-691a A), "이어보기/멈추기 버튼은, 내 아지트에서만, 말풍선 편집했고 여러개 있을 때 보이기". 새 시험은 `../azit-691/`.
+
+바꾼 기존 테스트(acceptance-change):
+- `mine.e2e.ts`: `empty_azit_guide_alternates_keepsake_guide_then_write_guide_forever` → `empty_azit_guide_plays_once_keepsake_guide_then_write_guide_and_stays_on_the_write_guide`(①→② 한 번 뒤 쓰기 안내에 섬).
+- `pause.e2e.ts`: `pause_badge_is_shown_when_the_bubble_moves_{id}` → `pause_badge_is_shown_when_there_are_two_or_more_bubbles_{three-bubbles,two-bubbles}`(안내 말풍선 두 줄을 뺌, `../azit-691/play.e2e.ts` `pause_button_is_absent_…`가 대신). `the_guide_bubble_has_nothing_on_it_and_the_room_shows_the_pause_and_edit_buttons` → `the_guide_bubble_has_nothing_on_it_and_the_room_shows_only_the_edit_button`. 지움: `the_write_guide_bobs_until_the_badge_is_pressed_and_bobs_again_after_resume`, `the_badge_itself_does_not_bob_with_the_guide`, `pausing_the_two_guides_stops_both_the_text_change_and_the_bob`(안내 말풍선에 멈춤 단추가 없다). `while_badge_paused_clearing_all_stands_the_guide_on_its_first_text_without_bob` → `while_badge_paused_clearing_all_hides_the_write_guide_leaves_the_keepsake_guide_standing_and_removes_the_pause_button`(멈춤 경계 12-22 줄, 다시 여럿 저장하면 ▶). `mouse_over_the_guide_holds_the_text_but_not_the_bob`: 흔들림을 재는 시간을 2.7초 → 2초(흔들림은 나타난 뒤 4.8초까지).
+- `save.e2e.ts`: `saving_an_empty_list_clears_brings_the_two_guides_back_and_shows_the_cleared_toast` → `saving_an_empty_list_clears_shows_the_cleared_toast_and_leaves_only_the_keepsake_guide_standing`(0개 저장 = 쓰기 안내 숨김).

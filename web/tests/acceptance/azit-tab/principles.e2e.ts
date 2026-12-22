@@ -127,7 +127,9 @@ test.describe('no counts', () => {
 				let text = (await textOutsideTabs(page)).replace(/\s+/g, ' ');
 				for (const k of soon) text = text.replace(new RegExp(escapeRe(COPY.upcomingLine(dayLabel(k.reveal_at ?? '', NOW))).replace(/ /g, '\\s*'), 'g'), ' ');
 				for (const k of list) text = text.replaceAll(keepsakeName(k.year, k.object_type), ' ');
-				expect(text, '이름·날짜 말고 숫자 없음').not.toMatch(/\d/);
+				// 12-22 #691: 엽서 카드의 소인에는 그 해 네 자리만 있다(찍은 날·차례 없음)
+				for (const k of list) text = text.replace(new RegExp(`(?<!\\d)${k.year}(?!\\d)`, 'g'), ' ');
+				expect(text, '이름·날짜·소인의 해 말고 숫자 없음').not.toMatch(/\d/);
 			}),
 			{ numRuns: 8 }
 		);

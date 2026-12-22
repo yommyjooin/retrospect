@@ -10,7 +10,9 @@
   - 멈춤(#593, flows 11 "멈춤 (#593)"): 글 바뀜을 멈추는 이유는 넷이다. 쓰기 시트(`paused`, 풀리면 첫 글부터), 멈춤 단추 멈춤(`userPaused`, 풀면 그 글에서 이어),
     넘김 멈춤(`stopped`), 잠깐 멈춤(말풍선 위 마우스, 남의 방 단추의 보이는 초점). 하나라도 있으면 글이 안 바뀐다. 풀리면 4초를 새로 센다.
     흔들림은 멈춤 단추 멈춤만 멈춘다(잠깐 멈춤은 흔들림을 안 멈춘다).
-  - `tone` guide: 안내 말풍선(옅은 금색, 글 400, 위아래로 천천히 흔들림, `still`이면 안 흔들림). paper: 내가 쓴 말풍선(종이색, 글 700).
+  - `tone` guide: 안내 말풍선(옅은 금색, 글 400). 한 번 재생(12-22 #691, flows 11 "안내 말풍선의 한 번 재생"): 나타날 때 0초. 흔들림은 CSS가 2번(2.4초 주기) 하고 2번째 끝에서 제자리에 선다.
+    글이 둘이면 4초 뒤 한 번 바뀌어 마지막 글에 선다(돌지 않는다). 움직임 줄이기가 켜지면 재생하지 않고, 켜진 적이 있으면 꺼져도 다시 재생하지 않는다(보는 중에 새로 시작하지 않는다).
+    `still`이면 처음부터 서 있다. paper: 내가 쓴 말풍선(종이색, 글 700, 여럿이면 끝없이 돈다).
   - 개수·차례 숫자·점을 그리지 않는다.
 -->
 <script lang="ts">
@@ -79,6 +81,15 @@
 		return () => mq.removeEventListener('change', on);
 	});
 
+	/** 안내 말풍선은 한 번 재생한다: 마지막 글에서 서고, 흔들림은 2번이다 */
+	const once = $derived(tone === 'guide');
+	/** 한 번 재생을 건너뛰었거나 끝냈다(움직임 줄이기가 켜진 적이 있다). 꺼져도 다시 재생하지 않는다 */
+	let skipped = $state(untrack(() => reduced));
+	/** CSS 흔들림이 2번을 마쳤다(`animationend`) */
+	let bobDone = $state(false);
+	$effect(() => {
+		if (reduced) skipped = true;
+	});
 	const count = $derived(texts.length);
 	const text = $derived(texts[index % Math.max(count, 1)] ?? '');
 
@@ -114,6 +125,8 @@
 	$effect(() => {
 		const n = count;
 		if (n < 2 || reduced || stopped || paused || userPaused || hover || focusHold) return;
+		// 안내 말풍선: 한 번 바뀌면 마지막 글에 선다(`index`를 읽는 것은 이 말풍선뿐이다)
+		if (once && (skipped || index >= n - 1)) return;
 		let id: ReturnType<typeof setInterval> | undefined;
 		const stop = () => {
 			if (id !== undefined) clearInterval(id);
@@ -123,7 +136,7 @@
 			if (id === undefined)
 				id = setInterval(() => {
 					fade = true;
-					index = (index + 1) % n;
+					index = once ? Math.min(index + 1, n - 1) : (index + 1) % n;
 				}, BUBBLE_STEP_MS);
 		};
 		const onVisibility = () => (document.visibilityState === 'hidden' ? stop() : start());
@@ -171,7 +184,15 @@
 </script>
 
 {#snippet face()}
-	<span class="face {tone}" class:bob={tone === 'guide' && !still} class:frozen={userPaused}>
+	<span
+		class="face {tone}"
+		class:bob={once && !still && !skipped && !bobDone}
+		class:frozen={userPaused}
+		onanimationend={(e) => {
+			// 글이 나타나는 모양(`.t.fade`)의 끝이 올라온 것은 세지 않는다
+			if (e.target === e.currentTarget) bobDone = true;
+		}}
+	>
 		<!-- 꼬리는 말풍선 뒤에 깔려 윗절반이 가려진다 -->
 		{#if icon}<i class="tail" style:left="{tailX}px" aria-hidden="true"></i>{/if}
 		<span class="bubble">
@@ -306,9 +327,9 @@
 		.t.fade {
 			animation: appear 0.3s ease-out;
 		}
-		/* 단추 상자는 그대로 두고 그림만 흔든다(누르려는 손가락이 흔들리지 않게) */
+		/* 단추 상자는 그대로 두고 그림만 흔든다(누르려는 손가락이 흔들리지 않게). 2번 하고 제자리(0px)에 선다 */
 		.bob {
-			animation: bob 2.4s ease-in-out infinite;
+			animation: bob 2.4s ease-in-out 2;
 		}
 		/* 멈춤 단추 멈춤: 있던 자리에서 선다 */
 		.bob.frozen {

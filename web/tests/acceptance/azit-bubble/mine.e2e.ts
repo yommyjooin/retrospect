@@ -105,16 +105,15 @@ test.describe('my azit bubbles', () => {
 		await expect(page.getByText(COPY.keepsakeGuide, { exact: true })).toHaveCount(0);
 	});
 
-	test('empty_azit_guide_alternates_keepsake_guide_then_write_guide_forever', async ({ page }) => {
-		// 대표 2026-12-19: "기념품 안내 먼저 하고 쓰기 안내 하도록"
+	test('empty_azit_guide_plays_once_keepsake_guide_then_write_guide_and_stays_on_the_write_guide', async ({ page }) => {
+		// 대표 2026-12-19: "기념품 안내 먼저 하고 쓰기 안내 하도록". 12-22 #691 Q11-691a A("a로 하고"): 한 번 재생 뒤 쓰기 안내에 선다.
+		// 옛 기대(①→②→①… 끝없이, 12-18 "계속 돌게")는 안내 말풍선에서 12-22가 덮었다
 		await openMine(page, { bubbles: [], keepsakes: [] });
-		await expectRotation(page, ALL, [
-			COPY.keepsakeGuide,
-			COPY.writeGuide,
-			COPY.keepsakeGuide,
-			COPY.writeGuide,
-			COPY.keepsakeGuide
-		]);
+		const t = await expectRotation(page, ALL, [COPY.keepsakeGuide, COPY.writeGuide]);
+		for (const n of [1, 2, 3]) {
+			await t.step();
+			await expectStays(page, ALL, COPY.writeGuide, `바뀐 뒤 ${n * 4}초`, 300);
+		}
 	});
 
 	test('empty_azit_guide_is_text_not_a_button_and_the_edit_button_stays_while_either_guide_shows', async ({ page }) => {

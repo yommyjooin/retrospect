@@ -41,6 +41,20 @@
   --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
   --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
   --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+  /* 기념품 우표 열두 색(12-22 #691, system.md 7-1, 시안 azit-1222.md 우표 색 돌림 규칙) */
+  --postage-0-face:#BDEFCE; --postage-0-art:#0F5727;
+  --postage-1-face:#BDDAEF; --postage-1-art:#0F3957;
+  --postage-2-face:#EFBDCE; --postage-2-art:#570F27;
+  --postage-3-face:#FAE89E; --postage-3-art:#554402;
+  --postage-4-face:#D5BDEF; --postage-4-art:#310F57;
+  --postage-5-face:#EFCFBD; --postage-5-art:#57290F;
+  --postage-6-face:#BDEFE9; --postage-6-art:#0F574D;
+  --postage-7-face:#EFBFBD; --postage-7-art:#57120F;
+  --postage-8-face:#DAEFBD; --postage-8-art:#39570F;
+  --postage-9-face:#BDC5EF; --postage-9-art:#0F1B57;
+  --postage-10-face:#EFBDE9; --postage-10-art:#570F4D;
+  --postage-11-face:#E3D2BF; --postage-11-art:#4B3216;
+  --postmark:#1B2B66;
 }
 /* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
 .theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--cta-soft:#FFF4CF;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}

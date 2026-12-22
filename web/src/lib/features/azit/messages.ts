@@ -49,6 +49,10 @@ export const messages = {
 	newSeason: '새 시즌 만들기',
 	newSeasonLine: '질문을 직접 만들고 함께할 사람을 초대해요',
 	enterByCodeLine: '초대받은 시즌에 함께해요',
+	/** 받은 기념품 카드 단추 이름(12-22 #691, 임시 문구 content-writer). 보이는 이름이 맨 앞이다 */
+	keepsakeView: (name: string) => `${name}, 방에서 보기`,
+	/** 카드를 누르면 카드 줄 자리에 2초 보이는 알림 줄(12-22 #691, 임시 문구 content-writer) */
+	keepsakeNotice: '방 안에 놓여 있어요',
 	/** 곧 올 기념품의 공개일 줄(4절). day는 ui/day.ts */
 	upcomingLine: (day: string) => `${day}에 열린 뒤 받아요`,
 	/** 불러오기 실패 한 줄(6절). 버튼은 ui commonMessages.retry */
