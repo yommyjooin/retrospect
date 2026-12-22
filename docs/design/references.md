@@ -529,3 +529,21 @@
 - **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+# 12-22 마당 불러오기 점 · 트리 가장자리 (designer)
+
+## 1. 튀는 점 로더 (CSS)
+- Quackit "CSS Animation Example: Bouncing Dots" https://www.quackit.com/css/animations/examples/css_animation_bouncing_dots.cfm
+- 가져올 점: `translateY` 키프레임 + 점마다 `animation-delay`로 차례로 튀는 원리. `steps`/`step-end`로 끊으면 픽셀 느낌.
+- 피할 점: 둥근 점과 무한히 빠른 반복. 우리는 사각 점, 쉬는 시간을 두고, 진행률·남은 시간 암시 없음.
+
+## 2. WCAG 초점 보이기 · 비텍스트 대비
+- W3C Understanding SC 2.4.7 https://www.w3.org/WAI/WCAG22/Understanding/focus-visible , Sara Soueidan "focus indicators" https://sarasoueidan.com/blog/focus-indicators/
+- 가져올 점: 초점 표시는 바탕과 3:1, 두 색(9:1 이상) 받침이면 어떤 바탕에서도 보장(C40). 초점 표시를 없애면 대체가 있어야 한다.
+- 피할 점: `outline: none`만 하고 끝내기. 장식으로만 보이는 빛 번짐을 초점 표시로 치기.
+
+## 3. 픽셀 게임 스프라이트 외곽선
+- itch.io 개발 일지 "adding dynamic outlines to certain objects" https://itch.io/blog/672570/adding-dynamic-outlines-to-certain-objects
+- 가져올 점: 그림 둘레 한 칸을 색으로 확장해 고른 물체를 알리는 방식(우리 `grid.ts` outline과 같은 원리).
+- 피할 점: 깜빡이는 강조, 점수·수집 느낌을 주는 반짝임. 공개 전 트리에 "달성" 표시처럼 보이는 것.
+
