@@ -26,24 +26,62 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 const CLOSES = ["escape", "back", "pick_row"] as const;
 type Close = (typeof CLOSES)[number];
 
-/** 메뉴 밖(메뉴 아래 60px, 화면 왼쪽 20px)에서 시작해 끌어 뗀다. click이 덮개에 오지 않는 누르기 */
+type Box = { x: number; y: number; width: number; height: number };
+const inBox = (b: Box, x: number, y: number) =>
+  x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
+
+/**
+ * 메뉴 밖에서 시작해 끌어 뗀다. click이 덮개에 오지 않는 누르기.
+ * 누르는 점은 화면에서 잰다: 메뉴 상자의 아래(자리가 없으면 위) 60px, 화면 왼쪽 20px. 메뉴는 좌우 10px까지 붙을 수 있어(M-3,
+ * 360폭 마당 글쓰기에서 m.x = 10) 가로가 아니라 세로로 비켜 선다. 끄는 길(40px)도 메뉴와 ⋯ 밖이다.
+ */
 async function unfinishedOutsidePress(
   page: Page,
+  o: Opened,
   browserName: string,
 ): Promise<void> {
   const m = await actionMenu(page).boundingBox();
-  if (!m) throw new Error("메뉴가 보이지 않는다");
+  const k = await o.more.boundingBox();
+  if (!m || !k) throw new Error("메뉴나 ⋯가 보이지 않는다");
   const vh = page.viewportSize()?.height ?? 0;
+  const x = 20;
   const below = m.y + m.height + 60;
-  const y = below + 40 < vh - 90 ? below : Math.max(10, m.y - 100);
-  expect(20, "누르는 점이 메뉴 밖").toBeLessThan(m.x);
+  const down = below + 40 < vh - 90;
+  const y = down ? below : m.y - 60;
+  const y2 = down ? y + 40 : y - 40;
+  for (const yy of [y, y2]) {
+    expect(yy, "누르는 점이 화면 안").toBeGreaterThan(0);
+    expect(inBox(m, x, yy), "누르는 점·끄는 길이 메뉴 밖").toBe(false);
+    expect(inBox(k, x, yy), "누르는 점·끄는 길이 ⋯ 밖").toBe(false);
+  }
+  // 누르는 점의 맨 위 요소가 메뉴·⋯가 아니고 화면 전체를 덮는 요소(덮개)다. 덮개가 없으면 이 시험이 보는 고장도 없다
+  const top = await page.evaluate(
+    ([px, py]) => {
+      const el = document.elementFromPoint(px, py);
+      if (!el) return { menu: false, more: false, cover: false };
+      const r = el.getBoundingClientRect();
+      return {
+        menu: el.closest('[role="menu"]') !== null,
+        more: el.closest('button[aria-haspopup]') !== null,
+        cover:
+          r.left <= 0 &&
+          r.top <= 0 &&
+          r.right >= window.innerWidth &&
+          r.bottom >= window.innerHeight,
+      };
+    },
+    [x, y] as const,
+  );
+  expect(top.menu, "누르는 점이 메뉴 위가 아니다").toBe(false);
+  expect(top.more, "누르는 점이 ⋯ 위가 아니다").toBe(false);
+  expect(top.cover, "누르는 점이 덮개(화면 전체를 덮는 요소) 위다").toBe(true);
   if (browserName === "chromium") {
     const t = await Touch.open(page);
-    await t.start(20, y);
-    await t.drag(20, y, 20, y + 40, 6);
+    await t.start(x, y);
+    await t.drag(x, y, x, y2, 6);
     await t.end();
   } else {
-    await page.mouse.move(20, y);
+    await page.mouse.move(x, y);
     await page.mouse.down();
     // 메뉴 상자의 왼쪽 위 테두리 안(줄이 아님)
     await page.mouse.move(m.x + 2, m.y + 2, { steps: 6 });
@@ -95,7 +133,7 @@ for (const place of PLACES) {
       await tapAndExpectStays(page, o, "첫 탭");
       // 끝나지 않은 메뉴 밖 누르기. 이 누르기가 메뉴를 닫는지는 이 시험이 보지 않는다(명세에 끌기 누르기가 없다).
       // 줄 고르기로 닫는 길은 메뉴가 열려 있어야 하므로, 닫혔으면 다시 연다
-      await unfinishedOutsidePress(page, browserName);
+      await unfinishedOutsidePress(page, o, browserName);
       if (how === "pick_row" && !(await actionMenu(page).isVisible())) {
         await o.more.click();
         await expect(actionMenu(page)).toBeVisible();
