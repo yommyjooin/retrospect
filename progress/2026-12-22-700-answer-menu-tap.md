@@ -92,3 +92,12 @@ Context7 근거:
 - `swallowClick`은 포인터가 만든 click(`isPointerClick`)만 먹는다. 누름 없는 click(키보드·화면 읽기)은 먹지 않는다. pointercancel에서도 푼다.
 - 누름 없는 click 판별 `isPointerClick`: click이 PointerEvent면 `pointerType`이 비어 있지 않을 때만 포인터. 이 기준은 React Aria `isVirtualClick`의 가상 click(`pointerType === ''`)과 같다. PointerEvent 클래스가 없는 옛 브라우저만 `detail > 0`을 포인터로 본다(키보드 click은 detail 0). PointerEvent가 있는 브라우저에서 PointerEvent가 아닌 click은 코드가 만든 click이라 누름 없음이다(시험의 `new MouseEvent('click', {detail: 1})`). 코디네이터 지시문의 "PointerEvent가 아닌 click은 detail > 0이면 포인터"는 이 시험과 맞지 않아 PointerEvent 클래스 유무로 좁혔다.
 - 권고 4(포커스가 메뉴 밖으로 나가면 닫기, Radix `onFocusOutside`)는 넣지 않았다. 명세에 없고 Tab 행("이 절은 바꾸지 않는다": Tab은 닫고 ⋯ 둘레로)을 이미 처리한다. 제안: 화면 읽기가 쓸어 넘겨 메뉴 밖 요소로 포커스가 가면 닫을지 planner가 정한다.
+
+## QA 4차 (qa-reviewer, 2026-12-22, HEAD ca7f6739): 통과
+
+- 실행: lint 0, check 0 오류, vitest 1206 통과, UI 인수 vitest 231 통과. e2e answer-menu·diary·season-view·madang-delete × chromium-390·webkit-390·chromium-360: 2025 통과, 24 건너뜀. `git diff 5e1700f6..ca7f6739 -- web/tests/` 비어 있음.
+- 3차 반려 풀림: 메뉴가 열린 채 한 장 화면 밖을 가로로 끌면 메뉴만 닫히고 답은 넘어가지 않는다(마우스 chromium-390·webkit-390, 터치 chromium-390, QA 재현). 아래 요소는 pointerdown을 못 받아 pointermove·up이 와도 시작 상태가 없다(`AnswerPage`·`AnswerFlip`·`Sheet` 손잡이 모두 pointerdown에서 상태를 만든다). 터치 스크롤은 브라우저 동작이라 그대로 된다(명세 "끌기로 이어짐"은 닫힘만 정한다). 마당 내 답 읽기 시트에는 크기 손잡이가 없다.
+- 권고 2 풀림: 메뉴 밖 끌기 뒤 누름 없는 click이 ⋯를 연다(세 곳, QA 재현). 1·2차 재현도 그대로 풀림.
+- 권고 1 (옛 Safari) 남은 사실: 앱 빌드 대상은 Vite 8 기본 `baseline-widely-available`(Safari·iOS 16.4)이고 지원 브라우저 줄은 문서에 없다. Safari 13부터 PointerEvent가 있다(BCD, Context7). click이 PointerEvent가 된 Safari 판은 Context7 3번 안에서 확인하지 못했다(구현 주석 "Safari 17+"도 근거 없음). 그 사이 판이면 손가락 탭이 누름 없는 click으로 보여 첫 줄 강조가 된다(대표가 본 모양). 메뉴는 열리고 동작은 된다. 지원 범위를 PM이 정할 일로 남긴다. React Aria `isVirtualClick`은 `detail === 0 && !pointerType`이라 MouseEvent detail 1을 포인터로 본다. 이 구현은 `bare-click.e2e.ts`의 `new MouseEvent('click', {detail: 1})`(실제 브라우저가 보내지 않는 꼴)을 누름 없는 click으로 맞추려고 반대로 좁혔다. 주석의 "React Aria도 같은 갈래"는 PointerEvent click에서만 맞다.
+- 권고: 포커스가 메뉴 밖으로 나가면 닫기는 명세에 없다(구현 제안대로 planner 몫).
+- 수동 뮤테이션 4개: `stopPropagation` 제거, `isPointerClick` 판별을 `detail > 0`으로는 잡힘. swallow의 `isPointerClick` 검사 제거, swallow의 pointercancel 풂 제거는 하나씩은 살아남음(시험의 터치 끌기가 스크롤이 되어 pointercancel이 오므로 두 장치가 서로 덮는다. 명세 위반 아님).
