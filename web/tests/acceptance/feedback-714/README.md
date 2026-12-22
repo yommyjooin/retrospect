@@ -91,6 +91,7 @@
 | 다이어리·다이어리 시즌 안 × 페이지·목록 기다림: 같은 자리, 보이는 글 없음, 화면 읽기 | `diary_{page,list}_wait_…`, `diary_season_page_{page,list}_wait_…` |
 | 두 화면 × 페이지 → 목록: 점이 옮겨 가지 않음(2px) | `{season_tab,diary,diary_season_page,profile_edit,visited_azit_season_page}_dots_do_not_move_from_page_wait_to_list_wait` |
 | 더보기·프로필 수정·남의 아지트 시즌 안: 같은 부품, 같은 자리, 글 없음 | `more_page_wait_…`, `profile_edit_{page,list}_wait_…`, `visited_azit_season_page_{page,list}_wait_…` |
+| (PM 12-23) 페이지 기다림의 점이 보인 뒤 목록 기다림으로 넘어가면 점이 한 프레임도 사라지지 않는다(다이어리, 다이어리 시즌 안, 프로필 수정, 시즌 탭). 매 프레임(requestAnimationFrame) 보이는 점 묶음 수를 세어 0인 프레임이 없다. 세션 확인 놓기 → 목록 붙잡힘 → 끝이 있는 애니메이션이 모두 끝날 때까지 | `{diary,diary_season_page,profile_edit,season_tab}_dots_stay_on_every_frame_from_page_wait_to_list_wait` |
 | 넓은 화면 1280: 가운데 칸 가운데 = 뷰포트 가운데 | `{season_tab,diary}_list_wait_dots_are_at_the_viewport_center_at_1280` |
 | 아래 탭이 있어도 뷰포트 가운데 | 위 시즌 탭·다이어리 시험(아래 탭이 있는 화면) |
 | 14 "목록 받는 중": 머리 버튼 그대로, 목록이 오면 점 없음 | `season_tab_list_wait_keeps_the_head_buttons_and_the_dots_go_when_the_list_arrives` |

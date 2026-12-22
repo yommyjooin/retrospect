@@ -412,7 +412,20 @@ export interface DotGroup {
  * 같은 크기·같은 배경색이고 세로 자리가 16px 안인 점 셋을 한 묶음으로 본다. 가정: 점 하나가 요소 하나다.
  */
 export async function loadingDotGroups(page: Page): Promise<DotGroup[]> {
-  return page.evaluate(() => {
+  return (await page.evaluate(dotScan, "groups" as const)) ?? [];
+}
+
+/**
+ * 페이지 안에서 도는 점 찾기. "groups"면 지금 점 묶음을 돌려준다.
+ * "record"면 매 프레임(requestAnimationFrame) 보이는 점 묶음 수를 window.__td714frames에 쌓기 시작한다. "stop"이면 그친다.
+ * 한 함수로 두는 까닭: page.evaluate는 함수 글만 보내므로 기록기 안에서 같은 찾기를 다시 쓸 수 있어야 한다.
+ */
+function dotScan(mode: "groups" | "record" | "stop"): DotGroup[] | null {
+  const w = window as unknown as {
+    __td714frames?: number[];
+    __td714rec?: boolean;
+  };
+  const find = (): DotGroup[] => {
     const norm = (c: string) => c.replace(/\s+/g, "").toLowerCase();
     const transparent = (c: string) =>
       c === "transparent" || /rgba\([^)]*,0\)$/.test(norm(c));
@@ -470,7 +483,54 @@ export async function loadingDotGroups(page: Page): Promise<DotGroup[]> {
           ariaHidden: true,
         };
       });
-  });
+  };
+  if (mode === "groups") return find();
+  if (mode === "stop") {
+    w.__td714rec = false;
+    return null;
+  }
+  w.__td714frames = [];
+  w.__td714rec = true;
+  const tick = () => {
+    if (!w.__td714rec) return;
+    w.__td714frames?.push(find().length);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return null;
+}
+
+/** 매 프레임 보이는 점 묶음 수 기록을 시작한다 */
+export async function startDotFrames(page: Page): Promise<void> {
+  await page.evaluate(dotScan, "record" as const);
+}
+
+/** 지금까지 쌓인 프레임별 점 묶음 수 */
+export async function dotFrames(page: Page): Promise<number[]> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __td714frames?: number[] }).__td714frames ?? [],
+  );
+}
+
+/** 기록을 그치고 프레임별 점 묶음 수를 돌려준다 */
+export async function stopDotFrames(page: Page): Promise<number[]> {
+  await page.evaluate(dotScan, "stop" as const);
+  return dotFrames(page);
+}
+
+/** 끝이 있는 애니메이션(지연·나타남)이 모두 끝났다. 끝없이 도는 애니메이션(점 튐 등)은 세지 않는다 */
+export async function finiteAnimationsDone(page: Page): Promise<boolean> {
+  return page.evaluate(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          a.effect?.getComputedTiming().iterations === Infinity ||
+          a.playState === "finished" ||
+          a.playState === "idle",
+      ),
+  );
 }
 
 /** 뷰포트 가운데(CSS px) */

@@ -26,10 +26,14 @@ import { PROFILE_PATH } from "../face-change/helpers";
 import {
   LOADING_SEEN,
   LOADING_SPOKEN,
+  dotFrames,
   expectHeld,
+  finiteAnimationsDone,
   holdApi,
   loadingDotGroups,
   spokenHas,
+  startDotFrames,
+  stopDotFrames,
   viewportCenter,
   visibleTextsMatching,
   type DotGroup,
@@ -351,6 +355,56 @@ test.describe("when the loading dots appear does not change (0-17, page clock an
       await standAt(page, at, d.ms);
       expect(await dotCount(page), `${d.ms}ms: 점 묶음 하나`).toBe(1);
       await expectCenteredNoTextSpoken(page, `diary ${d.wait} ${d.ms}ms`);
+    });
+  }
+});
+
+// ---------------------------------------------------------------- 페이지 → 목록 기다림에서 점이 끊기지 않는다
+// PM 명세 문장(12-23, planner가 0-17에 옮김): "페이지 기다림의 점이 이미 보인 뒤 목록 기다림으로 넘어가면
+// 점이 한 프레임도 사라지지 않는다(다이어리, 다이어리 시즌 안, 프로필 수정, 시즌 탭)."
+// 방법: 페이지 기다림의 점이 보인 뒤 매 프레임(requestAnimationFrame, 그리기 바로 앞) 보이는 점 묶음 수를 센다.
+// 세션 확인을 놓고 → 목록이 붙잡히고 → 끝이 있는 애니메이션(목록 기다림 점의 나타남 지연 등)이 모두 끝날 때까지 센 뒤 그친다.
+// 그 동안 점 묶음 0개인 프레임이 없어야 한다. 시계는 멈추지 않는다(프레임이 흘러야 센다). 기다림은 모두 조건이다.
+
+const HANDOFF = ["diary", "diary_season_page", "profile_edit", "season_tab"];
+
+test.describe("dots never vanish for a frame from page wait to list wait (0-17, PM 12-23)", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const id of HANDOFF) {
+    test(`${id}_dots_stay_on_every_frame_from_page_wait_to_list_wait`, async ({
+      page,
+    }) => {
+      const s = SCREENS.find((x) => x.id === id);
+      if (!s?.list) throw new Error(`화면 ${id}`);
+      const path = await s.install(page);
+      const auth = await holdApi(page, isAuth);
+      const list = await holdApi(page, s.list);
+      await page.goto(path);
+      await expectHeld(auth, "세션 확인");
+      // 페이지 기다림의 점이 이미 보인다(나타남 지연이 끝났다)
+      await oneDotGroup(page, `${id} 페이지 기다림`);
+      await startDotFrames(page);
+      await expect
+        .poll(async () => (await dotFrames(page)).length, {
+          message: "기록이 돈다",
+        })
+        .toBeGreaterThan(0);
+      await auth.release();
+      await expectHeld(list, "목록");
+      await expect
+        .poll(() => finiteAnimationsDone(page), {
+          message: "목록 기다림 점의 나타남(끝이 있는 애니메이션)이 끝났다",
+        })
+        .toBe(true);
+      await oneDotGroup(page, `${id} 목록 기다림`);
+      const frames = await stopDotFrames(page);
+      const gaps = frames.flatMap((n, i) => (n === 0 ? [i] : []));
+      expect(
+        gaps,
+        `점 묶음 0개인 프레임(전체 ${frames.length}프레임 중 번호): ${gaps.slice(0, 20).join(", ")}`,
+      ).toEqual([]);
+      await list.release();
     });
   }
 });
