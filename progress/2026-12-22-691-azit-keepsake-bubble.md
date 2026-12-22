@@ -47,3 +47,11 @@
 - acceptance diff(`ee941c4a..HEAD -- web/tests/acceptance`) 빈 출력. lint 0, check 0 오류, vitest 1217 통과, e2e azit-691 card chromium-390 17 통과.
 - `withYear`: 정규식·입력이 옛 `spokenKeepsakeName`과 같아 화면 결과가 같다. 해 붙이기 뮤턴트(늘 `name`)와 숫자 경계 뮤턴트(`(?<!\d)`·`(?!\d)` 뺌)가 둘 다 죽는다.
 - 노트 문장은 구현과 맞다.
+
+## QA 4차(시험 고침) (qa-reviewer, 2026-12-22, 범위 b27a562b..837f2679, 시험만)
+
+- **판정: 반려** (test-designer 몫 하나. 권고 하나)
+- 실행: card·play chromium-390 `--workers=1` 50 통과.
+- 좋음: `rangeOverFrames`는 `document.timeline`(가짜 시계 밖)으로 그리기마다 잰다. 앱의 움직임 줄이기는 `matchMedia`와 CSS `animation` 규칙이라 시험의 `element.animate` 점(1px, `aria-hidden`, `position:fixed`)에 흐려지지 않는다. 다시 누르기 시험은 페이지 시계로 2초 새로 셈을 정확히 가른다(늦은 누름이면 2초에 숨는다).
+- 고칠 것(`world.ts` `watchAppearance`): 나타난 때를 "글이 DOM에 있음"으로 적는다. 명세는 "나타난 때"(보임)다. 실험: 말풍선을 마운트 뒤 1.5초 동안 숨기고 4초는 마운트 때부터 세는 뮤턴트를 넣으면 `the_play_starts_when_the_guide_appears_after_loading_not_when_the_room_opens`가 통과한다(같은 뮤턴트를 `two_guides_…_until_4s…`는 잡는다). 이 시험이 자기 문장("안 보이는 동안 시간을 쓰지 않는다")을 판정하지 못한다. `seen()`이 `shownTexts`와 같은 보임 조건(visibility·display·opacity·상자 크기)을 쓰고, `attributes: true`로 style·class 바뀜도 본다.
+- 권고(`card.e2e.ts` 움직임 줄이기 시험): 알림 줄 확인이 1.5초 창 뒤로 옮겨 갔고 시계가 실제 시간이라 알림 2초까지 여유가 약 0.5초다. 느린 러너에서 새 흔들림이 될 수 있다. 누르기 전에 `freezeClock`을 부른다(반짝 재기는 `document.timeline`이라 상관없다).
