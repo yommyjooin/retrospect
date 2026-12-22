@@ -39,6 +39,7 @@ import {
 	storageValue,
 	waitRoom
 } from './helpers';
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -310,7 +311,8 @@ test.describe('received (받은 것 있음)', () => {
 		// 12-22 #691: 말풍선 목록이 비어 멈춤 단추는 없다(목록 여럿일 때만). 받은 기념품 카드는 단추 "{이름}, 방에서 보기"(기념품 카드 누름),
 		// 곧 올 기념품 카드는 단추가 아니다. 숨김 판이면 편집 단추가 없다
 		const edit = page.getByRole('button', { name: '말풍선 편집', exact: true });
-		const badge = page.getByRole('button', { name: /^말풍선 (멈추기|이어 보기)$/ });
+		// 12-23 #714 R6: 멈춤 단추 이름 "정지"/"재생"(앞 판 "말풍선 멈추기"/"말풍선 이어 보기"도 함께 센다)
+		const badge = page.getByRole('button', { name: /^(말풍선 (멈추기|이어 보기)|정지|재생)$/ });
 		expect(await edit.count(), '말풍선 편집 단추는 많아야 하나').toBeLessThanOrEqual(1);
 		expect(await badge.count(), '말풍선 목록이 비면 멈춤 단추가 없다(12-22 #691)').toBe(0);
 		const cards = [2025, 2024].map((y) => page.getByRole('button', { name: `${keepsakeName(y)}, 방에서 보기`, exact: true }));
@@ -329,20 +331,22 @@ test.describe('received (받은 것 있음)', () => {
 });
 
 test.describe('loading and failure', () => {
-	test('loading_shows_the_room_and_one_loading_line_without_the_bubble', async ({ page }) => {
+	// 12-22 #714 1b R1: 방 불러오기는 1차 묶음 불러오기 점(보이는 글 없음, 화면 읽기 "불러오는 중"). 앞 이름 loading_shows_the_room_and_one_loading_line_without_the_bubble
+	test('loading_shows_the_room_and_no_visible_loading_text_without_the_bubble', async ({ page }) => {
 		ON();
 		const api = await installApi(page, { keepsakes: [] });
 		api.on('GET /me/azit', () => ({ ...api.meAzit(), delayMs: 2_500 }));
 		await seedDeviceKeys(page, [SHELF_KEY]);
 		await page.goto(AZIT_PATH);
-		await expect(loadingLine(page)).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
+		expect(await visibleTextsMatching(page, LOADING_SEEN), '보이는 불러오기 글 없음').toEqual([]);
 		await expect(roomArt(page)).toBeVisible();
 		await expect(bubble(page)).toHaveCount(0);
 		await expect(enterByCodeButton(page)).toHaveCount(0);
 		await expect(keepsakeItems(page)).toHaveCount(0);
 		// 받은 뒤에 말풍선을 정한다
 		await expect(bubble(page)).toBeVisible({ timeout: 8_000 });
-		await expect(loadingLine(page)).toHaveCount(0);
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중이 끝났다' }).toBe(false);
 	});
 
 	for (const c of [

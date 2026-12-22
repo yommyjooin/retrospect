@@ -452,7 +452,7 @@ test.describe("tool pills (12-22 #691, system.md 5-1)", () => {
     );
     for (const [b, what] of [
       [editButton(page), "말풍선 편집"],
-      [pauseBadge(page), "멈추기"],
+      [pauseBadge(page), "정지"],
     ] as const) {
       const box = await b.boundingBox();
       if (!box) throw new Error(`${what} 상자가 없다`);

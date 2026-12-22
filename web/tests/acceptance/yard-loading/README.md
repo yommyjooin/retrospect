@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #691 조각 C), 2026-12-22. 상태: 구현 전(실패가 정상). 12-22 chromium-390 실행·변형 확인함(아래 "확인").
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #691 조각 C), 2026-12-22. 12-22 밤 #714 1b R1(아지트 점)·R2(마당 반짝 쉼 없음)로 `small-dots`·`tree-pulse`·`tree-focus` 마지막 시험을 바꿨다(아래 표, `../feedback-714b/README.md`). 상태: 구현 전(실패가 정상). 12-22 chromium-390 실행·변형 확인함(아래 "확인").
 
 # 인수 테스트: 마당 불러오기 점 · 트리 반짝 쉼 · 트리 초점 표시 (#691)
 
@@ -41,19 +41,10 @@
 | 7-1 "차례로 튄다", `--dot-rise` 12px(4px씩 `step-end`), 주기 1.4s, 시차 .18s, loading.md "쉬는 0.5s 이상", "끝이 없는 반복" | `dots_hop_one_after_another_up_to_12px_in_4px_steps_with_a_rest` |
 | loading.md 배치: 점 사이 8px, 점 줄 아래 16px 띄워 글, 합쳐 세로 가운데 | `dots_sit_in_one_row_8px_apart_centered_above_the_text_with_a_16px_gap` (움직임 줄이기에서 잰다: 점이 제자리) |
 | 7-1 움직임 줄이기: 제자리에서 한 개씩 차례로 밝아짐(100% ↔ 50%, .7s), loading.md "계단 전환" | `with_reduced_motion_dots_stay_put_and_light_up_one_at_a_time_left_to_right` |
-| 대표 12-22 "불러오는 중에서도 애니메이션", loading.md 제안(6px, `currentColor`), PM 12-22: 움직임은 큰 점과 같은 규칙(주기 1.4s, 시차 .18s) | `small-dots` `my_azit_loading_line_has_three_small_pixel_dots_that_hop_one_after_another` (다이어리는 #714에서 뺌, 아래) |
-| PM 12-22: 작은 점의 움직임 줄이기도 큰 점과 같이 하나씩 밝아짐 | `with_reduced_motion_my_azit_small_dots_stay_put_and_light_up_one_at_a_time` |
+| (#714 1b R1, 12-22) 내 아지트·남의 아지트 방 불러오기도 1차 묶음 점 부품과 같은 모양(작은 점·"불러오는 중…" 글 없앰) | `small-dots` `my_azit_loading_dots_have_the_same_size_color_and_motion_as_the_season_tab_dots`, `visited_azit_…`, 움직임 줄이기 `with_reduced_motion_my_azit_…`, `with_reduced_motion_visited_azit_…`. 자리·글 없음·화면 읽기는 `../feedback-714b/azit-loading.e2e.ts`. 앞 판 두 시험(`my_azit_loading_line_has_three_small_pixel_dots_that_hop_one_after_another`, `with_reduced_motion_my_azit_small_dots_stay_put_and_light_up_one_at_a_time`)은 지웠다 |
 | (#714 12-22, flows 0-17) 다이어리 목록 기다림은 글 없이 점만, 뷰포트 가운데 | 다이어리 두 시험(`diary_loading_line_…`, `with_reduced_motion_diary_…`)을 지웠다. `../feedback-714/loading-center.e2e.ts`가 본다 |
-| 7-1 트리 반짝 쉼: 주기 2.5초, 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춤 | `tree-pulse` `tree_edge_flashes_twice_with_a_full_rest_between_then_stops_within_five_seconds` |
-| 7-1 "트리 가장자리 노랑 2px 선", 대표 "안1 가는 선", "네모박스 없애줘" | `tree_edge_is_a_thin_gold_line_around_the_tree_shape_not_a_box` |
-| 7-1 "내 답이 없는 사람에게만"(로그인 전 사람도 답이 없다) | `logged_out_visitor_without_answers_also_sees_the_pulse` |
-| 같은 문장의 반례: 답이 있는 사람은 첫 진입에도 없음(보이는 답, 나만 보는 답만) | `no_pulse_for_a_person_who_has_an_answer_even_on_the_first_entry_visible_answer`, `..._private_answer_only` |
-| tree-pulse.md "공개 전·후 모두"(PM 12-22 확인, 답 없는 사람 기준 같음) | `after_reveal_a_person_without_answers_also_sees_the_pulse_and_it_stops_within_five_seconds` |
-| 7-1 "트리를 누르면 즉시 멈춤", tree-pulse.md 4 "시트를 한 번 열었다 닫으면 그 방문에서는 다시 안 한다" | `pressing_the_tree_stops_the_pulse_and_it_does_not_come_back_after_the_sheet_closes` |
-| 7-1 "사람을 누르거나 말풍선이 뜨면 즉시 멈춤" | `pressing_a_person_stops_the_pulse_at_once` |
-| 7-1 "장식이라 `aria-hidden`" | `the_pulse_adds_nothing_for_screen_readers` |
-| 7-1 "`prefers-reduced-motion`이면 깜빡임 없이 고정 선 5초" | `with_reduced_motion_the_tree_edge_is_a_steady_line_for_five_seconds_then_gone` |
-| 7-1 "초점이 오면 즉시 멈춤", tree-pulse.md "키보드 초점: 깜빡이지 않고 고정" | `tree-focus` `keyboard_focus_stops_the_pulse_and_the_pulse_does_not_return_after_focus_leaves` |
+| (#714 1b R2, 12-22 대표 "이건 공개일 연출에서만 뜨게 해줘") 반짝 쉼은 공개 전·후 마당 어디에서도 그리지 않는다(내 답 유무, 트리 누름 전후 상관없음). 앞 판 7-1 반짝 쉼 시험 열 개는 지웠다 | `tree-pulse` `no_pulse_before_reveal_for_a_person_without_answers`, `no_pulse_before_reveal_on_the_first_entry_of_this_device_either`, `no_pulse_for_a_logged_out_visitor_without_answers`, `no_pulse_for_a_person_who_has_an_answer_even_on_the_first_entry_visible_answer`, `…_private_answer_only`, `no_pulse_before_reveal_after_pressing_the_tree_and_closing_the_question_sheet`, `no_pulse_after_reveal_for_a_person_without_answers`, `after_reveal_pressing_the_tree_by_mouse_and_closing_the_read_sheet_by_tapping_outside_draws_no_tree_edge`, `…_by_touch_…`, `with_reduced_motion_no_steady_tree_edge_line_for_a_person_without_answers` |
+| 같은 규칙 + tree-edge.md 키보드 초점(WCAG 2.4.7, 그대로) | `tree-focus` `for_a_person_without_answers_the_tree_edge_shows_only_while_the_keyboard_focus_is_on_the_tree`(앞 이름 `keyboard_focus_stops_the_pulse_and_the_pulse_does_not_return_after_focus_leaves`) |
 | tree-edge.md 키보드 초점 = 노랑 + 바깥 남색 받침 2px(C40), 네모 없음, WCAG 2.4.7(표시를 없애지 않음) | `keyboard_focus_on_the_tree_shows_a_tree_shaped_gold_ring_with_a_navy_backing_and_no_box` |
 | tree-pulse.md "키보드 초점: 깜빡이지 않고 … 고정" | `keyboard_focus_ring_on_the_tree_stays_steady_without_blinking` |
 | tree-edge.md 네모의 정체(Esc로 시트를 닫으면 초점이 트리로 돌아옴) | `closing_the_question_sheet_with_escape_returns_focus_to_the_tree_with_the_tree_ring_not_a_box` |
@@ -61,6 +52,8 @@
 | tree-edge.md "forced-colors: active에서는 기존 네모 outline을 그대로" | `in_forced_colors_mode_keyboard_focus_on_the_tree_keeps_an_outline` (Chromium만) |
 
 ## 모호한 점
+
+- (#714 1b R2) 아래 1·3은 반짝 쉼이 마당에서 없어져 더는 시험과 관계없다. **트리 반짝 쉼 "없음" 재는 법**: 0~9초(250ms마다) 트리 둘레 사진에 끝 사진보다 새 노랑이 `RING_MIN/2` 미만. 대조로 키보드 초점을 주어 초점 선 자리(`RING_MIN` 이상)를 잡고, 그 자리에 앞 사진 노랑 몫이 15% 이하(늘 켜진 선도 없음).
 
 1. (풀림, PM 12-22: 아래 읽은 대로) **"말풍선이 뜨면 즉시 멈춤"과 진입 말풍선.** 답이 없는 사람은 들어올 때마다 첫 진입 안내가 뜨고(02 "첫 진입 안내"), 이 기기 첫 진입에는 초대 말풍선이 뜬다. 문장을 그대로 읽으면 답이 없는 사람에게 반짝 쉼이 보일 때가 없다. 테스트는 "진입 때 함께 뜨는 말풍선(첫 진입 안내)은 멈추지 않는다, 진입 뒤에 뜨는 말풍선(사람 말풍선)은 멈춘다"로 읽었다. 초대 말풍선이 뜨는 첫 진입은 재지 않았다. planner·PM 확인이 필요하다.
 2. (풀림, PM 12-22: 대표 원문이 정함, 움직임·움직임 줄이기는 큰 점과 같은 규칙, 두 화면으로 충분) **흰 종이 화면 "불러오는 중…"의 작은 점.** 대표 원문과 PM 댓글에는 있으나 system.md 7-1에는 없다(loading.md는 "이번 범위는 아님"이라 적고 6px·`currentColor`를 제안만 했다). 테스트는 제안 값(6px 정사각, 글자 색, 셋, aria-hidden, 끝없이 움직임)만 본다. 자리(글 위·옆)·움직임 값·움직임 줄이기 모양은 보지 않았다. 어느 화면에 넣는지도 정해지지 않아 다이어리 목록과 내 아지트 두 곳만 골랐다(SeasonView·AzitRoom·다이어리 시즌 안은 보지 않음).

@@ -707,7 +707,7 @@ test.describe('visited azit bubble button', () => {
 		await expect(anyBadge(page)).toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(0);
 		await expect(oldBubbleButton(page)).toHaveCount(0);
-		await expect(page.getByRole('button', { name: /멈추|이어 보기|다시 돌리기|재생|일시/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /멈추|이어 보기|다시 돌리기|정지|재생|일시/ })).toHaveCount(0);
 	});
 
 	test('visit_screen_reader_reads_only_the_shown_text_through_the_button_and_no_old_hidden_text', async ({ page }) => {
