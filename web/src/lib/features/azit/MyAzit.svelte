@@ -81,6 +81,8 @@
 		const mine = (token += 1);
 		view = { kind: 'loading' };
 		savedList = null;
+		pulse = null;
+		notice = null;
 		const res = await loadMyAzit();
 		// 쓰기 안내 숨김은 방을 그리기 전에 안다(숨긴 사람에게 안내가 잠깐 보이지 않게)
 		await hintLoaded;
@@ -515,13 +517,13 @@
 	/* 엽서 카드(#691, system.md 7-1): 종이 바탕 + 2px 먹 테두리(카드가 가진다), 그림자 없음. 우표 칸(왼쪽) + 이름 줄 + 줄 하나.
 	   이름 줄·줄 하나의 자리는 변수로 고정한다: 받은 카드의 알림 줄이 그 빈 줄 자리에 겹쳐도 카드 높이가 바뀌지 않는다 */
 	.item {
-		--card-pad-y: 2px;
+		--card-pad-y: 4px;
 		--card-pad-l: 8px;
-		--stamp-w: 52px;
+		--stamp-w: 60px;
 		--card-gap: 12px;
 		--name-h: 22px;
 		--line-h: 18px;
-		--tx-top: 7px;
+		--tx-top: 13px;
 		position: relative;
 		color: var(--ink);
 	}
@@ -532,12 +534,13 @@
 		gap: var(--card-gap);
 		box-sizing: border-box;
 		width: 100%;
-		min-height: 64px;
+		min-height: 72px;
 		margin: 0;
 		padding: var(--card-pad-y) 14px var(--card-pad-y) var(--card-pad-l);
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
-		background: var(--paper);
+		/* 가는 줄 바탕(system.md 7-1, 시안 `.vb.card`): 엽서 줄 22px마다 옅은 파랑 한 줄 */
+		background: repeating-linear-gradient(180deg, transparent 0 21px, rgb(27 43 102 / 0.12) 21px 22px), var(--paper);
 		color: inherit;
 		font: inherit;
 		text-align: left;

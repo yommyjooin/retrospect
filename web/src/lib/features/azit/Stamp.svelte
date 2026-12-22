@@ -3,7 +3,7 @@
   점선 바깥틀 + 열두 색 가운데 하나의 면 + 면 가운데의 그림 + 오른쪽 아래 둥근 소인(해 네 자리만). 칸 전체가 장식(`aria-hidden`)이라 이름은 카드 글자가 말한다. 소인에 숨은 글을 두지 않는다.
   - 색: `postageIndex`(이름 표의 색 칸 또는 공식, `keepsake-names.ts`)가 정한 번호의 `--postage-N-face`(면)·`--postage-N-art`(그림)이다.
   - `soon`(곧 올 기념품): 그림만 blur(4px). 면·테두리·소인은 또렷하다.
-  - `size`: `list` 목록 카드(칸 52×56, 그림 28, 소인 32) / `card` 도착 엽서(칸 78×90, 그림 44, 소인 44).
+  - `size`: `list` 목록 카드(칸 60×68, 그림 28, 소인 34) / `card` 도착 엽서(칸 78×90, 그림 44, 소인 44).
 -->
 <script lang="ts">
 	import type { KeepsakeKey } from './keepsake';
@@ -45,11 +45,10 @@
 		background: var(--paper);
 	}
 	.list {
-		--w: 52px;
-		--h: 56px;
+		--w: 60px;
+		--h: 68px;
 		--art-px: 28px;
-		--pmk-px: 32px;
-		padding: 2px;
+		--pmk-px: 34px;
 	}
 	.card {
 		--w: 78px;

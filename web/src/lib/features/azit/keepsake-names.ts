@@ -23,6 +23,10 @@ const UNKNOWN_OBJECT: ObjectInfo = { name: '기념품', postageStart: 0 };
 /** 우표 색은 열두 가지다(번호 0–11, `tokens.css` `--postage-N-face`·`-art`) */
 export const POSTAGE_COUNT = 12;
 
+/** 색 칸 값이 0–11 정수인가(아니면 공식 색을 쓴다: 잘못 적은 값으로 우표가 빈 색이 되지 않게) */
+export const isPostage = (n: number | null | undefined): n is number =>
+	n !== null && n !== undefined && Number.isInteger(n) && n >= 0 && n < POSTAGE_COUNT;
+
 const objectOf = (objectType: string): ObjectInfo => OBJECTS[objectType] ?? UNKNOWN_OBJECT;
 const rowOf = (k: Key): NameRow | undefined => NAME_TABLE.find((r) => r.objectType === k.object_type && r.year === k.year);
 
@@ -43,7 +47,7 @@ export function spokenKeepsakeName(k: Key): string {
  */
 export function postageIndex(k: Key): number {
 	const chosen = rowOf(k)?.postage;
-	if (chosen !== null && chosen !== undefined && Number.isInteger(chosen) && chosen >= 0 && chosen < POSTAGE_COUNT) return chosen;
+	if (isPostage(chosen)) return chosen;
 	const n = (objectOf(k.object_type).postageStart + (k.year - 2026)) % POSTAGE_COUNT;
 	return (n + POSTAGE_COUNT) % POSTAGE_COUNT;
 }

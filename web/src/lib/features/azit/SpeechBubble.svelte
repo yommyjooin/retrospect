@@ -180,25 +180,7 @@
 	const bodyBottom = $derived(icon ? (pt.y - ROOM_VIEW_FIXED.y) * scale - PERSON_H - TAIL : H * 0.3);
 	const left = $derived(Math.max(EDGE, Math.min(personX - w / 2, W - EDGE - w)));
 	const tailX = $derived(Math.max(18, Math.min(personX - left, w - 18)));
-	/**
-	 * 글꼴이 다 불러와진 뒤에 보인다: 글꼴이 바뀌면 글 폭이 달라져 말풍선 자리가 한 번 옮겨 가기 때문이다.
-	 * 먼저 한 번 배치를 시켜(`offsetWidth`) 글꼴 불러오기를 시작시킨 뒤 `document.fonts.ready`를 기다린다.
-	 */
-	let fontsReady = $state(false);
-	let wrapEl: HTMLElement | undefined = $state();
-	$effect(() => {
-		const el = wrapEl;
-		if (!el) return;
-		let live = true;
-		void el.offsetWidth;
-		void document.fonts.ready.then(() => {
-			if (live) fontsReady = true;
-		});
-		return () => {
-			live = false;
-		};
-	});
-	const ready = $derived(W > 0 && w > 0 && fontsReady);
+	const ready = $derived(W > 0 && w > 0);
 </script>
 
 {#snippet face()}
@@ -222,7 +204,6 @@
 <div class="spot" bind:clientWidth={W} bind:clientHeight={H}>
 	<div
 		class="wrap"
-		bind:this={wrapEl}
 		bind:clientWidth={w}
 		style:left="{left}px"
 		style:top="{bodyBottom}px"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keepsakeName, postageIndex, spokenKeepsakeName } from './keepsake-names';
+import { isPostage, keepsakeName, postageIndex, spokenKeepsakeName } from './keepsake-names';
 
 const tree = (year: number) => ({ object_type: 'tree', year });
 const cake = (year: number) => ({ object_type: 'cake', year });
@@ -10,6 +10,9 @@ describe('기념품 이름', () => {
 		expect(keepsakeName(tree(2027))).toBe('2027 크리스마스 트리');
 		expect(keepsakeName(cake(2026))).toBe('2026 기념품');
 		expect(keepsakeName({ object_type: 'unknown', year: 2030 })).toBe('2030 기념품');
+	});
+	it('해가 이름에 있는 해와 다르면 해를 앞에 붙인다', () => {
+		expect(spokenKeepsakeName({ object_type: 'tree', year: 2025 })).toBe('2025 크리스마스 트리');
 	});
 	it('읽는 이름은 해가 이름에 없을 때만 해를 앞에 붙인다', () => {
 		expect(spokenKeepsakeName(tree(2026))).toBe('2026 회고 트리');
@@ -28,5 +31,12 @@ describe('우표 색 번호', () => {
 		expect(postageIndex(tree(2025))).toBe(11);
 		expect(postageIndex(tree(2038))).toBe(0);
 		expect(postageIndex(tree(2000))).toBe(10);
+	});
+});
+
+describe('색 칸 값 검사', () => {
+	it('0–11 정수만 색 칸으로 받는다', () => {
+		for (const ok of [0, 5, 11]) expect(isPostage(ok)).toBe(true);
+		for (const bad of [12, 13, -1, 1.5, Number.NaN, null, undefined]) expect(isPostage(bad)).toBe(false);
 	});
 });
