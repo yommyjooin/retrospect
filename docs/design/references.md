@@ -548,3 +548,23 @@
 - **Material 3 Elevation** (요약, 본문 못 읽음) — https://m3.material.io/styles/elevation/overview — 가져올 점: 단계를 소수로 두고 이름을 붙인다(6단계 0~5). 피할 점: 6단계. 우리는 2단계만 둔다. 단계별 부품 배정은 확인하지 못했다.
 - **카카오맵** — 열어 보지 못했다(대표 설명만). 시간표·노선정보 알약, 바로가기 작은 테두리 단추의 실제 높이·누르는 영역은 모른다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+---
+
+# 12-22 기념품 이름·카드, 말풍선 안내 (designer)
+
+`design/explorations/1222-azit/azit-1222.md`에 쓴다. 웹 검색 요약이다(원문 전체는 읽지 못했다).
+
+- **Postcard(Steve Dekorte, Mac 앱)** (같은 구조: 엽서에 우표를 붙이고 보낸 날짜·도시 소인이 찍힘) — https://apps.apple.com/us/app/postcard/id413881437?mt=12
+  - 가져올 점: 우표 하나 + 소인에 날짜. 엽서 한 장이 "도착했다"는 뜻을 바로 준다. 기념품 안 (나)의 근거.
+  - 피할 점: 우표를 모으는 앨범·교환 장치. 우리는 한 줄에 하나, 빈 칸·개수·"n개 중"이 없다.
+- **Codrops 우표 수집 웹 사례** (같은 질감: 우표·엽서 인터랙션) — https://tympanus.net/codrops/?p=116429
+  - 가져올 점: 우표의 점선 가장자리, 손글씨 같은 작은 주석, 확대 도구도 키보드로 닿게 한 점.
+  - 피할 점: 수집 앨범 전체 틀(빈 칸이 남는 도감). 원칙 "빈 슬롯·수집률 없음"과 부딪힌다.
+- **Smithsonian 전시 글쓰기 안내서 · 박물관 라벨 지침** (같은 화면: 물건 옆 이름표) — https://exhibits.si.edu/wp-content/uploads/2021/09/SI-Guide-to-Interpretive-Writing-for-Exhibitions.pdf
+  - 가져올 점: 물건 라벨은 짧고, 이름·연도가 한눈에 나뉘며, 같은 단계의 라벨은 같은 모양이다. 안 (다) 명패와 (가) 꼬리표의 근거.
+  - 피할 점: 긴 해설, 작품 등급·소장 번호 같은 분류 느낌.
+- **101 UX Principles "시작 안내는 쉽게 닫히게"** (같은 구조: 한 번 뜨는 안내) — https://www.packtpub.com/en-dk/product/ux-principles-2nd-edition-second-edition-4-9781803234885/chapter/content/principle-27-make-getting-started-tips-easily-dismissable
+  - 가져올 점: 안내는 사용자가 닫을 수 있어야 하고, 닫은 것은 다시 뜨지 않는다. 다시 찾는 길(고정 단추)을 남긴다. 말풍선 안 (가)의 근거.
+  - 피할 점: 닫은 안내를 다시 띄우는 재촉, "다시 보지 않기"가 무엇을 막는지 모호한 글.
+- **Adobe Spectrum 코치마크**(앞 항목) — 말풍선 안내는 한 번 닫으면 그만이다.
+- 질감·색: 기존 a4 그대로. 남의 이미지 파일은 넣지 않았다. 우표·소인·명패는 CSS로 새로 그렸다.
