@@ -57,3 +57,14 @@
 - 코드 화면의 주소와 탭 제목(시즌 탭에서 열었을 때, PM 정리 15: 구현이 정함). ←가 시즌 탭으로 가는 것만 본다.
 - 닫힘 표시 모양(점선 칩, 색). #360에서 글과 접근 이름은 본다.
 - 빈 상태의 눈 마당·트리 그림 모양, 점 셋 모양, 버튼 배치·폭(시안 확인 몫). #421부터 트리·별 빛·선물의 자리만 잰다(밤 테마 색 기준, `yard-geometry.ts` 머리 주석).
+
+## #717 공개 칩 한국 날짜 시험의 시계 고정 (test-designer 12-23)
+
+앞 판 `upcoming_chip_uses_the_korea_date_in_another_browser_time_zone`은 공개 해를 실제 UTC 해 + 1로 정해, 서울 1월 1일 00:00–09:00(UTC 해가 아직 앞 해)에 깨졌다. 이제 `page.clock.install`로 기기 지금을 고정하고 둘로 나눈다(acceptance-change). 공개는 둘 다 한국 2027-01-01 00:30(뉴욕 12-31 10:30).
+
+| 명세 문장(0-16) | 시험 |
+|---|---|
+| 기기가 앞 서울 해면 "2027년 1월 1일 공개 예정" | `upcoming_chip_uses_the_korea_date_in_another_browser_time_zone_device_in_the_year_before` |
+| 기준 해는 서울 해: 서울 1월 1일 00:10(UTC·뉴욕은 12-31)이면 연도 없이 "1월 1일 공개 예정" | `upcoming_chip_uses_the_korea_date_in_another_browser_time_zone_device_at_seoul_new_year_while_utc_is_still_dec_31` |
+
+남은 것: 이 폴더의 다른 시험은 실제 시계와 지금부터의 거리(`seasonIn`)로 시즌을 만들고 기대 칩도 실제 지금으로 계산한다. 서울 12-31 자정 몇 초 앞에서 기대 계산과 화면 그리기 사이에 해가 바뀌면 흔들릴 수 있다. 폴더 전체 시계 고정은 이 폴더 가짜 API를 쓰는 다른 폴더(`date-rule/other-screens`는 직접 `page.clock.install`한다, `center-column`, `tab-title`)와 겹쳐 따로 한다.
