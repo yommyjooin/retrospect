@@ -33,6 +33,7 @@ import {
   treeClip,
   type TreeClip,
 } from "./helpers";
+import { outsidePoint } from "../feedback-714b/outside";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 test.describe.configure({ timeout: 90_000 });
@@ -265,16 +266,13 @@ async function pressTreeThenTapOutside(
   for (let t = 0; t < 2_000 && !(await readSheet(page).isVisible()); t += 100)
     await page.clock.runFor(100);
   await expect(readSheet(page)).toBeVisible();
-  const box = await readSheet(page).boundingBox();
-  if (!box) throw new Error("읽기 시트 상자가 없다");
-  const at = { x: 12, y: Math.max(80, box.y - 40) };
+  // 바깥 누름은 시계가 흐르는 채로 한다: 시트가 다 올라오기(상자가 멈춤)와 닫힘을 조건으로 기다리고, 닫힌 뒤 다시 멈춘다
+  await page.clock.resume();
+  const at = await outsidePoint(page, readSheet(page));
   if (how === "touch") await page.touchscreen.tap(at.x, at.y);
   else await page.mouse.click(at.x, at.y);
-  for (let t = 0; t < 5_000 && (await readSheet(page).isVisible()); t += 100)
-    await page.clock.runFor(100);
-  await expect(readSheet(page), "바깥을 누르면 닫힌다").toBeHidden({
-    timeout: 1,
-  });
+  await expect(readSheet(page), "바깥을 누르면 닫힌다").toBeHidden();
+  await freezeClock(page);
   const names = await record(page, clip, 6_000, STEP, "a");
   const grown = await grownGold(page, names, "base");
   expect(

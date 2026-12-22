@@ -7,7 +7,15 @@
 // 계정 바뀜(로그아웃 → 다른 계정)은 list-cache-accounts.e2e.ts, 만들기·지우기·이름 바꾸기는 list-cache-edits.e2e.ts.
 // 기다림은 조건으로만 한다: 요청이 붙잡힘, 항목이 보임, 프레임이 그려짐.
 import { expect, test } from "@playwright/test";
-import { B1, B2, T_SOLO, T_YEAR_END, cover, solo, yearEnd } from "../diary/helpers";
+import {
+  B1,
+  B2,
+  T_SOLO,
+  T_YEAR_END,
+  cover,
+  solo,
+  yearEnd,
+} from "../diary/helpers";
 import { received } from "../azit-tab/fake-api";
 import { itemOf } from "../azit-tab/helpers";
 import { loadingDotGroups } from "../feedback-714/helpers";

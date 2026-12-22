@@ -2,8 +2,8 @@
 // 대표 원문(12-22 밤): "시즌>시즌하나선택>트리클릭>바깥클릭해서 다시마당으로 가면 1초정도 말풍선에 "공개일 질문이 열렸어요~~" 이거 뜨는데
 // 이거 버그임. 이렇게 되면 안됨."
 // PM 규칙 R3(12-22): 시즌 탭 → 시즌 → 마당 길과 바로 /i/{code} 길 둘 다. 그 말풍선이 원래 뜨는 때는 그대로 뜬다(기존 시험).
-// 감시: 시트를 연 뒤 페이지 안에 MutationObserver를 심어 문서 어디에든 그 글이 생기면 적는다. 닫은 뒤의 시간은 페이지 시계로만 민다
-// (실제 시간으로 기다리지 않는다). 공개일 질문 말풍선은 흐름 07 "공개일 질문 말풍선"(시안 2-7)의 글이다(../flow-03/helpers RQ_BUBBLE).
+// 감시: 시트를 연 뒤 페이지 안에 MutationObserver를 심어 문서 어디에든 그 글이 생기면 적는다. 닫힘은 조건으로 기다리고,
+// 닫힌 뒤의 시간은 멈춘 페이지 시계로만 민다(실제 시간으로 기다리지 않는다). 공개일 질문 말풍선은 흐름 07 "공개일 질문 말풍선"(시안 2-7)의 글이다(../flow-03/helpers RQ_BUBBLE).
 // README "모호한 점" 1: 흐름 07 "공개 후 처음 읽기 시트를 닫을 때 한 번"과 부딪힌다.
 import { expect, test, type Page } from "@playwright/test";
 import {
@@ -20,6 +20,7 @@ import {
   readTree,
 } from "../flow-03/helpers";
 import { freezeClock } from "../yard-loading/helpers";
+import { outsidePoint } from "./outside";
 import { seasonCard } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -54,31 +55,24 @@ const bubbleSeen = (page: Page) =>
     () => (window as unknown as { __rq714?: string[] }).__rq714 ?? [],
   );
 
-/** 읽기 시트 바깥(시트 위 왼쪽 가장자리의 하늘)을 누른다 */
+/** 읽기 시트 바깥(다 올라온 시트 위쪽의 빈 하늘)을 누른다 */
 async function tapOutsideSheet(page: Page): Promise<void> {
-  const box = await readSheet(page).boundingBox();
-  if (!box) throw new Error("읽기 시트 상자가 없다");
-  const y = Math.max(80, box.y - 40);
-  await page.mouse.click(12, y);
+  const at = await outsidePoint(page, readSheet(page));
+  await page.mouse.click(at.x, at.y);
 }
 
-/** 바깥을 눌러 닫고, 페이지 시계를 밀어 닫힘과 그 뒤 WATCH_MS를 지난다 */
+/**
+ * 바깥을 눌러 닫고(시계는 흐르는 채로, 닫힘은 조건으로 기다린다), 닫힌 뒤 시계를 멈춰 WATCH_MS를 민다.
+ * 감시는 누르기 전에 심으므로 닫히는 동안 잠깐 뜬 말풍선도 적힌다.
+ */
 async function closeByOutsideAndWatch(page: Page): Promise<void> {
   await watchBubble(page);
-  await freezeClock(page);
   await tapOutsideSheet(page);
-  let moved = 0;
-  while (
-    (await readSheet(page).count()) > 0 &&
-    (await readSheet(page).isVisible()) &&
-    moved < 5_000
-  ) {
-    await page.clock.runFor(STEP);
-    moved += STEP;
-  }
-  await expect(readSheet(page), "바깥을 누르면 읽기 시트가 닫힌다").toBeHidden({
-    timeout: 1,
-  });
+  await expect(
+    readSheet(page),
+    "바깥을 누르면 읽기 시트가 닫힌다",
+  ).toBeHidden();
+  await freezeClock(page);
   for (let t = 0; t < WATCH_MS; t += STEP) await page.clock.runFor(STEP);
   await expect(readTree(page), "마당에 돌아왔다").toBeVisible();
 }
