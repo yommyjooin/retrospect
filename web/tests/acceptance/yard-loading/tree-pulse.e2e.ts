@@ -37,6 +37,8 @@ const TOTAL = 5_000;
 const STEP = 100;
 /** 멈춘 뒤를 보는 끝 시각 */
 const END = 9_000;
+/** 누르는 때: 첫 반짝임(0–1.25초)이 지난 쉼 */
+const PRESS_AT = 1_500;
 
 const sheetClose = (p: Page) => questionSheet(p).getByRole('button', { name: '닫기', exact: true });
 
@@ -80,27 +82,31 @@ async function record(page: Page, clip: TreeClip, until: number, step: number, p
 	return { names, times };
 }
 
-/** 노랑 픽셀이 ref보다 RING_MIN 이상 많아질 때까지 step씩 옮긴다(최대 max ms). 찾으면 그 사진 이름 */
-async function runUntilLit(page: Page, clip: TreeClip, ref: string, max: number, step = STEP): Promise<string | null> {
-	for (let t = 0; t <= max; t += step) {
-		const name = `lit${t}`;
-		await shoot(page, clip, name);
-		if ((await newColorCount(page, name, ref, GOLD, GOLD_TOL)) >= RING_MIN) return name;
-		await page.clock.runFor(step);
-	}
-	return null;
+/**
+ * 기준 사진: 반짝 쉼이 끝나고(5초) 첫 진입 안내(2.5초)도 사라진 뒤의 사진. 안내 말풍선이 트리 위 노란 장식을 가리므로
+ * 진입 직후 사진을 기준으로 쓰지 않는다(가린 장식이 드러나면 "새 노랑"으로 잘못 센다). 장면이 보인 때부터 at ms까지 옮긴 뒤 찍는다.
+ */
+async function finalRef(page: Page, clip: TreeClip, elapsed: number, at = END): Promise<string> {
+	if (at > elapsed) await page.clock.runFor(at - elapsed);
+	await shoot(page, clip, 'ref');
+	return 'ref';
 }
 
-/** 지금부터 until(ms)까지 step마다: 트리 가장자리 노랑이 ref보다 RING_MIN/2 이상 늘어난 사진의 시각 */
-async function litMoments(page: Page, clip: TreeClip, ref: string, until: number, step: number, prefix: string): Promise<number[]> {
-	const lit: number[] = [];
-	for (let t = 0; t <= until; t += step) {
-		const name = `${prefix}${t}`;
-		await shoot(page, clip, name);
-		if ((await newColorCount(page, name, ref, GOLD, GOLD_TOL)) >= RING_MIN / 2) lit.push(t);
-		if (t + step <= until) await page.clock.runFor(step);
-	}
-	return lit;
+/** 사진들 중 기준보다 노랑이 RING_MIN 이상 늘어난 것이 있나 */
+async function anyLit(page: Page, names: readonly string[], ref: string): Promise<boolean> {
+	for (const n of names) if ((await newColorCount(page, n, ref, GOLD, GOLD_TOL)) >= RING_MIN) return true;
+	return false;
+}
+
+/** 가장 노란 사진으로 가장자리 자리를 잡은 뒤, 사진마다 켜졌나(가장자리 자리 15% 넘게 노랑이 섞임) */
+async function ringOnFlags(page: Page, before: readonly string[], names: readonly string[], ref: string): Promise<{ mask: number; on: boolean[] }> {
+	const golds: number[] = [];
+	for (const n of before) golds.push(await colorCount(page, n, GOLD, GOLD_TOL));
+	const peak = before[golds.indexOf(Math.max(...golds))] ?? '';
+	const mask = await makeRingMask(page, peak, ref);
+	const on: boolean[] = [];
+	for (const n of names) on.push((await ringShare(page, n, ref)) > 0.15);
+	return { mask, on };
 }
 
 async function noAnswerYard(page: Page, o: FakeApiOptions = {}): Promise<TreeClip> {
@@ -158,9 +164,9 @@ test.describe('tree edge pulse "나 반짝 쉼" (system.md 7-1)', () => {
 		// "내 답이 없는 사람에게만": 로그인 전 처음 온 사람도 답이 없다. 두 번째 진입(초대 말풍선은 첫 진입에 본다)
 		await installFlow01(page);
 		const clip = await secondEntryFrozen(page);
-		await shoot(page, clip, 'f0');
-		const lit = await runUntilLit(page, clip, 'f0', PERIOD);
-		expect(lit, '첫 주기 안에 노란 가장자리가 보인다').not.toBeNull();
+		const { names } = await record(page, clip, PERIOD, STEP, 'f');
+		const ref = await finalRef(page, clip, PERIOD);
+		expect(await anyLit(page, names, ref), '첫 주기 안에 노란 가장자리가 보인다').toBe(true);
 	});
 });
 
@@ -180,12 +186,15 @@ test.describe('pulse after reveal (tree-pulse.md "공개 전·후 모두", PM 12
 		await runUntilVisible(page, anyTree(page));
 		await page.clock.runFor(48);
 		const clip = await treeClip(anyTree(page));
-		await shoot(page, clip, 'f0');
-		expect(await runUntilLit(page, clip, 'f0', PERIOD), '첫 주기 안에 노란 가장자리가 보인다').not.toBeNull();
-		// 5초 뒤에는 꺼져 있다
-		await page.clock.runFor(TOTAL);
-		const lit = await litMoments(page, clip, 'f0', 2_000, 250, 'after');
-		expect(lit, '5초 뒤 멈춘다').toEqual([]);
+		const first = await record(page, clip, PERIOD, STEP, 'f');
+		// 5초 뒤(5.5–9초)에는 꺼져 있다
+		await page.clock.runFor(5_500 - PERIOD);
+		const late = await record(page, clip, END - 5_500, 250, 'late');
+		const ref = late.names.at(-1) ?? '';
+		expect(await anyLit(page, first.names, ref), '첫 주기 안에 노란 가장자리가 보인다').toBe(true);
+		const { mask, on } = await ringOnFlags(page, first.names, late.names, ref);
+		expect(mask).toBeGreaterThanOrEqual(RING_MIN);
+		expect(on.filter(Boolean), '5초 뒤 멈춘다').toEqual([]);
 	});
 });
 
@@ -210,42 +219,58 @@ test.describe('who sees the pulse (system.md 7-1 "내 답이 없는 사람에게
 test.describe('what stops the pulse at once (system.md 7-1, tree-pulse.md "언제 멈추는가")', () => {
 	test('pressing_the_tree_stops_the_pulse_and_it_does_not_come_back_after_the_sheet_closes', async ({ page }) => {
 		const clip = await noAnswerYard(page);
-		await shoot(page, clip, 'f0');
-		expect(await runUntilLit(page, clip, 'f0', PERIOD), '누르기 전에 반짝이고 있다').not.toBeNull();
+		// 첫 반짝임을 지나(1.5초, 쉼) 누른다. 멈추지 않으면 둘째 반짝임(2.5초–)이 보인다
+		const pre = await record(page, clip, PRESS_AT, STEP, 'p');
 		await tree(page).click({ force: true });
 		await page.clock.runFor(300);
 		await expect(questionSheet(page)).toBeVisible();
 		await sheetClose(page).click();
 		await page.clock.runFor(300);
 		await expect(questionSheet(page)).toBeHidden();
-		// 남은 시간 동안(본디 둘째 반짝임이 올 때 포함) 다시 켜지지 않는다
-		const lit = await litMoments(page, clip, 'f0', END - 1_000, 250, 'a');
-		expect(lit, '시트를 연 뒤 반짝임이 없다').toEqual([]);
+		const post = await record(page, clip, END - PRESS_AT - 600, 250, 'a');
+		const ref = post.names.at(-1) ?? '';
+		const { mask, on } = await ringOnFlags(page, pre.names, post.names, ref);
+		expect(mask, '누르기 전에 반짝이고 있었다').toBeGreaterThanOrEqual(RING_MIN);
+		expect(on.map((v, i) => (v ? post.times[i] : null)).filter((v) => v !== null), '시트를 연 뒤 반짝임이 없다').toEqual([]);
 	});
 
 	test('pressing_a_person_stops_the_pulse_at_once', async ({ page }) => {
 		const clip = await noAnswerYard(page);
-		await shoot(page, clip, 'f0');
-		expect(await runUntilLit(page, clip, 'f0', PERIOD), '누르기 전에 반짝이고 있다').not.toBeNull();
+		const pre = await record(page, clip, PRESS_AT, STEP, 'p');
 		await waitingPeople(page).first().click({ force: true });
 		await page.clock.runFor(STEP);
-		const lit = await litMoments(page, clip, 'f0', END - 1_000, 250, 'a');
-		expect(lit, '사람을 누른 뒤(말풍선이 뜸) 반짝임이 없다').toEqual([]);
+		await expect(page.getByText('답을 하나 남기면 누구인지 보여요')).toBeVisible();
+		// 같은 사람을 한 번 더 눌러 말풍선을 닫는다(말풍선이 트리 장식을 가리면 기준 사진과 달라진다). 이것도 사람 누름이다
+		await waitingPeople(page).first().click({ force: true });
+		await page.clock.runFor(STEP);
+		await expect(page.getByText('답을 하나 남기면 누구인지 보여요')).toBeHidden();
+		const post = await record(page, clip, END - PRESS_AT - 2 * STEP, 250, 'a');
+		const ref = post.names.at(-1) ?? '';
+		const { mask, on } = await ringOnFlags(page, pre.names, post.names, ref);
+		expect(mask, '누르기 전에 반짝이고 있었다').toBeGreaterThanOrEqual(RING_MIN);
+		expect(on.map((v, i) => (v ? post.times[i] : null)).filter((v) => v !== null), '사람을 누른 뒤(말풍선이 뜸) 반짝임이 없다').toEqual([]);
 	});
 
 	test('the_pulse_adds_nothing_for_screen_readers', async ({ page }) => {
 		// "장식이라 aria-hidden": 밝을 때와 꺼졌을 때 접근성 트리가 같다(트리 버튼 이름 그대로, 새 읽기 글 없음)
 		const clip = await noAnswerYard(page);
-		await shoot(page, clip, 'f0');
-		const lit = await runUntilLit(page, clip, 'f0', PERIOD);
-		expect(lit).not.toBeNull();
-		const during = await page.locator('body').ariaSnapshot();
-		// 쉼(꺼짐)으로 옮긴다: 밝아진 때에서 반 주기 + 조금
-		await page.clock.runFor(FLASH);
-		await shoot(page, clip, 'rest');
-		expect(await newColorCount(page, 'rest', 'f0', GOLD, GOLD_TOL), '쉼에는 꺼져 있다').toBeLessThan(RING_MIN / 2);
-		const resting = await page.locator('body').ariaSnapshot();
-		expect(resting).toBe(during);
+		// 첫 주기 동안 사진과 접근성 트리를 함께 남긴다(첫 진입 안내는 2.5초 내내 같이 떠 있다)
+		const names: string[] = [];
+		const snaps: string[] = [];
+		for (let t = 0; t <= 2_200; t += STEP) {
+			await shoot(page, clip, `f${t}`);
+			names.push(`f${t}`);
+			snaps.push(await page.locator('body').ariaSnapshot());
+			await page.clock.runFor(STEP);
+		}
+		const ref = await finalRef(page, clip, 2_300);
+		const grown: number[] = [];
+		for (const n of names) grown.push(await newColorCount(page, n, ref, GOLD, GOLD_TOL));
+		const lit = grown.findIndex((g) => g >= RING_MIN);
+		const rest = grown.findIndex((g, i) => i > lit && g < RING_MIN / 4);
+		expect(lit, '밝은 때가 있다').toBeGreaterThanOrEqual(0);
+		expect(rest, '쉼(꺼진 때)이 있다').toBeGreaterThan(lit);
+		expect(snaps[rest], '밝을 때와 꺼졌을 때 접근성 트리가 같다').toBe(snaps[lit]);
 		await expect(tree(page)).toHaveAccessibleName('트리: 질문 보기');
 	});
 });
@@ -265,7 +290,9 @@ test.describe('pulse with reduced motion (system.md 7-1)', () => {
 		const r = runs[0] ?? { start: 0, end: 0 };
 		const len = (times[r.end] ?? 0) - (times[r.start] ?? 0) + STEP;
 		expect(Math.abs(len - TOTAL), `5초 보인다. ${detail}`).toBeLessThanOrEqual(3 * STEP);
-		const during = grown.slice(r.start, r.end + 1);
-		expect((Math.max(...during) - Math.min(...during)) / Math.max(...during), '밝기가 바뀌지 않는다(고정 선)').toBeLessThanOrEqual(0.1);
+		// 밝기가 바뀌지 않는다(고정 선). 첫 진입 안내(2.5초)가 선 일부를 가리는 동안은 빼고, 안내가 사라진 뒤 켜진 동안을 본다
+		const steady = grown.filter((_, i) => i >= r.start && i <= r.end && (times[i] ?? 0) >= 2_700);
+		expect(steady.length, `안내가 사라진 뒤에도 켜져 있다. ${detail}`).toBeGreaterThan(5);
+		expect((Math.max(...steady) - Math.min(...steady)) / Math.max(...steady), '밝기가 바뀌지 않는다(고정 선)').toBeLessThanOrEqual(0.1);
 	});
 });

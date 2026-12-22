@@ -13,7 +13,9 @@ import {
 	colorCount,
 	cornerChange,
 	freezeClock,
+	makeRingMask,
 	newColorCount,
+	ringShare,
 	runUntilVisible,
 	shoot,
 	treeClip,
@@ -145,31 +147,43 @@ test.describe('keyboard focus stops the pulse (system.md 7-1 "초점이 오면 �
 		await runUntilVisible(page, tree(page));
 		await page.clock.runFor(48);
 		const clip = await treeClip(tree(page));
-		await shoot(page, clip, 'f0');
-		// 반짝이는 중에(밝아질 때) 초점을 준다
-		let lit = false;
-		for (let t = 0; t <= 2_500 && !lit; t += 100) {
-			await page.clock.runFor(100);
+		// 첫 반짝임(0–1.25초)을 사진으로 남기고, 쉼(1.5초)에 키보드 초점을 준다
+		const pre: string[] = [];
+		for (let t = 0; t <= 1_500; t += 100) {
 			await shoot(page, clip, `p${t}`);
-			lit = (await newColorCount(page, `p${t}`, 'f0', GOLD, GOLD_TOL)) >= RING_MIN;
+			pre.push(`p${t}`);
+			await page.clock.runFor(100);
 		}
-		expect(lit, '초점 전에 반짝이고 있다').toBe(true);
+		let elapsed = 1_600;
 		await focusTreeByKeyboard(page);
-		// 초점 동안: 고정 선(본디 쉼이 올 때에도 꺼지지 않는다)
-		const during: number[] = [];
-		for (let t = 0; t <= 2_500; t += 250) {
+		// 초점 동안(1.6–2.6초, 본디 쉼): 고정 선. 둘째 반짝임(2.5–3.75초)이 오기 전에 초점을 뺀다:
+		// 초점이 반짝 쉼을 멈추지 않았다면 초점이 떠난 뒤 둘째 반짝임이 보인다
+		const during: string[] = [];
+		for (let t = 0; t <= 750; t += 250) {
 			await page.clock.runFor(250);
+			elapsed += 250;
 			await shoot(page, clip, `k${t}`);
-			during.push(await newColorCount(page, `k${t}`, 'f0', GOLD, GOLD_TOL));
+			during.push(`k${t}`);
 		}
-		for (const d of during) expect(d, '초점 선은 깜빡이지 않고 보인다').toBeGreaterThanOrEqual(RING_MIN);
 		// 초점이 떠나면: 선도 반짝임도 없다(남은 5초 안 시간 포함)
 		await page.keyboard.press('Shift+Tab');
 		expect(await isFocused(page)).toBe(false);
-		for (let t = 0; t <= 5_000; t += 250) {
+		const after: string[] = [];
+		while (elapsed < 9_000) {
 			await page.clock.runFor(250);
-			await shoot(page, clip, `a${t}`);
-			expect(await newColorCount(page, `a${t}`, 'f0', GOLD, GOLD_TOL), `초점이 떠난 뒤 ${t}ms`).toBeLessThan(RING_MIN / 2);
+			elapsed += 250;
+			await shoot(page, clip, `a${elapsed}`);
+			after.push(`a${elapsed}`);
 		}
+		const ref = after.at(-1) ?? '';
+		// 기준(ref)은 끝 사진: 반짝 쉼도 첫 진입 안내(장식을 가림)도 없는 때
+		const golds: number[] = [];
+		for (const n of pre) golds.push(await colorCount(page, n, GOLD, GOLD_TOL));
+		const peak = pre[golds.indexOf(Math.max(...golds))] ?? '';
+		expect(await makeRingMask(page, peak, ref), '초점 전에 반짝이고 있었다').toBeGreaterThanOrEqual(RING_MIN);
+		for (const n of during) {
+			expect(await newColorCount(page, n, ref, GOLD, GOLD_TOL), `초점 동안 ${n}: 선이 깜빡이지 않고 보인다`).toBeGreaterThanOrEqual(RING_MIN);
+		}
+		for (const n of after) expect(await ringShare(page, n, ref), `초점이 떠난 뒤 ${n}`).toBeLessThanOrEqual(0.15);
 	});
 });
