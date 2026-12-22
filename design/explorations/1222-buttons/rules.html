@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버튼·그림자 규칙 시안 (12-22): 지금 / 제안</title>
+<style>
+@font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Bold.ttf) format("truetype");font-display:block}
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --r-pill:999px; --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-preview:400 var(--fs-2)/1.5 var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* ---- 이 시안만의 규칙 (base 값 덮어쓰기 없음) ---- */
+body{background:#E4E0D4;padding:24px;font-family:var(--f-body);color:#141414}
+h1{font:700 22px/1.4 var(--f-body);margin-bottom:4px}
+.intro{font:400 15px/1.6 var(--f-body);color:#3A3F47;margin-bottom:16px;max-width:900px}
+.sec{font:700 18px/1.4 var(--f-body);margin:32px 0 6px;padding-top:12px;border-top:2px solid #141414}
+.note{font:400 14px/1.6 var(--f-body);color:#3A3F47;max-width:900px;margin:6px 0 12px}
+.grid{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}
+.col{flex:none}
+.cap{font:700 15px/1.4 var(--f-body);margin:0 0 6px;max-width:390px}
+.cap span{display:inline-block;padding:2px 10px;border-radius:12px;background:#141414;color:#fff;margin-right:6px}
+.cap span.rec{background:#1F5FA8}
+.cap small{display:block;font:400 13px/1.5 var(--f-body);color:#3A3F47;margin-top:2px}
+.phone.w360{width:360px}
+.phone.s{height:auto}
+.phone.nostat{height:664px}
+.phone.nostat .status{display:none}
+svg{display:block}
+/* 답 화면 */
+.hd{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:1px solid var(--hair);color:var(--ink)}
+.hd .x{width:48px;height:48px;border:0;background:none;font:400 28px/1 var(--f-body);color:var(--ink)}
+.hd .ttl{flex:1;min-width:0;text-align:center;font:var(--t-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd .more{width:48px;height:48px;border:0;background:none;display:grid;place-items:center;color:var(--ink);border-radius:50%}
+.hd .more.open{background:var(--paper2)}
+.hd .hang{min-width:48px;min-height:48px;padding:0 12px;border:0;background:none;display:inline-flex;align-items:center}
+.hd .hang .pill{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--cta-ink);font:var(--t-button-s)}
+.hd .hang .pill.sub{background:var(--paper);color:var(--ink)}
+.hd .spacer{width:12px;flex:none}
+.qn{flex:none;padding:16px 20px 8px;font:var(--t-title);color:var(--ink)}
+.pp{position:relative;flex:1;min-height:0;margin:0 20px;padding:0;font:var(--t-read);color:var(--ink);background:repeating-linear-gradient(transparent 0 calc(1.7em - 1px),var(--hair) calc(1.7em - 1px) 1.7em);overflow:hidden}
+.pp.edit{outline:2px solid var(--cta);outline-offset:4px}
+.pp .pen{position:absolute;right:2px;bottom:6px;color:var(--meta);opacity:.9}
+.pp .caret{display:inline-block;width:2px;height:1.2em;vertical-align:text-bottom;background:var(--ink);margin-left:1px}
+.tbar{flex:none;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 20px;margin:4px 0 8px}
+.tbar .w{flex:1;padding:8px 0;font:var(--t-body);color:var(--tx-sub)}
+.tbar .tl{display:inline-flex;align-items:center;min-height:48px;padding:0;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.bottom-safe{flex:none;height:20px}
+/* ⋯ 메뉴 */
+.menu{position:absolute;z-index:6;background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:4px;color:var(--ink)}
+.menu .mi{display:flex;align-items:center;width:100%;border:0;background:none;font:var(--t-row);color:var(--ink);text-align:left}
+.menu .mi+.mi{border-top:1px solid var(--hair)}
+.menu .mi.del{color:var(--err)}
+.menu.now{width:232px;box-shadow:0 4px 0 var(--ink)}
+.menu.now .mi{min-height:52px;padding:0 12px}
+.menu.pro{min-width:128px;max-width:240px;width:max-content;box-shadow:0 2px 0 var(--ink)}
+.menu.pro .mi{min-height:48px;padding:0 14px}
+.menu.flat{min-width:128px;max-width:240px;width:max-content;box-shadow:none}
+.menu.flat .mi{min-height:48px;padding:0 14px}
+.scrimlite{position:absolute;inset:0;z-index:5}
+/* 지금: 임시 저장 띠 */
+.tmp-now{flex:none;padding:10px 20px 8px;background:var(--paper2);border-top:2px solid var(--ink);color:var(--ink)}
+.tmp-now .tt{font:var(--t-row)}
+.tmp-now .tb{display:flex;align-items:center;gap:4px;margin-top:4px}
+.tmp-now .tload{min-height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);font:var(--t-button-s)}
+.tmp-now .tdel{min-width:48px;min-height:48px;padding:0 12px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px}
+.tmp-now .tn{font:var(--t-meta);color:var(--meta)}
+/* 작은 알약: 보이는 36, 누르는 영역 48 (바깥 button 이 48) */
+.hit{min-width:48px;min-height:48px;padding:0 3px;border:0;background:none;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
+.pl{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);font:var(--t-label);white-space:nowrap}
+.hit:active .pl{transform:translateY(2px)}
+.pl.cta{background:var(--cta);color:var(--cta-ink)}
+.quiet{display:inline-flex;align-items:center;min-height:48px;padding:0 10px;border:0;background:none;color:var(--tx-sub);font:var(--t-label);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.show-hit .hit,.show-hit .quiet,.show-hit .bigb{outline:2px dashed #D7263D;outline-offset:-2px;background:rgba(215,38,61,.08)}
+/* 임시 저장 안 가: 쪽지 카드 */
+.tmp-a{flex:none;margin:0 20px 8px;padding:12px 16px 4px;background:var(--paper2);border:2px dashed var(--meta);border-radius:12px;color:var(--ink)}
+.tmp-a .tt{font:var(--t-label);color:var(--ink)}
+.tmp-a .tn{font:var(--t-meta);color:var(--meta);margin-top:2px}
+.tmp-a .ac{display:flex;justify-content:flex-end;align-items:center;gap:4px;margin-top:2px}
+/* 나: 한 줄 알약 (toolbar 옆) */
+.tmp-b{flex:none;display:flex;align-items:center;padding:0 12px 0 20px;margin:0 0 4px}
+.tmp-b .lbl{flex:1;font:var(--t-meta);color:var(--meta)}
+/* 다: 띠 없이 한 덩이 */
+.tmp-c{flex:none;margin:0 20px 8px;padding-top:8px;border-top:1px solid var(--hair);color:var(--ink)}
+.tmp-c .tt{font:var(--t-label)}
+.tmp-c .ac{display:flex;align-items:center;gap:4px;margin-left:-3px}
+.tmp-c .tn{font:var(--t-meta);color:var(--meta);margin-bottom:4px}
+/* 시트 */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:8}
+.sh{position:absolute;left:0;right:0;bottom:0;z-index:9;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.sh .gs{height:16px;flex:none}
+.sh .hh{display:flex;align-items:center;gap:8px;padding:0 8px 8px 20px}
+.sh .hh h2{flex:1;font:var(--t-title)}
+.sh .hh .cl{min-width:48px;min-height:48px;padding:0 12px;border:0;background:none;font:var(--t-button-s);color:var(--ink)}
+.sh .bd{padding:0 20px;flex:1}
+.sh .bd .lead{font:var(--t-body);color:var(--tx-sub);margin:0 0 8px}
+.sh .fitpad{height:24px}
+.sh .safe{height:34px;flex:none}
+.sh .void{flex:1}
+.bigb{display:flex;align-items:center;justify-content:center;width:100%;border:2px solid var(--ink);border-radius:12px;font:var(--t-button);color:var(--ink);background:var(--paper)}
+.bigb.prim{background:var(--cta);color:var(--cta-ink)}
+.bigb.warn{color:var(--err)}
+.bigb.kakao{background:#FEE500;border:0;color:rgba(0,0,0,.85)}
+.bigb+.bigb{margin-top:12px}
+.sh.fit{position:absolute}
+
+
+.scn{flex:1;position:relative;background:linear-gradient(#0C1230,#16224A 72%);overflow:hidden;display:flex;flex-direction:column;align-items:center}
+.scn i{position:absolute;width:3px;height:3px;background:#FFF6D8;border-radius:50%}
+.scn .gr{position:absolute;left:0;right:0;bottom:0;height:200px;background:#0F1836;border-top:3px solid #141414}
+.scn h2{position:relative;margin-top:72px;font:var(--t-scene);color:#fff;text-shadow:2px 2px 0 #141414,0 0 8px #0C1230}
+.scn .kcard{position:relative;margin-top:28px;width:310px;display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.art{width:48px;height:48px;flex:none;border:2px solid var(--ink);border-radius:12px;background:var(--paper);display:grid;grid-template-columns:repeat(4,1fr);overflow:hidden}
+.art b{display:block}
+.scn .kcard b.n{font:var(--t-row)} .scn .kcard span{font:var(--t-meta);color:var(--meta);display:block}
+.scn .place{position:absolute;left:20px;right:20px;bottom:28px}
+.room{position:relative;margin:12px 20px 0;height:220px;border:2px solid var(--ink);border-radius:12px;background:linear-gradient(#E9D9B8 0 62%,#B98A5B 62%);overflow:hidden}
+.room i{position:absolute;display:block;background:#7A5632;border:2px solid #141414}
+.tools{display:flex;justify-content:flex-end;gap:8px;padding:8px 10px 0}
+.tool{display:inline-flex;align-items:center;gap:6px;min-width:48px;min-height:48px;padding:0 14px 0 12px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);box-shadow:0 1px 0 var(--ink);font:var(--t-button-s)}
+.tools2{display:flex;justify-content:flex-end;gap:4px;padding:6px 12px 0 10px}
+.az-card{margin:16px 20px 0;display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.az-card b{font:var(--t-row)} .az-card span{font:var(--t-meta);color:var(--meta);display:block}
+.az-card .art2{width:48px;height:48px;flex:none;border:2px solid var(--ink);border-radius:12px;background:var(--paper2)}
+.hl{font:700 14px/1.4 var(--f-body);color:#fff;margin:0 0 12px}
+.toast{margin:0 20px;padding:10px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);font:var(--t-body-strong)}
+.bubble{margin:0 20px;padding:10px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);font:var(--t-body)}
+.pcard{margin:0 20px;display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.pcard b{font:var(--t-row)} .pcard span{font:var(--t-meta);color:var(--meta);display:block}
+.stack{display:flex;flex-direction:column;gap:20px;padding-top:16px;flex:1}
+.lbl2{font:var(--t-meta-strong);color:var(--meta);margin:0 20px -12px}
+.shrow{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 14px}
+.shbox{width:118px;height:52px;border:2px solid #141414;border-radius:12px;background:#FFFDF6;display:grid;place-items:center;font:700 13px/1.3 var(--f-body)}
+.shcap{font:400 12px/1.4 var(--f-body);width:118px;margin-top:10px;color:#3A3F47}
+.dotbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border:2px solid #141414;border-radius:999px;background:#FFFDF6;font:700 14px/1 var(--f-body)}
+.dotbtn::after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px;border:2px dashed #D7263D;border-radius:8px}
+.solid48{display:inline-flex;align-items:center;height:48px;padding:0 14px;border:2px solid #141414;border-radius:999px;background:#FFFDF6;font:700 16px/1 var(--f-body)}
+.menu.inl{position:relative;margin-left:20px}
+
+</style></head><body>
+<h1>버튼·그림자 규칙 시안 (12-22): 지금 / 제안</h1>
+<p class="intro"><b>정함(12-22 대표): 그림자 없음/2px 두 단계, 카드 평평, 크기는 제안대로. ⋯ 메뉴는 폭을 내용에 맞춘다(최소 128, 최대 240).</b> 대표 실기기 피드백 D·E(12-22). 표는 같은 폴더 rules.md. 참고: Apple HIG Buttons(히트 영역 44pt, 같은 선택지는 같은 크기), W3C WCAG 2.2 Target Size(Minimum) 설명(대상 크기 = 누르는 영역), 레포 12-11 단추 그림자 결정. 아래는 남색 테마다.</p>
+
+<h2 class="sec">D. 그림자: 지금 여섯 가지 두께 → 둘</h2>
+<div class="shrow" aria-label="지금 쓰이는 그림자 두께">
+<div><div class="shbox" style="box-shadow:0 1px 0 #141414">1px</div><p class="shcap">눌림 모양·고른 칩·앱 말풍선</p></div>
+<div><div class="shbox" style="box-shadow:0 2px 0 #141414">2px</div><p class="shcap">연필 배지, 위 머리 줄</p></div>
+<div><div class="shbox" style="box-shadow:0 3px 0 #141414">3px</div><p class="shcap">토스트·말풍선·팝오버·질문 카드·넘기기 단추</p></div>
+<div><div class="shbox" style="box-shadow:0 4px 0 #141414">4px</div><p class="shcap">강조 단추·카드·⋯ 메뉴·확인창·타일·얼굴</p></div>
+<div><div class="shbox" style="box-shadow:0 5px 0 #141414">5px</div><p class="shcap">넘겨보기 종이 한 장</p></div>
+<div><div class="shbox" style="box-shadow:0 8px 0 rgba(20,20,20,.35)">8px</div><p class="shcap">끌어올린 줄(반투명)</p></div>
+</div>
+<p class="note">위는 지금 웹 코드에 있는 두께다(전체 목록은 rules.md 표). 눌러서 쓰는 단추에도, 카드에도, 떠 있는 상자에도 4px가 같이 쓰여서 "어떤 것은 굵고 어떤 것은 없다"가 된다. 제안은 두 가지만 둔다. <b>없음</b>(2px 먹 테두리만) 또는 <b>2px</b>(위로 떠서 나타나는 것과, 장면·테마 바탕 위의 강조 단추 하나).</p>
+<h2 class="sec">D-1. 도착 장면: 기념품 카드와 [이 자리에 두기]</h2>
+<div class="grid">
+<div class="col" ><p class="cap"><span class="">지금</span>카드 4px, 단추 56 + 4px</p><div class="phone theme-night"><div class="status"><span>9:41</span><span></span></div><div class="scn"><i style="left:30px;top:40px"></i><i style="left:80px;top:110px"></i><i style="left:150px;top:60px"></i><i style="left:240px;top:30px"></i><i style="left:300px;top:100px"></i><i style="left:340px;top:50px"></i><i style="left:60px;top:180px"></i><i style="left:330px;top:170px"></i><i style="left:200px;top:150px"></i><div class="gr"></div><h2>기념품이 도착했어요</h2>
+<div class="kcard" style="box-shadow:0 4px 0 var(--ink)"><div class="art" aria-hidden="true"><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b></div><div><b class="n">털실 뭉치</b><span>방 탁자 위에 놓였어요</span></div></div>
+<div class="place"><button class="bigb prim" style="box-shadow:0 4px 0 var(--ink);height:56px">이 자리에 두기</button></div></div></div></div>
+<div class="col" ><p class="cap"><span class="rec">제안</span>카드 평평, 단추 52 + 2px<small>장면이 어두워서 먹 그림자는 거의 안 보이고 두꺼운 가장자리로만 읽힌다. 2px면 눌러도 되는 단추라는 느낌은 남고 무게는 줄어든다</small></p><div class="phone theme-night"><div class="status"><span>9:41</span><span></span></div><div class="scn"><i style="left:30px;top:40px"></i><i style="left:80px;top:110px"></i><i style="left:150px;top:60px"></i><i style="left:240px;top:30px"></i><i style="left:300px;top:100px"></i><i style="left:340px;top:50px"></i><i style="left:60px;top:180px"></i><i style="left:330px;top:170px"></i><i style="left:200px;top:150px"></i><div class="gr"></div><h2>기념품이 도착했어요</h2>
+<div class="kcard" style=""><div class="art" aria-hidden="true"><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b></div><div><b class="n">털실 뭉치</b><span>방 탁자 위에 놓였어요</span></div></div>
+<div class="place"><button class="bigb prim" style="box-shadow:0 2px 0 var(--ink);height:52px">이 자리에 두기</button></div></div></div></div>
+<div class="col" ><p class="cap"><span class="">단추만 비교</span>4 · 3 · 2 · 0<small>2px를 추천. 3px로 하고 싶으면 단계는 0 / 2 / 3 세 개가 된다</small></p><div class="phone theme-night s" style="padding:20px;height:auto"><p class="hl">장면 위 주황 단추: 먹 그림자 4px, 3px, 2px, 없음</p>
+<button class="bigb prim" style="height:52px;margin:0 0 20px;box-shadow:0 4px 0 var(--ink)">4px · 지금</button><button class="bigb prim" style="height:52px;margin:0 0 20px;box-shadow:0 3px 0 var(--ink)">3px</button><button class="bigb prim" style="height:52px;margin:0 0 20px;box-shadow:0 2px 0 var(--ink)">2px · 제안</button><button class="bigb prim" style="height:52px;margin:0 0 20px;">0px (평평)</button></div></div>
+</div>
+<h2 class="sec">D-2. 종이 위 부품 모음: 카드 · ⋯ 메뉴 · 토스트 · 말풍선 · 시트 안 단추</h2>
+<div class="grid">
+<div class="col" ><p class="cap"><span class="">지금</span></p><div class="phone paper theme-night"><div class="status"><span>9:41</span><span></span></div>
+<div class="stack">
+<p class="lbl2">카드 (눌러서 여는 것)</p>
+<div class="pcard" style="box-shadow:0 4px 0 var(--ink)"><div class="art" aria-hidden="true"><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b></div><div><b>털실 뭉치</b><span>12월 25일 도착</span></div></div>
+<p class="lbl2">⋯ 메뉴</p>
+<div class="menu inl" style="width:232px;box-shadow:0 4px 0 var(--ink)"><button class="mi" style="min-height:52px;padding:0 14px">고치기</button><button class="mi del" style="min-height:52px;padding:0 14px">지우기</button></div>
+<p class="lbl2">토스트 · 말풍선</p>
+<div class="toast" style="box-shadow:0 3px 0 var(--ink)">답을 남겼어요</div>
+<div class="bubble" style="box-shadow:0 3px 0 var(--ink)">눌러서 말풍선을 쓸 수 있어요</div>
+<p class="lbl2">시트 안 단추 둘</p>
+<div style="padding:0 20px"><button class="bigb prim" style="height:56px">그대로 두기</button><button class="bigb warn" style="height:52px">지우기</button></div>
+</div></div></div>
+<div class="col" ><p class="cap"><span class="rec">제안</span><small>카드는 평평(2px 먹 테두리). 메뉴·토스트·말풍선은 떠서 나타나는 것이라 2px. 시트 안 단추는 같은 높이 48 둘(Apple HIG: 같은 선택지는 크기가 아니라 스타일로 구분)</small></p><div class="phone paper theme-night"><div class="status"><span>9:41</span><span></span></div>
+<div class="stack">
+<p class="lbl2">카드 (눌러서 여는 것)</p>
+<div class="pcard" style=""><div class="art" aria-hidden="true"><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b></div><div><b>털실 뭉치</b><span>12월 25일 도착</span></div></div>
+<p class="lbl2">⋯ 메뉴</p>
+<div class="menu inl" style="min-width:128px;max-width:240px;width:max-content;box-shadow:0 2px 0 var(--ink)"><button class="mi" style="min-height:48px;padding:0 14px">고치기</button><button class="mi del" style="min-height:48px;padding:0 14px">지우기</button></div>
+<p class="lbl2">토스트 · 말풍선</p>
+<div class="toast" style="box-shadow:0 2px 0 var(--ink)">답을 남겼어요</div>
+<div class="bubble" style="box-shadow:0 2px 0 var(--ink)">눌러서 말풍선을 쓸 수 있어요</div>
+<p class="lbl2">시트 안 단추 둘</p>
+<div style="padding:0 20px"><button class="bigb prim" style="height:48px">그대로 두기</button><button class="bigb warn" style="height:48px">지우기</button></div>
+</div></div></div>
+</div>
+<h2 class="sec">E. 버튼 크기: 멈추기 · 말풍선 편집</h2>
+<p class="note"><b>보이는 크기와 누르는 영역은 다른 것이다.</b> 손가락이 정확히 맞아야 하는 칸(누르는 영역)은 48px 이상이어야 한다(Apple HIG 44pt, Android 48dp, WCAG 2.5.5 권고 44, 필수 최소 2.5.8은 24). W3C는 이 크기를 "눌림을 받는 영역"으로 잰다고 쓴다(보이는 그림이 아니다). 그래서 36px 알약을 48px 높이의 투명 단추로 감싸면 누르는 영역은 그대로이고 눈에 보이는 단추만 작아진다. 아래 셋째 화면의 붉은 점선이 누르는 영역이다. 지금은 <b>보이는 모양이 곧 누르는 영역(48)</b>이라 전부 큼직하다. 헤더 알약("고치기"·"남기기")은 이미 36/48 방식이다. 도구 알약, 시트 안 단추, 메뉴 줄만 안 따라온 것이다. 카카오맵의 작은 단추는 직접 열어 보지 못했다(대표 설명만). 시간표·노선정보 알약이 작은 이유가 같은 방식이라고 짐작하지만 확인한 것은 아니다.</p>
+<div class="grid">
+<div class="col" ><p class="cap"><span class="">지금</span>멈추기·말풍선 편집 보이는 48, 1px 그림자. 카드 4px</p><div class="phone theme-night"><div class="status"><span>9:41</span><span></span></div>
+<header class="top"><h1 class="htitle" style="padding-left:12px">아지트</h1></header>
+<div class="room" role="img" aria-label="내 아지트 방"><i style="left:30px;top:110px;width:80px;height:50px"></i><i style="left:210px;top:70px;width:60px;height:90px"></i></div>
+<div class="tools"><button class="tool">멈추기</button><button class="tool"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg>말풍선 편집</button></div>
+<div class="az-card" style="box-shadow:0 4px 0 var(--ink)"><div class="art2"></div><div><b>우리 팀 연말 회고</b><span>12월 25일 공개</span></div></div>
+<div style="flex:1"></div>
+<nav class="tabs" aria-label="탭"><a>시즌</a><a class="on">아지트</a><a>다이어리</a><a>더보기</a></nav></div></div>
+<div class="col" ><p class="cap"><span class="rec">제안</span>도구 알약 보이는 36, 누르는 영역 48, 글자 14, 그림자 없음. 카드 평평</p><div class="phone theme-night"><div class="status"><span>9:41</span><span></span></div>
+<header class="top"><h1 class="htitle" style="padding-left:12px">아지트</h1></header>
+<div class="room" role="img" aria-label="내 아지트 방"><i style="left:30px;top:110px;width:80px;height:50px"></i><i style="left:210px;top:70px;width:60px;height:90px"></i></div>
+<div class="tools2"><button class="hit" aria-label="멈추기"><span class="pl">멈추기</span></button><button class="hit" aria-label="말풍선 편집"><span class="pl"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg>말풍선 편집</span></button></div>
+<div class="az-card" style=""><div class="art2"></div><div><b>우리 팀 연말 회고</b><span>12월 25일 공개</span></div></div>
+<div style="flex:1"></div>
+<nav class="tabs" aria-label="탭"><a>시즌</a><a class="on">아지트</a><a>다이어리</a><a>더보기</a></nav></div></div>
+<div class="col" ><p class="cap"><span class="">제안 + 누르는 영역 표시</span>붉은 점선 = 누르는 영역(높이 48). 알약끼리 가로로는 겹치지 않는다</p><div class="phone theme-night show-hit"><div class="status"><span>9:41</span><span></span></div>
+<header class="top"><h1 class="htitle" style="padding-left:12px">아지트</h1></header>
+<div class="room" role="img" aria-label="내 아지트 방"><i style="left:30px;top:110px;width:80px;height:50px"></i><i style="left:210px;top:70px;width:60px;height:90px"></i></div>
+<div class="tools2"><button class="hit" aria-label="멈추기"><span class="pl">멈추기</span></button><button class="hit" aria-label="말풍선 편집"><span class="pl"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg>말풍선 편집</span></button></div>
+<div class="az-card" style=""><div class="art2"></div><div><b>우리 팀 연말 회고</b><span>12월 25일 공개</span></div></div>
+<div style="flex:1"></div>
+<nav class="tabs" aria-label="탭"><a>시즌</a><a class="on">아지트</a><a>다이어리</a><a>더보기</a></nav></div></div>
+</div>
+<h3 style="font:700 16px/1.4 var(--f-body);margin:20px 0 6px">같은 알약 하나, 누르는 영역을 겹쳐 보기</h3>
+<p class="note">왼쪽: 지금(보이는 48 = 누르는 영역). 오른쪽: 제안(보이는 36, 점선은 누르는 영역 48에 해당하는 위아래 6씩 바깥 + 좌우 6).</p>
+<div style="display:flex;gap:40px;align-items:center;padding:16px;background:#FFFDF6;border:2px solid #141414;border-radius:12px;max-width:420px"><button class="solid48">멈추기</button><span style="position:relative;display:inline-block;padding:6px 0"><button class="dotbtn">멈추기</button></span></div>
+
+</body></html>

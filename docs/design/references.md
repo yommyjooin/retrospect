@@ -530,6 +530,61 @@
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
 
+
+---
+
+# 12-22 버튼·그림자·시트 높이 (대표 실기기 피드백, designer)
+
+`design/explorations/1222-buttons/rules.md`에 쓴 것을 옮겼다. 직접 연 것은 "연", 검색 요약만 본 것은 "요약".
+
+찾은 날 2026-12-22. 직접 연 것은 "연"으로, 검색 요약만 본 것은 "요약"으로 적었다.
+
+- **Apple HIG Buttons** (연) — https://developer.apple.com/design/human-interface-guidelines/buttons — 가져올 점: 단추 히트 영역은 44×44pt 이상(보이는 모양과 별개), 같은 선택지는 같은 크기로 두고 스타일로 구분, 단추에는 항상 눌림 상태. 피할 점: 강조 단추를 한 화면 한둘로 제한한다는 말을 "강조색 단추를 늘려도 된다"로 읽는 것. 파괴 동작에 primary 역할을 주지 말라(우리 지우기 시트와 같음, 이미 지킴).
+- **Apple HIG Sheets, Action sheets** (연) — https://developer.apple.com/design/human-interface-guidelines/sheets , https://developer.apple.com/design/human-interface-guidelines/action-sheets — 가져올 점: 시트는 정해진 높이(detent)에서 쉰다. 의도한 동작에서 나온 선택지는 액션 시트(단추만 쌓고 스크롤하지 않음). 피할 점: 짧은 확인에 큰 시트를 쓰는 것(개수 경쟁과는 무관, 우리 "가볍게" 원칙과 부딪침).
+- **Material 1 Bottom sheets** (연) — https://m1.material.io/components/bottom-sheets.html — 가져올 점: "시트 높이는 담긴 내용이 정한다", 처음 높이는 16:9 키라인을 넘지 않는다. 피할 점: 큰 화면에서는 시트 대신 간단한 대화상자가 낫다는 말을 우리 모바일 우선 화면에 그대로 옮기는 것.
+- **Material 현행 Sheets: bottom** (요약) — https://material.io/components/sheets-bottom — 가져올 점: 모달 시트 처음 위치는 화면의 50%까지, 항목이 적으면 처음부터 다 보이게, 키 큰 시트를 처음부터 전체 화면으로 열지 않는다. 피할 점: 없음. 요약만 봤고 원문은 직접 읽지 못했다.
+- **WCAG 2.2 Understanding 2.5.8 Target Size (Minimum)** (연) — https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html — 가져올 점: 대상 크기는 포인터를 받는 영역으로 잰다. 최소는 24 CSS px, 44는 권고(2.5.5). 피할 점: 24를 "충분하다"로 읽는 것(우리는 48을 지킨다).
+- **Android Compose minimumInteractiveComponentSize** (요약) — https://developer.android.com/reference/kotlin/androidx/compose/material3/minimumInteractiveComponentSize.modifier — 가져올 점: 눌리는 칸 48dp는 입력 단계에서 저절로 넓어지고 보이는 단추는 더 작아도 된다. 피할 점: Material 3 단추가 40dp라는 값은 공식 문서에서 확인하지 못했다(제3자 요약뿐). 그 숫자를 우리 값 근거로 쓰지 않았다.
+- **Material 3 Elevation** (요약, 본문 못 읽음) — https://m3.material.io/styles/elevation/overview — 가져올 점: 단계를 소수로 두고 이름을 붙인다(6단계 0~5). 피할 점: 6단계. 우리는 2단계만 둔다. 단계별 부품 배정은 확인하지 못했다.
+- **카카오맵** — 열어 보지 못했다(대표 설명만). 시간표·노선정보 알약, 바로가기 작은 테두리 단추의 실제 높이·누르는 영역은 모른다.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+---
+
+# 12-22 기념품 이름·카드, 말풍선 안내 (designer)
+
+`design/explorations/1222-azit/azit-1222.md`에 쓴다. 웹 검색 요약이다(원문 전체는 읽지 못했다).
+
+- **Postcard(Steve Dekorte, Mac 앱)** (같은 구조: 엽서에 우표를 붙이고 보낸 날짜·도시 소인이 찍힘) — https://apps.apple.com/us/app/postcard/id413881437?mt=12
+  - 가져올 점: 우표 하나 + 소인에 날짜. 엽서 한 장이 "도착했다"는 뜻을 바로 준다. 기념품 안 (나)의 근거.
+  - 피할 점: 우표를 모으는 앨범·교환 장치. 우리는 한 줄에 하나, 빈 칸·개수·"n개 중"이 없다.
+- **Codrops 우표 수집 웹 사례** (같은 질감: 우표·엽서 인터랙션) — https://tympanus.net/codrops/?p=116429
+  - 가져올 점: 우표의 점선 가장자리, 손글씨 같은 작은 주석, 확대 도구도 키보드로 닿게 한 점.
+  - 피할 점: 수집 앨범 전체 틀(빈 칸이 남는 도감). 원칙 "빈 슬롯·수집률 없음"과 부딪힌다.
+- **Smithsonian 전시 글쓰기 안내서 · 박물관 라벨 지침** (같은 화면: 물건 옆 이름표) — https://exhibits.si.edu/wp-content/uploads/2021/09/SI-Guide-to-Interpretive-Writing-for-Exhibitions.pdf
+  - 가져올 점: 물건 라벨은 짧고, 이름·연도가 한눈에 나뉘며, 같은 단계의 라벨은 같은 모양이다. 안 (다) 명패와 (가) 꼬리표의 근거.
+  - 피할 점: 긴 해설, 작품 등급·소장 번호 같은 분류 느낌.
+- **101 UX Principles "시작 안내는 쉽게 닫히게"** (같은 구조: 한 번 뜨는 안내) — https://www.packtpub.com/en-dk/product/ux-principles-2nd-edition-second-edition-4-9781803234885/chapter/content/principle-27-make-getting-started-tips-easily-dismissable
+  - 가져올 점: 안내는 사용자가 닫을 수 있어야 하고, 닫은 것은 다시 뜨지 않는다. 다시 찾는 길(고정 단추)을 남긴다. 말풍선 안 (가)의 근거.
+  - 피할 점: 닫은 안내를 다시 띄우는 재촉, "다시 보지 않기"가 무엇을 막는지 모호한 글.
+- **Adobe Spectrum 코치마크**(앞 항목) — 말풍선 안내는 한 번 닫으면 그만이다.
+- 질감·색: 기존 a4 그대로. 남의 이미지 파일은 넣지 않았다. 우표·소인·명패는 CSS로 새로 그렸다.
+# 12-22 마당 불러오기 점 · 트리 가장자리 (designer)
+
+## 1. 튀는 점 로더 (CSS)
+- Quackit "CSS Animation Example: Bouncing Dots" https://www.quackit.com/css/animations/examples/css_animation_bouncing_dots.cfm
+- 가져올 점: `translateY` 키프레임 + 점마다 `animation-delay`로 차례로 튀는 원리. `steps`/`step-end`로 끊으면 픽셀 느낌.
+- 피할 점: 둥근 점과 무한히 빠른 반복. 우리는 사각 점, 쉬는 시간을 두고, 진행률·남은 시간 암시 없음.
+
+## 2. WCAG 초점 보이기 · 비텍스트 대비
+- W3C Understanding SC 2.4.7 https://www.w3.org/WAI/WCAG22/Understanding/focus-visible , Sara Soueidan "focus indicators" https://sarasoueidan.com/blog/focus-indicators/
+- 가져올 점: 초점 표시는 바탕과 3:1, 두 색(9:1 이상) 받침이면 어떤 바탕에서도 보장(C40). 초점 표시를 없애면 대체가 있어야 한다.
+- 피할 점: `outline: none`만 하고 끝내기. 장식으로만 보이는 빛 번짐을 초점 표시로 치기.
+
+## 3. 픽셀 게임 스프라이트 외곽선
+- itch.io 개발 일지 "adding dynamic outlines to certain objects" https://itch.io/blog/672570/adding-dynamic-outlines-to-certain-objects
+- 가져올 점: 그림 둘레 한 칸을 색으로 확장해 고른 물체를 알리는 방식(우리 `grid.ts` outline과 같은 원리).
+- 피할 점: 깜빡이는 강조, 점수·수집 느낌을 주는 반짝임. 공개 전 트리에 "달성" 표시처럼 보이는 것.
+
 ## N. 시즌 만들기 마지막 단계 (#675, 2026-12-22)
 
 공개일 질문 묶음, 고른 선택지 표시, 요약, 이름 미리 채우기를 다듬으며 본 것. 이미지 파일은 레포에 넣지 않았다. 원리만 가져왔다.
