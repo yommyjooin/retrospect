@@ -101,3 +101,7 @@ Context7 근거:
 - 권고 1 (옛 Safari) 남은 사실: 앱 빌드 대상은 Vite 8 기본 `baseline-widely-available`(Safari·iOS 16.4)이고 지원 브라우저 줄은 문서에 없다. Safari 13부터 PointerEvent가 있다(BCD, Context7). click이 PointerEvent가 된 Safari 판은 Context7 3번 안에서 확인하지 못했다(구현 주석 "Safari 17+"도 근거 없음). 그 사이 판이면 손가락 탭이 누름 없는 click으로 보여 첫 줄 강조가 된다(대표가 본 모양). 메뉴는 열리고 동작은 된다. 지원 범위를 PM이 정할 일로 남긴다. React Aria `isVirtualClick`은 `detail === 0 && !pointerType`이라 MouseEvent detail 1을 포인터로 본다. 이 구현은 `bare-click.e2e.ts`의 `new MouseEvent('click', {detail: 1})`(실제 브라우저가 보내지 않는 꼴)을 누름 없는 click으로 맞추려고 반대로 좁혔다. 주석의 "React Aria도 같은 갈래"는 PointerEvent click에서만 맞다.
 - 권고: 포커스가 메뉴 밖으로 나가면 닫기는 명세에 없다(구현 제안대로 planner 몫).
 - 수동 뮤테이션 4개: `stopPropagation` 제거, `isPointerClick` 판별을 `detail > 0`으로는 잡힘. swallow의 `isPointerClick` 검사 제거, swallow의 pointercancel 풂 제거는 하나씩은 살아남음(시험의 터치 끌기가 스크롤이 되어 pointercancel이 오므로 두 장치가 서로 덮는다. 명세 위반 아님).
+
+## 누름 없는 click 판별을 React Aria 기준으로 (PM 판단, QA 4차 옛 Safari)
+- `isPointerClick`은 React Aria `isVirtualClick`과 같은 기준이다: 가상(누름 없음) = `pointerType`이 비었거나 없고 `detail === 0`(Firefox는 `mozInputSource === 0`인 진짜 이벤트). 그 밖은 포인터 click. 앞서 좁혔던 "PointerEvent 클래스가 있으면…" 갈래와 Safari 17 문장은 지웠다. `swallowClick`도 같은 함수를 쓴다.
+- 출처: React Aria "Building a button, part 1" 글 "Virtual press events"(Context7 /websites/react-aria_adobe): "in most browsers the `event.detail` property will be zero when triggered by a virtual cursor, but in Firefox, we use the `mozInputSource` property". 함수 본문의 정확한 코드는 Context7가 주지 않아(글 설명만) 이 설명대로 `detail === 0`·`pointerType` 비어 있음·`mozInputSource`로 썼다. 원 소스 대조는 못 했다.

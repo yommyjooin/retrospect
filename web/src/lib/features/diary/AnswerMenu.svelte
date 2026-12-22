@@ -2,7 +2,7 @@
   다이어리 답 동작 메뉴(#483, design/current/action-menu-1216.md 안 ① 다듬은 안 M-1–M-7, 열기·포커스 #700): ⋯ 옆에 붙는 작은 메뉴.
   표준 메뉴 버튼 동작(WAI-ARIA 메뉴 버튼 패턴, 대표 12-22 "표준방식으로 바꿔")을 직접 쓴다. Bits UI는 안 쓴다: 이유는 `docs/engineering/frontend.md`.
   - 열기: ⋯는 평범한 button이다. click에서 열고 닫는다(토글). ↓·↑ keydown에서도 연다. 누름(pointerdown·up)은 다루지 않는다.
-    포인터가 만든 click(`pointerType` 있음)이면 포커스는 메뉴 상자(`role="menu"`)·줄 강조 없음. 누름 없는 click(`pointerType` 비어 있음: Enter·Space·화면 읽기)·↓·↑이면 첫 줄 포커스·강조(`data-highlighted`).
+    포인터가 만든 click(`detail` > 0 또는 `pointerType` 있음)이면 포커스는 메뉴 상자(`role="menu"`)·줄 강조 없음. 누름 없는 click(`detail` 0이고 `pointerType` 없음, React Aria `isVirtualClick` 기준: Enter·Space·화면 읽기)·↓·↑이면 첫 줄 포커스·강조(`data-highlighted`).
   - 메뉴 밖 누름: 열려 있는 동안 문서 캡처 pointerdown의 대상이 메뉴·⋯ 밖이면 그때 닫고(포커스는 ⋯), 그 누름의 pointerdown을 막아 아래 요소의 동작을 없앤다(compat 마우스 이벤트·포커스 이동이 안 온다).
     뒤따르는 click은 그 누름 한 번 몫만 캡처에서 막는다(`swallowClick`, 다음 pointerdown·keydown에서 풀림, 시간 짐작 없음). 덮개 요소는 없다.
   - 줄: 평범한 click. 같은 줄에서 누르고 뗀 것만 click이 온다. 눌림 모양만 pointer 이벤트로 그린다. 키는 ↓↑(처음 누르면 첫 줄)·Home·End·Esc·Tab(닫고 ⋯ 둘레 다음·이전 요소로)·Enter·Space.
@@ -100,13 +100,15 @@
 
 	// ── 열기·닫기 ──────────────────────────────────────────
 	/**
-	 * 포인터가 만든 click인가. click이 PointerEvent인 브라우저(Chrome 92+·Safari 17+·Firefox 기본)에서는 `pointerType`이 있으면 포인터,
-	 * 비어 있으면(키보드 Enter·Space, 화면 읽기, 코드가 만든 click) 누름 없는 click이다. React Aria `isVirtualClick`도 같은 갈래를 쓴다
-	 * (`pointerType === ''`가 가상). PointerEvent 자체가 없는 옛 브라우저만 `detail > 0`이면 포인터로 본다(키보드 click은 detail 0). PointerEvent가 있는 브라우저에서 PointerEvent가 아닌 click은 코드가 만든 click이라 누름 없음이다.
+	 * 포인터가 만든 click인가. 누름 없는 click(키보드 Enter·Space, 화면 읽기의 가상 커서)을 거르는 React Aria `isVirtualClick`과 같은 기준이다:
+	 * 가상 click = `pointerType`이 비었거나 없고 `detail === 0`(Firefox는 `mozInputSource === 0`인 진짜 이벤트). 그 밖은 포인터 click이다.
+	 * 출처: React Aria "Building a button" 글 "Virtual press events"(Context7 /websites/react-aria_adobe: "in most browsers `event.detail` is zero when triggered by a virtual cursor, but in Firefox we use `mozInputSource`").
 	 */
 	function isPointerClick(e: MouseEvent): boolean {
-		if (typeof PointerEvent === 'undefined') return e.detail > 0;
-		return e instanceof PointerEvent && e.pointerType !== '';
+		const moz = (e as MouseEvent & { mozInputSource?: number }).mozInputSource;
+		if (moz === 0 && e.isTrusted) return false;
+		const pointerType = (e as PointerEvent).pointerType;
+		return e.detail !== 0 || (typeof pointerType === 'string' && pointerType !== '');
 	}
 	function onTriggerClick(e: MouseEvent) {
 		if (open) close(true);
