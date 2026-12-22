@@ -82,5 +82,5 @@
 		<ArrivalScene kind="shelf" onplace={() => (shelf = false)} />
 	{/if}
 {:else}
-	<Loading background="var(--bg)" />
+	<Loading dots={400} background="var(--bg)" />
 {/if}

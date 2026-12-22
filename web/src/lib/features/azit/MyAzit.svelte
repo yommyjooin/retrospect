@@ -1,7 +1,7 @@
 <!--
   내 아지트 방 화면 `/azit`(#489, flows 11 "12/25 아지트 탭 화면", design/current/azit-room-1216.md). 로그인한 사람만(부르는 쪽 routes가 확인한다). 아래 탭도 부르는 쪽이 둔다.
   방 그림(`Room`: 남의 아지트와 같은 부품. 빈 방 + 책장 + 내 사람 아이콘 + 받은 기념품) 아래에 상태 하나:
-  - 불러오는 중: 한 줄 "불러오는 중…"(잠깐이면 띄우지 않는다). 방 그림은 그대로 보인다. 말풍선은 받은 뒤에 정한다.
+  - 불러오는 중: 뷰포트 가운데 점 셋(`ScreenDots`, 보이는 글 없음, 0.4초 CSS 지연 뒤에 보임, #714). 방 그림은 그대로 보인다. 말풍선은 받은 뒤에 정한다.
   - 불러오지 못함: 한 줄 + "다시 시도하기". 방만 보인다. 실패를 "목록 없음"으로 보이지 않는다(기념품 없음으로 잘못 알리지 않는다).
   - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 시작하기 카드 둘(#644 B1: "새 시즌 만들기" 강조 면 + 설명, "초대 코드로 들어가기" 바탕 없음 + 흰 테두리 + 설명, 링크 요소). 목록 틀을 그리지 않는다.
   - 목록 있음: 방 아래 엽서 카드 목록(#691: 우표 칸 + 이름 줄 + 줄 하나, `Stamp`·`keepsake-names.ts`). 곧 올 기념품은 우표 그림만 흐리게 + 공개일 줄, 받은 기념품은 이름뿐. 방에는 받은 기념품만 놓는다.
@@ -26,7 +26,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { MyAzitWire } from '#lib/api/index.js';
-	import PixelDots from '#lib/ui/PixelDots.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
@@ -67,8 +67,6 @@
 
 	type View = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; azit: MyAzitWire };
 	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed' } : { kind: 'loading' })));
-	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 	/** 쓰기 안내 숨김(#691): 이 화면이 열릴 때 기기 키를 읽는다. 다른 탭에서 바뀐 것은 다시 그릴 때만 본다 */
@@ -97,15 +95,6 @@
 		});
 		if (!blocked) void load();
 		return () => (token += 1);
-	});
-
-	$effect(() => {
-		if (view.kind !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
 	});
 
 	const items = $derived(view.kind === 'ready' ? view.azit.keepsakes : []);
@@ -305,7 +294,7 @@
 	{:else}
 		<div class="under">
 			{#if view.kind === 'loading'}
-				<p class="note" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+				<ScreenDots delay={400} />
 			{:else if view.kind === 'failed'}
 				<div class="failbox" role="alert">
 					<p class="note">{messages.keepsakesFailed}</p>

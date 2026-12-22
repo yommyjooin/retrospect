@@ -59,8 +59,6 @@
 		onsign?: () => void;
 		/** 둘러보기 공개 후 판이 떠 있다(#462, flows 7 "마당 구성"). 시작·표시 적기는 부르는 쪽이 한다 */
 		tour?: boolean;
-		/** 트리 가장자리 반짝 쉼(#691, system.md 7-1): 내 답이 없는 사람. 둘러보기가 뜬 진입에는 하지 않는다 */
-		pulse?: boolean;
 		ontourend?: (focusTree: boolean) => void;
 		head?: Snippet;
 	};
@@ -79,7 +77,6 @@
 		onenter,
 		onsign,
 		tour = false,
-		pulse = false,
 		ontourend = () => {},
 		head
 	}: Props = $props();
@@ -249,8 +246,6 @@
 				return messages.hintOwner;
 			case 'outsider':
 				return messages.hintOutsider;
-			case 'reveal_question':
-				return messages.revealQuestionBubble;
 			default:
 				return [];
 		}
@@ -317,7 +312,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
-	<Scene {input} pulse={pulse && !tour} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
+	<Scene {input} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
 				<div class="mids" aria-hidden="true">
