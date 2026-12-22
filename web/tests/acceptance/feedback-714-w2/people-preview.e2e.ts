@@ -220,11 +220,16 @@ test.describe("folded person row preview (20)", () => {
   }) => {
     await installApi(page);
     await openPeople(page);
+    // 줄 자리에 닉네임 말고 다른 글(미리보기·"아직 답이 없어요" 같은 자리 채움)이 없다.
+    // 줄 안에 따로 붙은 짧은 표(예: 주인 표시)는 이 명세가 정하지 않아, 답·빈 상태로 읽히는 글만 막는다
     const texts = await textsInRowSlot(page, OWNER);
+    const extra = texts
+      .map((t) => t.replace(OWNER, "").trim())
+      .filter((t) => t.length > 0);
     expect(
-      texts.join(" ").replace(OWNER, "").trim(),
+      extra.filter((t) => /답|아직|없|…/.test(t) || t.length >= 6),
       `솔방울 줄 자리: ${JSON.stringify(texts)}`,
-    ).toBe("");
+    ).toEqual([]);
   });
 
   test("unfolding_a_person_removes_the_preview_line_above_the_list", async ({

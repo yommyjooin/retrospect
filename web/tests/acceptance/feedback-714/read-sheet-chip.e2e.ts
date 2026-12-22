@@ -31,6 +31,10 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
+/** 남의 답 카드(넘겨 읽기). 글에 "(나)"가 든 내 카드는 뺀다 */
+const othersCards = (p: Page) =>
+  answerCards(p).filter({ hasNotText: /\(나\)/ });
+
 /** 질문 줄 칩 이름 셋(흐름 02·03 공개 이름) */
 const CHIP_NAME = /, (쓰기|내 답 보기|나만 보는 내 답 보기)$/;
 const anyChip = (p: Page) =>
@@ -69,7 +73,7 @@ test("unfolding_the_row_shows_my_card_at_the_top_and_still_no_chip", async ({
   const mine = myCardWith(page, BODY.meQ0);
   await expect(mine).toHaveCount(1);
   await expect(answerCards(page).first()).toBeVisible();
-  expect(await comesBefore(mine, answerCards(page).first())).toBe(true);
+  expect(await comesBefore(mine, othersCards(page).first())).toBe(true);
   await expect(anyChip(page)).toHaveCount(0);
 });
 

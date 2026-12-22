@@ -30,127 +30,127 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 
 ## 구현이 맞춰야 할 공개 이름
 
-| 이름 | 뜻 | 정한 곳 |
-|---|---|---|
-| 접힌 줄 접근 이름 `{질문}` / `{질문}, 내 답 있음` | 읽는 사람 [질문] 접힌 줄(공개일 질문 카드 포함) | 07 "접힌 줄" 표 |
-| `[data-face-stack]` (aria-hidden) | 접힌 줄 단추 안 얼굴 묶음 | test-designer(이 폴더). PM 확인 필요 |
-| `[data-face="me"]` / `[data-face="other"]` | 묶음 안 얼굴 하나(내 얼굴 / 남의 얼굴) | test-designer(이 폴더). PM 확인 필요 |
-| 묶음 안 글 `+{n}` | 7명 이상일 때 | 07 "접힌 줄" 표 |
-| 단추 `이 질문에 답 쓰기`(이름에 이 글이 든다) | 펼친 줄 맨 아래 쓰기 줄 | 07 "펼침" 표 |
-| heading `{닉네임}의 아지트` | 아직 못 보는 아지트 화면 | 11 "아직 못 보는 아지트" 글 줄 |
-| 단추 또는 링크 `돌아가기` | 아직 못 보는 아지트 카드 | 11 같은 곳(글은 바뀔 수 있음, 모호한 점 6) |
+| 이름                                              | 뜻                                              | 정한 곳                                    |
+| ------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| 접힌 줄 접근 이름 `{질문}` / `{질문}, 내 답 있음` | 읽는 사람 [질문] 접힌 줄(공개일 질문 카드 포함) | 07 "접힌 줄" 표                            |
+| `[data-face-stack]` (aria-hidden)                 | 접힌 줄 단추 안 얼굴 묶음                       | test-designer(이 폴더). PM 확인 필요       |
+| `[data-face="me"]` / `[data-face="other"]`        | 묶음 안 얼굴 하나(내 얼굴 / 남의 얼굴)          | test-designer(이 폴더). PM 확인 필요       |
+| 묶음 안 글 `+{n}`                                 | 7명 이상일 때                                   | 07 "접힌 줄" 표                            |
+| 단추 `이 질문에 답 쓰기`(이름에 이 글이 든다)     | 펼친 줄 맨 아래 쓰기 줄                         | 07 "펼침" 표                               |
+| heading `{닉네임}의 아지트`                       | 아직 못 보는 아지트 화면                        | 11 "아직 못 보는 아지트" 글 줄             |
+| 단추 또는 링크 `돌아가기`                         | 아직 못 보는 아지트 카드                        | 11 같은 곳(글은 바뀔 수 있음, 모호한 점 6) |
 
 ## 명세 문장 → 테스트
 
 ### 17. 읽는 사람 [질문] 접힌 줄 (`read-sheet-rows.e2e.ts` "folded question row")
 
-| 명세 문장 | 테스트 |
-|---|---|
-| 칩·미리보기가 없다 | `folded_rows_have_no_write_or_my_answer_chip_and_no_my_answer_preview` |
-| 이름 "{질문}" / "{질문}, 내 답 있음" | `folded_row_name_is_the_question_or_question_comma_my_answer_exists` |
-| 묶음은 aria-hidden | `the_face_stack_is_aria_hidden_so_the_row_name_carries_no_people_or_count` |
-| 6명 이하면 모두(경계 6) | `six_people_on_a_question_show_six_faces_and_no_plus_badge`, `with_six_people_including_me_all_six_faces_show_with_mine_first` |
-| 7명 이상이면 5 + "+{n−5}"(경계 7) | `seven_people_on_a_question_show_five_faces_and_plus_two` |
-| 내 얼굴 맨 앞(시안 12명 예) | `twelve_people_with_me_show_me_first_four_others_and_plus_seven`, `fifteen_people_show_five_faces_and_plus_ten` |
-| 사람 수로 센다(한 사람 두 답) | `a_person_with_two_answers_on_one_question_counts_once` |
-| 내 답 없는 질문에는 내 얼굴 없음 | `a_question_i_did_not_answer_has_no_face_of_mine` |
-| 내 나만 보는 답도 내 화면에서는 든다 | `my_private_answer_puts_my_face_first_on_my_screen_and_the_row_says_my_answer_exists` |
-| 답 없는 질문: 묶음 없음, 빈칸 없음 | `a_question_without_answers_has_no_face_stack_or_placeholder` |
+| 명세 문장                            | 테스트                                                                                                                         |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 칩·미리보기가 없다                   | `folded_rows_have_no_write_or_my_answer_chip_and_no_my_answer_preview`                                                         |
+| 이름 "{질문}" / "{질문}, 내 답 있음" | `folded_row_name_is_the_question_or_question_comma_my_answer_exists`                                                           |
+| 묶음은 aria-hidden                   | `the_face_stack_is_aria_hidden_so_the_row_name_carries_no_people_or_count`                                                     |
+| 6명 이하면 모두(경계 6)              | `six_people_on_a_question_show_six_faces_and_no_plus_badge`, `with_six_people_including_me_all_six_faces_show_with_mine_first` |
+| 7명 이상이면 5 + "+{n−5}"(경계 7)    | `seven_people_on_a_question_show_five_faces_and_plus_two`                                                                      |
+| 내 얼굴 맨 앞(시안 12명 예)          | `twelve_people_with_me_show_me_first_four_others_and_plus_seven`, `fifteen_people_show_five_faces_and_plus_ten`                |
+| 사람 수로 센다(한 사람 두 답)        | `a_person_with_two_answers_on_one_question_counts_once`                                                                        |
+| 내 답 없는 질문에는 내 얼굴 없음     | `a_question_i_did_not_answer_has_no_face_of_mine`                                                                              |
+| 내 나만 보는 답도 내 화면에서는 든다 | `my_private_answer_puts_my_face_first_on_my_screen_and_the_row_says_my_answer_exists`                                          |
+| 답 없는 질문: 묶음 없음, 빈칸 없음   | `a_question_without_answers_has_no_face_stack_or_placeholder`                                                                  |
 
 ### 18. 펼침 (`read-sheet-rows.e2e.ts`)
 
-| 펼침 표 줄 | 테스트 |
-|---|---|
-| 내 답 있음 × 열린 시즌: 맨 위 카드 전체가 단추(48 이상) | `my_card_is_at_the_top_of_the_unfolded_row_as_one_button_of_at_least_48px` |
-| 누르면 고치기 상태 | `pressing_my_card_in_an_open_season_opens_my_answer_already_in_edit_state`, `saving_an_edit_opened_from_my_card_patches_the_body_and_returns_to_the_yard_with_a_toast` |
-| 나만 보는 답도 같은 고치기 | `my_private_card_opens_the_same_edit_state` |
-| 한 질문에 내 답 둘 이상 | `two_answers_of_mine_on_one_question_are_both_on_top_in_written_order_and_each_edits_itself` |
-| 내 답 없음 × 열린 시즌: 맨 아래 "이 질문에 답 쓰기"(48) | `a_row_without_my_answer_ends_with_the_write_line_below_others_cards` |
-| 누르면 종이 글쓰기(새 답) | `pressing_the_write_line_opens_a_new_paper_writer_for_that_question` |
-| 남기면 그 질문에, 마당 + 토스트 | `leaving_from_the_write_line_posts_to_that_question_and_returns_to_the_yard_with_a_toast` |
-| 남긴 뒤 줄 이름·내 카드 | `after_leaving_the_new_answer_the_row_says_my_answer_exists_and_my_card_is_on_top` |
-| 펼쳐도 칩 없음 | `no_chip_appears_in_a_readers_sheet_when_rows_are_unfolded` |
-| 답 없는 시즌 주인 | `an_answerless_owner_gets_the_write_line_on_every_unfolded_row_and_no_my_card` |
-| 내 답 있음 × 닫힌 시즌: 읽기 전용 | `pressing_my_card_in_a_closed_season_opens_my_answer_read_only` |
-| 내 답 없음 × 닫힌 시즌: 쓰기 줄 없음 | `a_row_without_my_answer_in_a_closed_season_has_no_write_line` |
-| 닫힌 시즌 접힌 줄도 같다 | `closed_season_folded_rows_keep_the_same_names_and_faces` |
-| 공개일 질문 카드도 같다 | `reveal_question_card_with_my_answer_shows_my_card_on_top_that_edits`, `reveal_question_card_without_my_answer_shows_the_write_line_that_posts_to_it`, `reveal_question_card_in_a_closed_season_has_no_write_line` |
+| 펼침 표 줄                                              | 테스트                                                                                                                                                                                                             |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 내 답 있음 × 열린 시즌: 맨 위 카드 전체가 단추(48 이상) | `my_card_is_at_the_top_of_the_unfolded_row_as_one_button_of_at_least_48px`                                                                                                                                         |
+| 누르면 고치기 상태                                      | `pressing_my_card_in_an_open_season_opens_my_answer_already_in_edit_state`, `saving_an_edit_opened_from_my_card_patches_the_body_and_returns_to_the_yard_with_a_toast`                                             |
+| 나만 보는 답도 같은 고치기                              | `my_private_card_opens_the_same_edit_state`                                                                                                                                                                        |
+| 한 질문에 내 답 둘 이상                                 | `two_answers_of_mine_on_one_question_are_both_on_top_in_written_order_and_each_edits_itself`                                                                                                                       |
+| 내 답 없음 × 열린 시즌: 맨 아래 "이 질문에 답 쓰기"(48) | `a_row_without_my_answer_ends_with_the_write_line_below_others_cards`                                                                                                                                              |
+| 누르면 종이 글쓰기(새 답)                               | `pressing_the_write_line_opens_a_new_paper_writer_for_that_question`                                                                                                                                               |
+| 남기면 그 질문에, 마당 + 토스트                         | `leaving_from_the_write_line_posts_to_that_question_and_returns_to_the_yard_with_a_toast`                                                                                                                          |
+| 남긴 뒤 줄 이름·내 카드                                 | `after_leaving_the_new_answer_the_row_says_my_answer_exists_and_my_card_is_on_top`                                                                                                                                 |
+| 펼쳐도 칩 없음                                          | `no_chip_appears_in_a_readers_sheet_when_rows_are_unfolded`                                                                                                                                                        |
+| 답 없는 시즌 주인                                       | `an_answerless_owner_gets_the_write_line_on_every_unfolded_row_and_no_my_card`                                                                                                                                     |
+| 내 답 있음 × 닫힌 시즌: 읽기 전용                       | `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`                                                                                                                                                    |
+| 내 답 없음 × 닫힌 시즌: 쓰기 줄 없음                    | `a_row_without_my_answer_in_a_closed_season_has_no_write_line`                                                                                                                                                     |
+| 닫힌 시즌 접힌 줄도 같다                                | `closed_season_folded_rows_keep_the_same_names_and_faces`                                                                                                                                                          |
+| 공개일 질문 카드도 같다                                 | `reveal_question_card_with_my_answer_shows_my_card_on_top_that_edits`, `reveal_question_card_without_my_answer_shows_the_write_line_that_posts_to_it`, `reveal_question_card_in_a_closed_season_has_no_write_line` |
 
 ### 19. 함께하지 않은 사람 (`read-sheet-rows.e2e.ts` "non-readers")
 
-| 명세 문장 | 테스트 |
-|---|---|
+| 명세 문장                                                 | 테스트                                                                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | 로그인한 함께하지 않은 사람: 칩 그대로, 묶음·쓰기 줄 없음 | `a_logged_in_outsiders_reading_sheet_keeps_write_chips_and_has_no_face_stack_or_write_line` |
-| 나만 보는 답만 있는 사람: "내 답" 칩 그대로 | `a_person_with_only_private_answers_keeps_the_my_answer_chip` |
-| 닫힌 시즌 × 나만 보는 답만 있는 사람 | 기존 `../closed-season/after-reveal.e2e.ts`(그대로) |
+| 나만 보는 답만 있는 사람: "내 답" 칩 그대로               | `a_person_with_only_private_answers_keeps_the_my_answer_chip`                               |
+| 닫힌 시즌 × 나만 보는 답만 있는 사람                      | 기존 `../closed-season/after-reveal.e2e.ts`(그대로)                                         |
 
 ### 20. [함께한 사람] (`people-preview.e2e.ts`)
 
-| 명세 문장 | 테스트 |
-|---|---|
-| 2명이어도 모두 접힘(R4-C 안 씀) | `with_only_two_people_every_person_row_still_starts_folded`, `with_three_people_every_person_row_still_starts_folded` |
-| 미리보기 = 첫 답의 첫 줄 | `a_folded_row_shows_the_first_line_of_that_persons_first_answer` |
-| 질문 글·우표 번호 없음 | `the_preview_has_no_question_text_and_no_stamp_number` |
-| "첫 답"은 답 줄 순서(질문 순서)의 첫 답 | `the_first_answer_follows_the_question_order_not_the_order_it_was_written` |
-| 첫 줄만 | `a_multi_line_first_answer_previews_only_its_first_line` |
-| 답 없는 시즌 주인은 미리보기 없음 | `an_answerless_owners_row_has_no_preview_line_and_no_placeholder` |
-| 펼치면 미리보기 없음 | `unfolding_a_person_removes_the_preview_line_above_the_list` |
-| 내 줄(내 화면에서 나만 보는 답 포함) | `my_row_previews_my_first_answer_even_when_it_is_private_on_my_screen` |
-| 개수 없음(원칙) | `the_preview_line_carries_no_counts` |
+| 명세 문장                               | 테스트                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 2명이어도 모두 접힘(R4-C 안 씀)         | `with_only_two_people_every_person_row_still_starts_folded`, `with_three_people_every_person_row_still_starts_folded` |
+| 미리보기 = 첫 답의 첫 줄                | `a_folded_row_shows_the_first_line_of_that_persons_first_answer`                                                      |
+| 질문 글·우표 번호 없음                  | `the_preview_has_no_question_text_and_no_stamp_number`                                                                |
+| "첫 답"은 답 줄 순서(질문 순서)의 첫 답 | `the_first_answer_follows_the_question_order_not_the_order_it_was_written`                                            |
+| 첫 줄만                                 | `a_multi_line_first_answer_previews_only_its_first_line`                                                              |
+| 답 없는 시즌 주인은 미리보기 없음       | `an_answerless_owners_row_has_no_preview_line_and_no_placeholder`                                                     |
+| 펼치면 미리보기 없음                    | `unfolding_a_person_removes_the_preview_line_above_the_list`                                                          |
+| 내 줄(내 화면에서 나만 보는 답 포함)    | `my_row_previews_my_first_answer_even_when_it_is_private_on_my_screen`                                                |
+| 개수 없음(원칙)                         | `the_preview_line_carries_no_counts`                                                                                  |
 
 ### 6·7·8·9. 얼굴 → 아지트 링크 (`azit-links.e2e.ts`)
 
-| 11 자리 표 줄 | 테스트 |
-|---|---|
-| 9 질문별 넘겨보기 쓴 사람 | `question_flip_author_is_one_link_of_face_and_nickname_to_their_azit`, `pressing_the_flip_author_opens_their_azit_and_device_back_returns_to_the_yard_address`, `the_author_link_follows_the_card_when_flipping_to_the_next_person`, `a_nickname_with_a_space_opens_that_exact_azit_address` |
-| 9 내 카드 → `/azit` | `my_card_author_in_the_question_flip_links_to_my_own_azit`, `my_person_flip_from_my_ornament_links_to_my_own_azit` |
-| 9 사람별 넘겨보기 머리 | `person_flip_from_the_sheet_links_that_person_to_their_azit` |
-| 10 넘겨보기 한마디 쓴 사람 | `a_comment_author_is_one_link_of_face_and_nickname_to_their_azit`, `my_own_comment_author_links_to_my_own_azit` |
-| 10 지우기·숨기기는 링크 밖 | `the_delete_button_on_my_comment_is_not_part_of_the_link_and_stays_on_the_card`, `the_hide_button_on_a_comment_to_my_answer_is_not_part_of_the_link_and_stays_on_the_card` |
-| 11 한 장 화면 한마디(남의 아지트·다이어리) | `visited_azit_one_page_comment_author_links_to_their_azit`, `diary_one_page_comment_author_links_to_their_azit_and_mine_to_my_own` |
-| 13 남의 아지트 시즌 안 주인 줄 | `the_owner_row_links_to_the_owners_room` |
-| 15 시즌 관리 함께한 사람 보기(공개 전·후, 나) | `before_reveal_every_person_is_a_face_and_nickname_link_to_their_azit_and_mine_to_my_own`, `after_reveal_every_person_is_still_a_link_to_their_azit`, `pressing_a_person_in_manage_opens_their_azit_and_device_back_returns_to_manage` |
+| 11 자리 표 줄                                 | 테스트                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9 질문별 넘겨보기 쓴 사람                     | `question_flip_author_is_one_link_of_face_and_nickname_to_their_azit`, `pressing_the_flip_author_opens_their_azit_and_device_back_returns_to_the_yard_address`, `the_author_link_follows_the_card_when_flipping_to_the_next_person`, `a_nickname_with_a_space_opens_that_exact_azit_address` |
+| 9 내 카드 → `/azit`                           | `my_card_author_in_the_question_flip_links_to_my_own_azit`, `my_person_flip_from_my_ornament_links_to_my_own_azit`                                                                                                                                                                           |
+| 9 사람별 넘겨보기 머리                        | `person_flip_from_the_sheet_links_that_person_to_their_azit`                                                                                                                                                                                                                                 |
+| 10 넘겨보기 한마디 쓴 사람                    | `a_comment_author_is_one_link_of_face_and_nickname_to_their_azit`, `my_own_comment_author_links_to_my_own_azit`                                                                                                                                                                              |
+| 10 지우기·숨기기는 링크 밖                    | `the_delete_button_on_my_comment_is_not_part_of_the_link_and_stays_on_the_card`, `the_hide_button_on_a_comment_to_my_answer_is_not_part_of_the_link_and_stays_on_the_card`                                                                                                                   |
+| 11 한 장 화면 한마디(남의 아지트·다이어리)    | `visited_azit_one_page_comment_author_links_to_their_azit`, `diary_one_page_comment_author_links_to_their_azit_and_mine_to_my_own`                                                                                                                                                           |
+| 13 남의 아지트 시즌 안 주인 줄                | `the_owner_row_links_to_the_owners_room`                                                                                                                                                                                                                                                     |
+| 15 시즌 관리 함께한 사람 보기(공개 전·후, 나) | `before_reveal_every_person_is_a_face_and_nickname_link_to_their_azit_and_mine_to_my_own`, `after_reveal_every_person_is_still_a_link_to_their_azit`, `pressing_a_person_in_manage_opens_their_azit_and_device_back_returns_to_manage`                                                       |
 
 ### 10. 링크가 없는 자리 (`no-link.e2e.ts`, `before-reveal-bubble.e2e.ts`)
 
-| 11 자리 표 줄 | 테스트 |
-|---|---|
-| 1 공개 전 뒷모습(함께하지 않은 사람) | `an_outsider_tapping_a_back_figure_sees_the_anonymous_bubble_without_any_azit_link` |
-| 로그인 전(공개 전) | `a_logged_out_visitor_sees_no_azit_link_in_the_yard` |
-| 3 공개 후 무작위 얼굴(로그인 전·함께하지 않은 사람) | `a_logged_out_visitor_after_reveal_sees_random_faces_without_any_azit_link`, `a_logged_in_outsider_after_reveal_sees_random_faces_without_any_azit_link` |
-| 4 연출 중 | `the_reveal_scene_has_no_azit_link_while_it_plays` |
-| 5 공개 후 마당 얼굴 장식 → 이름표 → 넘겨보기 | `tapping_an_ornament_shows_the_name_tag_and_a_second_tap_opens_the_person_flip_not_the_azit` |
-| 6 16–30명 장식 | `a_sixteen_to_thirty_people_tree_has_no_azit_link` |
-| 7 읽기 시트 [질문] 답 카드 안 얼굴 | `answer_cards_in_the_question_tab_hold_no_link_and_the_tab_has_no_azit_link` |
-| 8 [함께한 사람] 줄 안 얼굴(줄 옆 링크 그대로, 내 줄도 `/azit`) | `people_rows_hold_no_link_and_each_person_including_me_has_one_azit_link_beside_the_row` |
-| 12 시즌 안 목록 카드 아래 띠 얼굴 | `a_season_page_list_card_holds_no_azit_link_for_the_comment_face` |
+| 11 자리 표 줄                                                  | 테스트                                                                                                                                                   |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 공개 전 뒷모습(함께하지 않은 사람)                           | `an_outsider_tapping_a_back_figure_sees_the_anonymous_bubble_without_any_azit_link`                                                                      |
+| 로그인 전(공개 전)                                             | `a_logged_out_visitor_sees_no_azit_link_in_the_yard`                                                                                                     |
+| 3 공개 후 무작위 얼굴(로그인 전·함께하지 않은 사람)            | `a_logged_out_visitor_after_reveal_sees_random_faces_without_any_azit_link`, `a_logged_in_outsider_after_reveal_sees_random_faces_without_any_azit_link` |
+| 4 연출 중                                                      | `the_reveal_scene_has_no_azit_link_while_it_plays`                                                                                                       |
+| 5 공개 후 마당 얼굴 장식 → 이름표 → 넘겨보기                   | `tapping_an_ornament_shows_the_name_tag_and_a_second_tap_opens_the_person_flip_not_the_azit`                                                             |
+| 6 16–30명 장식                                                 | `a_sixteen_to_thirty_people_tree_has_no_azit_link`                                                                                                       |
+| 7 읽기 시트 [질문] 답 카드 안 얼굴                             | `answer_cards_in_the_question_tab_hold_no_link_and_the_tab_has_no_azit_link`                                                                             |
+| 8 [함께한 사람] 줄 안 얼굴(줄 옆 링크 그대로, 내 줄도 `/azit`) | `people_rows_hold_no_link_and_each_person_including_me_has_one_azit_link_beside_the_row`                                                                 |
+| 12 시즌 안 목록 카드 아래 띠 얼굴                              | `a_season_page_list_card_holds_no_azit_link_for_the_comment_face`                                                                                        |
 
 ### 13. 공개 전 말풍선 (`before-reveal-bubble.e2e.ts`)
 
-| 명세 문장 | 테스트 |
-|---|---|
-| 사람 누름은 지금처럼 말풍선 | `tapping_a_person_still_opens_the_bubble_with_the_reveal_line_and_does_not_leave_the_yard` |
-| 닉네임 줄이 링크(48 이상, ›) | `the_bubble_nickname_line_is_a_link_to_their_azit_at_least_48_high_ending_with_a_chevron` |
-| 공개 전이면 못 보는 아지트 | `pressing_the_nickname_link_opens_the_not_yet_visible_azit_at_their_address` |
-| 뒤로 → 마당 | `device_back_from_that_azit_returns_to_the_yard` |
-| 내 사람 → `/azit` | `my_own_bubble_links_to_my_own_azit` |
-| 공개 안내 줄을 누르면 닫힘 | `tapping_the_reveal_line_of_the_bubble_closes_it_without_leaving` |
-| 같은 사람 다시 → 닫힘 | `tapping_the_same_person_again_closes_the_bubble` |
-| [함께한 사람] 줄 → 시트 닫힘 → 같은 말풍선 | `a_people_tab_row_closes_the_sheet_and_opens_the_same_bubble_with_the_azit_link` |
+| 명세 문장                                  | 테스트                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| 사람 누름은 지금처럼 말풍선                | `tapping_a_person_still_opens_the_bubble_with_the_reveal_line_and_does_not_leave_the_yard` |
+| 닉네임 줄이 링크(48 이상, ›)               | `the_bubble_nickname_line_is_a_link_to_their_azit_at_least_48_high_ending_with_a_chevron`  |
+| 공개 전이면 못 보는 아지트                 | `pressing_the_nickname_link_opens_the_not_yet_visible_azit_at_their_address`               |
+| 뒤로 → 마당                                | `device_back_from_that_azit_returns_to_the_yard`                                           |
+| 내 사람 → `/azit`                          | `my_own_bubble_links_to_my_own_azit`                                                       |
+| 공개 안내 줄을 누르면 닫힘                 | `tapping_the_reveal_line_of_the_bubble_closes_it_without_leaving`                          |
+| 같은 사람 다시 → 닫힘                      | `tapping_the_same_person_again_closes_the_bubble`                                          |
+| [함께한 사람] 줄 → 시트 닫힘 → 같은 말풍선 | `a_people_tab_row_closes_the_sheet_and_opens_the_same_bubble_with_the_azit_link`           |
 
 ### 11·14. 아직 못 보는 아지트 (`azit-locked.e2e.ts`)
 
-| 11 "아직 못 보는 아지트" 표 줄 | 테스트 |
-|---|---|
-| 네 경우(없는 닉네임·함께한 시즌 없음·옛 닉네임·시즌 안 주소) 같다 | `unknown_nickname_no_joint_season_old_nickname_and_season_address_show_the_same_screen` |
-| 팻말에 주소의 닉네임 | `the_sign_shows_the_nickname_from_the_address_even_for_an_unknown_nickname`, `the_nickname_is_written_only_once_on_the_sign_not_again_on_the_card` |
-| heading | `the_heading_for_screen_readers_is_nickname_s_azit` |
-| O의 아이콘·기념품·시즌 목록 없음, 다시 시도 없음 | `the_screen_has_no_keepsakes_no_season_list_and_no_try_again`, `the_screen_reached_from_a_flip_card_shows_no_face_or_bubble_known_from_that_card` |
-| 누를 것: "돌아가기"와 ← | `the_screen_has_a_back_arrow_and_only_the_two_ways_back_to_press` |
-| "돌아가기"와 ←는 같은 곳 | `go_back_and_the_back_arrow_both_return_to_the_flip_i_came_from` |
-| 움직임 줄이기 | `with_reduced_motion_nothing_on_the_screen_keeps_moving` |
-| 14 공개 뒤 같은 주소 → 방, 연출 없음 | `the_same_address_opens_the_room_once_the_server_allows_it_with_no_door_animation`, `the_same_link_inside_the_app_asks_the_server_again_and_opens_the_room` |
-| 14 기기 저장 없음 | `seeing_the_not_visible_azit_leaves_nothing_about_it_on_the_device` |
+| 11 "아직 못 보는 아지트" 표 줄                                    | 테스트                                                                                                                                                      |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 네 경우(없는 닉네임·함께한 시즌 없음·옛 닉네임·시즌 안 주소) 같다 | `unknown_nickname_no_joint_season_old_nickname_and_season_address_show_the_same_screen`                                                                     |
+| 팻말에 주소의 닉네임                                              | `the_sign_shows_the_nickname_from_the_address_even_for_an_unknown_nickname`, `the_nickname_is_written_only_once_on_the_sign_not_again_on_the_card`          |
+| heading                                                           | `the_heading_for_screen_readers_is_nickname_s_azit`                                                                                                         |
+| O의 아이콘·기념품·시즌 목록 없음, 다시 시도 없음                  | `the_screen_has_no_keepsakes_no_season_list_and_no_try_again`, `the_screen_reached_from_a_flip_card_shows_no_face_or_bubble_known_from_that_card`           |
+| 누를 것: "돌아가기"와 ←                                           | `the_screen_has_a_back_arrow_and_only_the_two_ways_back_to_press`                                                                                           |
+| "돌아가기"와 ←는 같은 곳                                          | `go_back_and_the_back_arrow_both_return_to_the_flip_i_came_from`                                                                                            |
+| 움직임 줄이기                                                     | `with_reduced_motion_nothing_on_the_screen_keeps_moving`                                                                                                    |
+| 14 공개 뒤 같은 주소 → 방, 연출 없음                              | `the_same_address_opens_the_room_once_the_server_allows_it_with_no_door_animation`, `the_same_link_inside_the_app_asks_the_server_again_and_opens_the_room` |
+| 14 기기 저장 없음                                                 | `seeing_the_not_visible_azit_leaves_nothing_about_it_on_the_device`                                                                                         |
 
 ## 바꾼 기존 테스트(같은 커밋, acceptance-change)
 

@@ -28,7 +28,8 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const MINE = [{ question: 0, body: "뜨개질하다 웃었다" }];
 const OTHERS = ["몽글", "가람"];
-const REVEAL_LINE = /답은 12월 25일에 함께 공개돼요/;
+/** 공개 안내 줄. 가짜 공개일은 "이틀 넘게 남은 다음 크리스마스"라 12-23 이후에 돌리면 다음 해라 연도가 붙는다(#459 날짜 규칙) */
+const REVEAL_LINE = /답은 (\d{4}년 )?12월 25일에 함께 공개돼요/;
 
 /** 이 사람 위 말풍선: 공개 안내 줄이 든 가장 안쪽 요소 중 닉네임도 든 것 */
 const bubbleOf = (p: Page, nickname: string): Locator =>
@@ -129,7 +130,8 @@ test.describe("before reveal person bubble (13, 자리 표 1)", () => {
     await installApi(page, { mine: MINE, others: OTHERS });
     await openYard(page);
     const bubble = await tapPerson(page, "몽글");
-    await bubble.getByText(REVEAL_LINE).click();
+    // 그 자리를 누른다(force: 말풍선이 누름을 받지 않고 아래 마당이 받는 지금 모양도 "누름"이다, 11 "지금처럼 닫힌다")
+    await bubble.getByText(REVEAL_LINE).click({ force: true });
     await expect(page.getByText(REVEAL_LINE)).toBeHidden();
     expect(decodedPath(page)).toBe(YARD_PATH);
   });

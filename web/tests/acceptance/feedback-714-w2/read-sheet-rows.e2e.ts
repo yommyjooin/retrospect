@@ -47,6 +47,10 @@ import { stackFaces, stackShape } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
+/** 남의 답 카드(넘겨 읽기). 글에 "(나)"가 든 내 카드는 뺀다 */
+const othersCards = (p: Page) =>
+  answerCards(p).filter({ hasNotText: /\(나\)/ });
+
 /** 남은 줄 오른쪽 칩 이름("{질문}, 쓰기"·"{질문}, 내 답 보기"·"{질문}, 나만 보는 내 답 보기") */
 const CHIP_NAME = /, (쓰기|내 답 보기|나만 보는 내 답 보기)$/;
 
@@ -304,7 +308,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await expect(mine).toBeVisible();
     await expect(answerCards(page).first()).toBeVisible();
     expect(
-      await comesBefore(mine, answerCards(page).first()),
+      await comesBefore(mine, othersCards(page).first()),
       "내 카드가 남의 카드보다 위",
     ).toBe(true);
     const box = await mine.boundingBox();
@@ -379,7 +383,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await expect(myCards(page).nth(0)).toContainText(BODY.meQ0);
     await expect(myCards(page).nth(1)).toContainText(later);
     expect(
-      await comesBefore(myCards(page).nth(1), answerCards(page).first()),
+      await comesBefore(myCards(page).nth(1), othersCards(page).first()),
     ).toBe(true);
     await myCards(page).nth(1).click();
     await expectEditMode(page, later);
@@ -394,7 +398,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await expect(writeLines(page)).toHaveCount(1);
     await expect(writeLines(page)).toBeVisible();
     await expect(myCards(page)).toHaveCount(0);
-    const others = answerCards(page);
+    const others = othersCards(page);
     await expect(others).toHaveCount(3);
     expect(
       await comesBefore(others.last(), writeLines(page)),
@@ -410,6 +414,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await installApi(page);
     await openSheet(page);
     await unfold(page, q(2));
+    await expect(writeLines(page)).toHaveCount(1);
     await writeLines(page).click();
     await expect(paper(page)).toBeVisible();
     await expect(paper(page)).toHaveValue("");
@@ -426,6 +431,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     const api = await installApi(page);
     await openSheet(page);
     await unfold(page, q(2));
+    await expect(writeLines(page)).toHaveCount(1);
     await writeLines(page).click();
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveIn(page).click();
@@ -442,6 +448,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await installApi(page);
     await openSheet(page);
     await unfold(page, q(2));
+    await expect(writeLines(page)).toHaveCount(1);
     await writeLines(page).click();
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveIn(page).click();
@@ -549,6 +556,7 @@ test.describe("reveal question card follows the same rules (18)", () => {
         mine,
         revealCard(page)
           .getByRole("button", { name: /,\s*넘겨 읽기$/ })
+          .filter({ hasNotText: /\(나\)/ })
           .first(),
       ),
     ).toBe(true);
