@@ -5,16 +5,22 @@
 export const RING_RX = 5.6;
 export const RING_RY = 1.9;
 export const RING_T = 1.1;
-/** 고리 가운데가 사람 그림 위 끝에서 내려간 칸: 그림 높이 11칸 + 반 칸(발끝 바로 밑) */
-export const RING_CY = 11.5;
+/**
+ * 고리 위 끝(먹 윤곽 줄)이 사람 그림 격자 위 끝에서 내려간 칸. 그림은 테두리 한 칸을 붙인 13칸 높이라 발끝 아래 끝이 13이다.
+ * 고리는 발끝 줄 아래에 놓는다: 옆 사람과 발이 붙어 서도(앞줄은 좁은 화면에서 그림이 거의 맞닿는다) 이웃 그림을 덮지 않는다.
+ */
+export const RING_TOP = 13;
 
 export type RingCell = { x: number; y: number; ink: boolean };
 export type RingShape = { w: number; h: number; cells: RingCell[] };
 
-/** 고리 칸 목록. 가로·세로 칸 수가 홀수라 가운데 칸이 사람 그림의 가운데 칸과 같은 줄에 선다 */
-export function ringShape(rx = RING_RX, ry = RING_RY, t = RING_T): RingShape {
-	const w = 2 * Math.ceil(rx) + 3;
-	const h = 2 * Math.ceil(ry) + 3;
+/**
+ * 고리 칸 목록. 가로 가운데가 칸 경계(`halfCell` false)이거나 칸 가운데(true)에 오도록 가로 칸 수의 홀짝을 맞춘다.
+ * 세로는 가운데가 칸 경계(짝수 높이)라 발끝 줄(RING_CY)에 놓인다.
+ */
+export function ringShape(halfCell = false, rx = RING_RX, ry = RING_RY, t = RING_T): RingShape {
+	const w = 2 * Math.ceil(rx) + 2 + (halfCell ? 1 : 0);
+	const h = 2 * Math.ceil(ry) + 2;
 	const inner = Math.pow(Math.max(0, 1 - t / Math.min(rx, ry)), 2);
 	const gold = new Set<string>();
 	const key = (x: number, y: number) => `${x},${y}`;

@@ -267,3 +267,22 @@ export function renderPerson(icon: PersonIcon, size: PersonSize, options: Person
 	g.sprite(map, 1, 1, colors, PERSON_INK);
 	return g;
 }
+
+/**
+ * 그려진 칸이 차지하는 가로 범위(테두리 칸 포함, 격자 왼쪽 끝에서 센다). 그림은 머리 모양마다 좌우가 조금 다르다
+ * (작은 그림은 머리 옆칸이 없으면 오른쪽 끝 칸이 빈다). 사람 아래·옆에 무엇을 맞춰 그릴 때 이 가운데를 쓴다(#714).
+ * 반환: from = 첫 칸, to = 끝 칸 + 1
+ */
+export function personSpan(icon: PersonIcon, size: PersonSize, options: PersonOptions = {}): { from: number; to: number } {
+	const grid = renderPerson(icon, size, options);
+	let from = grid.w;
+	let to = 0;
+	for (let y = 0; y < grid.h; y++) {
+		for (let x = 0; x < grid.w; x++) {
+			if (grid.get(x, y) === '') continue;
+			from = Math.min(from, x);
+			to = Math.max(to, x + 1);
+		}
+	}
+	return from >= to ? { from: 0, to: grid.w } : { from, to };
+}

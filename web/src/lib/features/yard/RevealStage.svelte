@@ -24,12 +24,12 @@
 		waitingSeatOrder,
 		waitingSeatSlot
 	} from '#lib/scene/layout/index.js';
-	import { PersonIcon, Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import { PersonIcon, personSpan, Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { SeasonParticipant } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { columnWidth } from '#lib/ui/viewport.js';
 	import { messages } from './messages';
-	import { RING_CY, ringShape } from './me-ring';
+	import { RING_TOP, ringShape } from './me-ring';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { seatOrder, standPick } from './ornaments';
 	import {
@@ -66,7 +66,8 @@
 	let { title, roster, end }: Props = $props();
 
 	const FIG_W = 7;
-	const FIG_H = 11;
+	/** 그림 격자 높이: 테두리 한 칸을 붙인 13칸(사람 그림 11칸 + 위아래 테두리) */
+	const FIG_H = 13;
 	/** 위 머리 높이(연출 머리 .rvtop) */
 	const TOPH = 56;
 
@@ -123,6 +124,8 @@
 
 	let skipBtn = $state<HTMLButtonElement>();
 	let mineBtn = $state<HTMLButtonElement>();
+	/** 내 사람 버튼에 키보드 초점이 있나. 버튼은 보이지 않는 누르는 곳이라 초점 표시는 고리가 맡는다(#714) */
+	let mineFocus = $state(false);
 
 	/** 다음 진행으로 바꾼다. 안내가 끝나면서 포커스가 내 사람 버튼에 있었으면 건너뛰기로 옮긴다(reveal-spec 2절) */
 	function commit(next: Run) {
@@ -262,6 +265,7 @@
 						left: X(cx),
 						top: Y(y),
 						icon: p.icon,
+						me: p.isMe,
 						opacity: a,
 						step: wp > 0 && wp < 1 && Math.floor(walkSince * 7) % 2 === 1
 					});
@@ -306,7 +310,10 @@
 	});
 
 	// 안내 상자·내 사람 버튼 자리
-	const MW = $derived(Math.max(48, FIG_W * g.S + 20));
+	// 내 사람 그림이 실제로 그려진 칸의 가운데(그림은 머리 모양마다 좌우가 조금 다르다). 버튼·꼬리·고리가 이 가운데를 쓴다
+	const mySpan = model.me ? personSpan(model.me.icon, 'small') : null;
+	const myMidCell = mySpan ? (mySpan.from + mySpan.to) / 2 : FIG_W / 2;
+	const MW = $derived(Math.max(48, (mySpan ? mySpan.to - mySpan.from : FIG_W) * g.S + 20));
 	const MH = $derived(Math.max(60, FIG_H * g.S + 16));
 	const myCell = $derived(model.me && model.me.snow !== null ? figCell(model.me) : null);
 	const myTop = $derived(myCell ? Math.round(Y(myCell[1] + FIG_H / 2) - MH / 2) : 0);
@@ -314,22 +321,22 @@
 	const askTop = $derived(
 		Math.max(TOPH + 24, Math.min(bh - askH - 16, Math.max(Y(96), myCell ? myTop + MH : 0) + 12))
 	);
-	const askTail = $derived(myCell ? Math.round(Math.max(20, Math.min(bw - 32 - 20, X(myCell[0] + FIG_W / 2) - 16))) : 50);
+	const askTail = $derived(myCell ? Math.round(Math.max(20, Math.min(bw - 32 - 20, X(myCell[0] + myMidCell) - 16))) : 50);
 
-	/** 4단계 "나" 표(#714, 시안 A1): 내 사람 발밑의 금빛 고리. 칸 하나가 사람 그림 칸과 같다 */
-	const ring = ringShape();
+	/** 4단계 "나" 표(#714, 시안 A1): 내 사람 발밑의 금빛 고리. 칸 하나가 사람 그림 칸과 같다. 가로는 내 사람 그림의 가운데에 맞춘다 */
+	const ring = ringShape(mySpan ? (mySpan.from + mySpan.to) % 2 === 1 : false);
 	const meRing = $derived.by(() => {
-		if (!inAsk || !myCell) return null;
+		if (!inAsk || !myCell || !mySpan) return null;
 		return {
-			left: X(myCell[0] + FIG_W / 2 - ring.w / 2),
-			top: Y(myCell[1] + RING_CY - ring.h / 2)
+			left: X(myCell[0] + myMidCell - ring.w / 2),
+			top: Y(myCell[1] + RING_TOP)
 		};
 	});
 
 	/** 끝 장면의 "나" 표: 큰 장식은 내 장식 아래, 31명 이상은 눈길의 내 사람 위 */
 	const meTag = $derived.by(() => {
 		if (!model.me || !run.done) return null;
-		if (stand && myCell) return { left: X(myCell[0] + FIG_W / 2), top: myTop - 16 };
+		if (stand && myCell) return { left: X(myCell[0] + myMidCell), top: myTop - 16 };
 		if (!stand) {
 			const s = seatOf(model.me);
 			return { left: X(s[0]), top: Y(s[1]) + (mode === 'big' ? 27 : 19) };
@@ -388,7 +395,7 @@
 					</span>
 				{/each}
 				{#if meRing}
-					<span class="mering" data-reveal-me-mark style:left="{meRing.left}px" style:top="{meRing.top}px">
+					<span class="mering" class:focus={mineFocus} data-reveal-me-mark style:left="{meRing.left}px" style:top="{meRing.top}px">
 						<svg
 							width={ring.w * g.cell}
 							height={ring.h * g.cell}
@@ -437,10 +444,12 @@
 					type="button"
 					class="mine"
 					bind:this={mineBtn}
+					onfocus={() => (mineFocus = mineBtn?.matches(':focus-visible') ?? false)}
+					onblur={() => (mineFocus = false)}
 					aria-label={messages.myLight}
 					style:width="{MW}px"
 					style:height="{MH}px"
-					style:left="{Math.round(X(myCell[0] + FIG_W / 2) - MW / 2)}px"
+					style:left="{Math.round(X(myCell[0] + myMidCell) - MW / 2)}px"
 					style:top="{myTop}px"
 					onclick={() => commit(tap(run, phases))}
 				></button>
@@ -653,17 +662,26 @@
 		font: var(--t-body);
 		color: var(--sub);
 	}
+	/* 보이지 않는 누르는 곳(48×60px 이상). 모양은 발밑 고리가 맡고, 키보드 초점은 고리 둘레 점선으로 보인다.
+	   버튼 둘레에 테두리·점선을 그리면 이웃 사람 그림을 덮는다(앞줄은 사람끼리 거의 맞닿는다) */
 	.mine {
 		position: absolute;
 		z-index: 4;
 		padding: 0;
-		border: 3px solid var(--cta);
-		border-radius: 14px;
-		background: rgba(255, 241, 168, 0.12);
+		border: 0;
+		background: transparent;
 		cursor: pointer;
 	}
 	.mine:focus-visible {
-		outline: 3px dashed #ffffff;
-		outline-offset: 3px;
+		outline: none;
+	}
+	/* 윗변 없는 점선 테두리: 윗변이 있으면 발끝 줄 위로 올라와 옆 사람 그림을 덮는다 */
+	.mering.focus::after {
+		content: '';
+		position: absolute;
+		inset: 0 -6px -6px;
+		border: 3px dashed #ffffff;
+		border-top: 0;
+		pointer-events: none;
 	}
 </style>
