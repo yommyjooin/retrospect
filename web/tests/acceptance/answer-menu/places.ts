@@ -235,3 +235,88 @@ export class Touch {
     }
   }
 }
+
+type Box = { x: number; y: number; width: number; height: number };
+const inBox = (b: Box, x: number, y: number) =>
+  x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
+
+/** 덮개 위 한 점과 끄는 길의 끝(eb163136) */
+export interface OutsidePoint {
+  x: number;
+  y: number;
+  /** 40px 끈 끝(메뉴에서 멀어지는 쪽) */
+  y2: number;
+}
+
+/**
+ * 메뉴 밖, 덮개 위의 점을 화면에서 잰다: 메뉴 상자의 아래(자리가 없으면 위) 60px, 화면 왼쪽 20px. 메뉴는 좌우 10px까지 붙을 수 있어(M-3,
+ * 360폭 마당 글쓰기에서 m.x = 10) 가로가 아니라 세로로 비켜 선다. 점과 끄는 길(40px)이 메뉴·⋯ 밖이고, 그 점의 맨 위 요소가 메뉴·⋯가 아니라
+ * 화면 전체를 덮는 요소(덮개)인지 확인한다. 덮개가 없으면 이 점을 쓰는 시험이 보는 고장도 없다.
+ */
+export async function outsidePointOnCover(
+  page: Page,
+  o: Opened,
+): Promise<OutsidePoint> {
+  const m = await actionMenu(page).boundingBox();
+  const k = await o.more.boundingBox();
+  if (!m || !k) throw new Error("메뉴나 ⋯가 보이지 않는다");
+  const vh = page.viewportSize()?.height ?? 0;
+  const x = 20;
+  const below = m.y + m.height + 60;
+  const down = below + 40 < vh - 90;
+  const y = down ? below : m.y - 60;
+  const y2 = down ? y + 40 : y - 40;
+  for (const yy of [y, y2]) {
+    expect(yy, "누르는 점이 화면 안").toBeGreaterThan(0);
+    expect(inBox(m, x, yy), "누르는 점·끄는 길이 메뉴 밖").toBe(false);
+    expect(inBox(k, x, yy), "누르는 점·끄는 길이 ⋯ 밖").toBe(false);
+  }
+  const top = await page.evaluate(
+    ([px, py]) => {
+      const el = document.elementFromPoint(px, py);
+      if (!el) return { menu: false, more: false, cover: false };
+      const r = el.getBoundingClientRect();
+      return {
+        menu: el.closest('[role="menu"]') !== null,
+        more: el.closest("button[aria-haspopup]") !== null,
+        cover:
+          r.left <= 0 &&
+          r.top <= 0 &&
+          r.right >= window.innerWidth &&
+          r.bottom >= window.innerHeight,
+      };
+    },
+    [x, y] as const,
+  );
+  expect(top.menu, "누르는 점이 메뉴 위가 아니다").toBe(false);
+  expect(top.more, "누르는 점이 ⋯ 위가 아니다").toBe(false);
+  expect(top.cover, "누르는 점이 덮개(화면 전체를 덮는 요소) 위다").toBe(true);
+  return { x, y, y2 };
+}
+
+/**
+ * 메뉴 밖(덮개)에서 시작해 끌어 뗀다. click이 덮개에 오지 않는 누르기.
+ * Chromium: CDP 터치로 40px 끈다(탭이 아니라 click 없음).
+ * WebKit: CDP 터치가 없어 마우스로 덮개를 누르고 메뉴 상자의 왼쪽 위 테두리 안(줄이 아님)에서 뗀다. 누른 요소와 뗀 요소가 달라 click이 덮개에 오지 않는 같은 꼴이다.
+ */
+export async function unfinishedOutsidePress(
+  page: Page,
+  o: Opened,
+  browserName: string,
+): Promise<OutsidePoint> {
+  const p = await outsidePointOnCover(page, o);
+  if (browserName === "chromium") {
+    const t = await Touch.open(page);
+    await t.start(p.x, p.y);
+    await t.drag(p.x, p.y, p.x, p.y2, 6);
+    await t.end();
+  } else {
+    const m = await actionMenu(page).boundingBox();
+    if (!m) throw new Error("메뉴가 보이지 않는다");
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(m.x + 2, m.y + 2, { steps: 6 });
+    await page.mouse.up();
+  }
+  return p;
+}

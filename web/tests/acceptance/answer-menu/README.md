@@ -41,14 +41,15 @@
 
 | 파일 | 덮는 명세 |
 |---|---|
-| `places.ts` | 세 곳 열기, 강조·포커스 관찰, 시간 지켜보기, CDP 터치 |
+| `places.ts` | 세 곳 열기, 강조·포커스 관찰, 시간 지켜보기, CDP 터치, 덮개 위 점 재기(`outsidePointOnCover`: 메뉴·⋯ 밖, 맨 위 요소가 화면 전체를 덮는 요소)와 끝나지 않은 덮개 누르기(`unfinishedOutsidePress`) |
 | `tap.e2e.ts` | 열기 표 1줄(짧은 탭 → 열리고 남음), 메뉴를 연 그 누르기는 닫지 않음, 같은 ⋯ 다시 누름 → 닫힘, 빠르게 두 번 → 닫힌 채, 포커스 표 1줄(탭), 경계 "키보드 붙인 태블릿", 줄 누르기 "같은 줄 위에서 뗌"(탭)·"키보드로 엶 × 손가락으로 줄", M-3·M-4 바깥 탭 |
 | `touch-phases.e2e.ts` | 여는 때(손을 뗄 때), 길게 누름 = 짧게 누름, 끌어 스크롤 → 안 열림, ⋯ 밖으로 미끄러져 뗌 → 안 열림, 줄을 누른 채 메뉴 밖·다른 줄로 미끄러져 뗌 → 동작 없음·메뉴 열림 |
 | `press.e2e.ts` | 마우스: 포커스 표 1줄(세 곳)·메뉴 이름(세 곳), 여는 때, ⋯ 밖으로 미끄러짐, 같은 ⋯ 다시 누름, 두 번 누름, 메뉴 상자 고리 없음, 포인터로 닫음(⋯ 포커스·고리 없음·열림 색 없음), 줄 미끄러짐 2가지·눌림 모양 사라짐, 같은 줄 뗌, Q11-700a A |
 | `keys.e2e.ts` | 포커스 표 2줄(Enter·Space·↓·↑ × 세 곳), 포인터로 연 뒤 키 표(↓ → 첫 줄 × 세 곳, ↑도 첫 줄, 한 줄씩, Enter·Space 아무 일 없음 × 세 곳, Esc × 세 곳, 화살표 뒤 Enter), 닫은 뒤와 다시 열기 표(키보드 뒤 포인터, 화살표 뒤 포인터, 포인터 뒤 키보드) |
 | `stale-scrim.e2e.ts` | (QA 반려 1) 열기 표 1줄·"메뉴 밖 누르기는 메뉴가 열린 뒤 새로 시작한 누르기만 센다"·"닫았다 다시 엶 → 앞서 연 때의 것이 남지 않는다": 덮개를 누른 채 끌어 뗌(click 없음) → Esc·뒤로 가기·줄 고르기로 닫음 → 짧은 탭 → 열린 채 남음 |
 | `tab.e2e.ts` | (QA 반려 2) 포인터로 연 뒤 키 표 "Tab: 이 절은 바꾸지 않는다" = #483 메뉴(WAI-ARIA 메뉴 버튼, Bits UI): Tab·Shift+Tab은 메뉴를 닫고 포커스는 ⋯에서 누른 것과 같은 자리로. ⋯로 돌려주지 않는다. 포인터로 엶·키보드로 엶 × 세 곳 |
-| `bare-click.e2e.ts` | 경계 표 "화면 읽기로 ⋯를 두 번 눌러 엶": pointer 이벤트 없이 click(detail 1)만 와도 문서를 연 바로 뒤(600ms 안)에 열리고 남는다 |
+| `bare-click.e2e.ts` | 경계 표 "화면 읽기로 ⋯를 두 번 눌러 엶": pointer 이벤트 없이 click(detail 1)만 와도 문서를 연 바로 뒤(600ms 안)에 열리고 남는다. 보낸 때가 600ms 이상이면 새로 고침을 세 번까지 다시 하고, 그래도 넘으면 실패한다 |
+| `scrim-second-press.e2e.ts` | (QA 2차 반려) "메뉴 밖 누르기는 메뉴가 열린 뒤 새로 시작한 누르기만 센다"·M-3·M-4 "메뉴 밖 어디를 눌러도 닫힌다": 덮개를 누른 채 끌어 뗌(click 없음) → 250ms(대조 700ms) 뒤 덮개를 250ms 눌렀다 제자리에서 뗌 → 메뉴가 닫히고 그 자리의 동작은 없음. 세 곳 |
 
 그대로 둔 기존 시험: `../diary/action-menu.e2e.ts` keyboard 묶음(Enter로 열어 첫 줄 포커스). 이름을 `opening_the_menu_with_the_keyboard_puts_focus_on_the_first_row_and_arrow_keys_move_between_rows`로, 머리 주석과 근거 주석을 "키보드로 엶"(#700)으로 고쳤다(C-700b). 기대 값은 바꾸지 않았다.
 
@@ -61,7 +62,7 @@
 | 열기 · 여는 때(손을 뗄 때) | `the_menu_opens_when_the_finger_lifts_not_when_it_touches`, `the_menu_opens_when_the_mouse_button_is_released_not_when_pressed` |
 | 열기 · 누른 채 끌어 스크롤 | `dragging_from_the_more_button_to_scroll_does_not_open_the_menu` |
 | 열기 · 누른 채 ⋯ 밖으로 미끄러져 뗌 | `sliding_off_the_more_button_before_lifting_does_not_open_the_menu`, `pressing_the_more_button_and_sliding_off_before_release_does_not_open_the_menu` |
-| 열기 · 메뉴를 연 그 누르기 | 짧은 탭 시험 전부(탭의 합성 click이 닫지 않음), `tapping_outside_a_tap_opened_menu_closes_it_without_doing_the_action_there`(새 누르기는 센다), `after_an_unfinished_press_outside_then_closing_by_{escape,back,pick_row}_a_short_tap_on_{place}_opens_the_menu_and_it_stays`(앞서 끝나지 않은 바깥 누르기를 세지 않는다) |
+| 열기 · 메뉴를 연 그 누르기 | 짧은 탭 시험 전부(탭의 합성 click이 닫지 않음), `tapping_outside_a_tap_opened_menu_closes_it_without_doing_the_action_there`(새 누르기는 센다), `after_an_unfinished_press_outside_then_closing_by_{escape,back,pick_row}_a_short_tap_on_{place}_opens_the_menu_and_it_stays`(앞서 끝나지 않은 바깥 누르기를 세지 않는다), `a_new_press_outside_{250ms,700ms}_after_an_unfinished_one_closes_the_menu_on_{place}`(그 뒤 새로 시작한 바깥 누르기는 센다) |
 | 열기 · 열린 채 같은 ⋯ 다시 누름 | `tapping_the_more_button_again_while_open_closes_the_menu_and_it_stays_closed`, `pressing_the_same_more_button_again_while_open_closes_the_menu_and_it_stays_closed` |
 | 열기 · 빠르게 두 번 | `two_quick_taps_on_the_more_button_end_with_the_menu_closed`, `a_double_click_on_the_more_button_ends_with_the_menu_closed` |
 | 포커스 · 포인터로 엶 | `a_short_tap_opens_with_no_row_highlighted_and_focus_on_the_menu_box`(세 곳), `a_mouse_opened_menu_has_no_row_highlighted_and_focus_on_the_menu_box`(세 곳), `the_menu_box_is_named_like_the_more_button`(세 곳), `the_menu_box_draws_no_focus_ring_when_opened_by_pointer` |
@@ -102,6 +103,12 @@
 - 버린 사본(`scratchpad/td700/fix`)에서 QA 권고대로 고친 구현(덮개 누름 표시를 열 때·닫을 때 풀기, 처음 `lastUp` = -Infinity): `stale-scrim`·`bare-click` 모두 통과.
 - `tab`의 기대가 "지금 규칙"인지 #700 전 구현(6e919448, Bits UI)에서 봤다: 키보드로 연 Tab·Shift+Tab 12개(세 곳 × 두 브라우저) 모두 통과. 포인터로 연 쪽은 그 구현이 포인터로 열어도 첫 줄에 포커스를 둬서 앞부분에서 실패한다(#700이 바꾼 부분).
 - 뒤로 가기 길은 다이어리 목록 카드에서만 본다. 한 장 화면·마당 글쓰기에서 메뉴가 열린 채 뒤로 가기를 하면 메뉴와 함께 그 창도 닫힌다. #700 전 구현에서도 같다(아래 모호한 점 5).
+
+## 테스트 자체 검증 3 (2026-12-22, QA 2차 반려 뒤)
+
+- `scrim-second-press` 지금 구현(24c37faf): Chromium 250ms 6개(세 곳 × chromium-360·390) 실패(메뉴가 닫히지 않음, QA 재현과 같음). 700ms 대조 6개 통과. WebKit 6개는 건너뜀: 마우스 꼴(덮개를 누르고 메뉴 테두리에서 뗌)에서 메뉴가 이미 닫혀 둘째 누름이 볼 것이 없다.
+- `bare-click` 지금 구현: 통과. 보낸 때 509ms(chromium-360)·500ms(chromium-390)·485ms(webkit-390). 버린 사본에서 처음 값을 `lastUp = 0`으로 되돌리면 세 프로젝트 모두 실패(열리지 않음).
+- 남는 위험: 보낸 때가 600ms에 가깝다(약 100ms 여유). 느린 CI에서 세 번 모두 넘으면 "시험의 전제" 메시지로 실패한다. 구현 결함이 아니라 이 시험이 경계를 못 본 것이다.
 
 ## 모호한 점 (보고)
 
