@@ -21,7 +21,7 @@
 		draftQuestion,
 		draftRevealQuestion,
 		insertAtZoneEnd,
-		moveWithinZone,
+		moveToZoneIndex,
 		QUESTION_MAX,
 		REVEAL_QUESTION_MAX,
 		questionsOf,
@@ -38,6 +38,7 @@
 	import type { CreateSeasonBodyWire, VisibilityWire, ZoneWire } from './manage-wire';
 	import { createMessages as m, visibilityNames, zoneNames } from './owner-messages';
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
+	import ReorderList from './ReorderList.svelte';
 	import SetArt from './SetArt.svelte';
 	import { isAvailable, questionSetCopy, ZONES, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
 	import { radioKeydown } from './radio';
@@ -176,9 +177,10 @@
 		sheet = null;
 	}
 
-	function move(key: number, delta: -1 | 1) {
-		questions = moveWithinZone(questions, key, delta);
+	function move(key: string | number, toIndex: number): boolean {
+		questions = moveToZoneIndex(questions, Number(key), toIndex);
 		questionsTouched = true;
+		return true;
 	}
 
 	function addReveal(text: string) {
@@ -308,41 +310,19 @@
 				{#each grouped as g (g.zone)}
 					<section class="zone" aria-labelledby="zone-{g.zone}">
 						<h2 class="zh" id="zone-{g.zone}">{zoneNames[g.zone]}</h2>
-						<ul>
-							{#each g.list as q, i (q.key)}
-								<li class="q13" class:hl={highlight === q.key}>
-									<button type="button" class="qbtn" onclick={() => (sheet = { kind: 'edit', q })}>
-										<span class="qt">{q.text}</span>
-										<span class="arr" aria-hidden="true">›</span>
-									</button>
-									{#if g.list.length > 1}
-										<!-- 구역 안에서만 옮긴다(12-04 선택지 5-2). 옮길 수 없는 쪽 단추는 두지 않는다(흐린 버튼 없음) -->
-										<span class="moves">
-											{#if i > 0}
-												<button
-													type="button"
-													class="mv"
-													aria-label="{q.text} {m.moveUp}"
-													onclick={() => move(q.key, -1)}>▲</button
-												>
-											{:else}
-												<span class="mvgap" aria-hidden="true"></span>
-											{/if}
-											{#if i < g.list.length - 1}
-												<button
-													type="button"
-													class="mv"
-													aria-label="{q.text} {m.moveDown}"
-													onclick={() => move(q.key, 1)}>▼</button
-												>
-											{:else}
-												<span class="mvgap" aria-hidden="true"></span>
-											{/if}
-										</span>
-									{/if}
-								</li>
-							{/each}
-						</ul>
+						<ReorderList items={g.list} keyOf={(q: DraftQuestion) => q.key} labelOf={(q: DraftQuestion) => q.text} onmove={move}>
+							{#snippet card(q: DraftQuestion)}
+								<button
+									type="button"
+									class="qbtn"
+									class:hl={highlight === q.key}
+									onclick={() => (sheet = { kind: 'edit', q })}
+								>
+									<span class="qt">{q.text}</span>
+									<span class="arr" aria-hidden="true">›</span>
+								</button>
+							{/snippet}
+						</ReorderList>
 					</section>
 				{/each}
 				{#if questions.length < QUESTION_MAX}
@@ -626,28 +606,10 @@
 		flex-direction: column;
 		gap: 16px;
 	}
-	.zone ul {
-		list-style: none;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
 	.zh {
 		margin-bottom: 8px;
 		font: var(--t-label);
 		color: var(--tx);
-	}
-	.q13 {
-		display: flex;
-		align-items: stretch;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
-		background: #fff;
-		box-shadow: 0 3px 0 var(--ink);
-		transition: background 300ms;
-	}
-	.q13.hl {
-		background: var(--cta-soft, #ffe2c4);
 	}
 	.qbtn {
 		flex: 1;
@@ -657,8 +619,11 @@
 		gap: 8px;
 		min-height: 56px;
 		padding: 10px 12px;
-		border: 0;
-		background: none;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: #fff;
+		box-shadow: 0 3px 0 var(--ink);
+		transition: background 300ms;
 		color: var(--ink);
 		text-align: left;
 		cursor: pointer;
@@ -673,23 +638,8 @@
 		font: var(--t-row);
 		color: var(--sub);
 	}
-	.moves {
-		display: flex;
-		flex-direction: column;
-		border-left: 1px dashed var(--hair);
-	}
-	.mv {
-		width: 48px;
-		height: 48px;
-		border: 0;
-		background: none;
-		color: var(--ink);
-		font: var(--t-meta);
-		cursor: pointer;
-	}
-	.mvgap {
-		width: 48px;
-		height: 48px;
+	.qbtn.hl {
+		background: var(--cta-soft, #ffe2c4);
 	}
 	.thirty {
 		font: var(--t-body);

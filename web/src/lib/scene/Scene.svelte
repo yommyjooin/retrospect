@@ -26,9 +26,11 @@
 		treeLabel?: string;
 		/** 그림만(누르는 곳 없음). 공개일 연출이 장면을 배경으로 겹쳐 쓴다(#282) */
 		passive?: boolean;
+		/** 장면 폭(CSS px)을 알릴 때마다. 공개 전 사람 자리 차례가 폭으로 정해진다(#678) */
+		onSize?: (width: number) => void;
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -56,7 +58,10 @@
 		reducedMotion = prefersReducedMotion((q) => window.matchMedia(q));
 		const onMotion = () => (reducedMotion = query.matches);
 		query.addEventListener('change', onMotion);
-		const stop = watchSceneSize(box, (g) => (geom = g), browserWatchEnv(window));
+		const stop = watchSceneSize(box, (g) => {
+				geom = g;
+				onSize?.(g.width);
+			}, browserWatchEnv(window));
 		return () => {
 			stop();
 			query.removeEventListener('change', onMotion);

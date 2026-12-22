@@ -40,6 +40,7 @@
 	} from './owner';
 	import { createMessages as cm, manageMessages as m, visibilityNames, zoneNames } from './owner-messages';
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
+	import ReorderList from './ReorderList.svelte';
 	import { ZONES } from './question-sets';
 	import { DAY_MS, HOUR_MS, dateRange, dayLabel, seoulDate, timeLabel, toIso } from './when';
 	import WhoCards from './WhoCards.svelte';
@@ -276,67 +277,14 @@
 		return m.refused;
 	}
 
-	let dragging = $state<OwnedQuestion | null>(null);
-	let touchTarget = $state<string | null>(null);
-	let pointerId: number | null = null;
-
-	function startDrag(event: DragEvent, q: OwnedQuestion) {
-		if (!rules.addQuestions || busy || !event.dataTransfer) {
-			event.preventDefault();
-			return;
-		}
-		event.dataTransfer.setData('text/plain', q.id);
-		event.dataTransfer.effectAllowed = 'move';
-		dragging = q;
-	}
-
-	async function moveQuestion(q: OwnedQuestion, zoneIndex: number) {
-		if (!rules.addQuestions || busy) return;
-		if (!(await run(() => patchQuestion(s.id, q.id, { zone_index: zoneIndex }), questionRefusal)) && error) {
-			showNotice(error);
-		}
-	}
-
-	function allowDrop(event: DragEvent, target: OwnedQuestion): boolean {
-		if (!dragging || dragging.zone !== target.zone || dragging.id === target.id) return false;
-		event.preventDefault();
-		return true;
-	}
-
-	function clearDrag() {
-		dragging = null;
-		touchTarget = null;
-		pointerId = null;
-	}
-
-	function dropQuestion(event: DragEvent, target: OwnedQuestion, zoneIndex: number) {
-		if (allowDrop(event, target) && dragging) void moveQuestion(dragging, zoneIndex);
-		clearDrag();
-	}
-
-	function startTouchDrag(event: PointerEvent & { currentTarget: HTMLElement }, q: OwnedQuestion) {
-		if (event.pointerType === 'mouse' || !event.isPrimary || !rules.addQuestions || busy) return;
-		event.preventDefault();
-		event.currentTarget.setPointerCapture(event.pointerId);
-		pointerId = event.pointerId;
-		dragging = q;
-	}
-
-	function touchDropTarget(event: PointerEvent) {
-		const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-question-id]');
-		if (!row || !dragging || row.dataset.zone !== dragging.zone || row.dataset.questionId === dragging.id) return;
-		return row.dataset;
-	}
-
-	function trackTouchDrag(event: PointerEvent) {
-		if (event.pointerId === pointerId) touchTarget = touchDropTarget(event)?.questionId ?? null;
-	}
-
-	function endTouchDrag(event: PointerEvent) {
-		if (event.pointerId !== pointerId) return;
-		const target = event.type === 'pointerup' ? touchDropTarget(event) : undefined;
-		if (dragging && target?.zoneIndex) void moveQuestion(dragging, Number(target.zoneIndex));
-		clearDrag();
+	/** ≡로 놓은 자리(구역 안 toIndex번, 0부터)를 저장한다. 차례가 그대로면 보내지 않는다. 실패면 목록은 저장된 차례 그대로이고 한 줄로 알린다 */
+	async function moveQuestion(q: OwnedQuestion, toIndex: number): Promise<boolean> {
+		if (!rules.addQuestions || busy) return false;
+		const zone = grouped.find((g) => g.zone === (q.zone ?? 'present'));
+		if (!zone || zone.list.findIndex((x) => x.id === q.id) === toIndex) return false;
+		const ok = await run(() => patchQuestion(s.id, q.id, { zone_index: toIndex + 1 }), questionRefusal);
+		if (!ok && error) showNotice(error);
+		return ok;
 	}
 
 	async function addOne(text: string, zone: ZoneWire | null) {
@@ -529,59 +477,24 @@
 			{#each grouped as g (g.zone)}
 				<section class="zone" aria-labelledby="mz-{g.zone}">
 					<h2 class="label" id="mz-{g.zone}">{zoneNames[g.zone]}</h2>
-					<ul class="qs">
-						{#each g.list as q, i (q.id)}
-							<li
-								class="question-row"
-								class:lift={dragging?.id === q.id}
-								class:drop={touchTarget === q.id}
-								data-question-id={q.id}
-								data-zone={g.zone}
-								data-zone-index={i + 1}
-								ondragover={(e) => allowDrop(e, q)}
-								ondrop={(e) => dropQuestion(e, q, i + 1)}
-							>
-								<button type="button" class="qcard" onclick={() => open({ kind: 'question', q })}>
-									<span class="qt">{q.text}</span>
-									<span class="arr" aria-hidden="true">›</span>
-								</button>
-								{#if rules.addQuestions && g.list.length > 1}
-									<div class="moves">
-										{#if i > 0}
-											<button
-												type="button"
-												class="move"
-												disabled={busy}
-												aria-label="{q.text} {cm.moveUp}"
-												onclick={() => moveQuestion(q, i)}>▲</button
-											>
-										{/if}
-										{#if i < g.list.length - 1}
-											<button
-												type="button"
-												class="move"
-												disabled={busy}
-												aria-label="{q.text} {cm.moveDown}"
-												onclick={() => moveQuestion(q, i + 2)}>▼</button
-											>
-										{/if}
-										<span
-											class="drag"
-											aria-hidden="true"
-											draggable="true"
-											ondragstart={(e) => startDrag(e, q)}
-											ondragend={clearDrag}
-											onpointerdown={(e) => startTouchDrag(e, q)}
-											onpointermove={trackTouchDrag}
-											onpointerup={endTouchDrag}
-											onpointercancel={endTouchDrag}
-											onlostpointercapture={endTouchDrag}>⠿</span
-										>
-									</div>
-								{/if}
-							</li>
-						{/each}
-					</ul>
+					<ReorderList
+						items={g.list}
+						keyOf={(q: OwnedQuestion) => q.id}
+						labelOf={(q: OwnedQuestion) => q.text}
+						enabled={rules.addQuestions}
+						{busy}
+						onmove={(id: string | number, to: number) => {
+							const q = g.list.find((x: OwnedQuestion) => x.id === id);
+							return q ? moveQuestion(q, to) : false;
+						}}
+					>
+						{#snippet card(q: OwnedQuestion)}
+							<button type="button" class="qcard" onclick={() => open({ kind: 'question', q })}>
+								<span class="qt">{q.text}</span>
+								<span class="arr" aria-hidden="true">›</span>
+							</button>
+						{/snippet}
+					</ReorderList>
 				</section>
 			{/each}
 			{#if rules.addQuestions}
@@ -893,12 +806,6 @@
 		flex-direction: column;
 		gap: 10px;
 	}
-	.question-row,
-	.moves {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-	}
 	.qcard {
 		flex: 1;
 		min-width: 0;
@@ -915,28 +822,6 @@
 		text-align: left;
 		box-shadow: 0 3px 0 var(--ink);
 		cursor: pointer;
-	}
-	.move,
-	.drag {
-		display: grid;
-		width: 48px;
-		height: 48px;
-		place-items: center;
-		border: 0;
-		background: none;
-		color: var(--ink);
-	}
-	.drag {
-		cursor: grab;
-		touch-action: none;
-		user-select: none;
-	}
-	.lift .qcard {
-		background: var(--cta-soft);
-	}
-	.drop .qcard {
-		outline: 2px dashed var(--ink);
-		outline-offset: 2px;
 	}
 	.qt {
 		overflow-wrap: anywhere;

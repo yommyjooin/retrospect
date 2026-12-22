@@ -11,9 +11,14 @@ name: Deploy (server → Cloud Run)
 # 마이그레이션이 실패하면 서비스는 바뀌지 않는다(옛 리비전이 그대로 트래픽을 받는다).
 # 그래서 마이그레이션은 "옛 코드와 새 코드가 둘 다 도는" 형태여야 한다(docs/engineering/backend.md 6절).
 
+# 시작 방법은 둘이다(#667).
+#   1. release.yml이 release-please 릴리즈를 만들면 이 파일을 workflow_call로 부른다.
+#      release-please는 GITHUB_TOKEN으로 릴리즈를 만들어 `release: published`가 새 워크플로를 시작하지 못한다.
+#      그래서 `release: published` 트리거는 두지 않는다(나중에 PAT로 바꿔도 배포가 두 번 돌지 않게).
+#   2. Actions → Deploy → Run workflow(workflow_dispatch). 손으로 다시 배포할 때 쓴다.
+# 어느 쪽이든 job의 `environment: production` 보호 규칙(필수 리뷰어)이 걸린다.
 on:
-  release:
-    types: [published]
+  workflow_call:
   workflow_dispatch:
 
 permissions:

@@ -39,8 +39,13 @@ const BUBBLE = '시즌에 답을 남기면 기념품이 도착해요';
 
 /** 곧 올 것 하나 + 받은 것 열둘(2025–2014) = 열세 항목. 390×844·360×740 모두 넘친다 */
 const MANY: MyKeepsake[] = [upcoming(XMAS), ...Array.from({ length: 12 }, (_, i) => received(2025 - i))];
-/** 곧 올 것 하나 + 받은 것 하나 = 두 항목. 넘치지 않는다 */
+/** 곧 올 것 하나 + 받은 것 하나 = 두 항목 */
 const TWO: MyKeepsake[] = [upcoming(XMAS), received(2025)];
+/**
+ * 받은 것 하나 = 한 항목. 모든 폭에서 목록 영역에 든다. 12-22 #677: 단추 줄(56px)이 방 아래로 와서 360×740은 영역이 145px라
+ * 두 항목(174px)이 넘친다(PM 판단: 받아들임). "넘치지 않는 경우"는 한 항목으로 본다
+ */
+const FITS: MyKeepsake[] = [received(2025)];
 
 const itemOf = (p: Page, name: string) =>
 	myList(p)
@@ -171,9 +176,9 @@ test.describe('only the list area scrolls', () => {
 	});
 
 	test('keepsake_list_overflows_only_when_the_items_are_taller_than_the_area', async ({ page }) => {
-		const api = await openMine(page, TWO);
+		const api = await openMine(page, FITS);
 		const fit = await listScroll(myList(page));
-		expect(fit.scrollHeight, '두 항목은 영역 안에 든다').toBeLessThanOrEqual(fit.clientHeight + TOL);
+		expect(fit.scrollHeight, '한 항목은 영역 안에 든다').toBeLessThanOrEqual(fit.clientHeight + TOL);
 		await reopenMine(page, api, MANY);
 		const over = await listScroll(myList(page));
 		expect(over.scrollHeight, '열세 항목은 넘친다').toBeGreaterThan(over.clientHeight + TOL);
@@ -232,7 +237,7 @@ test.describe('there-is-more shading', () => {
 	});
 
 	test('keepsake_list_that_fits_has_no_shading', async ({ page }) => {
-		await openMine(page, TWO);
+		await openMine(page, FITS);
 		await expectShade(page, myList(page), { top: false, bottom: false }, '넘침 아님');
 	});
 });

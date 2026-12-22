@@ -32,6 +32,7 @@
     - `KAKAO_REDIRECT_URI`: 카카오가 돌려보낼 웹 주소. 카카오 앱에 같은 값을 등록한다. `https://<호스트>[:<포트>]/<경로>` 또는 `http://localhost[:<포트>]/<경로>`, `http://127.0.0.1[:<포트>]/<경로>`. 호스트는 `a`–`z`, `0`–`9`, `-`, `.`만. 경로는 `/`로 시작하고 ASCII `0x21`–`0x7E` 중 `?`, `#`이 아닌 글자 1–200자. 쿼리·조각(`?`, `#`)은 없다. 운영 값 예: `https://retrospect.dogu.im/auth/kakao`(웹 라우트 `/auth/kakao`, #30 frontend-dev). 로그인과 계정 삭제 다시 확인이 같은 주소를 쓴다.
   - `WEB_ORIGINS` — 선택. 웹 허용 출처 목록(쉼표로 나눔, 예: `https://retrospect.dogu.im`, 로컬 `http://localhost:5173`). CORS 자격 증명 허용과 CSRF 검사에 쓴다. 형식과 틀린 값의 처리는 `contracts/auth.md` "웹 세션" "허용 출처"(#80). 코드에 출처를 박지 않는다.
   - `ORIGIN_SECRET` — 선택. Cloud Run 기본 주소 직접 접근 막기용 비밀값(운영은 Secret Manager). 규칙은 `contracts/auth.md` "기본 주소 직접 접근 막기"(#80 Worker).
+  - `API_DOCS` — 선택. 정확히 `on`일 때만 `/docs`·`/redoc`·`/openapi.json`을 연다(로컬 개발). 운영에는 넣지 않는다. 규칙은 `contracts/auth.md` "API 문서 주소"(#670).
   - `K_REVISION` — 선택. Cloud Run이 넣는 리비전 이름. 로그 줄의 `server_build`·`serviceContext.version`에 쓴다(`contracts/events-and-logs.md` "실행 환경"). 없거나 형식이 다르면 `"unknown"`.
   - 테스트는 `TEST_DATABASE_URL`을 쓴다.
 - 키셋 생성: `python -m app.security.keys generate` 가 평문 AEAD·MAC 키셋 한 쌍을 JSON으로 출력한다(로컬·테스트용). 운영 키셋 생성과 KMS 암호화는 ADR 0006의 절차를 따른다.

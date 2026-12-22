@@ -33,6 +33,8 @@
 
 ### 계약과 계약 전 임시 이름
 
+- **(#679, 12-22) 아래 `ornament_roster`·`has_new_answers` 줄은 지난 판이다.** 서버는 두 키를 보내지 않는다. 가짜 요약은 이제 서버 모양(`questions`·`participants`)이고, 얼굴 장식은 `participants`로 본다(PM 기본, 대표 답 대기). 바꾼 시험 목록과 모호한 점은 `../reveal-participants/README.md`.
+
 - 시즌 요약 `summary`(볼 수 있는 계정만, 아니면 `null`): 계약 키 `questions`·`participants` + #168 `has_new_answers` + **#201 `ornament_roster`**.
   - `ornament_roster: [{"nickname": str, "icon": Icon, "is_me": bool}] | null`. 공개 전 `null`, 공개(정확히 `reveal_at` 포함)부터 배열. 명단 = 공개 시각 전에 답을 남긴 계정(지금 나만 보는 답이어도). 순서는 정해지지 않아 가짜는 일부러 가나다 거꾸로 준다(화면은 명단 순서에 기대지 않는다).
   - 함께하지 않은 사람(로그인 전 포함)은 `summary`가 `null`이라 명단·닉네임·아이콘을 받지 않는다. 로그인 전은 `/invites/{code}/summary`·`/answers`가 `401`, `GET /invites/{code}`만 연다.

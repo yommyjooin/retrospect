@@ -8,7 +8,7 @@
 // 명단을 덮어 내 장식을 둔다(flow-03-flip README 모호한 점 17).
 // 범위 밖: 보는 사이 시즌이 닫혀 [질문 보고 쓰기]가 남아 있던 경우(같은 줄, 409 season_closed).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ME, ROSTER_OTHERS, seedsWithoutMe } from "../flow-03/fake-api";
+import { ME, seedsWithoutMe } from "../flow-03/fake-api";
 import { NO_SHARED_ANSWER, peopleTab, readSheet, readTree } from "../flow-03/helpers";
 import {
   EMPTY_MINE_LINE,
@@ -30,13 +30,12 @@ type From = "sheet" | "yard";
 // 그래서 이 빈 장에 닿는 길은 마당뿐이다. 시트 쪽(펼친 빈 줄, 닫힌 시즌은 한 줄만)은 ../read-sheet-people/unfold.e2e.ts가 본다.
 const FROMS: readonly From[] = ["yard"];
 
-/** 답 없는 시즌 주인(털실)으로 공개 후 시즌을 깐다. 마당에서 들어가면 명단에 내 얼굴 장식을 둔다 */
-async function installOwnerWithoutAnswers(page: Page, closed: boolean, from: From): Promise<void> {
+/** 답 없는 시즌 주인(털실)으로 공개 후 시즌을 깐다. 주인은 participants라 마당에 내 얼굴 장식이 있다(#679 PM 기본) */
+async function installOwnerWithoutAnswers(page: Page, closed: boolean): Promise<void> {
   await installAfter(page, {
     closed,
     viewerIsOwner: true,
     seeds: seedsWithoutMe(),
-    ...(from === "yard" ? { roster: [...ROSTER_OTHERS, ME] } : {}),
   });
 }
 
@@ -96,7 +95,7 @@ const LEAVE_OR_CLOSED = /남기|남길|남겨|남겼|쓰기|쓸 수|닫혔|닫�
 for (const from of FROMS) {
   test.describe(`closed season, answerless owner, my empty page from the ${from} (07 #427)`, () => {
     test(`closed_season_my_empty_page_from_the_${from}_has_no_write_button_and_no_leave_line`, async ({ page }) => {
-      await installOwnerWithoutAnswers(page, true, from);
+      await installOwnerWithoutAnswers(page, true);
       await openMyPersonFlip(page, from);
       await expectEmptyTitleShown(page);
       await expect(writeFromEmpty(page), "[질문 보고 쓰기] 없음").toHaveCount(0);
@@ -106,7 +105,7 @@ for (const from of FROMS) {
     test(`closed_season_my_empty_page_from_the_${from}_has_exactly_one_back_button_matching_where_it_came_from`, async ({
       page,
     }) => {
-      await installOwnerWithoutAnswers(page, true, from);
+      await installOwnerWithoutAnswers(page, true);
       await openMyPersonFlip(page, from);
       await expectEmptyTitleShown(page);
       const { right, wrong } = backButtons(page, from);
@@ -120,7 +119,7 @@ for (const from of FROMS) {
       page,
     }) => {
       // 문장 없음(content-writer 12-16): 제목과 주 버튼 사이에 보이는 글이 없고, 넘겨보기 어디에도 남기기·닫힘을 말하는 글이 없다
-      await installOwnerWithoutAnswers(page, true, from);
+      await installOwnerWithoutAnswers(page, true);
       await openMyPersonFlip(page, from);
       await expectEmptyTitleShown(page);
       const { right } = backButtons(page, from);
@@ -137,7 +136,7 @@ for (const from of FROMS) {
     });
 
     test(`closed_season_my_empty_page_from_the_${from}_back_button_returns_where_it_came_from`, async ({ page }) => {
-      await installOwnerWithoutAnswers(page, true, from);
+      await installOwnerWithoutAnswers(page, true);
       await openMyPersonFlip(page, from);
       await expectEmptyTitleShown(page);
       await backButtons(page, from).right.click();
@@ -155,7 +154,7 @@ for (const from of FROMS) {
       page,
     }) => {
       // 반례: 열린 시즌의 내 빈 장은 그대로(07 "[함께한 사람] 내 줄 × 내 답 없음"). 닫힌 규칙을 모든 시즌에 적용하면 실패한다
-      await installOwnerWithoutAnswers(page, false, from);
+      await installOwnerWithoutAnswers(page, false);
       await openMyPersonFlip(page, from);
       await expectEmptyTitleShown(page);
       await expect(flipScreen(page).getByText(EMPTY_MINE_LINE, { exact: true })).toBeVisible();

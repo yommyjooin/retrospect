@@ -7,6 +7,7 @@ export {
 	waitingSeatCell,
 	waitingSeatCenterX,
 	waitingSeatSlot,
+	waitingSeatOrder,
 	frontCount,
 	BACK_X,
 	SEAT_COUNT,

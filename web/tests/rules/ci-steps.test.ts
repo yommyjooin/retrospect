@@ -61,10 +61,13 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 흐름 03 ③④ 공개일 연출·16명 이상(#282) 네 파일
 		const reveal = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03-reveal\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reveal?.[1]?.split(' ').sort()).toEqual(['crowd', 'reveal-once', 'reveal-run', 'seats']);
+		// 공개 후 마당 얼굴·연출 사람 = summary.participants(#679) 세 파일
+		const revealParticipants = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/reveal-participants\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(revealParticipants?.[1]?.split(' ').sort()).toEqual(['before-reveal', 'reveal-walk', 'yard-faces']);
 		// 흐름 04(#171) 여섯 파일 + manage-fields(#194)와 계정 삭제(#171)
 		const flow04 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-04\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
-			['after-create', 'create-errors', 'create-steps', 'entry', 'invite-share', 'manage', 'manage-fields', 'pixel-icons', 'principles']
+			['after-create', 'create-errors', 'create-steps', 'entry', 'invite-share', 'manage', 'manage-fields', 'pixel-icons', 'principles', 'question-drag']
 		);
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
@@ -122,6 +125,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/set-card-art/set-card-art.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
+		expect(e2e).toContain('acceptance/analytics/invite-leak.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');

@@ -1,6 +1,8 @@
 // 16명 이상 마당(공개 후, 시안 7-1–7-10, reveal-spec 6절, flows 07 0-6·"누르는 곳" 표, 13차 결정 그대로):
 // 15명 이하 = 장식을 누른다, 16–30명 = 트리에 모두(중간 장식, 누르지 않음, 팻말 없음), 31명 이상 = 트리엔 불빛만, 눈길에 여덟 + 팻말 "함께한 {N}명"(N = 함께한 사람 전체 수, 대표 결정 12-11).
-// 기준 n은 공개 시각에 고정한 얼굴 장식 명단의 수(summary.ornament_roster). 함께하지 않은 사람에게는 닉네임이 어디에도 없고,
+// 기준 n은 얼굴 장식 명단의 수. (#679) 서버는 summary.ornament_roster를 보내지 않는다. 명단은 summary.participants다
+// (PM 기본, 대표 답 대기: 답 없는 시즌 주인도 든다). 그래서 경계 시험은 주인 없는 시즌(owner: null)으로 n을 정확히 맞춘다.
+// 함께하지 않은 사람에게는 닉네임이 어디에도 없고,
 // 팻말이 있으면 숫자를 보인다(대표 결정 12-11). 연출은 이미 본 계정이다(revealSeenAt: SEEN_AT).
 // 화면 크기: 이 폴더는 chromium-360(360×740, 장면 배율 5)과 chromium-390(390×844, 배율 6)에서 돈다. reveal-spec 6-1 표로 두 배율 모두
 // 30명까지 중간 장식이 들어간다(배율 4 화면의 20명 이상 stand는 여기서 보지 않는다).
@@ -59,7 +61,7 @@ test.describe("fifteen and sixteen (0-6 경계)", () => {
   test("fifteen_people_have_fifteen_tappable_ornaments_and_no_sign", async ({
     page,
   }) => {
-    await openCrowdYard(page, 15);
+    await openOwnerlessCrowdYard(page, 15);
     expect(await nicknameButtonCount(page, rosterOf(15))).toBe(15);
     await expect(myOrnament(page, ME)).toHaveCount(1);
     await expect(crowdSign(page)).toHaveCount(0);
@@ -69,7 +71,7 @@ test.describe("fifteen and sixteen (0-6 경계)", () => {
     page,
   }) => {
     // 16–30명: 장식을 누르지 않는다(사람 찾기는 [함께한 사람]). 장식은 aria-hidden, 장면 aria-label이 안내한다
-    await openCrowdYard(page, 16);
+    await openOwnerlessCrowdYard(page, 16);
     expect(await nicknameButtonCount(page, rosterOf(16))).toBe(0);
     await expect(myOrnament(page, ME)).toHaveCount(0);
     await expect(crowdSign(page)).toHaveCount(0);
@@ -82,7 +84,7 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
   test("thirty_people_are_still_all_on_the_tree_with_no_sign", async ({
     page,
   }) => {
-    await openCrowdYard(page, 30);
+    await openOwnerlessCrowdYard(page, 30);
     expect(await nicknameButtonCount(page, rosterOf(30))).toBe(0);
     await expect(crowdSign(page)).toHaveCount(0);
     await expect(page.getByText(SIGN_ANY_NUMBER)).toHaveCount(0);
@@ -93,7 +95,7 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     page,
   }) => {
     // 눈길 여덟 = 나(공개 전 참여) + 섞은 일곱. 눈길 사람은 15명 이하 장식처럼 누른다
-    await openCrowdYard(page, 31);
+    await openOwnerlessCrowdYard(page, 31);
     expect(await nicknameButtonCount(page, rosterOf(31))).toBe(8);
     await expect(myOrnament(page, ME)).toHaveCount(1);
   });
@@ -164,10 +166,10 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     await expect(peopleTab(page)).toHaveAttribute("aria-selected", "true");
   });
 
-  test("an_answerless_owner_of_thirty_one_sees_eight_others_and_none_of_their_own", async ({
+  test("an_answerless_owner_of_thirty_one_others_stands_on_the_path_as_me_with_seven_others", async ({
     page,
   }) => {
-    // "나"는 공개 전 참여일 때만 선다(Q7-21): 답 없는 시즌 주인이면 눈길 여덟이 모두 남
+    // #679 PM 기본: 답 없는 시즌 주인도 participants라 함께한 사람 32명, 눈길 여덟에 "나"(주인) + 남 일곱(reveal-spec 6-2 "나")
     await installApi(page, {
       viewerIsOwner: true,
       nickname: OWNER,
@@ -175,8 +177,8 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
       revealSeenAt: SEEN_AT,
     });
     await openYard(page);
-    expect(await nicknameButtonCount(page, rosterOf(31, false))).toBe(8);
-    await expect(myOrnament(page, OWNER)).toHaveCount(0);
+    expect(await nicknameButtonCount(page, rosterOf(31, false))).toBe(7);
+    await expect(myOrnament(page, OWNER)).toHaveCount(1);
     await expect(crowdSign(page)).toContainText(signText(32));
   });
 });
