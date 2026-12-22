@@ -105,3 +105,10 @@ Context7 근거:
 ## 누름 없는 click 판별을 React Aria 기준으로 (PM 판단, QA 4차 옛 Safari)
 - `isPointerClick`은 React Aria `isVirtualClick`과 같은 기준이다: 가상(누름 없음) = `pointerType`이 비었거나 없고 `detail === 0`(Firefox는 `mozInputSource === 0`인 진짜 이벤트). 그 밖은 포인터 click. 앞서 좁혔던 "PointerEvent 클래스가 있으면…" 갈래와 Safari 17 문장은 지웠다. `swallowClick`도 같은 함수를 쓴다.
 - 출처: React Aria "Building a button, part 1" 글 "Virtual press events"(Context7 /websites/react-aria_adobe): "in most browsers the `event.detail` property will be zero when triggered by a virtual cursor, but in Firefox, we use the `mozInputSource` property". 함수 본문의 정확한 코드는 Context7가 주지 않아(글 설명만) 이 설명대로 `detail === 0`·`pointerType` 비어 있음·`mozInputSource`로 썼다. 원 소스 대조는 못 했다.
+
+## QA 5차 (qa-reviewer, 2026-12-22, HEAD 365dd0d7): 통과
+
+- 범위 f32f2534..365dd0d7. 실행: lint 0, check 0 오류, e2e answer-menu × chromium-390·webkit-390·chromium-360: 375 통과, 15 건너뜀. `git diff 01055481..365dd0d7 -- web/tests/` 비어 있음.
+- 시험 01055481: 누름 없는 click 입력만 detail 1 → 0(`bareClickOn`)으로 바꿨고 기대 값은 그대로. 새 시험(MouseEvent click 탭 = 포인터로 엶)은 4차 "옛 Safari" 사실을 덮는다.
+- 판별 대조(Context7 /adobe/react-spectrum `isVirtualEvent.ts` 현재 원문): 마지막 갈래 `detail === 0 && !pointerType`는 같다. 다른 점(권고, 반려 아님. 어느 쪽이든 메뉴는 열린다, flows 11 "경계" 표): ① 원문은 `pointerType === '' && isTrusted`면 detail과 상관없이 가상으로 본다(JAWS·NVDA + Firefox). 이 구현은 옛 `mozInputSource` 갈래를 쓴다(원문 PR #8677에서 바뀜). ② 원문의 Android TalkBack 갈래(`isAndroid() && pointerType` → `buttons === 1`이면 가상)가 없다. TalkBack 두 번 누름은 포인터로 엶(메뉴 상자 포커스)이 된다. 주석 "React Aria isVirtualClick과 같은 기준"은 마지막 갈래만 맞다.
+- 수동 뮤테이션 2개 모두 잡힘: `detail !== 0` 갈래 제거(MouseEvent 탭 시험이 잡음), 모든 click을 가상으로.
