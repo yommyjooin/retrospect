@@ -40,11 +40,13 @@
 | 7-1 "차례로 튄다", `--dot-rise` 12px(4px씩 `step-end`), 주기 1.4s, 시차 .18s, loading.md "쉬는 0.5s 이상", "끝이 없는 반복" | `dots_hop_one_after_another_up_to_12px_in_4px_steps_with_a_rest` |
 | loading.md 배치: 점 사이 8px, 점 줄 아래 16px 띄워 글, 합쳐 세로 가운데 | `dots_sit_in_one_row_8px_apart_centered_above_the_text_with_a_16px_gap` (움직임 줄이기에서 잰다: 점이 제자리) |
 | 7-1 움직임 줄이기: 제자리에서 한 개씩 차례로 밝아짐(100% ↔ 50%, .7s), loading.md "계단 전환" | `with_reduced_motion_dots_stay_put_and_light_up_one_at_a_time_left_to_right` |
-| 대표 12-22 "불러오는 중에서도 애니메이션", loading.md 제안(6px, `currentColor`) | `small-dots` `diary_loading_line_has_three_small_pixel_dots`, `my_azit_loading_line_has_three_small_pixel_dots` (모호한 점 2) |
+| 대표 12-22 "불러오는 중에서도 애니메이션", loading.md 제안(6px, `currentColor`), PM 12-22: 움직임은 큰 점과 같은 규칙(주기 1.4s, 시차 .18s) | `small-dots` `diary_loading_line_has_three_small_pixel_dots_that_hop_one_after_another`, `my_azit_..._that_hop_one_after_another` |
+| PM 12-22: 작은 점의 움직임 줄이기도 큰 점과 같이 하나씩 밝아짐 | `with_reduced_motion_diary_small_dots_stay_put_and_light_up_one_at_a_time`, `with_reduced_motion_my_azit_...` |
 | 7-1 트리 반짝 쉼: 주기 2.5초, 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춤 | `tree-pulse` `tree_edge_flashes_twice_with_a_full_rest_between_then_stops_within_five_seconds` |
 | 7-1 "트리 가장자리 노랑 2px 선", 대표 "안1 가는 선", "네모박스 없애줘" | `tree_edge_is_a_thin_gold_line_around_the_tree_shape_not_a_box` |
 | 7-1 "내 답이 없는 사람에게만"(로그인 전 사람도 답이 없다) | `logged_out_visitor_without_answers_also_sees_the_pulse` |
 | 같은 문장의 반례: 답이 있는 사람은 첫 진입에도 없음(보이는 답, 나만 보는 답만) | `no_pulse_for_a_person_who_has_an_answer_even_on_the_first_entry_visible_answer`, `..._private_answer_only` |
+| tree-pulse.md "공개 전·후 모두"(PM 12-22 확인, 답 없는 사람 기준 같음) | `after_reveal_a_person_without_answers_also_sees_the_pulse_and_it_stops_within_five_seconds` |
 | 7-1 "트리를 누르면 즉시 멈춤", tree-pulse.md 4 "시트를 한 번 열었다 닫으면 그 방문에서는 다시 안 한다" | `pressing_the_tree_stops_the_pulse_and_it_does_not_come_back_after_the_sheet_closes` |
 | 7-1 "사람을 누르거나 말풍선이 뜨면 즉시 멈춤" | `pressing_a_person_stops_the_pulse_at_once` |
 | 7-1 "장식이라 `aria-hidden`" | `the_pulse_adds_nothing_for_screen_readers` |
@@ -58,16 +60,16 @@
 
 ## 모호한 점
 
-1. **"말풍선이 뜨면 즉시 멈춤"과 진입 말풍선.** 답이 없는 사람은 들어올 때마다 첫 진입 안내가 뜨고(02 "첫 진입 안내"), 이 기기 첫 진입에는 초대 말풍선이 뜬다. 문장을 그대로 읽으면 답이 없는 사람에게 반짝 쉼이 보일 때가 없다. 테스트는 "진입 때 함께 뜨는 말풍선(첫 진입 안내)은 멈추지 않는다, 진입 뒤에 뜨는 말풍선(사람 말풍선)은 멈춘다"로 읽었다. 초대 말풍선이 뜨는 첫 진입은 재지 않았다. planner·PM 확인이 필요하다.
-2. **흰 종이 화면 "불러오는 중…"의 작은 점.** 대표 원문과 PM 댓글에는 있으나 system.md 7-1에는 없다(loading.md는 "이번 범위는 아님"이라 적고 6px·`currentColor`를 제안만 했다). 테스트는 제안 값(6px 정사각, 글자 색, 셋, aria-hidden, 끝없이 움직임)만 본다. 자리(글 위·옆)·움직임 값·움직임 줄이기 모양은 보지 않았다. 어느 화면에 넣는지도 정해지지 않아 다이어리 목록과 내 아지트 두 곳만 골랐다(SeasonView·AzitRoom·다이어리 시즌 안은 보지 않음).
-3. **공개 후 마당.** tree-pulse.md는 "공개 전·후 모두"라 했으나 system.md 7-1은 "마당 트리"라고만 한다. 공개 후는 테스트하지 않았다.
-4. **나만 보는 답만 있는 사람.** 7-1 "내 답이 없는 사람에게만"의 "내 답"에 나만 보는 답을 넣었다(02 첫 진입 안내 "나만 보는 답을 센다"와 같게). 반대면 `..._private_answer_only`를 바꾼다.
+1. (풀림, PM 12-22: 아래 읽은 대로) **"말풍선이 뜨면 즉시 멈춤"과 진입 말풍선.** 답이 없는 사람은 들어올 때마다 첫 진입 안내가 뜨고(02 "첫 진입 안내"), 이 기기 첫 진입에는 초대 말풍선이 뜬다. 문장을 그대로 읽으면 답이 없는 사람에게 반짝 쉼이 보일 때가 없다. 테스트는 "진입 때 함께 뜨는 말풍선(첫 진입 안내)은 멈추지 않는다, 진입 뒤에 뜨는 말풍선(사람 말풍선)은 멈춘다"로 읽었다. 초대 말풍선이 뜨는 첫 진입은 재지 않았다. planner·PM 확인이 필요하다.
+2. (풀림, PM 12-22: 대표 원문이 정함, 움직임·움직임 줄이기는 큰 점과 같은 규칙, 두 화면으로 충분) **흰 종이 화면 "불러오는 중…"의 작은 점.** 대표 원문과 PM 댓글에는 있으나 system.md 7-1에는 없다(loading.md는 "이번 범위는 아님"이라 적고 6px·`currentColor`를 제안만 했다). 테스트는 제안 값(6px 정사각, 글자 색, 셋, aria-hidden, 끝없이 움직임)만 본다. 자리(글 위·옆)·움직임 값·움직임 줄이기 모양은 보지 않았다. 어느 화면에 넣는지도 정해지지 않아 다이어리 목록과 내 아지트 두 곳만 골랐다(SeasonView·AzitRoom·다이어리 시즌 안은 보지 않음).
+3. (풀림, PM 12-22: 공개 후에도 반짝 쉼, 한 경우 시험) **공개 후 마당.** tree-pulse.md는 "공개 전·후 모두"라 했으나 system.md 7-1은 "마당 트리"라고만 한다. 공개 후는 테스트하지 않았다.
+4. (PM 12-22: 그대로) **나만 보는 답만 있는 사람.** 7-1 "내 답이 없는 사람에게만"의 "내 답"에 나만 보는 답을 넣었다(02 첫 진입 안내 "나만 보는 답을 센다"와 같게). 반대면 `..._private_answer_only`를 바꾼다.
 5. **초점 표시의 굵기.** 시안은 안1(2px)을 골랐고, tree-pulse.md는 초점을 "노랑 2px + 남색 받침 2px"이라 했다. 받침은 남색 #1B1530이 하늘 #0C1230과 거리 15라 하늘 위에서는 픽셀로 가르기 어렵다. 테스트는 받침이 새로 생긴 픽셀 수(`RING_MIN/3`)만 본다.
-6. **누름 표시(마우스·터치를 누르는 동안 노랑).** tree-edge.md "상태 나누기"에 있으나 system.md 7-1에 없다. 누르는 동안의 모양은 보지 않았다. 터치로 닫은 뒤 표시가 없는 것만 본다.
+6. (PM 12-22: 시험 안 함) **누름 표시(마우스·터치를 누르는 동안 노랑).** tree-edge.md "상태 나누기"에 있으나 system.md 7-1에 없다. 누르는 동안의 모양은 보지 않았다. 터치로 닫은 뒤 표시가 없는 것만 본다.
 7. **"1초 지연"의 끝.** 점과 글이 "같이" 나타나는 것만 본다. 1초는 흐름 01 테스트가 본다.
 8. **점이 보이지 않아야 하는 화면(글 없는 `<Loading>`)**: 7-1 "글이 없는 화면에는 점도 없다". 글 없는 불러오기 화면을 겉에서 고정해 세울 길을 찾지 못했다(같은 주소가 곧 "불러오는 중…" 줄을 띄운다). `dots_and_text_appear_together`가 "점은 글과 함께만"을 본다.
 
 ## 확인
 
-- `npm run lint`, `npm run check`, `npx vitest run tests/rules/ci-steps.test.ts`, `npx playwright test tests/acceptance/yard-loading --list`(75개 = 25 × 3 프로젝트) 통과.
+- `npm run lint`, `npm run check`, `npx vitest run tests/rules/ci-steps.test.ts`, `npx playwright test tests/acceptance/yard-loading --list`(84개 = 28 × 3 프로젝트) 통과. `tree-focus.e2e.ts`는 WebKit 목록(ci.yml `web-e2e-webkit`, ci-steps.test.ts)에도 넣었다(PM 12-22).
 - e2e 실행과 변형 확인(버린 사본)은 다른 에이전트의 e2e가 끝난 뒤 한다(PM 지시 12-22).

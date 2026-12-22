@@ -4,6 +4,8 @@
 // 가정(README): 반짝 쉼은 페이지 시계(타이머·requestAnimationFrame·performance.now)를 따른다.
 import { expect, test, type Page } from '@playwright/test';
 import { installApi as installFlow01 } from '../flow-01/fake-api';
+import { installApi as installAfter, seedsWithoutMe } from '../flow-03/fake-api';
+import { YARD_PATH as AFTER_PATH, anyTree } from '../flow-03/helpers';
 import { installApi, type FakeApiOptions } from '../flow-02/fake-api';
 import { YARD_PATH, questionSheet, tree, waitingPeople } from '../flow-02/helpers';
 import {
@@ -159,6 +161,31 @@ test.describe('tree edge pulse "나 반짝 쉼" (system.md 7-1)', () => {
 		await shoot(page, clip, 'f0');
 		const lit = await runUntilLit(page, clip, 'f0', PERIOD);
 		expect(lit, '첫 주기 안에 노란 가장자리가 보인다').not.toBeNull();
+	});
+});
+
+test.describe('pulse after reveal (tree-pulse.md "공개 전·후 모두", PM 12-22)', () => {
+	test('after_reveal_a_person_without_answers_also_sees_the_pulse_and_it_stops_within_five_seconds', async ({ page }) => {
+		// 흐름 03 가짜: 공개 후, 나는 답이 없다(함께하지 않은 사람). 브라우저 시계는 가짜가 NOW에 깔고 흐르게 둔다
+		await installAfter(page, { seeds: seedsWithoutMe() });
+		await page.goto(AFTER_PATH);
+		await expect(anyTree(page)).toBeVisible();
+		// 첫 진입(초대 말풍선이 뜰 수 있다)을 지나 두 번째 진입에서 잰다
+		await anyTree(page).click({ force: true });
+		await expect(page.getByRole('dialog').first()).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await freezeClock(page);
+		await page.reload();
+		await runUntilVisible(page, anyTree(page));
+		await page.clock.runFor(48);
+		const clip = await treeClip(anyTree(page));
+		await shoot(page, clip, 'f0');
+		expect(await runUntilLit(page, clip, 'f0', PERIOD), '첫 주기 안에 노란 가장자리가 보인다').not.toBeNull();
+		// 5초 뒤에는 꺼져 있다
+		await page.clock.runFor(TOTAL);
+		const lit = await litMoments(page, clip, 'f0', 2_000, 250, 'after');
+		expect(lit, '5초 뒤 멈춘다').toEqual([]);
 	});
 });
 
