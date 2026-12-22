@@ -146,7 +146,7 @@
 		cursor: pointer;
 	}
 	.opt:hover:not(.off):not(.sel) {
-		background: var(--cta-soft, #ffe9d2);
+		background: var(--cta-soft);
 	}
 	.opt:focus-visible {
 		outline: 3px dashed var(--link);

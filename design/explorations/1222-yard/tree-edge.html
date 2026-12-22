@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>트리 가장자리 시안 (12-22)</title>
+<style>
+/* 시안이 설치된 글꼴에 기대지 않게 글꼴 파일을 직접 건다(이슈 #303). 이름이 같으면 이 선언이 이긴다. SIL OFL */
+@font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Bold.ttf) format("truetype");font-display:block}
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --r-pill:999px; --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-preview:400 var(--fs-2)/1.5 var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* ===== 12-22 트리 가장자리 시안 (이 아래만 새 규칙) ===== */
+body{background:#2b2b2b;padding:24px;color:#fff}
+h1{font:700 18px/1.4 var(--f-body);margin:0 0 6px;text-align:center}
+.note{max-width:900px;margin:0 auto 18px;font:14px/1.6 var(--f-body);color:#e6e6e6;text-align:center}
+.row{display:flex;gap:28px;flex-wrap:wrap;justify-content:center;align-items:flex-start;margin-bottom:28px}
+.cell{display:flex;flex-direction:column;align-items:center}
+.cap{font:700 14px/1.5 var(--f-body);margin:0 0 8px;text-align:center;max-width:390px}
+.cap small{display:block;font-weight:400;color:#d0d0d0}
+.phone.w360{width:360px}
+.phone.yardp{background:#0C1230}
+.yardp canvas{position:absolute;left:0;top:0;display:block}
+.yardp .title{position:absolute;left:16px;top:14px;font:var(--t-screen);font-size:22px;color:#fff;text-shadow:2px 2px 0 #141414;margin:0}
+.yardp .chip2{position:absolute;left:12px;top:62px;height:36px;padding:0 14px;display:flex;align-items:center;background:#fff;color:#141414;border-radius:999px;font:400 14px var(--f-body)}
+.yardp .hit{position:absolute;margin:0;padding:0;border:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+/* 지금 모양: Scene.svelte .hit:focus-visible 그대로 */
+.yardp.now[data-state=focus] .hit{outline:3px dotted #fff1a8;outline-offset:-3px}
+.zoom{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;max-width:390px}
+.zoom canvas{display:block;background:#0C1230;border:1px solid #777}
+.zoom figcaption{font:13px/1.4 var(--f-body);color:#e6e6e6;text-align:center;margin-top:2px}
+.zoom figure{margin:0;width:120px}
+.tbl{max-width:900px;margin:0 auto;color:#fff;font:14px/1.6 var(--f-body)}
+.tbl table{border-collapse:collapse;width:100%}
+.tbl th,.tbl td{border:1px solid #666;padding:6px 10px;text-align:left;vertical-align:top}
+</style></head><body>
+<h1>트리 둘레 표시 (12-22): 지금 네모 / 노란 가장자리 3안</h1>
+<p class="note">모두 키보드 초점 상태. 마당 그림은 시안용 단순 그림(트리 좌표만 실제와 같다). 폰에서 Tab 또는 클릭으로 직접 눌러 볼 수 있다(누르면 노랑만, 키보드 초점이면 노랑 + 남색 받침). 아래 작은 그림은 같은 안의 누름과 키보드 초점을 가까이서 본 것.</p>
+<div class="row"><div class="cell"><p class="cap">지금: 점선 네모<small>308×408 누름 영역 둘레, 3px 점선 #FFF1A8</small></p><div class="phone yardp now  theme-night" data-mode="now" data-state="focus" aria-label="지금: 점선 네모"><canvas class="main" aria-hidden="true"></canvas><h2 class="title">우리들의 크리스마스</h2><div class="chip2">12월 25일 공개 예정</div><button type="button" class="hit" aria-label="트리: 질문 보기"></button></div></div><div class="cell"><p class="cap">안1 가는 선<small>트리 모양을 따라 노랑 2px</small></p><div class="phone yardp  theme-night" data-mode="a" data-state="focus" aria-label="안1 가는 선"><canvas class="main" aria-hidden="true"></canvas><h2 class="title">우리들의 크리스마스</h2><div class="chip2">12월 25일 공개 예정</div><button type="button" class="hit" aria-label="트리: 질문 보기"></button></div><div class="zoom" data-mode="a"></div></div></div>
+<div class="row"><div class="cell"><p class="cap">안2 한 칸 선<small>그림 한 칸(6px)만큼 노랑. 그림 속 다른 외곽선과 같은 결</small></p><div class="phone yardp  theme-night" data-mode="b" data-state="focus" aria-label="안2 한 칸 선"><canvas class="main" aria-hidden="true"></canvas><h2 class="title">우리들의 크리스마스</h2><div class="chip2">12월 25일 공개 예정</div><button type="button" class="hit" aria-label="트리: 질문 보기"></button></div><div class="zoom" data-mode="b"></div></div><div class="cell"><p class="cap">안3 은은한 빛<small>노랑 2px + 번짐 14px</small></p><div class="phone yardp  theme-night" data-mode="c" data-state="focus" aria-label="안3 은은한 빛"><canvas class="main" aria-hidden="true"></canvas><h2 class="title">우리들의 크리스마스</h2><div class="chip2">12월 25일 공개 예정</div><button type="button" class="hit" aria-label="트리: 질문 보기"></button></div><div class="zoom" data-mode="c"></div></div></div>
+<div class="row"><div class="cell"><p class="cap">360 · 지금<small>초록 테마</small></p><div class="phone yardp now w360 theme-fir" data-mode="now" data-state="focus" aria-label="360 · 지금"><canvas class="main" aria-hidden="true"></canvas><h2 class="title">우리들의 크리스마스</h2><div class="chip2">12월 25일 공개 예정</div><button type="button" class="hit" aria-label="트리: 질문 보기"></button></div></div><div class="cell"><p class="cap">360 · 안2<small>초록 테마</small></p><div class="phone yardp w360 theme-fir" data-mode="b" data-state="focus" aria-label="360 · 안2"><canvas class="main" aria-hidden="true"></canvas><h2 class="title">우리들의 크리스마스</h2><div class="chip2">12월 25일 공개 예정</div><button type="button" class="hit" aria-label="트리: 질문 보기"></button></div></div></div>
+<div class="tbl"><table><tr><th>상태</th><th>안1·2·3 공통 규칙</th></tr>
+<tr><td>평소</td><td>표시 없음(그림 그대로)</td></tr>
+<tr><td>누름(마우스·터치, 누르는 동안)</td><td>노랑만. 시트가 곧 열리므로 짧은 눌림 표시</td></tr>
+<tr><td>키보드 초점</td><td>노랑 + 바깥 남색 받침 2px(#1B1530). 노랑은 하늘에서, 받침은 눈밭에서 3:1 이상</td></tr></table></div>
+<script>
+const CELL=6, CW=130, CH=96, TOP=88; // 장면 칸 130x96, 한 칸 6px, 캔버스는 머리 아래 88px부터(실제 마당 390폭과 같은 자리)
+const TIERS=[[22,12,1,9],[31,14,4,14],[42,16,6,19],[55,20,8,25]], CX=65;
+const SKY='#0C1230', SNOW='#E3E5F8', SNOW2='#ECEEFB';
+const RAMP=['#0C1230','#10173D','#141C4A','#1A2157','#222664','#2D2C70','#3B337B','#4A3A84'];
+const YEL='#F5C842', BACK='#1B1530';
+// 트리 칸(층 + 별 + 밑동). 좌표는 web/src/lib/scene/sprites/yard.ts TIERS와 같다.
+const mask=new Map();
+for(const t of TIERS)for(let r=0;r<t[1];r++){const y=t[0]+r,hw=Math.round(t[2]+(t[3]-t[2])*r/(t[1]-1));for(let x=CX-hw;x<=CX+hw;x++)mask.set(x+','+y,t)}
+const extra=[]; // 별(5x5 십자 마름모)와 밑동
+for(let dy=-2;dy<=2;dy++)for(let dx=-(2-Math.abs(dy));dx<=2-Math.abs(dy);dx++)extra.push([CX+dx,19+dy]);
+for(let y=75;y<=79;y++)for(let x=CX-3;x<=CX+3;x++)extra.push([x,y]);
+const sil=[...mask.keys()].map(k=>k.split(',').map(Number)).concat(extra);
+function rnd(s){return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+function scene(ctx,W,H,ring){ // ring: null | {w, back, glow}
+  const ox=Math.round((W-CW*CELL)/2);
+  ctx.fillStyle=SKY;ctx.fillRect(0,0,W,H);
+  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(ox+x*CELL,TOP+y*CELL,w*CELL,h*CELL)};
+  for(let r=0;r<64;r++)R(0,r,CW,1,RAMP[Math.min(7,r>>3)]);
+  const g=rnd(7);for(let i=0;i<46;i++)R(Math.floor(g()*CW),Math.floor(g()*50),1,1,g()<.3?'#FFF6D8':'#B9C0F0');
+  for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)if(x*x+y*y<=10)R(104+x,22+y,1,1,(x*x+(y+1)*(y+1)<=5?'#FFF1C9':'#3B337B'));
+  for(let x=0;x<CW;x++){const h=Math.round(5+3*Math.sin(x/9));R(x,60-h+8,1,h+8,x%2?'#2A2660':'#2A2660')}
+  R(0,64,CW,3,'#9DA0D4');R(0,67,CW,CH-67,SNOW);R(0,80,CW,CH-80,SNOW2);
+  ctx.fillStyle=SNOW2;ctx.fillRect(0,TOP+CH*CELL,W,H);
+  if(ring){
+    const P=(r,c,glow)=>{ctx.save();ctx.fillStyle=c;if(glow){ctx.shadowColor=glow.c;ctx.shadowBlur=glow.b}
+      for(const [x,y] of sil)ctx.fillRect(ox+x*CELL-r,TOP+y*CELL-r,CELL+2*r,CELL+2*r);ctx.restore()};
+    if(ring.glow)P(ring.w,YEL,{c:'rgba(245,200,66,.6)',b:ring.glow});
+    if(ring.back)P(ring.w+ring.back,BACK);
+    P(ring.w,YEL);
+  }
+  // 트리 그림(시안용 단순 그림)
+  for(const [k,t] of mask){const [x,y]=k.split(',').map(Number);
+    const edge=!mask.has((x-1)+','+y)||!mask.has((x+1)+','+y)||!mask.has(x+','+(y-1))||!mask.has(x+','+(y+1));
+    let c=((x+y)&1)?'#2E7D4A':'#4FA865';if(x>CX+ (t[3]>12?4:2))c=((x+y)&1)?'#1C5A35':'#24435E';if(edge)c='#0B2A1B';
+    if((y+Math.floor(x/2))%7===0&&!edge)c='#F5C842';
+    R(x,y,1,1,c)}
+  for(const [x,y] of extra){R(x,y,1,1,y<30?'#FFD34D':'#4A2C1A')}
+  R(CX,19,1,1,'#FFFFFF');
+}
+const MODES={ // 안: 선 굵기(px), 받침(키보드 초점에서만), 번짐
+  now:null,
+  a:{w:2,back:2},                 // 안1 가는 선
+  b:{w:6,back:2},                 // 안2 한 칸 선
+  c:{w:2,back:2,glow:14}          // 안3 은은한 빛
+};
+function ringFor(mode,state){const m=MODES[mode];if(!m||state==='none')return null;
+  return {w:m.w,back:state==='focus'?m.back:0,glow:m.glow||0}}
+function drawPhone(ph){const cv=ph.querySelector('canvas.main');const W=ph.clientWidth,H=ph.clientHeight,dpr=2;
+  cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';const ctx=cv.getContext('2d');ctx.scale(dpr,dpr);
+  scene(ctx,W,H,ringFor(ph.dataset.mode,ph.dataset.state))}
+function place(ph){const W=ph.clientWidth,ox=Math.round((W-CW*CELL)/2),b=ph.querySelector('.hit');
+  b.style.left=(ox+40*CELL-4)+'px';b.style.top=(TOP+12*CELL)+'px';b.style.width=(50*CELL+8)+'px';b.style.height=(68*CELL)+'px'}
+function zoomCanvas(mode,state,region){ // region: [x,y,w,h] 를 390폭 좌표 그대로 잘라 1배로
+  const [rx,ry,rw,rh]=region,c=document.createElement('canvas'),dpr=2;c.width=rw*dpr;c.height=rh*dpr;c.style.width=rw+'px';c.style.height=rh+'px';
+  const ctx=c.getContext('2d');ctx.scale(dpr,dpr);ctx.translate(-rx,-ry);scene(ctx,390,844,ringFor(mode,state));return c}
+document.querySelectorAll('.phone.yardp').forEach(ph=>{place(ph);drawPhone(ph);
+  const b=ph.querySelector('.hit'),set=s=>{ph.dataset.state=s;drawPhone(ph)};
+  b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))set('focus')});
+  b.addEventListener('blur',()=>set('none'));
+  b.addEventListener('pointerdown',()=>set('press'));
+  for(const e of ['pointerup','pointercancel','pointerleave'])b.addEventListener(e,()=>{if(ph.dataset.state==='press')set(document.activeElement===b&&b.matches(':focus-visible')?'focus':'none')});
+});
+document.querySelectorAll('.zoom[data-mode]').forEach(z=>{const m=z.dataset.mode;
+  const regions={top:[135,170,120,90],skirt:[24,470,120,100]};
+  for(const reg of ['top','skirt'])for(const st of ['press','focus']){
+    const f=document.createElement('figure');f.appendChild(zoomCanvas(m,st,regions[reg]));
+    const cap=document.createElement('figcaption');cap.textContent=(reg==='top'?'꼭대기 ':'아래 ')+(st==='press'?'누름':'키보드');f.appendChild(cap);z.appendChild(f)}
+});
+</script></body></html>

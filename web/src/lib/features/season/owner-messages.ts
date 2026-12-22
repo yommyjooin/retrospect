@@ -26,6 +26,12 @@ export const createMessages = {
 	step2Title: '질문 다듬기',
 	step2Line: '위에서부터 차례로 보여요.',
 	addQuestion: '질문 더하기',
+	/** 질문 다듬기 편집 모드(#675 5절, content-writer 확정 전 가안): 단추 글자, − 의 이름, 토스트 */
+	edit: '편집',
+	editDone: '완료',
+	removeName: (text: string) => `${text} 빼기`,
+	removedToast: '질문을 뺐어요',
+	undo: '되돌리기',
 	/** flows 5 확정 표 */
 	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.',
 	noQuestions: '질문을 하나 이상 두어 주세요.',
@@ -48,6 +54,7 @@ export const createMessages = {
 	dateKey: '날짜',
 	timeKey: '시각',
 	titleLabel: '시즌 이름',
+	clearTitle: '시즌 이름 지우기',
 	emptyTitle: '시즌 이름을 적어 주세요.',
 	pastTime: '지금보다 뒤의 때로 골라 주세요.',
 	revealQuestionLabel: '공개일 질문',
@@ -58,6 +65,10 @@ export const createMessages = {
 	/** 4단계 */
 	step4Title: '누가 들어올까요?',
 	summaryLabel: '이렇게 만들어요',
+	/** 요약 이름 칸(#675 3절, content-writer 확정 전 가안) */
+	summaryReveal: '공개일',
+	summaryWho: '누가',
+	summaryMore: (n: number) => `외 ${n}개`,
 	create: '시즌 만들기',
 	creating: '만드는 중…',
 	/** 만들지 못했어요(4-3) */
@@ -116,7 +127,7 @@ export const manageMessages = {
 	save: '저장',
 	/** 시트 */
 	titleSheet: '시즌 이름',
-	/** 추천 문구, content-writer 확인 (#191). 서버 400 invalid_title(1–40자 밖 등). 빈 칸은 보내지 않고 createMessages.emptyTitle. 칸 maxlength(TITLE_MAX = 40)와 같은 수 */
+	/** 추천 문구, content-writer 확인 (#191). 서버 400 invalid_title(1–40자 밖 등). 빈 칸은 보내지 않고 createMessages.emptyTitle. 칸이 코드 포인트 40자(TITLE_MAX)에서 멈추는 것과 같은 수 */
 	invalidTitle: '시즌 이름은 40자까지 적을 수 있어요.',
 	revealSheet: '공개일 바꾸기',
 	revealSheetLine: '공개일을 바꾸면 지난 시즌으로 넘어가는 날도 함께 바뀌어요.',
@@ -144,6 +155,7 @@ export const manageMessages = {
 	lockedRevealed: '공개된 뒤라 고칠 수 없어요.',
 	lockedClosed: '닫힌 시즌이라 고칠 수 없어요.',
 	archive: '보관하기',
+	archiveName: (text: string) => `${text} 보관하기`,
 	deleteQuestion: '이 질문 지우기',
 	deleteQuestionTitle: '이 질문을 지울까요?',
 	deleteQuestionLine: '이 질문에 남긴 답은 쓴 사람의 다이어리에만 남아요.',
