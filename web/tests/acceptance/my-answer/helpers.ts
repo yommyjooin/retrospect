@@ -25,8 +25,8 @@ export { dumpDeviceStorage, escapeRe, paper };
 
 // ----- 확정 문구(docs/content/my-answer-read-edit-copy.md "최종 문장"과 "PM 판단") -----
 
-/** 1: 고치기에서 나갈 때 확인 시트 제목 */
-export const DISCARD_TITLE = "고친 글을 남기지 않고 나갈까요?";
+/** 1: 고치기에서 나갈 때 확인 시트 제목. 12-22 #691 PM 판단(대표 "둘 다 저장으로 바꿈"): 앞 판 "고친 글을 남기지 않고 나갈까요?" */
+export const DISCARD_TITLE = "고친 글을 저장하지 않고 나갈까요?";
 /** 확인 시트 보조 줄(12-17 대표 결정, 문구 덧붙임. 12-16 "남긴 답은 그대로예요"를 바꿈) */
 export const DISCARD_SUB =
   "지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요.";
