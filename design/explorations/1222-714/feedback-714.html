@@ -238,6 +238,11 @@ svg{display:block}
 .rowdesk{display:none}
 @media (prefers-reduced-motion:reduce){.ptag.bob,.spark,.puff,.note,.hotr{animation:none}}
 
+.gcard{position:absolute;left:16px;right:16px;bottom:28px;z-index:5;display:grid;grid-template-columns:48px 1fr;gap:6px 12px;align-items:center;padding:14px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.gcard .gt{display:flex;flex-direction:column}.gcard .gt b{font:var(--t-title)}.gcard .gt span{font:var(--t-body);color:var(--sub);line-height:1.45}
+.gbtn{grid-column:1/3;min-height:48px;display:flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:12px;font:var(--t-button-s);background:var(--cta);color:var(--cta-ink)}
+.top .tbtn{min-width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;font-size:24px}
+
 </style>
 </head>
 <body>
@@ -688,6 +693,42 @@ document.querySelectorAll("canvas.bg").forEach(cv=>{const k=cv.dataset.y;
   if(k.startsWith("reveal-")){const m=k.slice(7);yard(cv,{rows:124,lit:false,people:PEOPLE(),mark:m});}
   else if(k==="after")yard(cv,{rows:124,lit:true});
   else yard(cv,{rows:124,lit:true,draw:DEC[k]});});
+
+/* ---------- G. 아직 못 보는 아지트 ---------- */
+function outdoor(cv,v){const rows=124,g=cv.getContext("2d");cv.width=COLS*CELL;cv.height=rows*CELL;cv.style.height=rows*CELL+"px";
+  const R=rng(11),px=(x,y,c,w,h)=>{g.fillStyle=c;g.fillRect(x*CELL,y*CELL,(w||1)*CELL,(h||1)*CELL);};
+  const GY=70,bands=["#080B24","#0E1240","#161B55","#1F2467"];
+  for(let y=0;y<GY;y++){const b=Math.min(3,Math.floor(y/18)),f=(y%18)/18;for(let x=0;x<COLS;x++)px(x,y,(f>.7&&b<3&&(x+y)%2===0)?bands[b+1]:bands[b]);}
+  for(let i=0;i<34;i++)px(Math.floor(R()*COLS),Math.floor(R()*50),i%5?"#8F94C9":"#FFF3C2");
+  for(let x=0;x<COLS;x++){const h=Math.round(4+3*Math.sin(x/6)+2*Math.sin(x/2.7));for(let y=GY-h;y<GY;y++)px(x,y,"#151846");}
+  for(let y=GY;y<rows;y++)for(let x=0;x<COLS;x++){const r=R();px(x,y,r<.07?"#585C82":r<.2?"#454969":"#4C5075");}
+  const dim=v==="room"; if(dim)return;
+  /* 집 */
+  for(let y=46;y<GY-1;y++)px(20+Math.floor((y-46)*0),y,"#141414");
+  px(19,46,"#141414",27,1);px(19,46,"#141414",1,24);px(45,46,"#141414",1,24);
+  px(20,48,"#8A5A3A",25,21);for(let y=48;y<GY-1;y+=3)for(let x=20;x<45;x++)if((x+y)%7===0)px(x,y,"#6E4421");
+  for(let r=0;r<10;r++){px(18+r,38+r,"#141414",1,1);px(46-r,38+r,"#141414",1,1);px(19+r,38+r,"#C8283B",27-2*r-2<0?1:27-2*r-2,1);px(19+r,38+r,"#F4F5FF",27-2*r-2<0?1:27-2*r-2,1);}
+  px(19,48,"#F4F5FF",27,2);px(19,47,"#141414",27,1);
+  /* 문(닫힘) */
+  px(29,56,"#141414",8,15);px(30,57,"#5E3A1C",6,14);px(33,57,"#4A2D16",1,14);px(35,63,"#F5C842",1,1);
+  /* 창 */
+  const lit=v==="lit";px(39,55,"#141414",6,7);px(40,56,"#7A4A26",4,5);px(40,56,lit?"#FFD27A":"#1A2557",4,5);px(41,56,"#7A4A26",1,5);px(40,58,"#7A4A26",4,1);
+  if(lit){for(let i=0;i<5;i++)for(let j=0;j<4;j++)if(R()<.5)px(38+i*2-4+j,62+j,"rgba(255,210,122,.15)");}
+  px(18,GY-1,"#fff",29,1);
+  if(v==="sign"){ /* 문 앞 눈더미 + 팻말 기둥 */
+    for(let y=GY-4;y<GY+4;y++)for(let x=26;x<41;x++){const d=Math.abs(x-33)/8;if(y>GY-4+d*5)px(x,y,"#F4F5FF");}
+    px(12,62,"#141414",3,22);px(13,62,"#6B4A2C",1,22);}
+  if(v==="lit"){px(10,GY-2,"#F4F5FF",8,2);px(48,GY-3,"#F4F5FF",9,3);}
+  [[4,52],[55,50],[58,58]].forEach(([x,y])=>{px(x,y,"#141414",1,GY-y);px(x-1,y+3,"#1F5E3A",3,GY-y-5);});}
+const GTXT="함께한 시즌이 공개되면 볼 수 있어요"; /* 임시 문구 */
+function gCard(pal,nick){return `<div class="gcard"><span class="bigf">${faceHTML(pal,5)}</span><div class="gt"><b>${nick}</b><span>${GTXT}</span></div><span class="gbtn">돌아가기</span></div>`;}
+function gPhone(v,pal,nick,extra){return `<div class="phone yard theme-night">${STAT}<div class="top"><span class="tbtn" aria-label="뒤로" style="font:var(--t-button-s)">←</span><span class="htitle" style="font:700 18px/1.3 var(--f-body);text-shadow:none">${nick}의 아지트</span></div>
+  <div class="stage" style="margin-top:56px"><canvas class="bg" data-g="${v}"></canvas><div class="ov">${extra||""}</div></div>${gCard(pal,nick)}</div>`;}
+head("G. 아직 못 보는 아지트 (얼굴을 눌렀는데 서버가 404)","이유(함께한 시즌 없음·없는 닉네임·옛 닉네임)를 가르지 않는 한 화면. 값은 누른 자리가 넘긴 닉네임·얼굴뿐. 점수·압박 없음, 단추는 돌아가기 하나. 글은 임시.");
+shot("g1","G1 · 문 닫힌 아지트 바깥 (추천)","눈 오는 밤, 닫힌 문, 창에 불빛만. \"아직 문이 닫혀 있다\"는 기다림이 따뜻하게 읽히고 막힌 느낌·잘못 눌렀다는 느낌이 적다. 빈 방을 보여 주지 않아 없는 닉네임도 같은 그림이다.",gPhone("lit","a","병아리"),"rec");
+shot("g2","G2 · 눈 덮인 문 앞 팻말","눈더미 앞 나무 팻말에 닉네임. 팻말이 \"여기가 누구 집\"을 또렷이 알려 준다. 불빛이 없어 쓸쓸하다. 팻말 글자는 닉네임(사용자 글)이라 픽셀 글꼴이 아닌 본문체.",gPhone("sign","b","털실",`<div class="ptag" style="left:81px;top:380px;padding:2px 10px;font:700 14px/18px var(--f-body);background:#E8CFA0;box-shadow:-3px 0 0 #141414,3px 0 0 #141414,0 -3px 0 #141414,0 3px 0 #141414">털실</div>`));
+shot("g3","G3 · 흐린 방","아지트 방을 흐리게 + 어둡게 덮고 가운데 카드. 방 그림이 이미 있어 구현이 가장 싸다. 단점: 안이 있는 것처럼 보여 \"왜 못 보지\"를 더 부른다. 없는 닉네임도 방이 있는 듯 보여 거짓이 된다.",`<div class="phone yard theme-night">${STAT}<div class="top"><span class="tbtn" aria-label="뒤로" style="font:var(--t-button-s)">←</span><span class="htitle" style="font:700 18px/1.3 var(--f-body);text-shadow:none">털실의 아지트</span></div><div class="scene azit" style="margin-top:56px;filter:blur(3px) brightness(.55)"><svg class="room" data-room="1" data-vb="0 22 390 340" data-keep="tree" aria-hidden="true"></svg></div>${gCard("c","털실")}</div>`);
+document.querySelectorAll("canvas[data-g]").forEach(cv=>outdoor(cv,cv.dataset.g));
 document.querySelectorAll("canvas.ringc").forEach(cv=>{const [x,y]=cv.dataset.ring.split(",").map(Number);cv.width=72;cv.height=72;cv.style.left=(x-36)+"px";cv.style.top=(y-36)+"px";
   pixRing(cv.getContext("2d"),12,12,9.8,9.8,2,"#F5C842",3,true);});
 document.querySelectorAll("svg[data-room]").forEach(room);
