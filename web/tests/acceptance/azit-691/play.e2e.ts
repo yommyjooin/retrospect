@@ -32,10 +32,12 @@ import {
   centerProblem,
   seedHintKey,
   shadowsIn,
+  sinceAppearance,
   snapshot,
   staysEachStep,
   visibleFaceHeight,
   waitRealUntil,
+  watchAppearance,
 } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -210,10 +212,15 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await expect(page.getByText("불러오는 중…", { exact: true })).toBeVisible();
     await page.clock.runFor(3_500);
     await expectStays(page, ALL, null, "불러오는 중", 300);
+    // 기준점은 브라우저가 적은 나타난 때다. 시험이 늦게 알아챈 때가 아니다(느린 러너에서 4초 전 창이 4초를 넘었다, CI #708)
+    await watchAppearance(page, COPY.keepsakeGuide);
     release();
     await expectFirstShown(page, ALL, COPY.keepsakeGuide, "나타난 때가 0초");
     await freezeClock(page);
-    await page.clock.runFor(3_600);
+    const since = await sinceAppearance(page, COPY.keepsakeGuide);
+    if (since === null) throw new Error("나타난 때를 적지 못했다");
+    expect(since, "시계를 멈춘 때가 나타난 뒤 3.6초 안").toBeLessThan(3_600);
+    await page.clock.runFor(3_600 - since);
     await expectStays(page, ALL, COPY.keepsakeGuide, "나타난 뒤 4초 전", 300);
     await page.clock.runFor(800);
     await expectShown(page, ALL, COPY.writeGuide, "나타난 뒤 4초");

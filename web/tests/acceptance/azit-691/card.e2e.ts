@@ -31,13 +31,11 @@ import {
   NOTICE,
   NOTICE_MS,
   anyCard,
-  artTop,
   cardName,
   notice,
-  rangeOver,
+  rangeOverFrames,
   receivedCard,
   scrollState,
-  sleep,
 } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -58,9 +56,25 @@ const WEBKIT_TAB =
 const BOUNCED = 3;
 const STILL = 0.5;
 
-/** 받은 기념품 그림(방 탁자 위)의 윗변 */
-const keepsakeArtTop = (page: Page, year: number) => () =>
-  artTop(keepsakeImg(page, year));
+/** 받은 기념품 그림(방 탁자 위) 윗변이 ms 동안 움직인 폭. 브라우저가 그릴 때마다 잰다(러너 속도와 무관) */
+async function artRange(page: Page, year: number, ms: number): Promise<number> {
+  const r = await rangeOverFrames(page, keepsakeName(year), ms);
+  if (r === null) throw new Error(`${year} 기념품 그림이 방에 없다`);
+  return r;
+}
+
+/**
+ * 누르면서 잰다: 재기를 먼저 시작하고(브라우저 안에서) 곧바로 누른다. 누르기가 느린 러너에서 늦게 끝나도
+ * 튐의 처음을 놓치지 않는다. 창은 누르기 전부터 1.5초다(명세 "1초 안에 끝난다" + 누르기 지연 여유)
+ */
+async function artRangeWhilePressing(
+  page: Page,
+  year: number,
+  press: () => Promise<void>,
+): Promise<number> {
+  const [r] = await Promise.all([artRange(page, year, 1_500), press()]);
+  return r;
+}
 
 /** 알림 줄이 그 카드(항목) 안에 보인다 */
 async function expectNoticeIn(page: Page, year: number): Promise<void> {
@@ -175,17 +189,17 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(keepsakeImg(page, 2025).first()).toBeVisible();
     expect(
-      await rangeOver(keepsakeArtTop(page, 2025), 600),
+      await artRange(page, 2025, 600),
       "누르기 전 그림은 서 있다",
     ).toBeLessThan(STILL);
-    await receivedCard(page, 2025).click();
     expect(
-      await rangeOver(keepsakeArtTop(page, 2025), 1_100),
+      await artRangeWhilePressing(page, 2025, () =>
+        receivedCard(page, 2025).click(),
+      ),
       "누른 뒤 1초 안에 튄다",
     ).toBeGreaterThanOrEqual(BOUNCED);
-    await sleep(400);
     expect(
-      await rangeOver(keepsakeArtTop(page, 2025), 800),
+      await artRange(page, 2025, 800),
       "한 번에 끝나고 다시 서 있다",
     ).toBeLessThan(STILL);
   });
@@ -195,17 +209,20 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
   }) => {
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(receivedCard(page, 2025)).toBeVisible();
-    await receivedCard(page, 2025).click();
-    await expectNoticeIn(page, 2025);
-    await sleep(1_200);
-    expect(
-      await rangeOver(keepsakeArtTop(page, 2025), 300),
-      "첫 반짝이 끝났다",
-    ).toBeLessThan(STILL);
+    // 첫 누름 전에 페이지 시계를 멈춘다: 알림 줄 2초는 페이지 시계로 세고, 반짝(CSS)은 실제 시간으로 끝난다.
+    // 느린 러너에서도 두 번째 누름이 알림 줄이 보이는 동안에 온다
     await freezeClock(page);
     await receivedCard(page, 2025).click();
+    await expectNoticeIn(page, 2025);
+    await expect
+      .poll(() => artRange(page, 2025, 300), { message: "첫 반짝이 끝났다" })
+      .toBeLessThan(STILL);
+    await page.clock.runFor(1_500);
+    await expectNoticeIn(page, 2025);
     expect(
-      await rangeOver(keepsakeArtTop(page, 2025), 1_100),
+      await artRangeWhilePressing(page, 2025, () =>
+        receivedCard(page, 2025).click(),
+      ),
       "다시 누르면 다시 튄다(막지 않음)",
     ).toBeGreaterThanOrEqual(BOUNCED);
     await page.clock.runFor(NOTICE_MS - 200);
@@ -395,12 +412,13 @@ test.describe("pressing a received keepsake card with reduced motion (12-22 #691
   }) => {
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(keepsakeImg(page, 2025).first()).toBeVisible();
-    await receivedCard(page, 2025).click();
-    await expectNoticeIn(page, 2025);
     expect(
-      await rangeOver(keepsakeArtTop(page, 2025), 1_100),
+      await artRangeWhilePressing(page, 2025, () =>
+        receivedCard(page, 2025).click(),
+      ),
       "빛·별·튀기가 없다",
     ).toBeLessThan(STILL);
+    await expectNoticeIn(page, 2025);
   });
 });
 

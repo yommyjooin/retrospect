@@ -96,19 +96,67 @@ export async function artTop(l: Locator): Promise<number | null> {
   });
 }
 
-/** 실제 시간 ms 동안 measure의 최대 - 최소(샘플 8개 이상) */
-export async function rangeOver(
-  measure: () => Promise<number | null>,
+/**
+ * 실제 시간 ms 동안, 브라우저가 화면을 그릴 때마다 요소(와 자손) 윗변을 재서 최대 - 최소를 돌려준다.
+ * 시험 쪽에서 evaluate를 되풀이하면 느린 러너에서 잰 횟수가 줄어 튐을 놓친다(CI #708). 그래서 브라우저 안에서 잰다.
+ * 페이지 시계(page.clock)는 setTimeout·requestAnimationFrame·Date를 가짜로 바꾸고 멈출 수 있다. 그래서 시험이 만든
+ * 보이지 않는 짧은 Web Animation(element.animate, 실제 시간인 document.timeline으로 돈다)이 끝날 때마다를 그리기 신호로 쓴다.
+ * 앱 CSS의 움직임 줄이기 규칙(animation !important 등)은 element.animate에 닿지 않는다.
+ * 이름이 name인 그림(role=img 또는 img)이 없으면 null. 그리기가 3번보다 적으면 잴 수 없었다고 보고 실패한다.
+ */
+export async function rangeOverFrames(
+  page: Page,
+  name: string,
   ms: number,
-): Promise<number> {
-  const ys: number[] = [];
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    const y = await measure();
-    if (y !== null) ys.push(y);
-    await sleep(30);
-  }
-  expect(ys.length, "잰 횟수").toBeGreaterThanOrEqual(8);
+): Promise<number | null> {
+  const r = await page.evaluate(
+    async ([nm, dur]) => {
+      // 누르면 화면이 그림 요소를 새로 그릴 수 있다. 그리기마다 접근 이름(aria-label·alt)으로 다시 찾는다
+      const find = () =>
+        Array.from(
+          document.querySelectorAll<Element>("[aria-label], img[alt]"),
+        ).find(
+          (e) =>
+            (e.getAttribute("aria-label") ?? e.getAttribute("alt")) === nm &&
+            (e.getAttribute("role") === "img" || e.tagName === "IMG"),
+        ) ?? null;
+      const top = () => {
+        const el = find();
+        if (!el) return NaN;
+        const all = [el, ...Array.from(el.querySelectorAll("*"))];
+        const tops = all
+          .map((n) => n.getBoundingClientRect())
+          .filter((b) => b.width > 0 && b.height > 0)
+          .map((b) => b.top);
+        return tops.length === 0 ? NaN : Math.min(...tops);
+      };
+      if (!find()) return null;
+      const probe = document.createElement("div");
+      probe.setAttribute("aria-hidden", "true");
+      probe.style.cssText =
+        "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none;";
+      document.body.appendChild(probe);
+      const now = () => Number(document.timeline.currentTime ?? 0);
+      const start = now();
+      const ys: number[] = [top()];
+      let frames = 0;
+      // 타임라인이 서 있으면(가짜·멈춤) 그리기 수로 끝낸다: 한 번에 최소 16ms
+      while (now() - start < dur && frames * 16 < dur * 4) {
+        await probe.animate(
+          [{ transform: "translateX(0)" }, { transform: "translateX(1px)" }],
+          { duration: 16 },
+        ).finished;
+        frames += 1;
+        ys.push(top());
+      }
+      probe.remove();
+      return { ys };
+    },
+    [name, ms] as const,
+  );
+  if (r === null) return null;
+  const ys = r.ys.filter((y) => Number.isFinite(y));
+  expect(ys.length, "그리기마다 잰 횟수").toBeGreaterThanOrEqual(3);
   return Math.max(...ys) - Math.min(...ys);
 }
 
@@ -508,4 +556,50 @@ export async function staysEachStep(
     await page.clock.runFor(i === 1 ? STEP_MS + 400 : STEP_MS);
     await expectStays(page, cands, expected, `${why} ${i * 4}초 뒤`, 300);
   }
+}
+
+/**
+ * 글이 DOM에 처음 나타난 때를 페이지 시계(Date.now)로 적어 둔다. 나타나기 전에 부른다.
+ * 시험 쪽에서 나타남을 늦게 알아채도(느린 러너) 기준점은 브라우저가 적은 그때다(CI #708).
+ * MutationObserver 콜백은 마이크로태스크라 페이지 시계와 무관하게 돈다.
+ */
+export async function watchAppearance(page: Page, text: string): Promise<void> {
+  await page.evaluate((t) => {
+    const w = window as unknown as Record<string, number | undefined>;
+    const key = `__test691_appear_${t}`;
+    w[key] = undefined;
+    const norm = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+    const seen = () =>
+      Array.from(document.querySelectorAll("body *")).some(
+        (e) => norm(e.textContent) === t,
+      );
+    if (seen()) {
+      w[key] = Date.now();
+      return;
+    }
+    const mo = new MutationObserver(() => {
+      if (seen()) {
+        w[key] = Date.now();
+        mo.disconnect();
+      }
+    });
+    mo.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  }, text);
+}
+
+/** watchAppearance가 적은 때부터 지금(페이지 시계)까지 ms. 아직 나타나지 않았으면 null */
+export async function sinceAppearance(
+  page: Page,
+  text: string,
+): Promise<number | null> {
+  return page.evaluate((t) => {
+    const at = (window as unknown as Record<string, number | undefined>)[
+      `__test691_appear_${t}`
+    ];
+    return at === undefined ? null : Date.now() - at;
+  }, text);
 }
