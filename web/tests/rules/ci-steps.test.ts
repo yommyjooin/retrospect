@@ -235,7 +235,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 	});
 
 	it('web-e2e-webkit 작업이 마당 내 답 지우기 파일을 돌린다(#525)', () => {
-		// 내 답 읽기 머리의 ⋯ 메뉴(Bits UI)·확인 창·지운 뒤 시트 돌아가기를 두 브라우저에서 본다
+		// 내 답 읽기 머리의 ⋯ 메뉴·확인 창·지운 뒤 시트 돌아가기를 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/madang-delete\/flow\.e2e\.ts$/m);
 	});
