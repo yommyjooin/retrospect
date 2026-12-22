@@ -116,3 +116,10 @@ Context7 근거:
 ## isVirtualClick을 원문과 같게 (PM 지시, QA 5차)
 - `web/src/lib/features/diary/virtual-click.ts`: React Aria `isVirtualClick` 원문(adobe/react-spectrum `packages/react-aria/src/utils/isVirtualEvent.ts`, main, 마지막 변경 커밋 052ac7bc 2026-06-25, Apache-2.0, Copyright 2022 Adobe)의 갈래와 순서 그대로: ① `pointerType === '' && isTrusted`(JAWS·NVDA Firefox)면 가상 ② `isAndroid() && pointerType`이면 `type === 'click' && buttons === 1`(TalkBack) ③ 그 밖은 `detail === 0 && !pointerType`. `isAndroid`는 같은 폴더 `platform.ts`의 `testUserAgent(/Android/i)`(userAgentData brands 포함, 캐시 없음).
 - 원문은 Context7 `/adobe/react-spectrum`에 코드로 없어(블로그 글만) GitHub raw에서 직접 받아 대조했다. 갈래별 표 단위 시험 `virtual-click.test.ts`(5개). `AnswerMenu`의 `isPointerClick`은 `!isVirtualClick(e)`다.
+
+## QA 6차 (qa-reviewer, 2026-12-22, HEAD ff202ee0): 통과
+
+- 범위 209b1419..ff202ee0. 실행: lint 0, check 0 오류, vitest 1211 통과, UI 인수 vitest 231 통과. e2e answer-menu·diary·season-view·madang-delete × chromium-390·webkit-390·chromium-360: 2028 통과, 24 건너뜀. `web/tests/` 바뀐 것 없음.
+- 원문 대조: `virtual-click.ts` `isVirtualClick`의 세 갈래(①`pointerType === '' && isTrusted` ②`isAndroid() && pointerType` → `type === 'click' && buttons === 1` ③`detail === 0 && !pointerType`)와 순서가 구현자 사본(`scratchpad/fe700/src/isVirtualEvent.ts`)·QA가 Context7 /adobe/react-spectrum에서 따로 받은 원문과 같다. `testUserAgent`도 같다. 다른 점은 `isAndroid`를 `cached`로 감싸지 않은 것뿐(결과 같음).
+- 단위 시험 `virtual-click.test.ts`는 갈래마다 입력 → 기대를 표로 본다(계산을 다시 쓰지 않음).
+- 권고(라이선스, PM): 머리 주석에 Adobe 저작권·Apache-2.0 링크·출처·바꾼 점이 있다. 원문 이 함수 위의 "Original licensing … NOTICE file … facebook/react …" 줄(React에서 온 부분, MIT)이 빠졌다. 출처 한 줄(react 커밋 링크와 MIT)을 보태는 것이 안전하다. "2026-06-25에 가져옴"은 원문 마지막 변경일로 보인다. 받은 날은 12-22다.
