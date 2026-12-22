@@ -103,8 +103,9 @@ test.describe("blocked zones (07 시험 문장 4, 금지 구역·이름표가 �
   test("with_forty_people_living_things_never_cross_the_people_on_the_path_or_the_sign", async ({ page }) => {
     await openYardFrozen(page, STAND);
     await page.clock.runFor(SETTLED);
-    const { hits } = await watchZones(page, () => forbiddenZones(page, FACE_NAMES), WATCH_MS);
+    const { drawnShots, hits } = await watchZones(page, () => forbiddenZones(page, FACE_NAMES), WATCH_MS);
     expect(hits, "금지 구역(눈길 사람·팻말 포함) 안에 그린 때").toEqual([]);
+    expect(drawnShots, "40명 마당에서도 재는 동안 그린 것이 있다").toBeGreaterThan(0);
   });
 });
 
