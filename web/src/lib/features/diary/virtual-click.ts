@@ -1,8 +1,11 @@
 /*
  * 누름 없는 click(키보드 Enter·Space, 화면 읽기의 가상 커서, element.click())을 가르는 함수.
  * 원문: React Aria `isVirtualClick` — adobe/react-spectrum `packages/react-aria/src/utils/isVirtualEvent.ts`
- * (main, 마지막 변경 커밋 052ac7bc, 2026-06-25에 가져옴), `isAndroid`는 같은 폴더 `platform.ts`.
+ * (main, 원문 마지막 변경 커밋 052ac7bc는 2026-06-25, 이 앱에 가져온 날은 2026-12-22), `isAndroid`는 같은 폴더 `platform.ts`.
  * Copyright 2022 Adobe. Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
+ * React에서 온 부분: 원문은 함수 위에 "Original licensing for the following method can be found in the NOTICE file in the root directory of this source tree.
+ * See https://github.com/facebook/react/blob/3c713d513195a53788b3f8bb4b70279d68b15bcc/packages/react-interactions/events/src/dom/shared/index.js#L74-L87"
+ * 이라고 적는다. 곧 가상 click을 `detail === 0`으로 가르는 발상과 아래 안내 글은 React(MIT, Copyright Facebook, Inc. and its affiliates / Meta)의 코드에서 왔고, 그 라이선스는 원문 저장소의 NOTICE에 있다.
  * 원문의 갈래와 순서를 그대로 옮겼고 타입 이름만 이 앱에 맞췄다. 원문 안내는 아래 주석에 옮겨 둔다.
  *
  * Keyboards, Assistive Technologies, and element.click() all produce a "virtual" click event.
