@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/yommyjooin/retrospect/compare/v0.9.0...v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 내 답 글 칸을 눌러 고치기·저장 알약·나가기 확인 ([#711](https://github.com/yommyjooin/retrospect/issues/711)) ([901577b](https://github.com/yommyjooin/retrospect/commit/901577b2c69def66e1c13e5d7142dc6d485b312f))
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 아지트 안내 한 번 재생·쓰기 안내 숨김·기념품 엽서 ([#708](https://github.com/yommyjooin/retrospect/issues/708)) ([5395dfb](https://github.com/yommyjooin/retrospect/commit/5395dfbb5891a057f838957f7c1a540ac082e5b8))
+
 ## [0.9.0](https://github.com/yommyjooin/retrospect/compare/v0.8.0...v0.9.0) (2026-12-22)
 
 
