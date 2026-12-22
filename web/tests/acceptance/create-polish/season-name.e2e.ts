@@ -228,6 +228,68 @@ test.describe("field behaviour", () => {
       .toEqual([10, 10, 10]);
   });
 
+  test("pressing_inside_the_prefilled_text_puts_the_caret_at_the_end_without_selecting", async ({
+    page,
+  }) => {
+    // 칸 가운데(글 끝보다 오른쪽)를 누르면 브라우저 기본으로도 커서가 끝에 간다. 글 안쪽(앞쪽 글자 위)을 누른다
+    await openStep3(page);
+    const caret = () =>
+      field(page).evaluate((el) => {
+        const i = el as HTMLInputElement;
+        return [i.selectionStart, i.selectionEnd, i.value.length];
+      });
+    const pad = await field(page).evaluate(
+      (el) =>
+        parseFloat(getComputedStyle(el).paddingLeft) +
+        parseFloat(getComputedStyle(el).borderLeftWidth),
+    );
+    const f = await boxOf(field(page));
+    const at = { x: pad + 6, y: f.height / 2 };
+    await field(page).click({ position: at });
+    await expect
+      .poll(caret, {
+        message: "마우스로 앞쪽 글자 위를 누름: 커서가 글 끝, 선택 없음",
+      })
+      .toEqual([10, 10, 10]);
+    await page.getByRole("heading", { name: STEP3 }).click();
+    await expect(field(page)).not.toBeFocused();
+    await page.touchscreen.tap(f.x + at.x, f.y + at.y);
+    await expect(field(page)).toBeFocused();
+    await expect
+      .poll(caret, {
+        message: "손가락으로 앞쪽 글자 위를 누름: 커서가 글 끝, 선택 없음",
+      })
+      .toEqual([10, 10, 10]);
+  });
+
+  test("tabbing_into_the_field_puts_the_caret_at_the_end_without_selecting", async ({
+    page,
+  }) => {
+    // 명세 "칸을 누름(포커스가 들어옴)": 키보드로 들어와도 같다(PM 12-22)
+    await openStep3(page);
+    await field(page).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(field(page)).not.toBeFocused();
+    let reached = false;
+    for (let i = 0; i < 20 && !reached; i += 1) {
+      await page.keyboard.press("Tab");
+      reached = await field(page).evaluate(
+        (el) => el === document.activeElement,
+      );
+    }
+    expect(reached, "Tab으로 시즌 이름 칸에 닿는다").toBe(true);
+    await expect
+      .poll(
+        () =>
+          field(page).evaluate((el) => {
+            const i = el as HTMLInputElement;
+            return [i.selectionStart, i.selectionEnd, i.value.length];
+          }),
+        { message: "Tab으로 들어옴: 커서가 글 끝, 선택 없음" },
+      )
+      .toEqual([10, 10, 10]);
+  });
+
   test("clear_button_shows_with_a_value_inside_the_field_and_is_48px", async ({
     page,
   }) => {
