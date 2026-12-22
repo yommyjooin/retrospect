@@ -49,7 +49,7 @@
 			{#if !key}<p>{messages.shelfLine}</p>{/if}
 		</div>
 		{#if key}
-			<!-- 엽서 한 장: 이름 줄(한 줄, 넘치면 말줄임) + 우표 칸. 소인은 우표 칸 안에서 aria-hidden이고 이름은 한 번만 읽는다 -->
+			<!-- 엽서 한 장(#714 시안 A): 이름 묶음(간판체 가운데 최대 2줄 + 점선 2줄)이 우표 칸 높이의 세로 가운데 + 우표 칸. 소인은 우표 칸 안에서 aria-hidden이고 이름은 한 번만 읽는다 -->
 			<div class="postcard">
 				<div class="mail">
 					<b class="nm">{name}</b>
@@ -104,7 +104,7 @@
 	/* 엽서(시안 `.arrive.pc`): 종이 바탕 + 2px 먹 테두리, 그림자 없음. 떨어진 기념품 뒤 0.9초에 0.6초 들어온다 */
 	.postcard {
 		display: flex;
-		align-items: flex-start;
+		align-items: center;
 		gap: 14px;
 		box-sizing: border-box;
 		width: calc(100% - 2 * var(--pad));
@@ -123,15 +123,17 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		justify-content: center;
 		gap: 10px;
-		padding-top: 4px;
 	}
 	.nm {
-		display: block;
-		font: var(--t-title);
-		white-space: nowrap;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
 		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
+		font: var(--t-scene);
+		text-align: center;
 	}
 	/* 주소 줄 장식 */
 	.addr {
