@@ -1,5 +1,5 @@
 // 답 동작(#483 ①): ⋯ 옆 작은 메뉴(팝오버). ⋯에 붙어 열림, 폰 화면을 덮지 않을 만큼 작음, 아래 자리가 없으면 위로, 바깥을 누르면
-// 닫히고 그 자리의 동작은 하지 않음, Esc·뒤로 가기로 닫힘, 포커스(열면 첫 줄, 닫으면 ⋯), 화살표 키 이동, 줄 하나뿐인 답도 같은 ⋯,
+// 닫히고 그 자리의 동작은 하지 않음, Esc·뒤로 가기로 닫힘, 포커스(키보드로 열면 첫 줄, 닫으면 ⋯. 포인터로 열 때는 ../answer-menu/, #700), 화살표 키 이동, 줄 하나뿐인 답도 같은 ⋯,
 // 동작 시트(아래에서 올라오는 창) 없음, 지우기·나만 보기 확인은 화면 가운데 작은 창(왼쪽 "그대로 두기", 오른쪽 동작).
 // 명세: docs/design/flows/11-azit-diary.md "답 동작 (12-16 #483)"(정함 12-16 대표 "1안으로 하자": 줄 높이 52px, 화면 오른쪽 끝에서
 // 10px 안쪽, 아래 자리가 없으면 위로, 바깥을 누르면 닫힘, 지우기 확인은 화면 가운데 작은 창, 동작 시트를 쓰지 않음),
@@ -336,10 +336,11 @@ test.describe("closing the menu", () => {
 });
 
 test.describe("keyboard", () => {
-  test("opening_the_menu_puts_focus_on_the_first_row_and_arrow_keys_move_between_rows", async ({
+  test("opening_the_menu_with_the_keyboard_puts_focus_on_the_first_row_and_arrow_keys_move_between_rows", async ({
     page,
   }) => {
-    // 안 ① 접근성 "열면 포커스는 첫 줄. 위·아래 화살표 키로 이동", M-6
+    // flows 11 "답 동작 메뉴 열기와 포커스 (12-22 #700)" "포커스" 표: 키보드로 엶(Enter) → 첫 줄 포커스. 위·아래 화살표 키로 이동.
+    // (옛 근거 안 ① 접근성·M-6 "열면 포커스는 첫 줄"은 #700이 덮었다. 포인터로 연 경우는 ../answer-menu/)
     await openDiary(page, { seasons: [tenAnswers()] });
     const btn = actionsButton(diaryAnswer(page, QS[0] ?? ""));
     await btn.focus();

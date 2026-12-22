@@ -119,6 +119,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 마당 내 답 지우기(#525) 네 파일
 		const madangDelete = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/madang-delete\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(madangDelete?.[1]?.split(' ').sort()).toEqual(['failures', 'flow', 'same-window', 'window-lines']);
+		// 답 동작 메뉴 짧은 탭·포인터로 엶 포커스(#700) 네 파일
+		const answerMenu = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/answer-menu\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(answerMenu?.[1]?.split(' ').sort()).toEqual(['keys', 'press', 'tap', 'touch-phases']);
 		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
 		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
 		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
@@ -223,6 +226,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 아래 탭은 모든 화면에 있다. 탭 넷(한 칸 97px)과 아이콘을 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/azit-tab\/tabs\.e2e\.ts$/m);
+	});
+
+	it('web-e2e-webkit 작업이 답 동작 메뉴 폴더를 돌린다(#700)', () => {
+		// 짧은 탭이 메뉴를 열자마자 닫는 고장은 iOS 실기기에서 나왔다(합성 click이 덮개에 닿음). WebKit에서도 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/answer-menu$/m);
 	});
 
 	it('web-e2e-webkit 작업이 마당 내 답 지우기 파일을 돌린다(#525)', () => {
@@ -386,7 +395,8 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/azit-bubble/pause.e2e.ts',
 			'tests/acceptance/season-view/one-page.e2e.ts',
 			'tests/acceptance/season-view/height.e2e.ts',
-			'tests/acceptance/auth-check-failure'
+			'tests/acceptance/auth-check-failure',
+			'tests/acceptance/answer-menu'
 		];
 		const wk = job('web-e2e-webkit');
 		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n?)+)/.exec(wk);
