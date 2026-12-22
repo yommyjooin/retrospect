@@ -19,3 +19,19 @@
 - **남은 일**: 실기기(iOS Safari·Android Chrome)에서 글 칸을 눌렀을 때 키보드가 열리고, 길게 눌러 고르기·끌어 스크롤에서 안 열리는지 확인. `refocus` 효과의 `setTimeout 60·200`(WebKit 포커스 되돌림 대기)은 이 작업 전부터 있던 시점 추측이라 그대로 두었다.
 - **막힌 것**: 시험이 틀렸다고 보이는 것 둘(고치지 않음): `diary/actions.e2e.ts` `edit_opens_the_paper_writer_…save_pill_from_the_start…`의 "⋯ 없음" 확인이 `page` 전체를 찾아 글쓰기 뒤(inert)의 다이어리 답 카드 ⋯ 셋을 센다(`writer(page)` 안으로 좁혀야 함). `my-answer/tap-to-edit.e2e.ts` `restoring_the_base_text_removes_the_edit_copy_…`(WebKit만)의 `nonGetCalls(api)`가 reload 때 나가는 방문 분석 묶음(`web_vital`·`page_view` POST)을 센다. 이 시험이 아니라 분석 POST를 거르는 것이 맞다.
 - **다음 시작점**: `web/src/lib/features/answer/PaperWriter.svelte`(`onpointerdown`·`onclick`·`onfocus`·`onblur`), `web/src/routes/i/[code]/+page.svelte`(`onBody`·`startEdit`·`closeWriter`).
+
+## QA (12-22, qa-reviewer, HEAD 8a369c33)
+
+- **판정: 통과.**
+- 인수 테스트: `git diff cc55c572 -- web/tests/acceptance/` 빈 출력. 구현 커밋 2990bf20·8a369c33은 `web/tests/`를 건드리지 않았다. 시험을 바꾼 커밋은 test-designer 넷(d9c5f796·b2146ecd·0af57835·cc55c572)뿐이다. 큰 줄 수 차이는 공백뿐이다(`git diff -w` 기준 origin/main 대비 작은 차이).
+- cc55c572 세 곳은 시험을 약하게 하지 않는다: `diary/actions` ⋯ 없음 확인을 글쓰기 dialog 안으로 좁힘(대상은 그대로), `nonGetCalls`는 `/client-reports`만 뺌(답·시즌·계정 쓰기 요청은 그대로 셈), `diary/action-menu` 줄은 `>= 51`에서 `48 ± 1`로 더 엄격해짐.
+- 위 "막힌 것"의 시험 두 곳은 cc55c572에서 test-designer가 고쳤다(지금은 막힌 것이 아니다).
+- 실행: `npm run lint` 0, `npm run check` 0 오류 0 경고, `vitest run` 1221 통과. e2e: my-answer + diary 전체 chromium-390·360 970 통과 4 건너뜀. WebKit 목록의 my-answer(read-mode, tap-to-edit) webkit-390 49 통과 1 건너뜀. 그 밖에 바뀐 인수 테스트 17 파일 + `e2e/login-sheet-keyboard`, `acceptance/ui/sheet`, `acceptance/flow-01` chromium-390 738 통과 1 건너뜀.
+- 수동 뮤턴트 7개 중 6개 죽음(고른 글 있던 누름, 기준 글로 되돌림 → 읽기, Tab 고치기, 저장 중 입력 막음, blur → 읽기, 접근 설명). 살아남음: "고치는 중" `aria-live` 알림(문구 28)을 없애도 시험이 통과한다.
+- 누름/고르기 구분은 `pointerdown`·`click`·`focus`·`blur`와 입력칸 선택 범위로만 한다. 새 타이머는 없다. `refocus`의 `setTimeout 60·200`은 그대로이고 쓰는 곳도 그대로다.
+- 권고(반려 아님):
+  1. test-designer: 문구 28 "고치는 중" 알림 시험(글 칸에 들어오면 `role=status`/`aria-live` 영역에 "고치는 중").
+  2. 문구 22는 `role=status`인데 띠는 `role="alert"`다(새 답 띠와 같은 지금 동작). content-writer·frontend-dev가 하나로 맞춘다.
+  3. planner: `docs/design/flows/11-azit-diary.md` "답 동작"의 "줄 높이 52px"가 `system.md` 6-0의 48과 다르다.
+  4. `design/current/a4-base.css`는 designer 폴더다. `tokens-match` 시험 때문에 함께 고쳤다. designer 확인을 받는다.
+  5. 내 답 읽기에서 확인 시트가 닫힌 뒤 200ms 안에 글 칸을 누르면 `refocus` 타이머가 포커스를 닫기 ×로 가져가 고치기가 풀릴 수 있다(구조상 판단, 실기기 미확인). 기준 글로 되돌린 직후 다시 치는 빠른 입력에서 `pushing`과 `history.go(-1)`의 순서도 실기기로 본다.
