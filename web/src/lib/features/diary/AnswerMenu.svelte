@@ -18,8 +18,14 @@
 	import { rowLabel, type Row } from './model';
 	import { isVirtualClick } from './virtual-click';
 
-	type Props = { answerId: string; rows: readonly Row[]; onpick: (row: Row) => void };
-	let { answerId, rows, onpick }: Props = $props();
+	type Props = {
+		answerId: string;
+		rows: readonly Row[];
+		onpick: (row: Row) => void;
+		/** 답 화면(#691, system.md 6-0): 폭은 내용 맞춤(최소 128, 최대 min(240, 화면 폭 − 40)), 줄 높이 48. 다이어리 목록은 폭 232 고정이다. 줄 높이는 모든 ⋯ 메뉴가 48(system.md 6-0) */
+		fit?: boolean;
+	};
+	let { answerId, rows, onpick, fit = false }: Props = $props();
 
 	let open = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
@@ -133,7 +139,8 @@
 		const vw = window.innerWidth;
 		const vh = window.innerHeight;
 		const tr = t.getBoundingClientRect();
-		const w = Math.min(WIDTH, vw - PADDING.left - PADDING.right);
+		// 내용 맞춤은 그려 놓은 폭을 그대로 쓴다(숨긴 채 그려져 있다)
+		const w = fit ? m.offsetWidth : Math.min(WIDTH, vw - PADDING.left - PADDING.right);
 		const h = m.offsetHeight;
 		const roomBelow = vh - PADDING.bottom - (tr.bottom + GAP);
 		const roomAbove = tr.top - GAP - PADDING.top;
@@ -141,7 +148,8 @@
 		let top = down ? tr.bottom + GAP : tr.top - GAP - h;
 		top = Math.max(PADDING.top, Math.min(top, vh - PADDING.bottom - h));
 		let left = tr.right - w;
-		left = Math.max(PADDING.left, Math.min(left, vw - PADDING.right - w));
+		// 답 화면(내용 맞춤)은 ⋯ 오른쪽 끝에 맞춘 채 화면 안에만 둔다(system.md 6-0). 목록은 가장자리 10을 비운다
+		left = Math.max(PADDING.left, Math.min(left, vw - (fit ? 0 : PADDING.right) - w));
 		pos = { top, left };
 	}
 	/** 열린 채 회전·크기가 바뀌면 ⋯를 따라 자리를 다시 잡는다 */
@@ -272,6 +280,7 @@
 		use:portal
 		bind:this={menu}
 		class="dm-content"
+		class:dm-fit={fit}
 		role="menu"
 		tabindex="-1"
 		aria-label={messages.actions}
@@ -323,7 +332,7 @@
 		background: var(--paper2);
 	}
 	.dm-more:focus-visible {
-		outline: 3px solid var(--cta);
+		outline: 3px solid var(--focus);
 		outline-offset: -3px;
 	}
 	/* 메뉴는 body로 옮겨 그려서 이 부품 밖 DOM이다. 메뉴·줄은 :global 없이 쓸 수 없다 */
@@ -344,7 +353,7 @@
 	:global(.dm-item) {
 		display: flex;
 		align-items: center;
-		min-height: 52px;
+		min-height: 48px;
 		padding: 0 12px;
 		border-radius: 8px;
 		font: var(--t-row);
@@ -352,6 +361,15 @@
 		user-select: none;
 		-webkit-touch-callout: none;
 		outline: none;
+	}
+	/* 답 화면 메뉴(system.md 6-0): 내용 맞춤 폭, 줄 48 */
+	:global(.dm-content.dm-fit) {
+		width: max-content;
+		min-width: 128px;
+		max-width: min(240px, calc(100vw - 40px));
+	}
+	:global(.dm-fit .dm-item) {
+		padding: 0 14px;
 	}
 	:global(.dm-item + .dm-item) {
 		border-top: 1px solid var(--hair);
@@ -371,7 +389,7 @@
 	/* 강조: 키보드로 고른 줄 */
 	:global(.dm-item[data-highlighted]) {
 		background: var(--paper2);
-		outline: 3px solid var(--cta);
+		outline: 3px solid var(--focus);
 		outline-offset: -3px;
 	}
 	:global(.dm-item.dm-danger) {

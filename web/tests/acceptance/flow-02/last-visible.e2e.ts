@@ -5,10 +5,11 @@
 // 명세: contracts/answers.md hide_problem·"마지막 보이는 답"(12-15 #420), requirements/shared-participant.md 수용 기준 1·3, 2-2, 2-4, P13·P16,
 // flows 03-answer.md 3절 분기표 81·82줄·123줄, 02-yard-before.md 분기표 104줄. 토스트 문장은 P13(PM 12-15).
 import { expect, test, type Page } from '@playwright/test';
+import { myAnswerTextBox } from '../flow-01/helpers';
+import { textOf } from '../my-answer/helpers';
 import { installApi, nonContractPatchKeys, q, type FakeApi } from './fake-api';
 import {
 	expectBackInYard,
-	leaveButton,
 	myAnswerRow,
 	editRow,
 	openSheet,
@@ -16,6 +17,7 @@ import {
 	paper,
 	privateSheet,
 	replaceText,
+	saveButton,
 	toast,
 	toPrivateLink
 } from './helpers';
@@ -42,15 +44,18 @@ async function openMyAnswer(page: Page, i: number): Promise<void> {
 
 test.describe('last visible answer before reveal in the yard writer', () => {
 	test('make_private_on_the_only_visible_answer_shows_the_toast_without_a_confirm_sheet', async ({ page }) => {
-		const api = await installApi(page, { mine: [{ question: 0, body: OLD }], others: ['몽글'] });
+		const api = await installApi(page, {
+			mine: [{ question: 0, body: OLD }],
+			others: ['몽글']
+		});
 		await openYard(page);
 		await openMyAnswer(page, 0);
 		await toPrivateLink(page).click();
 		await expect(toast(page, LAST_VISIBLE)).toBeVisible();
 		await expect(privateSheet(page)).toHaveCount(0);
-		// 글쓰기에 머묾, 글 그대로, 답은 그대로 남에게 보이는 답
-		await expect(paper(page)).toBeVisible();
-		await expect(paper(page)).toHaveValue(OLD);
+		// 글쓰기에 머묾, 글 그대로, 답은 그대로 남에게 보이는 답(12-22 #691: 바뀐 글 없이 링크를 누르면 내 답 읽기. 글 칸은 입력칸이거나 읽기 글 칸)
+		await expect(myAnswerTextBox(page)).toBeVisible();
+		await expect.poll(() => textOf(page)).toBe(OLD);
 		expect(api.mine[0]?.is_private).toBe(false);
 		await expect(toast(page, '이제 나만 봐요')).toHaveCount(0);
 		expect(await toast(page, LAST_VISIBLE).innerText()).not.toMatch(/[0-9]|하나 남았/);
@@ -67,7 +72,7 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		await expect(toPrivateLink(page)).not.toHaveAttribute('aria-disabled', 'true');
 	});
 
-	test('edited_text_stays_in_the_writer_after_the_refusal_and_can_be_left_as_an_edit', async ({ page }) => {
+	test('edited_text_stays_in_the_writer_after_the_refusal_and_can_be_saved_as_an_edit', async ({ page }) => {
 		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
 		await openYard(page);
 		await openMyAnswer(page, 0);
@@ -76,8 +81,8 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		await expect(toast(page, LAST_VISIBLE)).toBeVisible();
 		await expect(paper(page)).toHaveValue(NEW);
 		expect(api.mine[0]).toMatchObject({ body: OLD, is_private: false });
-		// 고쳐 남기기는 된다(flows 03 81줄)
-		await leaveButton(page).click();
+		// 고쳐 남기기는 된다(flows 03 81줄). 12-22 #691: 머리 알약은 "저장"
+		await saveButton(page).click();
 		await expect(toast(page, '고쳐 남겼어요')).toBeVisible();
 		await expectBackInYard(page);
 		expect(api.mine[0]).toMatchObject({ body: NEW, is_private: false });
@@ -109,7 +114,7 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		await toPrivateLink(page).click();
 		await expect(toast(page, LAST_VISIBLE)).toBeVisible();
 		await expect(privateSheet(page)).toHaveCount(0);
-		await expect(paper(page)).toHaveValue(OTHER);
+		await expect.poll(() => textOf(page)).toBe(OTHER);
 		expect(api.mine.map((a) => a.is_private)).toEqual([true, false]);
 	});
 
@@ -133,8 +138,8 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, LAST_VISIBLE)).toBeVisible();
 		await expect(privateSheet(page)).toHaveCount(0);
-		await expect(paper(page)).toBeVisible();
-		await expect(paper(page)).toHaveValue(OLD);
+		await expect(myAnswerTextBox(page)).toBeVisible();
+		await expect.poll(() => textOf(page)).toBe(OLD);
 		await expect(toast(page, '이제 나만 봐요')).toHaveCount(0);
 		expect(api.mine[0]?.is_private).toBe(false);
 		expect(patches(api).filter((b) => b['is_private'] === true)).toHaveLength(1);

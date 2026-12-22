@@ -55,9 +55,14 @@ test.describe('person with only a private answer before reveal (W1, P7)', () => 
 		await openYard(page);
 		await editRow(page, (p) => privateRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(SECRET);
-		await expect(saveButton(page)).toBeVisible();
+		// 12-22 #691: 머리 "저장"은 바뀐 글이 있을 때만
+		await expect(saveButton(page)).toHaveCount(0);
 		await expect(leaveButton(page)).toHaveCount(0);
 		await expect(leaveAgainLink(page)).toBeVisible();
+		await paper(page).press('End');
+		await page.keyboard.type('.');
+		await expect(saveButton(page)).toBeVisible();
+		await expect(leaveButton(page)).toHaveCount(0);
 		await expect(toPrivateLink(page)).toHaveCount(0);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
 	});

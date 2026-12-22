@@ -42,3 +42,7 @@
 2. 보내는 중의 Esc와 닫기 ×: 03 표가 ❓Q3-448a(대표 결정 대기, #454)로 둔다. 추천은 A(보내는 중에는 닫지 않음)이지만 정해지지 않아 테스트하지 않는다. 지금 구현은 닫기 ×와 같이 닫는다(progress 노트 12-16). 정해지면 두 가지(Esc, 닫기 ×)를 함께 더한다.
 3. WebKit의 한글 조합: Playwright로 조합 상태를 만드는 길은 Chromium CDP(`Input.imeSetComposition`)뿐이다. WebKit에서는 `esc_during_hangul_composition_does_not_close_the_writer`를 건너뛴다(`test.skip`). Safari에서 조합 중 Esc의 `isComposing`·`keyCode 229` 처리는 이 폴더가 지키지 못한다. 손으로 확인한다.
 4. Esc가 뒤 시트로 번지지 않음: 03 C-448a는 글쓰기 뒤 시트(질문 시트·읽기 시트)가 창 전체에서 Esc를 받는 문제를 적었다. 그러나 글쓰기가 열리면 마당은 질문 시트·읽기 시트를 내린다(QA 1차 12-16). 그래서 Esc가 뒤 시트의 닫기로 번져도 화면으로 드러나지 않는다. 구현의 번짐 막기(`preventDefault`·`stopPropagation`)를 빼는 뮤턴트는 이 폴더로 잡지 못한다(QA 1차 뮤턴트, 살아남음). 화면에 보이는 결과(공개일 질문 말풍선이 뜨지 않음, 연 곳으로 돌아감)만 본다.
+
+## #691 acceptance-change (test-designer 12-22)
+
+12-22 대표 "답화면 A1"(#691): 머리 [고치기]가 없고 글 칸을 눌러 고친다. 고칠 때 머리 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도, Q3-691a B)이고, 바뀐 글 없이 닫기 ×·Esc·뒤로를 누르면 글쓰기가 닫힌다(Q3-691d A). 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 "저장"이다(Q3-691c A). 이 폴더에서 바꾼 테스트와 앞 이름은 `../my-answer/README.md` "#691" 절 "acceptance-change" 표에 있다. 명세: `docs/design/flows/03-answer.md` "글 칸을 눌러 고치기".

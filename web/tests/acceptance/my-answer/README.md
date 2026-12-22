@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현됨(ac2d5e9). QA 2차에서 chromium-360·webkit-390 모두 134 passed. 12-17 #506 #508: 확인 뒤 `401`·`404`·`409`와 지우기 시트 새로고침 더함(`replace-confirm-401.e2e.ts`, `session.ts`, `temp-saved` 한 테스트).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현됨(ac2d5e9). QA 2차에서 chromium-360·webkit-390 모두 134 passed. 12-17 #506 #508: 확인 뒤 `401`·`404`·`409`와 지우기 시트 새로고침 더함(`replace-confirm-401.e2e.ts`, `session.ts`, `temp-saved` 한 테스트). 12-22 #691: 글 칸을 눌러 고치기·머리 ⋯/"저장"·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(아래 "#691" 절). 상태: 구현 전. 12-22 검증(main 구현, chromium-390): 바꾼 시험 572개 중 284 실패·288 통과. 실패는 모두 #691로 바뀐 동작([고치기] 있음, 글 칸 눌러도 안 고쳐짐, 다이어리 "저장" 없음, 시트 높이·메뉴 상자)이고, 바뀌지 않은 동작 시험은 통과.
 
 # 인수 테스트: 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
 
@@ -28,9 +28,9 @@
 - 가짜 API는 다른 폴더의 것을 그대로 쓴다(고치지 않는다): 공개 전 `../flow-02/fake-api.ts`, 공개 후 `../flow-03/fake-api.ts`(시계 고정), 공개 후 로그인 `../read-sheet-login/helpers.ts` `installReadSheetApi`, 닫힌 시즌 `../closed-season/helpers.ts`.
 - 공개 전 로그인: `helpers.ts` `installBeforeWithLogin`이 흐름 02 가짜 API를 처음 온 사람으로 깔고 번호(`/auth/otp/*`)·카카오(`/auth/kakao/*`, 같은 출처 `/auth/kakao?code&state`로 돌아옴)를 덮어쓰기로 더한다. `mine`은 그 계정에 이미 있는 답(다른 기기에서 남김)이다. 로그인 전에는 `401`이라 보이지 않는다.
 - 글쓰기: 글 칸이 든 dialog(`writer`). 글 칸은 입력칸(`textarea`)이거나 내 답 읽기의 읽기 글 칸(`role="article"`, 이름 "내 답", 시안 1절)이다. 둘 다 받는다(`textBox`, `textOf`).
-- 내 답 읽기(`expectReadMode`): 글 칸의 글 = 서버 본문, "닫기"(문구 7b)에 포커스, 포커스가 글을 바꿀 수 있는 곳에 없음, 글쓰기 안에 글을 바꿀 수 있는 칸(readonly·disabled가 아닌 입력칸, contenteditable)이 없음, "남기기"·"저장" 없음, [고치기] 있음(닫힌 시즌은 없음).
-- 내 답 고치기(`expectEditMode`): 입력칸 = 서버 본문(또는 고치던 글), 쓸 수 있음, 포커스, "고치지 않고 내 답으로 돌아가기"(문구 7a), 머리 "남기기"(나만 보는 답 "저장"), [고치기] 없음. 커서가 글 끝(`caretAtEnd`).
-- "묻지 않는다": 브라우저 확인 창(`confirm`·`beforeunload`), `role="alertdialog"`, 확인 시트(제목 "고친 글을 남기지 않고 나갈까요?")를 센다(`countAsks`).
+- 내 답 읽기(`expectReadMode`): 글 칸의 글 = 서버 본문, "닫기"(문구 7b)에 포커스, 포커스가 글을 바꿀 수 있는 곳에 없음, "남기기"·"저장" 없음, ~~[고치기] 있음~~ 머리 ⋯ "이 답에 할 수 있는 것" 있음·[고치기] 없음(12-22 #691). 고칠 수 있는 내 답은 글 칸 접근 설명 "눌러서 고칠 수 있어요"(문구 27), 읽기 전용(`{editable: false}`, 닫힌 시즌)은 글을 바꿀 수 있는 칸·접근 설명이 없다.
+- 내 답 고치기(12-22 #691에서 둘로 나뉨): `tapToEdit`(글 칸 클릭 → 입력칸 포커스). `expectEditMode` = 고치기(바뀐 글 없음): 입력칸 = 서버 본문, 쓸 수 있음, 포커스, 머리 ⋯, 알약 없음, × "닫기". `expectChanged` = 고치기(바뀐 글 있음)·불러온 고치기: 머리 알약 "저장"(보이는 답도), ⋯ 없음, "남기기" 없음, × "고치지 않고 내 답으로 돌아가기"(문구 7a). 커서가 글 끝(`caretAtEnd`).
+- "묻지 않는다": 브라우저 확인 창(`confirm`·`beforeunload`), `role="alertdialog"`, 확인 시트(제목 "고친 글을 저장하지 않고 나갈까요?", 12-22 #691)를 센다(`countAsks`).
 - 기기 저장: 키 모양에 기대지 않는다. 기기 저장소 전체(localStorage·sessionStorage·쿠키·IndexedDB·Cache, `../flow-01/helpers.ts` `dumpDeviceStorage`)에 글이 있는지 본다(`deviceHas`). 고치기 저장분을 어디에 두는지는 frontend-dev가 정한다(03 "새 답 쓰던 글과 따로").
 - 탭 닫기(❓Q3-479c A): 탭을 닫고(`page.close({runBeforeUnload: true})`, 확인 창이 뜨면 실패) 같은 브라우저 문맥에 새 탭을 연다. 같은 가짜 API(같은 서버 상태)를 새 탭에 잇는다(`routeSameApi`). 새로고침은 `page.reload()`.
 - 뒤로: 같은 문서 안 이동이라 `history.back()`.
@@ -53,18 +53,18 @@
 | 질문 줄(열린·닫힌 시즌, 보이는 답) | 버튼 `{질문}, 내 답 보기`(정확히)                                                                                                                                      | 문구 6, 07 칩 접근 이름     |
 | 질문 줄(나만 보는 답)              | 버튼 `{질문}, 나만 보는 내 답 보기`                                                                                                                                    | 문구 덧붙임·PM 판단         |
 | 칩 설명                            | 미리보기 글. 나만 보는 답이면 앞에 "나만 보는 답,"                                                                                                                     | 07, 문구 8b, 시안 3절       |
-| [고치기]                           | 글쓰기 안 버튼 "고치기"                                                                                                                                                | 문구 8a                     |
+| ~~[고치기]~~ 머리 ⋯                | ~~글쓰기 안 버튼 "고치기"~~ 글쓰기 안 버튼 "이 답에 할 수 있는 것"(내 답 읽기·바뀐 글 없는 고치기). 머리 알약은 바뀐 글이 있을 때만 "저장" | 문구 26, 16–19(12-22 #691) |
 | 읽기 × / 고치기 × / 새 답 ×        | "닫기" / "고치지 않고 내 답으로 돌아가기" / "쓰지 않고 닫기"                                                                                                           | 문구 7a·7b, 03 화면 순서 2  |
 | 읽기 아래 줄                       | "털실 이름으로 남긴 답이에요"                                                                                                                                          | 문구 3                      |
 | 읽기 글 칸                         | `textarea`(읽기 전용) 또는 `role="article"` 이름 "내 답"                                                                                                               | 시안 1절                    |
-| 확인 시트                          | `dialog`·`alertdialog`, 이름 "고친 글을 남기지 않고 나갈까요?", 보조 줄 "지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요."(12-17), 버튼 "그만 고치기"·"계속 고치기"·"닫기", 열리면 "계속 고치기"에 포커스 | 문구 1·2, PM 판단, 시안 2절 |
+| 확인 시트                          | `dialog`·`alertdialog`, 이름 ~~"고친 글을 남기지 않고 나갈까요?"~~ "고친 글을 저장하지 않고 나갈까요?"(12-22 #691 PM 판단), 보조 줄 "지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요."(12-17), 버튼 "그만 고치기"·"계속 고치기"·"닫기", 열리면 "계속 고치기"에 포커스 | 문구 1·2, PM 판단, 시안 2절 |
 | #458 띠                            | `role="status"`, "이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요."                                                                            | 문구 9(4를 덮음, 12-17)     |
 | 띠 링크                            | 버튼 또는 링크 "남긴 답 보기"                                                                                                                                          | 문구 4a                     |
 
 | 임시 저장 줄 | `role="region"` 이름 "임시 저장된 글"(글쓰기 안), 제목 "이 기기에 임시 저장된 글이 있어요", 작은 줄 "이 글은 이 기기에만 있어요. 쓴 날부터 30일이 지나거나 로그아웃하면 지워져요." | 시안 7절, 문구 10·12 |
 | 줄의 버튼 | 버튼(또는 링크) "불러와 고치기"·"지우기". 앞에 "임시 저장된 글 "이 붙은 이름도 받는다 | 문구 11, 시안 7절 스크린리더(모호한 점 12) |
 | 지우기 확인 시트 | `dialog`·`alertdialog`, 이름 "임시 저장된 글을 지울까요?", 보조 줄 "지운 글은 다시 볼 수 없어요. 전에 남긴 답은 바뀌지 않아요.", 버튼 "그대로 두기"(처음 포커스)·"지우기"·"닫기" | 문구 13, 시안 7절 |
-| 바꿔 남기기 확인 시트 | `dialog`·`alertdialog`, 이름 "전에 남긴 답이 이 글로 바뀌어요. 남길까요?"(나만 보는 답 "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?"), 보조 줄 "바뀌기 전의 답은 다시 볼 수 없어요.", 버튼 "남기기"(나만 보는 답 "저장")·"계속 고치기"(처음 포커스)·"닫기" | 문구 14·15, 시안 7절 |
+| 바꿔 남기기 확인 시트 | `dialog`·`alertdialog`, 이름 ~~"전에 남긴 답이 이 글로 바뀌어요. 남길까요?"~~ "전에 남긴 답이 이 글로 바뀌어요. 저장할까요?"(12-22 #691 문구 14a·25. "다시 남기기" 길은 앞 판 "…남길까요?"·"남기기", 모호한 점 #691-2)(나만 보는 답 "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?"), 보조 줄 "바뀌기 전의 답은 다시 볼 수 없어요.", 버튼 ~~"남기기"(나만 보는 답 "저장")~~ "저장"·"계속 고치기"(처음 포커스)·"닫기" | 문구 14·15, 시안 7절 |
 
 ## 명세 문장 ↔ 테스트
 
@@ -237,3 +237,125 @@
 - ~~(12-17) 바꿔 남기기 확인 뒤 `401`, 시트를 연 사이 그 답이 지워짐(`404`), 불러온 고치기 중 시즌이 닫힘(`409 season_closed`)~~ 12-17 #506에서 `replace-confirm-401.e2e.ts`가 본다.
 - (#506) 카카오 길: 03 #506 표의 카카오 줄(돌아오면 불러온 고치기를 되살리고 이어 보냄, 다른 계정이면 보내지 않음). `04-login.md` 4절 "돌아갈 곳" 표에 "고쳐 남기기" 줄이 아직 없다. PM이 후속 이슈로 뺐다.
 - (#506) 다른 계정이 닉네임 짓기 전 계정일 때(닉네임 짓기 → 마당), 로그인 실패(인증번호 잠금 등) 뒤 머묾, 그 밖의 `409`.
+
+## #691 글 칸을 눌러 고치기·머리 ⋯/"저장"·확인 시트 높이 (test-designer 12-22)
+
+명세: `03-answer.md` "글 칸을 눌러 고치기"(상태 이름, 화면 표, 1–10, 새로고침 표, 경계, "절대 일어나지 않는다" 1–4), "확인 시트 높이", `04-login.md` "로그인 시트 높이", `system.md` 4·6·6-0·6-1·8-1 "초점 색", 문구 `my-answer-read-edit-copy.md` 14a·14c·16–28. 결정: Q3-691a B("저장"), Q3-691b A(첫 안내 없음), Q3-691c A(다이어리 처음부터 "저장"), Q3-691d A(바뀐 글 없음 × 닫기 = 글쓰기 닫힘).
+
+새 파일: `tap-to-edit.e2e.ts`(WebKit 목록에도), `save-states.e2e.ts`, `more-menu-box.e2e.ts`, `focus-color.e2e.ts`, `sheet-height.e2e.ts`. CI `--list`와 `tests/rules/ci-steps.test.ts`에 넣음.
+
+### 명세 문장 ↔ 테스트 (#691)
+
+| 명세 | 테스트 |
+| --- | --- |
+| 화면 표 "내 답 읽기": ⋯, 키보드 닫힘, 연필, 읽기 아래 줄 | `read-mode` 전부(`expectReadMode`), `tap-to-edit` `pencil_is_shown_in_read_mode_and_hidden_from_assistive_technology` |
+| 화면 표 "고치기(바뀐 글 없음)": ⋯, 포커스, 연필 없음, 읽기 아래 줄 | `tap-to-edit` `pressing_the_text_box_once_enters_unchanged_edit_with_focus_and_sends_nothing`, `the_bottom_line_and_head_change_with_the_text_and_come_back_when_restored`, `pencil_is_gone_in_unchanged_edit_and_in_changed_edit_and_comes_back_in_read_mode` |
+| 화면 표 "고치기(바뀐 글 있음)": "저장"(보이는 답·나만 보는 답), 고치기 아래 줄, 임시 저장 줄 숨김 | `edit-mode` `pressing_the_text_box_opens_edit_mode_with_the_server_body_and_the_save_pill_appears_only_after_a_change`, `private_answer_edit_shows_the_save_pill_only_after_a_change`, `temp-saved` `pressing_the_text_box_uses_the_server_body_and_the_temp_saved_row_hides_only_while_the_text_is_changed`, `flow-02/write` `my_answer_edit_opens_filled_with_focus_and_shows_the_save_pill_and_edit_line_only_after_a_change` |
+| 화면 표 "읽기 전용": ⋯, 누르면 고르기만, 연필 없음, "닫힌 시즌이라 고칠 수 없어요" | `tap-to-edit` `pressing_the_read_only_text_box_does_not_focus_change_or_show_a_pencil`, `the_read_only_text_box_can_still_be_selected_for_copying`, `read-mode` `closed_season_*` |
+| ⋯와 알약은 함께 보이지 않는다(절대 3) | `tap-to-edit` `property_the_more_button_and_the_save_pill_are_never_shown_together`(fast-check 4회) |
+| ⋯ 메뉴: [지우기] 하나, ⋯ 아래 오른쪽 맞춤, 폭 128–min(240, 폭−40), 줄 48 | `more-menu-box` 넷 × 360·390 |
+| 1 짧게 한 번 누름(탭·클릭) → 고치기(바뀐 글 없음), 보내지 않음 | `tap-to-edit` `pressing_the_text_box_once_…`, `tapping_the_text_box_with_a_finger_enters_unchanged_edit`, `pressing_the_text_box_of_a_private_answer_…` |
+| 1 끌어 스크롤 → 바뀌지 않음(절대 4) | `drag_scrolling_over_the_text_box_with_a_finger_does_not_enter_edit`(Chromium) |
+| 1 길게 눌러 고름 → 바뀌지 않음, 고른 글 남음 | `a_press_that_ends_with_selected_text_does_not_enter_edit_and_keeps_the_selection` |
+| 1 마우스로 끌어 고름 → 바뀌지 않음 | `mouse_drag_selecting_text_does_not_enter_edit_and_keeps_the_selection` |
+| 1 고른 글이 있는 채 짧게 누름 → 고르기만 풀림, 다음 누름이 고치기 | `pressing_the_text_box_with_selected_text_only_clears_the_selection_and_the_next_press_enters_edit` |
+| 1 연필을 누름 = 글 칸 | `pressing_the_pencil_enters_edit_like_pressing_the_text_box` |
+| 1 글 칸 아래 빈 곳 = 글 칸 | `pressing_the_empty_space_below_a_short_text_inside_the_text_box_enters_edit` |
+| 1 질문 줄·아래 줄·임시 저장 줄 빈 곳 → 바뀌지 않음 | `pressing_the_question_line_does_not_enter_edit`, `pressing_the_bottom_line_does_not_enter_edit`, `pressing_the_blank_of_the_temp_saved_row_does_not_enter_edit` |
+| 1 Tab → 고치기, 2 커서 글 끝 | `tab_into_the_text_box_enters_unchanged_edit_with_the_caret_at_the_end` |
+| 1 메뉴가 열린 채 누름 → 메뉴만 닫힘 | `pressing_the_text_box_while_the_menu_is_open_only_closes_the_menu` |
+| 1 연 직후 내 답 읽기, 포커스 닫기 ×(절대 2) | `right_after_opening_the_writer_it_is_read_mode_with_focus_on_close`, `read-mode` 전부 |
+| 3 바뀐 글 없음 × 포커스 나감 → 내 답 읽기, 묻지 않음, 연필 다시 | `focus_leaving_an_unchanged_edit_returns_to_read_mode_without_asking`, `pencil_is_gone_…_comes_back_in_read_mode` |
+| 3 바뀐 글 없음 × 닫기·Esc·뒤로 → 글쓰기 닫힘(Q3-691d A) | `edit-mode` `close_/esc_/back_without_changes_closes_the_writer_to_the_question_sheet_without_asking_or_sending`, `writer-esc` `esc_on_my_answer_editor_with_no_change_closes_the_writer_to_the_question_sheet`, `flow-02/write` `closing_without_editing_sends_nothing_and_closes_the_writer` |
+| 3 바뀐 글 있음 × 포커스만 나감 → 알약 그대로, 다시 누르면 포커스 | `focus_leaving_a_changed_edit_keeps_the_save_pill_and_pressing_the_text_box_again_focuses_it` |
+| 3 바뀐 글 있음 × 닫기·Esc·뒤로 → 확인 시트, "그만 고치기" → 내 답 읽기 | `edit-mode` "leaving edit mode with changes" 절(그대로), `diary/yard-back`, `azit-visit/yard-link` |
+| 3 기준 글로 되돌림 → 바로 ⋯, 아래 줄·임시 저장 줄 돌아옴 | `the_bottom_line_and_head_change_with_the_text_and_come_back_when_restored`, `madang-delete/flow` `edit_mode_has_the_more_button_only_while_the_text_is_unchanged`, `temp-saved` 위 테스트 |
+| 3 × 이름 "닫기"/"고치지 않고 내 답으로 돌아가기" | `close_names_follow_the_text_change`, `flow-03/write` `my_answer_chip_opens_the_editor_filled_with_the_private_link` |
+| 4 ⋯를 누르면 포커스가 빠져 내 답 읽기 + 메뉴 | `more_in_unchanged_edit_leaves_the_text_box_and_opens_the_menu_with_only_delete` |
+| 4 알약이 생겨도 포커스 그대로, aria-live 없음 | `the_save_pill_appearing_keeps_focus_in_the_text_box_and_is_not_announced` |
+| 5 낱말: 고칠 때 "저장", 새 답 "남기기" | `new-answer` `expectNewAnswerWriter`, `already-answered` 띠 글쓰기, `save-states` `counterexample_*`, 바꾼 기존 테스트들(아래) |
+| 5 다이어리 고치기 처음부터 "저장"(Q3-691c A) | `diary/actions` `edit_opens_the_paper_writer_with_the_body_and_the_save_pill_from_the_start_and_save_sends_patch_body_then_returns_to_diary`, `writer-inert` `diary_writer_open_takes_the_diary_and_the_tab_bar_out_of_the_accessibility_tree` |
+| 6 보내는 중 "저장 중", 두 번 눌러도 한 번 | `save-states` `while_saving_the_pill_says_saving_and_a_double_press_sends_once` |
+| 6 보내는 중 입력칸 막음, 포커스 그대로 | `while_saving_the_text_box_does_not_take_input_and_keeps_focus` |
+| 6 500·503·끊김 → "저장하지 못했어요. 다시 해 주세요.", 글·알약 그대로 | `server_500_/server_503_/disconnected_shows_the_save_failed_band_…`, `save_failure_of_a_private_answer_shows_the_same_save_failed_band`, `flow-02/write` `editing_my_answer_fails_with_the_save_failed_banner_and_keeps_the_edit` |
+| 6 새 답 쓰기 실패 띠는 그대로 | `counterexample_new_answer_failure_keeps_the_leave_failed_band` |
+| 6 `409 season_closed` → 읽기 전용, 고치던 글은 기기에 | `closed-season/before-reveal` `save_of_my_shared_answer_after_the_season_closed_…`, `closed-season/after-reveal` `save_after_the_season_closed_after_reveal_…` |
+| 6 `401` | `replace-confirm-401`(그대로, "저장"으로 바꿈) |
+| 7 읽기 전용 ⋯ [지우기] 있음 | `more-menu-box` `closed_season_more_menu_at_*`, `madang-delete/flow` `closed_season_read_mode_has_the_more_button_and_deletes` |
+| 8 접근 설명 "눌러서 고칠 수 있어요", 읽기 전용에는 없음 | `the_editable_text_box_has_the_accessible_description`, `expectReadMode({editable:false})` |
+| 9 빈 글 → "저장" 보임, "한 줄만 적어도 저장할 수 있어요"(보이는 답도) | `emptying_a_visible_/private_answer_…`, `counterexample_empty_new_answer_says_one_line_is_enough_to_leave`, `flow-02/write` `saving_an_emptied_edit_shows_the_save_toast_and_sends_nothing` |
+| 9 링크는 바뀐 글 없음이면 본문 없이, 있으면 고친 글로 | `edit-mode` `make_private_without_changes_in_edit_mode_sends_is_private_true_without_a_body`, `make_private_with_changed_text_sends_the_body_and_is_private_true_in_one_request`, `tap-to-edit` `leave_again_from_an_unchanged_edit_sends_is_private_false_without_a_body`, `leave_again_from_a_changed_edit_sends_the_edited_body_with_is_private_false` |
+| 10 불러온 고치기: 처음부터 "저장", ⋯ 없음 | `replace-confirm` `loadedEdit`(`expectChanged`), `madang-delete/flow` `loaded_edit_has_no_more_button` |
+| 10 임시 저장된 글이 기준 글과 같아도 불러온 고치기(알약, 나가면 확인 시트) | `tap-to-edit` `loaded_edit_of_a_text_equal_to_the_server_body_still_shows_save_without_more_and_asks_on_close` |
+| 7 글쓰기를 연 사이 시즌이 다시 열림 → 연 때 그대로 읽기 전용, 다시 열면 고칠 수 있음 | `tap-to-edit` `a_season_reopened_while_the_writer_is_open_stays_read_only_until_it_is_opened_again` |
+| 14a·14c 바꿔 남기기 시트 "저장할까요?"·"저장" | `replace-confirm` `expectReplaceSheet`, `replace-confirm-401` |
+| 새로고침: 바뀐 글 없음 → 내 답 읽기, 있음 → 고치기 + 고치던 글 | `tap-to-edit` `reload_in_unchanged_edit_reopens_read_mode_with_the_server_body`, `edit-mode` 새로고침 테스트 |
+| 새로고침 표 아래: 기준 글로 되돌리면 고치기 저장분을 지운다 | `tap-to-edit` `restoring_the_base_text_removes_the_edit_copy_and_reload_reopens_read_mode` |
+| 경계: 끊긴 채 글 칸을 누름 → 고치기 | `tap-to-edit` `pressing_the_text_box_while_offline_still_enters_edit` |
+| 초점 색 파랑(8-1), caret·selection | `focus-color` 다섯 |
+| 확인 시트 넷 내용 높이, 390 × 844 위끝 > 56 | `sheet-height` `discard_/temp_delete_/replace_/private_confirm_sheet_is_content_height_below_the_header_at_390x844` |
+| 확인 시트에 줄이 생기면 아래 끝 그대로, 위끝 올라감 | `when_a_failure_line_appears_in_the_private_confirm_sheet_its_bottom_stays_and_its_top_rises` |
+| 로그인 4-1 내용 맞춤, 줄이 생기면 위끝만 | `login_sheet_4_1_is_content_height_below_the_header_at_390x844`, `when_kakao_start_fails_on_4_1_the_bottom_stays_and_the_top_rises` |
+| 번호 → 인증번호 높이 같음, 오류에도 그대로 | `phone_and_code_steps_have_the_same_top_and_an_error_does_not_move_it` |
+
+시험하지 않은 줄: 끌어내림(손잡이)으로 닫기(글쓰기에 손잡이가 있는지 명세가 정하지 않음), 화면 돌림·창 크기 바뀜 뒤 최대 다시 잼, 인증번호 → 닉네임 짓기·어떤 단계에서 4-1로 돌아감(머리 ←의 공개 이름이 없음), 첫 방문 안내 없음(보이지 않는 것을 셀 기준이 없음), 보내는 중 닫기 ×·Esc(❓Q3-448a 열림), 두 기기·공개 시각이 지남 경계(앞 판 테스트 그대로).
+
+### 공개 이름 (#691)
+
+| 요소 | 셀렉터 | 근거 |
+| --- | --- | --- |
+| 머리 ⋯ | 글쓰기 안 버튼 "이 답에 할 수 있는 것" | 문구 26 |
+| 머리 알약(고칠 때) | 글쓰기 안 버튼 "저장". 보내는 중은 글자·이름에 "저장 중" 또는 `aria-busy="true"` | 문구 16–20 |
+| 글 칸 접근 설명 | `aria-describedby`(또는 `aria-description`)에 "눌러서 고칠 수 있어요" | 문구 27 |
+| 메뉴 | `role="menu"`, 항목 `role="menuitem"` "지우기" 하나 | #525, 6-0 |
+| 실패 띠 | "저장하지 못했어요. 다시 해 주세요." | 문구 22 |
+| 빈 글 토스트 | `role="status"` "한 줄만 적어도 저장할 수 있어요" | 문구 21 |
+
+### acceptance-change: #691로 바꾼 기존 인수 테스트
+
+모두 같은 뜻 둘 가운데 하나다: (가) 머리 [고치기] 대신 글 칸을 눌러 고친다(`tapToEdit`, `flow-01/helpers.ts` `openMyAnswerEditor`·`editRow`가 글 칸을 누름, `myAnswerTextBox`·`expectMyAnswerText` 더함), (나) 고칠 때 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도), 바뀐 글 없이 닫으면 글쓰기가 닫힌다, 다이어리 고치기는 처음부터 "저장".
+
+| 파일 | 앞 이름 → 새 이름(또는 바뀐 것) |
+| --- | --- |
+| `my-answer/helpers.ts` | `expectReadMode` [고치기] 있음 → ⋯ 있음·접근 설명, `{withEdit}` → `{editable}`. `expectEditMode` 뜻이 고치기(바뀐 글 없음)로. `expectChanged`·`tapToEdit`·`moreIn`·`accessibleDescriptionOf` 더함. `REPLACE_TITLE` "…남길까요?" → "…저장할까요?", `REPLACE_TITLE_LEAVE_AGAIN` 더함 |
+| `my-answer/read-mode.e2e.ts` | `…_and_the_edit_button` → `…_and_the_more_button`; `typing_or_tapping_in_read_mode_does_not_change_it` → `typing_in_read_mode_without_pressing_the_text_box_does_not_change_it`; `closed_season_my_answer_opens_read_mode_without_the_edit_button` → `closed_season_my_answer_opens_read_only_read_mode`; 닫힌 시즌 나만 보는 답·다시 연 시즌·공개 후 셋 이름 맞춤 |
+| `my-answer/edit-mode.e2e.ts` | `pressing_edit_…` → `pressing_the_text_box_opens_edit_mode_with_the_server_body_and_the_save_pill_appears_only_after_a_change`; `${how}_without_changes_returns_to_read_mode…` → `${how}_without_changes_closes_the_writer_to_the_question_sheet_without_asking_or_sending`; `a_second_close…` → `after_stop_editing_a_second_close_from_read_mode_closes_to_the_question_sheet`; 성질 테스트(되돌린 글은 묻지 않고 닫힘); `…_leave_…` → `…_save_…` |
+| `my-answer/replace-confirm.e2e.ts`, `replace-confirm-401.e2e.ts` | 알약 "남기기" → "저장", 시트 버튼 "남기기" → "저장"(다시 남기기 길은 그대로), 이름의 `leave` → `save`(`loaded_edit_save_opens…`, `replace_sheet_save_patches…`, `…next_save_asks_again`, `…then_save_gets_404/409` 등) |
+| `my-answer/temp-saved.e2e.ts` | `edit_mode_from_the_plain_edit_button…` → `pressing_the_text_box_uses_the_server_body_and_the_temp_saved_row_hides_only_while_the_text_is_changed` |
+| `my-answer/already-answered.e2e.ts`, `preview.e2e.ts`, `new-answer.e2e.ts` | [고치기] → 글 칸 누름, 고친 뒤 "저장"; 새 답 글쓰기에 "저장" 없음 확인 더함; `preview_is_updated_right_after_edit_and_save` |
+| `flow-02/write.e2e.ts` | `editing_my_answer_fails_…` 띠 "저장하지 못했어요", `my_answer_edit_opens_filled_…_only_after_a_change`, `closing_without_editing_sends_nothing_and_closes_the_writer`, `saving_an_edit_…`, `saving_an_emptied_edit_shows_the_save_toast…`, `double_tapping_save_on_an_edit_…` |
+| `flow-02/private.e2e.ts`, `private-only.e2e.ts`, `last-visible.e2e.ts` | "저장"은 바뀐 글 뒤에만; 링크 뒤 글은 `textOf`(읽기 글 칸일 수 있음); `edited_text_stays_in_the_writer_after_the_refusal_and_can_be_saved_as_an_edit` |
+| `flow-02/solo-note.e2e.ts`, `solo-summary-failed.e2e.ts`, `solo-summary-retry.e2e.ts` | [고치기] → 글 칸 누름; `solo_season_owner_editing_a_leftover_private_answer_sees_no_private_marks_and_leaves_with_namgigi` → `…_and_saves_with_the_edit_pill`("남기기" → "저장", 모호한 점 #691-6) |
+| `flow-03/write.e2e.ts`, `last-visible.e2e.ts`, `owner-last-visible.e2e.ts` | × "닫기"(바뀐 글 없음)·"고치지 않고…"(있음); `editing_my_answer_after_reveal_patches_the_body_only` 알약 "저장"; `my_private_answer_opens_with_save_and_leave_again_after_reveal` "저장"은 바뀐 글 뒤 |
+| `closed-season/before-reveal.e2e.ts` | `leave_after_the_season_closed_…` → `save_of_my_shared_answer_after_the_season_closed_…`; `writer_of_my_shared_answer_has_leave_button_in_an_open_season` → `…_shows_the_save_pill_after_a_change_in_an_open_season`; `…_leaves_an_edit_…` → `…_saves_an_edit_…`; `reopened_season_writer_is_editable_again_with_leave_and_save` → `…_and_saves`; `leave_of_my_shared_answer_after_another_device…` → `save_of_my_shared_answer_…` |
+| `closed-season/after-reveal.e2e.ts` | `leave_after_the_season_closed_after_reveal_…` → `save_after_…`; `reader_writer_of_my_shared_answer_has_leave_button_in_an_open_season` → `…_shows_the_save_pill_after_a_change_in_an_open_season`; `leave_of_my_shared_answer_after_reveal_after_another_device…` → `save_of_…` |
+| `writer-esc/writer-esc.e2e.ts` | `esc_on_my_answer_editor_with_no_change_returns_to_read_mode_and_a_second_esc_returns_to_the_question_sheet` → `esc_on_my_answer_editor_with_no_change_closes_the_writer_to_the_question_sheet`; `a_second_esc_after_closing_the_private_confirm_sheet_closes_the_writer` 두 번째 Esc가 바로 질문 시트로 |
+| `madang-delete/flow.e2e.ts` | `edit_mode_has_no_more_button` → `edit_mode_has_the_more_button_only_while_the_text_is_unchanged`; 닫힌 시즌 [고치기] 없음 → 쓸 수 있는 입력칸 없음 |
+| `history-entries/kakao-leave-unfinished.e2e.ts` | 거절 뒤 고치기 알약 "저장" |
+| `diary/actions.e2e.ts` | `edit_opens_the_paper_writer_with_the_body_and_leave_sends_patch_body_then_returns_to_diary` → `…_and_the_save_pill_from_the_start_and_save_sends_patch_body_then_returns_to_diary`; 다른 고치기 "남기기" → "저장" |
+| `diary/closed-writer.e2e.ts`, `closed-save.e2e.ts`, `refusals.e2e.ts`, `reload-after-writer.e2e.ts`, `writer-inert/writer-inert.e2e.ts` | 다이어리 고치기 알약 "남기기" → "저장"(Q3-691c A) |
+| `diary/yard-back.e2e.ts`, `azit-visit/yard-link.e2e.ts` | 읽기 표시 [고치기] → ⋯; 고치기는 글 칸 누름 + 바뀐 글 → × → "그만 고치기" |
+
+### 모호한 점 (#691)
+
+1. 연필은 공개 이름이 없다(장식, `aria-hidden`). `tap-to-edit` `pencilBox`는 글쓰기 안의 보이는 `aria-hidden` 요소 가운데 8–64px이고 가운데가 글 칸(바깥 24px까지) 오른쪽 아래 사분면에 있는 것을 연필로 본다. 다른 장식이 그 자리에 있으면 틀릴 수 있다. 구현이 연필에 `data-` 이름을 붙이지 않는 한 이 방법을 쓴다.
+2. "다시 남기기" 길(나만 보는 답을 고친 뒤 "다시 남기기")의 바꿔 남기기 시트 제목·버튼: 문구 파일 14a는 보이는 답 머리 "저장" 길만 고쳤다. 테스트는 앞 판 "…남길까요?"·"남기기"를 그대로 기대한다(`REPLACE_TITLE_LEAVE_AGAIN`). content-writer 확인이 필요하다.
+3. ~~나가기 확인 시트 제목이 "저장하지 않고"로 바뀌는지 열려 있다.~~ 풀림(12-22 PM 판단, 대표 "둘 다 저장으로 바꿈"): "고친 글을 저장하지 않고 나갈까요?"를 기대한다(`DISCARD_TITLE`). 문구 문서는 PM이 맞춘다. 2·6도 PM 답: 쓴 대로("다시 남기기" 길은 "남기기", 혼자 시즌도 "저장").
+4. "저장 중"(문구 20 "알약 안 글자 또는 상태", `aria-busy`): 글자로 보이는지 `aria-busy`만인지 정하지 않았다. 둘 다 받는다(`pillShowsSaving`).
+5. 시트 판(바탕이 있는 상자)은 공개 이름이 없다. `sheet-height` `sheetBox`는 제목에서 위로 올라가 바탕이 투명하지 않은 첫 요소를 판으로, 그 안 잎 요소·단추의 위·아래 끝을 내용으로 본다. "내용 높이"는 판 빈 곳 합 ≤ 120px로 잰다(고정 620이면 실패). 숫자 120은 명세 값이 아니라 손잡이 위 8·아래 여백을 넉넉히 본 test-designer 값이다.
+6. 혼자 시즌의 남은 나만 보는 답(Q0-169g (b), 머리 "남기기")과 Q3-691a B("고칠 때는 모두 저장")가 부딪친다. 테스트는 "저장"으로 읽었다(`solo-note`). planner 확인이 필요하다.
+7. 초점 고리가 요소 자신에 있는지 조상(`:focus-within`)에 있는지 정하지 않았다. `focus-color`는 요소 또는 글쓰기 안 가장 가까운 조상의 `outline`을 본다. 고리를 `box-shadow`로 그리면 실패한다(8-1 "3px 실선 outline").
+8. `::selection` 바탕 "`--focus` 22%"의 정확한 알파: `0.2x`로 받는다. Chromium에서만 잰다.
+9. 다이어리 글쓰기 머리에 ⋯가 없는지: 명세는 "처음부터 알약"과 "⋯와 알약은 함께 보이지 않는다"만 적었다. 테스트는 둘을 합쳐 다이어리 고치기에 ⋯가 없다고 본다.
+10. 길게 누름은 브라우저마다 click을 내는지가 다르다. 테스트는 "누름이 끝날 때 고른 글이 있음" 모양(pointerdown → 고름 → pointerup → click)을 합성해 본다.
+11. 7 "다음에 '내 답'을 열면 고칠 수 있다": 질문 시트가 시즌 상태를 언제 다시 받는지(시트를 다시 열 때인지, 새로고침 때만인지) 명세가 정하지 않았다. 테스트는 새로고침 뒤 다시 연 글쓰기가 고칠 수 있는지만 본다.
+
+### 시험 범위 (12-22 구현 뒤)
+
+- `nonGetCalls`는 `POST /client-reports`(화면 보기·Web Vitals 보고, `contracts/client-reports.md`)를 세지 않는다. 답·시즌·계정 API의 POST·PUT·PATCH·DELETE는 센다.
+- `diary/actions` "다이어리 글쓰기 머리에는 ⋯가 없다"는 글쓰기 dialog 안만 센다(뒤 다이어리 카드의 ⋯는 대상이 아니다).
+- `diary/action-menu` 줄 높이는 48이다(`system.md` 6-0 "⋯ 메뉴" 12-22: 48, 전 52, 다이어리 등 다른 ⋯ 메뉴는 항목만 다르다. 시안 `rules.md` 표 "⋯ 메뉴 줄" `diary/AnswerMenu` 52 → 48). `11-azit-diary.md` "답 동작"의 "줄 높이 52px"(12-16)는 앞 판이다.
+
+### 시점에 기대지 않기 (12-22 검증)
+
+상자 위치·크기·계산된 색을 재는 시험(`more-menu-box`, `sheet-height`, `focus-color`, `tap-to-edit` 연필)은 재기 전에 `settled(scope)`(`helpers.ts`)를 부른다: 그 요소 안·위에서 도는 끝이 있는 움직임(transition·animation)이 끝나고 두 프레임 뒤. 시간으로 기다리지 않는다. 연필이 사라지는 것은 `expect.poll`로 기다린다. 번호·인증번호 단계 높이는 dialog 상자가 아니라 시트 판(`sheetBox`) 위끝을 잰다(dialog가 화면 전체를 덮으면 y가 늘 0이라 아무것도 재지 않는다).

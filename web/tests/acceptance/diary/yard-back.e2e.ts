@@ -73,7 +73,8 @@ const YEAR_END: SeedSeason = { ...yearEnd(), code: "7K3M-Q9TD" };
 
 /** 답이 많은 시즌(390에서 여러 화면 높이). 아래로 내린 자리를 잰다 */
 const MANY_TITLE = "긴 겨울 기록 모임";
-const MANY_Q = (i: number) => `겨울 기록 질문 ${"가나다라마바사아자차카타"[i] ?? ""}의 답은?`;
+const MANY_Q = (i: number) =>
+  `겨울 기록 질문 ${"가나다라마바사아자차카타"[i] ?? ""}의 답은?`;
 const MANY: SeedSeason = {
   title: MANY_TITLE,
   revealAt: "2026-12-24T19:00:00+09:00",
@@ -98,7 +99,9 @@ async function leaveInApp(page: Page, path: string): Promise<void> {
     a.id = "leave-in-app";
     (document.querySelector("body > div") ?? document.body).appendChild(a);
   }, path);
-  await page.locator("#leave-in-app").evaluate((el) => (el as HTMLElement).click());
+  await page
+    .locator("#leave-in-app")
+    .evaluate((el) => (el as HTMLElement).click());
   await expect.poll(() => pathname(page)).toBe(path);
 }
 
@@ -108,19 +111,36 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
   try {
     await expect(sheet).toBeHidden({ timeout: 1_500 });
   } catch {
-    await page.getByRole("button", { name: "닫기", exact: true }).first().click();
+    await page
+      .getByRole("button", { name: "닫기", exact: true })
+      .first()
+      .click();
     await expect(sheet).toBeHidden();
   }
 }
 
-// --- 마당 안 다른 화면(내 답 읽기·고치기). 흐름 01·02 공개 이름: 질문 줄 "{질문}, 내 답 보기", 읽기 머리 "고치기", 읽기 닫기 "닫기",
-// 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(docs/content/my-answer-read-edit-copy.md, flow-02 helpers) ---
+// --- 마당 안 다른 화면(내 답 읽기·고치기). 흐름 01·02 공개 이름: 질문 줄 "{질문}, 내 답 보기", 읽기 머리 ⋯ "이 답에 할 수 있는 것", 닫기 "닫기",
+// 바뀐 글이 있는 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(docs/content/my-answer-read-edit-copy.md, flow-02 helpers, 12-22 #691) ---
 const myAnswerRow = (p: Page, question: string) =>
-  p.getByRole("dialog").getByRole("button", { name: `${question}, 내 답 보기`, exact: true });
-const editButton = (p: Page) => p.getByRole("button", { name: "고치기", exact: true });
-const closeReadMode = (p: Page) => p.getByRole("button", { name: "닫기", exact: true });
+  p
+    .getByRole("dialog")
+    .getByRole("button", { name: `${question}, 내 답 보기`, exact: true });
+/** 글쓰기 머리 ⋯(내 답 읽기·바뀐 글 없는 고치기에만 있다, 12-22 #691) */
+const answerMore = (p: Page) =>
+  p.getByRole("button", { name: "이 답에 할 수 있는 것", exact: true });
+/** 글 칸: 입력칸이거나 읽기 글 칸 article "내 답"(#479) */
+const textBox = (p: Page) =>
+  p
+    .locator("textarea")
+    .or(p.getByRole("article", { name: "내 답", exact: true }))
+    .first();
+const closeReadMode = (p: Page) =>
+  p.getByRole("button", { name: "닫기", exact: true });
 const closeWithoutEditing = (p: Page) =>
-  p.getByRole("button", { name: "고치지 않고 내 답으로 돌아가기", exact: true });
+  p.getByRole("button", {
+    name: "고치지 않고 내 답으로 돌아가기",
+    exact: true,
+  });
 const paperField = (p: Page) => p.locator("textarea");
 
 /** 마당에서 트리 → 시트 → "{질문}, 내 답 보기"로 내 답 읽기를 연다 */
@@ -128,13 +148,15 @@ async function openMyAnswerRead(page: Page, question: string): Promise<void> {
   await anyTree(page).click({ force: true });
   await expect(myAnswerRow(page, question)).toBeVisible();
   await myAnswerRow(page, question).click();
-  await expect(editButton(page)).toBeVisible();
+  await expect(answerMore(page)).toBeVisible();
 }
 
 /** 남은 시트·글쓰기를 모두 닫고 마당(트리)만 남긴다 */
 async function closeEverythingInYard(page: Page): Promise<void> {
   for (let i = 0; i < 6; i += 1) {
-    const open = (await page.getByRole("dialog").count()) + (await paperField(page).count());
+    const open =
+      (await page.getByRole("dialog").count()) +
+      (await paperField(page).count());
     if (open === 0) break;
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
@@ -153,11 +175,17 @@ test.describe("yard back from a yard opened on the diary season page", () => {
     await goToYard(page, T_YEAR_END);
     await expect(yardBack(page, BACK_TO_DIARY)).toHaveCount(1);
     await expect(yardBack(page, BACK_TO_DIARY)).toBeVisible();
-    await expect(yardBack(page, BACK_TO_LIST), "다른 곳에서 연 마당의 이름이 아니다").toHaveCount(0);
+    await expect(
+      yardBack(page, BACK_TO_LIST),
+      "다른 곳에서 연 마당의 이름이 아니다",
+    ).toHaveCount(0);
     await yardBack(page, BACK_TO_DIARY).click();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
     await expect(diaryAnswer(page, Q1).first()).toBeVisible();
-    await expect(yardLink(page, T_YEAR_END), "돌아온 시즌 안 화면에 길이 그대로").toBeVisible();
+    await expect(
+      yardLink(page, T_YEAR_END),
+      "돌아온 시즌 안 화면에 길이 그대로",
+    ).toBeVisible();
   });
 
   test("yard_back_returns_to_about_the_scroll_position_the_diary_season_page_was_at", async ({
@@ -172,16 +200,22 @@ test.describe("yard back from a yard opened on the diary season page", () => {
     const before = await page.evaluate(() => window.scrollY);
     expect(before, "준비: 화면을 아래로 내렸다").toBeGreaterThan(300);
     // 길은 위로 사라졌다. 스크롤을 움직이지 않고 누른다(요소의 click: 라우터가 받는 실제 클릭 사건)
-    await yardLink(page, MANY_TITLE).evaluate((el) => (el as HTMLElement).click());
+    await yardLink(page, MANY_TITLE).evaluate((el) =>
+      (el as HTMLElement).click(),
+    );
     await expect.poll(() => isYardPath(pathname(page))).toBe(true);
     await expect(anyTree(page)).toBeVisible();
     await yardBack(page, BACK_TO_DIARY).click();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
     await expect(diaryAnswer(page, MANY_Q(9)).first()).toBeVisible();
     await expect
-      .poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before), {
-        message: `보던 스크롤 자리(${before}px) 근처로 돌아온다`,
-      })
+      .poll(
+        async () =>
+          Math.abs((await page.evaluate(() => window.scrollY)) - before),
+        {
+          message: `보던 스크롤 자리(${before}px) 근처로 돌아온다`,
+        },
+      )
       .toBeLessThanOrEqual(120);
   });
 
@@ -216,10 +250,13 @@ test.describe("yard back from a yard opened on the diary season page", () => {
       await openMyAnswerRead(page, Q1);
       if (how === "app_close") await closeReadMode(page).first().click();
       else await page.goBack();
-      await expect(editButton(page)).toHaveCount(0);
+      await expect(answerMore(page)).toHaveCount(0);
       expect(pathname(page), "아직 그 마당").toBe(yardPath);
       await closeEverythingInYard(page);
-      await expect(yardBack(page, BACK_TO_DIARY), "← 이름이 그대로 다이어리 시즌으로").toBeVisible();
+      await expect(
+        yardBack(page, BACK_TO_DIARY),
+        "← 이름이 그대로 다이어리 시즌으로",
+      ).toBeVisible();
       await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
       await yardBack(page, BACK_TO_DIARY).click();
       await expect.poll(() => pathname(page)).toBe(seasonPath);
@@ -233,21 +270,39 @@ test.describe("yard back from a yard opened on the diary season page", () => {
       const seasonPath = seasonPathOf(api, T_YEAR_END);
       await goToYard(page, T_YEAR_END);
       await openMyAnswerRead(page, Q1);
-      await editButton(page).click();
+      // 12-22 #691: 글 칸을 누르면 고치기
+      await textBox(page).click();
+      await expect(paperField(page)).toBeFocused();
       await expect(paperField(page)).toBeEditable();
+      await paperField(page).press("End");
+      await paperField(page).pressSequentially(" 더");
+      await expect(closeWithoutEditing(page)).toBeVisible();
       if (how === "app_close") {
+        // 바뀐 글 → 버릴지 묻는 시트 → "그만 고치기" → 내 답 읽기 → 닫기
         await closeWithoutEditing(page).click();
-        await expect(editButton(page)).toBeVisible();
+        await page
+          .getByRole("button", { name: "그만 고치기", exact: true })
+          .click();
+        await expect(answerMore(page)).toBeVisible();
         await closeReadMode(page).first().click();
       } else {
-        // 고치기 → 뒤로 → 내 답 읽기(읽기에도 읽기 전용 입력칸이 있다) → 뒤로
+        // 뒤로 = × (03 Esc·뒤로). 시트가 뜨면 "그만 고치기" → 내 답 읽기 → 뒤로
         await page.goBack();
-        await expect(closeWithoutEditing(page), "고치기가 닫혔다").toHaveCount(0);
-        if ((await editButton(page).count()) > 0) await page.goBack();
+        await page
+          .getByRole("button", { name: "그만 고치기", exact: true })
+          .click();
+        await expect(closeWithoutEditing(page), "고치기가 닫혔다").toHaveCount(
+          0,
+        );
+        await expect(answerMore(page)).toBeVisible();
+        await page.goBack();
       }
-      await expect(editButton(page)).toHaveCount(0);
+      await expect(answerMore(page)).toHaveCount(0);
       await closeEverythingInYard(page);
-      await expect(yardBack(page, BACK_TO_DIARY), "← 이름이 그대로 다이어리 시즌으로").toBeVisible();
+      await expect(
+        yardBack(page, BACK_TO_DIARY),
+        "← 이름이 그대로 다이어리 시즌으로",
+      ).toBeVisible();
       await yardBack(page, BACK_TO_DIARY).click();
       await expect.poll(() => pathname(page)).toBe(seasonPath);
       await expect(diaryAnswer(page, Q1).first()).toBeVisible();
@@ -266,7 +321,9 @@ test.describe("yard back from a yard opened on the diary season page", () => {
     await yardBack(page, BACK_TO_DIARY).click();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
     await expect
-      .poll(() => diaryCalls(api), { message: "돌아오면 GET /me/diary를 한 번 더 부른다" })
+      .poll(() => diaryCalls(api), {
+        message: "돌아오면 GET /me/diary를 한 번 더 부른다",
+      })
       .toBeGreaterThan(onYard);
     await expect(diaryAnswer(page, Q1).first()).toBeVisible();
   });
@@ -283,7 +340,9 @@ test.describe("yard back from a yard opened on the diary season page", () => {
     s.answers.splice(q1, 1);
     await yardBack(page, BACK_TO_DIARY).click();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
-    await expect(diaryAnswer(page, s.answers[0]?.question_text ?? "").first()).toBeVisible();
+    await expect(
+      diaryAnswer(page, s.answers[0]?.question_text ?? "").first(),
+    ).toBeVisible();
     await expect(diaryAnswer(page, Q1)).toHaveCount(0);
   });
 
@@ -300,7 +359,9 @@ test.describe("yard back from a yard opened on the diary season page", () => {
     });
     await expect.poll(() => pathname(page)).toBe(seasonPath);
     await page.waitForTimeout(1_000);
-    expect(pathname(page), "시즌 목록 화면이나 그 앞으로 가지 않는다").toBe(seasonPath);
+    expect(pathname(page), "시즌 목록 화면이나 그 앞으로 가지 않는다").toBe(
+      seasonPath,
+    );
     await expect(diaryAnswer(page, Q1).first()).toBeVisible();
   });
 
@@ -372,7 +433,10 @@ test.describe("season became unopenable while the diary season page was open (Q1
     const api = await openDiary(page, { seasons: [YEAR_END] }, T_YEAR_END);
     // 다른 기기에서 지움: 이제 모든 초대 코드 경로가 404(seasons 계약 "지운 시즌")
     api.season(T_YEAR_END).is_deleted = true;
-    await expect(yardLink(page, T_YEAR_END), "연 화면에는 길이 아직 있다").toBeVisible();
+    await expect(
+      yardLink(page, T_YEAR_END),
+      "연 화면에는 길이 아직 있다",
+    ).toBeVisible();
     await yardLink(page, T_YEAR_END).click();
     await expect.poll(() => isYardPath(pathname(page))).toBe(true);
     await expect(page.getByText(LINK_ERROR_TITLE).first()).toBeVisible();
@@ -385,7 +449,11 @@ test.describe("season became unopenable while the diary season page was open (Q1
   }) => {
     // 내 답이 모두 지워지고 주인이 혼자 시즌으로 바꿈: 마당이 404를 받는다(경계 표 둘째 줄)
     const api = await openDiary(page, { seasons: [YEAR_END] }, T_YEAR_END);
-    for (const key of ["GET /invites/{code}", "GET /invites/{code}/summary", "GET /invites/{code}/answers"])
+    for (const key of [
+      "GET /invites/{code}",
+      "GET /invites/{code}/summary",
+      "GET /invites/{code}/answers",
+    ])
       api.on(key, () => ({ status: 404, body: { error: "not_found" } }));
     await yardLink(page, T_YEAR_END).click();
     await expect(page.getByText(LINK_ERROR_TITLE).first()).toBeVisible();
@@ -403,9 +471,14 @@ test.describe("season became unopenable while the diary season page was open (Q1
     const onError = diaryCalls(api);
     await page.goBack();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
-    await expect.poll(() => diaryCalls(api), { message: "다시 부른다" }).toBeGreaterThan(onError);
+    await expect
+      .poll(() => diaryCalls(api), { message: "다시 부른다" })
+      .toBeGreaterThan(onError);
     await expect(page.getByText(DELETED_TAG).first()).toBeVisible();
-    await expect(yardLink(page, T_YEAR_END), "지운 시즌이 되었으니 길이 사라진다").toHaveCount(0);
+    await expect(
+      yardLink(page, T_YEAR_END),
+      "지운 시즌이 되었으니 길이 사라진다",
+    ).toHaveCount(0);
     await expect(diaryAnswer(page, Q1).first()).toBeVisible();
   });
 });
@@ -417,8 +490,10 @@ test.describe("season became unopenable while the diary season page was open (Q1
 
 /** 내가 주인인 공개 전 링크 시즌(가짜 owned: 관리 화면 요청까지 흉내 낸다) */
 const OWNED: SeedSeason = { ...yearEnd(), code: "7K3M-Q9TD", owned: true };
-const manageButton = (p: Page) => p.getByRole("button", { name: "관리", exact: true });
-const manageHeading = (p: Page) => p.getByRole("heading", { name: "시즌 관리", exact: true });
+const manageButton = (p: Page) =>
+  p.getByRole("button", { name: "관리", exact: true });
+const manageHeading = (p: Page) =>
+  p.getByRole("heading", { name: "시즌 관리", exact: true });
 
 /** 주인 마당에서 "관리"를 눌러 관리 화면이 그려질 때까지 */
 async function openManageFromYard(page: Page, yardPath: string): Promise<void> {
@@ -436,13 +511,19 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
       const seasonPath = seasonPathOf(api, T_YEAR_END);
       await goToYard(page, T_YEAR_END);
       const yardPath = pathname(page);
-      await expect(yardBack(page, BACK_TO_DIARY), "준비: 주인 마당에서도 ← 이름은 연 곳").toBeVisible();
+      await expect(
+        yardBack(page, BACK_TO_DIARY),
+        "준비: 주인 마당에서도 ← 이름은 연 곳",
+      ).toBeVisible();
       await openManageFromYard(page, yardPath);
       if (how === "manage_back_arrow") await (await backArrow(page)).click();
       else await page.goBack();
       await expect.poll(() => pathname(page)).toBe(yardPath);
       await expect(anyTree(page)).toBeVisible();
-      await expect(yardBack(page, BACK_TO_DIARY), "관리를 다녀와도 ← 이름이 그대로").toBeVisible();
+      await expect(
+        yardBack(page, BACK_TO_DIARY),
+        "관리를 다녀와도 ← 이름이 그대로",
+      ).toBeVisible();
       await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
       await yardBack(page, BACK_TO_DIARY).click();
       await expect.poll(() => pathname(page)).toBe(seasonPath);
@@ -459,15 +540,27 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
     const yardPath = pathname(page);
     await openManageFromYard(page, yardPath);
     await page.getByRole("button", { name: "시즌 닫기", exact: true }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "시즌 닫기", exact: true }).click();
-    await expect.poll(() => api.callsTo("POST /seasons/{id}/close").length).toBe(1);
-    await expect.poll(() => pathname(page), { message: "닫은 뒤 마당으로" }).toBe(yardPath);
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "시즌 닫기", exact: true })
+      .click();
+    await expect
+      .poll(() => api.callsTo("POST /seasons/{id}/close").length)
+      .toBe(1);
+    await expect
+      .poll(() => pathname(page), { message: "닫은 뒤 마당으로" })
+      .toBe(yardPath);
     await expect(anyTree(page)).toBeVisible();
-    await expect(yardBack(page, BACK_TO_DIARY), "닫은 뒤 돌아온 마당의 ← 이름이 그대로").toBeVisible();
+    await expect(
+      yardBack(page, BACK_TO_DIARY),
+      "닫은 뒤 돌아온 마당의 ← 이름이 그대로",
+    ).toBeVisible();
     await yardBack(page, BACK_TO_DIARY).click();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
     // 돌아온 화면은 다시 부른다: 닫힌 시즌 꼬리표
-    await expect(page.getByText(CLOSED_TAG, { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByText(CLOSED_TAG, { exact: true }).first(),
+    ).toBeVisible();
   });
 
   test("after_opening_and_closing_the_invite_sheet_yard_back_still_returns_to_the_diary_season_page", async ({
@@ -476,7 +569,10 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
     const api = await openDiary(page, { seasons: [OWNED] }, T_YEAR_END);
     const seasonPath = seasonPathOf(api, T_YEAR_END);
     await goToYard(page, T_YEAR_END);
-    await page.getByRole("button", { name: "초대 링크 보내기", exact: true }).first().click();
+    await page
+      .getByRole("button", { name: "초대 링크 보내기", exact: true })
+      .first()
+      .click();
     const sheet = page.getByRole("dialog", { name: "초대 링크 보내기" });
     await expect(sheet).toBeVisible();
     await closeSheet(page, sheet);
@@ -493,20 +589,32 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
 // 마당에서 연 관리의 ←가 마당 기록으로 돌아가는 것은 위 after_going_to_manage_and_back_by_manage_back_arrow_… 가 본다.
 
 /** 관리 ←를 누르면 그 마당 주소에 서고(사이트를 떠나지 않고) 1초 뒤에도 그대로다 */
-async function expectManageBackLandsOnYard(page: Page, yardPath: string): Promise<void> {
+async function expectManageBackLandsOnYard(
+  page: Page,
+  yardPath: string,
+): Promise<void> {
   await (await backArrow(page)).click();
   await expect
-    .poll(() => page.url(), { message: "관리 ←는 마당으로(사이트를 떠나지 않는다)" })
+    .poll(() => page.url(), {
+      message: "관리 ←는 마당으로(사이트를 떠나지 않는다)",
+    })
     .toMatch(/^https?:\/\//);
-  await expect.poll(() => pathname(page), { message: "관리 ←는 마당 주소" }).toBe(yardPath);
+  await expect
+    .poll(() => pathname(page), { message: "관리 ←는 마당 주소" })
+    .toBe(yardPath);
   await expect(anyTree(page)).toBeVisible();
   await page.waitForTimeout(1_000);
-  expect(page.url(), "about:blank 등 사이트 밖이 아니다").toMatch(/^https?:\/\//);
+  expect(page.url(), "about:blank 등 사이트 밖이 아니다").toMatch(
+    /^https?:\/\//,
+  );
   expect(pathname(page), "1초 뒤에도 마당").toBe(yardPath);
 }
 
 /** 관리 화면 → ← → 마당 → 브라우저 뒤로 → 관리 → ← → 다시 마당 */
-async function manageBackTwiceAroundBrowserBack(page: Page, yardPath: string): Promise<void> {
+async function manageBackTwiceAroundBrowserBack(
+  page: Page,
+  yardPath: string,
+): Promise<void> {
   await expect(manageHeading(page)).toBeVisible();
   await expectManageBackLandsOnYard(page, yardPath);
   await page.goBack();
@@ -556,11 +664,20 @@ test.describe("solo season owner: manage opened from the people tab link (QA 6�
       const seasonPath = seasonPathOf(api, T_SOLO);
       await goToYard(page, T_SOLO);
       const yardPath = pathname(page);
-      await expect(yardBack(page, BACK_TO_DIARY), "준비: 혼자 시즌 주인 마당의 ← 이름은 연 곳").toBeVisible();
+      await expect(
+        yardBack(page, BACK_TO_DIARY),
+        "준비: 혼자 시즌 주인 마당의 ← 이름은 연 곳",
+      ).toBeVisible();
       await anyTree(page).click({ force: true });
-      const sheet = page.getByRole("dialog").filter({ has: page.getByRole("tab", { name: "함께한 사람", exact: true }) });
+      const sheet = page
+        .getByRole("dialog")
+        .filter({
+          has: page.getByRole("tab", { name: "함께한 사람", exact: true }),
+        });
       await expect(sheet).toBeVisible();
-      await sheet.getByRole("tab", { name: "함께한 사람", exact: true }).evaluate((el) => (el as HTMLElement).click());
+      await sheet
+        .getByRole("tab", { name: "함께한 사람", exact: true })
+        .evaluate((el) => (el as HTMLElement).click());
       const manageLink = sheet
         .getByRole("link", { name: SOLO_MANAGE_NAME, exact: true })
         .or(sheet.getByRole("button", { name: SOLO_MANAGE_NAME, exact: true }));
@@ -570,15 +687,22 @@ test.describe("solo season owner: manage opened from the people tab link (QA 6�
       expect(pathname(page)).toBe(`${yardPath.replace(/\/$/, "")}/manage`);
       if (way === "manage_back_arrow") await (await backArrow(page)).click();
       else await page.goBack();
-      await expect.poll(() => pathname(page), { message: "관리에서 나오면 마당" }).toBe(yardPath);
-      await expect(yardBack(page, BACK_TO_DIARY), "관리를 다녀와도 ← 이름이 그대로").toBeVisible();
+      await expect
+        .poll(() => pathname(page), { message: "관리에서 나오면 마당" })
+        .toBe(yardPath);
+      await expect(
+        yardBack(page, BACK_TO_DIARY),
+        "관리를 다녀와도 ← 이름이 그대로",
+      ).toBeVisible();
       await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
       // 시트를 연 기록으로 돌아오면 질문 시트가 조금 늦게 다시 열릴 수 있다. 열려 있으면 닫고 ←를 누른다
       await expect(async () => {
         await closeEverythingInYard(page);
         await yardBack(page, BACK_TO_DIARY).click({ timeout: 1_000 });
       }).toPass();
-      await expect.poll(() => pathname(page), { message: "그 시즌 안 화면으로" }).toBe(seasonPath);
+      await expect
+        .poll(() => pathname(page), { message: "그 시즌 안 화면으로" })
+        .toBe(seasonPath);
       await expect(diaryAnswer(page, QS1).first()).toBeVisible();
     });
   }

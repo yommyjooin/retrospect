@@ -22,13 +22,16 @@ import {
 } from "../closed-season/helpers";
 import {
   REPLACE_TITLE,
+  REPLACE_TITLE_LEAVE_AGAIN,
   REPLACE_TITLE_PRIVATE,
+  SAVE_FAILED,
   alreadyLink,
   answerWrites,
   appendText,
   closeEdit,
   deviceHas,
   editButton,
+  expectChanged,
   expectEditMode,
   expectReadMode,
   expectTempRow,
@@ -42,9 +45,12 @@ import {
   patches,
   privateConfirmSheet,
   replaceLeave,
+  replaceSave,
   replaceSheet,
+  replaceSheetLeaveAgain,
   replaceSheetVisibleAnswer,
   saveIn,
+  tapToEdit,
   tempLoad,
   tempRegion,
   toPrivateIn,
@@ -83,6 +89,8 @@ const PREVIOUS_ACCOUNT_TEXTS = [WRITTEN, TAIL.trim(), EXISTING, OLD_Q1];
 const WATCHED = [
   REPLACE_TITLE,
   REPLACE_TITLE_PRIVATE,
+  REPLACE_TITLE_LEAVE_AGAIN,
+  SAVE_FAILED,
   PRIVATE_SHEET_TITLE,
   ANSWER_GONE,
   FAILED_BAND,
@@ -126,9 +134,7 @@ async function loadedEdit(
   await expectReadMode(page, EXISTING);
   await expectTempRow(page, WRITTEN);
   await tempLoad(page).click();
-  await expectEditMode(page, WRITTEN, {
-    privateAnswer: o.existingPrivate ?? false,
-  });
+  await expectChanged(page, WRITTEN);
   await appendText(page, TAIL);
   await page.waitForTimeout(1_200);
   return { api, acc, watch, writes0: answerWrites(api).length };
@@ -141,13 +147,21 @@ const closable = (p: Page, opts: BeforeOptions) =>
 /** 확인된 보냄의 모양(03 #506 "확인된 보냄"): 남기기 `{body}`, 나만 보기 `{body, is_private: true}`, 다시 남기기 `{body, is_private: false}` */
 type Shape = "leave" | "make_private" | "leave_again";
 
-/** 불러온 고치기에서 그 누름 → 바꿔 남기기 확인 시트 "남기기"(나만 보기는 이어 나만 보기 시트 "나만 보기")까지 */
+/**
+ * 불러온 고치기에서 그 누름 → 바꿔 남기기 확인 시트 확인까지(나만 보기는 이어 나만 보기 시트 "나만 보기").
+ * 12-22 #691: 머리 알약·시트 버튼은 "저장". "다시 남기기" 길만 앞 판 14a 제목과 "남기기".
+ */
 async function confirmedSend(page: Page, shape: Shape): Promise<void> {
-  if (shape === "leave") await leaveIn(page).click();
+  if (shape === "leave") await saveIn(page).click();
   else if (shape === "make_private") await toPrivateIn(page).click();
   else await leaveAgainIn(page).click();
-  await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
-  await replaceLeave(page).click();
+  if (shape === "leave_again") {
+    await expect(replaceSheetLeaveAgain(page)).toBeVisible();
+    await replaceLeave(page).click();
+  } else {
+    await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
+    await replaceSave(page).click();
+  }
   if (shape === "make_private") {
     await expect(privateConfirmSheet(page)).toBeVisible();
     await privateConfirmSheet(page)
@@ -232,7 +246,7 @@ async function expectClosedReadMode(page: Page): Promise<void> {
   await expectReadOnlyBody(page, EXISTING);
   await expect(leaveIn(page)).toHaveCount(0);
   await expect(saveIn(page)).toHaveCount(0);
-  await expect(editButton(page), "닫힌 시즌은 [고치기] 없음").toHaveCount(0);
+  await expect(editButton(page), "[고치기] 없음").toHaveCount(0);
   await expect(tempRegion(page), "임시 저장 줄 없음").toHaveCount(0);
 }
 
@@ -267,7 +281,10 @@ test.describe("confirmed send gets 401, then the same account logs in (03 #506 �
     await page.waitForTimeout(800);
     expect(patches(s.api), "더 보내지 않는다").toHaveLength(2);
     expect(newWrites(s), "POST·DELETE 없음").toBe(2);
-    expect(s.watch.count(FAILED_BAND), '"남기지 못했어요" 띠 없음').toBe(0);
+    expect(
+      s.watch.count(FAILED_BAND) + s.watch.count(SAVE_FAILED),
+      '"남기지 못했어요" 띠 없음',
+    ).toBe(0);
   });
 
   for (const shape of ["make_private", "leave_again"] as const) {
@@ -288,7 +305,8 @@ test.describe("confirmed send gets 401, then the same account logs in (03 #506 �
       await expect(writer(page)).toHaveCount(0);
       expect(
         s.watch.count(REPLACE_TITLE, mark) +
-          s.watch.count(REPLACE_TITLE_PRIVATE, mark),
+          s.watch.count(REPLACE_TITLE_PRIVATE, mark) +
+          s.watch.count(REPLACE_TITLE_LEAVE_AGAIN, mark),
         "바꿔 남기기 확인 시트를 다시 열지 않는다",
       ).toBe(0);
       expect(
@@ -363,7 +381,10 @@ test.describe("confirmed send gets 401, then another account logs in (03 #506 �
       .toBeGreaterThan(0);
     expect(newWrites(s)).toBe(writesBefore);
     expect(s.watch.count(ANSWER_GONE), '"이 답은 이제 없어요" 없음').toBe(0);
-    expect(s.watch.count(FAILED_BAND), '"남기지 못했어요" 없음').toBe(0);
+    expect(
+      s.watch.count(FAILED_BAND) + s.watch.count(SAVE_FAILED),
+      '"남기지 못했어요" 없음',
+    ).toBe(0);
     expect(
       s.api.calls
         .slice(verifyAt + 1)
@@ -412,7 +433,7 @@ test.describe("confirmed send gets 401, then another account logs in (03 #506 �
       await expect.poll(() => deviceHas(page, WRITTEN)).toBe(false);
       await expectNoPreviousAccountText(page, "마당");
       expect(s.watch.count(ANSWER_GONE)).toBe(0);
-      expect(s.watch.count(FAILED_BAND)).toBe(0);
+      expect(s.watch.count(FAILED_BAND) + s.watch.count(SAVE_FAILED)).toBe(0);
       const previous = s.acc.previousMine.find(
         (a) => a.question_id === qBefore(0).id,
       );
@@ -424,7 +445,7 @@ test.describe("confirmed send gets 401, then another account logs in (03 #506 �
 
 test.describe("closing the login sheet after a confirmed send got 401 (03 #506 표 로그인 시트를 닫음)", () => {
   for (const how of ["close_button", "esc", "back"] as const) {
-    test(`after_confirm_401_closing_the_login_sheet_by_${how}_stays_in_loaded_edit_sends_nothing_and_the_next_leave_asks_again`, async ({
+    test(`after_confirm_401_closing_the_login_sheet_by_${how}_stays_in_loaded_edit_sends_nothing_and_the_next_save_asks_again`, async ({
       page,
     }) => {
       const s = await loadedEdit(page);
@@ -434,12 +455,12 @@ test.describe("closing the login sheet after a confirmed send got 401 (03 #506 �
       await page.waitForTimeout(600);
       expect(newWrites(s), "아무것도 보내지 않는다").toBe(1);
       expect(await deviceHas(page, LOADED), "글은 기기에 그대로").toBe(true);
-      // 확인된 보냄은 버린다: 다음 "남기기"는 다시 묻는다
-      await leaveIn(page).click();
+      // 확인된 보냄은 버린다: 다음 "저장"은 다시 묻는다
+      await saveIn(page).click();
       await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
       expect(patches(s.api), "확인 전에는 보내지 않는다").toHaveLength(1);
       // 확인하면 다시 보낸다. 세션이 없으니 다시 401 → 로그인 시트
-      await replaceLeave(page).click();
+      await replaceSave(page).click();
       await expect.poll(() => patches(s.api).length).toBe(2);
       await expectLoginSheet(page);
       await expect(paper(page)).toHaveValue(LOADED);
@@ -449,7 +470,7 @@ test.describe("closing the login sheet after a confirmed send got 401 (03 #506 �
 
 test.describe("the resent request fails (03 #506 표 이어 보낸 요청)", () => {
   for (const fail of ["server_error", "network_down"] as const) {
-    test(`after_confirm_401_and_same_account_login_a_failed_resend_${fail}_stays_in_loaded_edit_and_the_next_leave_asks_again`, async ({
+    test(`after_confirm_401_and_same_account_login_a_failed_resend_${fail}_stays_in_loaded_edit_and_the_next_save_asks_again`, async ({
       page,
     }) => {
       const s = await loadedEdit(page);
@@ -471,11 +492,11 @@ test.describe("the resent request fails (03 #506 표 이어 보낸 요청)", () 
       await expect(paper(page), "글 그대로").toHaveValue(LOADED);
       await expect(closeEdit(page)).toBeVisible();
       expect(mineQ0(s.api)?.body).toBe(EXISTING);
-      // 다음 "남기기"는 다시 묻는다
-      await leaveIn(page).click();
+      // 다음 "저장"은 다시 묻는다
+      await saveIn(page).click();
       await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
       expect(patches(s.api), "확인 전에는 보내지 않는다").toHaveLength(2);
-      await replaceLeave(page).click();
+      await replaceSave(page).click();
       await expect.poll(() => patches(s.api).length).toBe(3);
       await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
       expect(mineQ0(s.api)?.body).toBe(LOADED);
@@ -537,29 +558,29 @@ test.describe("the resent request fails (03 #506 표 이어 보낸 요청)", () 
 });
 
 test.describe("the answer is deleted or the season closes while the replace sheet is open (03 임시 저장된 글 경계 표)", () => {
-  test("replace_sheet_open_while_the_answer_is_deleted_elsewhere_then_leave_gets_404_and_shows_the_answer_is_gone", async ({
+  test("replace_sheet_open_while_the_answer_is_deleted_elsewhere_then_save_gets_404_and_shows_the_answer_is_gone", async ({
     page,
   }) => {
     const s = await loadedEdit(page);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
     const at = s.api.mine.findIndex((a) => a.question_id === qBefore(0).id);
     s.api.mine.splice(at, 1);
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect.poll(() => patches(s.api).length).toBe(1);
     await expectAnswerGone(page);
     await page.waitForTimeout(600);
     expect(newWrites(s)).toBe(1);
   });
 
-  test("replace_sheet_open_while_the_season_is_closed_then_leave_gets_409_and_shows_closed_read_mode", async ({
+  test("replace_sheet_open_while_the_season_is_closed_then_save_gets_409_and_shows_closed_read_mode", async ({
     page,
   }) => {
     const s = await loadedEdit(page, { install: closable });
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
     setSeasonClosed(s.api, true);
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect.poll(() => patches(s.api).length).toBe(1);
     await expectClosedReadMode(page);
     expect(await deviceHas(page, LOADED), "글은 기기에 남는다").toBe(true);
@@ -587,7 +608,7 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
     await openSheet(page);
     await mineRow(page, qBefore(0)).click();
     await expectReadMode(page, EXISTING);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, EXISTING);
     await appendText(page, TAIL);
     await page.waitForTimeout(1_200);
@@ -596,7 +617,7 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
 
   async function leaveGets401(page: Page, s: Setup): Promise<void> {
     s.acc.cut();
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect.poll(() => patches(s.api).length).toBe(1);
     await expectLoginSheet(page);
     await expect(paper(page)).toHaveValue(PLAIN);
@@ -641,13 +662,13 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
     for (const t of [EXISTING, TAIL.trim(), OLD_Q1])
       expect(shown, `화면에 앞 계정의 글 "${t}"가 없다`).not.toContain(t);
     expect(s.watch.count(ANSWER_GONE)).toBe(0);
-    expect(s.watch.count(FAILED_BAND)).toBe(0);
+    expect(s.watch.count(FAILED_BAND) + s.watch.count(SAVE_FAILED)).toBe(0);
     expect(
       s.acc.previousMine.find((a) => a.question_id === qBefore(0).id)?.body,
     ).toBe(EXISTING);
   });
 
-  test("plain_edit_401_closing_the_login_sheet_stays_in_edit_and_the_next_leave_sends_without_asking", async ({
+  test("plain_edit_401_closing_the_login_sheet_stays_in_edit_and_the_next_save_sends_without_asking", async ({
     page,
   }) => {
     const s = await plainEdit(page);
@@ -656,8 +677,8 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
     await expectStillLoadedEdit(page, PLAIN);
     await page.waitForTimeout(600);
     expect(newWrites(s)).toBe(1);
-    // 다음 "남기기"는 묻지 않고 보낸다(지금 그대로). 세션이 없으니 다시 401 → 로그인 시트
-    await leaveIn(page).click();
+    // 다음 "저장"은 묻지 않고 보낸다(지금 그대로). 세션이 없으니 다시 401 → 로그인 시트
+    await saveIn(page).click();
     await expect.poll(() => patches(s.api).length).toBe(2);
     await expectLoginSheet(page);
     expect(s.watch.count(REPLACE_TITLE), "바꿔 남기기 확인 시트 없음").toBe(0);
@@ -665,7 +686,7 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
 });
 
 test.describe("reload with the login sheet open after a confirmed send got 401 (03 #506 표 로그인 시트를 연 채 새로고침)", () => {
-  test("reload_at_the_phone_step_reopens_loaded_edit_and_finishing_login_does_not_resend_and_the_next_leave_asks_again", async ({
+  test("reload_at_the_phone_step_reopens_loaded_edit_and_finishing_login_does_not_resend_and_the_next_save_asks_again", async ({
     page,
   }) => {
     const s = await loadedEdit(page);
@@ -688,11 +709,11 @@ test.describe("reload with the login sheet open after a confirmed send got 401 (
     expect(mineQ0(s.api)?.body).toBe(EXISTING);
     await expect(loginDialog(page)).toHaveCount(0);
     await expect(paper(page)).toHaveValue(LOADED);
-    // 다음 "남기기"는 다시 묻는다
-    await leaveIn(page).click();
+    // 다음 "저장"은 다시 묻는다
+    await saveIn(page).click();
     await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
     expect(patches(s.api)).toHaveLength(1);
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect.poll(() => patches(s.api).length).toBe(2);
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     expect(mineQ0(s.api)?.body).toBe(LOADED);
@@ -749,9 +770,9 @@ test.describe("reload with the login sheet open after a confirmed send got 401 (
     await closeLoginSheet(page, "esc");
     await appendText(page, "X");
     await page.waitForTimeout(1_200);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expectLoginSheet(page);
     const writesBefore = newWrites(s);
     const patchesBefore = patches(s.api).length;

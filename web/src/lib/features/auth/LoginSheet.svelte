@@ -499,7 +499,7 @@
 	<BackButton label={messages.otpBackAria} onclick={backToPhone} />
 {/snippet}
 
-<Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
+<Sheet title={titles[step]} size={step === 'intro' ? 'fit' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>

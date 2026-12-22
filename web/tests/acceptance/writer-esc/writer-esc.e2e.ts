@@ -35,6 +35,7 @@ import {
 	statusAppears,
 	writeChip
 } from '../flow-03/helpers';
+import { myAnswerTextBox } from '../flow-01/helpers';
 import { B1, chooseAction, diaryAnswer, openDiary, Q1, ROW_EDIT, seasonPathOf, T_YEAR_END, yearEnd } from '../diary/helpers';
 import {
 	closedMyAnswerRow,
@@ -137,34 +138,35 @@ test.describe('Esc on the paper writer opened from the question sheet (03 Esc, #
 		await waitDraftSaved(page, DRAFT);
 		await closeWriter(page).click();
 		await expect(paper(page)).toHaveCount(0);
-		const afterClose = { sheet: await questionSheet(page).isVisible(), drafts: await draftSnapshot(page) };
+		const afterClose = {
+			sheet: await questionSheet(page).isVisible(),
+			drafts: await draftSnapshot(page)
+		};
 		await writeRow(page, q(0)).click();
 		await expect(paper(page)).toHaveValue(DRAFT);
 		await pressEscInWriter(page);
 		await expect(paper(page)).toHaveCount(0);
-		const afterEsc = { sheet: await questionSheet(page).isVisible(), drafts: await draftSnapshot(page) };
+		const afterEsc = {
+			sheet: await questionSheet(page).isVisible(),
+			drafts: await draftSnapshot(page)
+		};
 		expect(afterEsc).toEqual(afterClose);
 		expect(answerWrites(api)).toHaveLength(0);
 	});
 
-	test('esc_on_my_answer_editor_with_no_change_returns_to_read_mode_and_a_second_esc_returns_to_the_question_sheet', async ({
-		page
-	}) => {
-		// #479 acceptance-change: 앞 판 esc_on_my_answer_editor_with_no_change_closes_back_to_the_question_sheet.
-		// 03 "고치기에서 나가기" 바뀐 글 없음: 닫기 × = Esc = 내 답 읽기로(❓Q3-479a A). 내 답 읽기의 Esc는 연 곳으로
+	test('esc_on_my_answer_editor_with_no_change_closes_the_writer_to_the_question_sheet', async ({ page }) => {
+		// #691 acceptance-change: 앞 판 esc_on_my_answer_editor_with_no_change_returns_to_read_mode_and_a_second_esc_returns_to_the_question_sheet.
+		// 03 "글 칸을 눌러 고치기" 3, Q3-691d A(12-22 대표 "2. 닫는다"): 바뀐 글 없음이면 닫기 × = Esc = 글쓰기가 닫히고 연 곳으로
 		const api = await installBeforeApi(page, { mine: TWO_VISIBLE });
 		await openYard(page);
 		await openSheet(page);
 		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(MY_Q0);
-		await expect(closeWithoutEditing(page)).toBeVisible();
+		await expect(closeWithoutEditing(page)).toHaveCount(0);
 		await pressEscInWriter(page);
-		await expect(editButton(page), '내 답 읽기로 돌아간다').toBeVisible();
-		await expect(questionSheet(page)).toBeHidden();
-		await page.keyboard.press('Escape');
-		await expect(editButton(page)).toHaveCount(0);
 		await expect(paper(page)).toHaveCount(0);
 		await expect(questionSheet(page)).toBeVisible();
+		await expect(editButton(page)).toHaveCount(0);
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
 	});
 });
@@ -249,7 +251,10 @@ test.describe('Esc on the paper writer opened from the diary (03 Esc, 11, #448)'
 
 test.describe('Esc on the read-only writer of a closed season (03 Esc, Q-426a, #448)', () => {
 	test('esc_on_the_read_only_writer_closes_it_and_leaves_the_device_draft_unchanged', async ({ page }) => {
-		const api = await installBefore(page, { closed: false, mine: [{ question: 0, body: MY_Q0 }] });
+		const api = await installBefore(page, {
+			closed: false,
+			mine: [{ question: 0, body: MY_Q0 }]
+		});
 		await openYard(page);
 		await openSheet(page);
 		await editRow(page, (p) => myAnswerRow(p, q(0)));
@@ -308,7 +313,7 @@ test.describe('Esc with a sheet over the paper writer closes only that sheet (03
 	});
 
 	test('a_second_esc_after_closing_the_private_confirm_sheet_closes_the_writer', async ({ page }) => {
-		// 맨 위 것부터 하나씩: 확인 시트 → 고치기 → 내 답 읽기 → 질문 시트(#479)
+		// 맨 위 것부터 하나씩: 확인 시트 → 글쓰기(바뀐 글 없음) → 질문 시트(#479, 12-22 #691 Q3-691d A)
 		await installBeforeApi(page, { mine: TWO_VISIBLE });
 		await openYard(page);
 		await openSheet(page);
@@ -317,12 +322,11 @@ test.describe('Esc with a sheet over the paper writer closes only that sheet (03
 		await expect(privateSheet(page)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(privateSheet(page)).toHaveCount(0);
-		await expect(paper(page)).toBeVisible();
-		await pressEscInWriter(page);
-		// #479: 바뀐 글 없는 고치기의 Esc는 내 답 읽기로. 한 번 더 Esc → 질문 시트
-		await expect(editButton(page)).toBeVisible();
+		await expect(myAnswerTextBox(page), '글쓰기는 열린 채').toBeVisible();
+		await expect(questionSheet(page)).toBeHidden();
+		// 바뀐 글이 없으니 한 번 더 Esc → 글쓰기가 닫히고 질문 시트
 		await page.keyboard.press('Escape');
-		await expect(paper(page)).toHaveCount(0);
+		await expect(myAnswerTextBox(page)).toHaveCount(0);
 		await expect(questionSheet(page)).toBeVisible();
 		await expect(tree(page)).toBeAttached();
 	});
@@ -339,7 +343,11 @@ test.describe('Esc while composing Korean text does not close the writer (03 Esc
 		await paper(page).pressSequentially('겨울');
 		await paper(page).focus();
 		const cdp = await page.context().newCDPSession(page);
-		await cdp.send('Input.imeSetComposition', { text: 'ㄴ', selectionStart: 1, selectionEnd: 1 });
+		await cdp.send('Input.imeSetComposition', {
+			text: 'ㄴ',
+			selectionStart: 1,
+			selectionEnd: 1
+		});
 		await page.keyboard.press('Escape');
 		await page.waitForTimeout(500);
 		await expect(paper(page), '조합 중 Esc는 글쓰기를 닫지 않는다').toBeVisible();

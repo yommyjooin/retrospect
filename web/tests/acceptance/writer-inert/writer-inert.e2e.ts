@@ -22,6 +22,7 @@ import {
   paper,
   questionSheet,
   questionsTab,
+  saveButton,
   toast as yardToast,
   tree,
   writeRow,
@@ -261,7 +262,8 @@ test.describe("diary writer keeps the screen behind inert (#437)", () => {
   }) => {
     await openDiaryWriter(page);
     await expectOutOfTree(page, diaryBehind);
-    await expectInTree(page, [{ name: "남기기", at: (p) => leaveButton(p) }]);
+    // 12-22 #691 Q3-691c A: 다이어리 고치기의 머리 알약은 처음부터 "저장"
+    await expectInTree(page, [{ name: "저장", at: (p) => saveButton(p) }]);
   });
 
   test("diary_last_visible_toast_shown_while_the_writer_stays_open_is_outside_inert_and_read", async ({
@@ -281,7 +283,7 @@ test.describe("diary writer keeps the screen behind inert (#437)", () => {
   }) => {
     await openDiaryWriter(page);
     await paper(page).fill(TEXT);
-    await leaveButton(page).click();
+    await saveButton(page).click();
     const t = diaryToast(page, TOAST_EDITED);
     await expectReadable(page, t, TOAST_EDITED);
     await expect(paper(page)).toHaveCount(0);

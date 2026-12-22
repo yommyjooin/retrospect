@@ -25,7 +25,7 @@
 	});
 </script>
 
-<Sheet title={messages.deleteTitle} onclose={onkeep}>
+<Sheet title={messages.deleteTitle} size="fit" onclose={onkeep}>
 	<div class="fit">
 		<p class="lead">{messages.deleteSub}</p>
 		<button type="button" class="btn primary" bind:this={keepBtn} onclick={onkeep}>{messages.deleteKeep}</button>

@@ -144,11 +144,14 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
 	}
 }
 
-// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 칩 "{질문}, 내 답 보기", 읽기 머리 "고치기", 읽기 닫기 "닫기",
-// 고치기 닫기 "고치지 않고 내 답으로 돌아가기", 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
+// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 칩 "{질문}, 내 답 보기", 읽기 머리 ⋯ "이 답에 할 수 있는 것", 닫기 "닫기",
+// 바뀐 글이 있는 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(12-22 #691), 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
 const myAnswerChip = (p: Page, question: string) =>
 	p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 보기`, exact: true });
-const editButton = (p: Page) => p.getByRole('button', { name: '고치기', exact: true });
+/** 글쓰기 머리 ⋯(내 답 읽기·바뀐 글 없는 고치기에만 있다, 12-22 #691) */
+const answerMore = (p: Page) => p.getByRole('button', { name: '이 답에 할 수 있는 것', exact: true });
+/** 글 칸: 입력칸이거나 읽기 글 칸 article "내 답"(#479) */
+const textBox = (p: Page) => p.locator('textarea').or(p.getByRole('article', { name: '내 답', exact: true })).first();
 const closeReadMode = (p: Page) => p.getByRole('button', { name: '닫기', exact: true });
 const closeWithoutEditing = (p: Page) =>
 	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });
@@ -340,7 +343,9 @@ test.describe('pressing the yard link and the yard back', () => {
 		await yardBack(page, backToAzitSeason(O)).click();
 		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
 		await expect
-			.poll(() => ownerAnswerCalls(api), { message: '돌아오면 author_nickname 답 목록을 다시 부른다' })
+			.poll(() => ownerAnswerCalls(api), {
+				message: '돌아오면 author_nickname 답 목록을 다시 부른다'
+			})
 			.toBeGreaterThan(onYard);
 		await expect(answerOf(page, QA)).toBeVisible();
 	});
@@ -372,10 +377,10 @@ test.describe('pressing the yard link and the yard back', () => {
 			await anyTree(page).click({ force: true });
 			await expect(myAnswerChip(page, QB)).toBeVisible();
 			await myAnswerChip(page, QB).click();
-			await expect(editButton(page)).toBeVisible();
+			await expect(answerMore(page)).toBeVisible();
 			if (how === 'app_close') await closeReadMode(page).first().click();
 			else await page.goBack();
-			await expect(editButton(page)).toHaveCount(0);
+			await expect(answerMore(page)).toHaveCount(0);
 			expect(pathname(page), '아직 그 마당').toBe(yardPath);
 			await closeEverythingInYard(page);
 			await expect(yardBack(page, backToAzitSeason(O)), '← 이름이 그대로').toBeVisible();
@@ -393,10 +398,16 @@ test.describe('pressing the yard link and the yard back', () => {
 		await goToYard(page);
 		await anyTree(page).click({ force: true });
 		await myAnswerChip(page, QB).click();
-		await editButton(page).click();
+		await expect(answerMore(page)).toBeVisible();
+		// 12-22 #691: 글 칸을 누르면 고치기. 바뀐 글 → × → 버릴지 묻는 시트 "그만 고치기" → 내 답 읽기 → 닫기
+		await textBox(page).click();
+		await expect(paperField(page)).toBeFocused();
 		await expect(paperField(page)).toBeEditable();
+		await paperField(page).press('End');
+		await paperField(page).pressSequentially(' 더');
 		await closeWithoutEditing(page).click();
-		await expect(editButton(page)).toBeVisible();
+		await page.getByRole('button', { name: '그만 고치기', exact: true }).click();
+		await expect(answerMore(page)).toBeVisible();
 		await closeReadMode(page).first().click();
 		await closeEverythingInYard(page);
 		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();
@@ -438,7 +449,10 @@ test.describe('pressing the yard link and the yard back', () => {
 
 	test('yard_back_returns_to_about_the_scroll_position_the_azit_season_page_was_at', async ({ page }) => {
 		const texts = Array.from({ length: 12 }, (_, i) => `겨울 이야기 질문 ${'가나다라마바사아자차카타'[i] ?? ''}의 답은?`);
-		const questions: SeedQuestion[] = texts.map((text) => ({ text, zone: 'present' }));
+		const questions: SeedQuestion[] = texts.map((text) => ({
+			text,
+			zone: 'present'
+		}));
 		const o = world();
 		o.seasons = [
 			{
@@ -516,7 +530,10 @@ test.describe('property', () => {
 				minLength: 1,
 				maxLength: 4
 			}),
-			code: fc.array(fc.constantFrom(...alphabet), { minLength: 8, maxLength: 8 }),
+			code: fc.array(fc.constantFrom(...alphabet), {
+				minLength: 8,
+				maxLength: 8
+			}),
 			empty: fc.boolean()
 		});
 		await fc.assert(
@@ -624,8 +641,13 @@ test.describe('yard back after manage, closing, invite sheet, reveal, and a chai
 		await yardLink(page).click();
 		await expect.poll(() => isYardPath(pathname(page))).toBe(true);
 		const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
-		const later = page.getByRole('button', { name: '나중에 트리에서 골라 읽을게요', exact: true });
-		await expect(skip.or(later).first(), '준비: 연출이 먼저 뜬다').toBeVisible({ timeout: 15_000 });
+		const later = page.getByRole('button', {
+			name: '나중에 트리에서 골라 읽을게요',
+			exact: true
+		});
+		await expect(skip.or(later).first(), '준비: 연출이 먼저 뜬다').toBeVisible({
+			timeout: 15_000
+		});
 		if (await skip.isVisible()) await skip.click();
 		await expect(later).toBeVisible({ timeout: 15_000 });
 		await later.click();

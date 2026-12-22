@@ -22,6 +22,7 @@ import {
   PRIVATE_DESC_AFTER,
   PRIVATE_DESC_BEFORE,
   answerCard,
+  closeReadMode,
   closeWithoutEditing,
   closeWriter,
   leaveAgainLink,
@@ -216,6 +217,11 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await openReadSheet(page);
     await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expect(paper(page)).toHaveValue(BODY.meQ0);
+    // 12-22 #691: 바뀐 글 없음이면 × 이름 "닫기", 바뀐 글이 생기면 "고치지 않고 내 답으로 돌아가기"
+    await expect(closeReadMode(page)).toBeVisible();
+    await expect(closeWithoutEditing(page)).toHaveCount(0);
+    await expect(toPrivateLink(page)).toBeVisible();
+    await replaceText(page, "고쳐 쓰는 목도리 이야기");
     await expect(closeWithoutEditing(page)).toBeVisible();
     await expect(toPrivateLink(page)).toBeVisible();
   });
@@ -306,7 +312,9 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await openReadSheet(page);
     await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await replaceText(page, "고쳐 남기는 목도리 이야기");
-    await leaveButton(page).click();
+    // 12-22 #691 Q3-691a B: 고칠 때 머리 알약은 "저장"
+    await expect(leaveButton(page)).toHaveCount(0);
+    await saveButton(page).click();
     await expect(toast(page, "고쳐 남겼어요")).toBeVisible();
     const patches = patchesOf(api);
     expect(patches).toHaveLength(1);
@@ -323,6 +331,10 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await openReadSheet(page);
     await openMyAnswerEditor(page, privateChip(page, q(1)));
     await expect(paper(page)).toHaveValue(BODY.meQ1);
+    // 12-22 #691: 머리 "저장"은 바뀐 글이 있을 때만
+    await expect(saveButton(page)).toHaveCount(0);
+    await expect(leaveAgainLink(page)).toBeVisible();
+    await replaceText(page, "혼자 고쳐 둔 아침 이야기");
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveButton(page)).toHaveCount(0);
     await expect(leaveAgainLink(page)).toBeVisible();

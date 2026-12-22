@@ -31,7 +31,6 @@ import {
   diaryAnswer,
   lastPatch,
   lastPatchSent,
-  leaveButton,
   openActions,
   openDiary,
   paper,
@@ -203,7 +202,8 @@ test.describe("closing the writer after a question gone refusal reloads the diar
         return undefined; // 기본 동작(#353 계약 ⑤a)
       });
       await paper(page).fill(NEW_TEXT);
-      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       await expect(page.getByText(QUESTION_GONE_LINE).first()).toBeVisible();
       expect(lastPatchSent(api)).toEqual({ status: 409, error: w.error });
       api.off("PATCH /answers/{answer_id}");
@@ -283,9 +283,8 @@ test.describe("closing the writer after a question gone refusal reloads the diar
         return undefined; // 기본 동작(#353 계약 ⑤a)
       });
       await paper(page).fill(NEW_TEXT);
-      await (
-        c.first.head === "leave" ? leaveButton(page) : saveButton(page)
-      ).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       await expect(page.getByText(QUESTION_GONE_LINE).first()).toBeVisible();
       expect(lastPatchSent(api)).toEqual({ status: 409, error: c.error });
       api.off("PATCH /answers/{answer_id}");

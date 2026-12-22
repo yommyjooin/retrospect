@@ -1,4 +1,5 @@
-// #479: "내 답"을 누르면 종이 글쓰기가 내 답 읽기 모양으로 열린다.
+// #479: "내 답"을 누르면 종이 글쓰기가 내 답 읽기 모양으로 열린다. 12-22 #691: 머리는 [고치기] 대신 ⋯, 글 칸을 누르면 고친다
+// (누르는 규칙은 tap-to-edit.e2e.ts).
 // 명세: docs/design/flows/03-answer.md "내 답 읽기와 고치기"(글쓰기 모양 셋, 내 답 읽기의 아래 줄과 링크, "절대 일어나지 않는다"),
 // 분기표 "× '내 답'을 누름", "× 나만 보는 답 열기", "닫힌 시즌 × 내 답 열기", 화면 순서 1·2, 분기표 "글쓰기·로그인 중 새로고침",
 // 02-yard-before.md "'내 답'을 누름", 07-after-reveal.md 질문 줄 "쓰기"/"내 답"·나만 보는 답만 있는 사람·칩 접근 이름,
@@ -34,7 +35,7 @@ import {
   answerWrites,
   closeRead,
   countAsks,
-  editButton,
+  editableFocused,
   expectReadMode,
   leaveAgainIn,
   leaveIn,
@@ -45,12 +46,10 @@ import {
   privateMineRow,
   readByline,
   saveIn,
-  textBox,
   textOf,
   toPrivateIn,
   toastExactly,
   writer,
-  writerHasEditableField,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -68,7 +67,7 @@ const PRIVATE_Q0 = [
 ];
 
 test.describe("read mode before reveal (03 내 답 읽기, 02)", () => {
-  test("my_answer_opens_in_read_mode_with_the_server_body_focus_on_close_and_the_edit_button", async ({
+  test("my_answer_opens_in_read_mode_with_the_server_body_focus_on_close_and_the_more_button", async ({
     page,
   }) => {
     const api = await installBeforeApi(page, { mine: TWO_VISIBLE });
@@ -100,25 +99,19 @@ test.describe("read mode before reveal (03 내 답 읽기, 02)", () => {
     ).toHaveCount(0);
   });
 
-  test("typing_or_tapping_the_text_in_read_mode_does_not_change_it_or_start_editing", async ({
+  test("typing_in_read_mode_without_pressing_the_text_box_does_not_change_it", async ({
     page,
   }) => {
+    // 03 #691 "절대 일어나지 않는다": 글 칸을 누르지 않고 글이 바뀐다. 포커스는 닫기 ×에 있다(키를 쳐도 글 칸에 들어가지 않는다)
     const api = await installBeforeApi(page, { mine: TWO_VISIBLE });
     await openYard(page);
     await openSheet(page);
     await mineRow(page, q(0)).click();
     await expectReadMode(page, MY_Q0);
-    await textBox(page).click();
-    await page.keyboard.type("눈사람 ");
-    await page.keyboard.press("Enter");
-    await textBox(page).dblclick();
     await page.keyboard.type("x");
     expect(await textOf(page), "글이 바뀌지 않는다").toBe(MY_Q0);
-    expect(
-      await writerHasEditableField(page),
-      "글을 눌러도 고치기로 바뀌지 않는다",
-    ).toBe(false);
-    await expect(editButton(page)).toBeVisible();
+    expect(await editableFocused(page), "고치기가 되지 않는다").toBe(false);
+    await expect(saveIn(page)).toHaveCount(0);
     await expect(leaveIn(page)).toHaveCount(0);
     expect(answerWrites(api)).toHaveLength(0);
   });
@@ -185,7 +178,7 @@ test.describe("read mode before reveal (03 내 답 읽기, 02)", () => {
     await expectReadMode(page, "다른 기기에서 고쳐 남긴 새 글");
   });
 
-  test("private_answer_opens_in_read_mode_with_the_private_line_the_edit_button_and_no_private_link", async ({
+  test("private_answer_opens_in_read_mode_with_the_private_line_the_more_button_and_no_private_link", async ({
     page,
   }) => {
     await installBeforeApi(page, { mine: PRIVATE_Q0 });
@@ -238,31 +231,31 @@ test.describe("read mode before reveal (03 내 답 읽기, 02)", () => {
   });
 });
 
-test.describe("read mode in a closed season has no edit button (03 닫힌 시즌 × 내 답 열기, #426)", () => {
-  test("closed_season_my_answer_opens_read_mode_without_the_edit_button", async ({
+test.describe("read mode in a closed season is read only (03 닫힌 시즌 × 내 답 열기, #426, #691 읽기 전용)", () => {
+  test("closed_season_my_answer_opens_read_only_read_mode", async ({
     page,
   }) => {
     const api = await installBefore(page, { closed: true, mine: TWO_VISIBLE });
     await openYard(page);
     await openSheet(page);
     await mineRow(page, q(0)).click();
-    await expectReadMode(page, MY_Q0, { withEdit: false });
+    await expectReadMode(page, MY_Q0, { editable: false });
     expect(answerWrites(api)).toHaveLength(0);
   });
 
-  test("closed_season_private_answer_opens_read_mode_without_edit_save_or_leave_again", async ({
+  test("closed_season_private_answer_opens_read_only_read_mode_without_save_or_leave_again", async ({
     page,
   }) => {
     await installBefore(page, { closed: true, mine: PRIVATE_Q0 });
     await openYard(page);
     await openSheet(page);
     await privateMineRow(page, q(0)).click();
-    await expectReadMode(page, MY_Q0, { withEdit: false });
+    await expectReadMode(page, MY_Q0, { editable: false });
     await expect(saveIn(page)).toHaveCount(0);
     await expect(leaveAgainIn(page)).toHaveCount(0);
   });
 
-  test("counterexample_reopened_season_my_answer_has_the_edit_button", async ({
+  test("counterexample_reopened_season_my_answer_is_editable", async ({
     page,
   }) => {
     await installBefore(page, { closed: false, mine: TWO_VISIBLE });
@@ -274,7 +267,7 @@ test.describe("read mode in a closed season has no edit button (03 닫힌 시즌
 });
 
 test.describe('read mode after reveal (07 질문 줄 "내 답", 03)', () => {
-  test("after_reveal_my_answer_chip_opens_read_mode_with_the_edit_button_in_an_open_season", async ({
+  test("after_reveal_my_answer_chip_opens_editable_read_mode_in_an_open_season", async ({
     page,
   }) => {
     const api = await installAfterApi(page, {
@@ -291,7 +284,7 @@ test.describe('read mode after reveal (07 질문 줄 "내 답", 03)', () => {
     expect(answerWrites(api)).toHaveLength(0);
   });
 
-  test("after_reveal_closed_season_my_answer_opens_read_mode_without_the_edit_button", async ({
+  test("after_reveal_closed_season_my_answer_opens_read_only_read_mode", async ({
     page,
   }) => {
     await installAfter(page, {
@@ -302,13 +295,13 @@ test.describe('read mode after reveal (07 질문 줄 "내 답", 03)', () => {
     await openRevealedYard(page);
     await openReadSheet(page);
     await mineChip(page, qAfter(0)).click();
-    await expectReadMode(page, BODY.meQ0, { withEdit: false });
+    await expectReadMode(page, BODY.meQ0, { editable: false });
   });
 
-  test("after_reveal_private_only_person_opens_private_read_mode_with_the_edit_button", async ({
+  test("after_reveal_private_only_person_opens_editable_private_read_mode", async ({
     page,
   }) => {
-    // 07 "내 답이 있는 질문 줄(나만 보는 답만 있는 사람)": 내 답 읽기(아래 줄 "나만 보는 답이에요 · 다시 남기기"), 열린 시즌이면 [고치기]
+    // 07 "내 답이 있는 질문 줄(나만 보는 답만 있는 사람)": 내 답 읽기(아래 줄 "나만 보는 답이에요 · 다시 남기기"), 열린 시즌이면 글 칸을 눌러 고친다(12-22 #691)
     const seeds = [
       ...seedsWithoutMe(),
       {

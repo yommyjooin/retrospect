@@ -22,15 +22,34 @@ export const myAnswerRow = (p: Page, q: Question) =>
 		exact: true
 	});
 export const paper = (p: Page) => p.locator('textarea');
-/** 내 답 읽기 머리의 [고치기](#479, 문구 8a) */
+/** 앞 판 내 답 읽기 머리의 [고치기](#479, 문구 8a). 12-22 #691 "답화면 A1"로 없앴다. 없음을 보는 데만 쓴다 */
 export const editButton = (p: Page) => p.getByRole('button', { name: '고치기', exact: true });
+/** 내 답 읽기의 글 칸: 입력칸(textarea) 또는 읽기 글 칸(role=article "내 답", design/current/my-answer-479.md 1절) */
+export const myAnswerTextBox = (p: Page) =>
+	p
+		.locator('textarea')
+		.or(p.getByRole('article', { name: '내 답', exact: true }))
+		.first();
 /**
- * #479: "내 답" 줄·칩을 눌러 내 답 읽기를 열고 [고치기]를 눌러 내 답 고치기로 간다(03 "내 답 읽기와 고치기").
- * 고치기의 입력칸이 쓸 수 있게 될 때까지 기다린다.
+ * #479 #691: "내 답" 줄·칩을 눌러 내 답 읽기를 열고 글 칸을 짧게 한 번 눌러 내 답 고치기(바뀐 글 없음)로 간다
+ * (03 "글 칸을 눌러 고치기"). 입력칸에 포커스가 오고 쓸 수 있게 될 때까지 기다린다.
+ * 바뀐 글이 생기기 전에는 머리 알약이 없다. 글을 바꾸면 머리 알약은 "저장"이다(보이는 답도, Q3-691a B).
  */
+/** 글쓰기 글 칸의 글(입력칸이면 값, 읽기 글 칸이면 보이는 글)이 text다. 내 답 읽기·고치기 어느 쪽이든 받는다(12-22 #691) */
+export async function expectMyAnswerText(page: Page, text: string): Promise<void> {
+	await expect(myAnswerTextBox(page)).toBeVisible();
+	await expect
+		.poll(() =>
+			myAnswerTextBox(page).evaluate((el) =>
+				(el instanceof HTMLTextAreaElement ? el.value : (el as HTMLElement).innerText).trim()
+			)
+		)
+		.toBe(text.trim());
+}
 export async function openMyAnswerEditor(page: Page, row: Locator): Promise<void> {
 	await row.click();
-	await editButton(page).click();
+	await myAnswerTextBox(page).click();
+	await expect(paper(page)).toBeFocused();
 	await expect(paper(page)).toBeEditable();
 }
 /** 글쓰기 머리의 주 버튼. 동사는 "남기기"(12-06 3차) */
@@ -323,7 +342,9 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** 이 아이콘을 그린 얼굴(role="img", 이름에 그 아이콘의 낭독 이름 앞부분이 든다) */
 export function faceOf(p: Page, icon: Icon): Locator {
-	return p.getByRole('img', { name: new RegExp(escapeRe(lookWordsUpToOutfit(icon))) });
+	return p.getByRole('img', {
+		name: new RegExp(escapeRe(lookWordsUpToOutfit(icon)))
+	});
 }
 
 /** 지금 보이는 큰 얼굴(하나)이 이 아이콘인가(낭독 이름으로) */

@@ -244,3 +244,7 @@
 | `login-errors` `same_number_again_after_0_00_requests_a_new_code` | ← 뒤 바로 "인증번호 받기" | 칸이 빈 것을 보고 같은 번호를 다시 적은 뒤 누름 | 같음 |
 | `login-errors` `another_number_after_head_back_sends_a_new_request_for_that_number` | 칸을 `fill('')`로 비움 | 칸이 비어 있음을 보고 새 번호를 적음 | 같음 |
 | `login-503` `head_back_after_request_503_returns_to_the_phone_step_and_drops_the_could_not_send_line` | 보낸 번호가 칸에 남음 | 이름을 `…_returns_to_an_empty_focused_phone_step_…`로. 번호 칸 값 `''`, 포커스 번호 칸 | Q4-290b B |
+
+## #691 acceptance-change (test-designer 12-22)
+
+12-22 대표 "답화면 A1"(#691): 머리 [고치기]가 없고 글 칸을 눌러 고친다. 고칠 때 머리 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도, Q3-691a B)이고, 바뀐 글 없이 닫기 ×·Esc·뒤로를 누르면 글쓰기가 닫힌다(Q3-691d A). 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 "저장"이다(Q3-691c A). 이 폴더에서 바꾼 테스트와 앞 이름은 `../my-answer/README.md` "#691" 절 "acceptance-change" 표에 있다. 명세: `docs/design/flows/03-answer.md` "글 칸을 눌러 고치기".

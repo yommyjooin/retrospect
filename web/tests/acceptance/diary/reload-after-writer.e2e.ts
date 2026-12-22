@@ -32,7 +32,7 @@ import {
   diaryAnswer,
   enterSeason,
   expectReadOnlyDiaryWriter,
-  leaveButton,
+  saveButton,
   openActions,
   actionRows,
   openDiary,
@@ -184,7 +184,7 @@ async function openWriter(
 async function editFirstAnswer(page: Page, i: number): Promise<void> {
   await openWriter(page, qa(i), ba(i));
   await paper(page).fill(NEW_TEXT);
-  await leaveButton(page).click();
+  await saveButton(page).click();
   await expect(toast(page, TOAST_EDITED)).toBeVisible();
   await expect(paper(page)).toHaveCount(0);
 }
@@ -208,7 +208,7 @@ test.describe("reload on the season page finds that season from the start (#480)
     await openWriter(page, qa(23), ba(23));
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
-    await leaveButton(page).click();
+    await saveButton(page).click();
     // 거절 한 문장. 글쓰기는 머물고 닫힌 시즌 모양(읽기 전용, 서버 본문)으로 바뀐다
     await expect(anyStatusText(page).first()).toBeVisible();
     await expect(toast(page, TOAST_EDITED)).toHaveCount(0);
@@ -240,7 +240,7 @@ test.describe("reload on the season page finds that season from the start (#480)
     await openWriter(page, qb(3), bb(3));
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await expect(paper(page)).toHaveCount(0);
     await expect(anyStatusText(page).first()).toBeVisible();
     const calls = await reloadCalls(api, before);
@@ -266,7 +266,7 @@ test.describe("reload on the season page finds that season from the start (#480)
     await openWriter(page, qa(52), ba(52));
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await reloadCalls(api, before);
     await expectReadOnlyThenClose(page, ba(52));
     const calls = await settledCalls(page, api, before);
@@ -292,7 +292,7 @@ test.describe("reload on the season page finds that season from the start (#480)
     await openWriter(page, qa(2), ba(2));
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await reloadCalls(api, before);
     await expectReadOnlyThenClose(page, ba(2));
     const calls = await settledCalls(page, api, before);
@@ -341,7 +341,7 @@ test.describe("back to the season list after a change keeps every loaded season 
     await openWriter(page, qa(23), ba(23));
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await reloadCalls(api, before);
     await expectReadOnlyThenClose(page, ba(23));
     await (await backArrow(page)).click();

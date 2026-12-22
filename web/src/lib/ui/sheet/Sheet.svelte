@@ -1,6 +1,7 @@
 <!--
   시트 틀(web-client-parts.md 1절, proto-yard.md "질문 시트 두 높이", system.md 6절). 기능을 모른다.
   - 두 높이: 기본(공개 전 위끝 max(56px, 100% − 620px), tall이면 15%)과 전체 화면(위끝 0). sizable일 때만 손잡이가 있다.
+  - 내용 높이(`size="fit"`, system.md 6절 "높이: 내용 맞춤", 12-22 #691): 위끝을 정하지 않고 내용만큼 아래에서 올라온다. 최대 = 화면 높이 − 56px(넘치면 body 안에서 스크롤). 줄이 생기면 아래 끝은 그대로 위끝만 올라간다. 손잡이·끌기는 없다.
   - 손잡이: 누르기(Enter·Space 포함)로 오가고, 끌면 위끝이 손가락을 따른다. 놓으면 settle()이 고른다.
   - 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)는 onclose로 알리기만 한다. history는 쓰는 쪽이 다룬다
     (열 때 pushState, 높이 바꾸기 replaceState, 닫기 history.back(), web-client-parts.md 1-3 "뒤로 가기").
@@ -33,7 +34,7 @@
 
 	type Props = {
 		title: string;
-		size?: SheetSize;
+		size?: SheetSize | 'fit';
 		/** 두 높이(손잡이). 한 높이 시트는 false. */
 		sizable?: boolean;
 		/** 공개 후 기본 높이(위끝 15%). */
@@ -161,7 +162,7 @@
 			pointerId: e.pointerId,
 			startY: e.clientY,
 			startTop,
-			start: size,
+			start: size === 'full' ? 'full' : 'base',
 			hostHeight,
 			baseTop: baseTopPx(hostHeight),
 			samples: [{ t: e.timeStamp, y: e.clientY }]
@@ -234,6 +235,7 @@
 	<div
 		class="sheet surface-paper"
 		class:full={size === 'full'}
+		class:fit={size === 'fit'}
 		class:tall
 		class:dragging={dragTop !== null}
 		style:--drag-top={dragTop === null ? undefined : `${dragTop}px`}
@@ -316,6 +318,12 @@
 	}
 	.sheet.full {
 		--size-top: 0px;
+	}
+	/* 내용 높이: 위끝은 내용이 정한다. 키보드가 있어도 머리(56px) 아래까지만 올라온다 */
+	.sheet.fit {
+		top: auto;
+		max-height: calc(100dvh - 56px - var(--kb, 0px));
+		transition: none;
 	}
 	/* 키보드가 있는 동안은 top 전환을 끈다: iOS가 보이는 영역을 밀 때 --vv-top이 계속 바뀌는데 220ms 전환이 따라오기를 늦춰 틈이 보인다(bottom은 전환이 없다). */
 	:global(html[data-kb]) .sheet {

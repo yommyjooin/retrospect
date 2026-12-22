@@ -117,8 +117,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 종이 글쓰기 Esc(#448)
 		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
 		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#506 401 포함) 여덟 파일
+		// + 글 칸을 눌러 고치기·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(#691) 다섯 파일
 		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'temp-saved']);
+		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'focus-color', 'more-menu-box', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'save-states', 'sheet-height', 'tap-to-edit', 'temp-saved']);
 		// 마당 내 답 지우기(#525) 네 파일
 		const madangDelete = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/madang-delete\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(madangDelete?.[1]?.split(' ').sort()).toEqual(['failures', 'flow', 'same-window', 'window-lines']);
@@ -229,6 +230,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 열린 시즌의 내 답 읽기도 글을 바꿀 수 없는 글 칸이다. WebKit의 읽기 전용 칸 키 처리(#439)를 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/read-mode\.e2e\.ts$/m);
+	});
+
+	it('web-e2e-webkit 작업이 글 칸을 눌러 고치기 파일을 돌린다(#691)', () => {
+		// 글 칸 누름·고르기·길게 누름은 iOS Safari에서 다르게 움직일 수 있다. 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/tap-to-edit\.e2e\.ts$/m);
 	});
 
 	it('web-e2e-webkit 작업이 아래 탭 넷 파일을 돌린다(#489)', () => {
@@ -395,6 +402,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/azit-hanmadi',
 			'tests/acceptance/writer-esc/writer-esc.e2e.ts',
 			'tests/acceptance/my-answer/read-mode.e2e.ts',
+			'tests/acceptance/my-answer/tap-to-edit.e2e.ts',
 			'tests/acceptance/azit-tab/tabs.e2e.ts',
 			'tests/acceptance/madang-delete/flow.e2e.ts',
 			'tests/acceptance/azit-layout',
