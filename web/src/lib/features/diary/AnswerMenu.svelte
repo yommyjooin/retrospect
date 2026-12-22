@@ -1,12 +1,12 @@
 <!--
   다이어리 답 동작 메뉴(#483, design/current/action-menu-1216.md 안 ① 다듬은 안 M-1–M-7, 열기·포커스 #700): ⋯ 옆에 붙는 작은 메뉴.
-  직접 만든 menu다(2026-12-22 #700, Bits UI DropdownMenu에서 바꿈). 이유: 명세가 "손을 뗄 때 연다·미끄러져 떼면 열지 않는다·포인터로 열면 메뉴 상자에 포커스·열린 그 누르기는 닫지 않는다"인데,
-  Bits UI는 눌릴 때·click에 열고 열 때 첫 줄에 포커스하며 덮개가 합성 click을 받아 닫는다. 이 네 가지를 Bits UI 안에서 뒤집는 것보다 이 규칙을 직접 쓰는 쪽이 짧고 시험이 안정한다.
-  - 열기: 손가락·마우스·펜은 누르기가 끝날 때(⋯ 안에서 뗄 때) 연다. 포인터로 엶 = 포커스는 메뉴 상자(`role="menu"`), 줄 강조 없음.
-    키보드(Enter·Space·↓·↑)로 엶 = 첫 줄에 포커스·강조(`data-highlighted`).
-  - 닫기: 투명 덮개가 바깥 누르기를 삼킨다. 덮개는 "덮개 위에서 시작한 누르기"만 센다(손을 뗀 뒤 따라오는 합성 click은 세지 않는다). 뒤로 가기·Esc도 닫는다. 닫으면 포커스는 ⋯.
-  - 줄: 같은 줄에서 누르고 뗀 click만 고른다. 미끄러져 뗀 것은 동작 없음. 키보드는 ↓↑(처음 누르면 첫 줄)·Home·End·Enter·Space.
-  - 메뉴는 body로 옮겨 그린다(위치는 ⋯ 기준: 아래 우선, 아래 자리가 (메뉴 + 탭 줄)보다 작으면 위, 화면 좌우 10px 안).
+  표준 메뉴 버튼 동작(WAI-ARIA 메뉴 버튼 패턴, 대표 12-22 "표준방식으로 바꿔")을 직접 쓴다. Bits UI는 안 쓴다: 이유는 `docs/engineering/frontend.md`.
+  - 열기: ⋯는 평범한 button이다. click에서 열고 닫는다(토글). ↓·↑ keydown에서도 연다. 누름(pointerdown·up)은 다루지 않는다.
+    포인터가 만든 click(`detail` > 0)이면 포커스는 메뉴 상자(`role="menu"`)·줄 강조 없음. 누름 없는 click(`detail` 0: Enter·Space·화면 읽기)·↓·↑이면 첫 줄 포커스·강조(`data-highlighted`).
+  - 메뉴 밖 누름: 열려 있는 동안 문서 캡처 pointerdown의 대상이 메뉴·⋯ 밖이면 그때 닫고(포커스는 ⋯), 그 누름의 pointerdown을 막아 아래 요소의 동작을 없앤다(compat 마우스 이벤트·포커스 이동이 안 온다).
+    뒤따르는 click은 그 누름 한 번 몫만 캡처에서 막는다(`swallowClick`, 다음 pointerdown·keydown에서 풀림, 시간 짐작 없음). 덮개 요소는 없다.
+  - 줄: 평범한 click. 같은 줄에서 누르고 뗀 것만 click이 온다. 눌림 모양만 pointer 이벤트로 그린다. 키는 ↓↑(처음 누르면 첫 줄)·Home·End·Esc·Tab(닫고 ⋯ 둘레 다음·이전 요소로)·Enter·Space.
+  - 메뉴는 body로 옮겨 그린다(위치는 ⋯ 기준: 아래 우선, 아래 자리가 (메뉴 + 탭 줄)보다 작으면 위, 화면 좌우 10px 안). 뒤로 가기도 메뉴만 닫는다.
   줄은 부르는 쪽이 정한다(model.ts rowsOf). 남의 답·개수는 모른다.
 -->
 <script lang="ts">
@@ -36,9 +36,6 @@
 	const GAP = 6;
 	const WIDTH = 232;
 
-	// 부품이 사라지면 문서 리스너도 걷는다
-	$effect(() => release);
-
 	$effect(() => {
 		diary.menuOpen = open;
 		return () => {
@@ -54,68 +51,52 @@
 		}
 	});
 
-	// ── 열기 ──────────────────────────────────────────────
-	// 시간 짐작 없이 "누름 한 번" 단위로 본다.
-	// - armed: ⋯ 위에서 시작한 누름이 아직 끝나지 않았다. 누름이 새로 시작할 때마다 다시 정한다.
-	// - eatClick: ⋯ 안에서 끝난 누름은 이미 pointerup에서 처리했다. 그 누름이 만든 click(손을 뗀 뒤 따라오는 합성 click) 하나를 버린다. 표시가 새지 않게 걸려 있는 동안만 문서 캡처 리스너(다음 pointerdown·keydown·⋯ 밖으로 간 click)가 푼다.
-	//   click이 안 오는 누름(iOS 길게 누름)이면 다음 누름의 시작이나 키 입력에서 풀린다. 포인터 없이 온 click(키보드·화면 읽기)은 표시가 없어 늘 처리한다.
-	let armed = false;
-	let eatClick = false;
-	let eatWatch: AbortController | null = null;
-
-	/** 버림 표시를 걸고, 그 누름 밖으로 새지 않게 문서 캡처 리스너를 건다. 풀리면 리스너도 걷는다 */
-	function startEat() {
-		release();
-		eatClick = true;
+	// 열려 있는 동안만: 메뉴 밖 누름의 시작에서 닫는다. 메뉴·⋯ 안의 누름은 메뉴 밖이 아니다
+	$effect(() => {
+		if (!open) return;
 		const ctl = new AbortController();
-		eatWatch = ctl;
 		const opts = { capture: true, signal: ctl.signal };
-		// 다음 누름의 시작·키 입력, 또는 ⋯ 밖으로 간 click(열린 덮개로 간 합성 click)에서 푼다
-		window.addEventListener('pointerdown', release, opts);
-		window.addEventListener('keydown', release, opts);
 		window.addEventListener(
-			'click',
+			'pointerdown',
 			(e) => {
-				if (!(e.target instanceof Node && trigger?.contains(e.target))) release();
+				const t = e.target;
+				if (t instanceof Node && (menu?.contains(t) || trigger?.contains(t))) return;
+				// 아래 요소가 이 누름으로 동작하지 않게 한다: compat 마우스 이벤트·포커스 이동을 막고, 뒤따르는 click은 한 번 막는다
+				e.preventDefault();
+				swallowClick();
+				close(true);
 			},
 			opts
 		);
-	}
-	function release() {
-		eatClick = false;
-		eatWatch?.abort();
-		eatWatch = null;
+		window.addEventListener('wheel', (e) => {
+			if (!(e.target instanceof Node && menu?.contains(e.target))) close(true);
+		}, { ...opts, passive: true });
+		return () => ctl.abort();
+	});
+
+	/** 메뉴 밖 누름 한 번이 만든 click 하나를 막는다. click이 안 오는 누름(끌기)이면 다음 pointerdown·keydown에서 풀린다 */
+	function swallowClick() {
+		const ctl = new AbortController();
+		const opts = { capture: true, signal: ctl.signal };
+		window.addEventListener(
+			'click',
+			(e) => {
+				e.stopImmediatePropagation();
+				e.preventDefault();
+				ctl.abort();
+			},
+			opts
+		);
+		window.addEventListener('pointerdown', () => ctl.abort(), opts);
+		window.addEventListener('keydown', () => ctl.abort(), opts);
 	}
 
-	function inside(e: PointerEvent, el: HTMLElement): boolean {
-		const r = el.getBoundingClientRect();
-		return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-	}
-	function onTriggerDown(e: PointerEvent) {
-		release();
-		armed = !(e.pointerType === 'mouse' && e.button !== 0);
-	}
-	function onTriggerUp(e: PointerEvent) {
-		if (!armed || !trigger) return;
-		armed = false;
-		if (!inside(e, trigger)) return;
-		startEat();
-		void openMenu(false);
-	}
-	function onTriggerCancel() {
-		armed = false;
-		release();
-	}
-	function onTriggerClick() {
-		if (eatClick) {
-			release();
-			return;
-		}
+	// ── 열기·닫기 ──────────────────────────────────────────
+	function onTriggerClick(e: MouseEvent) {
 		if (open) close(true);
-		else void openMenu(true);
+		else void openMenu(e.detail === 0);
 	}
 	function onTriggerKey(e: KeyboardEvent) {
-		release();
 		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
 			e.preventDefault();
 			void openMenu(true);
@@ -123,10 +104,7 @@
 	}
 
 	async function openMenu(byKeyboard: boolean) {
-		if (open) return;
 		pressed = null;
-		pressRow = null;
-		scrimPress = null;
 		current = null;
 		placed = false;
 		open = true;
@@ -136,14 +114,9 @@
 		placed = true;
 		// 보이는 뒤에야 포커스가 간다(숨긴 요소는 포커스를 받지 않는다)
 		await tick();
-		if (!menu) return;
-		if (byKeyboard) {
-			const first = rows[0];
-			if (first) focusRow(first);
-			else menu.focus({ preventScroll: true });
-		} else {
-			menu.focus({ preventScroll: true });
-		}
+		const first = rows[0];
+		if (byKeyboard && first) focusRow(first);
+		else menu?.focus({ preventScroll: true });
 	}
 
 	function place(m: HTMLElement, t: HTMLElement) {
@@ -161,7 +134,6 @@
 		left = Math.max(PADDING.left, Math.min(left, vw - PADDING.right - w));
 		pos = { top, left };
 	}
-
 	/** 열린 채 회전·크기가 바뀌면 ⋯를 따라 자리를 다시 잡는다 */
 	function replace() {
 		if (open && menu && trigger) place(menu, trigger);
@@ -172,35 +144,10 @@
 		open = false;
 		current = null;
 		pressed = null;
-		scrimPress = null;
 		if (returnFocus) trigger?.focus({ preventScroll: true });
 	}
 
-	// ── 덮개: 덮개 위에서 시작해 제자리에서 끝난 누름(탭) 하나만 닫는다 ─────
-	// 누름이 시작될 때마다 앞 기록을 덮어쓴다(남는 표시 없음). 탭이 끝나면 `tapped`로 적고, 그 누름의 click에서 닫는다.
-	// 닫는 일을 pointerup이 아니라 그 click에서 하는 이유: 덮개가 그 click을 받아야 덮개 밑 화면(아래 탭 등)이 그 click을 받지 않는다(M-4 "그 자리의 동작은 하지 않는다").
-	// 열 때 따라오는 합성 click(포인터 기록 없음, detail > 0)은 무시한다. 포인터 없이 온 click(detail 0: 키보드·화면 읽기)만 바로 닫는다.
-	/** 끌기로 보는 거리(px). 손가락·마우스가 이보다 움직이면 탭이 아니다 */
-	const TAP_SLOP = 10;
-	let scrimPress: { id: number; x: number; y: number; tapped: boolean } | null = null;
-	function scrimPointerDown(e: PointerEvent) {
-		scrimPress = { id: e.pointerId, x: e.clientX, y: e.clientY, tapped: false };
-	}
-	function scrimPointerUp(e: PointerEvent) {
-		const p = scrimPress;
-		if (!p || p.id !== e.pointerId) return;
-		if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_SLOP) scrimPress = null;
-		else p.tapped = true;
-	}
-	function scrimClick(e: MouseEvent) {
-		const tapped = scrimPress?.tapped === true;
-		scrimPress = null;
-		if (tapped || e.detail === 0) close(true);
-	}
-
 	// ── 줄 ────────────────────────────────────────────────
-	let pressRow: Row | null = null;
-
 	function rowEls(): HTMLElement[] {
 		return menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
 	}
@@ -215,27 +162,12 @@
 		close(row === 'leave_again');
 		onpick(row);
 	}
-	function rowDown(row: Row) {
-		pressRow = row;
-		pressed = row;
-	}
+	/** 눌림 모양: 줄 위에 눌려 있는 동안만. 줄 밖으로 가거나 떼면 사라진다(동작은 click 한 길) */
 	function rowMove(e: PointerEvent, row: Row, el: HTMLElement) {
 		if (pressed === null) return;
-		pressed = inside(e, el) ? row : null;
-	}
-	function rowUp() {
-		pressed = null;
-	}
-	function rowLeave(e: PointerEvent) {
-		// 마우스는 줄 밖으로 나가면 눌림이 풀린다(터치는 rowMove가 자리로 본다)
-		if (e.pointerType === 'mouse') pressed = null;
-	}
-	function rowClick(e: MouseEvent, row: Row) {
-		// 같은 줄에서 누르고 뗀 click만 고른다. 포인터 없이 온 click(화면 읽기)은 그 줄을 고른다
-		if (pressRow !== null && pressRow !== row) return;
-		pressRow = null;
-		e.preventDefault();
-		select(row);
+		const r = el.getBoundingClientRect();
+		const on = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+		pressed = on ? row : null;
 	}
 
 	function onMenuKey(e: KeyboardEvent) {
@@ -260,7 +192,7 @@
 			next?.focus();
 			return;
 		} else if (e.key === 'Enter' || e.key === ' ') {
-			// 고른 줄이 없으면 아무 일도 없다. 있으면 그 줄의 click이 아니라 여기서 고른다
+			// 고른 줄이 없으면 아무 일도 없다
 			e.preventDefault();
 			if (current !== null) select(current);
 			return;
@@ -269,6 +201,7 @@
 		const row = list[target];
 		if (row) focusRow(row);
 	}
+
 	/** ⋯의 탭 차례 앞(-1)·뒤(1) 요소. 글쓰기 시트 같은 모달 안이면 그 안에서만 찾는다. 없으면 null(⋯에 둔다) */
 	function tabNeighbor(dir: 1 | -1): HTMLElement | null {
 		if (!trigger) return null;
@@ -306,6 +239,8 @@
 	}
 </script>
 
+<svelte:window onpointerup={() => (pressed = null)} onpointercancel={() => (pressed = null)} onresize={replace} />
+
 <button
 	bind:this={trigger}
 	type="button"
@@ -315,9 +250,6 @@
 	aria-expanded={open}
 	data-state={open ? 'open' : 'closed'}
 	data-answer-id={answerId}
-	onpointerdown={onTriggerDown}
-	onpointerup={onTriggerUp}
-	onpointercancel={onTriggerCancel}
 	onclick={onTriggerClick}
 	onkeydown={onTriggerKey}
 	oncontextmenu={(e) => e.preventDefault()}
@@ -325,54 +257,38 @@
 	<PixelIcon glyph="more" />
 </button>
 
-<svelte:window onpointerup={rowUp} onpointercancel={rowUp} onresize={replace} />
-
 {#if open}
-	<div use:portal class="dm-layer">
-		<!-- 투명 덮개: 메뉴 밖 어디를 눌러도 닫히고, 눌린 자리의 동작은 하지 않는다 -->
-		<div
-			class="dm-scrim"
-			aria-hidden="true"
-			onpointerdown={scrimPointerDown}
-			onpointerup={scrimPointerUp}
-			onpointercancel={() => (scrimPress = null)}
-			onmousedown={keepFocus}
-			onwheel={() => close(true)}
-			onclick={scrimClick}
-		></div>
-		<div
-			bind:this={menu}
-			class="dm-content"
-			role="menu"
-			tabindex="-1"
-			aria-label={messages.actions}
-			style:top="{pos.top}px"
-			style:left="{pos.left}px"
-			style:visibility={placed ? 'visible' : 'hidden'}
-			onkeydown={onMenuKey}
-			onmousedown={keepFocus}
-		>
-			{#each rows as row (row)}
-				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<div
-					class="dm-item {row === 'delete' ? 'dm-danger' : ''}"
-					class:dm-pressed={pressed === row}
-					role="menuitem"
-					tabindex="-1"
-					data-highlighted={current === row ? '' : undefined}
-					onpointerdown={() => rowDown(row)}
-					onpointermove={(e) => rowMove(e, row, e.currentTarget)}
-					onpointerup={rowUp}
-					onpointerleave={rowLeave}
-					onpointercancel={rowUp}
-					onclick={(e) => rowClick(e, row)}
-					onfocus={() => onRowFocus(row)}
-					onblur={() => onRowBlur(row)}
-				>
-					{rowLabel[row]}
-				</div>
-			{/each}
-		</div>
+	<div
+		use:portal
+		bind:this={menu}
+		class="dm-content"
+		role="menu"
+		tabindex="-1"
+		aria-label={messages.actions}
+		style:top="{pos.top}px"
+		style:left="{pos.left}px"
+		style:visibility={placed ? 'visible' : 'hidden'}
+		onkeydown={onMenuKey}
+		onmousedown={keepFocus}
+	>
+		{#each rows as row (row)}
+			<!-- svelte-ignore a11y_click_events_have_key_events -->
+			<div
+				class="dm-item {row === 'delete' ? 'dm-danger' : ''}"
+				class:dm-pressed={pressed === row}
+				role="menuitem"
+				tabindex="-1"
+				data-highlighted={current === row ? '' : undefined}
+				onpointerdown={() => (pressed = row)}
+				onpointermove={(e) => rowMove(e, row, e.currentTarget)}
+				onpointerleave={(e) => e.pointerType === 'mouse' && (pressed = null)}
+				onclick={() => select(row)}
+				onfocus={() => onRowFocus(row)}
+				onblur={() => onRowBlur(row)}
+			>
+				{rowLabel[row]}
+			</div>
+		{/each}
 	</div>
 {/if}
 
@@ -400,14 +316,7 @@
 		outline: 3px solid var(--cta);
 		outline-offset: -3px;
 	}
-	/* 메뉴는 body로 옮겨 그려서 이 부품 밖 DOM이다. 덮개·메뉴·줄은 :global 없이 쓸 수 없다 */
-	:global(.dm-scrim) {
-		position: fixed;
-		inset: 0;
-		z-index: 30;
-		/* 덮개 위 끌기가 뒤 화면을 밀지 않는다 */
-		touch-action: none;
-	}
+	/* 메뉴는 body로 옮겨 그려서 이 부품 밖 DOM이다. 메뉴·줄은 :global 없이 쓸 수 없다 */
 	:global(.dm-content) {
 		position: fixed;
 		z-index: 31;
