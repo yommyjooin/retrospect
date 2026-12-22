@@ -44,9 +44,6 @@
 	import Room from './Room.svelte';
 	import StartArt from './StartArt.svelte';
 
-	/** 알림 줄이 보이는 시간(flows 11 "기념품 카드 누름", 화면 상수) */
-	const NOTICE_MS = 2000;
-
 	const uid = $props.id();
 	const newTitleId = `${uid}-new-title`;
 	const newLineId = `${uid}-new`;
@@ -83,7 +80,6 @@
 		view = { kind: 'loading' };
 		savedList = null;
 		pulse = null;
-		notice = null;
 		const res = await loadMyAzit();
 		// 쓰기 안내 숨김은 방을 그리기 전에 안다(숨긴 사람에게 안내가 잠깐 보이지 않게)
 		await hintLoaded;
@@ -187,26 +183,14 @@
 	// --- 기념품 카드 누름(#691) ---
 	/** 반짝할 기념품과 누른 횟수(같은 카드를 다시 눌러도 다시 반짝하게 횟수를 세어 넘긴다) */
 	let pulse = $state<{ key: { object_type: string; year: number }; n: number } | null>(null);
-	/** 알림 줄이 보이는 카드(한 번에 하나)와 누른 횟수(다시 누르면 2초를 새로 센다) */
-	let notice = $state<{ id: string; n: number } | null>(null);
 	let presses = 0;
 	const cardId = (k: { object_type: string; year: number }) => `${k.object_type}-${k.year}`;
 
 	function pressCard(k: { object_type: string; year: number }) {
 		presses += 1;
-		// 움직임 줄이기면 빛·별·튀기가 없고 알림 줄만 바뀐다
+		// 움직임 줄이기면 빛·별·튀기가 없다(알림 줄은 두지 않는다, #714)
 		if (!reduced) pulse = { key: { object_type: k.object_type, year: k.year }, n: presses };
-		notice = { id: cardId(k), n: presses };
 	}
-	// 알림 줄은 2초 뒤 없어진다. 다시 누르면(`notice`가 새 값) 앞 시간을 버리고 새로 센다. 화면을 떠나면 정리한다
-	$effect(() => {
-		const shown = notice;
-		if (shown === null) return;
-		const t = setTimeout(() => {
-			if (notice === shown) notice = null;
-		}, NOTICE_MS);
-		return () => clearTimeout(t);
-	});
 
 	function saved(list: string[]) {
 		savedList = list;
@@ -295,18 +279,14 @@
 		<ListArea {topSignal} title={messages.keepsakesLabel}>
 			{#each items as k (cardId(k))}
 				{#if k.state === 'received'}
-					<!-- 받은 기념품 카드: 단추 하나가 카드 전체(#691). 알림 줄은 단추 밖 형제(`role=status`는 단추 안에서 읽히지 않는다)이고 카드의 빈 줄 자리에 겹쳐 놓는다 -->
+					<!-- 받은 기념품 카드: 단추 하나가 카드 전체(#691). 누르면 방 안 그 기념품이 튄다. 알림 줄은 없다(#714) -->
 					<div class="item surface-paper" role="listitem">
 						<button type="button" class="card" aria-label={messages.keepsakeView(spokenKeepsakeName(k))} onclick={() => pressCard(k)}>
 							<Stamp keepsake={k} />
-							<span class="tx">
+							<span class="tx alone">
 								<b class="nm">{keepsakeName(k)}</b>
-								<span class="line"></span>
 							</span>
 						</button>
-						<span class="note-line" role="status">
-							{#if notice?.id === cardId(k)}{#key notice.n}{messages.keepsakeNotice}{/key}{/if}
-						</span>
 					</div>
 				{:else}
 					<div class="item surface-paper" role="listitem">
@@ -568,12 +548,17 @@
 		gap: 2px;
 		padding-top: var(--tx-top);
 	}
-	/* 이름 줄: 한 줄, 넘치면 끝을 말줄임 */
+	/* 받은 카드는 이름만 있다: 우표 오른쪽 칸의 세로 가운데 */
+	.tx.alone {
+		justify-content: center;
+		padding-top: 0;
+	}
+	/* 이름 줄: 우표 오른쪽 칸 가운데, 한 줄, 넘치면 끝을 말줄임. 글꼴은 간판체(system.md 1절 "기념품 이름 한 줄" 예외, #714) */
 	.nm {
 		display: block;
-		height: var(--name-h);
-		font: var(--t-title);
-		line-height: var(--name-h);
+		min-height: var(--name-h);
+		font: var(--t-scene);
+		text-align: center;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -583,16 +568,5 @@
 		min-height: var(--line-h);
 		font: var(--t-meta);
 		color: var(--tx-meta);
-	}
-	/* 알림 줄: 받은 카드의 빈 줄 자리. 누르는 것을 가로채지 않는다 */
-	.note-line {
-		position: absolute;
-		top: calc(2px + var(--card-pad-y) + var(--tx-top) + var(--name-h) + 2px);
-		left: calc(2px + var(--card-pad-l) + var(--stamp-w) + var(--card-gap));
-		right: 14px;
-		min-height: var(--line-h);
-		font: var(--t-meta-strong);
-		color: var(--postage-0-art);
-		pointer-events: none;
 	}
 </style>
