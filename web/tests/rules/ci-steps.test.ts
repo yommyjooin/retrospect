@@ -166,6 +166,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 넓은 화면 가운데 한 칸(#457) 다섯 파일
 		const centerColumn = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/center-column\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(centerColumn?.[1]?.split(' ').sort()).toEqual(['scene-scale', 'screens', 'sheet', 'toast', 'widths']);
+		// 마당 불러오기 점·트리 반짝 쉼(#691) 네 파일
+		const yardLoading = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-loading\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(yardLoading?.[1]?.split(' ').sort()).toEqual(['loading-dots', 'small-dots', 'tree-focus', 'tree-pulse']);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
