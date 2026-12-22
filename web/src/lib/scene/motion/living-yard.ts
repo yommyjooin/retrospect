@@ -299,7 +299,9 @@ function buildKids(r: () => number, ctx: Ctx): EventPlan | null {
 				const target = who === 0 ? ids[1]!.x + UNIT : ids[0]!.x + KID.w - 3 * UNIT;
 				const bx = from + (target - from) * s.ball;
 				const by = top + 3 * UNIT - Math.sin(Math.PI * s.ball) * 3 * UNIT + s.ball * 3 * UNIT;
-				pixels.push({ x: Math.round(bx), y: Math.round(by), w: 2 * UNIT, h: 2 * UNIT, color: '#FFFFFF', alpha });
+				// 눈밭 위에서 보이도록 눈덩이에 푸른 테두리를 두른다
+				pixels.push({ x: Math.round(bx), y: Math.round(by), w: 2 * UNIT, h: 2 * UNIT, color: '#7F8CC8', alpha });
+				pixels.push({ x: Math.round(bx) + 1, y: Math.round(by) + 1, w: 2 * UNIT - 2, h: 2 * UNIT - 2, color: '#FFFFFF', alpha });
 				const left = Math.min(kid.x, bx);
 				const right = Math.max(kid.x + KID.w, bx + 2 * UNIT);
 				box = { x: Math.round(left), y: top - air, w: Math.round(right - left), h: KID.h + air };
@@ -316,7 +318,7 @@ function buildKids(r: () => number, ctx: Ctx): EventPlan | null {
 				];
 				for (const [dx, dy] of offs) {
 					const px = Math.min(kid.x + KID.w - UNIT, Math.max(kid.x, cx + dx));
-					pixels.push({ x: Math.round(px), y: top + 4 * UNIT + dy, w: UNIT, h: UNIT, color: '#FFFFFF', alpha: alpha * (1 - s.puff * 0.3) });
+					pixels.push({ x: Math.round(px), y: top + 4 * UNIT + dy, w: UNIT, h: UNIT, color: '#9FAAE0', alpha: alpha * (1 - s.puff * 0.3) });
 				}
 			}
 			all.push(box);

@@ -43,7 +43,7 @@ export const FLAKES: readonly Flake[] = Array.from({ length: FLAKE_COUNT }, (_v,
 	x: ((k * 0.381966) % 1) * 0.92 + 0.04,
 	speed: 0.16 + ((k * 7) % 5) * 0.035,
 	phase: (k * 0.618034) % 1,
-	size: (k % 3 === 0 ? 2 : 1) as 1 | 2
+	size: k % 3 === 0 ? 2 : 1
 }));
 
 /** 눈 한 알의 자리(창 안 0–1): 시간 t(ms)에 위에서 아래로 내려오며 좌우로 살짝 흔들린다 */

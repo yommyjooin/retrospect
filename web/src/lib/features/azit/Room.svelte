@@ -9,14 +9,20 @@
     `drop`이면 그 기념품이 위에서 떨어진다(도착 장면). 방 위에 올릴 것(말풍선 등)은 `children`.
   - `pulse`(12-22 #691, flows 11 "기념품 카드 누름"): 카드를 누른 기념품 하나가 반짝한다(빛과 별이 한 번 일고 그림이 8px 한 번 튄다, 0.8초). `n`이 바뀔 때마다(같은 카드를 다시 눌러도) 처음부터 다시 한다.
     그 기념품이 방에 없으면 아무 일도 없다. 움직임 줄이기면 global.css가 애니메이션을 꺼서 그림은 그대로다.
+  - 창밖(#714 F3, flows 11 "아지트 방 F2·F3·F4"): 창 `<g data-azit-window data-time data-snow>` 하나. 보는 기기의 지역 시각·월로 하늘(새벽·낮·노을·밤)과 눈(내림·가끔·없음)을 정한다. 방 불빛은 그대로다.
+    시각대가 바뀌는 정각(0·5·8·16·19시)에 맞춰 한 번 깨어 다시 정하고(달력 경계라 움직임 시계가 아니다), 탭이 다시 보일 때도 다시 정한다.
+    눈은 requestAnimationFrame이 쌓은 시간으로 내린다(12fps 걸음). 움직임 줄이기면 눈이 멈춘 그림(내림일 때만 눈이 보인다)이다. 서버 값·저장 없음.
   - 방 그림은 장식이다: 누르는 곳이 없다. 넓은 화면은 칸 폭에 맞춰 커진다.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
+	import { createFrameLoop } from '#lib/scene/motion/frame-loop.js';
+	import { prefersReducedMotion } from '#lib/scene/motion/index.js';
 	import { keepsakeName, type KeepsakeKey } from './keepsake';
 	import { messages } from './messages';
-	import { avatarFoot, avatarFootPoint, OUTLINE, ROOM_VIEW, ROOM_VIEW_FIXED, roomDraws, type Draw, type Rect } from './room-art';
+	import { avatarFoot, avatarFootPoint, OUTLINE, ROOM_VIEW, ROOM_VIEW_FIXED, roomDraws, windowDraws, windowFlake, type Draw, type Rect } from './room-art';
+	import { FLAKES, flakeAt, nextWindowChange, snowFalling, windowView } from './window-view';
 
 	type Highlight = { kind: 'shelf' } | { kind: 'keepsake'; key: KeepsakeKey; drop?: boolean };
 	type Props = {
@@ -50,6 +56,74 @@
 	const person = $derived(toPersonIcon(icon));
 
 	const sameKey = (a: KeepsakeKey, b: KeepsakeKey) => a.object_type === b.object_type && a.year === b.year;
+
+	// --- 창밖 ---
+	let sky = $state(windowView(new Date()));
+	let reduced = $state(true);
+	/** 눈 시계(ms): 그릴 때마다 쌓는다. 12fps 걸음으로 `snowT`가 바뀐다 */
+	let snowT = $state(0);
+	let clock = 0;
+	const SNOW_STEP_MS = 83;
+	/** 움직임 줄이기의 눈 그림이 서는 시각(ms) */
+	const STILL_SNOW_T = 4_000;
+
+	function refreshWindow() {
+		const next = windowView(new Date());
+		if (next.time !== sky.time || next.snow !== sky.snow) sky = next;
+	}
+
+	const flakes = $derived.by(() => {
+		if (sky.snow === 'none') return [];
+		const t = reduced ? STILL_SNOW_T : snowT;
+		// 움직임 줄이기: 눈이 멈춘 그림은 내림일 때만(가끔은 그림이 없다)
+		if (reduced ? sky.snow !== 'falls' : !snowFalling(sky.snow, t)) return [];
+		return FLAKES.map((f) => {
+			const at = flakeAt(f, t);
+			return windowFlake(at.x, at.y, f.size);
+		});
+	});
+
+	const snowLoop = createFrameLoop((dt) => {
+		clock += dt;
+		const step = Math.floor(clock / SNOW_STEP_MS) * SNOW_STEP_MS;
+		if (step !== snowT) snowT = step;
+	});
+
+	onMount(() => {
+		const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reduced = prefersReducedMotion((q) => window.matchMedia(q));
+		const onMotion = () => (reduced = query.matches);
+		query.addEventListener('change', onMotion);
+		// 창이 바뀔 수 있는 다음 정각에 한 번 깨어 다시 정한다. 탭이 숨겨져 있었으면 다시 보일 때 정한다
+		let wake: ReturnType<typeof setTimeout> | undefined;
+		const schedule = () => {
+			clearTimeout(wake);
+			const now = new Date();
+			wake = setTimeout(() => {
+				refreshWindow();
+				schedule();
+			}, nextWindowChange(now).getTime() - now.getTime() + 50);
+		};
+		const onVisible = () => {
+			if (document.visibilityState !== 'visible') return;
+			refreshWindow();
+			schedule();
+		};
+		schedule();
+		document.addEventListener('visibilitychange', onVisible);
+		return () => {
+			clearTimeout(wake);
+			document.removeEventListener('visibilitychange', onVisible);
+			query.removeEventListener('change', onMotion);
+			snowLoop.stop();
+		};
+	});
+
+	// 눈이 내릴 수 있는 달이고 움직임 줄이기가 아니면 눈 시계를 돌린다
+	$effect(() => {
+		const run = sky.snow !== 'none' && !reduced;
+		untrack(() => (run ? snowLoop.start() : snowLoop.stop()));
+	});
 </script>
 
 {#snippet rects(list: readonly Rect[])}
@@ -69,6 +143,11 @@
 		<line x1={item.line.a[0]} y1={item.line.a[1]} x2={item.line.b[0]} y2={item.line.b[1]} stroke={item.line.color} stroke-width={item.line.width} />
 	{:else if item.kind === 'rects'}
 		{@render rects(item.rects)}
+	{:else if item.kind === 'window'}
+		<g data-azit-window data-time={sky.time} data-snow={sky.snow} aria-hidden="true">
+			{#each windowDraws(sky.time) as inner, n (n)}{@render node(inner)}{/each}
+			{@render rects(flakes)}
+		</g>
 	{:else if item.kind === 'part'}
 		{@const hot = highlight?.kind === 'shelf'}
 		<g
