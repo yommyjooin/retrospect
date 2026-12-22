@@ -526,6 +526,10 @@ jobs:
           for f in keepsake-name loading-center read-sheet-chip reveal-ask-line reveal-me-ring reveal-seats; do
             grep -q "acceptance/feedback-714/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # #714 1b 묶음(아지트 불러오기 점·공개일 질문 말풍선 없음·목록 캐시·도착 엽서)
+          for f in arrival-postcard azit-loading list-cache list-cache-accounts list-cache-edits reveal-bubble; do
+            grep -q "acceptance/feedback-714b/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
