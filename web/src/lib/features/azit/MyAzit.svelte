@@ -137,6 +137,7 @@
 	});
 	/** 멈춤 단추로 건 멈춤(화면이 떠 있는 동안만, 저장하지 않는다). 말풍선 부품이 쥐고 단추가 바꾼다 */
 	let userPaused = $state(false);
+	const pauseName = $derived(userPaused ? messages.bubbleResume : messages.bubblePause);
 	/** 말풍선 편집 단추: 판 보통 × 받음 × 닉네임 있음이면 늘 있다 */
 	const showEdit = $derived(view.kind === 'ready' && bubblesOn && named);
 	/** 멈춤 단추: 내 말풍선이 여럿일 때만(#691). 안내 말풍선·하나·빔에는 없다 */
