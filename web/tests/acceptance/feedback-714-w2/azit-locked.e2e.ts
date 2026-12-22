@@ -94,32 +94,37 @@ test.describe("four not-visible cases are one screen (11)", () => {
     for (const nickname of ["없는이름", STRANGER]) {
       await page.goto(roomPath(nickname));
       await waitLocked(page);
-      expect(await reallyShownTexts(page), `${nickname}: 팻말`).toContain(
-        nickname,
-      );
+      expect(
+        await reallyShownTexts(page, { skipHeadings: true }),
+        `${nickname}: 팻말`,
+      ).toContain(nickname);
     }
   });
 
-  test("the_nickname_is_written_only_once_on_the_sign_not_again_on_the_card", async ({
+  test("the_nickname_shows_only_on_the_sign_and_the_head_title_not_again_on_the_card", async ({
     page,
   }) => {
+    // 팻말(닉네임 그대로)과 보이는 머리 글 "{닉네임}의 아지트"(PM 판단 12-23)뿐. 카드 한 줄에는 닉네임이 없다
     await installApi(page, { loggedIn: true, ...world() });
     await page.goto(roomPath(STRANGER));
     await waitLocked(page);
-    const shown = await reallyShownTexts(page);
+    await expect(lockedHeading(page, STRANGER)).toBeVisible();
+    const shown = await reallyShownTexts(page, { skipHeadings: true });
     expect(
       shown.filter((t) => t.includes(STRANGER)),
-      JSON.stringify(shown),
+      `머리 글 밖: ${JSON.stringify(shown)}`,
     ).toEqual([STRANGER]);
   });
 
-  test("the_heading_for_screen_readers_is_nickname_s_azit", async ({
-    page,
-  }) => {
+  test("the_visible_head_title_is_nickname_s_azit", async ({ page }) => {
+    // PM 판단 12-23: "{닉네임}의 아지트"는 보이는 머리 글(heading)
     await installApi(page, { loggedIn: true, ...world() });
     await page.goto(roomPath(STRANGER));
     await waitLocked(page);
     await expect(lockedHeading(page, STRANGER)).toHaveCount(1);
+    await expect(lockedHeading(page, STRANGER)).toBeVisible();
+    const box = await lockedHeading(page, STRANGER).boundingBox();
+    expect(box?.width ?? 0, "1px 숨김 글이 아니다").toBeGreaterThan(20);
   });
 
   test("the_screen_has_no_keepsakes_no_season_list_and_no_try_again", async ({

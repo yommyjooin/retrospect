@@ -10,8 +10,10 @@ import { ME, q, standardSeeds } from "../flow-03/fake-api";
 import { YARD_PATH } from "../flow-03/helpers";
 import {
   expectAt,
+  flipLive,
   flipScreen,
   nextAnswer,
+  openMixedFlip,
   openPersonFlipFromSheet,
   openPersonFlipFromYard,
   openQuestionFlip,
@@ -156,6 +158,36 @@ test.describe("flip card author (6, 자리 표 9)", () => {
     await link.click();
     await expect.poll(() => decodedPath(page)).toBe(`/azit/${spaced}`);
     await expect.poll(() => asked).toContain(spaced);
+  });
+});
+
+test.describe("one-by-one flip card author (PM 판단 12-23: 넘겨보기와 같은 규칙)", () => {
+  test("one_by_one_flip_card_author_is_a_link_to_that_persons_azit_and_follows_the_card", async ({
+    page,
+  }) => {
+    // 연출 끝 장면 "한 통씩 넘겨 읽기"(연출을 아직 보지 않은 사람). 지금 장의 쓴 사람(aria-live "{닉네임}님의 답. …")의 아지트로 간다
+    await installHanmadi(page, [], { revealSeenAt: null });
+    await openMixedFlip(page);
+    const authorOf = async () => {
+      await expect(flipLive(page)).toHaveText(/님의 답\. /);
+      return (
+        (await flipLive(page).innerText()).split("님의 답. ")[0]?.trim() ?? ""
+      );
+    };
+    const first = await authorOf();
+    const link = await waitAzitLink(
+      flipScreen(page),
+      first === ME ? "me" : first,
+    );
+    await expectFaceAndNicknameInOneLink(link, first);
+    await nextAnswer(page).click();
+    await expect(flipLive(page)).not.toHaveText(
+      new RegExp(`^${first}님의 답\\. `),
+    );
+    const second = await authorOf();
+    if (second !== first) {
+      await waitAzitLink(flipScreen(page), second === ME ? "me" : second);
+    }
   });
 });
 

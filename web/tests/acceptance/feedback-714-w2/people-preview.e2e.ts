@@ -20,7 +20,7 @@ import {
   readSheet,
   unfoldPerson,
 } from "../flow-03/helpers";
-import { toPeopleTab } from "../read-sheet-people/helpers";
+import { exactPersonRow, toPeopleTab } from "../read-sheet-people/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -85,6 +85,46 @@ function hasPreviewOf(texts: string[], line: string): boolean {
     const head = t.replace(/…$/, "").trim();
     return head.length >= Math.min(6, line.length) && line.startsWith(head);
   });
+}
+
+interface PreviewInfo {
+  found: boolean;
+  ariaHidden: boolean;
+  lines: number;
+  cut: boolean;
+  text: string;
+}
+
+/** 읽기 시트 안에서 line의 머리(6글자 이상, "…" 허용)를 그린 글 요소를 찾아 모양을 잰다 */
+async function previewInfo(page: Page, line: string): Promise<PreviewInfo> {
+  return readSheet(page).evaluate((root, want) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+      const raw = (t.textContent ?? "").replace(/\s+/g, " ").trim();
+      const head = raw.replace(/…$/, "").trim();
+      const el = t.parentElement;
+      if (
+        !el ||
+        head.length < Math.min(6, want.length) ||
+        !want.startsWith(head)
+      )
+        continue;
+      const cs = getComputedStyle(el);
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+      const r = el.getBoundingClientRect();
+      return {
+        found: true,
+        ariaHidden: !!el.closest('[aria-hidden="true"]'),
+        lines: Math.round(r.height / lh),
+        cut:
+          raw.endsWith("…") ||
+          (cs.textOverflow === "ellipsis" &&
+            el.scrollWidth > el.clientWidth + 1),
+        text: raw,
+      };
+    }
+    return { found: false, ariaHidden: false, lines: 0, cut: false, text: "" };
+  }, line);
 }
 
 test.describe("people tab starts folded (20)", () => {
@@ -260,6 +300,43 @@ test.describe("folded person row preview (20)", () => {
     await openPeople(page);
     const texts = await textsInRowSlot(page, ME);
     expect(hasPreviewOf(texts, BODY.meQ0), JSON.stringify(texts)).toBe(true);
+  });
+
+  test("the_preview_is_aria_hidden_and_the_person_row_name_stays_nickname_and_answer_list", async ({
+    page,
+  }) => {
+    // PM 판단 12-23: 미리보기는 보이는 글이되 aria-hidden. 사람 줄 접근 이름은 지금 그대로("{닉네임}[(나)], 답 목록")
+    await installApi(page);
+    await openPeople(page);
+    const info = await previewInfo(page, BODY.skyQ0);
+    expect(info.found, "하늘 미리보기가 그려져 있다").toBe(true);
+    expect(info.ariaHidden, "미리보기는 aria-hidden").toBe(true);
+    await expect(exactPersonRow(page, "하늘")).toBeVisible();
+    await expect(exactPersonRow(page, ME, true)).toBeVisible();
+    const snapshot = await readSheet(page).ariaSnapshot();
+    expect(snapshot, "접근성 트리에 미리보기 글이 없다").not.toContain(
+      BODY.skyQ0.slice(0, 6),
+    );
+  });
+
+  test("a_long_first_line_is_cut_to_one_line_with_an_ellipsis", async ({
+    page,
+  }) => {
+    // PM 판단 12-23: 첫 줄 = 본문의 첫 줄바꿈까지. 그 줄을 한 줄 말줄임으로
+    const longLine =
+      "어묵탕을 끓이다가 창밖에 눈이 내려서 한참 동안 냄비 앞에 서서 눈송이를 세었고 그러다 국물이 다 졸아 버렸다";
+    const seeds: Seed[] = standardSeeds().map((x) =>
+      x.by === "가람" && x.q === 0
+        ? { ...x, body: `${longLine}\n둘째 줄 비밀` }
+        : x,
+    );
+    await installApi(page, { seeds });
+    await openPeople(page);
+    const info = await previewInfo(page, longLine);
+    expect(info.found, "가람 미리보기가 그려져 있다").toBe(true);
+    expect(info.lines, `한 줄: ${JSON.stringify(info)}`).toBe(1);
+    expect(info.cut, `말줄임: ${JSON.stringify(info)}`).toBe(true);
+    expect(info.text).not.toContain("둘째 줄");
   });
 
   test("the_preview_line_carries_no_counts", async ({ page }) => {

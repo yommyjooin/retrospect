@@ -33,8 +33,8 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 | 이름                                              | 뜻                                              | 정한 곳                                    |
 | ------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
 | 접힌 줄 접근 이름 `{질문}` / `{질문}, 내 답 있음` | 읽는 사람 [질문] 접힌 줄(공개일 질문 카드 포함) | 07 "접힌 줄" 표                            |
-| `[data-face-stack]` (aria-hidden)                 | 접힌 줄 단추 안 얼굴 묶음                       | test-designer(이 폴더). PM 확인 필요       |
-| `[data-face="me"]` / `[data-face="other"]`        | 묶음 안 얼굴 하나(내 얼굴 / 남의 얼굴)          | test-designer(이 폴더). PM 확인 필요       |
+| `[data-face-stack]` (aria-hidden)                 | 접힌 줄 단추 안 얼굴 묶음                       | test-designer, PM 받음(12-23)              |
+| `[data-face="me"]` / `[data-face="other"]`        | 묶음 안 얼굴 하나(내 얼굴 / 남의 얼굴)          | test-designer, PM 받음(12-23)              |
 | 묶음 안 글 `+{n}`                                 | 7명 이상일 때                                   | 07 "접힌 줄" 표                            |
 | 단추 `이 질문에 답 쓰기`(이름에 이 글이 든다)     | 펼친 줄 맨 아래 쓰기 줄                         | 07 "펼침" 표                               |
 | heading `{닉네임}의 아지트`                       | 아직 못 보는 아지트 화면                        | 11 "아직 못 보는 아지트" 글 줄             |
@@ -86,17 +86,19 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 
 ### 20. [함께한 사람] (`people-preview.e2e.ts`)
 
-| 명세 문장                               | 테스트                                                                                                                |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 2명이어도 모두 접힘(R4-C 안 씀)         | `with_only_two_people_every_person_row_still_starts_folded`, `with_three_people_every_person_row_still_starts_folded` |
-| 미리보기 = 첫 답의 첫 줄                | `a_folded_row_shows_the_first_line_of_that_persons_first_answer`                                                      |
-| 질문 글·우표 번호 없음                  | `the_preview_has_no_question_text_and_no_stamp_number`                                                                |
-| "첫 답"은 답 줄 순서(질문 순서)의 첫 답 | `the_first_answer_follows_the_question_order_not_the_order_it_was_written`                                            |
-| 첫 줄만                                 | `a_multi_line_first_answer_previews_only_its_first_line`                                                              |
-| 답 없는 시즌 주인은 미리보기 없음       | `an_answerless_owners_row_has_no_preview_line_and_no_placeholder`                                                     |
-| 펼치면 미리보기 없음                    | `unfolding_a_person_removes_the_preview_line_above_the_list`                                                          |
-| 내 줄(내 화면에서 나만 보는 답 포함)    | `my_row_previews_my_first_answer_even_when_it_is_private_on_my_screen`                                                |
-| 개수 없음(원칙)                         | `the_preview_line_carries_no_counts`                                                                                  |
+| 명세 문장                                             | 테스트                                                                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 2명이어도 모두 접힘(R4-C 안 씀)                       | `with_only_two_people_every_person_row_still_starts_folded`, `with_three_people_every_person_row_still_starts_folded` |
+| 미리보기 = 첫 답의 첫 줄                              | `a_folded_row_shows_the_first_line_of_that_persons_first_answer`                                                      |
+| 질문 글·우표 번호 없음                                | `the_preview_has_no_question_text_and_no_stamp_number`                                                                |
+| "첫 답"은 답 줄 순서(질문 순서)의 첫 답               | `the_first_answer_follows_the_question_order_not_the_order_it_was_written`                                            |
+| 첫 줄만                                               | `a_multi_line_first_answer_previews_only_its_first_line`                                                              |
+| 답 없는 시즌 주인은 미리보기 없음                     | `an_answerless_owners_row_has_no_preview_line_and_no_placeholder`                                                     |
+| 펼치면 미리보기 없음                                  | `unfolding_a_person_removes_the_preview_line_above_the_list`                                                          |
+| 내 줄(내 화면에서 나만 보는 답 포함)                  | `my_row_previews_my_first_answer_even_when_it_is_private_on_my_screen`                                                |
+| 미리보기는 aria-hidden, 사람 줄 이름 그대로(PM 12-23) | `the_preview_is_aria_hidden_and_the_person_row_name_stays_nickname_and_answer_list`                                   |
+| 첫 줄 = 첫 줄바꿈까지, 한 줄 말줄임(PM 12-23)         | `a_long_first_line_is_cut_to_one_line_with_an_ellipsis`                                                               |
+| 개수 없음(원칙)                                       | `the_preview_line_carries_no_counts`                                                                                  |
 
 ### 6·7·8·9. 얼굴 → 아지트 링크 (`azit-links.e2e.ts`)
 
@@ -105,6 +107,7 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 | 9 질문별 넘겨보기 쓴 사람                     | `question_flip_author_is_one_link_of_face_and_nickname_to_their_azit`, `pressing_the_flip_author_opens_their_azit_and_device_back_returns_to_the_yard_address`, `the_author_link_follows_the_card_when_flipping_to_the_next_person`, `a_nickname_with_a_space_opens_that_exact_azit_address` |
 | 9 내 카드 → `/azit`                           | `my_card_author_in_the_question_flip_links_to_my_own_azit`, `my_person_flip_from_my_ornament_links_to_my_own_azit`                                                                                                                                                                           |
 | 9 사람별 넘겨보기 머리                        | `person_flip_from_the_sheet_links_that_person_to_their_azit`                                                                                                                                                                                                                                 |
+| 9 한 통씩 넘겨 읽기 카드(PM 12-23: 같은 규칙) | `one_by_one_flip_card_author_is_a_link_to_that_persons_azit_and_follows_the_card`                                                                                                                                                                                                            |
 | 10 넘겨보기 한마디 쓴 사람                    | `a_comment_author_is_one_link_of_face_and_nickname_to_their_azit`, `my_own_comment_author_links_to_my_own_azit`                                                                                                                                                                              |
 | 10 지우기·숨기기는 링크 밖                    | `the_delete_button_on_my_comment_is_not_part_of_the_link_and_stays_on_the_card`, `the_hide_button_on_a_comment_to_my_answer_is_not_part_of_the_link_and_stays_on_the_card`                                                                                                                   |
 | 11 한 장 화면 한마디(남의 아지트·다이어리)    | `visited_azit_one_page_comment_author_links_to_their_azit`, `diary_one_page_comment_author_links_to_their_azit_and_mine_to_my_own`                                                                                                                                                           |
@@ -143,8 +146,8 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 | 11 "아직 못 보는 아지트" 표 줄                                    | 테스트                                                                                                                                                      |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 네 경우(없는 닉네임·함께한 시즌 없음·옛 닉네임·시즌 안 주소) 같다 | `unknown_nickname_no_joint_season_old_nickname_and_season_address_show_the_same_screen`                                                                     |
-| 팻말에 주소의 닉네임                                              | `the_sign_shows_the_nickname_from_the_address_even_for_an_unknown_nickname`, `the_nickname_is_written_only_once_on_the_sign_not_again_on_the_card`          |
-| heading                                                           | `the_heading_for_screen_readers_is_nickname_s_azit`                                                                                                         |
+| 팻말에 주소의 닉네임                                              | `the_sign_shows_the_nickname_from_the_address_even_for_an_unknown_nickname`, `the_nickname_shows_only_on_the_sign_and_the_head_title_not_again_on_the_card` |
+| 보이는 머리 글 "{닉네임}의 아지트"(PM 12-23)                      | `the_visible_head_title_is_nickname_s_azit`                                                                                                                 |
 | O의 아이콘·기념품·시즌 목록 없음, 다시 시도 없음                  | `the_screen_has_no_keepsakes_no_season_list_and_no_try_again`, `the_screen_reached_from_a_flip_card_shows_no_face_or_bubble_known_from_that_card`           |
 | 누를 것: "돌아가기"와 ←                                           | `the_screen_has_a_back_arrow_and_only_the_two_ways_back_to_press`                                                                                           |
 | "돌아가기"와 ←는 같은 곳                                          | `go_back_and_the_back_arrow_both_return_to_the_flip_i_came_from`                                                                                            |
@@ -173,17 +176,19 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 - `../azit-visit/entry.e2e.ts`: `my_own_row_has_no_azit_link` → `my_own_row_has_the_same_link_to_my_own_azit`(11 자리 표 8).
 - `../flow-02/helpers.ts` `personBubble`: 닉네임 뒤 짧은 글(›)을 받는다. `../flow-02/yard.e2e.ts`: `tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers` → `tapping_a_person_shows_nickname_and_reveal_date_with_only_the_azit_link_and_no_way_to_answers`.
 
-## 모호한 점
+## 모호한 점과 PM 판단(12-23)
 
-1. **시즌 관리 말풍선.** `10-season-manage.md`에 "누르면 전체 닉네임 말풍선"이 남아 있다. 11 자리 표 15(링크 하나)와 부딪친다. 시험은 11을 따른다.
-2. **나만 보는 답의 줄 이름.** 내 나만 보는 답만 있는 질문 줄도 "{질문}, 내 답 있음"인지 명세가 따로 말하지 않는다. 시험은 "내 답"이라 그렇게 본다(`my_private_answer_puts_my_face_first_…`).
-3. **내 카드의 접근 이름.** "내 답, 고치기" 류(content-writer). 시험은 글 `(나)`로 찾는다. 앞 판의 "나만 보는 답"이 이름에 드는 검사(`../flow-03/read-sheet.e2e.ts` `my_private_answer_shows_on_my_card_with_the_gray_only_me_label`)는 남겼다.
-4. **"첫 줄".** 줄바꿈 기준인지 보이는 줄(넘치면 "…") 기준인지. 시험은 줄바꿈 앞 글의 머리(6글자 이상, "…" 허용)가 보이면 받는다.
-5. **사람 줄 접근 이름.** 미리보기 줄이 사람 줄 단추 안에 들면 기존 `person_row_screen_reader_name_is_nickname_and_answer_list`(이름 정확히 "{닉네임}, 답 목록")가 깨진다. 단추 밖(또는 aria-describedby)이어야 하는지 명세에 없다.
-6. **"돌아가기" 글.** content-writer가 바꿀 수 있다. 바뀌면 `helpers.ts` `GO_BACK`, `../azit-visit/helpers.ts` `notVisibleBack` 두 곳을 고친다.
-7. **heading "{닉네임}의 아지트".** 보이는 제목인지 화면 읽기 전용인지. 시험은 접근성 트리에 있는지만 본다.
-8. **말풍선 ›.** 글자인지 그림인지. 시험은 둘 다 받는다(링크 글 끝 "›" 또는 오른쪽 끝 aria-hidden 장식).
-9. **r2 시안 카드 "얼굴 + 한 줄"과 명세 "O의 아이콘 없음".** 시험은 명세를 따른다(보이는 얼굴 그림이 O의 것인지는 보지 않고, 네 경우 같은 모양만 본다).
-10. **한 통씩 넘겨 읽기 카드 쓴 사람 링크.** 자리 표 9가 "넘겨보기"라 이것도 드는지. 쓰지 않았다.
-11. **내 카드에서 연 고치기의 "그만 고치기" 뒤.** 3절대로 내 답 읽기로 가는지, 시트로 돌아가는지. `../my-answer/edit-mode.e2e.ts` `after_reveal_close_with_changes_asks_and_stop_editing_returns_to_read_mode`는 3절대로 내 답 읽기를 본다(남김). `../azit-visit/yard-link.e2e.ts`는 보지 않는다.
-12. **얼굴 묶음 공개 이름**(`data-face-stack`, `data-face`)은 test-designer가 정했다. PM 확인이 필요하다.
+PM이 12-23에 모두 답했다. 테스트는 아래 답을 따른다.
+
+1. 시즌 관리 말풍선(`10-season-manage.md`) ↔ 11 자리 표 15: **11을 따른다**(링크 하나).
+2. 나만 보는 답만 있는 질문 줄도 "{질문}, 내 답 있음": **그렇다**.
+3. 내 카드의 접근 이름: **그대로**(content-writer. 테스트는 글 `(나)`로 찾는다).
+4. 사람 줄 미리보기: **보이는 글이되 aria-hidden.** 사람 줄 접근 이름은 지금 그대로("{닉네임}[(나)], 답 목록"). 기존 `person_row_screen_reader_name_is_nickname_and_answer_list`를 유지한다.
+5. "첫 줄": **본문의 첫 줄바꿈까지, 그 줄을 한 줄 말줄임으로.**
+6. "돌아가기" 글: **그대로**(바뀌면 `helpers.ts` `GO_BACK`, `../azit-visit/helpers.ts` `notVisibleBack`).
+7. "{닉네임}의 아지트": **보이는 머리 글(heading).**
+8. 말풍선 ›: **그대로**(글자·그림 둘 다 받는다).
+9. r2 시안 카드 얼굴: **명세대로**(O의 얼굴 없음, 없는 닉네임에도 같은 화면).
+10. 한 통씩 넘겨 읽기 카드 쓴 사람: **링크다**(넘겨보기와 같은 규칙). 테스트를 하나 더했다.
+11. 내 카드에서 연 고치기의 "그만 고치기" 뒤: **3절대로 "내 답 읽기".** `../my-answer/edit-mode.e2e.ts`가 본다.
+12. 얼굴 묶음 공개 이름(`data-face-stack`, `data-face`): **받는다.**

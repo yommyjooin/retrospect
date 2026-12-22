@@ -149,15 +149,18 @@ export const goBackControl = (p: Page) =>
   p
     .getByRole("button", { name: GO_BACK, exact: true })
     .or(p.getByRole("link", { name: GO_BACK, exact: true }));
-/** 화면 읽기용 머리 제목 "{닉네임}의 아지트"(11 "닉네임" 줄) */
+/** 보이는 머리 글 "{닉네임}의 아지트"(11 "닉네임" 줄, PM 판단 12-23 보이는 heading) */
 export const lockedHeading = (p: Page, nickname: string) =>
   p.getByRole("heading", { name: `${nickname}의 아지트`, exact: true });
 
 /**
  * 정말 보이는 글 조각들(화면 읽기용 숨긴 글·1px 상자·clip으로 자른 글·뷰포트 밖은 뺀다). 앞뒤 공백을 없앤 글 노드마다 하나.
  */
-export async function reallyShownTexts(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+export async function reallyShownTexts(
+  page: Page,
+  o: { skipHeadings?: boolean } = {},
+): Promise<string[]> {
+  return page.evaluate((skipHeadings) => {
     const out: string[] = [];
     const walker = document.createTreeWalker(
       document.body,
@@ -167,6 +170,11 @@ export async function reallyShownTexts(page: Page): Promise<string[]> {
       const t = (n.textContent ?? "").replace(/\s+/g, " ").trim();
       const el = n.parentElement;
       if (!t || !el) continue;
+      if (
+        skipHeadings &&
+        el.closest("h1, h2, h3, h4, h5, h6, [role='heading']")
+      )
+        continue;
       let hidden = false;
       for (let a: Element | null = el; a; a = a.parentElement) {
         const cs = getComputedStyle(a);
@@ -198,7 +206,7 @@ export async function reallyShownTexts(page: Page): Promise<string[]> {
       out.push(t);
     }
     return out;
-  });
+  }, o.skipHeadings ?? false);
 }
 
 /** 아래 탭(nav·tablist) 밖의 보이는 단추·링크 수 */
