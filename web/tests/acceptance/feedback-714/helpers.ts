@@ -129,57 +129,81 @@ export interface Diff {
   blobs: Blob[];
 }
 
-/** 사진 a와 b에서 채널 차이가 tol보다 큰 픽셀 */
+/**
+ * 사진 쌍마다 채널 차이가 tol보다 큰 픽셀 중, **모든 쌍에서** 다른 픽셀만 센다.
+ * 같은 장면을 두 번 찍은 쌍을 주면 한 번만 생긴 래스터 잡음(흐림 그림자를 다시 그릴 때 등)이 빠진다.
+ * minBlob 기기 픽셀보다 적은 덩어리도 잡음으로 버린다(count·box는 남은 덩어리로 낸다).
+ */
 export async function diffOf(
   page: Page,
-  a: string,
-  b: string,
+  pairs: readonly (readonly [string, string])[],
   gap: number,
+  minBlob = 0,
   tol = 6,
 ): Promise<Diff> {
   return page.evaluate(
-    ({ a, b, gap, tol }) => {
+    ({
+      pairs,
+      gap,
+      minBlob,
+      tol,
+    }: {
+      pairs: [string, string][];
+      gap: number;
+      minBlob: number;
+      tol: number;
+    }) => {
       const w = window as unknown as {
         __td714: Record<string, { w: number; h: number; d: Uint8ClampedArray }>;
       };
-      const A = w.__td714[a];
-      const B = w.__td714[b];
-      if (!A || !B) throw new Error("사진 없음");
-      if (A.w !== B.w || A.h !== B.h) throw new Error("사진 크기가 다르다");
-      const colMin = new Array<number>(A.w).fill(Infinity);
-      const colMax = new Array<number>(A.w).fill(-Infinity);
-      const colN = new Array<number>(A.w).fill(0);
-      let count = 0;
-      for (let y = 0; y < A.h; y += 1) {
-        for (let x = 0; x < A.w; x += 1) {
-          const i = (y * A.w + x) * 4;
-          const d = Math.max(
-            Math.abs((A.d[i] ?? 0) - (B.d[i] ?? 0)),
-            Math.abs((A.d[i + 1] ?? 0) - (B.d[i + 1] ?? 0)),
-            Math.abs((A.d[i + 2] ?? 0) - (B.d[i + 2] ?? 0)),
-          );
-          if (d <= tol) continue;
-          count += 1;
+      const shots = pairs.map(([a, b]) => {
+        const A = w.__td714[a];
+        const B = w.__td714[b];
+        if (!A || !B) throw new Error(`사진 없음: ${a}, ${b}`);
+        if (A.w !== B.w || A.h !== B.h) throw new Error("사진 크기가 다르다");
+        return [A, B] as const;
+      });
+      const first = shots[0];
+      if (!first) throw new Error("쌍이 없다");
+      const W = first[0].w;
+      const H = first[0].h;
+      const differs = (
+        A: { d: Uint8ClampedArray },
+        B: { d: Uint8ClampedArray },
+        i: number,
+      ) =>
+        Math.max(
+          Math.abs((A.d[i] ?? 0) - (B.d[i] ?? 0)),
+          Math.abs((A.d[i + 1] ?? 0) - (B.d[i + 1] ?? 0)),
+          Math.abs((A.d[i + 2] ?? 0) - (B.d[i + 2] ?? 0)),
+        ) > tol;
+      const colMin = new Array<number>(W).fill(Infinity);
+      const colMax = new Array<number>(W).fill(-Infinity);
+      const colN = new Array<number>(W).fill(0);
+      for (let y = 0; y < H; y += 1) {
+        for (let x = 0; x < W; x += 1) {
+          const i = (y * W + x) * 4;
+          if (!shots.every(([A, B]) => differs(A, B, i))) continue;
           colN[x] = (colN[x] ?? 0) + 1;
           colMin[x] = Math.min(colMin[x] ?? Infinity, y);
           colMax[x] = Math.max(colMax[x] ?? -Infinity, y);
         }
       }
-      const blobs: {
+      const all: {
         x0: number;
         x1: number;
         y0: number;
         y1: number;
         count: number;
       }[] = [];
-      let cur: (typeof blobs)[number] | null = null;
+      let cur: (typeof all)[number] | null = null;
       let empty = 0;
-      for (let x = 0; x < A.w; x += 1) {
+      for (let x = 0; x < W; x += 1) {
         const n = colN[x] ?? 0;
         if (n === 0) {
           empty += 1;
           if (cur && empty >= gap) {
-            blobs.push(cur);
+            all.push(cur);
             cur = null;
           }
           continue;
@@ -195,7 +219,9 @@ export async function diffOf(
           cur.count += n;
         }
       }
-      if (cur) blobs.push(cur);
+      if (cur) all.push(cur);
+      const blobs = all.filter((q) => q.count >= minBlob);
+      const count = blobs.reduce((n, q) => n + q.count, 0);
       const box =
         blobs.length === 0
           ? null
@@ -208,26 +234,42 @@ export async function diffOf(
             };
       return { count, box, blobs };
     },
-    { a, b, gap, tol },
+    {
+      pairs: pairs.map((q): [string, string] => [q[0], q[1]]),
+      gap,
+      minBlob,
+      tol,
+    },
   );
 }
 
-/** (a1 ≠ b1)이면서 (a2 ≠ b2)인 픽셀 수: 두 층의 그린 픽셀이 겹친 곳 */
+/** 두 층 픽셀이 겹친 수: pairs1의 모든 쌍에서 다르고 pairs2의 모든 쌍에서도 다른 픽셀 */
 export async function overlapOf(
   page: Page,
-  a1: string,
-  b1: string,
-  a2: string,
-  b2: string,
+  pairs1: readonly (readonly [string, string])[],
+  pairs2: readonly (readonly [string, string])[],
   tol = 6,
 ): Promise<number> {
   return page.evaluate(
-    ({ a1, b1, a2, b2, tol }) => {
+    ({
+      pairs1,
+      pairs2,
+      tol,
+    }: {
+      pairs1: [string, string][];
+      pairs2: [string, string][];
+      tol: number;
+    }) => {
       const w = window as unknown as {
         __td714: Record<string, { w: number; h: number; d: Uint8ClampedArray }>;
       };
-      const [P, Q, R, S] = [a1, b1, a2, b2].map((k) => w.__td714[k]);
-      if (!P || !Q || !R || !S) throw new Error("사진 없음");
+      const get = (k: string) => {
+        const v = w.__td714[k];
+        if (!v) throw new Error(`사진 없음: ${k}`);
+        return v;
+      };
+      const p1 = pairs1.map(([a, b]) => [get(a), get(b)] as const);
+      const p2 = pairs2.map(([a, b]) => [get(a), get(b)] as const);
       const differs = (
         X: { d: Uint8ClampedArray },
         Y: { d: Uint8ClampedArray },
@@ -238,12 +280,21 @@ export async function overlapOf(
           Math.abs((X.d[i + 1] ?? 0) - (Y.d[i + 1] ?? 0)),
           Math.abs((X.d[i + 2] ?? 0) - (Y.d[i + 2] ?? 0)),
         ) > tol;
+      const len = p1[0]?.[0].d.length ?? 0;
       let n = 0;
-      for (let i = 0; i < P.d.length; i += 4)
-        if (differs(P, Q, i) && differs(R, S, i)) n += 1;
+      for (let i = 0; i < len; i += 4)
+        if (
+          p1.every(([X, Y]) => differs(X, Y, i)) &&
+          p2.every(([X, Y]) => differs(X, Y, i))
+        )
+          n += 1;
       return n;
     },
-    { a1, b1, a2, b2, tol },
+    {
+      pairs1: pairs1.map((q): [string, string] => [q[0], q[1]]),
+      pairs2: pairs2.map((q): [string, string] => [q[0], q[1]]),
+      tol,
+    },
   );
 }
 
@@ -287,11 +338,18 @@ export interface RevealLayers {
   others: Diff;
   /** "나" 표 픽셀 ∩ 다른 사람 픽셀 */
   markOnOthers: number;
+  /** 잡음으로 버리는 덩어리 크기 한도(기기 픽셀 수, 2×2 CSS px). 이보다 적은 겹침은 잡음이다 */
+  noise: number;
 }
 
 /**
  * 지금 장면(멈춘 시계)을 층별로 찍어 잰다. 바탕 = 셋 다 숨김. 각 층 = 그 층만 보이고 둘은 숨김.
  * 그래서 층끼리 가려도(앞뒤 순서) 각 층의 전체 그림을 잰다.
+ *
+ * 잡음 견디기(QA 12-23: 손의 불빛 흐림 그림자는 어느 층에도 없어서, 층 표시를 바꿔 다시 그릴 때 몇 픽셀이 흔들렸다):
+ * - 모든 사진을 두 번(차례를 바꿔) 찍는다. 층 픽셀 = 두 번 모두 그 바탕 사진과 다른 픽셀.
+ *   한 번만 생긴 잡음은 빠진다. 층이 정말 그린 픽셀은 두 번 다 다르다.
+ * - 그래도 남은 작은 덩어리(2×2 CSS px보다 적은 기기 픽셀)는 버린다. 사람·고리는 이보다 훨씬 크다.
  */
 export async function measureRevealLayers(
   page: Page,
@@ -305,20 +363,33 @@ export async function measureRevealLayers(
     others: await page.locator(OTHER_FIGURES).count(),
   };
   const all = [ME_MARK, ME_FIGURE, OTHER_FIGURES];
-  await shootLayers(page, clip, "base", all);
-  await shootLayers(page, clip, "mark", [ME_FIGURE, OTHER_FIGURES]);
-  await shootLayers(page, clip, "me", [ME_MARK, OTHER_FIGURES]);
-  await shootLayers(page, clip, "others", [ME_MARK, ME_FIGURE]);
+  const plan: [string, string[]][] = [
+    ["base", all],
+    ["mark", [ME_FIGURE, OTHER_FIGURES]],
+    ["me", [ME_MARK, OTHER_FIGURES]],
+    ["others", [ME_MARK, ME_FIGURE]],
+  ];
+  for (const [name, hide] of plan)
+    await shootLayers(page, clip, `${name}1`, hide);
+  for (const [name, hide] of [...plan].reverse())
+    await shootLayers(page, clip, `${name}2`, hide);
   // 덩어리를 가르는 빈 열: 2 CSS px
   const gap = Math.max(2, Math.round(2 * dpr));
+  const minBlob = Math.ceil(4 * dpr * dpr);
+  const pairs = (n: string) =>
+    [
+      [`${n}1`, "base1"],
+      [`${n}2`, "base2"],
+    ] as const;
   return {
     clip,
     dpr,
     counts,
-    mark: await diffOf(page, "mark", "base", gap),
-    me: await diffOf(page, "me", "base", gap),
-    others: await diffOf(page, "others", "base", gap),
-    markOnOthers: await overlapOf(page, "mark", "base", "others", "base"),
+    mark: await diffOf(page, pairs("mark"), gap, minBlob),
+    me: await diffOf(page, pairs("me"), gap, minBlob),
+    others: await diffOf(page, pairs("others"), gap, minBlob),
+    markOnOthers: await overlapOf(page, pairs("mark"), pairs("others")),
+    noise: minBlob,
   };
 }
 

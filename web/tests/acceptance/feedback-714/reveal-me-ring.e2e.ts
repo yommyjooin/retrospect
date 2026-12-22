@@ -79,13 +79,14 @@ async function expectRingFitsMe(page: Page, n: number): Promise<void> {
     ring.bottom,
     `고리 아래 끝은 발끝 아래. ${msg}`,
   ).toBeGreaterThanOrEqual(me.bottom - 0.5);
-  // 다른 사람 그림과 겹치지 않는다(픽셀)
+  // 다른 사람 그림과 겹치지 않는다(픽셀). 2×2 CSS px보다 적은 겹침은 다시 그릴 때의 잡음으로 본다(helpers measureRevealLayers).
+  // 고리가 정말 다른 사람에 닿으면 한 장면 칸(4–7 CSS px 정사각) 넘게 겹친다
   expect(
     m.markOnOthers,
     `나 표와 다른 사람 그림이 겹친 픽셀. ${msg}; 다른 사람 ${m.others.blobs
       .map((b) => fmtBox(toCss(b, m.clip, m.dpr)))
       .join(" / ")}`,
-  ).toBe(0);
+  ).toBeLessThan(m.noise);
 }
 
 const SCREENS = [

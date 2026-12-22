@@ -271,3 +271,86 @@ test.describe("loading dots at the center with motion (점이 튀어 가로만 �
     });
   }
 });
+
+// ---------------------------------------------------------------- 점이 나타나는 때(0-17 "지금 값 그대로")
+// 0-17 "점이 나타나는 때: 지금 값 그대로(시즌 탭은 곧바로, 다이어리는 지금 지연)". 값은 PM 12-23(QA M7):
+// 시즌 탭 0, 다이어리 페이지 기다림 1000ms, 다이어리 목록 기다림 400ms.
+// 지연은 JS 타이머일 수도, CSS 애니메이션 지연일 수도 있다. 둘 다 시험이 정한 시각에 세운다(실제 시간으로 기다리지 않는다):
+// - JS 타이머: 페이지 시계를 열기 전에 멈추고, 정한 만큼만 민다.
+// - CSS 애니메이션: 그 시각에 document.getAnimations()를 모두 멈추고 currentTime을 그 시각으로 둔다.
+//   기다림에 들어선 뒤의 애니메이션은 모두 기다림이 시작될 때 시작했다고 본다(점은 기다림과 함께 그려진다).
+// 점은 DOM 요소라 그렇게 세운 바로 뒤에 센다(그리기를 기다리지 않는다).
+
+/** 페이지를 열기 전에 시계를 깔고 멈춘다 */
+async function freezeBeforeOpen(page: Page): Promise<void> {
+  await page.clock.install();
+  for (let attempt = 1; ; attempt += 1) {
+    const now = await page.evaluate(() => Date.now()).catch(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + 50);
+      return;
+    } catch (e) {
+      if (attempt >= 8 || !/to the past/i.test(String(e))) throw e;
+    }
+  }
+}
+
+/** 기다림이 시작된 뒤 ms가 지난 모습으로 세운다: 페이지 시계를 그 시각까지 밀고, 애니메이션을 모두 그 시각에 멈춘다 */
+async function standAt(
+  page: Page,
+  at: { now: number },
+  ms: number,
+): Promise<void> {
+  if (ms > at.now) await page.clock.runFor(ms - at.now);
+  at.now = ms;
+  await page.evaluate((t) => {
+    for (const a of document.getAnimations()) {
+      a.pause();
+      a.currentTime = t;
+    }
+  }, ms);
+}
+
+const dotCount = async (page: Page) => (await loadingDotGroups(page)).length;
+
+test.describe("when the loading dots appear does not change (0-17, page clock and paused animations)", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const wait of ["page", "list"] as const) {
+    test(`season_tab_${wait}_wait_shows_dots_at_once_without_moving_the_clock`, async ({
+      page,
+    }) => {
+      await freezeBeforeOpen(page);
+      await openInWait(page, SCREENS[0] as Screen, wait);
+      const at = { now: 0 };
+      // 화면이 기다림에 섰다는 조건: 화면 읽기에 "불러오는 중"
+      await expect.poll(() => spokenHas(page, LOADING_SPOKEN)).toBe(true);
+      await standAt(page, at, 0);
+      expect(await dotCount(page), "시즌 탭 점은 곧바로(0ms)").toBe(1);
+    });
+  }
+
+  const DELAYS = [
+    { wait: "page", ms: 1000 },
+    { wait: "list", ms: 400 },
+  ] as const;
+  for (const d of DELAYS) {
+    test(`diary_${d.wait}_wait_shows_no_dots_before_${d.ms}ms_and_shows_them_at_${d.ms}ms`, async ({
+      page,
+    }) => {
+      await freezeBeforeOpen(page);
+      await openInWait(page, SCREENS[1] as Screen, d.wait);
+      const at = { now: 0 };
+      await expect.poll(() => spokenHas(page, LOADING_SPOKEN)).toBe(true);
+      await standAt(page, at, 0);
+      expect(await dotCount(page), "0ms: 점 없음").toBe(0);
+      await standAt(page, at, d.ms - 1);
+      expect(await dotCount(page), `${d.ms - 1}ms: 점 없음`).toBe(0);
+      await standAt(page, at, d.ms);
+      // 타이머가 점을 새로 그렸으면 그 애니메이션도 이 시각에 세운다
+      await standAt(page, at, d.ms);
+      expect(await dotCount(page), `${d.ms}ms: 점 묶음 하나`).toBe(1);
+      await expectCenteredNoTextSpoken(page, `diary ${d.wait} ${d.ms}ms`);
+    });
+  }
+});
