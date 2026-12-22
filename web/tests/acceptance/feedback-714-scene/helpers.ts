@@ -253,8 +253,8 @@ export interface RingMeasure {
 }
 
 /**
- * 지금 화면(멈춘 시계)에서 고리와 내 공을 각각 그 층만 보이게 찍어 그린 픽셀 상자를 잰다.
- * 바탕 = 모두 숨김. 고리 = ME_RING만. 공 = ME_BALL만(고리는 숨김).
+ * 지금 화면(멈춘 시계)에서 고리를 그 층만 보이게 찍어 그린 픽셀 상자를 잰다(바탕 = 모두 숨김, 고리 = ME_RING만).
+ * 내 공은 ME_BALL 요소의 상자(테두리 상자, 그림자·outline 빼고)다. 공 그림자(아래 2px 등)가 가운데를 옮기지 않게.
  */
 export async function measureRing(page: Page, clip?: Clip): Promise<RingMeasure> {
   const c = clip ?? (await viewportClip(page));
@@ -263,16 +263,25 @@ export async function measureRing(page: Page, clip?: Clip): Promise<RingMeasure>
   const ballEls = await page.locator(ME_BALL).count();
   await shot(page, c, NOTHING, { keep: "rm-base" });
   await shot(page, c, only(ME_RING), { keep: "rm-ring" });
-  await shot(page, c, only(ME_BALL, ME_RING), { keep: "rm-ball" });
   const ring = await drawnPixels(page, "rm-ring", "rm-base");
-  const ball = await drawnPixels(page, "rm-ball", "rm-base");
+  const bb = ballEls > 0 ? await page.locator(ME_BALL).first().boundingBox() : null;
+  const ball: CssBox | null = bb
+    ? {
+        left: bb.x,
+        right: bb.x + bb.width,
+        top: bb.y,
+        bottom: bb.y + bb.height,
+        cx: bb.x + bb.width / 2,
+        cy: bb.y + bb.height / 2,
+      }
+    : null;
   return {
     dpr,
     ringEls,
     ballEls,
     ring: ring.box ? toCss(ring.box, c, dpr) : null,
     ringCount: ring.count / (dpr * dpr),
-    ball: ball.box ? toCss(ball.box, c, dpr) : null,
+    ball,
   };
 }
 
