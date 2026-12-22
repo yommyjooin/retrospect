@@ -75,8 +75,10 @@
 	let pulseTimer: ReturnType<typeof setInterval> | undefined;
 	let pulseEnd: ReturnType<typeof setTimeout> | undefined;
 
+	/** 선 캔버스의 opacity. 캔버스는 선이 있을 때만 만든다(큰 비트맵을 쓸데없이 잡지 않으려고) */
+	let ringOpacity = $state(0);
 	function setRingOpacity(v: number) {
-		if (ringCanvas) ringCanvas.style.opacity = String(v);
+		ringOpacity = v;
 	}
 
 	/** 반짝 쉼을 멈춘다. 이 장면에서는 다시 하지 않는다 */
@@ -135,12 +137,8 @@
 		if (!g || !ringCanvas || !ctx) return;
 		if (ringCanvas.width !== g.pixelWidth) ringCanvas.width = g.pixelWidth;
 		if (ringCanvas.height !== g.pixelHeight) ringCanvas.height = g.pixelHeight;
-		if (mode === null) {
-			ctx.clearRect(0, 0, g.pixelWidth, g.pixelHeight);
-			return;
-		}
+		if (mode === null) return;
 		drawTreeRing(ctx, g, { backing: mode === 'focus' });
-		if (mode !== 'pulse') setRingOpacity(1);
 	});
 
 	/** 누르기(손가락·마우스·키): 반짝 쉼을 멈춘다 */
@@ -216,13 +214,16 @@
 		style:width={geom ? `${geom.width}px` : '100%'}
 		style:height={geom ? `${geom.height}px` : '100%'}
 	></canvas>
-	<canvas
-		bind:this={ringCanvas}
-		class="ring"
-		aria-hidden="true"
-		style:width={geom ? `${geom.width}px` : '100%'}
-		style:height={geom ? `${geom.height}px` : '100%'}
-	></canvas>
+	{#if ringMode !== null && !passive}
+		<canvas
+			bind:this={ringCanvas}
+			class="ring"
+			aria-hidden="true"
+			style:width={geom ? `${geom.width}px` : '100%'}
+			style:height={geom ? `${geom.height}px` : '100%'}
+			style:opacity={ringOpacity}
+		></canvas>
+	{/if}
 	{#each boxes as b (b.id)}
 		<button
 			type="button"
@@ -284,7 +285,6 @@
 	/* 트리 가장자리 선: 그림 위, 누르는 곳 아래. 누름을 받지 않는다 */
 	canvas.ring {
 		pointer-events: none;
-		opacity: 0;
 	}
 	/* 누르기를 받지 않는다: 표가 뒤에 선 사람 버튼 아래끝 16px과 겹친다(web-client-scene.md 4-4) */
 	.me {
