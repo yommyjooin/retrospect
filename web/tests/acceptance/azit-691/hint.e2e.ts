@@ -43,7 +43,13 @@ import {
   sheet,
   textMotion,
 } from "../azit-bubble/world";
-import { HINT_KEY, blockHintKeyWrite, hintValue, seedHintKey } from "./world";
+import {
+  HINT_KEY,
+  blockHintKeyWrite,
+  hintValue,
+  seedHintKey,
+  staysEachStep,
+} from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -66,8 +72,7 @@ async function expectKeepsakeGuideAlone(
     `${why}: 쓰기 안내 없음`,
   ).toHaveCount(0);
   await freezeClock(page);
-  await page.clock.runFor(STEP_MS * 2 + 400);
-  await expectStays(page, ALL, COPY.keepsakeGuide, `${why} 8초 뒤`, 300);
+  await staysEachStep(page, ALL, COPY.keepsakeGuide, why);
   await page.clock.resume();
 }
 

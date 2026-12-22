@@ -3,7 +3,8 @@
 // 셀렉터는 역할·접근 가능한 이름·글·계산된 스타일만 쓴다(README "구현이 맞춰야 할 공개 이름"). 구현 코드를 보지 않았다.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { keepsakeName, NAME_TABLE } from "../azit-tab/helpers";
-import { shownTexts } from "../azit-bubble/world";
+import { STEP_MS } from "../azit-bubble/copy";
+import { expectStays, shownTexts } from "../azit-bubble/world";
 
 // ----- 쓰기 안내 숨김(flows 11 "쓰기 안내 숨김 (12-22 #691)") -----
 
@@ -475,4 +476,22 @@ export async function snapshot(
     y: first?.y ?? Number.NaN,
     range: ys.length === 0 ? Number.NaN : Math.max(...ys) - Math.min(...ys),
   };
+}
+
+/**
+ * 멈춘 페이지 시계를 4초씩 `steps`번 넘기며, 넘길 때마다 같은 글이 서 있는지 본다.
+ * 두 글이 4초마다 끝없이 돌면 8초 뒤에는 다시 첫 글이다. 한 번에 8초를 넘기면 도는 것을 놓치므로 한 칸씩 본다.
+ * 처음 한 칸은 0.4초를 더 넘긴다(첫 4초 타이머와 시계를 멈춘 때의 차이).
+ */
+export async function staysEachStep(
+  page: Page,
+  cands: readonly string[],
+  expected: string | null,
+  why: string,
+  steps = 2,
+): Promise<void> {
+  for (let i = 1; i <= steps; i += 1) {
+    await page.clock.runFor(i === 1 ? STEP_MS + 400 : STEP_MS);
+    await expectStays(page, cands, expected, `${why} ${i * 4}초 뒤`, 300);
+  }
 }

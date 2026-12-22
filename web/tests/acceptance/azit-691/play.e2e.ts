@@ -33,6 +33,7 @@ import {
   seedHintKey,
   shadowsIn,
   snapshot,
+  staysEachStep,
   visibleFaceHeight,
   waitRealUntil,
 } from "./world";
@@ -189,8 +190,7 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await expectShown(page, ALL, COPY.writeGuide, "한 번 재생 끝");
     await tabLink(page, "아지트").click();
     await expectStays(page, ALL, COPY.writeGuide, "같은 탭 다시 누름 뒤", 600);
-    await page.clock.runFor(STEP_MS * 2);
-    await expectStays(page, ALL, COPY.writeGuide, "8초 뒤", 300);
+    await staysEachStep(page, ALL, COPY.writeGuide, "다시 누른 뒤");
   });
 
   test("the_play_starts_when_the_guide_appears_after_loading_not_when_the_room_opens", async ({
@@ -261,13 +261,12 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await page.mouse.move(1, 1);
     await expectShown(page, ALL, COPY.keepsakeGuide, "닫은 뒤");
     await freezeClock(page);
-    await page.clock.runFor(STEP_MS * 3);
-    await expectStays(
+    await staysEachStep(
       page,
       ALL,
       COPY.keepsakeGuide,
-      "12초 뒤 다시 재생하지 않는다",
-      300,
+      "다시 재생하지 않는다",
+      3,
     );
     expect(
       await textMotion(page, COPY.keepsakeGuide, 1_200),
@@ -281,19 +280,14 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await openMine(page, { bubbles: [], keepsakes: [] });
     await expectFirstShown(page, ALL, COPY.keepsakeGuide);
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // 화면이 바뀐 설정을 받은 뒤에 시계를 넘긴다: 흔들림이 멎은 것을 먼저 본다(브라우저는 다음 그리기 때 바뀜을 알린다)
+    await expect
+      .poll(() => textMotion(page, COPY.keepsakeGuide, 600), {
+        message: "흔들림이 멎는다",
+      })
+      .toBeLessThan(STILL);
     await freezeClock(page);
-    await page.clock.runFor(STEP_MS * 2 + 400);
-    await expectStays(
-      page,
-      ALL,
-      COPY.keepsakeGuide,
-      "켜진 뒤 그 글에 선다",
-      300,
-    );
-    expect(
-      await textMotion(page, COPY.keepsakeGuide, 1_200),
-      "흔들림이 멎는다",
-    ).toBeLessThan(STILL);
+    await staysEachStep(page, ALL, COPY.keepsakeGuide, "켜진 뒤 그 글에 선다");
   });
 
   test("turning_reduced_motion_off_while_viewing_does_not_replay_the_guide", async ({
@@ -304,13 +298,11 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await expectShown(page, ALL, COPY.keepsakeGuide);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await freezeClock(page);
-    await page.clock.runFor(STEP_MS * 2 + 400);
-    await expectStays(
+    await staysEachStep(
       page,
       ALL,
       COPY.keepsakeGuide,
       "꺼져도 지금 글에 서 있다",
-      300,
     );
     expect(
       await textMotion(page, COPY.keepsakeGuide, 1_200),
@@ -337,8 +329,7 @@ test.describe("guide bubble with reduced motion (12-22 #691)", () => {
         "흔들리지 않는다",
       ).toBeLessThan(STILL);
       await freezeClock(page);
-      await page.clock.runFor(STEP_MS * 2 + 400);
-      await expectStays(page, ALL, stand, "8초 뒤", 300);
+      await staysEachStep(page, ALL, stand, "움직임 줄이기");
       await expect(anyBadge(page)).toHaveCount(0);
     });
   }
