@@ -42,10 +42,10 @@ import {
   collapse,
   comesBefore,
   discardConfirm,
-  editButton,
   expectReadMode,
   leaveAgainIn,
-  leaveIn,
+  saveIn,
+  tapToEdit,
   mineChip,
   mineRow,
   newRow,
@@ -203,13 +203,13 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
     ).toBe(1);
   });
 
-  test("preview_is_updated_right_after_edit_and_leave", async ({ page }) => {
+  test("preview_is_updated_right_after_edit_and_save", async ({ page }) => {
     const api = await openBeforeSheet(page);
     await mineRow(page, q(0)).click();
     await expectReadMode(page, MY_Q0);
-    await editButton(page).click();
+    await tapToEdit(page);
     await appendText(page, " 그리고 털모자");
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await openSheet(page);
     await expect(
@@ -240,7 +240,7 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
   test("preview_shows_the_server_body_not_a_stopped_edit", async ({ page }) => {
     await openBeforeSheet(page);
     await mineRow(page, q(0)).click();
-    await editButton(page).click();
+    await tapToEdit(page);
     await appendText(page, " 남기지 않은 글");
     await closeEdit(page).click();
     await discardConfirm(page).click();

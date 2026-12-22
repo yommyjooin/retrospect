@@ -10,12 +10,13 @@ import { cover, diaryAnswer, diaryHeading, DIARY_PATH } from "../diary/helpers";
 import {
   alreadyLink,
   deviceHas,
-  editButton,
   expectTempRow,
   makeTempSaved,
   mineRow,
   newRow,
   paper,
+  saveIn,
+  tapToEdit,
   tempLoad,
   textOf,
   writer,
@@ -209,13 +210,29 @@ test.describe("where the more button is (03 어느 모양에 두나, 절대 6)",
     await expect(menuDelete(page)).toHaveCount(0);
   });
 
-  test("edit_mode_has_no_more_button", async ({ page }) => {
+  test("edit_mode_has_the_more_button_only_while_the_text_is_unchanged", async ({
+    page,
+  }) => {
+    // #691 acceptance-change: 앞 판 edit_mode_has_no_more_button.
+    // 03 "글 칸을 눌러 고치기" 2: 머리 오른쪽은 바뀐 글이 없으면 ⋯, 바뀐 글이 있으면 알약 "저장"
     await installLinkBefore(page, { mine: TWO_VISIBLE });
     await openMineBefore(page, q(0));
     await expect(moreButton(page), "읽기에는 있다").toBeVisible();
-    await editButton(page).click();
+    await tapToEdit(page);
     await expect(paper(page)).toBeEditable();
-    await expect(moreButton(page), "고치기에는 없다").toHaveCount(0);
+    await expect(
+      moreButton(page),
+      "바뀐 글 없는 고치기에도 있다",
+    ).toBeVisible();
+    await paper(page).press("End");
+    await paper(page).pressSequentially(" 더");
+    await expect(saveIn(page)).toBeVisible();
+    await expect(moreButton(page), "바뀐 글이 있으면 없다").toHaveCount(0);
+    await paper(page).press("Backspace");
+    await paper(page).press("Backspace");
+    await expect(paper(page)).toHaveValue(MY_Q0);
+    await expect(moreButton(page), "되돌리면 다시 있다").toBeVisible();
+    await expect(saveIn(page)).toHaveCount(0);
   });
 
   test("loaded_edit_has_no_more_button", async ({ page }) => {
@@ -285,8 +302,8 @@ test.describe("closed season and private answers also have delete (03 [지우기
     });
     await openMineBefore(page, q(0));
     await expect(
-      editButton(page),
-      "닫힌 시즌 읽기에는 [고치기]가 없다",
+      writer(page).locator("textarea:not([readonly]):not([disabled])"),
+      "닫힌 시즌 읽기는 고칠 수 없다(입력칸이 없거나 읽기 전용)",
     ).toHaveCount(0);
     await openDeleteWindow(page);
     await windowConfirm(page).click();

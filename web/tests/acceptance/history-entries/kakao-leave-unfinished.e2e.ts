@@ -19,6 +19,7 @@ import {
   paper,
   readTree,
   replaceText,
+  saveButton,
   writeChip,
   YARD_PATH,
 } from "../flow-03/helpers";
@@ -150,7 +151,7 @@ async function expectRefused(page: Page, api: Api): Promise<void> {
   });
 }
 
-/** 글쓰기의 닫기: 새 답 글쓰기 "쓰지 않고 닫기" 또는 고치기 글쓰기의 닫기(#479 "고치지 않고 내 답으로 돌아가기")(거절 뒤 글쓰기가 어느 쪽인지 명세가 정하지 않는다) */
+/** 글쓰기의 닫기: 새 답 글쓰기 "쓰지 않고 닫기" 또는 고치기 글쓰기의 닫기(#479 "고치지 않고 내 답으로 돌아가기", 12-22 #691 바뀐 글이 있을 때)(거절 뒤 글쓰기가 어느 쪽인지 명세가 정하지 않는다) */
 const writerClose = (p: Page) => closeWriter(p).or(closeWithoutEditing(p));
 
 /** 고치기가 성공했다: 토스트 "고쳐 남겼어요", 내 답 고치기 요청 하나(본문 body), 새 답 남기기는 거절된 하나뿐 */
@@ -199,7 +200,8 @@ async function settleThisVisit(
       await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
       await expect(paper(page)).toBeVisible();
       await replaceText(page, BODY_EDITED);
-      await leaveButton(page).click();
+      // 12-22 #691 Q3-691a B: 고칠 때 머리 알약은 "저장"
+      await saveButton(page).click();
       await expectEdited(page, api, BODY_EDITED);
       await expectNoReveal(page, "고치기가 성공한 뒤");
       return;

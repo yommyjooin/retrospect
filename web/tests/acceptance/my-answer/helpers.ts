@@ -52,8 +52,24 @@ export const PRIVATE_SUFFIX = "나만 보는 내 답 보기";
 export const CLOSE_EDIT = "고치지 않고 내 답으로 돌아가기";
 /** 7b: 읽기 모양의 × */
 export const CLOSE_READ = "닫기";
-/** 8a: 머리 오른쪽 버튼 */
+/** 8a: 앞 판 머리 오른쪽 버튼. 12-22 #691 "답화면 A1"로 없앴다. 없음을 보는 데만 쓴다 */
 export const EDIT = "고치기";
+/** 26(12-22 #691): 머리 ⋯의 이름(#525 W1, 다이어리 ⋯와 같다) */
+export const ACTIONS = "이 답에 할 수 있는 것";
+/** 27(12-22 #691): 고칠 수 있는 글 칸의 접근 설명(aria-describedby). 보이는 글자가 아니다 */
+export const EDIT_HINT = "눌러서 고칠 수 있어요";
+/** 20(12-22 #691): 보내는 중 알약 */
+export const SAVING = "저장 중";
+/** 21(12-22 #691): 고칠 때 빈 글로 "저장"(보이는 답·나만 보는 답 모두) */
+export const EMPTY_SAVE = "한 줄만 적어도 저장할 수 있어요";
+/** 새 답 쓰기의 빈 글 토스트(지금 그대로, 새 답 쓰기만) */
+export const EMPTY_LEAVE = "한 줄만 적어도 남길 수 있어요";
+/** 22(12-22 #691): 고칠 때 저장 실패 띠 */
+export const SAVE_FAILED = "저장하지 못했어요. 다시 해 주세요.";
+/** 새 답 쓰기의 실패 띠(지금 그대로, 새 답 쓰기만) */
+export const LEAVE_FAILED_LINE = "남기지 못했어요. 다시 남겨 주세요.";
+/** 닫힌 시즌 내 답 읽기의 아래 줄(지금 그대로, #426) */
+export const CLOSED_LINE = "닫힌 시즌이라 고칠 수 없어요";
 /** 8b: 미리보기 앞 표시(02 ❓Q2-479d B) */
 export const PRIVATE_MARK = "나만 보는 답";
 /** 새 답 쓰기의 × (흐름 01, 지금 그대로) */
@@ -84,8 +100,12 @@ export const textBox = (p: Page) =>
     .locator("textarea")
     .or(writer(p).getByRole("article", { name: "내 답", exact: true }))
     .first();
+/** 앞 판 머리 [고치기]. 12-22 #691 뒤에는 어디에도 없어야 한다 */
 export const editButton = (p: Page) =>
   writer(p).getByRole("button", { name: EDIT, exact: true });
+/** 머리 오른쪽 ⋯(바뀐 글 없음일 때, 12-22 #691 문구 26) */
+export const moreIn = (p: Page) =>
+  writer(p).getByRole("button", { name: ACTIONS, exact: true });
 export const closeRead = (p: Page) =>
   writer(p).getByRole("button", { name: CLOSE_READ, exact: true });
 export const closeEdit = (p: Page) =>
@@ -231,13 +251,16 @@ export async function writerHasEditableField(page: Page): Promise<boolean> {
 }
 
 /**
- * 내 답 읽기 모양(03 "글쓰기 모양 셋"): 서버 본문, 입력칸에 포커스 없음(닫기 ×에 포커스), 글을 바꿀 칸 없음,
- * 머리에 [고치기](withEdit), "남기기"·"저장" 없음. 글 칸이 textarea(읽기 전용)든 읽기 글 칸이든 받는다.
+ * 내 답 읽기 모양(03 "글쓰기 모양 셋", 12-22 #691 "글 칸을 눌러 고치기" 화면 표): 서버 본문, 입력칸에 포커스 없음
+ * (닫기 ×에 포커스, 키보드 닫힘), 머리 오른쪽 ⋯, 머리에 [고치기]·"남기기"·"저장" 없음.
+ * o.editable(기본 true) = 고칠 수 있는 내 답: 글 칸에 접근 설명 "눌러서 고칠 수 있어요"(문구 27).
+ * o.editable false = 읽기 전용(닫힌 시즌): 글을 바꿀 수 있는 칸이 없고 접근 설명이 없다.
+ * 글 칸이 textarea든 읽기 글 칸(role=article "내 답")이든 받는다.
  */
 export async function expectReadMode(
   page: Page,
   body: string,
-  o: { withEdit?: boolean } = {},
+  o: { editable?: boolean } = {},
 ): Promise<void> {
   await expect(writer(page)).toBeVisible();
   await expect(textBox(page)).toBeVisible();
@@ -250,31 +273,93 @@ export async function expectReadMode(
     await editableFocused(page),
     "입력칸에 포커스 없음(키보드가 열리지 않는다)",
   ).toBe(false);
-  expect(
-    await writerHasEditableField(page),
-    "글을 바꿀 수 있는 칸이 없다",
-  ).toBe(false);
-  await expect(leaveIn(page)).toHaveCount(0);
-  await expect(saveIn(page)).toHaveCount(0);
-  if (o.withEdit === false)
-    await expect(editButton(page), "[고치기] 없음").toHaveCount(0);
-  else await expect(editButton(page), "[고치기]").toBeVisible();
+  await expect(leaveIn(page), '머리 "남기기" 없음').toHaveCount(0);
+  await expect(saveIn(page), '머리 "저장" 없음(바뀐 글 없음)').toHaveCount(0);
+  await expect(
+    editButton(page),
+    "머리에 [고치기]가 없다(12-22 #691 절대 1)",
+  ).toHaveCount(0);
+  await expect(moreIn(page), "머리 오른쪽 ⋯").toBeVisible();
+  if (o.editable === false) {
+    expect(
+      await writerHasEditableField(page),
+      "읽기 전용: 글을 바꿀 수 있는 칸이 없다",
+    ).toBe(false);
+    expect(
+      await accessibleDescriptionOf(textBox(page)),
+      "읽기 전용 글 칸에는 고칠 수 있다는 접근 설명이 없다",
+    ).not.toContain(EDIT_HINT);
+  } else {
+    await expect
+      .poll(() => accessibleDescriptionOf(textBox(page)), {
+        message:
+          '고칠 수 있는 글 칸의 접근 설명 "눌러서 고칠 수 있어요"(문구 27)',
+      })
+      .toContain(EDIT_HINT);
+  }
 }
 
-/** 내 답 고치기 모양: 쓸 수 있음, 입력칸 포커스(글 끝), 머리 "남기기"(나만 보는 답이면 "저장"), 닫기 이름 7a, [고치기] 없음 */
-export async function expectEditMode(
-  page: Page,
-  text: string,
-  o: { privateAnswer?: boolean } = {},
-): Promise<void> {
+/** 요소의 접근 설명(aria-describedby가 가리키는 글. 없으면 aria-description) */
+export async function accessibleDescriptionOf(loc: Locator): Promise<string> {
+  return loc.evaluate((el) => {
+    const ids = (el.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .filter(Boolean);
+    const fromIds = ids
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+    return `${fromIds} ${el.getAttribute("aria-description") ?? ""}`
+      .replace(/\s+/g, " ")
+      .trim();
+  });
+}
+
+/**
+ * 글 칸을 짧게 한 번 눌러(마우스 클릭 = 짧은 누름, 03 #691 "들어가기" 표 첫 줄) 고치기(바뀐 글 없음)로 간다.
+ * 입력칸에 포커스가 올 때까지 기다린다.
+ */
+export async function tapToEdit(page: Page): Promise<void> {
+  await textBox(page).click();
+  await expect(paper(page), "글 칸을 누르면 입력칸에 포커스").toBeFocused();
+}
+
+/**
+ * 고치기(바뀐 글 없음)(03 #691 화면 표): 입력칸 = text, 쓸 수 있음, 포커스, 머리 ⋯, 알약("남기기"·"저장") 없음,
+ * [고치기] 없음, 닫기 × 이름 "닫기"(문구 7b, 03 #691 "나가기" 3).
+ */
+export async function expectEditMode(page: Page, text: string): Promise<void> {
   await expect(writer(page)).toBeVisible();
   await expect(paper(page)).toHaveValue(text);
   await expect(paper(page)).toBeEditable();
   await expect(paper(page), "입력칸에 포커스").toBeFocused();
-  await expect(closeEdit(page)).toBeVisible();
+  await expect(moreIn(page), "바뀐 글 없음: 머리 ⋯").toBeVisible();
+  await expect(saveIn(page), "바뀐 글 없음: 알약 없음").toHaveCount(0);
+  await expect(leaveIn(page)).toHaveCount(0);
   await expect(editButton(page)).toHaveCount(0);
-  if (o.privateAnswer) await expect(saveIn(page)).toBeVisible();
-  else await expect(leaveIn(page)).toBeVisible();
+  await expect(closeRead(page), '바뀐 글 없음: × 이름 "닫기"').toBeVisible();
+  await expect(closeEdit(page)).toHaveCount(0);
+}
+
+/**
+ * 고치기(바뀐 글 있음)(03 #691 화면 표, Q3-691a B): 입력칸 = text, 쓸 수 있음, 머리 알약 "저장"(보이는 답·나만 보는 답 모두),
+ * ⋯ 없음, "남기기" 없음, 닫기 × 이름 "고치지 않고 내 답으로 돌아가기"(문구 7a). o.focused(기본 true)면 입력칸에 포커스.
+ * 불러온 고치기도 이 모양이다(불러옴 표시 = 늘 바뀐 글 있음).
+ */
+export async function expectChanged(
+  page: Page,
+  text: string,
+  o: { focused?: boolean } = {},
+): Promise<void> {
+  await expect(writer(page)).toBeVisible();
+  await expect(paper(page)).toHaveValue(text);
+  await expect(paper(page)).toBeEditable();
+  if (o.focused !== false)
+    await expect(paper(page), "입력칸에 포커스").toBeFocused();
+  await expect(saveIn(page), '바뀐 글 있음: 머리 알약 "저장"').toBeVisible();
+  await expect(leaveIn(page), '고칠 때는 "남기기"가 아니다').toHaveCount(0);
+  await expect(moreIn(page), "⋯와 알약은 함께 보이지 않는다").toHaveCount(0);
+  await expect(editButton(page)).toHaveCount(0);
+  await expect(closeEdit(page), "바뀐 글 있음: × 이름 7a").toBeVisible();
 }
 
 /** 내 답 고치기 모양에서 입력칸 커서가 글 끝에 있다 */
@@ -657,14 +742,17 @@ export const DELETE_SUB =
   "지운 글은 다시 볼 수 없어요. 전에 남긴 답은 바뀌지 않아요.";
 export const DELETE_KEEP = "그대로 두기";
 export const DELETE_CONFIRM = "지우기";
-/** 14: 바꿔 남기기 확인 시트(보이는 답) */
-export const REPLACE_TITLE = "전에 남긴 답이 이 글로 바뀌어요. 남길까요?";
+/** 14a(12-22 #691): 바꿔 남기기 확인 시트(보이는 답). 머리 단추 "저장"에 맞춰 끝 동사가 "저장할까요?" */
+export const REPLACE_TITLE = "전에 남긴 답이 이 글로 바뀌어요. 저장할까요?";
+/** 앞 판 14a. 12-22 #691 뒤에는 나만 보는 답의 아래 줄 "다시 남기기" 길에서만 쓴다(03 "어느 누름이 이 시트를 거치나" 다시 남기기 줄) */
+export const REPLACE_TITLE_LEAVE_AGAIN =
+  "전에 남긴 답이 이 글로 바뀌어요. 남길까요?";
 /** 15: 바꿔 남기기 확인 시트(나만 보는 답) */
 export const REPLACE_TITLE_PRIVATE =
   "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?";
 /** 14b·15b */
 export const REPLACE_SUB = "바뀌기 전의 답은 다시 볼 수 없어요.";
-/** 14c·15c */
+/** 14c·15c(12-22 #691): 보이는 답·나만 보는 답 모두 "저장". "남기기"는 "다시 남기기" 길에서만 */
 export const REPLACE_LEAVE = "남기기";
 export const REPLACE_SAVE = "저장";
 export const REPLACE_KEEP = "계속 고치기";
@@ -697,9 +785,13 @@ export const deleteKeep = (p: Page) =>
   deleteSheet(p).getByRole("button", { name: DELETE_KEEP, exact: true });
 export const deleteConfirm = (p: Page) =>
   deleteSheet(p).getByRole("button", { name: DELETE_CONFIRM, exact: true });
-/** 바꿔 남기기 확인 시트(보이는 답 제목 14a 또는 나만 보는 답 제목 15a) */
+/** 바꿔 남기기 확인 시트(보이는 답 제목 14a, 나만 보는 답 제목 15a, "다시 남기기" 길의 앞 판 14a) */
 export const replaceSheet = (p: Page) =>
-  sheetNamed(p, REPLACE_TITLE).or(sheetNamed(p, REPLACE_TITLE_PRIVATE));
+  sheetNamed(p, REPLACE_TITLE)
+    .or(sheetNamed(p, REPLACE_TITLE_PRIVATE))
+    .or(sheetNamed(p, REPLACE_TITLE_LEAVE_AGAIN));
+export const replaceSheetLeaveAgain = (p: Page) =>
+  sheetNamed(p, REPLACE_TITLE_LEAVE_AGAIN);
 export const replaceSheetVisibleAnswer = (p: Page) =>
   sheetNamed(p, REPLACE_TITLE);
 export const replaceSheetPrivateAnswer = (p: Page) =>

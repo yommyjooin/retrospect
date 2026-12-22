@@ -175,7 +175,8 @@ test.describe("closed season private answer has no save (Q-426a)", () => {
         return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
       });
       await paper(page).fill(NEW_TEXT);
-      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       // 토스트 글은 자리 문구다(flows 3절 "위 줄 문구", content-writer). 글은 보지 않는다
       await expect(anyStatusText(page).first()).toBeVisible();
       expect(await toast(page, w.done).count(), "성공 토스트 없음").toBe(0);
@@ -400,7 +401,8 @@ test.describe("question archived or deleted while writing (flows 3)", () => {
         return undefined; // 기본 동작(#353 계약 ⑤a)
       });
       await paper(page).fill(NEW_TEXT);
-      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       await expect(page.getByText(QUESTION_GONE_LINE).first()).toBeVisible();
       expect(lastPatchSent(api)).toEqual({ status: 409, error: w.error });
       await expect(paper(page)).toBeVisible();
@@ -432,7 +434,8 @@ test.describe("closed season writer opened from the diary keeps focus inside (#4
         return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
       });
       await paper(page).fill(NEW_TEXT);
-      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       await expect(anyStatusText(page).first()).toBeVisible();
       await expect(paper(page)).toHaveValue(w.body);
       await expect(paper(page)).not.toBeEditable();
@@ -475,7 +478,8 @@ test.describe("season closed while editing in the diary shows the body now on th
         return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
       });
       await paper(page).fill(NEW_TEXT);
-      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       await expect(anyStatusText(page).first()).toBeVisible();
       expect(await toast(page, w.done).count(), "성공 토스트 없음").toBe(0);
       expect(lastPatchSent(api)).toEqual({
@@ -517,7 +521,8 @@ test.describe("season closed while editing in the diary shows the body now on th
         return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
       });
       await paper(page).fill(NEW_TEXT);
-      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 보이는 답도 "저장"
+      await saveButton(page).click();
       await expect(anyStatusText(page).first()).toBeVisible();
       expect(lastPatchSent(api)).toEqual({
         status: 409,

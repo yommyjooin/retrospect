@@ -26,6 +26,7 @@ import {
   editButton,
   escInWriter,
   leaveIn,
+  saveIn,
   newRow,
   paper,
   toastExactly,
@@ -46,6 +47,10 @@ async function expectNewAnswerWriter(page: Page, value = ""): Promise<void> {
   await expect(paper(page), "입력칸에 포커스(키보드 열림)").toBeFocused();
   await expect(paper(page)).toHaveValue(value);
   await expect(leaveIn(page), '머리 "남기기"').toBeVisible();
+  await expect(
+    saveIn(page),
+    '새 답 쓰기는 "저장"이 아니다(12-22 대표 "처음 낼 때 단추는 남기기.")',
+  ).toHaveCount(0);
   await expect(closeNew(page)).toBeVisible();
   await expect(editButton(page), "[고치기] 없음").toHaveCount(0);
 }

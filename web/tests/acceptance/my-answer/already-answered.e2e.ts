@@ -51,6 +51,8 @@ import {
   newRow,
   paper,
   patches,
+  saveIn,
+  tapToEdit,
   phoneLoginFromLeave,
   previewOf,
   privateMineRow,
@@ -136,7 +138,11 @@ async function expectBandOnNewAnswerWriter(
   await expect(writer(page)).toBeVisible();
   await expect(paper(page), "쓴 글 그대로").toHaveValue(WRITTEN);
   await expect(paper(page), "새 답 쓰기 모양: 쓸 수 있음").toBeEditable();
-  await expect(leaveIn(page), '머리 "남기기"').toBeVisible();
+  await expect(leaveIn(page), '머리 "남기기"(새 답 쓰기 모양)').toBeVisible();
+  await expect(
+    saveIn(page),
+    '새 답 쓰기는 "저장"이 아니다(12-22 대표 "처음 낼 때 단추는 남기기.")',
+  ).toHaveCount(0);
   await expect(
     editButton(page),
     "[고치기] 없음(내 답 읽기가 아님)",
@@ -203,8 +209,8 @@ test.describe("#458 before reveal: leave on a question this account already answ
     await expect(alreadyBand(page)).toBeVisible({ timeout: 10_000 });
     await alreadyLink(page).click();
     await expectReadMode(page, EXISTING);
-    // [고치기]로 고칠 수 있다. 쓴 글은 채우지 않는다
-    await editButton(page).click();
+    // 글 칸을 눌러 고칠 수 있다(12-22 #691). 쓴 글은 채우지 않는다
+    await tapToEdit(page);
     await expectEditMode(page, EXISTING);
     expect(patches(api)).toHaveLength(0);
     expect(
@@ -242,7 +248,7 @@ test.describe("#458 before reveal: leave on a question this account already answ
     await expect(alreadyBand(page)).toBeVisible({ timeout: 10_000 });
     await alreadyLink(page).click();
     await expectReadMode(page, EXISTING);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, EXISTING);
     await appendText(page, " 고치다 만 글");
     await page.waitForTimeout(900);
@@ -310,7 +316,7 @@ test.describe("#458 before reveal: leave on a question this account already answ
     await openSheet(page);
     await mineRow(page, qBefore(0)).click();
     await expectReadMode(page, EXISTING);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, EXISTING);
     expect(patches(api)).toHaveLength(0);
     expect(serverBodyBefore(api), "기존 답 본문 그대로").toBe(EXISTING);
@@ -380,7 +386,7 @@ test.describe("#458 after reveal: leave on a question this account already answe
     });
   }
 
-  test("after_reveal_already_answered_link_opens_read_mode_with_the_edit_button_of_an_open_season", async ({
+  test("after_reveal_already_answered_link_opens_editable_read_mode_of_an_open_season", async ({
     page,
   }) => {
     const api = await afterRevealTo409(page, "phone");

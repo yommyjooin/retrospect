@@ -1,4 +1,6 @@
-// #479: 내 답 읽기의 [고치기] → 내 답 고치기, 고치기에서 나가기(확인 시트), 고치던 글의 기기 저장.
+// #479: 내 답 읽기 → 내 답 고치기, 고치기에서 나가기(확인 시트), 고치던 글의 기기 저장.
+// 12-22 #691: [고치기] 대신 글 칸을 눌러 고친다. 바뀐 글이 있을 때만 머리 알약 "저장"(보이는 답도, Q3-691a B).
+// 바뀐 글 없이 닫기 ×·Esc·뒤로는 글쓰기를 닫는다(Q3-691d A). 누르는 규칙·⋯·연필은 tap-to-edit.e2e.ts.
 // 명세: docs/design/flows/03-answer.md "글쓰기 모양 셋"(내 답 고치기), "고치기에서 나가기"(나가는 길 표, "바뀐 글"의 뜻, 확인 시트 표,
 // "절대 일어나지 않는다"), "글쓰기 모양별 저장"(고치기 × 바뀐 글 없이 나감·그만 고치기·새로고침·탭 닫기·나만 보기 성공), 분기표
 // "고치던 중 '나만 보기로 바꾸기' → '나만 보기'"(Q3-12 B, 17-conflicts.md C-479d), "× 내 답 고치기(공개 후)",
@@ -41,7 +43,6 @@ import {
   answerWrites,
   appendText,
   browserBack,
-  caretAtEnd,
   closeEdit,
   closeRead,
   closeTabAndOpenNew,
@@ -50,17 +51,17 @@ import {
   discardConfirm,
   discardKeep,
   discardSheet,
-  editButton,
   escInWriter,
+  expectChanged,
   expectEditMode,
   expectReadMode,
-  leaveIn,
   mineChip,
   mineRow,
   paper,
   patches,
   privateMineRow,
   saveIn,
+  tapToEdit,
   toPrivateIn,
   toastExactly,
   writer,
@@ -77,7 +78,7 @@ const TWO_VISIBLE = [
 const EDITED_TAIL = " 그리고 털모자까지";
 const EDITED = `${OLD}${EDITED_TAIL}`;
 
-/** 공개 전 마당 → 질문 시트 → 질문 0 "내 답" → 읽기 → [고치기] */
+/** 공개 전 마당 → 질문 시트 → 질문 0 "내 답" → 읽기 → 글 칸을 누름 → 고치기(바뀐 글 없음) */
 async function openEdit(
   page: Page,
   mine: MineSeed[] = TWO_VISIBLE,
@@ -87,7 +88,7 @@ async function openEdit(
   await openSheet(page);
   await mineRow(page, q(0)).click();
   await expectReadMode(page, OLD);
-  await editButton(page).click();
+  await tapToEdit(page);
   await expectEditMode(page, OLD);
   return api;
 }
@@ -103,19 +104,25 @@ async function exitEdit(page: Page, how: Exit): Promise<void> {
 }
 
 test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
-  test("edit_button_opens_edit_mode_with_the_server_body_focus_at_the_end_and_the_leave_button", async ({
+  test("pressing_the_text_box_opens_edit_mode_with_the_server_body_and_the_save_pill_appears_only_after_a_change", async ({
     page,
   }) => {
     const api = await openEdit(page);
-    expect(await caretAtEnd(page), "입력칸(글 끝)").toBe(true);
     await expect(
       toPrivateIn(page),
-      '고치기의 아래 링크 "나만 보기로 바꾸기"(지금 그대로)',
+      '아래 줄은 읽기 아래 줄 그대로("나만 보기로 바꾸기")',
     ).toBeVisible();
-    expect(answerWrites(api)).toHaveLength(0);
+    await appendText(page, EDITED_TAIL);
+    await expectChanged(page, EDITED);
+    expect(
+      answerWrites(api),
+      "누르고 고치는 것만으로는 보내지 않는다",
+    ).toHaveLength(0);
   });
 
-  test("private_answer_edit_mode_has_the_save_button", async ({ page }) => {
+  test("private_answer_edit_shows_the_save_pill_only_after_a_change", async ({
+    page,
+  }) => {
     await installBeforeApi(page, {
       mine: [
         { question: 0, body: OLD, is_private: true },
@@ -126,17 +133,18 @@ test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
     await openSheet(page);
     await privateMineRow(page, q(0)).click();
     await expectReadMode(page, OLD);
-    await editButton(page).click();
-    await expectEditMode(page, OLD, { privateAnswer: true });
-    await expect(leaveIn(page)).toHaveCount(0);
+    await tapToEdit(page);
+    await expectEditMode(page, OLD);
+    await appendText(page, EDITED_TAIL);
+    await expectChanged(page, EDITED);
   });
 
-  test("edited_leave_sends_the_body_returns_to_the_yard_with_the_edited_toast_and_clears_the_device_text", async ({
+  test("edited_save_sends_the_body_returns_to_the_yard_with_the_edited_toast_and_clears_the_device_text", async ({
     page,
   }) => {
     const api = await openEdit(page);
     await appendText(page, EDITED_TAIL);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(writer(page)).toHaveCount(0);
     await expect(tree(page)).toBeVisible();
@@ -151,15 +159,18 @@ test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
   });
 });
 
-test.describe('leaving edit mode without changes (03 고치기에서 나가기 "바뀐 글 없음")', () => {
+test.describe('leaving edit mode without changes (03 고치기에서 나가기 "바뀐 글 없음", Q3-691d A)', () => {
   for (const how of ["close", "esc", "back"] as const) {
-    test(`${how}_without_changes_returns_to_read_mode_without_asking_or_sending`, async ({
+    test(`${how}_without_changes_closes_the_writer_to_the_question_sheet_without_asking_or_sending`, async ({
       page,
     }) => {
+      // 12-22 대표 Q3-691d "2. 닫는다": 키보드만 올린 채(바뀐 글 없음) 닫으면 내 답 읽기로가 아니라 글쓰기가 닫힌다
       const api = await openEdit(page);
       const asks = countAsks(page);
-      await exitEdit(page, how);
-      await expectReadMode(page, OLD);
+      if (how === "close") await closeRead(page).click();
+      else await exitEdit(page, how);
+      await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+      await expect(questionSheet(page), "연 곳(질문 시트)으로").toBeVisible();
       expect(await asks(), "묻지 않는다").toBe(0);
       expect(answerWrites(api)).toHaveLength(0);
     });
@@ -168,24 +179,29 @@ test.describe('leaving edit mode without changes (03 고치기에서 나가기 "
   test("changing_and_restoring_the_same_text_is_no_change_and_does_not_ask", async ({
     page,
   }) => {
-    // "바뀐 글": [고치기]를 누른 때의 글과 한 글자라도 다르다. 고쳤다가 처음 글로 되돌렸으면 바뀐 글이 없다
+    // "바뀐 글": 기준 글과 한 글자라도 다르다. 고쳤다가 기준 글로 되돌렸으면 바뀐 글이 없다(머리도 바로 ⋯로)
     const api = await openEdit(page);
     const asks = countAsks(page);
     await appendText(page, "눈");
+    await expectChanged(page, `${OLD}눈`);
     await page.keyboard.press("Backspace");
     await expect(paper(page)).toHaveValue(OLD);
-    await closeEdit(page).click();
-    await expectReadMode(page, OLD);
+    await expectEditMode(page, OLD);
+    await closeRead(page).click();
+    await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
     expect(await asks()).toBe(0);
     expect(answerWrites(api)).toHaveLength(0);
   });
 
-  test("a_second_close_after_returning_to_read_mode_closes_to_the_question_sheet", async ({
+  test("after_stop_editing_a_second_close_from_read_mode_closes_to_the_question_sheet", async ({
     page,
   }) => {
-    // ❓Q3-479a A: 고치기에서 나가면 내 답 읽기로. 한 번 더 닫으면 연 곳
+    // Q3-479a A("그만 고치기" → 내 답 읽기)는 그대로. 그 뒤 닫기 ×는 연 곳으로
     await openEdit(page);
+    await appendText(page, EDITED_TAIL);
     await closeEdit(page).click();
+    await discardConfirm(page).click();
     await expectReadMode(page, OLD);
     await closeRead(page).click();
     await expect(writer(page)).toHaveCount(0);
@@ -214,11 +230,17 @@ test.describe('leaving edit mode without changes (03 고치기에서 나가기 "
           for (let i = 0; i < chars.length; i += 1)
             await page.keyboard.press("Backspace");
           await expect(paper(page)).toHaveValue(OLD);
+          await expectEditMode(page, OLD);
           const before = await asks();
-          await closeEdit(page).click();
-          await expectReadMode(page, OLD);
+          await closeRead(page).click();
+          await expect(
+            writer(page),
+            "되돌린 글은 묻지 않고 닫힌다",
+          ).toHaveCount(0);
           expect(await asks(), "되돌린 글은 묻지 않는다").toBe(before);
-          await editButton(page).click();
+          await mineRow(page, q(0)).click();
+          await expectReadMode(page, OLD);
+          await tapToEdit(page);
           await expectEditMode(page, OLD);
         },
       ),
@@ -313,7 +335,7 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
     if (!(await questionSheet(page).isVisible())) await openSheet(page);
     await mineRow(page, q(0)).click();
     await expectReadMode(page, OLD);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, OLD);
     expect(await deviceHas(page, EDITED_TAIL.trim())).toBe(false);
     expect(answerWrites(api)).toHaveLength(0);
@@ -382,8 +404,7 @@ test.describe('reload and tab close while editing (03 나가는 길 "새로고�
     await expect(paper(page), "고치던 글").toHaveValue(EDITED);
     await expect(paper(page)).toBeEditable();
     await expect(closeEdit(page), "고치기 모양").toBeVisible();
-    await expect(leaveIn(page)).toBeVisible();
-    await expect(editButton(page)).toHaveCount(0);
+    await expectChanged(page, EDITED, { focused: false });
     expect(await asks(), "묻지 않는다").toBe(0);
     expect(answerWrites(api)).toHaveLength(0);
   });
@@ -412,7 +433,7 @@ test.describe('reload and tab close while editing (03 나가는 길 "새로고�
     await openSheet(next);
     await mineRow(next, q(0)).click();
     await expectReadMode(next, OLD);
-    await editButton(next).click();
+    await tapToEdit(next);
     await expectEditMode(next, OLD);
     await expect
       .poll(() => deviceHas(next, EDITED_TAIL.trim()), {
@@ -448,9 +469,10 @@ test.describe("make private while editing (03 Q3-12 B, C-479d)", () => {
     ).toBe(false);
   });
 
-  test("make_private_without_changes_in_edit_mode_sends_is_private_true_and_keeps_the_body", async ({
+  test("make_private_without_changes_in_edit_mode_sends_is_private_true_without_a_body", async ({
     page,
   }) => {
+    // 03 #691 9: "나만 보기로 바꾸기"도 같은 기준이다. 바뀐 글 없음이면 본문 없이(링크를 누르면 포커스가 빠져 내 답 읽기)
     const api = await openEdit(page);
     await toPrivateIn(page).click();
     await privateSheet(page)
@@ -459,12 +481,7 @@ test.describe("make private while editing (03 Q3-12 B, C-479d)", () => {
     await expect(toastExactly(page, "이제 나만 봐요")).toBeVisible();
     const sent = patches(api);
     expect(sent).toHaveLength(1);
-    const b = sent[0]?.body as Record<string, unknown>;
-    expect(b["is_private"]).toBe(true);
-    if ("body" in b) expect(b["body"]).toBe(OLD);
-    expect(
-      Object.keys(b).every((k) => k === "body" || k === "is_private"),
-    ).toBe(true);
+    expect(sent[0]?.body).toEqual({ is_private: true });
     expect(serverBody(api)).toBe(OLD);
   });
 
@@ -480,8 +497,8 @@ test.describe("make private while editing (03 Q3-12 B, C-479d)", () => {
     await openYard(page);
     await openSheet(page);
     await privateMineRow(page, q(0)).click();
-    await editButton(page).click();
-    await expectEditMode(page, OLD, { privateAnswer: true });
+    await tapToEdit(page);
+    await expectEditMode(page, OLD);
     await appendText(page, EDITED_TAIL);
     await saveIn(page).click();
     await expect(writer(page)).toHaveCount(0);
@@ -495,7 +512,7 @@ test.describe("make private while editing (03 Q3-12 B, C-479d)", () => {
 });
 
 test.describe('edit mode after reveal (03 분기표 "× 내 답 고치기(공개 후)", 07)', () => {
-  test("after_reveal_edit_and_leave_sends_the_body_with_the_edited_toast", async ({
+  test("after_reveal_edit_and_save_sends_the_body_with_the_edited_toast", async ({
     page,
   }) => {
     const api = await installAfterApi(page, {
@@ -506,10 +523,10 @@ test.describe('edit mode after reveal (03 분기표 "× 내 답 고치기(공개
     await openReadSheet(page);
     await mineChip(page, qAfter(0)).click();
     await expectReadMode(page, BODY.meQ0);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, BODY.meQ0);
     await appendText(page, EDITED_TAIL);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     const sent = api.callsTo("PATCH /answers/{answer_id}");
     expect(sent).toHaveLength(1);
@@ -533,7 +550,7 @@ test.describe('edit mode after reveal (03 분기표 "× 내 답 고치기(공개
     await openRevealedYard(page);
     await openReadSheet(page);
     await mineChip(page, qAfter(0)).click();
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, BODY.meQ0);
     await appendText(page, EDITED_TAIL);
     await closeEdit(page).click();
