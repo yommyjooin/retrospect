@@ -55,3 +55,11 @@
 - 좋음: `rangeOverFrames`는 `document.timeline`(가짜 시계 밖)으로 그리기마다 잰다. 앱의 움직임 줄이기는 `matchMedia`와 CSS `animation` 규칙이라 시험의 `element.animate` 점(1px, `aria-hidden`, `position:fixed`)에 흐려지지 않는다. 다시 누르기 시험은 페이지 시계로 2초 새로 셈을 정확히 가른다(늦은 누름이면 2초에 숨는다).
 - 고칠 것(`world.ts` `watchAppearance`): 나타난 때를 "글이 DOM에 있음"으로 적는다. 명세는 "나타난 때"(보임)다. 실험: 말풍선을 마운트 뒤 1.5초 동안 숨기고 4초는 마운트 때부터 세는 뮤턴트를 넣으면 `the_play_starts_when_the_guide_appears_after_loading_not_when_the_room_opens`가 통과한다(같은 뮤턴트를 `two_guides_…_until_4s…`는 잡는다). 이 시험이 자기 문장("안 보이는 동안 시간을 쓰지 않는다")을 판정하지 못한다. `seen()`이 `shownTexts`와 같은 보임 조건(visibility·display·opacity·상자 크기)을 쓰고, `attributes: true`로 style·class 바뀜도 본다.
 - 권고(`card.e2e.ts` 움직임 줄이기 시험): 알림 줄 확인이 1.5초 창 뒤로 옮겨 갔고 시계가 실제 시간이라 알림 2초까지 여유가 약 0.5초다. 느린 러너에서 새 흔들림이 될 수 있다. 누르기 전에 `freezeClock`을 부른다(반짝 재기는 `document.timeline`이라 상관없다).
+
+## QA 5차 (qa-reviewer, 2026-12-22, 범위 cdd1e2bc..e2561a1d, 시험만)
+
+- **판정: 통과**
+- 4차 사유 풀림: `watchAppearance`가 `shownTexts`와 같은 보임 조건으로 그리기마다(`document.timeline`) 보고 처음 보인 때를 적는다. 내 뮤턴트(말풍선 `opacity` 0.2로 1.5초, 4초는 마운트부터)를 `the_play_starts_when_the_guide_appears_after_loading_not_when_the_room_opens`가 잡는다("나타난 뒤 4초 전"에서 이미 쓰기 안내).
+- 4차 권고 반영: 움직임 줄이기 카드 시험이 누르기 전 `freezeClock`.
+- 새로 약해지거나 흔들릴 곳: 기준점은 그리기 끝(최대 한 프레임 늦음)이라 "4초 전" 창(3.6–3.9초)의 여유 100ms 안이다. 보임 검사 중 `pointer-events`를 잠깐 바꿨다 같은 동기 구간에서 되돌려 앱에 닿지 않는다. 그리기마다 하는 DOM 훑기는 보일 때까지만 돈다.
+- 실행: card·play chromium-390 `--workers=1` 50 통과.
