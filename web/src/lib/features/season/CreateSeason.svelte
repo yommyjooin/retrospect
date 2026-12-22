@@ -2,8 +2,9 @@
   시즌 만들기 4단계(flows 10 "단계", flow-04-season.md 1-1–4-5, 시안 flow-04-season.html).
   1 무엇을 돌아볼까요?(질문 세트 카드 넷, n일 챌린지는 "준비 중"으로 누를 수 없음, 테마 칸)
   2 질문 다듬기(구역 머리글로 묶은 카드, 고치기 시트, 맨 아래 "질문 더하기" → 구역 시트, 1–30개·200자, 0개로 다음이면 오류)
-  3 공개일 · 시즌 이름(터치 기기는 기기 선택기, 컴퓨터는 달력·시각 목록 #461, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자, 공개일 질문 0–3개)
-  4 누가 들어올까요?(링크가 있는 사람 / 나만) → 시즌 만들기
+  3 공개일 · 시즌 이름(터치 기기는 기기 선택기, 컴퓨터는 달력·시각 목록 #461, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자·미리 채움·지우기 ×·31자부터 "n/40" #675, 공개일 질문 0–3개)
+  4 누가 들어올까요?(링크가 있는 사람 / 나만) + 요약 "이렇게 만들어요"(종이 카드, #675) → 시즌 만들기
+  - 2단계 편집 모드(#675 5절): 평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡]. − 는 바로 빼고 "되돌리기" 토스트(원래 구역·자리로).
   - 진행 막대·단계 번호 없음(원칙). 바탕은 모두 종이, 머리는 1단계 빈칸 · ×, 2–4단계 ← · ×.
   - 단계와 시트는 이 화면 안 상태다(기록을 쌓지 않는다). 만든 뒤 이 주소는 마당으로 바뀐다(replaceState).
   - 만들기 실패는 시트(적은 내용 유지, 다시 만들기), 하루 20개는 길이로("{N}시간쯤", 시각 없음). 저절로 다시 보내지 않는다.
@@ -12,20 +13,24 @@
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { tick, untrack } from 'svelte';
+	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import {
 		createBody,
 		createSeason,
+		defaultTitle,
 		draftQuestion,
 		draftRevealQuestion,
 		insertAtZoneEnd,
+		insertAtZoneIndex,
 		moveToZoneIndex,
 		QUESTION_MAX,
 		REVEAL_QUESTION_MAX,
 		questionsOf,
 		replaceQuestion,
+		rowAfterRemoval,
 		revealIsFuture,
 		THEME_MAX,
 		TITLE_MAX,
@@ -42,8 +47,9 @@
 	import SetArt from './SetArt.svelte';
 	import { isAvailable, questionSetCopy, ZONES, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
 	import { radioKeydown } from './radio';
-	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, timeLabel } from './when';
+	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, seoulDate, timeLabel } from './when';
 	import DateTimeRows from './DateTimeRows.svelte';
+	import NameField from './NameField.svelte';
 	import WhoCards from './WhoCards.svelte';
 
 	type Props = {
@@ -72,7 +78,12 @@
 	let themeTouched = $state(false);
 	let questions = $state<DraftQuestion[]>(questionsOf(initial));
 	let questionsTouched = $state(false);
-	let title = $state('');
+	// 시즌 이름: 처음 골라진 세트로 미리 채운다. 손대지 않은 이름만 세트를 따라 바뀐다(#675 4절). {올해}는 만들기를 연 때의 서울 연도
+	const year = seoulDate(startedAt).slice(0, 4);
+	const titleFor = (key: QuestionSetId) =>
+		defaultTitle(key === 'year_end' || key === 'relationship' ? questionSetCopy[key].name : null, year);
+	let title = $state(titleFor(initial.key));
+	let titleTouched = $state(false);
 	let revealAt = $state(untrack(() => defaultRevealAt(startedAt, options.default_reveal_time)));
 	let revealQuestions = $state<DraftRevealQuestion[]>([draftRevealQuestion(initial.reveal_question)]);
 	let revealQuestionsTouched = $state(false);
@@ -83,13 +94,14 @@
 
 	/** 적은 것이 있나(× 그만두기 확인) */
 	const written = $derived(
-		title.trim() !== '' || themeTouched || questionsTouched || revealQuestionsTouched || step > 2
+		titleTouched || themeTouched || questionsTouched || revealQuestionsTouched || step > 2
 	);
 
 	function pickSet(option: AvailableQuestionSet) {
 		if (option.key === set) return;
 		set = option.key;
 		if (!themeTouched) theme = questionSetCopy[option.key].theme;
+		if (!titleTouched) title = titleFor(option.key);
 		// 세트를 바꾸면 질문은 새 세트로. 주인이 고친 공개일 질문은 그대로(시안 3-1R, 디자이너)
 		questions = questionsOf(option);
 		questionsTouched = false;
@@ -104,6 +116,8 @@
 
 	async function show(next: Step) {
 		step = next;
+		editing = false;
+		dropToast();
 		await tick();
 		main?.scrollTo({ top: 0 });
 		window.scrollTo({ top: 0 });
@@ -146,6 +160,7 @@
 	const closeSheet = () => (sheet = null);
 
 	function quit() {
+		editing = false;
 		if (written) sheet = { kind: 'quit' };
 		else onquit();
 	}
@@ -170,11 +185,62 @@
 		sheet = null;
 	}
 
+	// --- 질문 다듬기 편집 모드와 빼기·되돌리기(#675 5절) ---
+	let editing = $state(false);
+	let toast = $state<{ text: string; key: number; undo: boolean } | null>(null);
+	let toastKey = 0;
+	/** 되돌릴 수 있는 마지막 빼기: 그 질문과 구역 안 자리 */
+	let removed: { q: DraftQuestion; index: number } | null = null;
+
+	function showToast(text: string, undo: boolean) {
+		toastKey += 1;
+		toast = { text, key: toastKey, undo };
+	}
+	function dropToast() {
+		toast = null;
+		removed = null;
+	}
+
+	function focusRow(key: number | 'add', kind: 'minus' | 'text') {
+		void tick().then(() => {
+			const el =
+				key === 'add'
+					? document.getElementById('add-question')
+					: main?.querySelector<HTMLElement>(kind === 'minus' ? `[data-minus="${key}"]` : `[data-qtext="${key}"]`);
+			el?.focus();
+		});
+	}
+
+	/** 만들기 중 빼기는 확인 없이 바로(저장 전이라 남는 것이 없다). 되돌리기 토스트가 뜬다 */
 	function removeQuestion(key: number) {
-		// 만들기 중 빼기는 확인 없이 바로(저장 전이라 남는 것이 없다, 시안 디자이너)
+		const q = questions.find((x) => x.key === key);
+		if (!q) return;
+		const index = questions.filter((x) => x.zone === q.zone).findIndex((x) => x.key === key);
 		questions = questions.filter((x) => x.key !== key);
 		questionsTouched = true;
 		sheet = null;
+		removed = { q, index };
+		showToast(m.removedToast, true);
+		const target = rowAfterRemoval(questions, (x) => x.zone, q.zone, index);
+		if (questions.length === 0) {
+			editing = false;
+			focusRow('add', 'text');
+		} else if (target) focusRow(target.key, editing ? 'minus' : 'text');
+	}
+
+	function undoRemove() {
+		const r = removed;
+		if (!r) return;
+		removed = null;
+		if (questions.length >= QUESTION_MAX) {
+			showToast(m.thirty, false);
+			return;
+		}
+		questions = insertAtZoneIndex(questions, r.q, r.index);
+		questionsTouched = true;
+		zeroError = false;
+		toast = null;
+		focusRow(r.q.key, editing ? 'minus' : 'text');
 	}
 
 	function move(key: string | number, toIndex: number): boolean {
@@ -250,7 +316,7 @@
 		{/snippet}
 	</BackHead>
 
-	<main class="fscroll" bind:this={main}>
+	<main class="fscroll" class:toasting={toast !== null} bind:this={main}>
 		<div class="ftitle">
 			<h1>{titles[step]}</h1>
 			{#if lines[step]}<p class="lead">{lines[step]}</p>{/if}
@@ -307,15 +373,31 @@
 			/>
 		{:else if step === 2}
 			<div class="qlist">
-				{#each grouped as g (g.zone)}
+				{#each grouped as g, gi (g.zone)}
 					<section class="zone" aria-labelledby="zone-{g.zone}">
-						<h2 class="zh" id="zone-{g.zone}">{zoneNames[g.zone]}</h2>
-						<ReorderList items={g.list} keyOf={(q: DraftQuestion) => q.key} labelOf={(q: DraftQuestion) => q.text} onmove={move}>
+						<div class="zhead">
+							<h2 class="zh" id="zone-{g.zone}">{zoneNames[g.zone]}</h2>
+							{#if gi === 0 && questions.length > 0}
+								<button type="button" class="btn ghost" onclick={() => (editing = !editing)}
+									>{editing ? m.editDone : m.edit}</button
+								>
+							{/if}
+						</div>
+						<ReorderList
+							items={g.list}
+							keyOf={(q: DraftQuestion) => q.key}
+							labelOf={(q: DraftQuestion) => q.text}
+							onmove={move}
+							{editing}
+							removeName={(q: DraftQuestion) => m.removeName(q.text)}
+							onremove={(q: DraftQuestion) => removeQuestion(q.key)}
+						>
 							{#snippet card(q: DraftQuestion)}
 								<button
 									type="button"
 									class="qbtn"
 									class:hl={highlight === q.key}
+									data-qtext={q.key}
 									onclick={() => (sheet = { kind: 'edit', q })}
 								>
 									<span class="qt">{q.text}</span>
@@ -325,9 +407,11 @@
 						</ReorderList>
 					</section>
 				{/each}
-				{#if questions.length < QUESTION_MAX}
-					<button type="button" id="add-question" class="btn line addq" onclick={() => (sheet = { kind: 'add' })}
-						>{m.addQuestion}</button
+				{#if editing}
+					<!-- 편집 모드는 빼기와 순서만 한다: 더하기도 30개 문장도 없다 -->
+				{:else if questions.length < QUESTION_MAX}
+					<button type="button" id="add-question" class="btn line sm addq" onclick={() => (sheet = { kind: 'add' })}
+						><span aria-hidden="true">+</span> {m.addQuestion}</button
 					>
 				{:else}
 					<p class="thirty">{m.thirty}</p>
@@ -346,18 +430,20 @@
 					error={timeError}
 					onchange={() => (timeError = '')}
 				/>
-				<Field
+				<NameField
 					label={m.titleLabel}
-					maxlength={TITLE_MAX}
-					autocomplete="off"
+					max={TITLE_MAX}
 					enterkeyhint="done"
 					bind:value={title}
 					error={titleError}
-					oninput={() => (titleError = '')}
+					ontouch={() => (titleTouched = true)}
+					onedit={() => (titleError = '')}
 				/>
 				<section class="rq" aria-labelledby="create-reveal-questions">
-					<h2 class="label" id="create-reveal-questions">{m.revealQuestionLabel}</h2>
-					<span class="c-open">{m.revealChip}</span>
+					<div class="rqh">
+						<h2 class="label" id="create-reveal-questions">{m.revealQuestionLabel}</h2>
+						<span class="c-open">{m.revealChip}</span>
+					</div>
 					{#if revealQuestions.length}
 						<ul class="rq-list" role="list">
 							{#each revealQuestions as q (q.key)}
@@ -371,7 +457,9 @@
 						</ul>
 					{/if}
 					{#if revealQuestions.length < REVEAL_QUESTION_MAX}
-						<button type="button" class="btn line" onclick={() => (sheet = { kind: 'addReveal' })}>{m.addQuestion}</button>
+						<button type="button" class="btn line sm addq" onclick={() => (sheet = { kind: 'addReveal' })}
+							><span aria-hidden="true">+</span> {m.addQuestion}</button
+						>
 					{/if}
 				</section>
 			</div>
@@ -381,14 +469,17 @@
 				<section class="summary">
 					<h2 class="label">{m.summaryLabel}</h2>
 					<dl>
-						<div><dt>{m.titleLabel}</dt><dd>{title.trim()}</dd></div>
+						<div><dt>{m.titleLabel}</dt><dd class="name">{title.trim()}</dd></div>
 						{#if theme.trim() !== ''}<div><dt>{m.themeLabel}</dt><dd>{theme.trim()}</dd></div>{/if}
 						<div>
 							<dt>{m.questionLabel}</dt>
-							<dd>{questions[0]?.text ?? ''}{questions.length > 1 ? ' …' : ''}</dd>
+							<dd>
+								{questions[0]?.text ?? ''}
+								{#if questions.length > 1}<span class="more">{m.summaryMore(questions.length - 1)}</span>{/if}
+							</dd>
 						</div>
-						<div><dt>{m.dateKey}</dt><dd>{dayLabel(revealAt, nowMs)} {timeLabel(revealAt)}</dd></div>
-						<div><dt>{m.step4Title}</dt><dd>{visibilityNames[visibility].name}</dd></div>
+						<div><dt>{m.summaryReveal}</dt><dd>{dayLabel(revealAt, nowMs)} · {timeLabel(revealAt)}</dd></div>
+						<div><dt>{m.summaryWho}</dt><dd>{visibilityNames[visibility].name}</dd></div>
 					</dl>
 				</section>
 			</div>
@@ -405,6 +496,14 @@
 		{/if}
 	</BottomAction>
 </div>
+
+<ActionToast
+	text={toast?.text ?? null}
+	key={toast?.key}
+	action={toast?.undo ? { label: m.undo, onclick: undoRemove } : undefined}
+	onhide={dropToast}
+	duration={5000}
+/>
 
 {#if sheet?.kind === 'add'}
 	<QuestionEditSheet
@@ -501,6 +600,10 @@
 		gap: 20px;
 		padding: 8px var(--pad) calc(var(--btn-h) + 48px);
 	}
+	/* 토스트(고정, 아래에서 96px)가 떠 있는 동안은 맨 아래 줄·단추가 토스트 위로 올라올 만큼 더 스크롤된다 */
+	.fscroll.toasting {
+		padding-bottom: calc(var(--btn-h) + 48px + 80px);
+	}
 	.ftitle {
 		display: flex;
 		flex-direction: column;
@@ -534,9 +637,13 @@
 		box-shadow: var(--shadow);
 		cursor: pointer;
 	}
+	/* 고른 카드: 바탕 --cta-soft + 눌림 + 체크 원. 바깥 줄은 고른 표시로 쓰지 않는다(#675 2절). 포커스 고리는 카드에서 띄운다 */
+	.tset:focus-visible {
+		outline: 3px solid var(--link);
+		outline-offset: 4px;
+	}
 	.tset[aria-checked='true'] {
-		outline: 3px solid var(--ink);
-		outline-offset: 3px;
+		background: var(--cta-soft);
 		transform: translateY(3px);
 		box-shadow: var(--shadow-press);
 	}
@@ -606,10 +713,23 @@
 		flex-direction: column;
 		gap: 16px;
 	}
-	.zh {
+	.zhead {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
 		margin-bottom: 8px;
+	}
+	.zh {
 		font: var(--t-label);
 		color: var(--tx);
+	}
+	.addq {
+		align-self: flex-start;
+	}
+	.zhead .btn.ghost {
+		width: auto;
+		padding: 0 4px;
 	}
 	.qbtn {
 		flex: 1;
@@ -639,7 +759,7 @@
 		color: var(--sub);
 	}
 	.qbtn.hl {
-		background: var(--cta-soft, #ffe2c4);
+		background: var(--cta-soft);
 	}
 	.thirty {
 		font: var(--t-body);
@@ -681,8 +801,16 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		box-shadow: 0 3px 0 var(--ink);
+		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 다듬기 줄(.qbtn)은 그림자를 둔다 */
+		box-shadow: none;
 		cursor: pointer;
+	}
+	/* 머리글 바로 옆에 칩. 한 줄에 안 들어가면 칩이 머리글 아래로 접힌다 */
+	.rqh {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
 	}
 	.c-open {
 		align-self: flex-start;
@@ -697,24 +825,37 @@
 		flex-direction: column;
 		gap: 8px;
 	}
+	/* 요약: 종이 카드 한 장. 줄마다 이름이 위, 값이 아래(#675 3절) */
 	dl {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 14px;
+		padding: 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: #fff;
+		color: var(--ink);
 	}
 	dl div {
 		display: flex;
-		gap: 12px;
+		flex-direction: column;
+		gap: 2px;
 	}
 	dt {
-		flex: none;
-		width: 88px;
 		font: var(--t-label);
-		color: var(--tx);
+		color: var(--sub);
 	}
 	dd {
 		font: var(--t-body);
 		color: var(--ink);
+		overflow-wrap: anywhere;
+	}
+	dd.name {
+		font: var(--t-title);
+	}
+	.more {
+		font: var(--t-meta);
+		color: var(--sub);
 	}
 	.btn {
 		display: inline-flex;

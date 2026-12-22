@@ -41,8 +41,8 @@
   --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
 }
 /* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
-.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
-.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--cta-soft:#FFF4CF;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--cta-soft:#FFE9D2;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
 *{box-sizing:border-box;margin:0;padding:0}
 /* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
 .phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}

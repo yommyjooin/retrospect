@@ -48,9 +48,13 @@
 		box-shadow: var(--shadow);
 		cursor: pointer;
 	}
+	/* 고른 카드: 바탕 --cta-soft + 눌림 + 체크 원. 바깥 줄은 고른 표시로 쓰지 않는다(#675 2절) */
+	.card:focus-visible {
+		outline: 3px solid var(--link);
+		outline-offset: 4px;
+	}
 	.card[aria-checked='true'] {
-		outline: 3px solid var(--ink);
-		outline-offset: 3px;
+		background: var(--cta-soft);
 		transform: translateY(3px);
 		box-shadow: var(--shadow-press);
 	}

@@ -50,6 +50,46 @@ export function insertAtZoneEnd(list: readonly DraftQuestion[], q: DraftQuestion
 	return [...list.slice(0, at), q, ...list.slice(at)];
 }
 
+/**
+ * 뺀 질문을 원래 구역의 원래 자리(구역 안 index번, 0부터)로 되돌린다(#675 되돌리기 "제자리").
+ * 그 사이 줄이 줄어 자리가 없으면 그 구역 맨 끝.
+ */
+export function insertAtZoneIndex(list: readonly DraftQuestion[], q: DraftQuestion, index: number): DraftQuestion[] {
+	const inZone = list.filter((x) => x.zone === q.zone);
+	if (index >= inZone.length) return insertAtZoneEnd(list, q);
+	const before = inZone[Math.max(0, index)] as DraftQuestion;
+	const at = list.findIndex((x) => x.key === before.key);
+	return [...list.slice(0, at), q, ...list.slice(at)];
+}
+
+/**
+ * 질문을 뺀 뒤 포커스를 받을 줄(#675 포커스와 키보드 5): 같은 구역 다음 줄 → 앞 줄 → 다음 구역 첫 줄 → 앞 구역 끝 줄.
+ * `list`는 뺀 뒤의 목록, `index`는 뺀 줄이 그 구역에서 있던 자리다. 줄이 하나도 없으면 null.
+ */
+export function rowAfterRemoval<T>(list: readonly T[], zoneOf: (x: T) => Zone, zone: Zone, index: number): T | null {
+	const same = list.filter((x) => zoneOf(x) === zone);
+	const near = same[index] ?? same[index - 1];
+	if (near) return near;
+	const at = ZONES.indexOf(zone);
+	for (const z of ZONES.slice(at + 1)) {
+		const first = list.find((x) => zoneOf(x) === z);
+		if (first) return first;
+	}
+	for (const z of [...ZONES.slice(0, at)].reverse()) {
+		const last = list.filter((x) => zoneOf(x) === z).at(-1);
+		if (last) return last;
+	}
+	return null;
+}
+
+/**
+ * 시즌 이름 미리 채우기(#675 4절): 연말·관계 회고는 "{올해} {세트 이름}", 그 밖(직접 짓기)은 빈 칸.
+ * {올해}는 만들기 화면을 연 때의 서울 연도(네 자리).
+ */
+export function defaultTitle(setName: string | null, year: string): string {
+	return setName === null ? '' : `${year} ${setName}`;
+}
+
 /** 고치기: 구역이 바뀌면 새 구역 맨 끝으로(12-04), 그대로면 자리 그대로 */
 export function replaceQuestion(list: readonly DraftQuestion[], key: number, text: string, zone: Zone): DraftQuestion[] {
 	const old = list.find((x) => x.key === key);

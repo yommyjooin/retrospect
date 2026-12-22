@@ -4,17 +4,20 @@
   - 초대 링크 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
   - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "시즌 닫기" / 닫힌 공개 전 "다시 열기".
   - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
+    평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡](#675 5절). − 는 답 없는 질문이면 지우기 확인 시트, 답이 달린 질문이면 바로 보관(+ "되돌리기" 토스트).
   - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
+	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { PersonIcon } from '#lib/scene/index.js';
-	import Field from '#lib/ui/Field.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
-	import { QUESTION_MAX, TITLE_MAX } from './create';
+	import { QUESTION_MAX, rowAfterRemoval, TITLE_MAX } from './create';
 	import DateTimeRows from './DateTimeRows.svelte';
+	import NameField from './NameField.svelte';
 	import { loadViewer, type SeasonParticipant } from './invite';
 	import InviteSheet from './InviteSheet.svelte';
 	import type { VisibilityWire, ZoneWire } from './manage-wire';
@@ -89,6 +92,38 @@
 	);
 
 	let view = $state<'main' | 'questions'>('main');
+
+	// --- 질문 다듬기 편집 모드(#675 5절) ---
+	let editing = $state(false);
+	let undoToast = $state<{ text: string; key: number } | null>(null);
+	let undoKey = 0;
+	/** 되돌릴 수 있는 마지막 보관 */
+	let archivedId: string | null = null;
+	let body = $state<HTMLElement>();
+
+	function dropUndo() {
+		undoToast = null;
+		archivedId = null;
+	}
+	function openQuestions() {
+		editing = false;
+		dropUndo();
+		view = 'questions';
+	}
+	function leaveQuestions() {
+		editing = false;
+		dropUndo();
+		view = 'main';
+	}
+	function toggleEditing() {
+		if (busy) return;
+		editing = !editing;
+	}
+	function focusRow(id: string, kind: 'minus' | 'text') {
+		void tick().then(() => {
+			body?.querySelector<HTMLElement>(kind === 'minus' ? `[data-minus="${id}"]` : `[data-qtext="${id}"]`)?.focus();
+		});
+	}
 
 	type SheetState =
 		| { kind: 'title' }
@@ -323,6 +358,62 @@
 		showNotice(ok ? m.unarchived : error || commonMessages.serverLine);
 	}
 
+	// --- 편집 모드의 − (#675 5절) ---
+	/** 뺀 뒤 포커스를 받을 줄의 id(뺀 줄을 뺀 목록 기준) */
+	function focusAfterRemoval(q: OwnedQuestion): string | null {
+		const zone = q.zone ?? 'present';
+		const index = visible.filter((x) => (x.zone ?? 'present') === zone).findIndex((x) => x.id === q.id);
+		const rest = visible.filter((x) => x.id !== q.id);
+		return rowAfterRemoval(rest, (x) => x.zone ?? 'present', zone, index)?.id ?? null;
+	}
+
+	/** −: 마지막 보이는 공개 전 질문이면 안내 시트, 답이 달렸으면 바로 보관, 아니면 지우기 확인 시트. 요청 중에는 아무 일도 없다 */
+	function pressMinus(q: OwnedQuestion) {
+		if (busy) return;
+		if (visible.length <= 1) open({ kind: 'last' });
+		else if (q.hasAnswers) void archiveByMinus(q);
+		else open({ kind: 'deleteQuestion', q });
+	}
+
+	async function archiveByMinus(q: OwnedQuestion) {
+		const target = focusAfterRemoval(q);
+		let refusal: string | undefined;
+		const ok = await run(
+			() => patchQuestion(s.id, q.id, { archived: true }),
+			(code) => {
+				refusal = code;
+				if (code === 'question_holds_last_visible_answer' || code === 'last_question') return '';
+				return questionRefusal(code);
+			}
+		);
+		if (ok) {
+			archivedId = q.id;
+			undoKey += 1;
+			undoToast = { text: m.archived, key: undoKey };
+			if (target) focusRow(target, editing ? 'minus' : 'text');
+		} else if (refusal === 'last_question') open({ kind: 'last' });
+		else if (refusal === 'question_holds_last_visible_answer') showNotice(m.holdsLastAnswer);
+		else {
+			showNotice(error || commonMessages.serverLine);
+			error = '';
+		}
+	}
+
+	async function undoArchive() {
+		const id = archivedId;
+		if (!id || busy) return;
+		dropUndo();
+		const ok = await run(
+			() => patchQuestion(s.id, id, { archived: false }),
+			(code) => (code === 'too_many_questions' ? m.archiveThirty : m.refused)
+		);
+		if (ok) focusRow(id, editing ? 'minus' : 'text');
+		else {
+			showNotice(error || commonMessages.serverLine);
+			error = '';
+		}
+	}
+
 	function askDelete(q: OwnedQuestion) {
 		if (q.phase === 'before_reveal' && visible.length <= 1 && !q.archived) open({ kind: 'last' });
 		else open({ kind: 'deleteQuestion', q });
@@ -331,12 +422,14 @@
 	async function confirmDeleteQuestion(q: OwnedQuestion) {
 		if (busy) return;
 		busy = true;
+		const target = focusAfterRemoval(q);
 		const res = await deleteQuestion(s.id, q.id);
 		busy = false;
 		if (res.kind === 'ok') {
 			s = res.season;
 			close();
 			showNotice(m.deletedQuestion);
+			if (editing && target) focusRow(target, 'minus');
 		} else if (res.kind === 'unauthorized') onunauthorized();
 		else if (res.kind === 'refused' && res.code === 'last_question') open({ kind: 'last' });
 		else if (res.kind === 'refused' && res.code === 'question_holds_last_visible_answer') {
@@ -393,7 +486,7 @@
 	}
 
 	function toDeleteSeason() {
-		view = 'main';
+		leaveQuestions();
 		open(rules.bottom === 'delete' ? { kind: 'delete' } : { kind: 'close', instead: false });
 	}
 
@@ -427,7 +520,7 @@
 				</div>
 				<div class="rows">
 					{@render row(m.rowTitle, s.title, rules.title, () => open({ kind: 'title' }))}
-					{@render row(m.rowQuestions, firstQuestion, true, () => (view = 'questions'))}
+					{@render row(m.rowQuestions, firstQuestion, true, openQuestions)}
 					{@render row(m.rowReveal, whenText(s.revealAt), rules.revealAt, () => open({ kind: 'reveal' }))}
 					{#each revealQuestions as q, index (q.id)}
 						{@render row(
@@ -472,16 +565,26 @@
 			</div>
 		</main>
 	{:else}
-		<BackHead label={m.info} onclick={() => (view = 'main')} sticky><h1>{m.questionsTitle}</h1></BackHead>
-		<main class="body">
-			{#each grouped as g (g.zone)}
+		<BackHead label={m.info} onclick={leaveQuestions} sticky><h1>{m.questionsTitle}</h1></BackHead>
+		<main class="body" class:toasting={undoToast !== null} bind:this={body}>
+			{#each grouped as g, gi (g.zone)}
 				<section class="zone" aria-labelledby="mz-{g.zone}">
-					<h2 class="label" id="mz-{g.zone}">{zoneNames[g.zone]}</h2>
+					<div class="zhead">
+						<h2 class="label" id="mz-{g.zone}">{zoneNames[g.zone]}</h2>
+						{#if gi === 0}
+							<button type="button" class="btn ghost" aria-disabled={busy} onclick={toggleEditing}
+								>{editing ? cm.editDone : cm.edit}</button
+							>
+						{/if}
+					</div>
 					<ReorderList
 						items={g.list}
 						keyOf={(q: OwnedQuestion) => q.id}
 						labelOf={(q: OwnedQuestion) => q.text}
 						enabled={rules.addQuestions}
+						{editing}
+						removeName={(q: OwnedQuestion) => (q.hasAnswers ? m.archiveName(q.text) : cm.removeName(q.text))}
+						onremove={pressMinus}
 						{busy}
 						onmove={(id: string | number, to: number) => {
 							const q = g.list.find((x: OwnedQuestion) => x.id === id);
@@ -489,7 +592,7 @@
 						}}
 					>
 						{#snippet card(q: OwnedQuestion)}
-							<button type="button" class="qcard" onclick={() => open({ kind: 'question', q })}>
+							<button type="button" class="qcard" data-qtext={q.id} onclick={() => open({ kind: 'question', q })}>
 								<span class="qt">{q.text}</span>
 								<span class="arr" aria-hidden="true">›</span>
 							</button>
@@ -497,14 +600,16 @@
 					</ReorderList>
 				</section>
 			{/each}
-			{#if rules.addQuestions}
+			{#if rules.addQuestions && !editing}
 				{#if visible.length < QUESTION_MAX}
-					<button type="button" class="btn line" onclick={() => open({ kind: 'add' })}>{cm.addQuestion}</button>
+					<button type="button" class="btn line sm addq" onclick={() => open({ kind: 'add' })}
+						><span aria-hidden="true">+</span> {cm.addQuestion}</button
+					>
 				{:else}
 					<p class="note strong">{cm.thirty}</p>
 				{/if}
 			{/if}
-			{#if archived.length > 0}
+			{#if archived.length > 0 && !editing}
 				<section class="zone" aria-labelledby="mz-archived">
 					<h2 class="label" id="mz-archived">{m.archivedLabel}</h2>
 					<ul class="qs">
@@ -526,10 +631,18 @@
 	{/if}
 </div>
 
+<ActionToast
+	text={undoToast?.text ?? null}
+	key={undoToast?.key}
+	action={undoToast ? { label: cm.undo, onclick: undoArchive } : undefined}
+	onhide={dropUndo}
+	duration={5000}
+/>
+
 {#if sheet?.kind === 'title'}
 	<Sheet title={m.titleSheet} onclose={close}>
 		<div class="sb">
-			<Field label={m.rowTitle} maxlength={TITLE_MAX} autocomplete="off" bind:value={titleValue} {error} />
+			<NameField label={m.rowTitle} max={TITLE_MAX} bind:value={titleValue} {error} />
 			<button type="button" class="btn primary" disabled={busy} onclick={saveTitle}>{m.save}</button>
 		</div>
 	</Sheet>
@@ -680,6 +793,9 @@
 		gap: 24px;
 		padding: 8px var(--pad) 48px;
 	}
+	.body.toasting {
+		padding-bottom: calc(48px + 80px);
+	}
 	.block,
 	.zone {
 		display: flex;
@@ -694,6 +810,19 @@
 	.label {
 		font: var(--t-label);
 		color: var(--tx);
+	}
+	.zhead {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.addq {
+		align-self: flex-start;
+	}
+	.zhead .btn.ghost {
+		width: auto;
+		padding: 0 4px;
 	}
 	.rows {
 		display: flex;

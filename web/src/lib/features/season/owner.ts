@@ -189,7 +189,8 @@ async function manage(
 	if (res.ok) return { kind: 'ok', season: toOwned(res.data.season) };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
-	if (res.status === 400 || res.status === 409) return { kind: 'refused', code: res.error };
+	// 404: 다른 기기에서 지웠거나 보관한 질문·시즌(계약 seasons "어느 경우인지 구분할 수 없는 404"). 화면은 "다시 열어 주세요" 한 줄로 알린다
+	if (res.status === 400 || res.status === 404 || res.status === 409) return { kind: 'refused', code: res.error };
 	return { kind: 'failed' };
 }
 
