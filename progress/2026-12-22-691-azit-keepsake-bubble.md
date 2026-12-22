@@ -40,3 +40,10 @@
 - 고칠 것: `keepsake-names.test.ts`의 새 시험 "해가 이름에 있는 해와 다르면 해를 앞에 붙인다"는 `tree(2025)` → "2025 크리스마스 트리"라 해 붙이기 가지를 지나지 않는다. `spokenKeepsakeName`이 늘 `name`을 돌려주는 뮤턴트가 그대로 살아남는다. 노트의 "해 붙이기 가지 … 시험을 더했다"는 사실과 다르다. 해 붙이기를 이름과 해를 받는 순수 함수로 떼어 시험하거나, 시험 이름과 노트를 "지금 이름 표로는 닿지 않음"으로 고친다.
 - `isPostage` 내보냄: 시험만 쓴다. 기능 폴더 안 순수 함수라 계약 밖 공개 이름은 아니다. 받아들인다(권고: 내보내기를 늘리지 않으려면 `postageIndex`에 표를 넘기는 길로 시험).
 - 상한 뮤턴트(`n < POSTAGE_COUNT` 뺌)는 이제 죽는다.
+
+## QA 3차 (qa-reviewer, 2026-12-22, HEAD 8e3e0d38, 범위 13fbd376..HEAD)
+
+- **판정: 통과**
+- acceptance diff(`ee941c4a..HEAD -- web/tests/acceptance`) 빈 출력. lint 0, check 0 오류, vitest 1217 통과, e2e azit-691 card chromium-390 17 통과.
+- `withYear`: 정규식·입력이 옛 `spokenKeepsakeName`과 같아 화면 결과가 같다. 해 붙이기 뮤턴트(늘 `name`)와 숫자 경계 뮤턴트(`(?<!\d)`·`(?!\d)` 뺌)가 둘 다 죽는다.
+- 노트 문장은 구현과 맞다.
