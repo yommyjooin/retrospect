@@ -12,3 +12,10 @@
 - **남은 일**: 문구(편집·완료·"{글} 빼기"·"외 N개"·"시즌 이름 지우기")는 content-writer 확정 전 가안. `docs/design/references.md` O-3과 시안 2차 5절의 "≡ 늘 보임", `17-conflicts.md` C-675a 상태는 designer·planner가 고친다.
 - **막힌 것**: 없음.
 - **다음 시작점**: QA(`qa-reviewer`) 검수. 인수 시험은 `web/tests/acceptance/create-polish/`(고치지 않음).
+- **QA (qa-reviewer, 2026-12-22)**: 반려.
+  - 통과한 것: lint, check(0 오류·0 경고), vitest 1209, UI 인수 231, e2e `create-polish` + `flow-04` chromium-390·webkit-390·chromium-360 925 통과·8 건너뜀. `git diff bdfb3720 -- web/tests/acceptance/` 빔. 수동 뮤턴트 8개 중 7개를 시험이 잡음(연도 기기 시간, 손댄 이름 덮어쓰기, "외 N개" 셈, 평소 모드 ≡, 404 처리, 되돌리기 30개, 31자 경계).
+  - 반려 사유 1: 시즌 이름 칸에 Tab으로 들어오면 글 전체가 선택된다(chromium·webkit 모두 selection 0–10). flows 10 "시즌 이름 칸" 칸 동작 첫 줄 "칸을 누름(포커스가 들어옴) → 커서가 글 끝, 글을 선택하지 않는다"와 다르다. 명세를 따르지 않기로 한 판단을 묻지 않고 정했다. 고칠 것: `web/src/lib/features/season/NameField.svelte`에서 키보드로 포커스가 들어와도 커서를 끝에 둔다. 또는 PM·planner가 명세를 "포인터로 누름"으로 좁힌다.
+  - 반려 사유 2: 뮤턴트 "누를 때 커서를 끝으로 옮기는 코드 지우기"(`NameField.svelte` `toEnd`)가 살아남았다. `season-name.e2e.ts` `pressing_the_field_puts_the_caret_at_the_end_without_selecting`이 칸 가운데(글 끝보다 오른쪽)를 눌러서 브라우저 기본 동작으로도 통과한다. 고칠 것(test-designer): 글 안쪽(예: x=20)을 누르는 경우와 Tab으로 들어오는 경우를 시험에 더한다.
+  - 문서(PM이 주인에게): `docs/design/flows/17-conflicts.md` C-675b·C-675d는 이 PR로 풀렸는데 "남음"이다(planner). `docs/design/system.md` 5-2 표 `--cta-soft` "지금" 칸과 12절 "남은 것"의 `--cta-soft`는 이제 a4-base에 있다(designer).
+  - 권고: `owner.ts` `manage()`의 404 → `refused`는 관리 화면의 모든 요청(이름, 공개일, 닫기, 다시 열기, 지우기 등)에 걸린다. 다른 기기에서 지운 시즌이면 "지금은 바꿀 수 없어요. 화면을 다시 열어 주세요."가 보인다(전에는 서버 오류 줄). 계약과 어긋나지 않고 더 맞는 문장이지만 `docs/architecture/web-client.md` 관리 줄에 한 줄로 적어 두면 좋다.
+  - `features.json`: `season-create`는 `passes: true` 그대로. #675 항목은 없다.
