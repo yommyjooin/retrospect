@@ -16,13 +16,6 @@
 		srLabel = '불러오는 중',
 		background = 'var(--bg2)'
 	}: { label?: string; delay?: number; dots?: number; srLabel?: string; background?: string } = $props();
-	let late = $state(false);
-
-	$effect(() => {
-		if (!label) return;
-		const timer = setTimeout(() => (late = true), delay);
-		return () => clearTimeout(timer);
-	});
 </script>
 
 <main class="loading" style:background aria-busy="true">
@@ -30,8 +23,8 @@
 		<ScreenDots delay={dots} {srLabel} />
 	{:else if !label}
 		<p class="sr-only" role="status">{srLabel}</p>
-	{:else if late}
-		<div class="stack">
+	{:else}
+		<div class="stack wait-late" style:--wait-delay="{delay}ms">
 			<PixelDots />
 			<p role="status">{label}</p>
 		</div>
