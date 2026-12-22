@@ -126,6 +126,10 @@
 | C-644e | `features.json` 432줄 목록 카드 단계 "한마디가 없으면 \"열기 ›\"" ↔ (12-21 #644) 띠 없음 + 오른쪽 아래 › | 기능 단계 문장이 옛 모양이다 | 11절 "목록 카드" | 남음(PM: `features.json` 단계 문장) |
 | C-644f | `features.json` 46줄 얼굴 바꾸기 단계 "후보를 골라 확인 시트에서 확정한다" ↔ (12-21 #644) 얼굴 시트의 확인 단계 | 뜻은 같다(확인 단계가 남는다). 말만 "확인 시트" → "얼굴 시트의 확인 단계" | 12절 "프로필 수정 C1" | 남음(PM, 급하지 않음. ❓Q12-644b가 B로 정해지면 단계 문장이 틀린다) |
 | C-644g | 인수 테스트 `web/tests/acceptance/season-view/`(높이 #587 "받아도 안 밀림", `OPEN_WORD` "열기") ↔ (12-21 #644) 밀림 받아들이기, 띠 없음 | 테스트가 옛 규칙을 시험한다 | 11절 "높이 규칙"·"목록 카드" | 남음(test-designer: PR #651이 깬 시험을 새 문장으로 고침) |
+| C-675a | 시안 `design/explorations/675-reveal-block/` 2차 5절 "≡ 는 평소에도 보인다(#674 그대로)", `docs/design/references.md` O-3 "모바일에서는 늘 보이게 둔다. 우리 ≡ 규칙과 같다", `docs/architecture/web-client.md` 75줄 ≡ 문장, `web/src/lib/features/season/ReorderList.svelte` 머리 주석(≡ 늘 보임) ↔ (12-22 #675) "평소에는 순서 손잡이 ≡도 보이지 않는다" | 질문 다듬기의 평소 줄에 ≡가 있나 | 10 "질문 다듬기의 편집 모드" | 남음(designer: 시안·references O-3에 "질문 다듬기는 편집 모드 안", frontend-dev: web-client.md와 코드). 말풍선 쓰기 시트의 늘 보이는 ≡(12-17)는 그대로 |
+| C-675b | 10 1단계 표 "고른 카드는 종이색 + 먹 테두리 + 체크"(이 판에서 지움), `web/src/lib/ui/tokens.css`에 `--cta-soft` 없음(코드 대체값 #ffe9d2·#ffe2c4·없음 셋) ↔ (12-22 #675) 2절 `--cta-soft` 바탕(남색 #FFE9D2, 초록 #FFF4CF) | 고른 카드 바탕 값이 한 토큰이 아니다 | 10 "고른 선택지 표시" | 남음(PM·frontend-dev: tokens.css `.theme-night`·`.theme-fir`에 `--cta-soft`, 대체값 지움) |
+| C-675c | `docs/design/system.md` 9-3 "칸 아래는 오류 자리" ↔ (12-22 #675) 4절 칸 아래 오른쪽 "31/40" | 칸 아래 줄에 수가 같이 온다 | 10 "시즌 이름 칸"(오류 왼쪽, 수 오른쪽) | 남음(designer: 9-3에 "글자 수는 같은 줄 오른쪽" 한 줄) |
+| C-675d | 시즌 이름 칸 `maxlength={TITLE_MAX}`(UTF-16 단위) ↔ [계약 seasons] 글자 수는 코드 포인트, 10 "시즌 이름 칸"의 "31/40"·40에서 멈춤 | 이모지가 든 이름에서 화면의 멈춤·수와 서버 셈이 어긋난다 | 10 "시즌 이름 칸"(코드 포인트로 셈) | 남음(frontend-dev). 계약은 그대로 |
 
 ---
 
