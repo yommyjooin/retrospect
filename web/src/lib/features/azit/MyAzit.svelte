@@ -251,7 +251,7 @@
 			{/if}
 			<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
 				<span class="pill">
-					<PixelIcon glyph="pencil" />
+					<PixelIcon glyph="pencil-tool" />
 					<span>{messages.bubbleEditButton}</span>
 				</span>
 			</button>
@@ -496,7 +496,7 @@
 		border-radius: var(--r-pill);
 	}
 	/* 엽서 카드(#691, system.md 7-1): 종이 바탕 + 2px 먹 테두리(카드가 가진다), 그림자 없음. 우표 칸(왼쪽) + 이름 줄 + 줄 하나.
-	   이름 줄·줄 하나의 자리는 변수로 고정한다: 받은 카드의 알림 줄이 그 빈 줄 자리에 겹쳐도 카드 높이가 바뀌지 않는다 */
+	   이름 줄·줄 하나의 자리는 변수로 고정한다. 받은 카드는 이름만 있고 이름을 우표 오른쪽 칸 가운데에 둔다(#714) */
 	.item {
 		--card-pad-y: 4px;
 		--card-pad-l: 8px;
