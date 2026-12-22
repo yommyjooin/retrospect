@@ -67,9 +67,12 @@ export const CARD_NAMES = ['연말 회고', 'n일 챌린지', '관계 회고', '
 /**
  * 2단계 질문 카드: 이름이 질문 전체로 시작하는 버튼(시안 2-1 "카드 끝 ›").
  * #674: 같은 질문의 ≡ 손잡이(이름에 질문 글 + "옮기기"/"들었어요", question-drag.e2e.ts)는 빼고 찾는다.
+ * #675: 편집 모드의 −(이름 "{질문 글} 빼기"·"{질문 글} 보관하기", ../create-polish/)도 빼고 찾는다.
  */
 export const questionCard = (p: Page, text: string) =>
-	p.getByRole('button', { name: new RegExp(`^${escapeRe(text)}(?![\\s\\S]*(옮기기|들었어요))`) }).first();
+	p
+		.getByRole('button', { name: new RegExp(`^${escapeRe(text)}(?![\\s\\S]*(옮기기|들었어요|빼기|보관하기))`) })
+		.first();
 export const addQuestionButton = (p: Page) => p.getByRole('button', { name: '질문 더하기', exact: true });
 export const seasonNameField = (p: Page) => p.getByLabel('시즌 이름', { exact: true });
 export const linkCard = (p: Page) => p.getByRole('radio', { name: /^링크가 있는 사람/ });

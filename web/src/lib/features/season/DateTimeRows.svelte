@@ -194,7 +194,7 @@
 		transition: transform 0.12s;
 	}
 	.irw.open {
-		background: var(--cta-soft, #ffe9d2);
+		background: var(--cta-soft);
 	}
 	.irw.open .val::after {
 		transform: rotate(90deg);
