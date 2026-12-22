@@ -7,7 +7,7 @@
 :root{
   --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
   --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
-  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8; --focus:#1F5FA8; --focus-soft:rgba(31, 95, 168, 0.22);
   /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
   --err:#A81B2E; --danger:var(--err);
   /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
@@ -47,8 +47,8 @@
 .theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--cta-soft:#FFE9D2;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
 *{box-sizing:border-box;margin:0;padding:0}
 /* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
-.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
-.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--focus:var(--on-bg);--focus-soft:rgba(255, 255, 255, 0.22);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--focus:var(--link);--focus-soft:rgba(31, 95, 168, 0.22);--title-shadow:none}
 .phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
 .phone.paper{background:var(--paper);color:var(--ink)}
 .status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}

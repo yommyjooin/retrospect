@@ -21,8 +21,8 @@
   뜨는 때 셋: ① 한 통씩 넘겨 읽기 끝 장 "트리로 가기" ② 마당 머리 ←(시즌 목록으로)로 처음 나갈 때 ③ 공개 후 처음 남긴 직후(공개일 연출이 열리면 연출을 닫을 때, 연출을 가리지 않는다).
   키는 장면이 뜰 때 적고 적지 못하면 띄우지 않는다. 버튼 "이 자리에 두기" → /azit. 아지트 탭 설정이 꺼져 있으면 장면 없이 지금처럼 나간다.
 
-  내 답 읽기·고치기(#479, flows 3절): "내 답"은 글쓰기를 읽기 모양으로 연다({sheet, writer: {view: 'read'}}). [고치기]는 기록 하나를 더 쌓는다
-  ({view: 'edit'}, 뒤로 가기 = 읽기). 바뀐 글이 있는 고치기에서 ×·Esc·뒤로는 확인 시트 {confirm: 'discard'}(기록 하나)를 연다.
+  내 답 읽기·고치기(#479, flows 3절): "내 답"은 글쓰기를 읽기 모양으로 연다({sheet, writer: {view: 'read'}}). 글 칸을 눌러 연 입력칸은 기록을 만들지 않고, 글이 처음 바뀌면 기록 하나를 더 쌓는다(#691)
+  ({view: 'edit'}, 뒤로 가기 = 확인 시트). 바뀐 글이 있는 고치기에서 ×·Esc·뒤로는 확인 시트 {confirm: 'discard'}(기록 하나)를 연다.
   이미 답이 있는 질문에 새 답을 남기려다 409 already_answered를 받으면(#458) 새 답 쓰기 그대로 띠 + "남긴 답 보기"를 보이고 PATCH는 보내지 않는다.
 
   카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
@@ -620,17 +620,25 @@
 	/** #458: 이미 남긴 답이 있어 새 답을 남기지 못했다 */
 	let alreadyBand = $state(false);
 	let busy = $state(false);
+	/** 나만 보기 확인 시트 안 실패 한 문장(03 "빈 상태, 로딩, 오류" 나만 보기 실패). 시트가 닫히면 비운다 */
+	let privateFailure = $state<string | null>(null);
+	$effect(() => {
+		if (page.state.confirm !== 'private') untrack(() => (privateFailure = null));
+	});
 	/** 확인 시트가 닫혔다: 입력칸으로 포커스를 돌린다(PaperWriter refocus) */
 	let refocus = $state(0);
 	let refocusCount = 0;
-	/** 내 답 고치기에서 지킬 글: editBase = [고치기]를 누른 때의 서버 본문, editText = 지금 입력칸 글. editBase가 null이면 고치는 중이 아니다 */
+	/** 내 답 고치기(바뀐 글 있음)에서 지킬 글: editBase = 고치기로 바뀔 때의 서버 본문, editText = 지금 입력칸 글. editBase가 null이면 고치는 중이 아니다 */
 	let editBase: string | null = null;
 	let editText = '';
+	/** 고치기 기록을 쌓는 중(goto). 기준 글로 되돌려 읽기로 돌아가는 기록 이동은 이것이 끝난 뒤에 한다 */
+	let pushing: Promise<unknown> = Promise.resolve();
 	/** 고치기 → 읽기로 돌아가려고 기록을 돌아가는 중(돌아오기 전에 모양이 안 어긋나게) */
 	let pendingNav = false;
 	/** "그만 고치기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
 	let forgetOnArrival = false;
-	const editDirty = () => editBase !== null && editText !== editBase;
+	/** 바뀐 글 있음: 입력칸 글이 기준 글과 다르다. 불러옴 표시가 있으면 글과 상관없이 늘 바뀐 글 있음이다(03 상태 이름) */
+	const editDirty = () => editBase !== null && (editText !== editBase || writer?.loaded === true);
 
 	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
 	const solo = $derived(owner?.visibility === 'private');
@@ -730,15 +738,27 @@
 		else void pushState('', state);
 	}
 
-	/** 내 답 읽기의 [고치기]: 서버 본문으로 고치기를 연다. 기록 하나를 더 쌓는다(뒤로 가기 = 내 답 읽기) */
-	function startEdit() {
+	/**
+	 * 글 칸을 눌러 고치다가 글이 처음 바뀌었다(바뀐 글 있음, #691): 내 답 읽기를 고치기로 바꾼다. 기록 하나를 더 쌓는다(뒤로 가기 = 확인 시트).
+	 * 입력칸 글은 그대로 두고 기준 글만 서버 본문으로 잡는다. 글 칸을 누르는 것만으로는 아무것도 바뀌지 않는다
+	 */
+	function startEdit(typed: string) {
 		if (!writer?.mine || writer.view !== 'read' || season?.closed) return;
 		const own = writer.mine;
 		pendingNav = true; // page.state는 한 틱 늦게 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
-		writer = { ...writer, view: 'edit', body: own.body, base: own.body, loaded: false };
+		writer = { ...writer, view: 'edit', body: typed, base: own.body, loaded: false };
 		editBase = own.body;
-		editText = own.body;
-		void keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') });
+		editText = typed;
+		pushing = keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') });
+	}
+
+	/** 입력칸 글이 바뀔 때마다: 읽기에서 처음 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기로(불러온 고치기는 늘 바뀐 글 있음) */
+	function onBody(typed: string) {
+		editText = typed;
+		if (!writer?.mine || writer.view === 'new' || season?.closed) return;
+		if (writer.view === 'read') {
+			if (typed !== writer.base) startEdit(typed);
+		} else if (!writer.loaded && typed === editBase) backToRead(1);
 	}
 
 	/**
@@ -933,14 +953,17 @@
 		pendingNav = true;
 		forgetOnArrival = pops === 2;
 		writer = { ...writer, view: 'read', body: own.body, base: own.body, loaded: false };
-		history.go(-pops);
+		// 쌓는 중인 고치기 기록이 있으면 그것이 끝난 뒤 돌아간다(빨리 되돌린 글)
+		void pushing.then(() => history.go(-pops));
 	}
 
-	/** 머리 닫기 ×·Esc(PaperWriter). 고치기는 바뀐 글이 있으면 확인 시트, 없으면 묻지 않고 읽기로 */
+	/**
+	 * 머리 닫기 ×·Esc(PaperWriter). 고치기(바뀐 글 있음)는 확인 시트. 내 답 읽기·바뀐 글 없는 고치기·새 답은 묻지 않고 글쓰기를 닫는다(Q3-691d A)
+	 * (고치기 view는 바뀐 글이 있을 때만 있다. 기준 글로 되돌리면 읽기로 돌아온다)
+	 */
 	function closeWriter() {
 		if (writer?.view === 'edit') {
-			if (editDirty()) void pushState('', { ...page.state, confirm: 'discard' });
-			else backToRead(1);
+			void pushState('', { ...page.state, confirm: 'discard' });
 			return;
 		}
 		history.back();
@@ -1215,6 +1238,7 @@
 		if (!action || !writer || !season) return;
 		busy = true;
 		failedBand = false;
+		privateFailure = null;
 		const res = await sendAnswer(action);
 		busy = false;
 		if (res.kind === 'done') {
@@ -1227,7 +1251,7 @@
 			const store = await drafts();
 			if (writer.view === 'edit') {
 				await store.discard({ code: season.code, questionId: writer.question.id, edit: true });
-				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 그냥 [고치기]는 임시 저장된 글을 건드리지 않는다(#458)
+				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
 				if (writer.loaded) await store.discard({ code: season.code, questionId: writer.question.id });
 			} else if (action.kind === 'leave') await store.discard({ code: season.code, questionId: writer.question.id });
 			replaceNext = null;
@@ -1307,8 +1331,13 @@
 			await lostSession();
 			return;
 		}
+		if (page.state.confirm === 'private' && !page.state.login) {
+			// 나만 보기 확인 시트에서 실패(03 "빈 상태, 로딩, 오류"): 시트에 머문다. 버튼 위에 한 문장이 생기고 시트는 아래 끝을 둔 채 위끝이 올라간다. 다시 하기는 "나만 보기"를 다시 누른다
+			privateFailure = diaryMessages.privateFailed;
+			return;
+		}
 		if (page.state.login || page.state.confirm) {
-			// 로그인 시트에서 이어 한 것·나만 보기 확인이 실패: 글쓰기로 돌아가 띠를 띄운다. 이름·로그인을 다시 묻지 않는다(12-05 Q4-7).
+			// 로그인 시트에서 이어 한 것·바꿔 남기기 확인이 실패: 글쓰기로 돌아가 띠를 띄운다. 이름·로그인을 다시 묻지 않는다(12-05 Q4-7).
 			// 나만 보기·저장·다시 남기기 실패도 남기기와 같은 띠(#168 PM 판단, 시안 빈 곳 9)
 			history.back();
 			alreadyBand = false;
@@ -1439,7 +1468,7 @@
 	}
 
 	/**
-	 * 이미 있는 답을 보내다 401(03 #506, 확인된 보냄·그냥 [고치기] 모두): 로그인 시트를 연다. 불러온 고치기는 그 아래 그대로, 글 그대로.
+	 * 이미 있는 답을 보내다 401(03 #506, 확인된 보냄·글 칸을 눌러 연 고치기 모두): 로그인 시트를 연다. 불러온 고치기는 그 아래 그대로, 글 그대로.
 	 * 바꿔 남기기 확인 시트는 로그인 시트로 바꿔 끼운다(다시 열지 않는다). 로그인 시트가 이미 열려 있었으면(또 401) 처음부터 다시 연다
 	 */
 	async function lostSession() {
@@ -1730,7 +1759,7 @@
 	{/if}
 	{#snippet answerMenu()}
 		{#if writer?.mine}
-			<AnswerMenu answerId={writer.mine.id} rows={['delete']} onpick={askDeleteAnswer} />
+			<AnswerMenu answerId={writer.mine.id} rows={['delete']} onpick={askDeleteAnswer} fit />
 		{/if}
 	{/snippet}
 	{#if writerOpen && writer}
@@ -1752,8 +1781,7 @@
 				{busy}
 				reading={writer.view === 'read'}
 				editFromRead={writer.view === 'edit'}
-				onedit={startEdit}
-				onbody={(body: string) => (editText = body)}
+				onbody={onBody}
 				{refocus}
 				onclose={closeWriter}
 				onhang={pressHead}
@@ -1774,6 +1802,7 @@
 		<PrivateSheet
 			{busy}
 			{revealed}
+			failure={privateFailure}
 			onconfirm={() =>
 				void act(
 					// 바뀐 글이 있는 고치기는 고친 글과 함께 한 요청으로(Q3-12 B, C-479d). 읽기·바뀐 글 없음은 본문 없이
@@ -1789,7 +1818,11 @@
 	{/if}
 	{#if page.state.confirm === 'replace' && writerOpen && writer?.view === 'edit' && replaceNext}
 		<ReplaceSheet
-			privateAnswer={replaceNext.kind === 'act' && replaceNext.action.kind === 'save_private'}
+			variant={replaceNext.kind === 'act' && replaceNext.action.kind === 'save_private'
+				? 'private'
+				: replaceNext.kind === 'act' && replaceNext.action.kind === 'leave_again'
+					? 'leave_again'
+					: 'save'}
 			{busy}
 			onconfirm={confirmReplace}
 			onkeep={() => history.back()}

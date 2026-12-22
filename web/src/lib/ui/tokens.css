@@ -16,6 +16,9 @@
 	--red: #D7263D;
 	--orange: #FF8A1F;
 	--link: #1F5FA8;
+	/* 초점 고리·커서·고른 글(system.md 8-1, 12-22 #691): 종이 위 파랑, 테마 바탕 위 흰색. 면이 정한다 */
+	--focus: #1F5FA8;
+	--focus-soft: rgba(31, 95, 168, 0.22);
 	--err: #A81B2E;
 	--err-on-bg: #FFB4AB;
 	--danger: var(--err);
@@ -109,6 +112,8 @@
 	--tx-sub: var(--on-bg-sub);
 	--tx-meta: var(--on-bg-sub);
 	--tx-link: var(--on-bg);
+	--focus: var(--on-bg);
+	--focus-soft: rgba(255, 255, 255, 0.22);
 	--title-shadow: 2px 2px 0 var(--ink);
 }
 .surface-paper {
@@ -116,5 +121,7 @@
 	--tx-sub: var(--sub);
 	--tx-meta: var(--meta);
 	--tx-link: var(--link);
+	--focus: var(--link);
+	--focus-soft: rgba(31, 95, 168, 0.22);
 	--title-shadow: none;
 }
