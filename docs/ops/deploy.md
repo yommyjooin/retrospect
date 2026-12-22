@@ -440,7 +440,19 @@ gcloud run services update retrospect-api --region="$REGION" \
   4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retrospect.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
   - 다음 배포부터는 배포 워크플로가 이미지만 바꾸므로 `ORIGIN_SECRET`은 그대로 남는다. 8단계 처음 명령을 다시 돌리지 않는다(돌리면 `ORIGIN_SECRET`이 빠져 검사가 꺼진다).
   - 알려진 로그: 비밀 없이 WebSocket 연결을 시도하는 요청(주로 run.app 스캐너)을 404로 막을 때마다 `ERROR: ASGI callable returned without completing handshake.`가 한 줄 남는다. uvicorn 0.54 websockets-sansio 구현의 문제이고 무해하다(클라이언트는 404만 받음). 경보 규칙에서 뺀다(대표 결정 12-06). `contracts/events-and-logs.md` 구현 뒤에는 앱이 이 줄을 DEBUG로 낮춰 표준 출력에 나오지 않는다.
-- 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
+- 공개일 최소 인스턴스 1 (대표 승인 12-22, 12/24–25): 첫 요청의 콜드 스타트를 없앤다. 공개 전날 켜고 공개일 다음 날 되돌린다. 서비스 설정만 바꾼다(새 리비전이 뜬다. 환경 변수·비밀은 그대로다). 요청이 몰리는 공개 시각 근처에는 하지 않는다.
+  ```bash
+  # 12/24 켜기
+  gcloud run services update retrospect-api --region=asia-northeast3 --project=retrospect-518412 --min-instances=1
+  # 12/26 되돌리기
+  gcloud run services update retrospect-api --region=asia-northeast3 --project=retrospect-518412 --min-instances=0
+  # 확인 (켠 뒤 1, 되돌린 뒤 0)
+  gcloud run services describe retrospect-api --region=asia-northeast3 --project=retrospect-518412 \
+    --format='value(spec.template.metadata.annotations["autoscaling.knative.dev/minScale"])'
+  ```
+  - 비용 추정: 놀고 있는 인스턴스 1개(1 vCPU, 512Mi)의 유휴 요금은 시간당 약 $0.02 이하(가정, 가격표 확인 전)다. 2일(48시간)이면 약 $1, 약 1,500원 이하다. 켜 둔 채 한 달이면 약 $10–15다.
+  - 배포 워크플로가 이미지만 바꾸므로 이 값은 배포 뒤에도 남는다(가정, 위 "배포 워크플로" 항목과 같은 확인). 되돌리는 것을 잊지 않는다.
+  - 공개일 부하 테스트(`loadtest.md` "운영 사양 실행 계획")에서 인스턴스가 늦게 떠서 첫 열기가 나쁘면 값을 2로 올릴지 대표에게 묻는다.
 
 ## 연결 풀 계산
 
@@ -464,7 +476,7 @@ gcloud run services update retrospect-api --region="$REGION" \
 
 - 8단계의 `--set-env-vars`에 `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`를 표의 값으로 넣는다. `--max-instances`는 표의 N이다.
 - `DB_POOL_TIMEOUT_MS`는 5000 그대로 둔다. 연결을 5초 안에 못 받으면 503으로 빨리 실패한다. 로컬 부하 테스트에서 이 503이 1건 나왔다(`loadtest.md` 2차). 풀을 키워도 CPU 병목은 그대로라서, 인스턴스를 늘려 푼다.
-- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(#65)에서 다시 정한다.
+- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(#65, 계획은 `loadtest.md` "운영 사양 실행 계획 (12-22)")에서 다시 정한다.
 - 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
 - 대표 결정(2026-12-01): `db-g1-small`, P 4 / O 4 / N 3.
 - 공개일 당일에는 배포하지 않는다.
