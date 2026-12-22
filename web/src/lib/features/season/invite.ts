@@ -11,7 +11,7 @@ import {
 	type RevealSeenResult,
 	type SummaryResultWire
 } from '#lib/api/index.js';
-import { summaryHasNewAnswers, summaryOrnamentRoster } from '#lib/features/answer/index.js';
+import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { dayLabel } from '#lib/ui/day.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
@@ -56,7 +56,7 @@ export interface SeasonParticipant {
 export interface SeasonViewer {
 	readonly isParticipant: boolean;
 	readonly isOwner: boolean;
-	/** 볼 수 있는 계정이 아니면 빈 목록 */
+	/** 함께한 사람. 공개 후 마당 얼굴과 공개일 연출의 사람도 이 목록이다(#679, 서버가 정한다). 볼 수 있는 계정이 아니면 빈 목록 */
 	readonly participants: readonly SeasonParticipant[];
 	/** 내 답이 있는 질문 id */
 	readonly answered: ReadonlySet<string>;
@@ -64,11 +64,6 @@ export interface SeasonViewer {
 	readonly hasNewAnswers: boolean;
 	/** 이 시즌의 공개일 연출을 본 기록이 있음(계약 answers 시즌 요약 viewer.reveal_seen, #190). 흐름 03이 연출을 한 번만 열 때 쓴다 */
 	readonly revealSeen: boolean;
-	/**
-	 * 트리 얼굴 장식 명단(공개 전에 만든 보이는 답이 있는 사람, #201 임시 이름 `summary.ornament_roster`, features/answer pending-wire).
-	 * 공개 전·볼 수 없는 계정은 null. 순서는 정해지지 않았다(마당이 정한다)
-	 */
-	readonly ornamentRoster: readonly SeasonParticipant[] | null;
 }
 
 export type { LoadFailure };
@@ -183,8 +178,7 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
 			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : []),
 			hasNewAnswers: summaryHasNewAnswers(s),
-			revealSeen: res.data.viewer.reveal_seen,
-			ornamentRoster: summaryOrnamentRoster(s)
+			revealSeen: res.data.viewer.reveal_seen
 		}
 	};
 }

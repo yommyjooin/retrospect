@@ -34,6 +34,8 @@ declare global {
 		readonly VITE_MOCK_API?: string;
 		/** '1'일 때만 데모 경로(/demo/* 부품, /dev/* 장면)를 빌드에 넣는다. 그 빌드는 build-demo/에 나온다. 운영 빌드에는 두지 않는다(frontend.md 5절). */
 		readonly VITE_DEMO_ROUTES?: string;
+		/** Cloudflare Web Analytics 사이트 토큰(#671). 없으면 비콘을 싣지 않는다. 값은 저장소에 두지 않는다(빌드 때만 준다). */
+		readonly VITE_CWA_TOKEN?: string;
 	}
 }
 

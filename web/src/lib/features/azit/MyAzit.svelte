@@ -12,7 +12,7 @@
   - 닉네임 있음 + 목록 빔: 안내 말풍선(글자만, 마우스·손가락으로 누르면 쓰기 시트). 기념품 목록 없음이면 ① 기념품 안내 → ② 쓰기 안내가 차례로 돈다(대표 12-19, 움직임 줄이기면 ①에서 멈춘다). 기념품이 있으면 쓰기 안내만.
   - 닉네임 짓기 전: 기념품 목록 없음일 때만 기념품 안내 하나(단추 아님, 돌지 않는다). 기념품이 있으면 아무것도 없다.
   - 숨김 판(`bubbleEnabled()` false): 말풍선·안내·시트가 없다. 기념품 목록 없음이면 기념품 안내 하나(옛 모양 그대로).
-  방 오른쪽 아래 단추(#644, flows 11 "말풍선 단추 자리"): "말풍선 편집"(연필 + 글자, 쓰기 시트를 연다)은 판 보통 × 받음 × 닉네임 있음이면 늘 있고, 그 왼쪽 멈춤 단추("멈추기" ⏸ / "이어 보기" ▶, 이름 "말풍선 멈추기"/"말풍선 이어 보기")는
+  방 아래 단추 줄(#644, #677: 방 밖 바로 아래 한 줄 오른쪽 맞춤, flows 11 "말풍선 단추 자리"): "말풍선 편집"(연필 + 글자, 쓰기 시트를 연다)은 판 보통 × 받음 × 닉네임 있음이면 늘 있고, 그 왼쪽 멈춤 단추("멈추기" ⏸ / "이어 보기" ▶, 이름 "말풍선 멈추기"/"말풍선 이어 보기")는
   움직이는 말풍선(내 말풍선 여럿, 안내 말풍선)이 있고 움직임 줄이기가 꺼졌을 때만 있다(#593). 오른쪽 끝에 붙여 두 단추 중 편집 단추 자리가 고정된다. 혼자 뜬 기념품 안내는 흔들지 않고 멈춤 단추도 없다.
   쓰기 시트를 닫으면(저장·닫기·Esc, 말풍선을 눌러 열었어도) 초점은 편집 단추로 간다.
   쓰기 시트가 열린 동안 돌기를 멈추고 닫으면 첫 글부터. 저장하면 서버가 돌려준 목록으로 그린다(다시 부르지 않는다).
@@ -121,7 +121,7 @@
 		return { texts, tone: 'guide', press: true, pausable: true };
 	});
 
-	// --- 방 오른쪽 아래 단추 둘(#644) ---
+	// --- 방 아래 단추 줄(#644, #677) ---
 	let reduced = $state(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 	$effect(() => {
 		const mq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -186,28 +186,28 @@
 				onpress={spot.press ? () => (sheetOpen = true) : undefined}
 			/>
 		{/if}
-		{#if showEdit}
-			<!-- 방 오른쪽 아래 단추 둘(#644). 오른쪽 끝에 붙여 멈춤 단추가 생기고 없어져도 편집 단추 자리는 그대로다 -->
-			<div class="tools">
-				{#if showPause}
-					<button
-						bind:this={pauseButton}
-						type="button"
-						class="tool"
-						aria-label={userPaused ? messages.bubbleResume : messages.bubblePause}
-						onclick={() => (userPaused = !userPaused)}
-					>
-						<PixelIcon glyph={userPaused ? 'play' : 'pause'} />
-						<span>{userPaused ? messages.bubbleResumeText : messages.bubblePauseText}</span>
-					</button>
-				{/if}
-				<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
-					<PixelIcon glyph="pencil" />
-					<span>{messages.bubbleEditButton}</span>
-				</button>
-			</div>
-		{/if}
 	</Room>
+	{#if showEdit}
+		<!-- 방 아래 단추 줄(#644, #677): 방 밖 형제 줄. 오른쪽 끝에 붙여 멈춤 단추가 생기고 없어져도 편집 단추 자리는 그대로다 -->
+		<div class="tools">
+			{#if showPause}
+				<button
+					bind:this={pauseButton}
+					type="button"
+					class="tool"
+					aria-label={userPaused ? messages.bubbleResume : messages.bubblePause}
+					onclick={() => (userPaused = !userPaused)}
+				>
+					<PixelIcon glyph={userPaused ? 'play' : 'pause'} />
+					<span>{userPaused ? messages.bubbleResumeText : messages.bubblePauseText}</span>
+				</button>
+			{/if}
+			<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
+				<PixelIcon glyph="pencil" />
+				<span>{messages.bubbleEditButton}</span>
+			</button>
+		</div>
+	{/if}
 
 	{#if sheetOpen}
 		<BubbleSheet
@@ -388,15 +388,14 @@
 		outline: 3px solid var(--on-bg);
 		outline-offset: 3px;
 	}
-	/* 방 오른쪽 아래 단추 둘(#644, 시안 B-B). 방 그림 위 겹침 칸은 누르지 못하는 층이라 단추만 누를 수 있게 연다. 오른쪽 끝 기준이라 편집 단추 자리는 멈춤 단추와 상관없이 고정 */
+	/* 방 아래 단추 줄(#644 시안 B-B, #677 방 밖). 방 그림 오른쪽 끝에 맞춘 한 줄(#677). 오른쪽 끝 기준이라 편집 단추 자리는 멈춤 단추와 상관없이 고정 */
 	.tools {
-		position: absolute;
-		right: 10px;
-		bottom: 6px;
 		display: flex;
 		align-items: center;
+		justify-content: flex-end;
 		gap: 8px;
-		pointer-events: none;
+		flex: none;
+		padding: 8px 10px 0;
 	}
 	.tool {
 		display: inline-flex;
@@ -415,7 +414,6 @@
 		font: var(--t-button-s);
 		white-space: nowrap;
 		cursor: pointer;
-		pointer-events: auto;
 	}
 	.tool:active {
 		transform: translateY(1px);

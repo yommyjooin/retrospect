@@ -64,9 +64,12 @@ export const next = (p: Page) => p.getByRole('button', { name: '다음', exact: 
 /** 1단계 질문 세트 카드: role=radio, 이름이 카드 이름으로 시작한다(뒤에 작은 줄이 붙어도 된다) */
 export const setCard = (p: Page, name: string) => p.getByRole('radio', { name: new RegExp(`^${escapeRe(name)}`) });
 export const CARD_NAMES = ['연말 회고', 'n일 챌린지', '관계 회고', '직접 짓기'] as const;
-/** 2단계 질문 카드: 이름이 질문 전체로 시작하는 버튼(시안 2-1 "카드 끝 ›") */
+/**
+ * 2단계 질문 카드: 이름이 질문 전체로 시작하는 버튼(시안 2-1 "카드 끝 ›").
+ * #674: 같은 질문의 ≡ 손잡이(이름에 질문 글 + "옮기기"/"들었어요", question-drag.e2e.ts)는 빼고 찾는다.
+ */
 export const questionCard = (p: Page, text: string) =>
-	p.getByRole('button', { name: new RegExp(`^${escapeRe(text)}`) }).first();
+	p.getByRole('button', { name: new RegExp(`^${escapeRe(text)}(?![\\s\\S]*(옮기기|들었어요))`) }).first();
 export const addQuestionButton = (p: Page) => p.getByRole('button', { name: '질문 더하기', exact: true });
 export const seasonNameField = (p: Page) => p.getByLabel('시즌 이름', { exact: true });
 export const linkCard = (p: Page) => p.getByRole('radio', { name: /^링크가 있는 사람/ });

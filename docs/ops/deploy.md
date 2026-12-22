@@ -52,7 +52,7 @@ export IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/retrospect/server:first"
 
 - `server/Dockerfile`: uv로 잠금 파일대로 설치, 비루트(uid 10001), `PORT` 사용, 시작 때 마이그레이션 안 함, `HEALTHCHECK`(로컬·CI용).
 - CI `image` job: hadolint → `docker build` → 비루트 확인 → `/health` 200 → `HEALTHCHECK` healthy → `tink.integration.gcpkms` import.
-- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로 → 공개일·정리 Job 이미지 갱신(Job이 있을 때만). `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
+- `.github/workflows/deploy.yml`: 릴리즈 PR을 머지해 릴리즈가 생기면(`release.yml`이 부른다, #667) 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로 → 공개일·정리 Job 이미지 갱신(Job이 있을 때만). `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
 - KMS 경로 코드(`app/security/keys.py`)와 `tink[gcpkms]` 의존성. Cloud Run에서는 서비스 계정의 기본 자격 증명으로 KMS에 접속한다.
 
 ## 1. 프로젝트 준비 (대표)
@@ -389,6 +389,7 @@ gcloud run deploy retrospect-api --region="$REGION" --image="$IMAGE" \
 - 근거: 변수 이름 `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, `KMS_KEK_URI`(`server/app/config.py`), `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`(같은 파일 `DatabaseSettings`), `WEB_ORIGINS`(`server/app/main.py` 환경 변수 읽기).
 - 이 명령은 **처음 한 번만** 쓴다. `--set-secrets`·`--set-env-vars`는 값을 통째로 바꾼다. 다시 돌리면 "나중에 켜기"로 더한 비밀·변수(`ORIGIN_SECRET`, `SOLAPI_*`, `KAKAO_*`, `SMS_SENDER`)가 사라진다. 설정을 바꿀 때는 `gcloud run services update retrospect-api --region="$REGION"`에 `--update-secrets`, `--update-env-vars`(더하거나 바꾼다), `--remove-secrets`, `--remove-env-vars`를 쓴다. 근거: Cloud Run 문서의 `--update-secrets`(위 `ORIGIN_SECRET` 절차가 이미 쓴다)는 기존 비밀을 남기고 더한다.
 - 배포 워크플로(`deploy.yml`)는 이미지만 바꾸고(`deploy-cloudrun`의 `image` 입력) 환경 변수·비밀은 그대로 둔다(가정: 그 액션은 `image`만 줄 때 서비스 설정을 유지한다. 첫 릴리즈 배포 뒤 `gcloud run services describe retrospect-api --region="$REGION"`으로 비밀이 남아 있는지 본다).
+- `API_DOCS`는 운영에 넣지 않는다(#670). 없으면 `/docs`, `/redoc`, `/openapi.json`이 404다.
 - `WEB_ORIGINS`는 이 명령에 들어 있다(아래 "WEB_ORIGINS" 항목). 풀 값 근거는 "연결 풀 계산".
 
 ### 나중에 켜기
@@ -509,6 +510,9 @@ gcloud run services update retrospect-api --region="$REGION" \
    curl -s -o /dev/null -w '%{http_code}\n' https://<서비스 주소>/auth/me   # 401 (503이면 키셋·KMS 설정 문제)
    ```
 5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
+   - 릴리즈 PR 머지 한 번이면 `Release` 워크플로가 릴리즈를 만들고 `Deploy`를 부른다(`workflow_call`). release-please는 `GITHUB_TOKEN`으로 릴리즈를 만들어서 `release: published` 트리거는 시작되지 않는다(2026-12-22 0.7.0에서 확인). 그래서 그 트리거는 뺐다.
+   - `Deploy`의 job은 `environment: production`이라 9단계 1번의 필수 리뷰어(대표) 승인을 기다린다. 대표가 Actions 화면에서 Approve해야 배포가 시작된다. 부르는 쪽에서도 보호 규칙은 그대로 걸린다(GitHub 문서: 환경을 쓰는 job은 보호 규칙이 모두 통과해야 실행된다). 첫 릴리즈 뒤에 승인 대기가 실제로 뜨는지 확인한다(확인 필요).
+   - 손으로 다시 배포할 때는 Actions → Deploy → Run workflow(main)이다(`workflow_dispatch`).
 
 6. (대표, 솔라피 비밀을 넣고 8단계 "나중에 켜기"를 한 뒤 한 번) 시작 로그에 `SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없는지 확인하고(기본 uvicorn 설정에서는 INFO `SMS sender: solapi`가 보이지 않는다), 대표 본인 번호로 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다. 보내는 방법은 둘 중 하나다(대표 결정 12-12: A).
    - A (추천): 11단계로 웹이 올라간 뒤 `https://retrospect.dogu.im`에서 로그인 화면에 본인 번호를 넣는다. 사용자가 보는 길 전체(웹 → Worker → Cloud Run → 솔라피)를 한 번에 본다. 인증번호를 입력해 로그인까지 끝내면 계정이 하나 생긴다(시험 계정, 필요 없으면 `/more/delete`로 지운다).
@@ -565,6 +569,7 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
   - `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, QA 확인 12-12). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
 - 웹을 고쳐 다시 올릴 때는 `VITE_API_BASE_URL=https://api.retrospect.dogu.im npm run build`와 마지막 `wrangler pages deploy` 줄만 다시 한다.
+- 방문 분석(Cloudflare Web Analytics, #671)을 켜려면 빌드 줄에 `VITE_CWA_TOKEN=<사이트 토큰>`을 더한다. 값이 없으면 비콘 없이 빌드된다. 대시보드 할 일과 확인은 `docs/ops/analytics.md`.
 - 후속: 릴리즈마다 웹을 올리는 GitHub Actions(이슈 #339 PR 본문). 지금은 손으로 한다.
 
 ### 11-2. Worker 올리기 (`api.retrospect.dogu.im`)

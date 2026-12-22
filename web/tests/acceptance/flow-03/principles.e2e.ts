@@ -7,9 +7,9 @@ import { findSmallText, findSmallTouchTargets } from "../../e2e/principles";
 import {
   BODY,
   ME,
+  OWNER,
   PRIVATE_BODIES_OF_OTHERS,
   REVEAL_QUESTION,
-  PRE_CHANGE_ROSTER,
   ROSTER_OTHERS,
   installApi,
   leakedRows,
@@ -67,12 +67,13 @@ test.describe("private answers of others are nowhere", () => {
   test("others_private_answer_bodies_appear_on_no_screen_for_a_reader", async ({
     page,
   }) => {
-    // 몽글의 장식은 배포 전에 고정된 명단(P10)에만 있다. 그 길에서도 본문이 새지 않는다
-    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
+    // 몽글은 함께한 사람이 아니라 장식이 없다(#420, #679). 답 없는 주인 장식 → 이름표 → 빈 장 길에서도 본문이 새지 않는다
+    await installApi(page);
     await openYard(page);
     let dom = await wholeDom(page);
-    await ornament(page, "몽글").click();
-    await nameTag(page, "몽글").click();
+    await expect(ornament(page, "몽글")).toHaveCount(0);
+    await ornament(page, OWNER).click();
+    await nameTag(page, OWNER).click();
     dom += await wholeDom(page);
     await page.goto("/i/7K3M-Q9TD");
     await openReadSheet(page);

@@ -55,7 +55,7 @@
 	type Props = {
 		/** 시즌 이름(머리 가운데) */
 		title: string;
-		/** 얼굴 장식 명단(공개 전에 만든 보이는 답이 있는 사람). 없으면 빈 목록 */
+		/** 얼굴 장식 사람(summary.participants). 없으면 빈 목록 */
 		roster: readonly SeasonParticipant[];
 		/** 끝 장면(글 + 버튼). 연출이 끝나면 이 조각이 그려진다 */
 		end: Snippet;

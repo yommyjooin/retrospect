@@ -77,17 +77,13 @@ async function installSolo(page: Page, seeds: readonly string[] = [], o: { revea
       viewer: { is_participant: boolean; reveal_seen: boolean };
       summary: {
         questions: { question_id: string; has_mine: boolean }[];
-        has_new_answers?: boolean;
-        ornament_roster?: unknown;
       } | null;
     };
     body.viewer.is_participant = true;
     body.viewer.reveal_seen = o.revealSeen ?? true;
     if (body.summary) {
       for (const x of body.summary.questions) x.has_mine = x.question_id === q0.id || x.question_id === q1.id;
-      body.summary.has_new_answers = false;
-      // 공개 뒤 얼굴 장식 명단: 공개 전에 보이는 답을 남긴 나 하나
-      body.summary.ornament_roster = [{ nickname: OWNER_NICKNAME, icon: OWNER_ICON, is_me: true }];
+      // (#679) 얼굴 장식은 서버 모양 그대로 summary.participants(주인 = 나 하나, ../flow-04/fake-api.ts)로 그린다
     }
     return reply;
   });

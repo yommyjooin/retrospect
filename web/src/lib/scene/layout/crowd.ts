@@ -1,5 +1,5 @@
 // 16명 이상 공개 후 마당 모양과 자리(#282, docs/design/reveal-spec.md 6절). DOM 없이 돈다.
-// n은 공개 시각에 고정한 얼굴 장식 명단의 수다(함께하지 않은 사람은 화면이 정한 자리 수).
+// n은 함께한 사람(summary.participants)의 수다(함께하지 않은 사람은 화면이 정한 자리 수).
 //   1–15 big: 트리 안 15자리(ornaments.ts). 16–30 mid: 트리 안 육각 배열, 장식 32px. 31 이상 stand: 트리엔 불빛만, 눈길에 여덟 + 팻말.
 import { seeded } from '../sprites/grid';
 import { treeHalfWidth } from '../sprites/yard';

@@ -128,7 +128,7 @@ server/app/
 
 ## 7.1 OpenAPI (#86)
 
-- 웹은 `/openapi.json`으로 타입을 만든다. 엔드포인트를 추가하거나 바꾸면 `response_model`(성공 모델), `status_code`(성공 코드), `responses=`(내는 오류 상태 코드와 그 오류 코드 목록), 요청 본문·쿼리(`openapi_extra`)를 같이 적는다.
+- 웹은 서버 OpenAPI 문서(`app.openapi()`, `web/scripts/gen-api-types.mjs`)로 타입을 만든다. 운영에서는 `/openapi.json` 주소가 닫힌다(#670, `API_DOCS`). 엔드포인트를 추가하거나 바꾸면 `response_model`(성공 모델), `status_code`(성공 코드), `responses=`(내는 오류 상태 코드와 그 오류 코드 목록), 요청 본문·쿼리(`openapi_extra`)를 같이 적는다.
 - 문서 모델은 응답 dict와 키가 같아야 한다. `extra="forbid"`, 모든 필드 required, 기본값·예시를 두지 않는다(공개 전 남의 답 본문이 예시로 새지 않게).
 - 엔드포인트는 `Response`를 직접 돌려준다. `response_model`로 응답을 거르거나 만들지 않는다(바이트가 바뀐다).
 - 오류 응답은 `Error` 스키마를 가리킨다(`app.main._Api.openapi`가 단다). `tests/unit/test_openapi.py`의 스냅샷을 같이 고친다.

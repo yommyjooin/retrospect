@@ -288,10 +288,11 @@ test.describe("leaving one answer makes an outsider a reader (12-05 A)", () => {
     );
   });
 
-  test("after_leaving_and_reentering_ornaments_show_real_names_but_none_for_me", async ({
+  test("after_leaving_and_reentering_ornaments_show_real_names_including_mine", async ({
     page,
   }) => {
-    // 공개 후 참여는 얼굴 장식이 나중에도 생기지 않는다(flows 0-5)
+    // #679 PM 기본(대표 답 대기): 얼굴 장식 = summary.participants. 공개 후에 처음 남겨도 함께한 사람이라 내 장식이 생긴다
+    // (앞 판 flows 0-5 "공개 후 참여는 얼굴 장식이 나중에도 생기지 않는다"와 다르다)
     await installApi(page, { ...OUTSIDER, revealSeenAt: SEEN_AT });
     await openOutsiderYard(page);
     await openReadSheet(page, outsiderTree);
@@ -302,7 +303,7 @@ test.describe("leaving one answer makes an outsider a reader (12-05 A)", () => {
     await reenter(page);
     for (const name of ROSTER_OTHERS)
       await expect(ornament(page, name), name).toHaveCount(1);
-    await expect(myOrnament(page, ME)).toHaveCount(0);
+    await expect(myOrnament(page, ME)).toHaveCount(1);
     await expect(faceOrnaments(page)).toHaveCount(0);
   });
 });
