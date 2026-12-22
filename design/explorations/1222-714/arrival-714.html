@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>#714 도착 엽서 정렬</title><style>
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("Gothic A1 Bold")}
+:root{--paper:#FFFDF6;--ink:#141414;--bg:#1B2447;--f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;--f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;--postmark:#1B2B66}
+*{box-sizing:border-box;margin:0}body{background:#0e1230;font-family:var(--f-body);color:#fff;padding:12px;display:flex;gap:16px;flex-wrap:wrap}
+.s{width:390px}.cap{font:700 14px/1.4 var(--f-body);padding:6px 0;color:#F5C842}.rule{font:400 13px/1.5 var(--f-body);color:#d8dcef;padding:8px 4px}
+.ph{background:var(--bg);padding:24px 0;display:flex;flex-direction:column;gap:16px;align-items:stretch}
+h1{font:400 22px/1.25 var(--f-title);text-align:center;text-shadow:0 2px 0 #000}.n{font:400 13px/1.4 var(--f-body);color:#d8dcef;text-align:center}
+.postcard{display:flex;align-items:center;gap:14px;width:calc(100% - 40px);max-width:320px;margin-inline:auto;padding:14px;border:2px solid var(--ink);border-radius:4px;background:var(--paper);color:var(--ink);transform:rotate(-1.5deg)}
+.mail{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.addr{display:block;height:2px;background:repeating-linear-gradient(90deg,#7c8296 0 4px,transparent 4px 8px)}
+.stamp{position:relative;flex:none;width:78px;height:90px;padding:5px;background:var(--paper);border:2px dashed var(--ink);border-radius:2px}
+.stamp .in{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border:2px solid var(--ink);color:#0F5727;background:#BDEFCE}
+.pmk{position:absolute;right:-10px;bottom:-9px;width:44px;height:44px;border:2px solid var(--postmark);border-radius:50%;background:rgba(255,253,246,.78);color:var(--postmark);font:13px/40px "Galmuri14",monospace;text-align:center;letter-spacing:-1px}
+/* A: 간판체 22 가운데 */
+.A .nm{font:400 22px/1.25 var(--f-title);text-align:center}.A .mail{align-items:stretch}
+/* B: 본문체 18 왼쪽 */
+.B .nm{font:700 18px/1.4 var(--f-body);text-align:left}
+</style></head><body>
+<section class="s"><div class="cap">A. 간판체 22 · 가운데 · 세로 가운데 (추천)</div><div class="ph phone"><h1>기념품이 도착했어요</h1><div class="postcard A"><div class="mail"><b class="nm">2026 회고 트리</b><span class="addr"></span><span class="addr"></span></div><span class="stamp"><span class="in"><svg width="44" height="44" viewBox="-1 -1 11 11" shape-rendering="crispEdges"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 3h5v1H2zM1 5h7v1H1zM4 6h1v2H4z" fill="currentColor"/></svg></span><span class="pmk">2026</span></span></div><p class="n">짧은 이름</p><div class="postcard A"><div class="mail"><b class="nm">우리 가족 2026 연말 회고 트리 특별판</b><span class="addr"></span><span class="addr"></span></div><span class="stamp"><span class="in"><svg width="44" height="44" viewBox="-1 -1 11 11" shape-rendering="crispEdges"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 3h5v1H2zM1 5h7v1H1zM4 6h1v2H4z" fill="currentColor"/></svg></span><span class="pmk">2026</span></span></div><p class="n">긴 이름(2줄에서 끊김)</p></div><p class="rule">이름 묶음(이름+점선 2줄)을 우표 칸 높이의 세로 가운데에. 이름은 칸 안 가로 가운데. 점선은 칸 폭 가득.</p></section>
+<section class="s"><div class="cap">B. 본문체 700 18 · 왼쪽 · 세로 가운데</div><div class="ph phone"><h1>기념품이 도착했어요</h1><div class="postcard B"><div class="mail"><b class="nm">2026 회고 트리</b><span class="addr"></span><span class="addr"></span></div><span class="stamp"><span class="in"><svg width="44" height="44" viewBox="-1 -1 11 11" shape-rendering="crispEdges"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 3h5v1H2zM1 5h7v1H1zM4 6h1v2H4z" fill="currentColor"/></svg></span><span class="pmk">2026</span></span></div><p class="n">짧은 이름</p><div class="postcard B"><div class="mail"><b class="nm">우리 가족 2026 연말 회고 트리 특별판</b><span class="addr"></span><span class="addr"></span></div><span class="stamp"><span class="in"><svg width="44" height="44" viewBox="-1 -1 11 11" shape-rendering="crispEdges"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 3h5v1H2zM1 5h7v1H1zM4 6h1v2H4z" fill="currentColor"/></svg></span><span class="pmk">2026</span></span></div><p class="n">긴 이름(2줄에서 끊김)</p></div><p class="rule">같은 세로 가운데. 이름만 왼쪽 맞춤, 점선은 칸 폭 가득.</p></section>
+</body></html>
