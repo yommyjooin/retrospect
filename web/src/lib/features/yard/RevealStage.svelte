@@ -19,8 +19,9 @@
 		ornamentCell,
 		sceneGeom,
 		STAND_PEOPLE,
-		STAND_SEATS,
+		standSeatOrder,
 		waitingSeatCell,
+		waitingSeatOrder,
 		waitingSeatSlot
 	} from '#lib/scene/layout/index.js';
 	import { PersonIcon, Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
@@ -28,6 +29,7 @@
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { columnWidth } from '#lib/ui/viewport.js';
 	import { messages } from './messages';
+	import { RING_CY, ringShape } from './me-ring';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { seatOrder, standPick } from './ornaments';
 	import {
@@ -63,8 +65,6 @@
 
 	let { title, roster, end }: Props = $props();
 
-	/** 눈길에 걸어와 서는 자리 번호 순서(15명 이하·16–30명): 나는 뒷줄 왼쪽 8 */
-	const SNOW_SEATS = [8, 0, 1, 2, 3, 4, 5, 6, 7, 9] as const;
 	const FIG_W = 7;
 	const FIG_H = 11;
 	/** 위 머리 높이(연출 머리 .rvtop) */
@@ -87,7 +87,8 @@
 		const rest = ordered.filter((p) => !p.isMe);
 		// 눈길에 서는 사람: 나 먼저. 31명 이상은 나머지를 섞어 일곱(Q7-21), 그 밖에는 자리 차례 앞에서부터
 		const walkers = mode === 'stand' ? standPick(ordered, STAND_PEOPLE) : [...me, ...rest];
-		const seats: readonly number[] = mode === 'stand' ? STAND_SEATS : SNOW_SEATS;
+		// 서는 차례는 공개 전 마당과 같다(#714): 나 먼저 앞줄 가운데. 31명 이상은 팻말 자리를 뺀다
+		const seats: readonly number[] = mode === 'stand' ? standSeatOrder(g0.width) : waitingSeatOrder(g0.width);
 		walkers.slice(0, seats.length).forEach((w, i) => (w.snow = seats[i]!));
 		const standing = ordered.filter((p) => p.snow !== null);
 		const plan = walkPlan(
@@ -236,7 +237,7 @@
 	const starSince = $derived(sinceStart(run, phases, 'star'));
 
 	type Mark = { key: string; left: number; top: number; opacity: number; scale: number; lit: boolean };
-	type Fig = { key: string; left: number; top: number; icon: SeasonParticipant['icon']; opacity: number; step: boolean };
+	type Fig = { key: string; left: number; top: number; icon: SeasonParticipant['icon']; opacity: number; step: boolean; me: boolean };
 
 	/** 사람(걷는 그림), 손에 든 불빛·날아가는 불빛, 장식 */
 	const view = $derived.by(() => {
@@ -315,11 +316,21 @@
 	);
 	const askTail = $derived(myCell ? Math.round(Math.max(20, Math.min(bw - 32 - 20, X(myCell[0] + FIG_W / 2) - 16))) : 50);
 
+	/** 4단계 "나" 표(#714, 시안 A1): 내 사람 발밑의 금빛 고리. 칸 하나가 사람 그림 칸과 같다 */
+	const ring = ringShape();
+	const meRing = $derived.by(() => {
+		if (!inAsk || !myCell) return null;
+		return {
+			left: X(myCell[0] + FIG_W / 2 - ring.w / 2),
+			top: Y(myCell[1] + RING_CY - ring.h / 2)
+		};
+	});
+
 	/** 끝 장면의 "나" 표: 큰 장식은 내 장식 아래, 31명 이상은 눈길의 내 사람 위 */
 	const meTag = $derived.by(() => {
-		if (!model.me || !(run.done || inAsk)) return null;
-		if ((inAsk || stand) && myCell) return { left: X(myCell[0] + FIG_W / 2), top: myTop - 16 };
-		if (!stand && run.done) {
+		if (!model.me || !run.done) return null;
+		if (stand && myCell) return { left: X(myCell[0] + FIG_W / 2), top: myTop - 16 };
+		if (!stand) {
 			const s = seatOf(model.me);
 			return { left: X(s[0]), top: Y(s[1]) + (mode === 'big' ? 27 : 19) };
 		}
@@ -376,8 +387,23 @@
 						/>
 					</span>
 				{/each}
+				{#if meRing}
+					<span class="mering" data-reveal-me-mark style:left="{meRing.left}px" style:top="{meRing.top}px">
+						<svg
+							width={ring.w * g.cell}
+							height={ring.h * g.cell}
+							viewBox="0 0 {ring.w} {ring.h}"
+							shape-rendering="crispEdges"
+							focusable="false"
+						>
+							{#each ring.cells as c (`${c.x}.${c.y}`)}
+								<rect x={c.x} y={c.y} width="1" height="1" fill={c.ink ? '#141414' : '#F5C842'} />
+							{/each}
+						</svg>
+					</span>
+				{/if}
 				{#each view.figs as f (f.key)}
-					<span class="fig" style:left="{f.left}px" style:top="{f.top}px" style:opacity={f.opacity} style:margin-top={f.step ? '-2px' : undefined}>
+					<span class="fig" data-reveal-figure={f.me ? 'me' : 'other'} style:left="{f.left}px" style:top="{f.top}px" style:opacity={f.opacity} style:margin-top={f.step ? '-2px' : undefined}>
 						<PersonIcon icon={f.icon} size="small" cell={g.cell} />
 					</span>
 				{/each}
@@ -521,6 +547,11 @@
 	.fig {
 		position: absolute;
 		display: block;
+	}
+	.mering {
+		position: absolute;
+		display: block;
+		line-height: 0;
 	}
 	.rvf {
 		position: absolute;

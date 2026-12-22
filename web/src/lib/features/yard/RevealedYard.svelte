@@ -24,7 +24,7 @@
 		pickScale,
 		sceneHitBoxes,
 		STAND_PEOPLE,
-		STAND_SEATS,
+		standSeatOrder,
 		waitingSeatCell,
 		waitingSeatCenterX
 	} from '#lib/scene/layout/index.js';
@@ -110,6 +110,8 @@
 	/** n: 읽는 사람은 함께한 사람 수, 함께하지 않은 사람은 people_count(숫자는 팻말 글에만 보인다) */
 	const total = $derived(canRead ? (roster?.length ?? 0) : Math.max(0, Math.floor(season.peopleCount)));
 	const mode = $derived(crowdMode(total, S));
+	/** 눈길 여덟이 서는 자리(#714): 공개 전 마당과 같은 차례에서 팻말 자리를 뺀 것. 연출 끝 장면과 같다 */
+	const standSeats = $derived(standSeatOrder(boxW));
 	/** 팻말을 그리는가(보인 여덟보다 많을 때) */
 	const others = $derived(Math.max(0, total - STAND_PEOPLE));
 
@@ -131,7 +133,7 @@
 			});
 			if (mode === 'stand') {
 				// 나(공개 전 참여) 먼저 + 나머지를 들어올 때마다 섞은 일곱(Q7-21)
-				return standPick(list, STAND_PEOPLE).map((p, k) => of(p, STAND_SEATS[k]!));
+				return standPick(list, STAND_PEOPLE).map((p, k) => of(p, standSeats[k]!));
 			}
 			const seated = seatOrder(list).slice(0, mode === 'mid' ? 30 : ORNAMENT_SEATS);
 			return seated.map(of).sort((a, b) => (a.nickname ?? '').localeCompare(b.nickname ?? '', 'ko'));
@@ -139,7 +141,7 @@
 		const n = mode === 'stand' ? STAND_PEOPLE : mode === 'mid' ? total : anonymousOrnamentCount(total, ORNAMENT_SEATS);
 		return Array.from({ length: n }, (_v, k) => ({
 			key: `f:${k}`,
-			seat: mode === 'stand' ? STAND_SEATS[k]! : k,
+			seat: mode === 'stand' ? standSeats[k]! : k,
 			label: messages.faceOrnament,
 			icon: faces[k]!,
 			isMe: false
