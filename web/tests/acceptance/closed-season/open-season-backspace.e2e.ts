@@ -17,7 +17,7 @@ import {
 } from "../flow-02/helpers";
 import { BODY, q as q3, REVEAL_QUESTION } from "../flow-03/fake-api";
 import {
-  myAnswerChip,
+  openMyCardEditor,
   openReadSheet,
   openYard as openYardAfter,
   readSheet,
@@ -132,7 +132,7 @@ test.describe("open season writer: backspace deletes text and keeps the writer o
   }) => {
     await installAfter(page, { closed: false });
     await openReadSheetAndSeeRows(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q3(0)));
+    await openMyCardEditor(page, q3(0), BODY.meQ0);
     await expectBackspaceDeletesInOpenWriter(page, BODY.meQ0);
   });
 });

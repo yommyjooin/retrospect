@@ -28,12 +28,12 @@ import {
 import { installApi as installAfterApi, q as qAfter } from '../flow-03/fake-api';
 import {
 	openReadSheet,
+	openWriteLine,
 	openYard as openRevealedYard,
 	readSheet,
 	readTree,
 	RQ_BUBBLE,
-	statusAppears,
-	writeChip
+	statusAppears
 } from '../flow-03/helpers';
 import { myAnswerTextBox } from '../flow-01/helpers';
 import { B1, chooseAction, diaryAnswer, openDiary, Q1, ROW_EDIT, seasonPathOf, T_YEAR_END, yearEnd } from '../diary/helpers';
@@ -177,7 +177,7 @@ test.describe('Esc on the paper writer opened from the read sheet after reveal (
 		const asks = countAsks(page);
 		await openRevealedYard(page);
 		await openReadSheet(page);
-		await writeChip(page, qAfter(2)).click();
+		await openWriteLine(page, qAfter(2));
 		await expect(paper(page)).toBeVisible();
 		await paper(page).pressSequentially(DRAFT);
 		await waitDraftSaved(page, DRAFT);
@@ -186,7 +186,7 @@ test.describe('Esc on the paper writer opened from the read sheet after reveal (
 		await expect(readSheet(page), '연 곳(읽기 시트)으로 돌아간다').toBeVisible();
 		expect(await asks()).toBe(0);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
-		await writeChip(page, qAfter(2)).click();
+		await openWriteLine(page, qAfter(2));
 		await expect(paper(page)).toHaveValue(DRAFT);
 	});
 
@@ -195,7 +195,7 @@ test.describe('Esc on the paper writer opened from the read sheet after reveal (
 		await installAfterApi(page);
 		await openRevealedYard(page);
 		await openReadSheet(page);
-		await writeChip(page, qAfter(2)).click();
+		await openWriteLine(page, qAfter(2));
 		await expect(paper(page)).toBeVisible();
 		await pressEscInWriter(page);
 		await expect(paper(page)).toHaveCount(0);
@@ -210,7 +210,7 @@ test.describe('Esc on the paper writer opened from the read sheet after reveal (
 		await installAfterApi(page);
 		await openRevealedYard(page);
 		await openReadSheet(page);
-		await writeChip(page, qAfter(2)).click();
+		await openWriteLine(page, qAfter(2));
 		await expect(paper(page)).toBeVisible();
 		await closeWriter(page).click();
 		await expect(paper(page)).toHaveCount(0);

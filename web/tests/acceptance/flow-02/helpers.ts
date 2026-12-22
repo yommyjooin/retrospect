@@ -80,7 +80,8 @@ export const personBubble = (p: Page, nickname: string) =>
 	p
 		.locator('*')
 		.filter({
-			hasText: new RegExp(`^\\s*${nickname}\\s*(\\(나\\))?\\s*답은 12월 25일에 함께 공개돼요\\.?\\s*$`)
+			// #714 2차: 닉네임 줄이 아지트 링크가 되어 닉네임 뒤에 짧은 글(› 등)이 붙을 수 있다(11 "공개 전 말풍선과 누르기")
+			hasText: new RegExp(`^\\s*${nickname}\\s*(\\(나\\))?.{0,20}?\\s*답은 12월 25일에 함께 공개돼요\\.?\\s*$`)
 		})
 		.last();
 
