@@ -26,6 +26,7 @@ import {
   Touch,
   actionMenu,
   centerOf,
+  expectFirstRowFocused,
   isInBox,
   menuNeverAppearsFor,
   menuStaysFor,
@@ -222,11 +223,7 @@ for (const place of PLACES) {
 
 test.describe("what is under an outside press on the diary card", () => {
   const VIA = ["tap", "mouse"] as const;
-  const pressAt = async (
-    page: Page,
-    via: (typeof VIA)[number],
-    l: Locator,
-  ) => {
+  const pressAt = async (page: Page, via: (typeof VIA)[number], l: Locator) => {
     const b = await l.boundingBox();
     if (!b) throw new Error("요소가 보이지 않는다");
     const x = b.x + Math.min(24, b.width / 2);
@@ -359,9 +356,81 @@ test.describe("the open menu's own more button", () => {
     const c = await centerOf(o.more);
     await page.mouse.move(c.x, c.y);
     await page.mouse.down();
-    await expect(actionMenu(page), "⋯ 누름이 시작돼도 닫히지 않는다").toBeVisible();
+    await expect(
+      actionMenu(page),
+      "⋯ 누름이 시작돼도 닫히지 않는다",
+    ).toBeVisible();
     await page.mouse.move(c.x - 150, c.y, { steps: 8 });
     await page.mouse.up();
     expect(await menuStaysFor(page, 400), "메뉴는 열린 채다").toBe(true);
   });
 });
+
+/** 화면 위 요소 맨 앞 80글자(한 장 화면에 보이는 답이 바뀌었는지 보는 데 쓴다) */
+const headText = async (l: Locator) => (await l.innerText()).slice(0, 80);
+
+/** 마우스로 가로로 끈다 */
+async function swipe(page: Page, y: number, x0: number, x1: number) {
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  await page.mouse.move(x1, y, { steps: 8 });
+  await page.mouse.up();
+}
+
+test.describe("an outside drag does not move what is under it", () => {
+  // 손가락(CDP 터치) 가로 끌기는 메뉴가 없어도 이 화면에서 답을 넘기지 않았다(2026-12-22 대조 실패). 그래서 마우스로만 본다
+  test(`an_outside_horizontal_mouse_drag_on_the_diary_page_closes_the_menu_and_does_not_turn_the_page`, async ({
+    page,
+  }) => {
+    // "메뉴 밖 누름" 표 2줄(M-3·M-4): 그 누름 아래의 요소는 그 누름으로 동작하지 않는다. 한 장 화면의 가로 끌기(넘기기)도 같다
+    const o = await openPlace(page, "diary-page");
+    const sheet = onePage(page);
+    const vw = page.viewportSize()?.width ?? 0;
+    const x0 = vw - 60;
+    const x1 = 40;
+    const before = await headText(sheet);
+    await o.more.click();
+    await expect(actionMenu(page)).toBeVisible();
+    const p = await outsidePoint(page, o);
+    for (const x of [x0, x1]) {
+      const m = await actionMenu(page).boundingBox();
+      if (!m) throw new Error("메뉴가 보이지 않는다");
+      expect(isInBox(m, x, p.y), "끄는 길이 메뉴 밖").toBe(false);
+    }
+    await swipe(page, p.y, x0, x1);
+    await expect(actionMenu(page)).toHaveCount(0);
+    // 일어나지 않음을 보는 시간
+    await page.waitForTimeout(500);
+    expect(await headText(sheet), "답이 넘어가지 않는다").toBe(before);
+    // 대조: 메뉴가 닫힌 채 같은 끌기는 답을 넘긴다(이 끌기가 넘기기 몸짓인지 확인)
+    await swipe(page, p.y, x0, x1);
+    await expect
+      .poll(() => headText(sheet), {
+        message: "대조: 메뉴가 없으면 같은 끌기로 넘어간다",
+      })
+      .not.toBe(before);
+  });
+  // 마당 내 답 읽기는 손잡이 있는 시트가 아니라 화면 전체 창이다(2026-12-22 화면 확인). 손잡이 끌기 시험은 둘 곳이 없다
+});
+
+for (const place of PLACES) {
+  test(`after_an_outside_drag_closed_the_menu_a_bare_click_on_the_more_button_opens_it_with_focus_on_the_first_row_on_${pid(place)}`, async ({
+    page,
+    browserName,
+  }) => {
+    // "메뉴 밖 누름" 표 "끝난 뒤 새로 시작한 누름 → 평소대로", "열기" 표 "누름 없는 click → 열린다", "포커스" 표 "누름 없는 click → 첫 줄"(❓Q11-700b A)
+    const o = await openPlace(page, place);
+    await o.more.click();
+    await expect(actionMenu(page)).toBeVisible();
+    await outsideDrag(page, o, browserName);
+    await expect(actionMenu(page)).toHaveCount(0);
+    await o.more.evaluate((el) =>
+      el.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
+      ),
+    );
+    await expect(actionMenu(page), "누름 없는 click이 연다").toBeVisible();
+    expect(await menuStaysFor(page, 300), "열린 채 남는다").toBe(true);
+    await expectFirstRowFocused(page, "끌기 뒤 누름 없는 click");
+  });
+}

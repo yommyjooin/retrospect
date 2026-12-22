@@ -72,9 +72,9 @@
 | 열기 · 열린 채 같은 ⋯를 누르고 click 없이 끝남 | `pressing_the_open_menus_more_button_and_sliding_off_without_a_click_keeps_the_menu_open` |
 | 열기 · 빠르게 두 번 | `two_quick_taps_on_the_more_button_end_with_the_menu_closed`, `a_double_click_on_the_more_button_ends_with_the_menu_closed` |
 | 메뉴 밖 누름 · 시작됨 → 닫힘, 포커스 ⋯ | `an_outside_press_closes_the_menu_when_it_starts_before_it_is_released_on_{place}`, `tapping_outside_a_tap_opened_menu_closes_it_without_doing_the_action_there` |
-| 메뉴 밖 누름 · 아래 요소 동작 없음 | `an_outside_{tap,mouse}_on_another_card_closes_the_menu_without_opening_that_card`, `an_outside_{tap,mouse}_on_another_more_button_closes_the_menu_and_does_not_open_another`, `an_outside_tap_on_a_bottom_tab_closes_the_menu_without_moving`(마우스는 `../diary/action-menu.e2e.ts`). 링크·입력칸: 아래 모호한 점 7 |
+| 메뉴 밖 누름 · 아래 요소 동작 없음 | `an_outside_horizontal_mouse_drag_on_the_diary_page_closes_the_menu_and_does_not_turn_the_page`(pointer 이벤트로 움직이는 아래 요소, 대조 포함), `an_outside_{tap,mouse}_on_another_card_closes_the_menu_without_opening_that_card`, `an_outside_{tap,mouse}_on_another_more_button_closes_the_menu_and_does_not_open_another`, `an_outside_tap_on_a_bottom_tab_closes_the_menu_without_moving`(마우스는 `../diary/action-menu.e2e.ts`). 링크·입력칸: 아래 모호한 점 7 |
 | 메뉴 밖 누름 · 끌기로 이어짐 | `an_outside_press_that_turns_into_a_drag_closes_the_menu_and_it_stays_closed_on_{place}` |
-| 메뉴 밖 누름 · 끝난 뒤 새 누름 | `a_new_tap_{0ms,250ms,700ms}_after_an_outside_drag_on_the_bottom_tab_moves_to_that_tab`, `a_new_tap_{0ms,250ms,700ms}_after_an_outside_drag_on_another_more_button_opens_its_menu`, `after_closing_by_{escape,back,pick_row}_then_dragging_outside_a_short_tap_on_{place}_opens_the_menu_and_it_stays`(back은 다이어리 카드만) |
+| 메뉴 밖 누름 · 끝난 뒤 새 누름 | `after_an_outside_drag_closed_the_menu_a_bare_click_on_the_more_button_opens_it_with_focus_on_the_first_row_on_{place}`, `a_new_tap_{0ms,250ms,700ms}_after_an_outside_drag_on_the_bottom_tab_moves_to_that_tab`, `a_new_tap_{0ms,250ms,700ms}_after_an_outside_drag_on_another_more_button_opens_its_menu`, `after_closing_by_{escape,back,pick_row}_then_dragging_outside_a_short_tap_on_{place}_opens_the_menu_and_it_stays`(back은 다이어리 카드만) |
 | 메뉴 밖 누름 · 메뉴 안에서 시작 | `a_press_on_the_menu_border_does_not_close_the_menu_on_{place}`, 줄 누르기 시험 |
 | 메뉴 밖 누름 · 안에서 시작해 밖에서 뗌 | `pressing_a_row_and_sliding_out_of_the_menu_before_release_does_nothing_and_keeps_it_open`, `sliding_a_finger_off_a_row_out_of_the_menu_before_lifting_does_nothing_and_keeps_the_menu_open` |
 | 메뉴 밖 누름 · 밖에서 시작해 안에서 뗌 | `a_press_that_starts_outside_and_ends_on_a_menu_row_closes_the_menu_and_does_not_do_the_row_on_{place}` |
@@ -148,4 +148,5 @@
 6. (풀림, 7470f50a) 누름 없는 click → 첫 줄 포커스(❓Q11-700b A).
 7. "메뉴 밖 누름" 표의 아래 요소 중 링크·입력칸은 다이어리·마당 화면에서 메뉴가 열린 동안 메뉴 밖에 안정적으로 보이는 것이 정해져 있지 않아 카드·다른 ⋯·하단 탭으로 대신 본다.
 8. "메뉴 밖 누름이 시작됨 → 닫힘"을 시험은 "누름 시작 뒤 누름을 끝내기 전에 메뉴가 없다"로 본다(Playwright가 시작 이벤트를 보낸 뒤 화면을 기다림). 시작 이벤트와 같은 프레임에 닫히는지는 보지 않는다.
+10. 한 장 화면 가로 끌기는 마우스로만 본다. CDP 터치 가로 끌기는 메뉴가 없어도 답을 넘기지 않아(대조 실패) 시험이 아무것도 지키지 못한다. 시트 손잡이 끌기는 둘 곳이 없다: 마당 내 답 읽기는 손잡이 있는 시트가 아니라 화면 전체 창이다(2026-12-22 화면).
 9. 오른쪽 단추: "브라우저 자체 메뉴는 막지 않는다"는 Playwright로 볼 수 없어 보지 않는다(contextmenu 기본 동작을 막는지 `defaultPrevented`로 볼 수는 있으나 명세가 이벤트 이름까지 정하지 않았다).
