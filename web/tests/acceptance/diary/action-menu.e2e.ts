@@ -1,7 +1,7 @@
 // 답 동작(#483 ①): ⋯ 옆 작은 메뉴(팝오버). ⋯에 붙어 열림, 폰 화면을 덮지 않을 만큼 작음, 아래 자리가 없으면 위로, 바깥을 누르면
 // 닫히고 그 자리의 동작은 하지 않음, Esc·뒤로 가기로 닫힘, 포커스(키보드로 열면 첫 줄, 닫으면 ⋯. 포인터로 열 때는 ../answer-menu/, #700), 화살표 키 이동, 줄 하나뿐인 답도 같은 ⋯,
 // 동작 시트(아래에서 올라오는 창) 없음, 지우기·나만 보기 확인은 화면 가운데 작은 창(왼쪽 "그대로 두기", 오른쪽 동작).
-// 명세: docs/design/flows/11-azit-diary.md "답 동작 (12-16 #483)"(정함 12-16 대표 "1안으로 하자": 줄 높이 52px, 화면 오른쪽 끝에서
+// 명세: docs/design/flows/11-azit-diary.md "답 동작 (12-16 #483)"(정함 12-16 대표 "1안으로 하자": 줄 높이 52px(12-22 system.md 6-0이 48로 바꿈), 화면 오른쪽 끝에서
 // 10px 안쪽, 아래 자리가 없으면 위로, 바깥을 누르면 닫힘, 지우기 확인은 화면 가운데 작은 창, 동작 시트를 쓰지 않음),
 // design/current/action-menu-1216.md 안 ① "위치"·"닫는 법"·"접근성", 2차 "모바일 다듬은 안 ①" 1–7, "지우기 확인 (두 안에 맞춘 모양)",
 // WAI-ARIA 메뉴 버튼 패턴(같은 문서 사례 표).
@@ -172,10 +172,10 @@ test.describe("menu shape and place", () => {
     // 작다: 폭은 화면의 3/4 아래, 높이는 화면의 30% 아래(지금 시트는 37%, 대표 원문 "창이 너무 크고")
     expect(m.width, "메뉴 폭").toBeLessThanOrEqual(w * 0.75);
     expect(m.height, "메뉴 높이").toBeLessThanOrEqual(h * 0.3);
-    // 줄 높이 52px(M-2)
+    // 줄 높이 48(system.md 6-0 "⋯ 메뉴" 12-22 대표: 48, 전 52. 모든 ⋯ 메뉴에 같다. 시안 rules.md 표 "⋯ 메뉴 줄" diary/AnswerMenu 52 → 48)
     for (const row of [ROW_EDIT, ROW_PRIVATE, ROW_DELETE]) {
       const r = await box(menuRow(menu, row));
-      expect(r.height, `${row} 줄 높이`).toBeGreaterThanOrEqual(51);
+      expect(Math.abs(r.height - 48), `${row} 줄 높이 48`).toBeLessThanOrEqual(1);
     }
     // 동작 시트·가림막 창이 없다. 다이어리 답은 그대로 보인다
     await expect(oldActionSheet(page)).toHaveCount(0);

@@ -439,8 +439,12 @@ test.describe("edit", () => {
     await expect(page.getByText(Q1).first()).toBeVisible();
     await expect(saveButton(page), "바뀐 글이 없어도 처음부터").toBeVisible();
     await expect(leaveButton(page)).toHaveCount(0);
+    // 글쓰기 안만 센다: 글쓰기 뒤(inert) 다이어리 카드의 ⋯는 이 줄의 대상이 아니다
     await expect(
-      page.getByRole("button", { name: "이 답에 할 수 있는 것", exact: true }),
+      page
+        .getByRole("dialog")
+        .filter({ has: paper(page) })
+        .getByRole("button", { name: "이 답에 할 수 있는 것", exact: true }),
       "다이어리 글쓰기 머리에는 ⋯가 없다",
     ).toHaveCount(0);
     await paper(page).fill(NEW_TEXT);

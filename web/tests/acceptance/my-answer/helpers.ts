@@ -831,8 +831,14 @@ export const privateConfirmSheet = (p: Page) =>
   p.getByRole("dialog", { name: "이 답을 나만 볼까요?" });
 
 /** 답을 바꾸지 않는 요청을 뺀 모든 요청(GET 밖): 기기 안의 일에서는 0이어야 한다 */
+/**
+ * GET이 아닌 호출. 화면 보기·Web Vitals 보고(POST /client-reports, contracts/client-reports.md)는 답과 관계없는 보고라 뺀다.
+ * 답·시즌·계정 API의 POST·PUT·PATCH·DELETE는 모두 센다.
+ */
 export const nonGetCalls = (api: { calls: Call[] }) =>
-  api.calls.filter((c) => c.method !== "GET");
+  api.calls.filter(
+    (c) => c.method !== "GET" && !c.path.startsWith("/client-reports"),
+  );
 
 /**
  * 내 답 읽기 + 임시 저장 줄(03 "임시 저장된 글" 표): 줄은 글쓰기 안, 제목·버튼 둘·작은 줄이 보이고,

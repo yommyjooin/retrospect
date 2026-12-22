@@ -350,6 +350,12 @@
 10. 길게 누름은 브라우저마다 click을 내는지가 다르다. 테스트는 "누름이 끝날 때 고른 글이 있음" 모양(pointerdown → 고름 → pointerup → click)을 합성해 본다.
 11. 7 "다음에 '내 답'을 열면 고칠 수 있다": 질문 시트가 시즌 상태를 언제 다시 받는지(시트를 다시 열 때인지, 새로고침 때만인지) 명세가 정하지 않았다. 테스트는 새로고침 뒤 다시 연 글쓰기가 고칠 수 있는지만 본다.
 
+### 시험 범위 (12-22 구현 뒤)
+
+- `nonGetCalls`는 `POST /client-reports`(화면 보기·Web Vitals 보고, `contracts/client-reports.md`)를 세지 않는다. 답·시즌·계정 API의 POST·PUT·PATCH·DELETE는 센다.
+- `diary/actions` "다이어리 글쓰기 머리에는 ⋯가 없다"는 글쓰기 dialog 안만 센다(뒤 다이어리 카드의 ⋯는 대상이 아니다).
+- `diary/action-menu` 줄 높이는 48이다(`system.md` 6-0 "⋯ 메뉴" 12-22: 48, 전 52, 다이어리 등 다른 ⋯ 메뉴는 항목만 다르다. 시안 `rules.md` 표 "⋯ 메뉴 줄" `diary/AnswerMenu` 52 → 48). `11-azit-diary.md` "답 동작"의 "줄 높이 52px"(12-16)는 앞 판이다.
+
 ### 시점에 기대지 않기 (12-22 검증)
 
 상자 위치·크기·계산된 색을 재는 시험(`more-menu-box`, `sheet-height`, `focus-color`, `tap-to-edit` 연필)은 재기 전에 `settled(scope)`(`helpers.ts`)를 부른다: 그 요소 안·위에서 도는 끝이 있는 움직임(transition·animation)이 끝나고 두 프레임 뒤. 시간으로 기다리지 않는다. 연필이 사라지는 것은 `expect.poll`로 기다린다. 번호·인증번호 단계 높이는 dialog 상자가 아니라 시트 판(`sheetBox`) 위끝을 잰다(dialog가 화면 전체를 덮으면 y가 늘 0이라 아무것도 재지 않는다).
