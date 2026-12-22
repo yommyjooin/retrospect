@@ -14,3 +14,17 @@
 - **남은 일**: 없음.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/scene/Scene.svelte`(반짝 쉼), `web/src/lib/ui/PixelDots.svelte`. e2e 실패가 나면 선 색 거리(GOLD_TOL 40)와 반짝 켜짐 구간(`pulseOpacity`)부터 본다.
+
+## QA (12-22, qa-reviewer, HEAD 07dd4a77)
+
+- 판정: 통과.
+- 실행: `npm run lint` 0, `npm run check` 0 오류·0 경고, `npx vitest run` 1214 통과. e2e yard-loading chromium-390·webkit-390·chromium-360 83 통과·1 skip(WebKit forced-colors). 기존 폴더 23개(flow-01·01b·01c·02·03·03-flip·03-reveal, diary, azit-tab·visit·layout, scene, tour-buttons, yard-tour, season-view, seats-center, reveal-participants, center-column, ui, visible, closed-season, my-answer, hanmadi) chromium-390 2231 통과·15 skip·실패 0.
+- 인수 테스트: `git diff f6c7b6bb -- web/tests/acceptance/` 빈 출력. 구현 커밋은 인수 테스트를 바꾸지 않았다. 구현에 테스트 환경 분기 없음.
+- 수동 뮤테이션 7개(버린 사본): 5초→7.5초, 답 있는 사람에게도 pulse, 초점에서 `:focus-visible` 확인 뺌, blur에서 초점 선 안 지움, 움직임 줄이기 점의 `!important` 뺌은 모두 잡힘. `Yard`의 `picked === undefined` 뺌은 살아남음: 사람 누름은 `press()`가 먼저 멈추므로 같은 동작이다.
+- 타이머: 40ms interval과 5초 timeout은 `stopPulse`와 장면 정리(`$effect` 정리)에서 모두 지운다. 5초 뒤 타이머가 남지 않는다. 상태를 짐작으로 푸는 타이머는 없다.
+- 권고(반려 아님, 후속 이슈 후보):
+  1. 선 캔버스가 선이 없을 때도 장면 전체 기기 픽셀 크기로 잡힌다(390×844 @3x에 약 12MB). 공개일 연출 `RevealStage`의 passive 장면 둘에도 생긴다. `passive`이거나 `ringMode === null`이면 그리지 않거나 크기를 0으로 두기.
+  2. `Loading`의 `role="status"`는 글과 같이 DOM에 들어가고 바깥 `main`이 `aria-busy="true"`다. 화면 읽기가 읽지 않을 수 있다. 빈 status를 먼저 두고 글을 나중에 채우는 쪽이 낫다. 명세(loading.md)가 `aria-busy` 유지를 정해 designer와 같이 볼 일.
+  3. 탭이 가려진 채 마당이 열리면 반짝 쉼이 보이지 않고 끝난다(visibilitychange 미처리). 명세 밖.
+  4. `PixelDots.svelte` 주석의 "web-client-ui.md 5절의 예외"는 그 문서에 적혀 있지 않다. web-client-ui.md 5절 움직임 줄이기 줄에 예외 한 줄 보태기.
+  5. 마우스로 초점을 받은 트리에서 키보드를 쓰면 `:focus-visible`로 바뀌어도 focus 이벤트가 다시 오지 않는다. 그러면 outline도 선도 없다. 드문 경우다.
