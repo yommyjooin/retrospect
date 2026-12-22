@@ -23,3 +23,13 @@
 ## 다음 시작점
 - `web/src/lib/features/diary/AnswerMenu.svelte`
 - 시험: `web/tests/acceptance/answer-menu/`
+
+## QA (qa-reviewer, 2026-12-22): 반려
+
+- 실행: lint 0, check 0 오류, vitest 1206 통과, UI 인수 vitest 231 통과. e2e answer-menu·diary·season-view·madang-delete × chromium-390·webkit-390·chromium-360: 1854 통과, 15 건너뜀. `git diff 22952a10 -- web/tests/acceptance/` 비어 있음. 구현 커밋의 `tests/rules/ci-steps.test.ts`는 주석만.
+- 반려 1 (#700 고장이 다시 생김): `AnswerMenu.svelte` `scrimDown`이 열 때·닫을 때 풀리지 않는다. 덮개를 누른 채 조금 끌어 떼면(탭이 아니라 click 없음) `scrimDown = true`가 남는다. 그 뒤 Esc·뒤로 가기·줄 고르기로 닫고 ⋯를 짧게 탭하면, 따라오는 합성 click이 덮개에 닿아 메뉴가 바로 닫힌다. Chromium CDP 터치로 세 곳 모두 재현(대조: 끌기 없이 Esc 뒤 탭은 남음). 고칠 것: `openMenu`(또는 `close`)에서 `scrimDown = false`, 덮개 `pointerup`에서도 풀기. 이 순서의 인수 테스트는 test-designer에게.
+- 반려 2 (명세와 다름): 메뉴 안 Tab을 막아 가둔다(`onMenuKey` Tab 분기). 명세 11절 "포인터로 연 뒤 키" 표는 "Tab: 이 절은 바꾸지 않는다"인데, 이전 동작(Bits UI)은 Tab이 메뉴를 닫고 ⋯ 다음 요소로 포커스를 옮겼다(WAI-ARIA 메뉴 버튼 패턴과 같음). 고칠 것: Tab·Shift+Tab은 메뉴를 닫고(포커스 돌려주기 없이) 기본 이동에 맡긴다. 시험 없음(README 69줄).
+- 확인한 것: 화면 읽기처럼 pointer 이벤트 없이 click(detail 1)만 오면 세 곳 모두 열린다. 단 `lastUp` 처음 값이 0이라 문서를 연 뒤 600ms 안의 그런 click은 무시된다(권고: 처음 값 `-Infinity`).
+- 권고(반려 아님): 열린 채 화면 회전·크기 바뀜에 자리를 다시 잡지 않는다(390→844 회전에서 ⋯는 x 316→568, 메뉴는 x 132 그대로. Bits UI는 따라갔다). 뒤 화면 스크롤 잠금이 없어졌다(덮개 `touch-action: none`·wheel 닫기로 대신). 뒤 화면 inert/aria-hidden은 전과 같이 없다.
+- 수동 뮤테이션 5개: 덮개 `scrimDown` 검사 제거, 포인터 엶을 키보드 엶으로, ↑ 처음을 끝 줄로, 트리거 click 600ms 조건 제거는 잡힘. 줄 `pressRow` 검사 제거는 살아남음(브라우저가 다른 요소 사이 click을 보내지 않아 같은 결과, 명세 위반 아님).
+- 대표 12-16 "메뉴는 비츠유아이로"(flows 11 2072행)와 어긋남은 사실로만 적는다. PM이 대표에게 묻는다.
