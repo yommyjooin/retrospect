@@ -27,7 +27,7 @@
 
 - 말풍선을 글꼴 준비(`document.fonts.ready`)와 묶은 것을 걷었다. 방이 준비되면 바로 보이고 자리는 `bind:clientWidth`로 다시 잰다.
 - 카드는 시안 값으로 돌렸다(카드 72, 우표 60×68, 소인 34). 360×740 알림 줄 시험도 통과한다. 카드에 가는 줄 바탕(22px 줄)을 더했다.
-- `load()`가 다시 돌면 `pulse`·`notice`를 비운다. `keepsake-names.test.ts`에 해 붙이기 가지와 색 칸 검사(`isPostage`) 시험을 더했다.
+- `load()`가 다시 돌면 `pulse`·`notice`를 비운다. `keepsake-names.test.ts`에 색 칸 검사(`isPostage`) 시험을 더했다. 해 붙이기 가지는 순수 함수 `withYear(이름, 해)`로 떼어 해 없는 이름으로 시험한다(QA 2차).
 - 앞 "결정"의 카드 높이 64는 이 고침으로 72가 됐다.
 
 ## QA 2차 (qa-reviewer, 2026-12-22, HEAD 81a662b5)

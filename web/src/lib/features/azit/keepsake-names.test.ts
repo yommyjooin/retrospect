@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPostage, keepsakeName, postageIndex, spokenKeepsakeName } from './keepsake-names';
+import { isPostage, keepsakeName, withYear, postageIndex, spokenKeepsakeName } from './keepsake-names';
 
 const tree = (year: number) => ({ object_type: 'tree', year });
 const cake = (year: number) => ({ object_type: 'cake', year });
@@ -11,8 +11,11 @@ describe('기념품 이름', () => {
 		expect(keepsakeName(cake(2026))).toBe('2026 기념품');
 		expect(keepsakeName({ object_type: 'unknown', year: 2030 })).toBe('2030 기념품');
 	});
-	it('해가 이름에 있는 해와 다르면 해를 앞에 붙인다', () => {
-		expect(spokenKeepsakeName({ object_type: 'tree', year: 2025 })).toBe('2025 크리스마스 트리');
+	it('withYear: 이름에 그 해가 없으면 앞에 붙이고 있으면 그대로', () => {
+		expect(withYear('기념품', 2027)).toBe('2027 기념품');
+		expect(withYear('회고 트리', 2026)).toBe('2026 회고 트리');
+		expect(withYear('2026 회고 트리', 2026)).toBe('2026 회고 트리');
+		expect(withYear('12026 트리', 2026)).toBe('2026 12026 트리');
 	});
 	it('읽는 이름은 해가 이름에 없을 때만 해를 앞에 붙인다', () => {
 		expect(spokenKeepsakeName(tree(2026))).toBe('2026 회고 트리');

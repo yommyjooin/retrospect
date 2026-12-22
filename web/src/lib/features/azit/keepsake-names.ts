@@ -35,10 +35,14 @@ export function keepsakeName(k: Key): string {
 	return rowOf(k)?.name ?? `${k.year} ${objectOf(k.object_type).name}`;
 }
 
-/** 화면 읽기가 읽는 이름: 이름에 그 해 네 자리 숫자가 없으면 해를 앞에 한 번 붙인다(같은 오브제 여러 해가 귀로 구분되게) */
+/** 이름에 그 해 네 자리 숫자가 없으면 해를 앞에 한 번 붙인다(같은 오브제 여러 해가 귀로 구분되게). 순수 함수 */
+export function withYear(name: string, year: number): string {
+	return new RegExp(`(?<!\\d)${year}(?!\\d)`).test(name) ? name : `${year} ${name}`;
+}
+
+/** 화면 읽기가 읽는 이름 */
 export function spokenKeepsakeName(k: Key): string {
-	const name = keepsakeName(k);
-	return new RegExp(`(?<!\\d)${k.year}(?!\\d)`).test(name) ? name : `${k.year} ${name}`;
+	return withYear(keepsakeName(k), k.year);
 }
 
 /**
