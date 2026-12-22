@@ -15,7 +15,6 @@ import {
 	Ticker,
 	addButton,
 	anyBadge,
-	boxMotion,
 	closeButton,
 	descriptionOf,
 	deviceState,
@@ -119,13 +118,12 @@ test.describe('my azit pause badge', () => {
 		await useNormalBubbleEdition(context);
 	});
 
+	// 12-22 #691: 멈춤 단추는 아지트 말풍선 목록 여럿(2개 이상)일 때만. 안내 말풍선(목록 빔)에는 없다(../azit-691/play.e2e.ts)
 	for (const [id, bubbles, keepsakes, first] of [
 		['three-bubbles', THREE, [], B1],
-		['two-bubbles', [B1, B2], [received(2025)], B1],
-		['empty-two-guides', [], [], COPY.keepsakeGuide],
-		['empty-write-guide-only', [], [received(2025)], COPY.writeGuide]
+		['two-bubbles', [B1, B2], [received(2025)], B1]
 	] as const) {
-		test(`pause_badge_is_shown_when_the_bubble_moves_${id}`, async ({ page }) => {
+		test(`pause_badge_is_shown_when_there_are_two_or_more_bubbles_${id}`, async ({ page }) => {
 			await openMine(page, { bubbles: [...bubbles], keepsakes: [...keepsakes] });
 			await expectShown(page, ALL, first);
 			await expect(pauseBadge(page)).toHaveCount(1);
@@ -191,18 +189,18 @@ test.describe('my azit pause badge', () => {
 		expect(c.y, '멈춤 단추는 말풍선보다 아래').toBeLessThan(box.y);
 	});
 
-	test('the_guide_bubble_has_nothing_on_it_and_the_room_shows_the_pause_and_edit_buttons', async ({ page }) => {
-		// 12-21 #644: 안내 말풍선도 글자만(연필·멈춤 배지가 붙지 않는다). 방 바로 아래(12-22 #677)에 멈춤 단추 + 말풍선 편집 단추
+	test('the_guide_bubble_has_nothing_on_it_and_the_room_shows_only_the_edit_button', async ({ page }) => {
+		// 12-21 #644: 안내 말풍선도 글자만(연필·멈춤 배지가 붙지 않는다). 12-22 #691: 안내 말풍선에는 멈춤 단추가 없다. 말풍선 편집 단추만
 		await openMine(page, { bubbles: [], keepsakes: [] });
 		await expectShown(page, ALL, COPY.keepsakeGuide);
 		await expect(oldBubbleButton(page)).toHaveCount(0);
-		await expect(anyBadge(page)).toHaveCount(1);
+		await expect(anyBadge(page)).toHaveCount(0);
 		await expect(editButton(page)).toHaveCount(1);
-		const box = await pauseBadge(page).boundingBox();
+		const box = await editButton(page).boundingBox();
 		const c = await centerOf(page, COPY.keepsakeGuide);
 		expect(box).toBeTruthy();
 		if (!box) return;
-		expect(box.y, '멈춤 단추는 안내 말풍선 위가 아니라 아래(방 바닥)').toBeGreaterThan(c.y);
+		expect(box.y, '편집 단추는 안내 말풍선 위가 아니라 아래(방 아래)').toBeGreaterThan(c.y);
 	});
 
 	test('pressing_pause_stops_on_the_shown_text_turns_to_resume_and_opens_no_sheet', async ({ page }) => {
@@ -296,39 +294,9 @@ test.describe('my azit pause badge', () => {
 		expect(await deviceState(page), '멈춤은 기기에 남지 않는다').toBe(device);
 	});
 
-	test('the_write_guide_bobs_until_the_badge_is_pressed_and_bobs_again_after_resume', async ({ page }) => {
-		// 쓰기 안내만(기념품 있음): 글은 바뀌지 않고 흔들리기만 한다
-		await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
-		await expectShown(page, ALL, COPY.writeGuide);
-		expect(await textMotion(page, COPY.writeGuide), '안내 말풍선은 흔들린다').toBeGreaterThanOrEqual(MOVING);
-		await pauseBadge(page).click();
-		await mouseAway(page);
-		await expect(resumeBadge(page)).toHaveCount(1);
-		expect(await textMotion(page, COPY.writeGuide), '배지 멈춤이면 흔들림이 선다').toBeLessThan(STILL);
-		await resumeBadge(page).click();
-		await mouseAway(page);
-		await expect(pauseBadge(page)).toHaveCount(1);
-		expect(await textMotion(page, COPY.writeGuide), '이어 보면 다시 흔들린다').toBeGreaterThanOrEqual(MOVING);
-	});
-
-	test('the_badge_itself_does_not_bob_with_the_guide', async ({ page }) => {
-		await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
-		await expectShown(page, ALL, COPY.writeGuide);
-		expect(await boxMotion(pauseBadge(page)), '배지는 흔들리지 않는다').toBeLessThan(STILL);
-	});
-
-	test('pausing_the_two_guides_stops_both_the_text_change_and_the_bob', async ({ page }) => {
-		await openMine(page, { bubbles: [], keepsakes: [] });
-		await expectShown(page, ALL, COPY.keepsakeGuide);
-		await freezeClock(page);
-		await new Ticker(page).step();
-		await expectShown(page, ALL, COPY.writeGuide);
-		await pauseBadge(page).click();
-		await mouseAway(page);
-		await expectHeld(page, ALL, COPY.writeGuide, '배지 멈춤');
-		expect(await textMotion(page, COPY.writeGuide), '흔들림도 선다').toBeLessThan(STILL);
-		await expect(sheet(page)).toHaveCount(0);
-	});
+	// 12-22 #691: 안내 말풍선에 멈춤 단추가 없어 옛 시험 셋을 지웠다(the_write_guide_bobs_until_the_badge_is_pressed_and_bobs_again_after_resume,
+	// the_badge_itself_does_not_bob_with_the_guide, pausing_the_two_guides_stops_both_the_text_change_and_the_bob).
+	// 안내 말풍선의 한 번 재생(흔들림 2번 뒤 섬)은 ../azit-691/play.e2e.ts가 본다.
 
 	for (const id of ['close-button', 'escape', 'unchanged-save'] as const) {
 		test(`while_badge_paused_opening_and_closing_the_sheet_without_saving_keeps_the_paused_text_${id}`, async ({
@@ -398,7 +366,11 @@ test.describe('my azit pause badge', () => {
 		await expectHeld(page, cands, B1, '다시 여럿');
 	});
 
-	test('while_badge_paused_clearing_all_stands_the_guide_on_its_first_text_without_bob', async ({ page }) => {
+	test('while_badge_paused_clearing_all_hides_the_write_guide_leaves_the_keepsake_guide_standing_and_removes_the_pause_button', async ({
+		page
+	}) => {
+		// 12-22 #691(flows 11 "멈춤" 경계 "배지 멈춤 중 모두 비우고 저장"): 0개 저장이라 쓰기 안내 숨김이 있음이 된다. 기념품 목록 없음이면
+		// 기념품 안내만 서 있다. 멈춤 단추가 없어진다. 배지 멈춤은 화면 상태로 남아 같은 화면에서 다시 여럿으로 저장하면 첫 글에 선 채로 ▶
 		await pausedAtSecond(page);
 		await page.clock.resume();
 		await editButton(page).click();
@@ -410,11 +382,26 @@ test.describe('my azit pause badge', () => {
 		await saveButton(s).click();
 		await expect(sheet(page)).toHaveCount(0);
 		await mouseAway(page);
-		await expectShown(page, ALL, COPY.keepsakeGuide, '모두 비운 뒤 안내 말풍선 첫 글(기념품 안내)');
-		await expect(resumeBadge(page), '배지 ▶').toHaveCount(1);
+		await expectShown(page, ALL, COPY.keepsakeGuide, '모두 비운 뒤 기념품 안내만');
+		await expect(anyBadge(page), '목록 빔: 멈춤 단추 없음').toHaveCount(0);
+		await expect(editButton(page)).toHaveCount(1);
 		expect(await textMotion(page, COPY.keepsakeGuide), '흔들리지 않는다').toBeLessThan(STILL);
 		await freezeClock(page);
 		await expectHeld(page, ALL, COPY.keepsakeGuide, '모두 비운 뒤');
+		await page.clock.resume();
+		await editButton(page).click();
+		const again = sheet(page);
+		await expect(again).toBeVisible();
+		await field(again, 0).fill(B1);
+		await addButton(again).click();
+		await field(again, 1).fill(B2);
+		await saveButton(again).click();
+		await expect(sheet(page)).toHaveCount(0);
+		await mouseAway(page);
+		await expectShown(page, ALL, B1, '다시 여럿: 첫 글');
+		await expect(resumeBadge(page), '배지 멈춤이 남아 ▶').toHaveCount(1);
+		await freezeClock(page);
+		await expectHeld(page, [B1, B2, ...GUIDES], B1, '다시 여럿');
 	});
 
 	for (const id of ['reload', 'tab-away-and-back', 'back'] as const) {
@@ -504,7 +491,8 @@ test.describe('my azit short pause by hover and focus', () => {
 		await expectShown(page, ALL, COPY.writeGuide);
 		const c = await centerOf(page, COPY.writeGuide);
 		await page.mouse.move(c.x, c.y);
-		expect(await textMotion(page, COPY.writeGuide), '잠깐 멈춤은 흔들림을 멈추지 않는다').toBeGreaterThanOrEqual(MOVING);
+		// 12-22 #691: 흔들림은 나타난 뒤 4.8초 동안만(한 번 재생). 그 안에서 2초를 잰다
+		expect(await textMotion(page, COPY.writeGuide, 2_000), '잠깐 멈춤은 흔들림을 멈추지 않는다').toBeGreaterThanOrEqual(MOVING);
 	});
 
 	test('keyboard_focus_order_is_pause_then_edit_then_below_the_room', async ({ page, browserName }) => {

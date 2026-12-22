@@ -489,6 +489,10 @@ jobs:
           for f in buttons delete-line hidden mine pause principles save shadow sheet visit; do
             grep -q "acceptance/azit-bubble/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 아지트 12-22(#691): 안내 말풍선 한 번 재생·멈춤 단추 조건, 쓰기 안내 숨김, 기념품 카드 누름, 엽서 이름 줄과 우표
+          for f in card hint play postcard; do
+            grep -q "acceptance/azit-691/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do
             grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -593,6 +597,8 @@ jobs:
           tests/acceptance/azit-bubble/sheet.e2e.ts
           tests/acceptance/azit-bubble/save.e2e.ts
           tests/acceptance/azit-bubble/pause.e2e.ts
+          tests/acceptance/azit-691/play.e2e.ts
+          tests/acceptance/azit-691/card.e2e.ts
           tests/acceptance/season-view/one-page.e2e.ts
           tests/acceptance/season-view/height.e2e.ts
           tests/acceptance/auth-check-failure
