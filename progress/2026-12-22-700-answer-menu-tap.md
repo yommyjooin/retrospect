@@ -112,3 +112,7 @@ Context7 근거:
 - 시험 01055481: 누름 없는 click 입력만 detail 1 → 0(`bareClickOn`)으로 바꿨고 기대 값은 그대로. 새 시험(MouseEvent click 탭 = 포인터로 엶)은 4차 "옛 Safari" 사실을 덮는다.
 - 판별 대조(Context7 /adobe/react-spectrum `isVirtualEvent.ts` 현재 원문): 마지막 갈래 `detail === 0 && !pointerType`는 같다. 다른 점(권고, 반려 아님. 어느 쪽이든 메뉴는 열린다, flows 11 "경계" 표): ① 원문은 `pointerType === '' && isTrusted`면 detail과 상관없이 가상으로 본다(JAWS·NVDA + Firefox). 이 구현은 옛 `mozInputSource` 갈래를 쓴다(원문 PR #8677에서 바뀜). ② 원문의 Android TalkBack 갈래(`isAndroid() && pointerType` → `buttons === 1`이면 가상)가 없다. TalkBack 두 번 누름은 포인터로 엶(메뉴 상자 포커스)이 된다. 주석 "React Aria isVirtualClick과 같은 기준"은 마지막 갈래만 맞다.
 - 수동 뮤테이션 2개 모두 잡힘: `detail !== 0` 갈래 제거(MouseEvent 탭 시험이 잡음), 모든 click을 가상으로.
+
+## isVirtualClick을 원문과 같게 (PM 지시, QA 5차)
+- `web/src/lib/features/diary/virtual-click.ts`: React Aria `isVirtualClick` 원문(adobe/react-spectrum `packages/react-aria/src/utils/isVirtualEvent.ts`, main, 마지막 변경 커밋 052ac7bc 2026-06-25, Apache-2.0, Copyright 2022 Adobe)의 갈래와 순서 그대로: ① `pointerType === '' && isTrusted`(JAWS·NVDA Firefox)면 가상 ② `isAndroid() && pointerType`이면 `type === 'click' && buttons === 1`(TalkBack) ③ 그 밖은 `detail === 0 && !pointerType`. `isAndroid`는 같은 폴더 `platform.ts`의 `testUserAgent(/Android/i)`(userAgentData brands 포함, 캐시 없음).
+- 원문은 Context7 `/adobe/react-spectrum`에 코드로 없어(블로그 글만) GitHub raw에서 직접 받아 대조했다. 갈래별 표 단위 시험 `virtual-click.test.ts`(5개). `AnswerMenu`의 `isPointerClick`은 `!isVirtualClick(e)`다.
