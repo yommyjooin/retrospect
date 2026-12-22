@@ -24,8 +24,6 @@ export const messages = {
 	/** 시즌 안 화면의 마당 길(#544, docs/content/diary-to-madang-copy.md 6-3: 다이어리와 같은 말). 읽는 이름에 보이는 글자가 들어 있다 */
 	/** 시즌 안 빈 상태 */
 	seasonEmpty: '이 시즌에 남긴 답이 없어요',
-	/** 불러오는 중 */
-	loading: '불러오는 중…',
 	/** 실패 제목과 줄(버튼은 ui commonMessages.retry) */
 	roomFailedTitle: '아지트를 불러오지 못했어요',
 	seasonFailedTitle: '답을 불러오지 못했어요',
