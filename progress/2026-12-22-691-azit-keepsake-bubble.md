@@ -11,3 +11,14 @@
 - **남은 일**: 반짝의 별·빛 모양은 designer 값이 아직 없어 임시다(`Room.svelte` `.pop`·`.spark`). 문구 "방 안에 놓여 있어요"·"{이름}, 방에서 보기"는 임시(content-writer). `docs/content/azit-tab-copy.md` 51줄의 옛 이름 서술은 content-writer 몫. 이름 표를 서버로 옮기는 #697.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/azit/MyAzit.svelte`(카드·숨김), `SpeechBubble.svelte`(한 번 재생), `keepsake-names.ts`(이름 표).
+
+## QA (qa-reviewer, 2026-12-22, HEAD 2f653100)
+
+- **판정: 반려** (고칠 것 1, 2. 나머지는 권고)
+- 실행: `git diff 77ee406c -- web/tests/acceptance/` 빈 출력. lint 0, check 0 오류, vitest 1215 통과, acceptance vitest 231 통과. e2e azit-691 chromium-390·chromium-360·webkit-390 308 통과·1 건너뜀(WebKit Tab). 바뀐 기존 폴더(azit-bubble·azit-tab·azit-visit·azit-layout·diary) chromium-390 819 통과·7 건너뜀.
+- 고칠 것 1(`SpeechBubble.svelte` `fontsReady`): 말풍선이 `document.fonts.ready` 뒤에만 보이는데 4초 타이머와 흔들림은 마운트 때 시작한다. 글꼴 요청을 늦춘 실험(scratch, chromium·webkit 390): 2.5초 늦춤이면 6.5초에 처음 보이고 이미 쓰기 안내다(기념품 안내·흔들림을 못 봄). 6초 늦춤이면 12초 동안 말풍선이 없다. 명세 "0초 = 안내 말풍선이 나타난 때", "안 보이는 동안 시간을 쓰지 않는다"(flows 11 "안내 말풍선의 한 번 재생")를 어긴다. 보이기를 글꼴에 묶지 않는다(자리는 `bind:clientWidth`로 이미 다시 잰다). 시험이 글꼴 바뀜 때문에 흔들리면 test-designer가 시험에서 `document.fonts.ready`를 기다린다(`azit-bubble/buttons.e2e.ts` 67줄처럼).
+- 고칠 것 2(`MyAzit.svelte` `.card`): system.md 7-1 "카드는 `--paper` 바탕 + 가는 줄 + 2px `--ink` 테두리"의 가는 줄 바탕(시안 `.vb.card` 1px `rgba(27,43,102,.12)` 22px 간격)이 없다.
+- 사실: 카드 높이 64(시안 72, 우표 52×56·시안 60×68). flows는 "64 이상"이라 명세 위반은 아니다. 72로 바꾸면 chromium-360 `the_notice_line_does_not_change_the_card_height_or_move_other_cards`만 10px 차로 실패한다. 원인은 시험이 `before`를 잰 뒤 `click()`이 카드를 스크롤해 넣는 것이다(test-designer: 재기 전에 `scrollIntoViewIfNeeded`). 시험을 고친 뒤 시안 값으로 돌릴지는 designer.
+- 타이머: 4초 `setInterval`(안내는 마지막 글에서 효과가 끝남)과 알림 줄 2초 `setTimeout` 둘뿐, 둘 다 `$effect` 정리에서 지운다. 짐작 타이머 없음. 흔들림 끝(`animationend`)은 `iteration-count: 2`가 이미 제자리에 세우므로 이벤트가 안 와도(가려짐·취소) 모양이 같다. 움직임 줄이기는 `skipped`가 클래스를 뗀다.
+- 뮤테이션(수동 9): 죽음 7(우표 색 음수 감기, 알림 2초→3초, 로그아웃 숨김 키 안 지움, 안내 한 번 멈춤 뺌, 바로 숨김 뺌, 흔들림 2→3번). 살아남음 2: `spokenKeepsakeName` 해 붙이기 가지, `postageIndex` 색 칸 상한(12 이상). 둘 다 지금 이름 표로는 닿지 않는다(권고: 단위 테스트에 해 없는 이름·범위 밖 색 칸).
+- 권고: 로드 다시 하기(`load()`, 예 409 nickname_required 뒤) 때 `pulse`가 남아 반짝이 한 번 더 난다(`load()`에서 `pulse`·`notice` 비우기). flows 11 959줄 "나가면 남은 시간 뒤"와 1098줄 "4초를 새로 센다"가 다르다(구현은 새로 셈, 시험은 구분 못 함, planner). system.md 7-1 "새 토큰은 아직 없다" 문장이 낡았다(우표·소인 토큰은 들어감).
