@@ -7,6 +7,8 @@
   - `describeParts` false: 장면이 쓴다. 책장·기념품 그림을 장식으로 두고(장면 그림이 이름을 말한다) 방 전체 이름만 둔다.
   - `highlight`: 장면의 강조(W-4): 책장 또는 기념품 하나가 제자리에서 8px 튀기(1.1초 주기). 노란 테두리는 뺐다(#644 대표 12-21 안 A). 움직임 줄이기면 global.css가 애니메이션을 꺼서 강조 표시가 없다(별은 넣지 않는다).
     `drop`이면 그 기념품이 위에서 떨어진다(도착 장면). 방 위에 올릴 것(말풍선 등)은 `children`.
+  - `pulse`(12-22 #691, flows 11 "기념품 카드 누름"): 카드를 누른 기념품 하나가 반짝한다(빛과 별이 한 번 일고 그림이 8px 한 번 튄다, 0.8초). `n`이 바뀔 때마다(같은 카드를 다시 눌러도) 처음부터 다시 한다.
+    그 기념품이 방에 없으면 아무 일도 없다. 움직임 줄이기면 global.css가 애니메이션을 꺼서 그림은 그대로다.
   - 방 그림은 장식이다: 누르는 곳이 없다. 넓은 화면은 칸 폭에 맞춰 커진다.
 -->
 <script lang="ts">
@@ -31,10 +33,12 @@
 		/** 방 높이를 CSS 변수 `--azit-room-h` 하나로 고정한다(방 화면 #543). 아니면 칸 폭에 맞춰 커진다(장면) */
 		fixed?: boolean;
 		highlight?: Highlight | null;
+		/** 카드를 눌러 한 번 반짝할 기념품. `n`은 누른 횟수(바뀔 때마다 다시 반짝) */
+		pulse?: { key: KeepsakeKey; n: number } | null;
 		/** 방 그림 위에 얹는 것(말풍선 등). 누르지 못하는 겹침 칸 안에 그려진다 */
 		children?: Snippet;
 	};
-	let { keepsakes, icon, label, artRole = 'group', iconLabel, describeParts = true, fixed = false, highlight = null, children }: Props = $props();
+	let { keepsakes, icon, label, artRole = 'group', iconLabel, describeParts = true, fixed = false, highlight = null, pulse = null, children }: Props = $props();
 
 	const draws = $derived(roomDraws(keepsakes));
 	const foot = avatarFoot();
@@ -78,16 +82,36 @@
 	{:else}
 		{@const hot = highlight?.kind === 'keepsake' && sameKey(highlight.key, item.key)}
 		{@const drop = hot && highlight?.kind === 'keepsake' && highlight.drop === true}
-		<g
-			class:hop={hot && !drop}
-			class:drop
-			role={describeParts ? 'img' : undefined}
-			aria-label={describeParts ? keepsakeName(item.key) : undefined}
-			aria-hidden={describeParts ? undefined : true}
-		>
-			{@render rects(item.rects)}
-		</g>
+		{@const pulses = pulse !== null && sameKey(pulse.key, item.key) ? pulse.n : 0}
+		{@const pop = pulses > 0}
+		<!-- 누를 때마다 그림 묶음을 새로 만들어 반짝을 처음부터 다시 한다(다른 기념품은 키가 0이라 그대로다) -->
+		{#key pulses}
+			<g
+				class:hop={hot && !drop}
+				class:drop
+				class:pop
+				role={describeParts ? 'img' : undefined}
+				aria-label={describeParts ? keepsakeName(item.key) : undefined}
+				aria-hidden={describeParts ? undefined : true}
+			>
+				{@render rects(item.rects)}
+				{#if pop}
+					<!-- 별 둘: 그림 위 양옆에서 한 번 켜졌다 꺼진다 -->
+					<g class="spark" aria-hidden="true">
+						{@render star(item.box.x - 4, item.box.y + 6)}
+						{@render star(item.box.x + item.box.w + 1, item.box.y - 2)}
+					</g>
+				{/if}
+			</g>
+		{/key}
 	{/if}
+{/snippet}
+
+{#snippet star(x: number, y: number)}
+	<g transform="translate({x} {y})">
+		<rect x="2" y="0" width="2" height="6" fill="#fff3c2" />
+		<rect x="0" y="2" width="6" height="2" fill="#fff3c2" />
+	</g>
 {/snippet}
 
 <div class="room" class:fixed>
@@ -150,6 +174,16 @@
 	.hop {
 		animation: hop 1.1s ease-in-out infinite;
 	}
+	/* 카드를 누름(#691): 한 번 튀고(8px) 빛이 한 번 일었다 꺼진다. 0.8초, 반복 없음 */
+	.pop {
+		animation:
+			hop 0.8s ease-in-out,
+			glow 0.8s ease-out;
+	}
+	.spark {
+		opacity: 0;
+		animation: spark 0.8s ease-out;
+	}
 	/* 도착 장면: 위에서 떨어진 뒤 튄다 */
 	.drop {
 		animation:
@@ -164,6 +198,17 @@
 		}
 		25% {
 			transform: translateY(-8px);
+		}
+	}
+	@keyframes glow {
+		25% {
+			filter: drop-shadow(0 0 5px #fff3c2);
+		}
+	}
+	@keyframes spark {
+		20%,
+		50% {
+			opacity: 1;
 		}
 	}
 	@keyframes drop {
