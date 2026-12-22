@@ -68,6 +68,6 @@
 		</div>
 	{/key}
 {:else}
-	<Loading background={SKY} />
+	<Loading background={SKY} dots={0} />
 {/if}
 <NoticeToast />

@@ -16,7 +16,7 @@
 	import type { CommentItemWire } from '#lib/api/index.js';
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import { resolve } from '$app/paths';
-	import PixelDots from '#lib/ui/PixelDots.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -46,7 +46,6 @@
 	let answers = $state<OwnerAnswer[]>(restored?.answers ?? []);
 	/** 띠의 시즌 이름·공개일(시즌 요약 `season`). 돌아온 화면은 남겨 둔 것으로 띠도 바로 그린다(#544) */
 	let season = $state<{ title: string; revealAt: string } | null>(restored?.season ?? null);
-	let lateLoading = $state(false);
 	/** 답 목록 부품(마당 길을 누를 때 받아 둔 한마디를 꺼낸다) */
 	let list = $state<{ comments: () => Map<string, CommentItemWire[]> }>();
 
@@ -106,15 +105,6 @@
 	function keepForReturn() {
 		keepSnapshot({ key, viewer: auth.nickname, season, answers, comments: list?.comments() ?? new SvelteMap(), scrollY: window.scrollY });
 	}
-
-	$effect(() => {
-		if (status !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
-	});
 
 	const face = $derived(answers[0]?.icon);
 
@@ -181,7 +171,7 @@
 			end={yardLink}
 		/>
 		{#if status === 'loading'}
-			<p class="center" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+			<ScreenDots delay={400} />
 		{:else if answers.length === 0}
 			<p class="center">{messages.seasonEmpty}</p>
 		{:else}
