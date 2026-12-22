@@ -47,6 +47,17 @@ const MASK = treeMask();
 /** 트리 칸인가(몸통 층). 트리 버튼 가운데 점은 이 안에 있다 */
 export const inTree = (x: number, y: number): boolean => MASK.has(`${x},${y}`);
 
+/**
+ * 트리 모양(칸): 몸통 층 + 밑동 + 별. 트리 가장자리 선(#691, `draw/ring.ts`)이 둘레를 따라 그린다.
+ * 밑동은 `paintYard`의 `g.rect(62, 74, 7, 6)`, 별은 `STAR_SHAPE`(가운데 65, 18)이다.
+ */
+export function treeShapeCells(): ReadonlySet<string> {
+	const cells = new Set<string>(MASK.keys());
+	for (let y = 74; y < 80; y++) for (let x = 62; x < 69; x++) cells.add(`${x},${y}`);
+	for (const [dx, dy] of STAR_SHAPE) cells.add(`${65 + dx},${18 + dy}`);
+	return cells;
+}
+
 export type YardOptions = {
 	/** 공개 후(불 켜진 트리) */
 	open: boolean;

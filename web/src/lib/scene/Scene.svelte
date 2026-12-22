@@ -2,10 +2,17 @@
 	장면 하나: canvas 하나(그림, 스크린리더에서 숨김) + 누르는 곳(DOM 버튼). web-client-scene.md 1-3, 2-3, 2-4.
 	장면 상자는 부모가 준 크기를 다 채운다. 마당에서는 하단 내비 아래까지 덮는다(높이 = 마당 전체 높이 H).
 	글자(시즌 이름, 공개일 칩, 말풍선)는 이 부품 밖 DOM이 그 위에 얹는다.
+	트리 가장자리 선(#691, system.md 7-1, tree-edge.md 안1): 트리 모양 둘레 노랑 2px를 그림 위 캔버스 하나에 둔다(장식, aria-hidden).
+	- 반짝 쉼(`pulse`): 내 답이 없는 사람의 마당. 주기 2.5초 = 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춘다.
+	  시계는 페이지 타이머와 performance.now다(CSS 애니메이션이 아니다). 움직임 줄이기면 깜빡임 없이 고정 선 5초.
+	  트리·사람을 누르거나 키보드 초점이 오거나 `pulse`가 꺼지면 즉시 멈추고 이 장면에서는 다시 하지 않는다.
+	  장면이 처음 보일 때 `pulse`가 꺼져 있으면 이 장면에서는 하지 않는다.
+	- 키보드 초점(`:focus-visible`): 노랑 + 바깥 남색 받침 2px 고정(WCAG 2.4.7). 네모 outline은 없다(고대비 forced-colors만 outline).
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { drawScene } from './draw/index';
+	import { drawTreeRing } from './draw/ring';
 	import { pickPersonAt, sceneHitBoxes } from './layout/index';
 	import { prefersReducedMotion, TWINKLE_MS } from './motion/index';
 	import { SKY, THEME_CLASS } from './palette';
@@ -28,12 +35,23 @@
 		passive?: boolean;
 		/** 장면 폭(CSS px)을 알릴 때마다. 공개 전 사람 자리 차례가 폭으로 정해진다(#678) */
 		onSize?: (width: number) => void;
+		/** 트리 가장자리 반짝 쉼을 해도 되는가(내 답이 없는 사람의 마당). 처음 보일 때 꺼져 있으면 이 장면에서는 하지 않고, 켜진 뒤 꺼지면 멈춘다 */
+		pulse?: boolean;
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize }: Props = $props();
+	/** 반짝 쉼(system.md 7-1): 주기 2.5초 = 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춤 */
+	const PULSE_PERIOD_MS = 2500;
+	const PULSE_FLASH_MS = 1250;
+	const PULSE_TOTAL_MS = 5000;
+	const PULSE_TICK_MS = 40;
+
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, pulse = false }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
+	let ringCanvas = $state<HTMLCanvasElement>();
+	/** 트리 가장자리 선: null 없음, pulse 깜빡임, steady 고정(움직임 줄이기), focus 키보드 초점(남색 받침) */
+	let ringMode = $state<'pulse' | 'steady' | 'focus' | null>(null);
 	let geom = $state<SceneGeom | null>(null);
 	let reducedMotion = $state(true);
 	const started = typeof performance === 'undefined' ? 0 : performance.now();
@@ -49,6 +67,96 @@
 		if (canvas.width !== g.pixelWidth) canvas.width = g.pixelWidth;
 		if (canvas.height !== g.pixelHeight) canvas.height = g.pixelHeight;
 		drawScene(ctx, scene, g, { reducedMotion, time: performance.now() - started, backSeed });
+	}
+
+	// --- 트리 가장자리 선(#691) ---
+	let pulseStage: 'idle' | 'running' | 'done' = 'idle';
+	let pulseStart = 0;
+	let pulseTimer: ReturnType<typeof setInterval> | undefined;
+	let pulseEnd: ReturnType<typeof setTimeout> | undefined;
+
+	function setRingOpacity(v: number) {
+		if (ringCanvas) ringCanvas.style.opacity = String(v);
+	}
+
+	/** 반짝 쉼을 멈춘다. 이 장면에서는 다시 하지 않는다 */
+	function stopPulse() {
+		if (pulseStage === 'done') return;
+		pulseStage = 'done';
+		clearInterval(pulseTimer);
+		clearTimeout(pulseEnd);
+		if (ringMode === 'pulse' || ringMode === 'steady') ringMode = null;
+	}
+
+	function pulseOpacity(elapsed: number): number {
+		const p = elapsed % PULSE_PERIOD_MS;
+		return p < PULSE_FLASH_MS ? Math.sin((Math.PI * p) / PULSE_FLASH_MS) : 0;
+	}
+
+	function startPulse() {
+		pulseStage = 'running';
+		pulseStart = performance.now();
+		if (reducedMotion) {
+			ringMode = 'steady';
+			setRingOpacity(1);
+		} else {
+			ringMode = 'pulse';
+			setRingOpacity(0);
+			pulseTimer = setInterval(() => {
+				const elapsed = performance.now() - pulseStart;
+				if (elapsed >= PULSE_TOTAL_MS) stopPulse();
+				else setRingOpacity(pulseOpacity(elapsed));
+			}, PULSE_TICK_MS);
+		}
+		pulseEnd = setTimeout(stopPulse, PULSE_TOTAL_MS);
+	}
+
+	// 장면이 처음 보일 때 pulse를 정한다. 켜져 있으면 시작하고, 켜진 뒤 꺼지면 멈춘다. 그 밖에는 이 장면에서 하지 않는다.
+	$effect(() => {
+		const want = pulse && !passive;
+		const ready = geom !== null;
+		untrack(() => {
+			if (pulseStage === 'idle' && ready) {
+				if (want) startPulse();
+				else pulseStage = 'done';
+			} else if (pulseStage === 'running' && !want) stopPulse();
+		});
+	});
+	$effect(() => () => {
+		clearInterval(pulseTimer);
+		clearTimeout(pulseEnd);
+	});
+
+	// 선 그림: 구도나 받침 여부가 바뀔 때만 다시 그린다(깜빡임은 opacity만 바꾼다)
+	$effect(() => {
+		const g = geom;
+		const mode = ringMode;
+		const ctx = ringCanvas?.getContext('2d');
+		if (!g || !ringCanvas || !ctx) return;
+		if (ringCanvas.width !== g.pixelWidth) ringCanvas.width = g.pixelWidth;
+		if (ringCanvas.height !== g.pixelHeight) ringCanvas.height = g.pixelHeight;
+		if (mode === null) {
+			ctx.clearRect(0, 0, g.pixelWidth, g.pixelHeight);
+			return;
+		}
+		drawTreeRing(ctx, g, { backing: mode === 'focus' });
+		if (mode !== 'pulse') setRingOpacity(1);
+	});
+
+	/** 누르기(손가락·마우스·키): 반짝 쉼을 멈춘다 */
+	function onHitDown() {
+		stopPulse();
+	}
+
+	/** 트리에 키보드 초점이 오면 고정 선. 마우스·터치로 온 초점(:focus-visible이 아님)에는 선이 없다 */
+	function onTreeFocus(e: FocusEvent & { currentTarget: HTMLButtonElement }) {
+		if (!e.currentTarget.matches(':focus-visible')) return;
+		stopPulse();
+		ringMode = 'focus';
+		setRingOpacity(1);
+	}
+	function onTreeBlur() {
+		if (ringMode === 'focus') ringMode = null;
 	}
 
 	// 크기·dpr 바뀜을 본다. 움직임 줄이기 설정도 바뀌면 따라간다.
@@ -95,6 +203,7 @@
 	}
 
 	function press(id: string) {
+		stopPulse();
 		if (id === 'tree') onTree?.();
 		else if (id.startsWith('seat:')) onPerson?.(Number(id.slice(5)));
 	}
@@ -103,6 +212,13 @@
 <div class="scene {THEME_CLASS[input.colorTheme]}" style:background={SKY} bind:this={box}>
 	<canvas
 		bind:this={canvas}
+		aria-hidden="true"
+		style:width={geom ? `${geom.width}px` : '100%'}
+		style:height={geom ? `${geom.height}px` : '100%'}
+	></canvas>
+	<canvas
+		bind:this={ringCanvas}
+		class="ring"
 		aria-hidden="true"
 		style:width={geom ? `${geom.width}px` : '100%'}
 		style:height={geom ? `${geom.height}px` : '100%'}
@@ -118,6 +234,9 @@
 			style:top="{b.top}px"
 			style:width="{b.width}px"
 			style:height="{b.height}px"
+			onpointerdown={onHitDown}
+			onfocus={b.id === 'tree' ? onTreeFocus : undefined}
+			onblur={b.id === 'tree' ? onTreeBlur : undefined}
 			onclick={(e) => press(pressed(e, b))}
 		>
 			{#if me.has(b.id)}<span class="me" aria-hidden="true">나</span>{/if}
@@ -152,6 +271,20 @@
 	.hit:focus-visible {
 		outline: 3px dotted #fff1a8;
 		outline-offset: -3px;
+	}
+	/* 트리의 키보드 초점은 트리 모양 선으로 그린다(위 canvas.ring, #691). 네모 outline은 고대비(forced-colors)에서만 */
+	.hit.tree:focus-visible {
+		outline: none;
+	}
+	@media (forced-colors: active) {
+		.hit.tree:focus-visible {
+			outline: 3px dotted #fff1a8;
+		}
+	}
+	/* 트리 가장자리 선: 그림 위, 누르는 곳 아래. 누름을 받지 않는다 */
+	canvas.ring {
+		pointer-events: none;
+		opacity: 0;
 	}
 	/* 누르기를 받지 않는다: 표가 뒤에 선 사람 버튼 아래끝 16px과 겹친다(web-client-scene.md 4-4) */
 	.me {

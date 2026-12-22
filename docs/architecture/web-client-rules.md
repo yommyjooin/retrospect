@@ -67,7 +67,7 @@
 | 13px 쓰임 | 13px(`--fs-1`) 글자는 `--t-meta`·`--t-meta-strong` 역할(메타, 아래 탭 라벨, 질문 줄 구역 표시)에만 있다. 다른 역할의 계산된 크기는 14px 이상이다 | Playwright(요소의 역할 클래스와 계산된 크기 대조), stylelint(`--fs-1`을 역할 토큰 밖에서 쓰지 않음, 가정: 규칙은 첫 PR에서 고른다) |
 | 대비 | axe 규칙 `color-contrast`(태그 `wcag2aa`) 위반 0. 장면 위 글처럼 axe가 판단하지 못한 항목(incomplete)은 목록으로 남겨 PR에 붙인다 | `@axe-core/playwright` |
 | 토큰 대비 | 글자·바탕 토큰 쌍(`--tx`/`--bg` 두 색 테마, `--tx-sub`/`--bg`, `--cta-ink`/`--cta`, `--err`/`--paper`, `--meta`/`--paper2`)이 4.5:1 이상 | Vitest(대비 계산 함수) |
-| 움직임 줄이기 | `reducedMotion: 'reduce'`로 열면 `document.getAnimations()`가 비어 있고, 공개일 연출이 마지막 장면으로 바로 간다 | Playwright |
+| 움직임 줄이기 | `reducedMotion: 'reduce'`로 열면 `document.getAnimations()`가 비어 있고(예외: 불러오기 점 `PixelDots`의 한 개씩 밝아짐 밝기 애니메이션만, 위치는 안 움직임, system.md 7-1, #691), 공개일 연출이 마지막 장면으로 바로 간다 | Playwright |
 | 토큰 맞춤 | `tokens.css`와 `design/current/a4-base.css`의 같은 이름 변수 값이 같다 | Vitest(`web-client-ui.md` 1-1) |
 
 ### 1-4. 문구와 흐름

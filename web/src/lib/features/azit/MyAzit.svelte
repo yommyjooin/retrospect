@@ -22,6 +22,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { MyAzitWire } from '#lib/api/index.js';
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
@@ -247,7 +248,7 @@
 	{:else}
 		<div class="under">
 			{#if view.kind === 'loading'}
-				<p class="note" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+				<p class="note" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
 			{:else if view.kind === 'failed'}
 				<div class="failbox" role="alert">
 					<p class="note">{messages.keepsakesFailed}</p>
