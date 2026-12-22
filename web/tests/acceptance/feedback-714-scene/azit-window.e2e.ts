@@ -26,6 +26,17 @@ async function openMineAt(page: Page, at: string): Promise<void> {
   await runUntilVisible(page, myRoom(page));
 }
 
+/**
+ * 내 아지트를 기기 시각 at에 고정해 연다(setFixedTime: Date는 at에 서 있고 타이머는 돈다).
+ * 경계 1ms 전 시각이 페이지를 그리는 동안 넘어가지 않게 한다.
+ */
+async function openMineFixed(page: Page, at: string): Promise<void> {
+  await prepareMine(page, { bubbles: [] });
+  await page.clock.setFixedTime(new Date(at));
+  await page.goto("/azit");
+  await expect(myRoom(page)).toBeVisible();
+}
+
 /** 같은 페이지에서 기기 시각을 at(앞으로만)으로 옮겨 다시 연다 */
 async function reopenAt(page: Page, at: string): Promise<void> {
   await page.clock.pauseAt(new Date(at));
@@ -53,7 +64,7 @@ test.describe("time of day by the device clock (F3 시각, 경계는 뒤 칸)", 
     { id: "1900-night", at: "2027-01-05T19:00:00.000+09:00", time: "night" },
   ] as const) {
     test(`my_room_window_shows_${c.id}`, async ({ page }) => {
-      await openMineAt(page, c.at);
+      await openMineFixed(page, c.at);
       expect((await windowState(page)).time).toBe(c.time);
     });
   }
@@ -69,7 +80,7 @@ test.describe("snow by the device month (F3 눈)", () => {
     { id: "dec1_first_ms-falls", at: "2027-12-01T00:00:00.000+09:00", snow: "falls" },
   ] as const) {
     test(`my_room_window_snow_${c.id}`, async ({ page }) => {
-      await openMineAt(page, c.at);
+      await openMineFixed(page, c.at);
       expect((await windowState(page)).snow).toBe(c.snow);
     });
   }
@@ -80,13 +91,13 @@ test.describe("device time zone, not Seoul (F3 '보는 기기의 시각')", () =
 
   test("the_window_follows_the_device_time_zone_for_the_hour", async ({ page }) => {
     // 서울 1월 5일 13시 = 뉴욕 1월 4일 23시 → 밤(서울로 셈하면 낮)
-    await openMineAt(page, "2027-01-05T13:00:00.000+09:00");
+    await openMineFixed(page, "2027-01-05T13:00:00.000+09:00");
     expect((await windowState(page)).time).toBe("night");
   });
 
   test("the_window_follows_the_device_time_zone_for_the_month", async ({ page }) => {
     // 서울 3월 1일 05시 = 뉴욕 2월 28일 15시 → 눈 내림(서울로 셈하면 3월 가끔)
-    await openMineAt(page, "2027-03-01T05:00:00.000+09:00");
+    await openMineFixed(page, "2027-03-01T05:00:00.000+09:00");
     expect((await windowState(page)).snow).toBe("falls");
   });
 });
@@ -98,9 +109,9 @@ test.describe("visited room (F3 '남의 방도 보는 사람의 기기 시계')"
   ] as const) {
     test(`visited_room_window_follows_the_viewer_device_clock_${c.id}`, async ({ page }) => {
       await prepareVisit(page, []);
-      await page.clock.pauseAt(new Date(c.at));
+      await page.clock.setFixedTime(new Date(c.at));
       await page.goto(roomPath(O));
-      await runUntilVisible(page, ownerRoom(page));
+      await expect(ownerRoom(page)).toBeVisible();
       expect(await windowState(page)).toEqual({ time: c.time, snow: c.snow });
     });
   }
@@ -150,9 +161,10 @@ test.describe("the picture (F3 그림, 방 불빛 그대로)", () => {
 });
 
 test("crossing_8am_with_the_room_open_turns_the_window_to_day_on_the_next_draw", async ({ page }) => {
-  await openMineAt(page, "2027-01-05T07:59:58.000+09:00");
+  // 7:59:30에 멈춘 시계로 열고(그리는 동안 몇 초가 가도 경계 전), 1초씩 옮긴다. 경계는 30초 뒤
+  await openMineAt(page, "2027-01-05T07:59:30.000+09:00");
   expect((await windowState(page)).time).toBe("dawn");
-  const moved = await runUntil(page, async () => (await windowEl(page).getAttribute("data-time")) === "day", 62_000, 1_000);
+  const moved = await runUntil(page, async () => (await windowEl(page).getAttribute("data-time")) === "day", 92_000, 1_000);
   expect(moved, "경계를 지난 뒤 1분 안의 다음 그리기에 낮").not.toBeNull();
 });
 
