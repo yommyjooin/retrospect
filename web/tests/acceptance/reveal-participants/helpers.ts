@@ -75,7 +75,7 @@ export const PARTICIPANT_VIEW: FakeApiOptions = {
   seeds: twoPeopleSeeds(),
 };
 
-/** 화면에 보이는 "나" 표(글자, 정확히 "나"). ../flow-03-reveal/seats.e2e.ts와 같은 셀렉터 */
+/** 화면에 보이는 "나" 글자(정확히 "나"). 12-22 #714 R1-C로 마당·끝 장면에는 없어야 한다(고리는 ../feedback-714-scene/helpers.ts expectMeRing) */
 export const naMark = (p: Page) =>
   p.getByText("나", { exact: true }).filter({ visible: true });
 
