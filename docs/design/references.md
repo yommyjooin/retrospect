@@ -529,3 +529,22 @@
 - **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
 - **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+
+---
+
+# 12-22 버튼·그림자·시트 높이 (대표 실기기 피드백, designer)
+
+`design/explorations/1222-buttons/rules.md`에 쓴 것을 옮겼다. 직접 연 것은 "연", 검색 요약만 본 것은 "요약".
+
+찾은 날 2026-12-22. 직접 연 것은 "연"으로, 검색 요약만 본 것은 "요약"으로 적었다.
+
+- **Apple HIG Buttons** (연) — https://developer.apple.com/design/human-interface-guidelines/buttons — 가져올 점: 단추 히트 영역은 44×44pt 이상(보이는 모양과 별개), 같은 선택지는 같은 크기로 두고 스타일로 구분, 단추에는 항상 눌림 상태. 피할 점: 강조 단추를 한 화면 한둘로 제한한다는 말을 "강조색 단추를 늘려도 된다"로 읽는 것. 파괴 동작에 primary 역할을 주지 말라(우리 지우기 시트와 같음, 이미 지킴).
+- **Apple HIG Sheets, Action sheets** (연) — https://developer.apple.com/design/human-interface-guidelines/sheets , https://developer.apple.com/design/human-interface-guidelines/action-sheets — 가져올 점: 시트는 정해진 높이(detent)에서 쉰다. 의도한 동작에서 나온 선택지는 액션 시트(단추만 쌓고 스크롤하지 않음). 피할 점: 짧은 확인에 큰 시트를 쓰는 것(개수 경쟁과는 무관, 우리 "가볍게" 원칙과 부딪침).
+- **Material 1 Bottom sheets** (연) — https://m1.material.io/components/bottom-sheets.html — 가져올 점: "시트 높이는 담긴 내용이 정한다", 처음 높이는 16:9 키라인을 넘지 않는다. 피할 점: 큰 화면에서는 시트 대신 간단한 대화상자가 낫다는 말을 우리 모바일 우선 화면에 그대로 옮기는 것.
+- **Material 현행 Sheets: bottom** (요약) — https://material.io/components/sheets-bottom — 가져올 점: 모달 시트 처음 위치는 화면의 50%까지, 항목이 적으면 처음부터 다 보이게, 키 큰 시트를 처음부터 전체 화면으로 열지 않는다. 피할 점: 없음. 요약만 봤고 원문은 직접 읽지 못했다.
+- **WCAG 2.2 Understanding 2.5.8 Target Size (Minimum)** (연) — https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html — 가져올 점: 대상 크기는 포인터를 받는 영역으로 잰다. 최소는 24 CSS px, 44는 권고(2.5.5). 피할 점: 24를 "충분하다"로 읽는 것(우리는 48을 지킨다).
+- **Android Compose minimumInteractiveComponentSize** (요약) — https://developer.android.com/reference/kotlin/androidx/compose/material3/minimumInteractiveComponentSize.modifier — 가져올 점: 눌리는 칸 48dp는 입력 단계에서 저절로 넓어지고 보이는 단추는 더 작아도 된다. 피할 점: Material 3 단추가 40dp라는 값은 공식 문서에서 확인하지 못했다(제3자 요약뿐). 그 숫자를 우리 값 근거로 쓰지 않았다.
+- **Material 3 Elevation** (요약, 본문 못 읽음) — https://m3.material.io/styles/elevation/overview — 가져올 점: 단계를 소수로 두고 이름을 붙인다(6단계 0~5). 피할 점: 6단계. 우리는 2단계만 둔다. 단계별 부품 배정은 확인하지 못했다.
+- **카카오맵** — 열어 보지 못했다(대표 설명만). 시간표·노선정보 알약, 바로가기 작은 테두리 단추의 실제 높이·누르는 영역은 모른다.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.

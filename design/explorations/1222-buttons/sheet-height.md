@@ -1,6 +1,10 @@
-> 독자: 대표(고르기), PM, frontend-dev. 상태: 제안(대표 확인 대기). 2026-12-22 designer. 시안: [`sheet-height.html`](sheet-height.html). 규칙·값 표는 [`rules.md`](rules.md).
+> 독자: 대표(고르기), PM, frontend-dev. 상태: 정함(12-22 대표). 2026-12-22 designer. 시안: [`sheet-height.html`](sheet-height.html). 규칙·값 표는 [`rules.md`](rules.md).
 
 # 12-22 시트 높이 (대표 피드백 C)
+
+## 정함 (12-22 대표)
+
+원문: "4. 시트높이 + 로그인 시트 모두 내용 높이로". 지우기 확인 시트와 로그인 시트 모두 내용 높이(최대 = 화면 높이 − 56). "살짝 내림"·"지금 그대로"는 쓰지 않는다. 규칙은 `docs/design/system.md` 6절로 옮겼다. 단계가 바뀌거나 키보드가 올라오는 시트는 이번 정함의 대상이 아니다(위 "지금 방식이 나은 점"). 로그인 시트가 번호 → 인증번호 단계로 바뀔 때 높이가 튀는지는 planner·frontend-dev가 본다.
 
 참고: Material 1 Bottom sheets(https://m1.material.io/components/bottom-sheets.html, 연): "시트 높이는 담긴 내용이 정한다". Material 현행 Sheets: bottom(요약만 봄): 처음 높이는 화면 50%까지, 항목이 적은 시트는 처음부터 다 보이게, 키 큰 시트를 처음부터 전체 화면으로 열지 않는다. Apple HIG Sheets·Action sheets(연): 시트는 정해진 높이(detent)에서 쉰다, 의도한 동작에서 나온 선택지는 액션 시트(단추만 쌓고 스크롤하지 않음). 원리만 가져왔다. 새 이미지는 없다.
 

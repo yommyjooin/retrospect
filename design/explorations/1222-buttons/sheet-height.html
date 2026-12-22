@@ -148,9 +148,9 @@ svg{display:block}
 .menu .mi.del{color:var(--err)}
 .menu.now{width:232px;box-shadow:0 4px 0 var(--ink)}
 .menu.now .mi{min-height:52px;padding:0 12px}
-.menu.pro{min-width:152px;box-shadow:0 2px 0 var(--ink)}
+.menu.pro{min-width:128px;max-width:240px;width:max-content;box-shadow:0 2px 0 var(--ink)}
 .menu.pro .mi{min-height:48px;padding:0 14px}
-.menu.flat{min-width:152px;box-shadow:none}
+.menu.flat{min-width:128px;max-width:240px;width:max-content;box-shadow:none}
 .menu.flat .mi{min-height:48px;padding:0 14px}
 .scrimlite{position:absolute;inset:0;z-index:5}
 /* 지금: 임시 저장 띠 */
@@ -202,13 +202,13 @@ svg{display:block}
 .phone.w360{height:800px}
 </style></head><body>
 <h1>시트 높이 시안 (12-22): 선택지 둘뿐인 시트가 왜 이렇게 높은가</h1>
-<p class="intro">대표 실기기 피드백 C(12-22). 참고: Material 1 Bottom sheets, Apple HIG Sheets·Action sheets(둘 다 읽었다. 근거는 같은 폴더 rules.md '참고'). 아래는 남색 테마 종이 면. 시트 바탕 뒤 화면은 답 화면이다.</p>
+<p class="intro"><b>정함(12-22 대표): 지우기 확인 시트와 로그인 시트 모두 내용 높이.</b> 대표 실기기 피드백 C(12-22). 참고: Material 1 Bottom sheets, Apple HIG Sheets·Action sheets(둘 다 읽었다. 근거는 같은 폴더 rules.md '참고'). 아래는 남색 테마 종이 면. 시트 바탕 뒤 화면은 답 화면이다.</p>
 
 <h2 class="sec">C. 시트 높이: 지금은 620 고정, 제안은 내용 높이</h2>
 <p class="note"><b>지금 코드 값.</b> 아래 시트(<code>Sheet.svelte</code>)는 위끝이 <code>max(56px, 화면 높이 − 620px)</code>다. 즉 내용이 적어도 높이가 620px로 고정이고, 화면이 짧으면 머리 바로 아래(56px)까지 올라온다. 아이폰 Safari처럼 주소창·아래 막대가 화면을 먹어 보이는 높이가 676px 아래면 늘 56px에서 시작한다. 대표 스크린샷과 맞는 값이다(실제 대표 폰의 보이는 높이는 재지 못했다. 시안은 664로 가정). 시스템 문서(system.md 6절)는 원래 "내용 맞춤: 내용만큼, 최대 = 화면 높이 − 56px"를 정해 두었는데 웹에는 이 높이가 없고 두 높이(기본 620/tall 85%/전체)만 있다.</p>
 <p class="note"><b>디자이너가 보는 관행.</b> Material 1 bottom sheets는 "시트 높이는 담긴 내용이 정한다"고 쓴다. Material 현행 문서는 모달 시트의 처음 높이를 화면 절반으로 막고, 항목이 적은 시트는 처음부터 다 보이게 하며 "키 큰 시트를 처음부터 전체 화면으로 열지 말라"고 한다. Apple HIG는 시트의 정해진 높이(detent)로 중간(medium)·큰(large)을 두지만 "선택지 두 개를 묻는 확인"은 시트가 아니라 액션 시트·알림(alert)의 몫으로 나눈다(액션 시트는 단추만 쌓고 스크롤하지 않게 하라고 쓴다). 둘 다 선택지가 둘뿐인 확인은 아래에서 올라와 단추만 보이는 작은 면이다. 살짝 내리는 것(위끝 +64)은 화면 높이에 따라 아래 빈 곳이 달라지고 내용과 상관없이 정해진 높이라서 절반의 해결이다. 아래 둘째 화면이 그것이다.</p>
 <div class="grid">
-<div class="col" ><p class="cap"><span class="">지금 (664)</span>위끝 56 = 머리 바로 아래, 단추 둘 아래가 약 270px 비어 있다<small>대표 스크린샷의 모양</small></p><div class="phone paper theme-night nostat"><div class="status"><span>9:41</span><span></span></div>
+<div class="col" ><p class="cap"><span class="">지금 (664)</span>위끝 56 = 머리 바로 아래, 단추 둘 아래가 약 350px 비어 있다<small>대표 스크린샷의 모양</small></p><div class="phone paper theme-night nostat"><div class="status"><span>9:41</span><span></span></div>
 <header class="hd"><button class="x" aria-label="닫기"><span aria-hidden="true">×</span></button><p class="ttl">우리 팀 연말 회고</p><button class="more" aria-label="더보기"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button></header>
 <p class="qn">올해 가장 오래 남은 장면은 무엇이었나요?</p>
 <div class="pp">11월 초 퇴근길에 본 노을이 가장 오래 남았다. 바쁘다는 말만 하다가 문득 고개를 들었는데, 건물 사이로 주황색이 번져 있었다. 그날은 아무것도 해결하지 못했지만 이상하게 괜찮았다. 내년에는 그런 저녁을 조금 더 만들고 싶다.</div>

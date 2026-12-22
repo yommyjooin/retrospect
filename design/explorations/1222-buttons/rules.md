@@ -1,6 +1,10 @@
-> 독자: 대표(고르기), PM, frontend-dev. 상태: 제안(대표 확인 대기). 2026-12-22 designer. 시안: [`rules.html`](rules.html)(그림자 D, 버튼 크기 E), [`answer-screen.html`](answer-screen.html)(A·B), [`sheet-height.html`](sheet-height.html)(C). 설명은 [`answer-screen.md`](answer-screen.md), [`sheet-height.md`](sheet-height.md).
+> 독자: 대표(고르기), PM, frontend-dev. 상태: 정함(12-22 대표). 2026-12-22 designer. 시안: [`rules.html`](rules.html)(그림자 D, 버튼 크기 E), [`answer-screen.html`](answer-screen.html)(A·B), [`sheet-height.html`](sheet-height.html)(C). 설명은 [`answer-screen.md`](answer-screen.md), [`sheet-height.md`](sheet-height.md).
 
 # 12-22 버튼·그림자 규칙 (대표 실기기 피드백 D·E)
+
+## 정함 (12-22 대표)
+
+원문: "6,9. 제안대로. 근데 (⋯ 메뉴 시안 그림) 이거 크기는 화면 꽉 채우게 말고.." (그림자 없음/2px 두 단계·카드 평평, 크기 제안대로 = 도구 알약 36/48, 시트 단추 쌍 48+48, 큰 강조 52, 메뉴 줄 48.) ⋯ 메뉴는 폭을 내용에 맞추고(최소 128, 최대 240) ⋯ 단추 아래 오른쪽에 붙는다. 6절의 "고를 것"은 이 정함으로 닫혔다. 반영한 곳: `docs/design/system.md` 3·5-1·6절, 레퍼런스 5절은 `docs/design/references.md`로 옮김.
 
 참고: 아래 "참고" 절. 원리만 가져왔고 남의 화면·이미지·글꼴은 레포에 넣지 않았다. 코드는 읽기만 했다(`web/src/lib/ui/global.css`·`tokens.css`·`button.css`, `lib/ui/*.svelte`, `lib/features/**`).
 
@@ -112,7 +116,7 @@
 - 점검: `python design/tools/check.py design/explorations/1222-buttons/*.html --shots /tmp/shots1222` 세 파일 모두 두 테마에서 콘솔 0, 48px 미만 0, 13px 미만 0, 대비 미달 0.
 - 어두운 장면 위에서는 4px·3px·2px 차이가 작았고, 0px도 단추로 읽혔다(2px 먹 테두리가 있어서). 그림자는 "눌러도 되는 것"이라는 힌트일 뿐 필수는 아니다. 그래도 12-11 결정(장면 위 강조 단추는 그림자)을 이어서 2px를 추천한다.
 
-## 5. 참고 (레퍼런스, `docs/design/references.md`에 옮길 것. PM이 옮긴다)
+## 5. 참고 (레퍼런스. 12-22에 `docs/design/references.md`로 옮김)
 
 찾은 날 2026-12-22. 직접 연 것은 "연"으로, 검색 요약만 본 것은 "요약"으로 적었다.
 

@@ -148,9 +148,9 @@ svg{display:block}
 .menu .mi.del{color:var(--err)}
 .menu.now{width:232px;box-shadow:0 4px 0 var(--ink)}
 .menu.now .mi{min-height:52px;padding:0 12px}
-.menu.pro{min-width:152px;box-shadow:0 2px 0 var(--ink)}
+.menu.pro{min-width:128px;max-width:240px;width:max-content;box-shadow:0 2px 0 var(--ink)}
 .menu.pro .mi{min-height:48px;padding:0 14px}
-.menu.flat{min-width:152px;box-shadow:none}
+.menu.flat{min-width:128px;max-width:240px;width:max-content;box-shadow:none}
 .menu.flat .mi{min-height:48px;padding:0 14px}
 .scrimlite{position:absolute;inset:0;z-index:5}
 /* 지금: 임시 저장 띠 */
@@ -234,7 +234,7 @@ svg{display:block}
 
 </style></head><body>
 <h1>버튼·그림자 규칙 시안 (12-22): 지금 / 제안</h1>
-<p class="intro">대표 실기기 피드백 D·E(12-22). 표는 같은 폴더 rules.md. 참고: Apple HIG Buttons(히트 영역 44pt, 같은 선택지는 같은 크기), W3C WCAG 2.2 Target Size(Minimum) 설명(대상 크기 = 누르는 영역), 레포 12-11 단추 그림자 결정. 아래는 남색 테마다.</p>
+<p class="intro"><b>정함(12-22 대표): 그림자 없음/2px 두 단계, 카드 평평, 크기는 제안대로. ⋯ 메뉴는 폭을 내용에 맞춘다(최소 128, 최대 240).</b> 대표 실기기 피드백 D·E(12-22). 표는 같은 폴더 rules.md. 참고: Apple HIG Buttons(히트 영역 44pt, 같은 선택지는 같은 크기), W3C WCAG 2.2 Target Size(Minimum) 설명(대상 크기 = 누르는 영역), 레포 12-11 단추 그림자 결정. 아래는 남색 테마다.</p>
 
 <h2 class="sec">D. 그림자: 지금 여섯 가지 두께 → 둘</h2>
 <div class="shrow" aria-label="지금 쓰이는 그림자 두께">
@@ -276,7 +276,7 @@ svg{display:block}
 <p class="lbl2">카드 (눌러서 여는 것)</p>
 <div class="pcard" style=""><div class="art" aria-hidden="true"><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b><b style="background:#D7263D"></b><b style="background:#F5C842"></b><b style="background:#FF8A1F"></b><b style="background:#1E4D36"></b><b style="background:#F5C842"></b><b style="background:#D7263D"></b><b style="background:#1E4D36"></b><b style="background:#FF8A1F"></b></div><div><b>털실 뭉치</b><span>12월 25일 도착</span></div></div>
 <p class="lbl2">⋯ 메뉴</p>
-<div class="menu inl" style="min-width:152px;box-shadow:0 2px 0 var(--ink)"><button class="mi" style="min-height:48px;padding:0 14px">고치기</button><button class="mi del" style="min-height:48px;padding:0 14px">지우기</button></div>
+<div class="menu inl" style="min-width:128px;max-width:240px;width:max-content;box-shadow:0 2px 0 var(--ink)"><button class="mi" style="min-height:48px;padding:0 14px">고치기</button><button class="mi del" style="min-height:48px;padding:0 14px">지우기</button></div>
 <p class="lbl2">토스트 · 말풍선</p>
 <div class="toast" style="box-shadow:0 2px 0 var(--ink)">답을 남겼어요</div>
 <div class="bubble" style="box-shadow:0 2px 0 var(--ink)">눌러서 말풍선을 쓸 수 있어요</div>
