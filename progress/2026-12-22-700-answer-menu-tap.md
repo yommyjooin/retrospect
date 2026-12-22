@@ -86,3 +86,9 @@ Context7 근거:
 - 권고 3: 포커스가 메뉴 밖으로 나가면 닫기(Radix `onFocusOutside`)가 없다. 화면 읽기로 메뉴 밖에 가도 메뉴가 남는다.
 - 시험과 명세: 새 시험은 명세 표를 따르고 구현 이름(덮개·class)에 기대지 않는다. 빠진 줄: 위 반려 줄(pointer로 움직이는 아래 요소), 메뉴 밖 끌기 뒤 누름 없는 click.
 - 수동 뮤테이션 5개 모두 잡힘: `swallowClick()` 제거, 밖 pointerdown `preventDefault` 제거, 포인터 엶을 키보드 엶으로, swallow의 pointerdown 풂 제거, 메뉴 상자 안 점 검사 제거.
+
+## QA 3차 뒤 고친 것
+- 메뉴 밖 누름의 문서 캡처 pointerdown에서 `stopPropagation()`도 건다(아래 요소가 그 누름의 pointerdown을 못 받아 한 장 넘김 같은 끌기가 시작되지 않는다. 같은 누름의 pointermove·pointerup은 아래 요소가 pointerdown 없이 받으므로 시작 상태가 없어 동작하지 않는다. 시험 `an_outside_horizontal_mouse_drag_on_the_diary_page…` 통과).
+- `swallowClick`은 포인터가 만든 click(`isPointerClick`)만 먹는다. 누름 없는 click(키보드·화면 읽기)은 먹지 않는다. pointercancel에서도 푼다.
+- 누름 없는 click 판별 `isPointerClick`: click이 PointerEvent면 `pointerType`이 비어 있지 않을 때만 포인터. 이 기준은 React Aria `isVirtualClick`의 가상 click(`pointerType === ''`)과 같다. PointerEvent 클래스가 없는 옛 브라우저만 `detail > 0`을 포인터로 본다(키보드 click은 detail 0). PointerEvent가 있는 브라우저에서 PointerEvent가 아닌 click은 코드가 만든 click이라 누름 없음이다(시험의 `new MouseEvent('click', {detail: 1})`). 코디네이터 지시문의 "PointerEvent가 아닌 click은 detail > 0이면 포인터"는 이 시험과 맞지 않아 PointerEvent 클래스 유무로 좁혔다.
+- 권고 4(포커스가 메뉴 밖으로 나가면 닫기, Radix `onFocusOutside`)는 넣지 않았다. 명세에 없고 Tab 행("이 절은 바꾸지 않는다": Tab은 닫고 ⋯ 둘레로)을 이미 처리한다. 제안: 화면 읽기가 쓸어 넘겨 메뉴 밖 요소로 포커스가 가면 닫을지 planner가 정한다.

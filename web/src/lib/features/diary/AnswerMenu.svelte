@@ -63,6 +63,7 @@
 				if (t instanceof Node && (menu?.contains(t) || trigger?.contains(t))) return;
 				// 아래 요소가 이 누름으로 동작하지 않게 한다: compat 마우스 이벤트·포커스 이동을 막고, 뒤따르는 click은 한 번 막는다
 				e.preventDefault();
+				e.stopPropagation();
 				swallowClick();
 				// 둥근 모서리 바깥 한 점도 메뉴 상자 안이다(눌러도 닫지 않는다)
 				const r = menu?.getBoundingClientRect();
@@ -84,6 +85,8 @@
 		window.addEventListener(
 			'click',
 			(e) => {
+				// 누름 없는 click(키보드·화면 읽기)은 먹지 않는다. 그 click은 다른 누름의 것이 아니다
+				if (!isPointerClick(e)) return;
 				e.stopImmediatePropagation();
 				e.preventDefault();
 				ctl.abort();
@@ -91,15 +94,23 @@
 			opts
 		);
 		window.addEventListener('pointerdown', () => ctl.abort(), opts);
+		window.addEventListener('pointercancel', () => ctl.abort(), opts);
 		window.addEventListener('keydown', () => ctl.abort(), opts);
 	}
 
 	// ── 열기·닫기 ──────────────────────────────────────────
+	/**
+	 * 포인터가 만든 click인가. click이 PointerEvent인 브라우저(Chrome 92+·Safari 17+·Firefox 기본)에서는 `pointerType`이 있으면 포인터,
+	 * 비어 있으면(키보드 Enter·Space, 화면 읽기, 코드가 만든 click) 누름 없는 click이다. React Aria `isVirtualClick`도 같은 갈래를 쓴다
+	 * (`pointerType === ''`가 가상). PointerEvent 자체가 없는 옛 브라우저만 `detail > 0`이면 포인터로 본다(키보드 click은 detail 0). PointerEvent가 있는 브라우저에서 PointerEvent가 아닌 click은 코드가 만든 click이라 누름 없음이다.
+	 */
+	function isPointerClick(e: MouseEvent): boolean {
+		if (typeof PointerEvent === 'undefined') return e.detail > 0;
+		return e instanceof PointerEvent && e.pointerType !== '';
+	}
 	function onTriggerClick(e: MouseEvent) {
-		// 포인터가 만든 click은 `pointerType`이 있다(마우스·터치·펜). 키보드·화면 읽기·만든 click은 비어 있다(React Aria 가상 click 판별과 같은 뜻)
-		const byPointer = typeof (e as PointerEvent).pointerType === 'string' && (e as PointerEvent).pointerType !== '';
 		if (open) close(true);
-		else void openMenu(!byPointer);
+		else void openMenu(!isPointerClick(e));
 	}
 	function onTriggerKey(e: KeyboardEvent) {
 		if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
