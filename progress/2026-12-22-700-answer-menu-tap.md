@@ -39,3 +39,12 @@
 - Tab·Shift+Tab: 메뉴를 닫고 ⋯의 탭 차례 앞·뒤 요소로 포커스를 옮긴다(⋯로 돌려주지 않는다). 기본 이동을 맡기면 WebKit 마당 글쓰기에서 어긋나(test-designer 말대로 확인됨) `tabNeighbor`가 ⋯ 둘레 차례를 직접 짚는다(모달 안이면 그 안). 이웃이 없으면 ⋯에 둔다.
 - `lastUp` 처음 값 -Infinity(문서를 연 직후 화면 읽기 click도 연다).
 - 열린 채 resize·회전이면 ⋯를 따라 자리를 다시 잡는다.
+
+## QA 2차 (qa-reviewer, 2026-12-22, HEAD eb163136): 반려
+
+- 실행: lint 0, check 0 오류, vitest 1206 통과, UI 인수 vitest 231 통과. e2e answer-menu·diary·season-view·madang-delete × chromium-390·webkit-390·chromium-360: 1910 통과, 25 건너뜀. `git diff 0bf030d9..41fdc1d2 -- web/tests/` 비어 있음(구현 커밋은 시험을 안 건드림). eb163136은 test-designer 커밋이고 누르는 점 고르기만 바꿈(기대 값 그대로).
+- 1차 반려 두 사유는 풀림: 끌어 뗀 덮개 누르기 뒤 Esc·뒤로·줄 고르기로 닫고 탭하면 남는다(QA 재현 시험 세 곳 통과). Tab·Shift+Tab은 메뉴를 닫고 ⋯ 앞뒤로 간다(tab.e2e 통과). 회전 뒤 메뉴가 ⋯를 따라간다(844×390: ⋯ x 568, 메뉴 x 384 = 오른쪽 끝 맞춤).
+- 반려 (새 틈, 명세 "메뉴 밖 누르기 → 닫힌다" 어김): `scrimUp`의 400ms 타이머가 그 사이 시작한 새 덮개 누르기의 `scrimDown`을 지운다. 덮개를 끌어 뗀 뒤 250ms에 덮개를 다시 눌러 250ms 뒤 떼면 메뉴가 닫히지 않는다(Chromium CDP 터치, 세 곳 모두 재현). 대조(700ms 뒤 같은 누르기)는 닫힌다. 고칠 것: `web/src/lib/features/diary/AnswerMenu.svelte` `scrimPointerDown`에서 걸린 타이머를 `clearTimeout`하거나, 타이머를 없앤다(열 때·닫을 때 푸는 것으로 1차 재현은 이미 풀린다). 이 순서 시험은 test-designer에게.
+- 권고: `tabNeighbor`가 `inert` 조상(`el.closest('[inert]')`)과 disabled `fieldset` 안 요소를 건너뛰지 않는다. 지금 ⋯ 둘레에 그런 요소는 없다(ConfirmWindow의 inert는 메뉴가 닫힌 뒤). 
+- 권고(test-designer): `bare-click.e2e.ts`는 click 시각이 600ms를 넘으면 경계를 보지 못한다. 뮤턴트 `lastUp = 0`이 살아남았다(이 실행에서 click이 600ms 뒤에 갔다). 시각이 600 미만인지 확인하거나 다른 방법으로 경계를 잡는다.
+- 수동 뮤테이션 4개: 열 때·닫을 때 `scrimDown` 풀기 제거, Tab 방향 뒤집기는 잡힘. `lastUp = 0`(위 권고)과 resize 다시 잡기 제거(명세에 없는 동작, 시험 없음)는 살아남음.
