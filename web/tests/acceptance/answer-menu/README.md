@@ -48,7 +48,7 @@
 | `keys.e2e.ts` | 포커스 표 2줄(Enter·Space·↓·↑ × 세 곳), 포인터로 연 뒤 키 표(↓ → 첫 줄 × 세 곳, ↑도 첫 줄, 한 줄씩, Enter·Space 아무 일 없음 × 세 곳, Esc × 세 곳, 화살표 뒤 Enter), 닫은 뒤와 다시 열기 표(키보드 뒤 포인터, 화살표 뒤 포인터, 포인터 뒤 키보드) |
 | `stale-scrim.e2e.ts` | (QA 반려 1) 열기 표 1줄·"메뉴 밖 누르기는 메뉴가 열린 뒤 새로 시작한 누르기만 센다"·"닫았다 다시 엶 → 앞서 연 때의 것이 남지 않는다": 덮개를 누른 채 끌어 뗌(click 없음) → Esc·뒤로 가기·줄 고르기로 닫음 → 짧은 탭 → 열린 채 남음 |
 | `tab.e2e.ts` | (QA 반려 2) 포인터로 연 뒤 키 표 "Tab: 이 절은 바꾸지 않는다" = #483 메뉴(WAI-ARIA 메뉴 버튼, Bits UI): Tab·Shift+Tab은 메뉴를 닫고 포커스는 ⋯에서 누른 것과 같은 자리로. ⋯로 돌려주지 않는다. 포인터로 엶·키보드로 엶 × 세 곳 |
-| `bare-click.e2e.ts` | 경계 표 "화면 읽기로 ⋯를 두 번 눌러 엶": pointer 이벤트 없이 click(detail 1)만 와도 문서를 연 바로 뒤(600ms 안)에 열리고 남는다. 보낸 때가 600ms 이상이면 새로 고침을 세 번까지 다시 하고, 그래도 넘으면 실패한다 |
+| `bare-click.e2e.ts` | 경계 표 "화면 읽기로 ⋯를 두 번 눌러 엶": pointer 이벤트 없이 온 click(detail 1)은 언제 와도 열고 남는다. 시간이 아니라 이벤트 순서로 본다: (a) 문서를 연 바로 뒤 첫 click, (b) 포인터 탭으로 열고 ⋯ 자리 탭으로 닫은 바로 뒤의 click, (c) click이 따라오지 않은 pointerdown·pointerup(iOS 길게 누름 꼴) 뒤의 click. (a)의 시각은 기록만 한다 |
 | `scrim-second-press.e2e.ts` | (QA 2차 반려) "메뉴 밖 누르기는 메뉴가 열린 뒤 새로 시작한 누르기만 센다"·M-3·M-4 "메뉴 밖 어디를 눌러도 닫힌다": 덮개를 누른 채 끌어 뗌(click 없음) → 250ms(대조 700ms) 뒤 덮개를 250ms 눌렀다 제자리에서 뗌 → 메뉴가 닫히고 그 자리의 동작은 없음. 세 곳 |
 
 그대로 둔 기존 시험: `../diary/action-menu.e2e.ts` keyboard 묶음(Enter로 열어 첫 줄 포커스). 이름을 `opening_the_menu_with_the_keyboard_puts_focus_on_the_first_row_and_arrow_keys_move_between_rows`로, 머리 주석과 근거 주석을 "키보드로 엶"(#700)으로 고쳤다(C-700b). 기대 값은 바꾸지 않았다.
@@ -83,7 +83,7 @@
 | 닫은 뒤 · 닫았다 다시 엶 | `a_pointer_reopen_after_a_keyboard_open_leaves_no_highlight`, `a_pointer_reopen_after_moving_with_arrow_keys_leaves_no_highlight`, `a_keyboard_reopen_after_a_pointer_open_puts_focus_on_the_first_row` |
 | 경계 · 키보드 붙인 태블릿 | `after_a_tap_open_the_down_arrow_key_focuses_the_first_row` |
 | 경계 · 컴퓨터 마우스 | `press.e2e.ts` 마우스 시험 전부 |
-| 경계 · 화면 읽기로 엶 | `the_menu_box_is_named_like_the_more_button`(메뉴 이름), `a_bare_click_without_pointer_events_right_after_the_document_opens_opens_the_menu`. 실기기 확인은 명세가 따로 적었다 |
+| 경계 · 화면 읽기로 엶 | `the_menu_box_is_named_like_the_more_button`(메뉴 이름), `a_bare_click_without_pointer_events_right_after_the_document_opens_opens_the_menu`, `a_bare_click_right_after_a_pointer_tap_opened_and_closed_the_menu_opens_it_again`, `a_bare_click_after_a_pointer_press_that_got_no_click_opens_the_menu`. 실기기 확인은 명세가 따로 적었다 |
 | 경계 · 네트워크 끊김·두 기기·움직임 줄이기 | 시험 없음("영향 없음"·"지금 규칙") |
 
 ## 테스트 자체 검증 (2026-12-22)
@@ -109,6 +109,13 @@
 - `scrim-second-press` 지금 구현(24c37faf): Chromium 250ms 6개(세 곳 × chromium-360·390) 실패(메뉴가 닫히지 않음, QA 재현과 같음). 700ms 대조 6개 통과. WebKit 6개는 건너뜀: 마우스 꼴(덮개를 누르고 메뉴 테두리에서 뗌)에서 메뉴가 이미 닫혀 둘째 누름이 볼 것이 없다.
 - `bare-click` 지금 구현: 통과. 보낸 때 509ms(chromium-360)·500ms(chromium-390)·485ms(webkit-390). 버린 사본에서 처음 값을 `lastUp = 0`으로 되돌리면 세 프로젝트 모두 실패(열리지 않음).
 - 남는 위험: 보낸 때가 600ms에 가깝다(약 100ms 여유). 느린 CI에서 세 번 모두 넘으면 "시험의 전제" 메시지로 실패한다. 구현 결함이 아니라 이 시험이 경계를 못 본 것이다.
+
+## 테스트 자체 검증 4 (2026-12-22, bare-click을 이벤트 순서로)
+
+- 600ms 전제는 옛 구현의 시간 창을 겨냥한 것이었다. 병렬 부하에서 새로 고침 뒤 ⋯가 약 970ms에 그려져 전제가 깨졌다. 그래서 시각은 annotation으로만 남기고, 성질("포인터 없이 온 click은 늘 연다")을 이벤트 순서 (a)(b)(c)로 본다. 시간 대기는 없다((c)는 두 애니메이션 프레임만 넘긴다).
+- 지금 구현(5cd747bc), chromium-360·chromium-390·webkit-390, 기본 병렬, 두 번씩: (a) 6개 통과. (b) 6개·(c) 6개는 모두 실패한다(click만으로 열리지 않음).
+- (b)의 이벤트 순서를 찍어 봤다(Chromium·WebKit 같음): 탭으로 엶(pointerdown·pointerup은 ⋯, 따라온 click은 덮개) → ⋯ 자리 탭(pointerdown·pointerup·click 모두 덮개, 메뉴 닫힘) → 시험의 click(isTrusted false, detail 1, 대상 ⋯, 메뉴 닫힌 채) → 열리지 않는다. 시험의 click보다 늦게 오는 합성 click은 없다. 그래서 실패는 시험 순서가 아니라 구현이 이 click을 앞 포인터 누르기의 뒤따르는 click으로 보고 버린 것으로 본다(구현은 읽지 않았다).
+- 4549cf02(처음 값 `lastUp = 0`, 600ms 시간 창): (a)(b)(c) 9개 모두 실패.
 
 ## 모호한 점 (보고)
 
