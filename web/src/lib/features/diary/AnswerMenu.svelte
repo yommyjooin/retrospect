@@ -54,7 +54,7 @@
 	// ── 열기 ──────────────────────────────────────────────
 	// 포인터: 누르기가 ⋯ 안에서 끝날 때 연다. 키보드·화면 읽기의 click(포인터 없이 온 것)은 키보드로 엶으로 본다.
 	let armed = false;
-	let lastUp = 0;
+	let lastUp = -Infinity;
 
 	function inside(e: PointerEvent, el: HTMLElement): boolean {
 		const r = el.getBoundingClientRect();
@@ -92,6 +92,7 @@
 		if (open) return;
 		pressed = null;
 		pressRow = null;
+		scrimDown = false;
 		current = null;
 		placed = false;
 		open = true;
@@ -127,11 +128,17 @@
 		pos = { top, left };
 	}
 
+	/** 열린 채 회전·크기가 바뀌면 ⋯를 따라 자리를 다시 잡는다 */
+	function replace() {
+		if (open && menu && trigger) place(menu, trigger);
+	}
+
 	function close(returnFocus: boolean) {
 		if (!open) return;
 		open = false;
 		current = null;
 		pressed = null;
+		scrimDown = false;
 		if (returnFocus) trigger?.focus({ preventScroll: true });
 	}
 
@@ -139,6 +146,10 @@
 	let scrimDown = false;
 	function scrimPointerDown() {
 		scrimDown = true;
+	}
+	/** 덮개를 누른 채 끌어 뗐다(click 없음): 누름 표시가 남지 않게 풀되, 뒤따르는 click은 받도록 잠깐 뒤에 푼다 */
+	function scrimUp() {
+		setTimeout(() => (scrimDown = false), 400);
 	}
 	function scrimClick() {
 		if (!scrimDown) return;
@@ -200,8 +211,12 @@
 			close(true);
 			return;
 		} else if (e.key === 'Tab') {
-			// 포커스는 메뉴 안에 둔다(이 절은 Tab을 바꾸지 않는다)
+			// Tab·Shift+Tab은 메뉴를 닫고 ⋯ 기준 다음·이전 요소로 간다(⋯로 돌려주지 않는다). 메뉴가 body 끝에 있어
+			// 브라우저 기본 이동은 쓰지 않고(WebKit 마당 글쓰기에서 어긋남) ⋯ 둘레의 탭 차례를 직접 짚는다
 			e.preventDefault();
+			const next = tabNeighbor(e.shiftKey ? -1 : 1);
+			close(next === null);
+			next?.focus();
 			return;
 		} else if (e.key === 'Enter' || e.key === ' ') {
 			// 고른 줄이 없으면 아무 일도 없다. 있으면 그 줄의 click이 아니라 여기서 고른다
@@ -212,6 +227,24 @@
 		e.preventDefault();
 		const row = list[target];
 		if (row) focusRow(row);
+	}
+	/** ⋯의 탭 차례 앞(-1)·뒤(1) 요소. 글쓰기 시트 같은 모달 안이면 그 안에서만 찾는다. 없으면 null(⋯에 둔다) */
+	function tabNeighbor(dir: 1 | -1): HTMLElement | null {
+		if (!trigger) return null;
+		const scope = trigger.closest<HTMLElement>('[aria-modal="true"], [role="dialog"]') ?? document.body;
+		const all = Array.from(
+			scope.querySelectorAll<HTMLElement>(
+				'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'
+			)
+		).filter(
+			(el) =>
+				!el.closest('.dm-layer') &&
+				!(el as HTMLButtonElement).disabled &&
+				el.tabIndex >= 0 &&
+				el.checkVisibility()
+		);
+		const i = all.indexOf(trigger);
+		return i < 0 ? null : (all[i + dir] ?? null);
 	}
 	function onRowFocus(row: Row) {
 		current = row;
@@ -250,7 +283,7 @@
 	<PixelIcon glyph="more" />
 </button>
 
-<svelte:window onpointerup={rowUp} onpointercancel={rowUp} />
+<svelte:window onpointerup={rowUp} onpointercancel={rowUp} onresize={replace} />
 
 {#if open}
 	<div use:portal class="dm-layer">
@@ -259,6 +292,7 @@
 			class="dm-scrim"
 			aria-hidden="true"
 			onpointerdown={scrimPointerDown}
+			onpointerup={scrimUp}
 			onpointercancel={() => (scrimDown = false)}
 			onmousedown={keepFocus}
 			onwheel={() => close(true)}
