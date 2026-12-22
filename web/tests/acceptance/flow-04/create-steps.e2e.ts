@@ -228,6 +228,8 @@ test.describe('step 3: reveal date and season name', () => {
 	test('empty_season_name_blocks_next_with_an_error_under_the_field', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await toStep3(page);
+		// #675: 연말 회고는 이름 칸을 "{올해} 연말 회고"로 미리 채운다(flows 10 "시즌 이름 칸"). 빈 칸은 지워서 만든다
+		await seasonNameField(page).fill('');
 		await next(page).click();
 		await expect(alertWith(page)).toHaveCount(1);
 		await expect(seasonNameField(page)).toHaveAttribute('aria-invalid', 'true');
