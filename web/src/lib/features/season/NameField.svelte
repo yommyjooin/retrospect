@@ -87,11 +87,20 @@
 	// 칸을 눌러 포커스가 들어오면 커서를 글 끝에 둔다. 누른 자리로 커서를 옮기는 브라우저 동작이 뒤에 오므로 누름이 끝난 click에서 둔다.
 	// 코드로 준 포커스(`focus()`·글 채우기)는 건드리지 않는다: 그때 글이 골라져 있으면 그대로 둔다
 	let fresh = false;
+	/** Tab 키로 들어오는 포커스인가: Tab 누름이 처리되는 동안만 켠다(코드로 준 포커스와 가른다) */
+	let viaTab = false;
+	function onWindowKeydown(e: KeyboardEvent) {
+		if (e.key !== 'Tab') return;
+		viaTab = true;
+		setTimeout(() => (viaTab = false), 0);
+	}
 	function toEnd(el: HTMLInputElement) {
 		const n = el.value.length;
 		el.setSelectionRange(n, n);
 	}
 </script>
+
+<svelte:window onkeydowncapture={onWindowKeydown} />
 
 <div class="field">
 	<label for={inputId}>{label}</label>
@@ -112,6 +121,13 @@
 			oncompositionend={(e) => {
 				composing = false;
 				settle(e.currentTarget);
+			}}
+			onfocus={(e) => {
+				if (!viaTab) return;
+				const el = e.currentTarget;
+				toEnd(el);
+				// 브라우저가 Tab 포커스에 글을 고르는 동작이 이 이벤트 뒤에 올 수 있다
+				setTimeout(() => document.activeElement === el && toEnd(el), 0);
 			}}
 			onpointerdown={(e) => (fresh = document.activeElement !== e.currentTarget)}
 			onclick={(e) => {

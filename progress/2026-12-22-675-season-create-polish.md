@@ -19,3 +19,8 @@
   - 문서(PM이 주인에게): `docs/design/flows/17-conflicts.md` C-675b·C-675d는 이 PR로 풀렸는데 "남음"이다(planner). `docs/design/system.md` 5-2 표 `--cta-soft` "지금" 칸과 12절 "남은 것"의 `--cta-soft`는 이제 a4-base에 있다(designer).
   - 권고: `owner.ts` `manage()`의 404 → `refused`는 관리 화면의 모든 요청(이름, 공개일, 닫기, 다시 열기, 지우기 등)에 걸린다. 다른 기기에서 지운 시즌이면 "지금은 바꿀 수 없어요. 화면을 다시 열어 주세요."가 보인다(전에는 서버 오류 줄). 계약과 어긋나지 않고 더 맞는 문장이지만 `docs/architecture/web-client.md` 관리 줄에 한 줄로 적어 두면 좋다.
   - `features.json`: `season-create`는 `passes: true` 그대로. #675 항목은 없다.
+
+## QA 반려 처리 (dc2dce1f)
+
+- 이름 칸 커서: Tab 키로 들어올 때도 커서를 글 끝에 두고 글을 고르지 않는다. `NameField`가 window keydown(Tab)을 한 틱 동안 기억해 키보드 포커스와 코드 포커스(Playwright `fill()`)를 가른다. 포인터 누름은 기존대로 click에서 끝으로 보낸다. 시험(53c97678)은 고치지 않았다.
+- `web-client.md` 관리 줄에 404 한 줄을 더했다.
