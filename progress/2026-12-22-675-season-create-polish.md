@@ -24,3 +24,13 @@
 
 - 이름 칸 커서: Tab 키로 들어올 때도 커서를 글 끝에 두고 글을 고르지 않는다. `NameField`가 window keydown(Tab)을 한 틱 동안 기억해 키보드 포커스와 코드 포커스(Playwright `fill()`)를 가른다. 포인터 누름은 기존대로 click에서 끝으로 보낸다. 시험(53c97678)은 고치지 않았다.
 - `web-client.md` 관리 줄에 404 한 줄을 더했다.
+
+## QA 2차 (qa-reviewer, 2026-12-22, 범위 dc2dce1f..4df6bf4b)
+
+- 판정: 통과. 1차 반려 사유 둘이 풀렸다.
+- 실행: lint 0, check 0 오류·0 경고, e2e `create-polish` + `flow-04` chromium-390·webkit-390·chromium-360 931 통과·8 건너뜀. 구현 커밋 4df6bf4b는 `web/tests/acceptance/`를 고치지 않았다(시험은 test-designer 53c97678).
+- 따로 확인한 것(버린 사본에서 시험, chromium·webkit): 다른 칸에서 Shift+Tab으로 들어옴 → [10,10,10]. 이 칸에서 Tab으로 나감 → 포커스가 다음 요소로 가고 칸에는 영향 없음. 한글 조합 중 Tab → 조합 글이 확정되고, 다시 들어오면 커서가 끝. `fill()` 같은 코드 포커스는 그대로. Tab 직후 화면을 떠나 칸이 사라져도 페이지 오류 없음. `<svelte:window>` 리스너는 Svelte가 정리하고, 남는 `setTimeout` 0은 `document.activeElement === el`을 확인하므로 해가 없다.
+- 뮤턴트: Tab 분기 지움 → 잡힘. 다음 틱 재이동 지움 → chromium에서는 살아남고 webkit-390에서는 잡힘(WebKit은 focus 뒤에 글을 고른다). 즉시 toEnd 지움 → 두 엔진 모두 살아남음(다음 틱이 대신하므로 결과는 같다. 문제 아님).
+- 권고: CI의 WebKit 목록에 `create-polish/season-name.e2e.ts`가 없어서, 다음 틱 재이동이 깨져도 CI가 잡지 못한다. `.github/workflows/ci.yml` WebKit 목록과 `web/tests/rules/ci-steps.test.ts`에 더하기를 권한다(PM 판단).
+- 지난 문서 항목(17-conflicts C-675b·C-675d, system.md `--cta-soft` 상태)은 아직 남아 있다(planner·designer 몫).
+- `features.json`: `season-create`는 `passes: true` 그대로.
