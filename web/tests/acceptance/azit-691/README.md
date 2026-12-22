@@ -53,6 +53,7 @@
 | 들어올 때: 방 화면이 새로 그려짐(새로고침·다른 탭에서 돌아옴·뒤로) | `redrawing_the_room_plays_the_guide_again_from_the_keepsake_guide_{reload,tab-away-and-back,back}` |
 | 같은 아지트 탭을 다시 누름 → 다시 재생하지 않음 | `pressing_the_azit_tab_again_does_not_replay_the_guide` |
 | 불러오는 중 → 받음: 안내 말풍선이 나타나는 그때 0초 | `the_play_starts_when_the_guide_appears_after_loading_not_when_the_room_opens` |
+| 0초 = 나타난 때: 글꼴 파일이 2.5초 늦어도 기념품 안내가 방 준비 즉시 보이고 4초는 그때부터 센다(QA 반려 12-22) | `with_slow_fonts_the_guide_shows_the_keepsake_guide_as_soon_as_the_room_is_ready_and_counts_from_there` |
 | 재생 중 마우스가 말풍선 위: 글 바뀜 안 셈, 흔들림은 2번 뒤 섬, 나가면 남은 시간 뒤 | `hovering_the_guide_mid_play_holds_the_text_change_but_the_bob_still_ends_and_leaving_continues` |
 | 재생 중 쓰기 시트가 열림 → 닫으면 안내 말풍선이 다시 나오지 않음 | `opening_the_sheet_mid_play_and_closing_it_empty_does_not_bring_the_guide_back` |
 | 움직임 줄이기 켜짐: 재생 안 함, 첫 글에 섬 | `reduced_motion_the_guide_does_not_play_and_stands_on_its_first_text_{two-guides,write-guide-only}` |

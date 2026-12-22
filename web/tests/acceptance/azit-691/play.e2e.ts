@@ -219,6 +219,35 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     await expectShown(page, ALL, COPY.writeGuide, "나타난 뒤 4초");
   });
 
+  test("with_slow_fonts_the_guide_shows_the_keepsake_guide_as_soon_as_the_room_is_ready_and_counts_from_there", async ({
+    page,
+  }) => {
+    // "0초 = 나타난 때": 글꼴 파일이 늦어도 말풍선을 글꼴 준비 뒤로 미루지 않는다(12-22 #691 QA 반려).
+    // 글꼴 요청을 2.5초 늦춘다. 기념품 안내는 글꼴이 오기 전에 보여야 하고, 4초는 그때부터 센다
+    const FONT_DELAY_MS = 2_500;
+    let fontRequests = 0;
+    let fontsServed = false;
+    await page.route(/\.woff2?(\?.*)?$/, async (route) => {
+      fontRequests += 1;
+      await new Promise((r) => setTimeout(r, FONT_DELAY_MS));
+      fontsServed = true;
+      await route.continue();
+    });
+    await openMine(page, { bubbles: [], keepsakes: [] });
+    await expectFirstShown(page, ALL, COPY.keepsakeGuide, "글꼴이 오기 전");
+    expect(fontsServed, "글꼴이 아직 오지 않은 때 보였다").toBe(false);
+    await freezeClock(page);
+    await page.clock.runFor(3_600);
+    await expectStays(page, ALL, COPY.keepsakeGuide, "나타난 뒤 4초 전", 300);
+    await page.clock.runFor(800);
+    await expectShown(page, ALL, COPY.writeGuide, "나타난 뒤 4초");
+    await page.clock.resume();
+    expect(
+      fontRequests,
+      "이 시험은 글꼴 요청이 있어야 뜻이 있다",
+    ).toBeGreaterThan(0);
+  });
+
   test("hovering_the_guide_mid_play_holds_the_text_change_but_the_bob_still_ends_and_leaving_continues", async ({
     page,
   }) => {

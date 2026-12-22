@@ -261,8 +261,25 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
       keepsakes: [upcoming(XMAS), received(2025), received(2024)],
     });
     await expect(receivedCard(page, 2025)).toBeVisible();
+    // 누를 카드를 먼저 화면 안으로 옮긴다: click()이 스크롤하면 그 움직임이 알림 줄 탓으로 잡힌다.
+    // 스크롤과 배치가 멎은 뒤(150ms 사이 두 번 잰 자리가 같음) before를 잰다
+    await receivedCard(page, 2025).scrollIntoViewIfNeeded();
+    let before = await itemBoxes(page);
+    for (let i = 0; ; i += 1) {
+      await page.waitForTimeout(150);
+      const now = await itemBoxes(page);
+      const same =
+        now.length === before.length &&
+        now.every(
+          (b, k) =>
+            Math.abs(b.y - (before[k]?.y ?? NaN)) < 0.5 &&
+            Math.abs(b.height - (before[k]?.height ?? NaN)) < 0.5,
+        );
+      before = now;
+      if (same) break;
+      if (i >= 20) throw new Error("카드 자리가 3초 안에 멈추지 않는다");
+    }
     await freezeClock(page);
-    const before = await itemBoxes(page);
     await receivedCard(page, 2025).click();
     await expectNoticeIn(page, 2025);
     const during = await itemBoxes(page);

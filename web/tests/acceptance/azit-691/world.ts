@@ -329,8 +329,22 @@ export async function centerProblem(
   text: string,
   tol = 2.5,
 ): Promise<string> {
-  const [shown] = await shownTexts(page, [text]);
+  // 글꼴이 늦게 바뀌면(WebKit) 글 자리가 한 프레임 옮겨 간다. 글꼴 준비를 기다리고, 150ms 사이로 두 번 잰 자리가 같을 때 잰다
+  // (azit-bubble/buttons.e2e.ts settledBoxOf와 같은 방식). 화면이 말풍선을 늦게 보이게 해서 감출 일이 아니다.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  let [shown] = await shownTexts(page, [text]);
   if (!shown) return `"${text}"가 보이지 않는다`;
+  for (let i = 0; ; i += 1) {
+    await page.waitForTimeout(150);
+    const [now] = await shownTexts(page, [text]);
+    if (!now) return `"${text}"가 보이지 않는다`;
+    const still =
+      Math.abs(now.box.x - shown.box.x) < 0.5 &&
+      Math.abs(now.box.y - shown.box.y) < 0.5;
+    shown = now;
+    if (still) break;
+    if (i >= 20) return `"${text}" 자리가 3초 안에 멈추지 않는다`;
+  }
   return page.evaluate(
     ([t, tl, sx, sy]) => {
       const norm = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
