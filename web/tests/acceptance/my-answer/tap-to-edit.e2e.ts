@@ -8,7 +8,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import fc from "fast-check";
 import { installApi as installBeforeApi, q } from "../flow-02/fake-api";
 import { openSheet, openYard } from "../flow-02/helpers";
-import { installBefore } from "../closed-season/helpers";
+import { installBefore, setSeasonClosed } from "../closed-season/helpers";
 import { Touch, centerOf, twoFrames } from "../answer-menu/places";
 import {
   ACTIONS,
@@ -18,10 +18,13 @@ import {
   caretAtEnd,
   closeEdit,
   closeRead,
+  deviceHas,
+  discardSheet,
   editableFocused,
   expectChanged,
   expectEditMode,
   expectReadMode,
+  leaveAgainIn,
   leaveIn,
   makeTempSaved,
   alreadyLink,
@@ -30,14 +33,18 @@ import {
   moreIn,
   nonGetCalls,
   paper,
+  patches,
   privateMineRow,
   readByline,
   saveIn,
+  settled,
   tapToEdit,
+  tempLoad,
   tempRegion,
   textBox,
   textOf,
   textareaFocused,
+  toastExactly,
   writer,
 } from "./helpers";
 
@@ -92,10 +99,18 @@ async function expectStillRead(page: Page, why: string): Promise<void> {
 type Box = { x: number; y: number; width: number; height: number };
 
 /**
+ * 좌표로 누르기·재기 전에 화면 전체의 끝이 있는 움직임(글쓰기 여는 움직임, 뒤 시트 닫힘 등)이 끝나기를 기다린다.
+ * 움직이는 중에 좌표로 누르면 다른 요소가 그 자리를 덮고 있을 수 있다(12-22 검증: 닫힌 시즌 고르기가 그래서 실패했다).
+ */
+const settledAll = (page: Page) => settled(page.locator("body"));
+
+/**
  * 연필(03 #691 화면 표 "글 칸 오른쪽 아래, 장식(aria-hidden)"): 글쓰기 안의 보이는 aria-hidden 요소 가운데
  * 크기 8–64px이고 가운데가 글 칸 상자(바깥 24px까지)의 오른쪽 아래 사분면에 있는 것. 없으면 null.
  */
 async function pencilBox(page: Page): Promise<Box | null> {
+  // 글쓰기가 열리거나 연필이 흐려지는 움직임 중에 재지 않는다
+  await settledAll(page);
   return textBox(page).evaluate((tb) => {
     const d = tb.closest('[role="dialog"]') ?? document.body;
     const r = tb.getBoundingClientRect();
@@ -145,6 +160,7 @@ async function selectedText(page: Page): Promise<string> {
 
 /** 마우스로 글 칸 첫 줄의 글을 끌어 고른다 */
 async function mouseSelectFirstLine(page: Page): Promise<void> {
+  await settledAll(page);
   const b = await textBox(page).boundingBox();
   if (!b) throw new Error("글 칸 상자가 없다");
   const y = b.y + 16;
@@ -283,6 +299,7 @@ test.describe("entering edit by pressing the text box (03 #691 1 들어가기)",
     await openRead(page);
     await mouseSelectFirstLine(page);
     expect(await selectedText(page)).not.toBe("");
+    await settledAll(page);
     const c = await centerOf(textBox(page));
     await page.mouse.click(c.x, c.y);
     await twoFrames(page);
@@ -302,6 +319,7 @@ test.describe("entering edit by pressing the text box (03 #691 1 들어가기)",
       "터치 끌기는 CDP(Chromium)만 된다. 같은 규칙의 마우스 시험은 두 브라우저에서 돈다",
     );
     await openRead(page, [{ question: 0, body: LONG }], LONG);
+    await settledAll(page);
     const b = await textBox(page).boundingBox();
     if (!b) throw new Error("글 칸 상자가 없다");
     const x = b.x + b.width / 2;
@@ -332,6 +350,7 @@ test.describe("entering edit by pressing the text box (03 #691 1 들어가기)",
     // 글 칸 = 입력칸 상자 전체
     const SHORT = "짧은 글";
     await openRead(page, [{ question: 0, body: SHORT }], SHORT);
+    await settledAll(page);
     const b = await textBox(page).boundingBox();
     if (!b) throw new Error("글 칸 상자가 없다");
     await page.mouse.click(b.x + b.width / 3, b.y + b.height - 6);
@@ -368,6 +387,7 @@ test.describe("entering edit by pressing the text box (03 #691 1 들어가기)",
     });
     await alreadyLink(page).click();
     await expectTempRow(page, "기기에만 남은 새 글");
+    await settledAll(page);
     const r = await tempRegion(page).boundingBox();
     if (!r) throw new Error("임시 저장 줄이 없다");
     // 줄의 왼쪽 위 빈 곳(제목 앞 안쪽 여백)
@@ -396,6 +416,7 @@ test.describe("entering edit by pressing the text box (03 #691 1 들어가기)",
     await moreIn(page).click();
     const menu = page.getByRole("menu");
     await expect(menu).toBeVisible();
+    await settledAll(page);
     const c = await centerOf(textBox(page));
     await page.mouse.click(c.x, c.y);
     await expect(menu, "메뉴만 닫힌다").toHaveCount(0);
@@ -439,11 +460,16 @@ test.describe("pencil only in read mode (03 #691 8)", () => {
   }) => {
     await openRead(page);
     await tapToEdit(page);
-    await twoFrames(page);
-    expect(await pencilBox(page), "고치기(바뀐 글 없음): 연필 없음").toBeNull();
+    // 연필이 흐려지며 사라지면 그 사이에는 아직 보인다. 사라질 때까지 기다린다
+    await expect
+      .poll(() => pencilBox(page), {
+        message: "고치기(바뀐 글 없음): 연필 없음",
+      })
+      .toBeNull();
     await paper(page).press("End");
     await paper(page).pressSequentially(" 더");
-    await twoFrames(page);
+    await expect(saveIn(page)).toBeVisible();
+    await settled(writer(page));
     expect(await pencilBox(page), "고치기(바뀐 글 있음): 연필 없음").toBeNull();
     for (let i = 0; i < 2; i += 1) await paper(page).press("Backspace");
     await expect(paper(page)).toHaveValue(MY_Q0);
@@ -604,6 +630,87 @@ test.describe("reload (03 #691 새로고침 표)", () => {
     await page.reload();
     await expectReadMode(page, MY_Q0);
   });
+
+  test("restoring_the_base_text_removes_the_edit_copy_and_reload_reopens_read_mode", async ({
+    page,
+  }) => {
+    // 새로고침 표 아래: 고치기 저장분은 바뀐 글 있음일 때만 둔다. 기준 글로 되돌리면 그 저장분을 지운다
+    const TAIL = " 되돌릴 꼬리글";
+    const api = await openRead(page);
+    await tapToEdit(page);
+    await paper(page).press("End");
+    await paper(page).pressSequentially(TAIL);
+    await expectChanged(page, `${MY_Q0}${TAIL}`);
+    await expect
+      .poll(() => deviceHas(page, TAIL.trim()), {
+        message: "바뀐 글 있음: 고치던 글이 기기에 저장된다",
+      })
+      .toBe(true);
+    await paper(page).fill(MY_Q0);
+    await expectEditMode(page, MY_Q0);
+    await expect
+      .poll(() => deviceHas(page, TAIL.trim()), {
+        message: "기준 글로 되돌리면 고치기 저장분을 지운다",
+      })
+      .toBe(false);
+    await page.reload();
+    await expectReadMode(page, MY_Q0);
+    expect(nonGetCalls(api)).toHaveLength(0);
+  });
+});
+
+test.describe("private answer links (03 #691 9)", () => {
+  test("leave_again_from_an_unchanged_edit_sends_is_private_false_without_a_body", async ({
+    page,
+  }) => {
+    // 고치기(바뀐 글 없음)에서 링크를 누르면 포커스가 먼저 빠져 내 답 읽기다. 그래서 본문 없이 보낸다
+    const api = await openRead(page, PRIVATE_Q0);
+    await tapToEdit(page);
+    await expectEditMode(page, MY_Q0);
+    await leaveAgainIn(page).click();
+    await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
+    const sent = patches(api);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body, "본문 없이").toEqual({ is_private: false });
+  });
+
+  test("leave_again_from_a_changed_edit_sends_the_edited_body_with_is_private_false", async ({
+    page,
+  }) => {
+    // 반례: 바뀐 글 있음이면 고친 글로 보낸다({body, is_private: false})
+    const api = await openRead(page, PRIVATE_Q0);
+    await tapToEdit(page);
+    await paper(page).press("End");
+    await paper(page).pressSequentially(" 더");
+    await expectChanged(page, `${MY_Q0} 더`);
+    await leaveAgainIn(page).click();
+    await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
+    const sent = patches(api);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.body).toEqual({ body: `${MY_Q0} 더`, is_private: false });
+  });
+});
+
+test.describe("loaded edit (03 #691 10)", () => {
+  test("loaded_edit_of_a_text_equal_to_the_server_body_still_shows_save_without_more_and_asks_on_close", async ({
+    page,
+  }) => {
+    // 임시 저장된 글이 기준 글과 한 글자도 다르지 않아도 불러온 고치기다(불러옴 표시가 기준)
+    const SAME = "기기에도 서버에도 같은 글";
+    const api = await makeTempSaved(page, { written: SAME, existing: SAME });
+    await alreadyLink(page).click();
+    // expectTempRow는 읽기 글 칸에 임시 저장된 글이 없음을 보는데, 여기서는 두 글이 같아 쓸 수 없다
+    await expectReadMode(page, SAME);
+    await expect(tempRegion(page), "임시 저장 줄").toBeVisible();
+    const before = nonGetCalls(api).length;
+    await tempLoad(page).click();
+    await expectChanged(page, SAME);
+    await closeEdit(page).click();
+    await expect(discardSheet(page), "나가면 늘 나가기 확인 시트").toBeVisible();
+    expect(nonGetCalls(api).length, "서버에 아무것도 보내지 않는다").toBe(
+      before,
+    );
+  });
 });
 
 test.describe("read only in a closed season (03 #691 7)", () => {
@@ -620,6 +727,7 @@ test.describe("read only in a closed season (03 #691 7)", () => {
       writer(page).getByText(CLOSED_LINE, { exact: true }),
       "아래 줄",
     ).toBeVisible();
+    await settledAll(page);
     const c = await centerOf(textBox(page));
     await page.mouse.click(c.x, c.y);
     await twoFrames(page);
@@ -632,6 +740,30 @@ test.describe("read only in a closed season (03 #691 7)", () => {
     await page.keyboard.type("더");
     expect(await textOf(page), "글이 바뀌지 않는다").toBe(MY_Q0);
     expect(nonGetCalls(api)).toHaveLength(0);
+  });
+
+  test("a_season_reopened_while_the_writer_is_open_stays_read_only_until_it_is_opened_again", async ({
+    page,
+  }) => {
+    // 7: 글쓰기는 연 동안 시즌 상태를 다시 받지 않는다. 다음에 "내 답"을 열면 고칠 수 있다
+    const api = await installBefore(page, { closed: true, mine: TWO_VISIBLE });
+    await openYard(page);
+    await openSheet(page);
+    await mineRow(page, q(0)).click();
+    await expectReadMode(page, MY_Q0, { editable: false });
+    setSeasonClosed(api, false);
+    await settledAll(page);
+    const c = await centerOf(textBox(page));
+    await page.mouse.click(c.x, c.y);
+    await twoFrames(page);
+    expect(await editableFocused(page), "연 때 그대로 읽기 전용").toBe(false);
+    await page.keyboard.type("더");
+    expect(await textOf(page)).toBe(MY_Q0);
+    // 다음에 열 때: 질문 시트가 시즌 상태를 언제 다시 받는지는 명세가 정하지 않았다(README 모호한 점 11). 새로고침으로 다시 연다
+    await page.reload();
+    await expectReadMode(page, MY_Q0);
+    await tapToEdit(page);
+    await expectEditMode(page, MY_Q0);
   });
 
   test("the_read_only_text_box_can_still_be_selected_for_copying", async ({

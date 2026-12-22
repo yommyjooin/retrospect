@@ -10,7 +10,9 @@ import {
   mineRow,
   moreIn,
   privateMineRow,
+  settled,
   tapToEdit,
+  writer,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -27,14 +29,17 @@ const PRIVATE_Q0 = [
 ];
 
 async function expectMenuBox(page: Page, width: number): Promise<void> {
-  const more = await moreIn(page).boundingBox();
-  if (!more) throw new Error("⋯가 없다");
   await moreIn(page).click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   const items = menu.getByRole("menuitem");
   await expect(items, "항목은 [지우기] 하나").toHaveCount(1);
   await expect(items.first()).toHaveAccessibleName("지우기");
+  // 글쓰기·메뉴의 여는 움직임이 끝난 뒤 ⋯와 메뉴를 같은 때 잰다(움직이는 중에 재면 시점에 따라 흔들린다)
+  await settled(writer(page));
+  await settled(menu);
+  const more = await moreIn(page).boundingBox();
+  if (!more) throw new Error("⋯가 없다");
   const m = await menu.boundingBox();
   const row = await items.first().boundingBox();
   if (!m || !row) throw new Error("메뉴 상자가 없다");

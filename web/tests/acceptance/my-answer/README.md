@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현됨(ac2d5e9). QA 2차에서 chromium-360·webkit-390 모두 134 passed. 12-17 #506 #508: 확인 뒤 `401`·`404`·`409`와 지우기 시트 새로고침 더함(`replace-confirm-401.e2e.ts`, `session.ts`, `temp-saved` 한 테스트). 12-22 #691: 글 칸을 눌러 고치기·머리 ⋯/"저장"·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(아래 "#691" 절). 상태: 구현 전(e2e 미실행).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현됨(ac2d5e9). QA 2차에서 chromium-360·webkit-390 모두 134 passed. 12-17 #506 #508: 확인 뒤 `401`·`404`·`409`와 지우기 시트 새로고침 더함(`replace-confirm-401.e2e.ts`, `session.ts`, `temp-saved` 한 테스트). 12-22 #691: 글 칸을 눌러 고치기·머리 ⋯/"저장"·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(아래 "#691" 절). 상태: 구현 전. 12-22 검증(main 구현, chromium-390): 바꾼 시험 572개 중 284 실패·288 통과. 실패는 모두 #691로 바뀐 동작([고치기] 있음, 글 칸 눌러도 안 고쳐짐, 다이어리 "저장" 없음, 시트 높이·메뉴 상자)이고, 바뀌지 않은 동작 시험은 통과.
 
 # 인수 테스트: 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
 
@@ -284,10 +284,13 @@
 | 7 읽기 전용 ⋯ [지우기] 있음 | `more-menu-box` `closed_season_more_menu_at_*`, `madang-delete/flow` `closed_season_read_mode_has_the_more_button_and_deletes` |
 | 8 접근 설명 "눌러서 고칠 수 있어요", 읽기 전용에는 없음 | `the_editable_text_box_has_the_accessible_description`, `expectReadMode({editable:false})` |
 | 9 빈 글 → "저장" 보임, "한 줄만 적어도 저장할 수 있어요"(보이는 답도) | `emptying_a_visible_/private_answer_…`, `counterexample_empty_new_answer_says_one_line_is_enough_to_leave`, `flow-02/write` `saving_an_emptied_edit_shows_the_save_toast_and_sends_nothing` |
-| 9 링크는 바뀐 글 없음이면 본문 없이 | `edit-mode` `make_private_without_changes_in_edit_mode_sends_is_private_true_without_a_body` |
+| 9 링크는 바뀐 글 없음이면 본문 없이, 있으면 고친 글로 | `edit-mode` `make_private_without_changes_in_edit_mode_sends_is_private_true_without_a_body`, `make_private_with_changed_text_sends_the_body_and_is_private_true_in_one_request`, `tap-to-edit` `leave_again_from_an_unchanged_edit_sends_is_private_false_without_a_body`, `leave_again_from_a_changed_edit_sends_the_edited_body_with_is_private_false` |
 | 10 불러온 고치기: 처음부터 "저장", ⋯ 없음 | `replace-confirm` `loadedEdit`(`expectChanged`), `madang-delete/flow` `loaded_edit_has_no_more_button` |
+| 10 임시 저장된 글이 기준 글과 같아도 불러온 고치기(알약, 나가면 확인 시트) | `tap-to-edit` `loaded_edit_of_a_text_equal_to_the_server_body_still_shows_save_without_more_and_asks_on_close` |
+| 7 글쓰기를 연 사이 시즌이 다시 열림 → 연 때 그대로 읽기 전용, 다시 열면 고칠 수 있음 | `tap-to-edit` `a_season_reopened_while_the_writer_is_open_stays_read_only_until_it_is_opened_again` |
 | 14a·14c 바꿔 남기기 시트 "저장할까요?"·"저장" | `replace-confirm` `expectReplaceSheet`, `replace-confirm-401` |
 | 새로고침: 바뀐 글 없음 → 내 답 읽기, 있음 → 고치기 + 고치던 글 | `tap-to-edit` `reload_in_unchanged_edit_reopens_read_mode_with_the_server_body`, `edit-mode` 새로고침 테스트 |
+| 새로고침 표 아래: 기준 글로 되돌리면 고치기 저장분을 지운다 | `tap-to-edit` `restoring_the_base_text_removes_the_edit_copy_and_reload_reopens_read_mode` |
 | 경계: 끊긴 채 글 칸을 누름 → 고치기 | `tap-to-edit` `pressing_the_text_box_while_offline_still_enters_edit` |
 | 초점 색 파랑(8-1), caret·selection | `focus-color` 다섯 |
 | 확인 시트 넷 내용 높이, 390 × 844 위끝 > 56 | `sheet-height` `discard_/temp_delete_/replace_/private_confirm_sheet_is_content_height_below_the_header_at_390x844` |
@@ -345,3 +348,8 @@
 8. `::selection` 바탕 "`--focus` 22%"의 정확한 알파: `0.2x`로 받는다. Chromium에서만 잰다.
 9. 다이어리 글쓰기 머리에 ⋯가 없는지: 명세는 "처음부터 알약"과 "⋯와 알약은 함께 보이지 않는다"만 적었다. 테스트는 둘을 합쳐 다이어리 고치기에 ⋯가 없다고 본다.
 10. 길게 누름은 브라우저마다 click을 내는지가 다르다. 테스트는 "누름이 끝날 때 고른 글이 있음" 모양(pointerdown → 고름 → pointerup → click)을 합성해 본다.
+11. 7 "다음에 '내 답'을 열면 고칠 수 있다": 질문 시트가 시즌 상태를 언제 다시 받는지(시트를 다시 열 때인지, 새로고침 때만인지) 명세가 정하지 않았다. 테스트는 새로고침 뒤 다시 연 글쓰기가 고칠 수 있는지만 본다.
+
+### 시점에 기대지 않기 (12-22 검증)
+
+상자 위치·크기·계산된 색을 재는 시험(`more-menu-box`, `sheet-height`, `focus-color`, `tap-to-edit` 연필)은 재기 전에 `settled(scope)`(`helpers.ts`)를 부른다: 그 요소 안·위에서 도는 끝이 있는 움직임(transition·animation)이 끝나고 두 프레임 뒤. 시간으로 기다리지 않는다. 연필이 사라지는 것은 `expect.poll`로 기다린다. 번호·인증번호 단계 높이는 dialog 상자가 아니라 시트 판(`sheetBox`) 위끝을 잰다(dialog가 화면 전체를 덮으면 y가 늘 0이라 아무것도 재지 않는다).

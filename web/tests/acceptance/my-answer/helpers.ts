@@ -251,6 +251,30 @@ export async function writerHasEditableField(page: Page): Promise<boolean> {
 }
 
 /**
+ * 움직임이 멈출 때까지 기다린다(시간으로 기다리지 않는다): scope 안·위(조상)에서 도는 끝이 있는 움직임
+ * (CSS transition·animation, Web Animations)이 모두 끝나고, 그 뒤 두 프레임. 끝이 없는 움직임(트리 반짝 등)은 세지 않는다.
+ * 상자 위치·크기·계산된 색을 재기 전에 부른다(여는 움직임 중에 재면 시점에 따라 값이 흔들린다).
+ */
+export async function settled(scope: Locator): Promise<void> {
+  await scope.evaluate(async (el) => {
+    for (let round = 0; round < 5; round += 1) {
+      const running = document.getAnimations().filter((a) => {
+        const t = (a.effect as KeyframeEffect | null)?.target;
+        if (!(t instanceof Element)) return false;
+        if (!(el.contains(t) || t.contains(el))) return false;
+        const end = a.effect?.getComputedTiming().endTime;
+        return a.playState === "running" && end !== Infinity;
+      });
+      if (running.length === 0) break;
+      await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
+    }
+    await new Promise<void>((r) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => r())),
+    );
+  });
+}
+
+/**
  * 내 답 읽기 모양(03 "글쓰기 모양 셋", 12-22 #691 "글 칸을 눌러 고치기" 화면 표): 서버 본문, 입력칸에 포커스 없음
  * (닫기 ×에 포커스, 키보드 닫힘), 머리 오른쪽 ⋯, 머리에 [고치기]·"남기기"·"저장" 없음.
  * o.editable(기본 true) = 고칠 수 있는 내 답: 글 칸에 접근 설명 "눌러서 고칠 수 있어요"(문구 27).

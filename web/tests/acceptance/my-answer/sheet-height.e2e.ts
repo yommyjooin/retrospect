@@ -23,6 +23,7 @@ import {
   privateConfirmSheet,
   replaceSheet,
   saveIn,
+  settled,
   tapToEdit,
   tempDelete,
   tempLoad,
@@ -107,8 +108,8 @@ async function sheetBox(sheet: Locator): Promise<SheetBox> {
 
 async function expectFitSheet(sheet: Locator, what: string): Promise<SheetBox> {
   await expect(sheet).toBeVisible();
-  await twoFrames(sheet.page());
-  // 여는 움직임이 끝날 때까지(위끝이 두 번 연속 같다)
+  // 여는 움직임(transition·animation)이 끝날 때까지 기다리고, 위끝이 두 번 연속 같은지도 본다
+  await settled(sheet);
   let prev = -1;
   await expect
     .poll(async () => {
@@ -206,6 +207,7 @@ test.describe("confirm sheets are content height (03 확인 시트 높이)", () 
         message: "위끝이 올라간다",
       })
       .toBeLessThan(before.top - 1);
+    await settled(sheet);
     const after = await sheetBox(sheet);
     expect(
       Math.abs(after.bottom - before.bottom),
@@ -271,6 +273,7 @@ test.describe("login sheet heights (04 로그인 시트 높이)", () => {
         message: "위끝이 올라간다",
       })
       .toBeLessThan(before.top - 1);
+    await settled(sheet);
     const after = await sheetBox(sheet);
     expect(
       Math.abs(after.bottom - before.bottom),
@@ -287,22 +290,23 @@ test.describe("login sheet heights (04 로그인 시트 높이)", () => {
       .click();
     const phone = page.getByLabel("휴대폰 번호", { exact: true });
     await expect(phone).toBeVisible();
-    await twoFrames(page);
-    const phoneTop = (await stepDialog(page).boundingBox())?.y ?? NaN;
+    // dialog가 화면 전체를 덮는 꼴이면 dialog 상자의 y는 늘 0이라 아무것도 재지 않는다. 시트 판의 위끝을 잰다
+    await settled(stepDialog(page));
+    const phoneTop = (await sheetBox(stepDialog(page))).top;
     await phone.pressSequentially(PHONE_DIGITS);
     await page.getByRole("button", { name: /^인증번호 받기/ }).click();
     const otp = page.locator('input[autocomplete="one-time-code"]');
     await expect(otp).toBeVisible();
-    await twoFrames(page);
-    const codeTop = (await stepDialog(page).boundingBox())?.y ?? NaN;
+    await settled(stepDialog(page));
+    const codeTop = (await sheetBox(stepDialog(page))).top;
     expect(
       Math.abs(codeTop - phoneTop),
       "번호 → 인증번호: 높이가 바뀌지 않는다",
     ).toBeLessThanOrEqual(1);
     await otp.pressSequentially("000000");
     await expect(page.locator('[aria-invalid="true"]').first()).toBeVisible();
-    await twoFrames(page);
-    const errorTop = (await stepDialog(page).boundingBox())?.y ?? NaN;
+    await settled(stepDialog(page));
+    const errorTop = (await sheetBox(stepDialog(page))).top;
     expect(
       Math.abs(errorTop - codeTop),
       "오류가 생겨도 위끝이 그대로",

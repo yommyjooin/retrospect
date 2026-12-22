@@ -11,6 +11,7 @@ import {
   moreIn,
   paper,
   saveIn,
+  settled,
   textareaFocused,
 } from "./helpers";
 
@@ -52,6 +53,8 @@ async function ringOf(loc: Locator): Promise<Ring | null> {
 
 async function expectBlueRing(loc: Locator, what: string): Promise<void> {
   await expect(loc, `${what}에 초점`).toBeFocused();
+  // 고리 색이 바뀌는 움직임(transition)이 있으면 끝난 뒤 계산값을 읽는다
+  await settled(loc);
   const r = await ringOf(loc);
   expect(r, `${what}: 키보드 초점 고리가 보인다`).not.toBeNull();
   if (!r) return;
@@ -109,6 +112,7 @@ test.describe("focus ring is blue on the answer screen (system.md 8-1)", () => {
     for (let i = 0; i < 8 && !(await textareaFocused(page)); i += 1)
       await page.keyboard.press("Tab");
     await expectBlueRing(paper(page), "글 칸");
+    await settled(paper(page));
     const caret = await paper(page).evaluate(
       (el) => getComputedStyle(el).caretColor,
     );
