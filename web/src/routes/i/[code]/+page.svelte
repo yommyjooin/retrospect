@@ -1630,6 +1630,7 @@
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
+			pulse={mine.size === 0}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 		/>
@@ -1649,6 +1650,7 @@
 		{focus}
 		{meSparkle}
 		tour={tourOn && tourKind === 'before'}
+		pulse={mine.size === 0}
 		ontourend={endTour}
 		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
 	/>

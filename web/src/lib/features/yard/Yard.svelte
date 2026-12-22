@@ -7,6 +7,7 @@
   - 사람을 누르면 그 사람 위 말풍선: 함께한 사람은 닉네임 + "답은 12월 25일에 함께 공개돼요"(1-2), 뒷모습은
     "답을 하나 남기면 누구인지 보여요"(1-3B). 답으로 가는 길이 없다. 같은 사람을 다시 누르거나 빈 곳을 누르면 닫힌다.
   - 말풍선은 누름을 통과시킨다(pointer-events: none). 어디를 눌러도 닫히고 눌린 곳의 동작이 일어난다(proto "닫기").
+  - 트리 가장자리 반짝 쉼(#691): 장면 엔진 `Scene`이 한다. 이 부품은 켤지(`pulse`)만 알린다.
   - 반짝임(sparkle.ts가 판정): 새 답(들어올 때 트리 아래 한 번), 내 사람(남김·고쳐 남김·다시 남김), [함께한 사람]에서 고른 사람(1.5초).
     그림만이다(aria-hidden). 숫자를 붙이지 않는다.
   - 시즌 주인(#171): head 자리에 머리를 바꿔 끼운다(features/season OwnerHead: ← | 이름 | 공유 | 관리). 칩은 그 아래에 그대로 둔다.
@@ -45,6 +46,8 @@
 		newAnswers?: boolean;
 		/** 둘러보기가 떠 있다(#462, flows 2절). 시작·표시 적기는 부르는 쪽이 한다. 떠 있는 동안 첫 진입 안내·초대 말풍선은 없다 */
 		tour?: boolean;
+		/** 트리 가장자리 반짝 쉼(#691, system.md 7-1): 내 답이 없는 사람(나만 보는 답도 답이다). 둘러보기가 뜬 진입에는 하지 않고, 사람 말풍선이 뜨면 멈춘다 */
+		pulse?: boolean;
 		/** 둘러보기가 끝났다. focusTree: 포커스를 트리로 */
 		ontourend?: (focusTree: boolean) => void;
 		/** 머리를 바꿔 끼운다(시즌 주인 머리 OwnerHead, #171). 없으면 기본 머리 */
@@ -65,6 +68,7 @@
 		meSparkle = 0,
 		newAnswers = false,
 		tour = false,
+		pulse = false,
 		ontourend = () => {},
 		head
 	}: Props = $props();
@@ -249,7 +253,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:this={yardEl}>
-	<Scene {input} {onTree} {onPerson} {onSize}>
+	<Scene {input} pulse={pulse && !tour && picked === undefined} {onTree} {onPerson} {onSize}>
 		{#snippet overlay(g: SceneGeom)}
 			{#each flashes as f (f.id)}
 				{@const at = flashPlace(g, f.target)}

@@ -14,6 +14,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { AzitWire } from '#lib/api/index.js';
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
@@ -207,7 +208,7 @@
 						<button type="button" class="btn line" onclick={() => (blocked ? blocked.retry() : void first())}>{commonMessages.retry}</button>
 					</div>
 				{:else}
-					<p class="note" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+					<p class="note" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
 				{/if}
 			</div>
 		{/if}
