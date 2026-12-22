@@ -166,7 +166,11 @@
 </script>
 
 <main class="screen surface-theme">
-	<TabHead title={messages.myAzitTitle} />
+	<!-- 머리 닉네임(#677)은 `GET /me/azit`가 ready일 때만: 불러오는 중·실패·다시 받는 동안은 없다 -->
+	<TabHead
+		title={messages.myAzitTitle}
+		nickname={view.kind === 'ready' ? view.azit.nickname : null}
+	/>
 	<Room
 		keepsakes={received}
 		{icon}
