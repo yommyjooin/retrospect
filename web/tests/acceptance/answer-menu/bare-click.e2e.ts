@@ -4,10 +4,15 @@
 // "포커스" 표 "누름 없는 click → 첫 줄"(❓Q11-700b A), "경계" 표 "화면 읽기로 두 번 눌러 엶"·"아이폰에서 길게 누름 → 열리지 않는다. 다시 짧게 누르면 열린다".
 // 시간을 기다리지 않고 이벤트 순서로 본다: (a) 문서를 연 바로 뒤 첫 click, (b) 포인터 탭으로 열고 닫은 바로 뒤의 click,
 // (c) click이 따라오지 않은 pointerdown·pointerup(아이폰 길게 누름 꼴) → 열리지 않음 → 그 뒤의 click.
+// 누름 없는 click은 detail 0 MouseEvent다(키보드·화면 읽기 click과 같은 꼴, places.ts bareClickOn).
+// 끝 시험: 손가락 탭의 click이 MouseEvent(detail 1)로 오는 옛 브라우저 꼴은 포인터로 엶이다.
 import { expect, test, type Page } from "@playwright/test";
 import {
   ACTIONS_NAME,
   actionMenu,
+  bareClickOn,
+  expectPointerOpenedState,
+  legacyMouseEventTap,
   centerOf,
   expectFirstRowFocused,
   menuNeverAppearsFor,
@@ -18,17 +23,11 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-/** 이름이 ⋯인 첫 버튼에 pointer 이벤트 없이 click(detail 1)을 보낸다(브라우저 안에서 바로) */
+/** 이름이 ⋯인 첫 버튼에 누름 없는 click(detail 0)을 보낸다(places.ts bareClickOn) */
 async function bareClick(page: Page): Promise<void> {
-  await page.evaluate((name) => {
-    const btn = [...document.querySelectorAll("button")].find(
-      (b) => b.getAttribute("aria-label") === name,
-    );
-    if (!btn) throw new Error("⋯가 없다");
-    btn.dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
-    );
-  }, ACTIONS_NAME);
+  await bareClickOn(
+    page.getByRole("button", { name: ACTIONS_NAME, exact: true }).first(),
+  );
 }
 
 async function expectOpensAndStays(page: Page, why: string): Promise<void> {
@@ -53,10 +52,11 @@ test("a_bare_click_without_pointer_events_right_after_the_document_opens_opens_t
       if (btn) {
         w.__tdBareClickAt = performance.now();
         btn.dispatchEvent(
+          // 누름 없는 click은 detail 0(places.ts bareClickOn과 같은 꼴)
           new MouseEvent("click", {
             bubbles: true,
             cancelable: true,
-            detail: 1,
+            detail: 0,
           }),
         );
         return;
@@ -105,4 +105,16 @@ test("a_pointer_press_without_a_click_does_not_open_the_menu_and_a_bare_click_af
   ).toBe(true);
   await bareClick(page);
   await expectOpensAndStays(page, "click 없는 누르기 뒤");
+});
+
+test("on_a_browser_whose_tap_click_is_a_plain_mouse_event_a_tap_still_opens_as_a_pointer_open", async ({
+  page,
+}) => {
+  // "포커스" 표 "포인터로 엶 → 메뉴 상자, 강조 없음". 손가락 탭의 click이 PointerEvent가 아니라 MouseEvent(detail 1)로 오는 옛 브라우저
+  // (예: iOS 16 Safari)에서도 앞에 ⋯ pointerdown·pointerup이 있으면 포인터로 엶이다. 누름 없는 click(detail 0)과 가른다
+  const o = await openPlace(page, "diary-card");
+  await legacyMouseEventTap(o.more);
+  await expect(actionMenu(page), "열린다").toBeVisible();
+  expect(await menuStaysFor(page, 300), "열린 채 남는다").toBe(true);
+  await expectPointerOpenedState(page, "MouseEvent click 탭");
 });

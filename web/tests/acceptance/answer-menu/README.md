@@ -23,6 +23,8 @@
 - 짧은 탭: `locator.tap()`. Chromium·WebKit 모두 터치 시작·끝 뒤 click까지 보낸다. 첫 판 구현은 pointerup에서 열고 따라온 click이 메뉴를 닫았다(실기기 고장과 같은 순서, 2026-12-22 확인). 명세는 "⋯에 click이 올 때 연다"라 따로 click을 보내지 않는다.
 - 열린 동안 ⋯ 위를 다른 요소가 덮을 수 있어(구현에 따라), 열린 채 ⋯를 다시 누를 때는 요소가 아니라 ⋯의 자리를 누른다(`page.touchscreen.tap`, `page.mouse.click`).
 - 누르기·움직이기·떼기를 나눠야 하는 터치(길게 누름, 미끄러짐, 끌어 스크롤, 메뉴 밖 누름의 시작): Chromium CDP `Input.dispatchTouchEvent`(`places.ts` `Touch`). CDP 터치는 떼면 click을 보낸다(길게 눌러도). WebKit은 마우스 down·move·up으로 본다.
+- 누름 없는 click(키보드·화면 읽기 꼴): `new MouseEvent("click", {detail: 0})`(`bareClickOn`). 근거: UI Events는 포인터가 아닌 활성화(키보드 등)로 생긴 click의 `detail`을 0으로 둔다. React Aria `isVirtualClick`도 `detail === 0 && !pointerType`으로 가른다. 2026-12-22 QA 4차 전에는 detail 1로 보냈다. detail 1인 click은 브라우저가 누름 없이 보내지 않는 꼴이라, 구현이 이 꼴에 맞춰 판별을 좁히면 옛 브라우저의 손가락 탭을 누름 없는 click으로 잘못 본다.
+- 옛 브라우저 손가락 탭(click이 PointerEvent가 아니라 MouseEvent로 오는 판, 예: iOS 16 Safari): ⋯에 pointerdown·pointerup(touch) 뒤 MouseEvent click(detail 1)(`legacyMouseEventTap`). 포인터로 엶이어야 한다.
 - click이 오지 않는 누름(아이폰 Safari 길게 누름): 요소에 `pointerdown`·`pointerup`만 보낸다(`pointerPressWithoutClick`).
 - 메뉴 밖 누름의 점: 메뉴 상자 아래(또는 위) 60px, 왼쪽 20px. 메뉴·⋯ 상자 밖이고 맨 위 요소가 메뉴·⋯가 아닌지만 본다. 그 점을 무엇이 받는지(덮개 요소 등)는 가정하지 않는다(`outsidePoint`).
 - "열린 채 남는다"·"열리지 않는다"는 시간이 지난 뒤의 상태라 정해진 시간(300–500ms)을 화면 안에서 애니메이션 프레임마다 지켜본다(`menuStaysFor`, `menuNeverAppearsFor`). 그 밖의 기다림은 화면 상태를 기다린다.
@@ -81,7 +83,8 @@
 | 메뉴 밖 누름 · 오른쪽·가운데 단추 | `a_{right,middle}_button_press_outside_closes_the_menu` |
 | 포커스 · 포인터로 엶 | `a_short_tap_opens_with_no_row_highlighted_and_focus_on_the_menu_box`(세 곳), `a_mouse_opened_menu_has_no_row_highlighted_and_focus_on_the_menu_box`(세 곳), `the_menu_box_is_named_like_the_more_button`(세 곳), `the_menu_box_draws_no_focus_ring_when_opened_by_pointer`, `a_long_press_on_the_more_button_followed_by_a_click_opens_the_menu` |
 | 포커스 · 키보드로 엶 | `opening_with_{enter,space,arrow_down,arrow_up}_puts_focus_on_the_first_row`(세 곳) |
-| 포커스 · 누름 없는 click | bare-click 세 시험(첫 줄 포커스) |
+| 포커스 · 누름 없는 click | bare-click 세 시험(첫 줄 포커스, detail 0) |
+| 포커스 · 포인터로 엶(옛 브라우저 MouseEvent click) | `on_a_browser_whose_tap_click_is_a_plain_mouse_event_a_tap_still_opens_as_a_pointer_open` |
 | 포인터로 연 뒤 키 · ↓·↑ | `the_down_arrow_after_a_pointer_open_focuses_the_first_row`(세 곳), `after_a_tap_open_the_down_arrow_key_focuses_the_first_row`(세 곳), `after_a_pointer_open_the_down_arrow_starts_at_the_first_row_then_moves_one_row_at_a_time`, `after_a_pointer_open_the_up_arrow_also_starts_at_the_first_row_not_the_last`, `enter_after_moving_to_a_row_with_the_arrow_does_that_rows_action` |
 | 포인터로 연 뒤 키 · Enter·Space | `{enter,space}_with_no_row_highlighted_does_nothing_and_keeps_the_menu_open`(세 곳) |
 | 포인터로 연 뒤 키 · Esc | `escape_after_a_pointer_open_closes_the_menu_and_focus_returns_to_the_more_button`(세 곳) |

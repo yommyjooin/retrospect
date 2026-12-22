@@ -25,6 +25,7 @@ import {
   PLACES,
   Touch,
   actionMenu,
+  bareClickOn,
   centerOf,
   expectFirstRowFocused,
   isInBox,
@@ -424,11 +425,7 @@ for (const place of PLACES) {
     await expect(actionMenu(page)).toBeVisible();
     await outsideDrag(page, o, browserName);
     await expect(actionMenu(page)).toHaveCount(0);
-    await o.more.evaluate((el) =>
-      el.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }),
-      ),
-    );
+    await bareClickOn(o.more);
     await expect(actionMenu(page), "누름 없는 click이 연다").toBeVisible();
     expect(await menuStaysFor(page, 300), "열린 채 남는다").toBe(true);
     await expectFirstRowFocused(page, "끌기 뒤 누름 없는 click");

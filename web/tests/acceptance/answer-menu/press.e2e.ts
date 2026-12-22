@@ -43,8 +43,7 @@ async function look(l: Locator): Promise<string> {
 async function hasFocusRing(l: Locator): Promise<boolean> {
   return l.evaluate((el) => {
     const s = getComputedStyle(el);
-    const outline =
-      s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0;
+    const outline = s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0;
     return outline || el.matches(":focus-visible");
   });
 }
@@ -248,9 +247,7 @@ test.describe("mouse hover on a row (Q11-700a A)", () => {
     const c = await centerOf(del);
     await page.mouse.move(c.x, c.y, { steps: 4 });
     // 강조는 포커스 고리가 보이는 모양이다(상태 이름 표). 올린 줄에는 고리가 없다
-    expect(await hasFocusRing(del), "올린 줄에 포커스 고리가 없다").toBe(
-      false,
-    );
+    expect(await hasFocusRing(del), "올린 줄에 포커스 고리가 없다").toBe(false);
     await page.keyboard.press("ArrowDown");
     await expectFirstRowFocused(page, "올린 뒤 ↓");
   });

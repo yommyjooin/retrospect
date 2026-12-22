@@ -2,7 +2,12 @@
 // 명세: docs/design/flows/11-azit-diary.md "답 동작 메뉴 열기와 포커스 (12-22 #700)" "적용 범위":
 // 다이어리 목록 카드의 ⋯, 다이어리 한 장 화면의 ⋯, 마당 내 답 읽기의 ⋯(03-answer.md "내 답 읽기의 [지우기]", Q3-525a P2).
 // 셀렉터는 역할·접근 가능한 이름만 쓴다. 다른 폴더의 가짜 API·손잡이를 그대로 쓴다(그 폴더 파일은 고치지 않는다).
-import { expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import {
+  expect,
+  type CDPSession,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import {
   actionMenu,
   actionsButton,
@@ -10,7 +15,13 @@ import {
   openDiary,
   yearEnd,
 } from "../diary/helpers";
-import { card, onePage, openCard, openList, answers } from "../season-view/helpers";
+import {
+  card,
+  onePage,
+  openCard,
+  openList,
+  answers,
+} from "../season-view/helpers";
 import { q } from "../flow-02/fake-api";
 import {
   installLinkBefore,
@@ -104,7 +115,9 @@ export async function highlightState(page: Page): Promise<HighlightState> {
     const a = document.activeElement;
     const row = a?.closest('[role="menuitem"]') ?? null;
     return {
-      highlighted: menu ? menu.querySelectorAll("[data-highlighted]").length : 0,
+      highlighted: menu
+        ? menu.querySelectorAll("[data-highlighted]").length
+        : 0,
       focusOnMenu: menu !== null && a === menu,
       focusOnRow: row !== null && menu !== null && menu.contains(row),
       focusedRow: row ? (row.textContent ?? "").trim() : null,
@@ -351,10 +364,63 @@ export async function pointerPressWithoutClick(
         clientY: y,
         button: 0,
       };
-      el.dispatchEvent(new PointerEvent("pointerdown", { ...init, buttons: 1 }));
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", { ...init, buttons: 1 }),
+      );
       el.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));
     },
     [c.x, c.y] as const,
   );
   await twoFrames(page);
+}
+
+/**
+ * 누름 없는 click: 키보드(Enter·Space)·화면 읽기가 보내는 click과 같은 꼴로 target에 보낸다.
+ * detail은 0이다. UI Events: 키보드 등 포인터가 아닌 활성화로 생긴 click의 detail은 0. React Aria isVirtualClick도
+ * `detail === 0 && !pointerType`으로 가른다. detail 1인 click은 브라우저가 누름 없이 보내지 않는 꼴이다(#700 QA 4차).
+ */
+export async function bareClickOn(target: Locator): Promise<void> {
+  await target.evaluate((el) =>
+    el.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, detail: 0 }),
+    ),
+  );
+}
+
+/**
+ * 옛 브라우저의 손가락 탭(click이 PointerEvent가 아니라 MouseEvent로 오는 판, 예: iOS 16 Safari)을 흉내 낸다:
+ * target에 pointerdown·pointerup(pointerType touch) 뒤 MouseEvent click(detail 1)을 한 번에 보낸다.
+ */
+export async function legacyMouseEventTap(target: Locator): Promise<void> {
+  const c = await centerOf(target);
+  await target.evaluate(
+    (el, [x, y]) => {
+      const init = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 9,
+        pointerType: "touch",
+        isPrimary: true,
+        clientX: x,
+        clientY: y,
+        button: 0,
+      };
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", { ...init, buttons: 1 }),
+      );
+      el.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));
+      el.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          detail: 1,
+          clientX: x,
+          clientY: y,
+          button: 0,
+        }),
+      );
+    },
+    [c.x, c.y] as const,
+  );
 }
