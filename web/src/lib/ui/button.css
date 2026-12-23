@@ -19,10 +19,10 @@ a.btn.line {
 	cursor: pointer;
 }
 
-/* 누르면 2px 내려앉는다(system.md 3절). 그림자는 처음부터 없다 */
-button.btn.line:active:not(:disabled),
-a.btn.line:active,
-button.btn.line.pressed {
+/* 누르면 2px 내려앉는다(system.md 3절). 그림자는 눌림에서 0이다. 글자 링크(.ghost)는 내려앉지 않는다 */
+button.btn:not(.ghost):active:not(:disabled),
+a.btn:not(.ghost):active,
+button.btn.pressed:not(.ghost) {
 	transform: translateY(var(--btn-press-y, 2px));
 }
 
@@ -59,5 +59,4 @@ button.btn.primary {
 button.btn.primary:active:not(:disabled),
 button.btn.primary.pressed {
 	box-shadow: var(--btn-shadow-press, none);
-	transform: translateY(var(--btn-press-y, 2px));
 }

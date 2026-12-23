@@ -152,7 +152,6 @@
 	.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	/* 보조: 투명 + 바탕 위 글자색 테두리(웹 첫 주소 화면의 보조와 같은 모양) */
 	.ghostline {
@@ -189,8 +188,10 @@
 		border-radius: var(--r);
 		background: var(--paper);
 		color: var(--tx);
-		box-shadow: var(--shadow);
 		text-decoration: none;
+	}
+	.card:active {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.ic {
 		flex: none;
@@ -309,7 +310,7 @@
 		color: var(--tx);
 		font: var(--t-body-strong);
 		text-align: center;
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		pointer-events: none;
 	}
 	/* 꼬리: 트리를 가리킨다(design/current/flow-14-season-tab.md "구현 기준") */

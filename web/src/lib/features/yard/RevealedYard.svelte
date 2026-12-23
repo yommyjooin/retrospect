@@ -469,7 +469,6 @@
 		border-radius: 8px;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 3px 0 var(--ink);
 		font: var(--t-label);
 		white-space: nowrap;
 		cursor: pointer;
@@ -538,7 +537,6 @@
 		border-radius: 12px;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 3px 0 var(--ink);
 		font: var(--t-row);
 		white-space: nowrap;
 		text-align: left;
@@ -583,7 +581,7 @@
 		background: var(--paper);
 		color: var(--tx);
 		font: var(--t-body);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		pointer-events: none;
 		z-index: 5;
 	}

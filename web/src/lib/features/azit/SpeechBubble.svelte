@@ -297,7 +297,7 @@
 		font: 600 var(--fs-px) / 1.35 var(--f-body);
 		text-align: center;
 		overflow-wrap: anywhere;
-		box-shadow: var(--shadow-press);
+		box-shadow: var(--shadow);
 		display: flex;
 		align-items: center;
 		justify-content: center;

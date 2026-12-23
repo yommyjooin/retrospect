@@ -12,7 +12,7 @@
 </script>
 
 {#if c.deleting}
-	<Sheet title={messages.deleteCommentTitle} onclose={() => c.cancelDelete()} closeDisabled={c.deleteBusy}>
+	<Sheet size="fit" title={messages.deleteCommentTitle} onclose={() => c.cancelDelete()} closeDisabled={c.deleteBusy}>
 		<div class="dsheet">
 			<p class="dlead">{messages.deleteCommentDesc}</p>
 			{#if c.deleteError}<p class="dfail" role="alert">{c.deleteError}</p>{/if}

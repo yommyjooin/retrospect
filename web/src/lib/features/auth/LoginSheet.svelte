@@ -500,7 +500,7 @@
 {/snippet}
 
 <Sheet title={titles[step]} size={step === 'intro' ? 'fit' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
-	<div class="steps" bind:this={body}>
+	<div class="steps" class:input={step !== 'intro'} bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>
 			<!-- 로그인 방법(#649, web-client-auth.md 2-7): 결과 전에는 버튼·안내·꺼짐 문장을 그리지 않는다. 실패·20초는 둘 다 켜짐 -->
@@ -645,6 +645,10 @@
 </Sheet>
 
 <style>
+	/* 입력 단계는 전체 화면이라 아래 고정 강조는 52, 줄 안 단추는 48(system.md 5-1). 첫 단계(내용 높이 시트)는 시트 안 48 */
+	.steps.input {
+		--btn-h: var(--btn-h-fixed);
+	}
 	.steps {
 		display: flex;
 		flex-direction: column;
@@ -677,6 +681,7 @@
 	}
 	.otprow .btn {
 		margin-left: auto;
+		min-height: var(--btn-h-in);
 	}
 	.btn {
 		display: inline-flex;

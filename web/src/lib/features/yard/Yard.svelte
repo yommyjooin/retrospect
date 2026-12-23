@@ -333,7 +333,7 @@
 		color: var(--tx);
 		font: var(--t-body);
 		text-align: left;
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		pointer-events: none;
 		animation: rise 250ms ease-out;
 	}

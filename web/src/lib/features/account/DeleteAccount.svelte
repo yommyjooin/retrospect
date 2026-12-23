@@ -470,7 +470,6 @@
 		background: var(--paper);
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
-		box-shadow: var(--shadow);
 		font: var(--t-body);
 		color: var(--ink);
 	}

@@ -217,11 +217,13 @@
 		font: var(--t-button-s);
 		cursor: pointer;
 	}
+	.tabs button:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	.tabs button.on {
 		border-color: var(--line);
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: var(--shadow-press);
 	}
 	.lead {
 		font: var(--t-body);
@@ -306,7 +308,6 @@
 		background: var(--paper);
 		color: var(--ink);
 		font: var(--t-label);
-		box-shadow: var(--shadow-press);
 	}
 	.chip.mine {
 		background: var(--cta);

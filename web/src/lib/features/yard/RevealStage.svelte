@@ -591,7 +591,7 @@
 		border-radius: 12px;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		text-align: center;
 		pointer-events: none;
 		visibility: hidden;

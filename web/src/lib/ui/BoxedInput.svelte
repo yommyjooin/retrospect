@@ -208,7 +208,6 @@
 		border-radius: 10px;
 		font: 700 var(--fs-5) / var(--lh-one) var(--f-body);
 		font-variant-numeric: tabular-nums;
-		box-shadow: 0 3px 0 var(--ink);
 	}
 	.focused .box.cur {
 		border-width: 3px;
