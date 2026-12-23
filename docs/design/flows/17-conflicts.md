@@ -4,6 +4,8 @@
 
 | 번호 | 어디와 어디 | 내용 | 이 문서가 따른 것 | 상태 |
 |---|---|---|---|---|
+| C-730a | 시안 `design/current/azit-bubble-552.md` "틀: 아래 시트(`.sheet.tall`, … 최소 높이 480)"(12-17 대표 "살짝만 더 높여도"), 웹 `BubbleSheet.svelte` `<Sheet … tall>`, 시안 `design/explorations/1222-buttons/sheet-height.md` 단서 "키보드가 올라오는 시트는 지금 높이" ↔ 12-22 대표 "모두 내용 높이로" + 12-23 #730 대표 물음 | 말풍선 쓰기 시트 높이 | 11 "쓰기 시트 높이 (12-23 #730)": 내용 맞춤, 최소 높이 없음 | 남음(designer: 552 "틀" 줄과 `system.md` 6절에 "말풍선 쓰기 시트도 내용 맞춤" 한 줄. frontend-dev: `size="fit"`) |
+| C-730b | 10 "테마 칸 없앰"(12-21 #675) ↔ 웹 `CreateSeason.svelte`(1단계 테마 칸, 세트 이름을 `theme`에 미리 채움, 요약 테마 줄), `question-sets.ts` `theme` 값 | 미리 보기(#730 6번)에 칸이 남았다 | 10 "테마 칸 없앰" | 남음(frontend-dev) |
 | C-714a | `reveal-spec.md` 6-2 "나는 번호 8(뒷줄 왼쪽)", `web-client-scene.md` 4-3 끝 줄 "공개일 연출 걸어옴은 이 차례를 쓰지 않는다", 구현 `RevealStage.svelte` `SNOW_SEATS`·`crowd.ts` `STAND_SEATS` ↔ 12-22 대표 #714 1 "사람 배치도 가운데부터" | 연출·31명 이상 눈길의 서는 차례 | 6절 "연출의 사람 자리와 '나' 표"(`waitingSeatOrder`, 나 먼저) | **풀림(#714 1차 구현, PM 12-22): 연출·공개 후 마당 모두 `waitingSeatOrder(W)`, 31명 이상은 `standSeatOrder(W)`.** ~~남음(designer: reveal-spec, frontend-dev: 구현·web-client-scene)~~ |
 | C-714b | `reveal-spec.md` 2절 "5초 표시: 안내 문구 '기다려도 괜찮아요'가 그 역할" ↔ 12-22 대표 #714 1 "다른 워딩" | 문구가 바뀌면 그 줄의 근거가 없어진다 | 6절: 5초 규칙은 그대로, 문구는 content-writer | 남음(designer, `docs/content/reveal-light-copy-714.md`) |
 | C-714c | 11절 "남의 아지트" 들어가는 길 ②(12/25는 PM)·③(1/8), 7절 "누르는 곳" 얼굴 장식 → 사람별 넘겨보기, 2절 공개 전 사람 → 말풍선 ↔ 12-22 대표 #714 4 "어디서나 사람 아이콘 누르면 아지트" | 얼굴 누름의 뜻이 자리마다 다르다 | 11절 "얼굴 누르기 → 아지트"(②③ 덮음, 12-22 대표 Q11-714a C·Q11-714b, PM 판단 Q11-714d B) | 흐름 쪽 풀림(12-22 대표 답). 남음: 시안 G "아직 못 보는 아지트"(designer), 글(content-writer) |
