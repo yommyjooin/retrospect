@@ -20,3 +20,4 @@
 ## QA 반려와 고침
 - 반려: 공개 후 마당(`RevealedYard`)의 말하는 이 줄이 본문 모양이었다(system.md 55·59: --t-label, --tx-meta).
 - 고침: 글 덩어리를 `features/yard/InviteBubbleText.svelte` 한 부품으로 모아 `Yard`·`RevealedYard`가 같이 쓴다(스타일 한 곳).
+- QA(12-23, qa-reviewer) 다시 검수: 통과. 반려 둘 풀림: 말하는 이 줄을 InviteBubbleText.svelte 한 부품으로(공개 전·후 700·14px·tx-meta 같음), 닫은 뒤 같은 진입 첫 진입 안내 시험 강화(뮤턴트 M7b 이제 잡힘). 인수 테스트는 3b674ec8(test-designer) 뒤 불변. lint·check 0, vitest 1229, e2e chromium-390(invite-after-reveal·yard-tour·flow-01) 528 통과 1 건너뜀. webkit은 CI.
