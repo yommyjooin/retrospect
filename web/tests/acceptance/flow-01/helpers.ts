@@ -414,6 +414,16 @@ export async function accessibleName(target: Locator): Promise<string> {
 export const BEFORE_REVEAL_NOW = '2026-12-20T12:00:00+09:00';
 export const SAME_YEAR_REVEAL_AT = '2026-12-25T00:00:00+09:00';
 
+/**
+ * installApi 옵션에 펼쳐 넣는 공개 전 고정(#717 Q1-717a): 공개일과 가짜 서버 시계(기기와 같은 BEFORE_REVEAL_NOW).
+ * 초대 말풍선 본문은 서버가 준 단계로 공개 전·후를 가른다(01-entry 화면 순서 2). 서버 시계를 실제 시각에 두면
+ * 실제 날짜가 공개일을 넘을 때 가짜 서버가 공개 후로 바뀌어 본문이 달라진다.
+ */
+export const SAME_YEAR_BEFORE_REVEAL = {
+	revealAt: SAME_YEAR_REVEAL_AT,
+	clock: () => new Date(BEFORE_REVEAL_NOW)
+} as const;
+
 /** 기기 시계를 time에서 흐르게 둔다(page.clock.install). 페이지를 열기 전에 부른다 */
 export async function pinDeviceClock(page: Page, time: string = BEFORE_REVEAL_NOW): Promise<void> {
 	await page.clock.install({ time: new Date(time) });
