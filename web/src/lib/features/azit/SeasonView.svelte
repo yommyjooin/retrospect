@@ -208,7 +208,8 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin-top: 6px;
+		/* 누르는 영역 48, 띠 키는 그대로(174): 위아래 여백으로 겹쳐 둔다 */
+		margin: -2px 0 -8px;
 		min-height: 48px;
 		font: var(--t-title);
 		color: var(--on-bg);
