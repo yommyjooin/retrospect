@@ -289,7 +289,7 @@
 		/* 기본 위끝. baseTopPx()와 같은 식이다. */
 		--base-top: max(56px, calc(100dvh - 620px));
 		--size-top: var(--base-top);
-		/* 시트 안 단추는 48(system.md 5-1): `min-height: var(--btn-h)`를 쓰는 단추가 52가 아니라 48이 되게 한다. 아래 .body의 48은 그 밑 한계다. 입력칸은 --input-h(56)다 */
+		/* 시트 안 단추 48(system.md 5-1)은 아래 .body의 최소 높이 48 규칙이 정한다. 이 --btn-h는 같은 값을 토큰으로 적어 둔 것이고 지금 단추 높이를 바꾸지 않는다. 입력칸은 --input-h(56)다 */
 		--btn-h: var(--btn-h-in);
 		position: fixed;
 		left: var(--col-x);

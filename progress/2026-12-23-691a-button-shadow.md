@@ -16,3 +16,4 @@
 ## QA 반려 (12-23, PM 판단)
 - 입력칸 높이는 대표가 정한 적이 없어 system.md 8-1대로 56: 토큰 `--input-h`를 두고 Field·MaskedInput·NameField·BoxedInput·BubbleSheet 입력이 쓴다.
 - LoginSheet `.steps.input` 52 덮어쓰기 지움. `SeasonHead` 그림자는 `var(--shadow)`.
+- QA(12-23 qa-reviewer 2차): 통과. 입력칸 56(--input-h) 확인(390 측정·스크린샷), 인수 시험 불변(89c768ab..HEAD), lint·check·vitest 1229 통과, e2e(button-rules·azit-bubble/shadow·create-polish·my-answer/sheet-height·flow-01) 724 통과. 권고 반영: Sheet --btn-h 줄 주석을 사실대로.
