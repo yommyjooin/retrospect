@@ -32,3 +32,79 @@
 - **시작 카드**(`start-cards-shape.e2e.ts`): 카드 = 링크(이름 = 제목). 그림 = 카드 안 가장 바깥 `aria-hidden` 덩어리 중 12×12 이상, 가장 왼쪽. 글 상자 = 제목·설명 글 줄(Range)의 합. 화살표 = 그림·글 밖의 보이는 잎 요소·글자 마디 중 가운데가 글 오른쪽 끝보다 오른쪽인 것의 가장 오른쪽. 클래스 이름을 보지 않는다.
 - **모의 API**: Playwright 빌드(`npm run build` → `preview`)에는 MSW가 들어가지 않는다(`vite.config.ts` "모의 API worker는 개발 서버에서만"). 그래서 15번은 화면 대신 화면이 읽는 모의 응답을 `msw/node`로 본다(`../azit-tab/mock-azit-states.test.ts` 방식). 시작 카드는 `GET /me/azit` `keepsakes`가 빈 목록일 때만 나온다(`../azit-tab/start-cards.e2e.ts`가 본다).
 - 기다림은 조건으로만 한다(단계 제목, 칸 수, 움직임 끝, 상자 두 번 같음). 시간을 정해 두고 기다리지 않는다.
+
+## 명세 문장 → 테스트
+
+### 1–3. 테마 칸 없앰 (`create-theme.e2e.ts`, flows 10 "테마 칸 없앰")
+
+| 명세 문장 | 테스트 |
+|---|---|
+| 1단계: 테마(주제 글) 칸이 없다. 질문 세트 카드만 있다 | `step_1_has_no_theme_text_field`, `choosing_the_{year_end,relationship,custom}_set_shows_no_theme_field` |
+| 4단계 요약: 테마 줄이 없다. 줄 순서 시즌 이름 → 질문 → 공개일 → 누가 | `summary_rows_are_name_questions_reveal_who_without_theme_for_{year_end,relationship,custom}` |
+| 만들기 요청: `"theme": null` | `create_request_body_has_theme_null_for_{year_end,relationship,custom}` |
+| 절대 일어나지 않는다: 세트 이름("연말 회고", "관계 회고")이 `theme`으로 간다 | `set_names_never_go_out_as_theme_after_switching_sets` |
+| × 그만두기 "적은 내용"에 테마가 들지 않음 / 관리에 테마 줄 없음 / 전에 만든 시즌의 테마 값 | 쓰지 않음: 칸이 없어 따름(그만두기는 `../create-polish/season-name.e2e.ts` quitting), 관리는 `../flow-04/manage.e2e.ts`가 본다, 서버 값은 화면 밖 |
+
+### 4–9. 시즌 이름 빈 칸 오류 (`create-name-error.e2e.ts`, flows 10 "시즌 이름 칸" 동작 표)
+
+| 동작 표 줄 | 테스트 |
+|---|---|
+| 3단계에 들어옴(2단계 "다음"). 칸이 비어 있어도 오류 없음, 테두리 보통, 오류 줄 없음, `aria-invalid` 없음 | `custom_set_enters_step_3_with_an_empty_name_and_no_error`, `the_empty_name_field_on_entry_has_the_normal_border_not_the_error_border`, `a_custom_name_coming_back_from_step_1_shows_no_error` |
+| 분기표: 3단계에 들어옴 × 손댄 빈 이름 | `a_name_cleared_then_coming_back_from_step_2_shows_no_error` |
+| 3단계에 들어옴(4단계 ←) | 쓰지 않음: 빈 이름으로는 4단계에 갈 수 없어 이 길로 빈 칸이 들어오지 않는다 |
+| 칸을 비움(× 누름, 글을 모두 지움), 포커스가 칸을 떠남: 오류 없음 | `pressing_clear_on_the_prefilled_name_shows_no_error`, `pressing_clear_then_moving_focus_out_shows_no_error`, `deleting_every_letter_then_clicking_outside_shows_no_error`, `focusing_the_empty_custom_field_and_leaving_shows_no_error` |
+| 빈 칸으로 "다음": 3단계에 머묾, 칸 아래 왼쪽 오류 한 줄, `aria-invalid="true"`, 오류 줄이 `aria-describedby`, 포커스가 칸 | `empty_name_next_stays_on_step_3_with_the_error_line_aria_invalid_and_focus_on_the_field` |
+| 공백만 = 빈 이름(계약 앞뒤 공백 제거) | `spaces_only_name_{one_space,three_spaces,ideographic_space}_next_is_blocked_like_an_empty_name` |
+| 포커스는 칸으로(화면 밖이면 보이게 스크롤) | `pressing_next_after_scrolling_away_brings_the_field_into_view_with_focus` |
+| (반례) 보이는 글자 1자, 앞뒤 공백 + 글자는 막지 않는다 | `a_one_letter_name_next_goes_to_step_4`, `a_name_with_spaces_around_a_letter_next_goes_to_step_4` |
+| 오류 뒤 보이는 글자 하나: 오류 줄과 오류 모양이 바로 사라짐 | `typing_one_visible_letter_removes_the_error_at_once_without_pressing_next`, `the_error_border_goes_back_to_normal_after_typing_a_letter` |
+| 오류 뒤 공백만: 오류가 남는다 | `typing_only_spaces_after_the_error_keeps_the_error` |
+| (성질) 오류 뒤 적은 글의 앞뒤 공백을 뺀 값이 비었을 때만 오류가 남는다 | `whether_the_error_shows_after_typing_follows_the_trimmed_value` (fast-check 12회 + 경계 4) |
+| 오류가 보인 채 ← 2단계 → "다음": 오류 없음 | `error_shown_then_back_to_step_2_and_next_returns_without_the_error`, `error_comes_back_when_next_is_pressed_again_with_the_name_still_empty` |
+| 빈 이름 × 지난 시각 → "다음": 두 오류를 함께, 포커스는 화면에서 위에 있는 오류 칸 | `empty_name_and_a_past_time_show_both_errors_on_one_next`, `with_both_errors_focus_goes_to_the_upper_error_field` |
+| 서버 `400 invalid_title`(버그·옛 화면) | 쓰지 않음: 4단계 "만들기 실패" 줄 그대로(바뀌지 않음, `../flow-04/create-errors.e2e.ts`) |
+
+### 10–12. 말풍선 쓰기 시트 높이 (`bubble-sheet-height.e2e.ts`, flows 11 "쓰기 시트 높이 (12-23 #730)", 390 × 844)
+
+| 표 줄·시험 문장 | 테스트 |
+|---|---|
+| 열 때: 내용 높이, 최대 = 보이는 높이 − 56. 말풍선 1개면 높이 = 내용 높이(±1), 위끝 y > 56 | `one_saved_bubble_opens_a_content_height_sheet_whose_top_is_below_56`, `an_empty_list_opens_a_content_height_sheet_too`, `three_saved_bubbles_open_a_content_height_sheet` |
+| 절대 일어나지 않는다: 칸이 1개인데 위끝이 머리 아래 56까지 | `one_field_sheet_does_not_reach_up_to_the_header` |
+| 칸 1 → 2 → 3: 아래 끝 그대로, 위끝이 올라감 | `adding_a_field_keeps_the_bottom_and_raises_the_top`, `adding_the_third_field_keeps_the_bottom_and_raises_the_top_again` |
+| 칸 지우기(×): 아래 끝 그대로, 위끝이 내려옴. 마지막 칸을 지우면 빈 칸 하나 높이 | `removing_a_field_with_x_keeps_the_bottom_and_lowers_the_top`, `removing_from_three_fields_lowers_the_top_and_brings_back_the_add_button`, `removing_the_last_field_leaves_one_empty_field_height` |
+| 저장 단추 자리: 저장 줄은 시트 맨 아래, 칸 수와 상관없음(저장 단추 아래 끝 ↔ 시트 아래 끝 거리가 칸 1·2·3에서 같다) | `save_button_to_sheet_bottom_distance_is_the_same_with_one_two_and_three_fields`, `save_button_is_the_lowest_control_in_the_sheet_with_one_field` |
+| 순서 안내 줄이 생김·사라짐 | 칸 1 ↔ 2 시험이 함께 본다(안내 줄은 칸 2개부터) |
+| 내용이 최대를 넘음, 오류 줄 생김·사라짐, 끌어 옮기는 중, 저장 중, 화면을 돌림 | 쓰지 않음: 390 × 844에서 칸 3개는 최대를 넘지 않는다. 나머지는 이번 묶음 브리핑 밖(다음 묶음 후보) |
+| 키보드가 열림·닫힘·다른 칸으로 옮김, "키보드가 열렸을 때 저장 단추가 가린다"(절대 일어나지 않는다) | 못 씀: 데스크톱 Playwright는 화면 키보드를 띄우지 않고 `visualViewport` 높이를 줄이지 않는다. 모바일 기기(실기기·BrowserStack)에서 손으로 본다 |
+
+### 13. 내 얼굴과 고리의 가운데 (`read-sheet-me-ring.e2e.ts`, flows 07)
+
+| 명세 문장 | 테스트 |
+|---|---|
+| 내 얼굴 그림 상자와 고리 상자의 가운데 점 x·y 차이가 각각 1px 이하(390과 360, 내 답이 있는 줄 둘) | `my_face_center_matches_the_gold_ring_center_within_1px_on_folded_row_q{0,1}_{w390x844,w360x740}` |
+| 내 얼굴: 금 칸 고리(고리가 얼굴을 두른다) | `the_gold_ring_surrounds_my_face_{w390x844,w360x740}` |
+
+### 14. 시작하기 두 카드 모양 (`start-cards-shape.e2e.ts`)
+
+| 명세 문장(브리핑 14) | 테스트 |
+|---|---|
+| 그림 칸과 제목·설명 글 상자가 겹치지 않고 가로 간격 12px 이상 | `{new_season,enter_code}_card_art_and_text_do_not_overlap_and_keep_a_12px_gap_{w390x844,w360x740}` |
+| 카드 안쪽 왼쪽 여백이 0이 아니다(12 이상) | `{new_season,enter_code}_card_has_inner_left_padding_before_the_art_{…}` |
+| 오른쪽 화살표가 카드 세로 가운데(±2px), 글 오른쪽 | `{new_season,enter_code}_card_arrow_is_at_the_vertical_center_right_of_the_text_{…}` |
+| (반례) 그림·글이 카드 밖으로 나가지 않는다, 두 카드의 그림 자리가 같다 | `{…}_card_art_and_text_sit_inside_the_card_{…}`, `both_start_cards_put_the_art_at_the_same_left_{…}` |
+| 받은 기념품이 있으면 시작 카드 없음, 기념품 카드 모양(우표 → 이름, 안쪽 여백) 그대로 | `received_keepsake_hides_the_start_cards_and_its_card_keeps_stamp_then_name_without_overlap` |
+
+### 15. 모의 API 기념품 (`mock-keepsake.test.ts`, vitest)
+
+| 명세 문장 | 테스트 |
+|---|---|
+| (전제) 기본 모의 계정에게 공개가 지난 참여 시즌이 있다 | `the_default_mock_account_has_a_revealed_joined_season_to_test_with` |
+| 참여해 공개된 시즌의 도착 장면을 본 계정이 `/azit`에 가면 시작 카드가 없다(목록 없음이 아니다) | `after_a_revealed_joined_season_my_azit_keepsakes_are_not_empty_so_no_start_cards` |
+| 그 기념품이 목록에 있다(그 공개 해의 받은 트리) | `each_revealed_joined_season_year_is_a_received_tree_in_my_azit` |
+| 마당을 읽고 연출 본 기록을 남긴 뒤에도 같다 | `the_received_keepsake_stays_after_reading_the_season_summary_and_answers_again` |
+
+## 바꿔야 할 기존 테스트(acceptance-change, PM 몫)
+
+| 파일 | 지금 | 새 명세 |
+|---|---|---|
+| `../create-polish/summary.e2e.ts` `summary_is_a_dl_titled_this_way_in_order_name_theme_questions_reveal_who` | 연말 회고 요약에 "테마" 줄(값 "연말 회고")을 기대 | 테마 줄 없음(flows 10 "테마 칸 없앰"). 구현하면 이 시험이 깨진다. 이 폴더 `summary_rows_are_name_questions_reveal_who_without_theme_for_year_end`가 대신한다 |

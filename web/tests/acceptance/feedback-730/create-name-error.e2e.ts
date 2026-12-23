@@ -159,7 +159,7 @@ test.describe('next with an empty name (#730 7)', () => {
 		await expect(linkCard(page), '4단계로 가지 않는다').toHaveCount(0);
 		await expectNameError(page, field(page), '빈 이름으로 다음');
 		await expect(field(page), '포커스는 시즌 이름 칸').toBeFocused();
-		const e = await boxOf(page.getByText(EMPTY_NAME_ERROR, { exact: true }));
+		const e = await boxOf(alertWith(page).filter({ hasText: EMPTY_NAME_ERROR }));
 		const f = await boxOf(field(page));
 		expect(e.y, '오류 줄은 칸 아래').toBeGreaterThanOrEqual(f.y + f.height - 1);
 		expect(Math.abs(e.x - f.x), '오류 줄은 칸 왼쪽에 맞춘다').toBeLessThanOrEqual(8);
@@ -219,6 +219,8 @@ test.describe('after the error is shown (#730 7)', () => {
 	test('typing_one_visible_letter_removes_the_error_at_once_without_pressing_next', async ({ page }) => {
 		await openCustomStep3(page);
 		await showEmptyError(page);
+		// 포커스 이동(6번)과 따로 보려고 칸을 눌러 들어간 뒤 적는다
+		await field(page).click();
 		await page.keyboard.type('우');
 		await expect(field(page)).toHaveValue('우');
 		await expectNoNameError(page, field(page), '보이는 글자를 하나 적음');
@@ -233,6 +235,7 @@ test.describe('after the error is shown (#730 7)', () => {
 		await field(page).fill('');
 		await blurAll(page);
 		await showEmptyError(page);
+		await field(page).click();
 		await page.keyboard.type('나');
 		await blurAll(page);
 		await expectNoNameError(page, field(page), '글자를 적음');
@@ -242,6 +245,7 @@ test.describe('after the error is shown (#730 7)', () => {
 	test('typing_only_spaces_after_the_error_keeps_the_error', async ({ page }) => {
 		await openCustomStep3(page);
 		await showEmptyError(page);
+		await field(page).click();
 		await page.keyboard.type('  ');
 		await expect(field(page)).toHaveValue('  ');
 		// 화면이 입력을 처리한 뒤(두 프레임)에도 오류가 남는다
@@ -321,6 +325,7 @@ test.describe('empty name together with a past time (#730 7)', () => {
 		await emptyAndPast(page);
 		await expect(pastError(page).first()).toBeVisible();
 		const nameErr = await boxOf(page.getByText(EMPTY_NAME_ERROR, { exact: true }));
+		// 지난 시각 오류 줄도 글 줄로 잰다(두 줄의 위아래만 본다)
 		const past = await boxOf(pastError(page).first());
 		if (nameErr.y < past.y) {
 			await expect(field(page), '이름 오류가 위: 포커스는 시즌 이름 칸').toBeFocused();
