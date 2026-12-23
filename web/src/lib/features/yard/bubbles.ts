@@ -28,13 +28,20 @@ async function mark(key: SeenKey): Promise<void> {
 	}
 }
 
+/**
+ * 초대 말풍선을 이 진입에 띄우나: 함께한 사람이 아니고 내 답도 하나 없고(나만 보는 답만 있는 사람은 이미 남겨 본 사람, #420 P8)
+ * 이 시즌의 말풍선을 이 기기에서 본 적이 없다. "처음 한 번"은 시즌마다 하나다(공개 전에 닫았으면 공개 후에도 다시 뜨지 않는다, #717).
+ */
+export async function inviteDue(code: string, who: { isParticipant: boolean; hasAnswer: boolean }): Promise<boolean> {
+	return !who.isParticipant && !who.hasAnswer && !(await seen(inviteKey(code)));
+}
+
 /** 이번 진입에 띄울 말풍선. 첫 진입 안내를 고르면 "봄"을 바로 적는다 */
 export async function entryBubble(
 	code: string,
 	who: { isParticipant: boolean; hasAnswer: boolean; closed?: boolean }
 ): Promise<EntryChoice> {
-	// 함께한 사람이 아니고 내 답도 하나 없을 때만(나만 보는 답만 있는 사람은 이미 남겨 본 사람, #420 P8)
-	if (!who.isParticipant && !who.hasAnswer && !(await seen(inviteKey(code)))) return 'invite';
+	if (await inviteDue(code, who)) return 'invite';
 	// 둘러보기(#462): 초대 말풍선이 없는 진입에서 이 기기에 공개 전 판 표시가 없고 닫힌 시즌이 아니면. 첫 진입 안내 자리에 든다
 	if (who.closed !== true && (await tourPending('before'))) return 'tour';
 	if (who.hasAnswer && (await seen(hintKey(code)))) return null;
@@ -48,7 +55,7 @@ export function inviteBubbleSeen(code: string): Promise<void> {
 }
 
 /**
- * 공개 후 첫 진입 안내(flows 7 "마당 구성" Q7-18, #201). 초대 말풍선은 공개 후에 띄우지 않는다(그 문장은 공개 전 문장이다).
+ * 공개 후 첫 진입 안내(flows 7 "마당 구성" Q7-18, #201). 초대 말풍선이 뜨는 진입(`inviteDue`)에는 띄우지 않는다(#717).
  * - read: 읽는 사람 중 내 답이 있는 사람. 공개 후 이 기기에서 처음 한 번.
  * - owner: 내 답이 없는 시즌 주인. 들어올 때마다.
  * - outsider: 함께하지 않은 사람(로그인 전 포함). 들어올 때마다("남기면 읽는다").
@@ -56,7 +63,7 @@ export function inviteBubbleSeen(code: string): Promise<void> {
 export type RevealedHint = 'read' | 'owner' | 'outsider';
 
 /** 공개 후 마당 가운데 말풍선: 첫 진입 안내 셋 또는 공개일 질문 말풍선(2-7, 읽기 시트를 처음 닫을 때 한 번) */
-export type CenterBubble = RevealedHint | 'reveal_question';
+export type CenterBubble = RevealedHint | 'reveal_question' | 'invite';
 
 const revealedHintKey = (code: string): SeenKey => `seen:hint-revealed-${code}`;
 

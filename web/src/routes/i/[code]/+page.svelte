@@ -102,6 +102,8 @@
 	import {
 		entryBubble,
 		inviteBubbleSeen,
+		inviteDue,
+		inviteText,
 		leaveToOrigin,
 		noteYardNavigation,
 		yardBackLabel,
@@ -333,7 +335,10 @@
 			bubble = null;
 			// 둘러보기 공개 후 판(#462): 연출이 열리는 진입·닫힌 시즌의 함께하지 않은 사람에게는 없다. 뜨는 진입에는 첫 진입 안내가 없다
 			const revealPending = canRead && viewer !== null && !viewer.revealSeen;
-			if (!revealPending && !(res.value.closed && !canRead) && (await tourPending('after'))) {
+			// 함께하지 않은 사람의 처음 진입은 초대 말풍선 하나(공개 후에도, 닫힌 시즌에서도, #717). 뜨는 진입에는 첫 진입 안내·둘러보기가 없다
+			if (await inviteDue(res.value.code, { isParticipant: canRead, hasAnswer: mine.size > 0 })) {
+				center = 'invite';
+			} else if (!revealPending && !(res.value.closed && !canRead) && (await tourPending('after'))) {
 				center = null;
 				tourKind = 'after';
 			} else {
@@ -365,6 +370,13 @@
 		view = 'yard';
 		await resumeKakao(res.value.code);
 	}
+
+	/** 초대 말풍선 글: 마당 그림을 고르는 `revealed` 하나에서 본문도 정한다(#717) */
+	const inviteLines = $derived(
+		season
+			? inviteText(season, revealed, revealDay(season.revealAt))
+			: { speaker: '', lines: [] as readonly string[] }
+	);
 
 	/** 진입 말풍선을 정한다. 'tour'는 말풍선이 아니라 둘러보기(공개 전 판) 예약이다 */
 	function setEntryBubble(b: EntryChoice) {
@@ -520,6 +532,12 @@
 
 	function openManage() {
 		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }), { state: { manageFromYard: true } });
+	}
+
+	/** 공개 후 마당 가운데 말풍선을 닫는다. 초대 말풍선은 이 기기에서 다시 띄우지 않는다 */
+	function closeCenter(kind: CenterBubble) {
+		center = null;
+		if (kind === 'invite' && season) void inviteBubbleSeen(season.code);
 	}
 
 	function closeBubble(kind: 'invite' | 'hint') {
@@ -1651,7 +1669,8 @@
 			roster={viewer?.participants ?? []}
 			loggedIn={auth.status === 'in'}
 			bubble={center}
-			onbubbleclose={() => (center = null)}
+			invite={inviteLines}
+			onbubbleclose={closeCenter}
 			onTree={openSheet}
 			onsign={openPeople}
 			onback={() => void leaveYard()}
@@ -1669,6 +1688,7 @@
 		{season}
 		participants={viewer?.participants ?? []}
 		{bubble}
+		invite={inviteLines}
 		loggedIn={auth.status === 'in'}
 		onbubbleclose={closeBubble}
 		onTree={openSheet}

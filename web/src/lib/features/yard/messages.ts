@@ -4,11 +4,15 @@ export const messages = {
 	/** 공개일 칩(proto-yard, 12-02) */
 	revealChip: (day: string) => `${day} 공개 예정`,
 	/**
-	 * 2: 초대 말풍선 본문 두 줄(12-06 8차). 말하는 이 줄 "{주인}님이 회고에 초대했어요"(9차)는 아직 없다.
-	 * 주인 닉네임이 빈 시즌의 줄은 52(`inviteOwnerless`, #188).
+	 * 2: 초대 말풍선 본문 두 줄. 시즌 상태별 셋(#717 Q1-717a, 01 화면 순서 2 "본문" 표, docs/content/reveal-after-invite-copy-717.md).
+	 * 어느 것을 쓰는지는 `invite-text.ts`가 정한다.
 	 */
 	inviteBubble: (day: string) => ['답을 하나 남겨 주세요.', `${day}에 함께 공개돼요.`] as const,
-	/** 52: 초대 말풍선 말하는 이 줄. 시즌 주인 닉네임이 빈 시즌(계약 seasons `owner_nickname` null, #99) */
+	inviteBubbleAfterReveal: ['답을 하나 남겨 주세요.', '남기면 모두의 답을 읽을 수 있어요.'] as const,
+	inviteBubbleClosed: ['이 시즌은 닫혔어요.', '지금은 답을 남길 수 없어요.'] as const,
+	/** 초대 말풍선 말하는 이 줄(9차, #188). 주인 닉네임이 있으면 */
+	inviteFrom: (owner: string) => `${owner}님이 회고에 초대했어요`,
+	/** 52: 말하는 이 줄. 시즌 주인 닉네임이 빈 시즌(계약 seasons `owner_nickname` null, #99) */
 	inviteOwnerless: '회고에 초대받았어요',
 	/** 3: 첫 진입 안내. 두 줄 */
 	entryHint: ['트리를 누르면', '질문에 답할 수 있어요'],

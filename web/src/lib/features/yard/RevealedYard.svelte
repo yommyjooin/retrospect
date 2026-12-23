@@ -31,6 +31,7 @@
 	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
+	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import Tour from './Tour.svelte';
@@ -47,7 +48,9 @@
 		roster: readonly SeasonParticipant[] | null;
 		loggedIn: boolean;
 		bubble: CenterBubble | null;
-		onbubbleclose: () => void;
+		/** 초대 말풍선 글(bubble이 'invite'일 때, #717) */
+		invite: InviteText;
+		onbubbleclose: (kind: CenterBubble) => void;
 		onTree: () => void;
 		onback: () => void;
 		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
@@ -71,6 +74,7 @@
 		roster,
 		loggedIn,
 		bubble,
+		invite,
 		onbubbleclose,
 		onTree,
 		onback,
@@ -227,15 +231,17 @@
 
 	// --- 가운데 말풍선 ---
 	$effect(() => {
-		if (bubble === null) return;
-		const close = () => onbubbleclose();
+		const kind = bubble;
+		if (kind === null) return;
+		const close = () => onbubbleclose(kind);
 		window.addEventListener('pointerdown', close, true);
 		window.addEventListener('keydown', close, true);
-		const timer = setTimeout(close, BUBBLE_MS);
+		// 초대 말풍선은 누를 때까지 떠 있다(01 Q1-2)
+		const timer = kind === 'invite' ? undefined : setTimeout(close, BUBBLE_MS);
 		return () => {
 			window.removeEventListener('pointerdown', close, true);
 			window.removeEventListener('keydown', close, true);
-			clearTimeout(timer);
+			if (timer !== undefined) clearTimeout(timer);
 		};
 	});
 
@@ -415,7 +421,14 @@
 					bind:clientHeight={bubbleHeight}
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
-					<p>{#each centerLines as line (line)}<span class="line">{line}</span>{/each}</p>
+					{#if bubble === 'invite'}
+						<p>
+							<span class="line">{invite.speaker}</span>
+							{#each invite.lines as line (line)}<span class="line">{line}</span>{/each}
+						</p>
+					{:else}
+						<p>{#each centerLines as line (line)}<span class="line">{line}</span>{/each}</p>
+					{/if}
 				</div>
 			{/if}
 		{/snippet}

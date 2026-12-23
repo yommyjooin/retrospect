@@ -167,6 +167,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 둘러보기 말풍선(#462) 두 파일
 		const yardTour = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-tour\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(yardTour?.[1]?.split(' ').sort()).toEqual(['after', 'before']);
+		// 초대 말풍선 본문 시즌 상태별(#717) 한 파일
+		const inviteAfterReveal = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-after-reveal\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(inviteAfterReveal?.[1]?.split(' ').sort()).toEqual(['bubble-body']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
