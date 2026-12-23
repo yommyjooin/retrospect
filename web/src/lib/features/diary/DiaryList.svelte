@@ -62,7 +62,18 @@
 	});
 
 	const groups = $derived(groupShelf(diary.seasons));
-	/** 받는 동안 옛 목록을 가린다(목록이 있고 아직 받지 못함) */
+	/** 받는 동안 옛 목록을 그리지 않는다(목록이 있고 아직 받지 못함) */
+	let mainEl = $state<HTMLElement>();
+	// 목록을 그린 높이를 적어 둔다: 바꾼 뒤 돌아와 다시 받는 동안 같은 높이를 비워 두어 스크롤 자리가 줄지 않게 한다
+	$effect(() => {
+		const el = mainEl;
+		if (!el) return;
+		const ro = new ResizeObserver(() => {
+			if (!veiled && diary.status === 'ready') diary.listHeight = el.offsetHeight;
+		});
+		ro.observe(el);
+		return () => ro.disconnect();
+	});
 	const veiled = $derived(diary.status !== 'ready' && diary.seasons.length > 0);
 </script>
 
@@ -79,11 +90,11 @@
 		{#if diary.status !== 'ready'}
 			<ScreenDots delay={400} />
 		{/if}
-		<!-- 시즌 안에서 바꾼 뒤 다시 받는 동안(#714): 옛 목록은 보이지 않고(visibility) 자리만 남겨 돌아온 스크롤 자리가 그대로다 -->
-		<main class:veiled inert={veiled}>
+		<!-- 시즌 안에서 바꾼 뒤 다시 받는 동안(#714): 옛 목록은 그리지 않고 높이만 남겨 돌아온 스크롤 자리가 그대로다 -->
+		<main bind:this={mainEl} style:min-height={veiled ? `${diary.listHeight}px` : undefined}>
 			{#if diary.status === 'ready' && diary.seasons.length === 0}
 				<p class="center">{messages.empty}</p>
-			{:else}
+			{:else if !veiled}
 				{#each groups as group, i (group.key)}
 					{@const open = isOpen(groups, i, diary.toggled)}
 					<section class="group">
@@ -137,9 +148,6 @@
 		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
 		background: var(--paper);
 		color: var(--tx);
-	}
-	main.veiled {
-		visibility: hidden;
 	}
 	main {
 		display: flex;

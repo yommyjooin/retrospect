@@ -28,6 +28,8 @@ class DiaryStore {
 	toggled = $state<Record<string, boolean>>({});
 	/** 시즌 안에서 서버 상태를 바꿨거나 다시 불렀다: 목록으로 돌아올 때 다시 받는다 */
 	dirty = false;
+	/** 목록을 그린 마지막 높이(px). 바꾼 뒤 다시 받는 동안 옛 목록 없이 이 높이를 비워 둔다 */
+	listHeight = 0;
 	/** 시즌 목록 화면에서 눌러 이 시즌 안 화면에 왔다(← 가 기록을 되돌려 보던 자리로 돌아간다). 길 이름 표시는 routes가 `setFromList`로 한다 */
 	fromList = false;
 	/** 시즌 안 화면에서 목록으로 가는 중이다: 목록이 받은 값을 그대로 쓴다 */
@@ -60,6 +62,7 @@ class DiaryStore {
 		this.moreState = 'idle';
 		this.toggled = {};
 		this.dirty = false;
+		this.listHeight = 0;
 		this.reuse = false;
 		this.refreshOnReturn = false;
 		this.notice = null;
