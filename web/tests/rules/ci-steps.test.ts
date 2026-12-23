@@ -195,6 +195,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			'list-cache-accounts',
 			'list-cache-changes',
 			'list-cache-edits',
+			'list-cache-more',
 			'reveal-bubble'
 		]);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
