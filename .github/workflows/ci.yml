@@ -542,8 +542,8 @@ jobs:
           for f in azit-window keepsake-room living-yard tree-ring yard-pause; do
             grep -q "acceptance/feedback-714-scene/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # #730 12-23 미리 보기 피드백 A 묶음(테마 칸·빈 이름 오류·이어진 누름·말풍선 시트 높이·나 고리 가운데·시작 카드)
-          for f in bubble-sheet-height create-double-press create-name-error create-theme read-sheet-me-ring start-cards-shape; do
+          # #730 12-23 미리 보기 피드백 A·B 묶음(관리 표·안내 글·연필·질문 줄·나 고리·알약, 테마 칸·빈 이름 오류·이어진 누름·말풍선 시트 높이·나 고리 가운데·시작 카드)
+          for f in bubble-sheet-height create-double-press create-name-error create-theme manage-table-rows note-text-size pencil-beside-text question-row-gap read-sheet-me-ring read-sheet-me-ring-3b1 start-cards-shape write-pill-2a; do
             grep -q "acceptance/feedback-730/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # #714 1b 묶음(아지트 불러오기 점·공개일 질문 말풍선 없음·목록 캐시·도착 엽서)
