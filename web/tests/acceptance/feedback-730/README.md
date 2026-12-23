@@ -159,7 +159,7 @@ QA 반려: `mock-keepsake.test.ts`는 기본 계정(0000)만 봤다. 새 번호(
 - `docs/design/flows/07-after-reveal.md` "[질문] 칸: 접힌 줄과 펼침" 표 "내 얼굴"(3b-1), "내 얼굴과 고리의 가운데", "줄 간격"(4A).
 - `docs/design/flows/10-season-manage.md` 10-B "관리 정보 표의 줄 모양"(8B), Q10-15(시즌 이름 줄이지 않음).
 - `docs/design/flows/16-owner-decisions.md` "미리 보기 모양 3·4·8번 (#730)".
-- 값: `design/current/feedback-730d.md` "정함 기록" 표(3b-1 금 고리 3px 한 겹·칸 2px 먹 테두리 / 4A 위아래 14·사이 8 / 8B 두 층·화살표 값 줄 / 14 연필 8칸 × 2px = 16), `feedback-730d.html` 2번 안 A(`.tool` 48, `.pill` 36·테두리 2·`--t-label`·gap 6·안쪽 여백 왼 10 오른 14), 14번(`.wline` gap 8).
+- 값: `design/current/feedback-730d.md` "정함 기록" 표(3b-1 금 고리 3px 한 겹·칸 2px 먹 테두리 / 4A 위아래 14·사이 8 / 8B 두 층·화살표 값 줄 / 14 연필 8칸 × 2px = 16), `feedback-730d.html` 2번 안 A(`.tool` 48, `.pill` 36·테두리 2·`--t-label`·gap 6·안쪽 여백 왼 12 오른 14, designer d04d3620), 14번(`.wline` gap 8).
 
 ## B 묶음 재는 법
 
@@ -221,13 +221,42 @@ QA 반려: `mock-keepsake.test.ts`는 기본 계정(0000)만 봤다. 새 번호(
 | 연필 16×16, 지우개 연필(24px) 없음(단추 안 그림은 연필 하나) | `pencil_is_16px_square_and_the_only_picture_{place}` |
 | 연필과 글자의 세로 가운데 차 ±1px | `pencil_and_text_share_a_vertical_center_within_1px_{place}` |
 | 연필 오른쪽 끝 ~ 글자 왼쪽 끝 = 시안 간격(알약 6, 쓰기 줄 8) ±1 | `pencil_sits_6px_left_of_the_text_{azit_bubble_edit,write_from_empty_pill}`, `pencil_sits_8px_left_of_the_text_read_sheet_write_line` |
-| 단추 안 연필 + 글자 자리(알약 왼끝 ~ 연필 12 = 테두리 2 + 여백 10, 글자 ~ 알약 오른끝 16 = 14 + 2, 연필은 알약 세로 가운데, 알약은 누르는 영역 가로 가운데) | `pencil_and_text_sit_in_the_pill_with_design_insets_{azit_bubble_edit,write_from_empty_pill}` |
+| 단추 안 연필 + 글자 자리(알약 바깥 끝 ~ 연필 = 테두리 + 12, 글자 ~ 알약 바깥 오른끝 = 14 + 테두리, 연필은 알약 세로 가운데, 알약은 누르는 영역 가로 가운데) | `pencil_and_text_sit_in_the_pill_with_design_insets_{azit_bubble_edit,write_from_empty_pill}` |
+
+### 10. 안내 글 크기 (`note-text-size.e2e.ts`, 대표 12-23 "ㅇㅇ"(14 A), "남은시간은 … 13으로 가야지", "1,2 둘다 제안대로")
+
+명세: `docs/design/system.md` 1-3 "안내 글"(`--t-note` 14 / 400 / 1.6 / `--tx-sub`)·"메타"(13, `--tx-meta`), 1-5 7항. 자리: `design/current/feedback-730d.md` "10번 정함 기록"·"10번 최종 표". 재는 법: 자리는 글자로 찾고(글이 그 문장인 가장 안쪽 보이는 요소), 계산된 `font-size`·`font-weight`·`line-height ÷ font-size`(1.6 ± 0.05)·`color`를 본다. 색은 그 요소의 부모 안에서 `var(--tx-sub)`·`var(--tx-meta)`를 풀어 본 값과 같아야 한다. 남은 시간 = "m:ss"를 품은 가장 안쪽 보이는 요소.
+
+| 명세 문장(A 14 `--t-note`) | 테스트 |
+|---|---|
+| 시즌 관리 개인정보 안내 | `manage_privacy_note_is_note_text` |
+| 프로필 수정 "한 번만 바꿀 수 있어요." | `profile_once_line_is_note_text` |
+| 계정 삭제 지울 시즌 안내 | `delete_preview_season_note_is_note_text` |
+| 처음 화면 로그인 방법 안내(13 → 14) | `landing_one_method_note_is_note_text` |
+| 로그인 시트 로그인 방법 안내(13 → 14) | `login_sheet_one_method_note_is_note_text` |
+| 믿음 문구: 번호, 닉네임 | `login_phone_trust_line_is_note_text`, `login_nickname_line_is_note_text` |
+| 혼자 시즌 안내([함께한 사람]) | `solo_season_people_note_is_note_text` |
+| 글쓰기 아래 줄("나만 보는 답이에요 ·") | `writer_private_line_is_note_text` |
+| 시즌 만들기 누가 카드 설명 | `create_who_card_line_is_note_text` |
+| 아지트 시작 카드 설명(13 → 14) | `azit_start_card_description_is_note_text` |
+| 말풍선 쓰기 시트 순서 안내(13 → 14) | `bubble_sheet_order_hint_is_note_text` |
+
+| 명세 문장(B 13, 경계) | 테스트 |
+|---|---|
+| 남은 시간 13 `--tx-meta`: 로그인 인증번호 단계, 계정 삭제 인증번호 단계 | `login_code_step_remaining_time_is_13px_meta`, `delete_code_step_remaining_time_is_13px_meta` |
+| 시트 맨 위 설명은 16 그대로 | `login_sheet_top_lead_stays_16px` |
+| 빈 상태 문장은 16 그대로 | `people_tab_empty_line_stays_16px` |
+| 날짜는 13 그대로 | `read_sheet_answer_date_stays_13px` |
+
+시험하지 못한 A 자리(글자를 시험이 알 수 없다. 문구가 명세·시험에 없다): 세트 카드 설명(`.tline`), 질문 순서 바꾸기 안내(관리 편집 모드), 다이어리 시즌 안 공개 전 안내, 글쓰기 임시 글 안내. 아지트 방 질문 미리보기 13 그대로(경계)도 글자를 몰라 빠졌다.
 
 ## B 묶음 모호한 점
 
-1. 2A·14는 planner 명세가 없다. 값은 시안 html에서 읽었다: 알약 안쪽 여백 왼 10 · 오른 14(`.pill { padding: 0 14px 0 10px }`). 시안 html "지금" 판의 말풍선 편집 알약은 앱과 같은 모양이라고 했지만, 지금 앱은 왼쪽 12(24px 연필 기준)라 2px 다르다. 16px 연필에서 왼 10이 맞는지 designer 확인이 필요하다. 시험은 시안 html 값(왼 12 = 2 + 10)을 쓴다.
-2. "단추 안에서 연필+글자 묶음이 가로 가운데(시안이 그렇다면)": 시안 알약은 좌우 여백이 10·14로 다르다. 그래서 "묶음이 알약 가로 가운데"가 아니라 "여백이 시안 값"으로 본다. 대표가 말한 "제대로 위치"가 대칭(가운데)이면 여백 값을 바꿔야 한다.
+1. (정함, designer d04d3620) 알약 안쪽 여백은 왼 12 · 오른 14, 연필–글자 6. 좌우가 다른 것은 아이콘 쪽 2px 광학 보정이다(연필 모서리가 비어 있다). 시험은 이 값을 쓴다(앞 판은 시안 html 10을 썼다).
+2. (정함, 같은 커밋) "가로 가운데"는 대칭 가운데가 아니라 위 여백 값으로 본다.
 3. 2A의 "누르는 영역 48"은 단추 요소 상자로 잰다(시안 `.tool` 48 안에 `.pill` 36). 단추를 36으로 두고 다른 방법(의사 요소 등)으로 누르는 영역을 넓히는 구현은 이 시험을 통과하지 못한다.
 4. 3b-1 "금 고리 한 겹"의 두께 3px는 명세 문장이 아니라 "정함 기록" 표 값이다. 명세 07은 값을 표로 넘긴다.
 5. 8B "줄 순서·접근 이름은 전과 같음": 앞 판 접근 이름 글을 명세가 적지 않는다. 시험은 `../flow-04/helpers.ts` `manageRow`처럼 "이름 글로 시작하는 단추 하나"와 위아래 순서(시즌 이름 → 질문 → 공개일 → 공개일 질문 → 지난 시즌으로 → 누가, 시안 html "지금" 판 순서)만 본다.
 6. 8B 공개일 질문이 둘 이상이면 둘째 줄부터 이름이 비는지(명세에 없음)는 보지 않는다. 시험은 공개일 질문 하나인 기본 시즌만 쓴다.
+7. 10번 A 자리 중 문구를 시험이 모르는 네 곳(세트 카드 설명, 질문 순서 안내, 다이어리 공개 전 안내, 임시 글 안내)과 경계 "아지트 방 질문 미리보기 13"은 시험이 없다. 문구를 명세(content 문서)에 적어 주면 같은 파일에 더한다.
+8. 10번 시즌 관리 안내·계정 삭제 안내·누가 카드 설명은 문구가 명세가 아니라 시안 md "10번 정함 기록" 표에 있다. 시험은 그 표의 글자를 쓴다.
