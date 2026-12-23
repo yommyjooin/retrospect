@@ -654,3 +654,20 @@
 ### P-4. 우리 기념품 카드·방(앞 시안 azit-1222-3)과 읽기 시트(`design/current/read-sheet-459-460.html`)
 - 가져올 점: 우표 칸·점선·가는 줄 바탕을 접힌 줄에 그대로 가져와 한 가족으로 묶음.
 - 피할 점: 답 개수를 줄에 크게 쓰는 것(개수 경쟁).
+
+## 12-22 #714 시안 2차 (트리 나 표시, 살아 있는 마당, 처음 들어가는 연출)
+
+### Q-1. 멀티플레이 내 캐릭터 표시 (itch.io 개발 일지 "players and how they want to see themselves")
+- URL: https://itch.io/devlog/105418/14-players-and-how-they-want-to-see-themselves.amp
+- 가져올 점: "나"를 알리는 단서를 한 가지에만 기대지 않는다. 발밑 고리 + 다른 단서 하나를 같이 둔다. 우리는 고리(모양) + 화면 읽기 "(나)"(글자)로 둔다.
+- 피할 점: 색 하나(주황)만으로 구분하기. 개발자 한 사람의 글이라 표준이 아니다(찾은 근거는 이것뿐).
+
+### Q-2. CSS 3D 어드벤트 달력 (문 열림 연출)
+- URL: https://raw.org/software/graphics/css-3d-advent-calendar/
+- 가져올 점: 문은 왼쪽 경첩에서 650ms 안팎으로 열린다. `aria-expanded`로 상태를 알리고 움직임 줄이기를 지킨다. 우리 "처음 들어가는 연출"의 문 열림 길이 기준(0.4초대).
+- 피할 점: 날짜로 문을 잠그고 하루에 한 칸씩 여는 달력 구조(연속 기록·달성 압박). 호버로만 내용을 보이는 것.
+
+### Q-3. 아늑한 게임의 배경 생명감 (Kitfox "Designing for Coziness", Ghost of Tsushima 동물 시스템 글)
+- URL: https://medium.com/kitfox-games/designing-for-coziness-d33d2519a59e · https://www.gamesradar.com/video-game-animals-stray-ghost-of-tsushima
+- 가져올 점: 배경 동물은 "있는 것만으로" 세계가 살아 있게 한다. 안전·부드러움·풍성함이 아늑함이다. 우리는 눌러야 하는 것이 아니라 보는 것만으로 되는 배경으로 둔다.
+- 피할 점: 동물 행동을 많이 관리하는 큰 시스템(우리는 규칙표 하나). 소리로 알리기(소리 없음). 배경에 목표·수집을 붙이는 것.

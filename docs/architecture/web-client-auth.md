@@ -49,7 +49,7 @@
 - 추천: 웹 로그인 응답 본문에 `token`이 없다(8절 서버 몫 1). 웹은 본문에 `token`이 와도 읽거나 저장하지 않는다.
 - 적용(#89): `features/auth/state.svelte.ts`. `routes/+layout.ts`가 시작 때 `checkSession()`(`GET /auth/me`, 200이면 이어서 `GET /me/profile`)을 부르고 화면을 막지 않는다. 마당은 시즌 요청과 함께 이 확인을 기다린다. 상태는 `auth.status`(`unknown`·`out`·`in`), `auth.userId`, `auth.nickname`, `auth.icon`(메모리)뿐이다(#118). 인증번호 확인 200이면 `markLoggedIn(user.id)`가 닉네임을 다시 읽고 다른 탭에 `login`을 알린다. 요청이 401이면 `markLoggedOut()`(쓰던 글은 남는다). 다른 탭의 `login`은 `GET /auth/me`를 다시, `logout`은 상태를 끄고 쓰던 글을 지운다. 인수 테스트(`tests/acceptance/flow-01/login-hang.e2e.ts` "web session is a cookie")가 토큰이 기기 저장소·요청 헤더·주소에 없음, 모든 API `fetch`의 `credentials: 'include'`·`cache: 'no-store'`를 본다.
 
-- 세션 세대(#485): `sessionEpoch()`(`state.svelte.ts`)는 새 세션이 생길 때만 1씩 오른다(`markLoggedIn`, `GET /auth/me`가 다른 user id로 로그인을 확인할 때). 로그아웃·401(`setOut`)에서는 오르지 않는다. 한마디(`features/answer` `CardComments`)가 요청을 보낼 때의 값을 기억했다가 401이 올 때 다르면 옛 세션의 늦은 401로 보고 무시한다(새 로그인을 끊지 않는다).
+- 세션 세대(#485): `sessionEpoch()`(`state.svelte.ts`)는 새 세션이 생길 때만 1씩 오른다(`markLoggedIn`, `GET /auth/me`가 다른 user id로 로그인을 확인할 때). 로그아웃·401(`setOut`)에서는 오르지 않는다. 한마디(`features/answer` `CardComments`)가 요청을 보낼 때의 값을 기억했다가 401이 올 때 다르면 옛 세션의 늦은 401로 보고 무시한다(새 로그인을 끊지 않는다). 받아 둔 목록(시즌 탭·다이어리·내 아지트, `lib/api/list-cache.ts`)도 이 세대로 믿을 만한지 가른다: 로그아웃·401·새 세션에 비우고, 보낼 때의 세대와 다른 응답은 두지 않는다(`web-client.md` 3-1).
 
 - 늦은 세션 확인 (#583, 2026-12-19 PM 명확화). 로그인 상태를 바꾸는 일은 일어난 순서대로 적용한다. 나중에 일어난 일이 이긴다.
   1. 상태를 바꾸는 일: 로그아웃(`markLoggedOut`: 요청의 401, 로그아웃 204, 계정 삭제 204, 다른 탭의 `logout`), 로그인(`markLoggedIn`), 세션 확인(`checkSession`·`recheckSession`의 `GET /auth/me` → `GET /me/profile`), 닉네임·아이콘 다시 읽기(`refreshProfile`).

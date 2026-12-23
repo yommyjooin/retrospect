@@ -18,7 +18,7 @@
 		/** 말풍선 편집 단추의 연필(#714, 3차 시안 S1): 12×12칸 */
 		'pencil-tool':
 			'M8 1h2v1h1v2h-1v1H9V4H8V3H7V2h1zM6 3h1v1h1v1h1v1H8v1H7v1H6v1H5v1H3v1H1v-2h1V9h1V8h1V7h1V6h1z',
-		/** 멈춤 ⏸·이어 보기 ▶(#644 방 아래 멈춤 단추(#677)) */
+		/** 정지 ⏸·재생 ▶(#644 방 아래 멈춤 단추(#677)) */
 		pause: 'M1 1h2v5H1zM4 1h2v5H4z',
 		play: 'M1 0h1v7H1zM2 1h1v5H2zM3 2h1v3H3zM4 3h1v1H4z',
 		/** 가로 점 셋(⋯) */

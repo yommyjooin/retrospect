@@ -50,6 +50,7 @@ import {
 	ownerWithoutAnswersWorld,
 	titleOf
 } from './visit-world';
+import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -508,7 +509,7 @@ test.describe('room keeps its size while loading and after a failure', () => {
 
 		api.on('GET /azits/{nickname}', (call, a) => ({ ...a.defaultReply(call), delayMs: 3000 }));
 		await page.goto(roomPath(O));
-		await expect(page.getByText(/불러오는 중/).first()).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 		const loading = await boxOf(ownerRoom(page, O), '방(불러오는 중)');
 		expect(sameBox(loaded, loading), `받은 뒤 ${fmt(loaded)} / 불러오는 중 ${fmt(loading)}`).toBe(true);
 

@@ -1,12 +1,17 @@
 // 공개 후 마당 15명 이하(시안 2-1·2-2·2-5·2-6·2-7): "공개 완료" 칩, 얼굴 장식(함께한 사람 = summary.participants, #679 PM 기본, 48px, 가나다순), 내 장식 "(나)",
 // 누르면 이름표 → 한 번 더 → 사람별 넘겨보기로 들어감(넘겨보기 안은 ② 몫), 모두 나만 보는 사람은 "아직 남겨 둔 답이 없어요",
-// 마당 머리(←·공유, 주인 "관리", 처음 온 사람은 없음), 첫 진입 안내, 공개일 질문 말풍선.
+// 마당 머리(←·공유, 주인 "관리", 처음 온 사람은 없음), 첫 진입 안내, 공개일 질문 말풍선 없음(12-23 #714 R3).
 // 모든 테스트는 viewer.reveal_seen: true(연출을 지난 상태)다. reveal_seen: false의 동작은 ③ 몫이라 보지 않는다.
 // 명세: design/current/flow-03-reveal.md 2-1–2-7·"기존 시안과 다른 점"·"토큰과 부품" 접근성, flow-03-reveal.html(aria-label),
 // docs/design/flows.md 0-5·0-6·7절(마당 구성, 누르는 곳 → 결과, 분기표). (#679) 서버는 summary.ornament_roster를 보내지 않는다.
 // 얼굴 장식 명단은 summary.participants다(PM 기본, 대표 답 대기. 명세의 "공개 전 참여자만"과 다르다: ../reveal-participants/README.md).
 import { expect, test, type Page } from "@playwright/test";
 import { expectReallyVisible } from "../visible";
+import {
+  expectNoBubble,
+  watchBubble,
+  watchOnYard,
+} from "../feedback-714b/bubble-watch";
 import {
   BODY,
   FIFTEEN,
@@ -23,7 +28,6 @@ import {
   HINT_READ,
   NAME_TAG_LINE,
   NO_SHARED_ANSWER,
-  RQ_BUBBLE,
   anyNameTag,
   backButton,
   beforeChip,
@@ -346,32 +350,37 @@ test.describe("first entry hint after reveal (flows 7 마당 구성)", () => {
   });
 });
 
-test.describe("reveal question bubble (2-7)", () => {
-  test("closing_the_reading_sheet_the_first_time_shows_the_reveal_question_bubble", async ({
+test.describe("no reveal question bubble (2-7 → 12-23 #714 R3: 없앰)", () => {
+  // 12-23 대표: "그 말풍선은 공개 후 읽기 시트를 닫을 때 보여주는 흐름이 이상한 것 같아. 이 흐름으로 유지할거라면 없애는게 낫고 아니면 로직 수정"
+  // → PM 12-23: 말풍선을 없앤다. 앞 판 이름: closing_the_reading_sheet_the_first_time_shows_the_reveal_question_bubble,
+  // the_reveal_question_bubble_shows_only_once, the_owner_also_gets_the_reveal_question_bubble. 닫는 방법 넷은 ../feedback-714b/reveal-bubble.e2e.ts
+  test("closing_the_reading_sheet_the_first_time_shows_no_reveal_question_bubble", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
+    await watchBubble(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE)).toBe(true);
+    await watchOnYard(page);
+    await expectNoBubble(page);
   });
 
-  test("the_reveal_question_bubble_shows_only_once", async ({ page }) => {
+  test("opening_and_closing_the_reading_sheet_twice_shows_no_reveal_question_bubble", async ({
+    page,
+  }) => {
     await installApi(page);
     await openYard(page);
+    await watchBubble(page);
     await openReadSheet(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE)).toBe(true);
     await openReadSheet(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE, 2500), "두 번째 닫기").toBe(
-      false,
-    );
+    await watchOnYard(page);
+    await expectNoBubble(page);
   });
 
-  test("the_owner_also_gets_the_reveal_question_bubble", async ({ page }) => {
-    // flows 7 공개일 질문 "알림": 함께한 사람(시즌 주인 포함)에게만
+  test("the_owner_gets_no_reveal_question_bubble_either", async ({ page }) => {
     await installApi(page, {
       viewerIsOwner: true,
       nickname: OWNER,
@@ -379,7 +388,9 @@ test.describe("reveal question bubble (2-7)", () => {
     });
     await openYard(page);
     await openReadSheet(page);
+    await watchBubble(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE)).toBe(true);
+    await watchOnYard(page);
+    await expectNoBubble(page);
   });
 });

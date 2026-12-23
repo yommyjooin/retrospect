@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendMock = vi.hoisted(() => vi.fn());
-vi.mock('#lib/api/index.js', () => ({ send: sendMock }));
+vi.mock('#lib/api/index.js', () => ({ send: sendMock, clearLists: vi.fn() }));
 vi.mock('./session', () => ({ startSession: () => Promise.resolve({}) }));
 vi.mock('#lib/platform/index.js', () => ({ getPlatform: () => Promise.resolve({ session: { notify: vi.fn() } }) }));
 vi.mock('./events', () => ({ emitLogin: vi.fn(), emitLogout: vi.fn() }));

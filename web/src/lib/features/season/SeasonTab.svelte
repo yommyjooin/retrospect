@@ -15,7 +15,7 @@
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import { commonMessages, type LoadFailure } from '#lib/ui/messages.js';
-	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
+	import { cachedSeasonList, cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
 	import { messages } from './messages';
 
 	let {
@@ -32,24 +32,33 @@
 	} = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed'; reason: LoadFailure } | { kind: 'ready'; cards: SeasonCard[] };
-	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed', reason: 'no_response' } : { kind: 'loading' })));
+	/** 처음 보이는 것: 받아 둔 목록이 있으면 그것(목록 캐시, 뒤에서 다시 받는다), 없으면 불러오는 중 */
+	function first(): View {
+		if (blocked) return { kind: 'failed', reason: 'no_response' };
+		const kept = cachedSeasonList();
+		return kept ? { kind: 'ready', cards: kept } : { kind: 'loading' };
+	}
+	let view = $state<View>(untrack(first));
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 
-	async function load() {
+	/** `quiet`: 받아 둔 목록을 보이는 채로 뒤에서 다시 받는다. 실패해도 알리지 않고 받아 둔 목록을 그대로 둔다 */
+	async function load(quiet = false) {
 		const mine = (token += 1);
-		view = { kind: 'loading' };
+		if (!quiet) view = { kind: 'loading' };
 		const res = await loadSeasonList();
 		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 새 세션 뒤의 옛 401은 `send`가 거른다(계약 15)
 		if (res.kind === 'unauthorized') onunauthorized();
 		if (mine !== token) return;
 		if (res.kind === 'unauthorized') return;
-		if (res.kind === 'failed') view = { kind: 'failed', reason: res.reason };
+		if (res.kind === 'failed') {
+			if (!quiet) view = { kind: 'failed', reason: res.reason };
+		}
 		else view = { kind: 'ready', cards: res.cards };
 	}
 
 	onMount(() => {
-		if (!blocked) void load();
+		if (!blocked) void load(view.kind === 'ready');
 		return () => (token += 1);
 	});
 
@@ -74,7 +83,7 @@
 		<div class="body">
 			<div class="failbox" role="alert">
 				<p>{messages.tab.loadFailed}</p>
-				<button type="button" class="btn ghostline full" onclick={blocked ? blocked.retry : load}>{commonMessages.retry}</button>
+				<button type="button" class="btn ghostline full" onclick={blocked ? blocked.retry : () => void load()}>{commonMessages.retry}</button>
 			</div>
 		</div>
 	{:else if view.cards.length === 0}
