@@ -127,7 +127,6 @@
 		border-radius: var(--r);
 		background: var(--paper);
 		color: var(--tx);
-		box-shadow: var(--shadow);
 	}
 	.btn {
 		display: flex;

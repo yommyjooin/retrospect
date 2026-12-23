@@ -32,8 +32,8 @@
 	--sp-5: 20px;
 	--sp-6: 24px;
 	--sp-8: 32px;
-	--shadow: 0 4px 0 var(--ink);
-	--shadow-press: 0 1px 0 var(--ink);
+	--shadow: 0 2px 0 var(--ink);
+	--shadow-press: none;
 	--dot-size: 8px;
 	--dot-gap: 8px;
 	--dot-color: var(--gold);
@@ -74,7 +74,10 @@
 	--t-code: 700 var(--fs-6) / var(--lh-one) var(--f-body);
 	--pad: 20px;
 	--tab-h: 64px;
-	--btn-h: 56px;
+	--btn-h-fixed: 52px;
+	--btn-h-in: 48px;
+	--btn-h: var(--btn-h-fixed);
+	--input-h: 56px;
 	--row-h: 56px;
 	/* 기념품 우표 열두 색(12-22 #691, system.md 7-1, 시안 azit-1222.md "우표 색 돌림 규칙"). 번호 = 우표 색 번호, 면 위 그림 대비 6.7 이상 */
 	--postage-0-face: #BDEFCE;

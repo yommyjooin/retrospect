@@ -320,7 +320,6 @@
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: #fff;
-		box-shadow: 0 3px 0 var(--ink);
 	}
 	.et {
 		flex: 1;

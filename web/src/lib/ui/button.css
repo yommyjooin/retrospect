@@ -1,4 +1,4 @@
-/* 아직 없음: 테마 바탕 위 변형(--on-bg 테두리)과 누름 모양(2px 내려앉음). 필요하면 여기에 더한다.
+/* 보조 버튼 누름은 아래 :active(2px 내려앉음)다. 테마 바탕 위 변형(--on-bg 테두리)은 아직 없다. 필요하면 여기에 더한다.
    보조 버튼·작은 버튼·글자 링크 공용 모양(system.md 5-1 버튼 표). 화면마다 높이·글자를 따로 두지 않는다.
    화면의 scoped `.btn`(0,2,0)보다 높게 `button.btn.line`(0,2,1)로 쓴다. 꺼진 모양은 화면의 `.btn:disabled`가 덮는다. */
 button.btn.line,
@@ -8,7 +8,7 @@ a.btn.line {
 	justify-content: center;
 	gap: 6px;
 	width: 100%;
-	min-height: 52px;
+	min-height: var(--btn-h);
 	padding: 0 16px;
 	border: 2px solid var(--line);
 	border-radius: var(--r);
@@ -17,6 +17,13 @@ a.btn.line {
 	box-shadow: none;
 	font: var(--t-button);
 	cursor: pointer;
+}
+
+/* 누르면 2px 내려앉는다(system.md 3절). 그림자는 눌림에서 0이다. 글자 링크(.ghost)는 내려앉지 않는다 */
+button.btn:not(.ghost):active:not(:disabled),
+a.btn:not(.ghost):active,
+button.btn.pressed:not(.ghost) {
+	transform: translateY(var(--btn-press-y, 2px));
 }
 
 button.btn.line.sm,
@@ -52,5 +59,4 @@ button.btn.primary {
 button.btn.primary:active:not(:disabled),
 button.btn.primary.pressed {
 	box-shadow: var(--btn-shadow-press, none);
-	transform: translateY(var(--btn-press-y, 2px));
 }

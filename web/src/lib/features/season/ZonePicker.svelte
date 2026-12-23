@@ -54,6 +54,5 @@
 		background: var(--paper);
 		outline: 3px solid var(--ink);
 		outline-offset: 2px;
-		box-shadow: var(--shadow-press);
 	}
 </style>

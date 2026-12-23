@@ -42,7 +42,7 @@
 	}
 </script>
 
-<Sheet title={m.title} {onclose}>
+<Sheet size="fit" title={m.title} {onclose}>
 	<div class="invite">
 		<p class="lead">{m.line}</p>
 		<div class="linkbox">

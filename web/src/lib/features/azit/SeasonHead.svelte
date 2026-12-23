@@ -85,7 +85,7 @@
 	}
 	/* 내린 뒤 상태의 아래 선: 줄 높이를 바꾸지 않으려고 그림자로 긋는다 */
 	.bar.scrolled {
-		box-shadow: 0 2px 0 var(--ink);
+		box-shadow: var(--shadow);
 	}
 	.bt {
 		flex: 1;

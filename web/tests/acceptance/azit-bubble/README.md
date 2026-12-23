@@ -152,9 +152,9 @@
 | 내 아지트 | 멈춤 단추(옛 멈춤 배지) | `button` 이름 "정지"/"재생", 보이는 글자 "정지"/"재생"(12-23 #714 R6: 대표 "내 아지트 멈춤 단추도 같게"에 "응". 앞 판 "말풍선 멈추기"/"멈추기"), 편집 단추 바로 왼쪽 같은 줄(세로로 겹침), 방 안 아래쪽 절반 | flows 항목 표, "멈춤 단추 글자" |
 | 내 아지트 | 초점 | Tab 순서 멈춤 단추 → 편집 단추 → 방 아래. 쓰기 시트를 닫으면(닫기·Esc·저장, 말풍선을 눌러 열었어도) 초점은 편집 단추. 초점이 있던 멈춤 단추가 없어지면(움직임 줄이기 켜짐) 편집 단추로 | flows "키보드와 초점" 1–5 |
 | 내 아지트 | 자리 고정·겹침 | 멈춤 단추가 생기거나 없어져도(움직임 줄이기, 하나로 저장) 편집 단추 자리 차이 1px 미만. 두 단추는 내 아이콘·말풍선 글·받은 기념품 그림과 겹치지 않는다(390·375·360×640·1280) | flows "자리 고정"·"겹침"·경계 "390·375·360·1280" |
-| 말풍선 | 그림자 | 보이는 글을 품은 요소에서 조상 5단계까지(요소·`::before`·`::after`) 처음 찾은 `box-shadow` 또는 `filter: drop-shadow`의 세로 거리가 1px(±0.25). 내 말풍선·안내 말풍선·남의 방 말풍선 | 12-21 #644 1차 대표 "말풍선 그림자는 1px로", QA 권고 |
+| 말풍선 | 그림자 | 보이는 글을 품은 요소에서 조상 5단계까지(요소·`::before`·`::after`) 처음 찾은 `box-shadow` 또는 `filter: drop-shadow`의 세로 거리가 2px(±0.25). 내 말풍선·안내 말풍선·남의 방 말풍선 | 12-22 system.md 3절 떠 있는 것 `--shadow` 2px(#691 조각 A, 12-21 #644 1차 "1px"을 덮음) |
 
-새 파일: `buttons.e2e.ts`(자리·모양·이름·보이는 조건·초점·터치·폭 넷), `shadow.e2e.ts`(그림자 1px).
+새 파일: `buttons.e2e.ts`(자리·모양·이름·보이는 조건·초점·터치·폭 넷), `shadow.e2e.ts`(그림자 2px, 12-22에 1px에서 바꿈).
 
 바꾼 기존 테스트(acceptance-change):
 - `mine.e2e.ts`: `my_bubble_is_one_button_named_edit_bubble_with_the_first_text_and_no_count` → `my_bubble_is_text_not_a_button_and_the_room_has_one_edit_button_named_bubble_edit`. `my_bubble_button_is_at_least_48px_tall` 지움(`buttons.e2e.ts` 48×48이 대신). `empty_azit_guide_is_one_button_named_write_bubble_while_either_guide_shows` → `empty_azit_guide_is_text_not_a_button_and_the_edit_button_stays_while_either_guide_shows`. `pressing_the_guide_opens_…` → `mouse_pressing_the_guide_opens_…`(글을 마우스로 누름). `pressing_my_bubble_opens_…` → `mouse_pressing_my_bubble_opens_…`. 움직임 줄이기 안내 누름도 글을 마우스로. 안내 단추 수 확인을 편집 단추 수 또는 옛 단추 없음으로.

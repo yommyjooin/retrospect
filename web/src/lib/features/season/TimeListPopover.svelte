@@ -118,7 +118,7 @@
 		color: var(--ink);
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		outline: none;
 	}
 	@media (prefers-reduced-motion: no-preference) {

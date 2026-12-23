@@ -677,6 +677,7 @@
 	}
 	.otprow .btn {
 		margin-left: auto;
+		min-height: var(--btn-h-in);
 	}
 	.btn {
 		display: inline-flex;

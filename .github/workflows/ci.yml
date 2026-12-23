@@ -446,6 +446,10 @@ jobs:
           for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm replace-confirm-401 tap-to-edit save-states more-menu-box focus-color sheet-height; do
             grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 버튼 그림자·떠 있는 것·단추 크기와 시트 높이 규칙(#691 조각 A)
+          for f in shadow floating size-and-sheet input-height; do
+            grep -q "acceptance/button-rules/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 마당 내 답 지우기(#525)
           for f in flow window-lines failures same-window; do
             grep -q "acceptance/madang-delete/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"

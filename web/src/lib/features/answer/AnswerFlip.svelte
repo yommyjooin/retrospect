@@ -459,7 +459,7 @@
 		color: var(--ink);
 		border: 2px solid var(--ink);
 		border-radius: 14px;
-		box-shadow: 0 5px 0 var(--ink);
+		box-shadow: var(--shadow);
 	}
 	.leaf::before {
 		content: '';
@@ -601,8 +601,10 @@
 		border-radius: 50%;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 3px 0 var(--ink);
 		cursor: pointer;
+	}
+	.rbtn:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.rbtn:disabled {
 		opacity: 0.4;

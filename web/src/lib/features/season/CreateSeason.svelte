@@ -550,20 +550,20 @@
 		{/snippet}
 	</QuestionEditSheet>
 {:else if sheet?.kind === 'failed'}
-	<Sheet title={m.failedTitle} onclose={closeSheet}>
+	<Sheet size="fit" title={m.failedTitle} onclose={closeSheet}>
 		<div class="sheetbody">
 			<p class="lead">{m.failedLine}</p>
 			<button type="button" class="btn line" onclick={retry}>{m.retry}</button>
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'limited'}
-	<Sheet title={m.limitedTitle} onclose={closeSheet}>
+	<Sheet size="fit" title={m.limitedTitle} onclose={closeSheet}>
 		<div class="sheetbody">
 			<p class="lead">{m.limitedLine(sheet.hours)}</p>
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'quit'}
-	<Sheet title={m.quitTitle} onclose={closeSheet}>
+	<Sheet size="fit" title={m.quitTitle} onclose={closeSheet}>
 		<div class="sheetbody">
 			<p class="lead">{m.quitLine}</p>
 			<button type="button" class="btn line" onclick={closeSheet}>{m.quitKeep}</button>
@@ -629,8 +629,14 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		box-shadow: var(--shadow);
 		cursor: pointer;
+	}
+	.tset:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
+	/* 고른 카드는 이미 한 번 내려앉아 있다. 누르면 그만큼 더 내려앉는다 */
+	.tset[aria-checked='true']:active:not(:disabled) {
+		transform: translateY(calc(var(--btn-press-y, 2px) * 2));
 	}
 	/* 고른 카드: 바탕 --cta-soft + 눌림 + 체크 원. 바깥 줄은 고른 표시로 쓰지 않는다(#675 2절). 포커스 고리는 카드에서 띄운다 */
 	.tset:focus-visible {
@@ -639,8 +645,7 @@
 	}
 	.tset[aria-checked='true'] {
 		background: var(--cta-soft);
-		transform: translateY(3px);
-		box-shadow: var(--shadow-press);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.tset.off {
 		background: var(--paper2);
@@ -737,11 +742,13 @@
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: #fff;
-		box-shadow: 0 3px 0 var(--ink);
 		transition: background 300ms;
 		color: var(--ink);
 		text-align: left;
 		cursor: pointer;
+	}
+	.qbtn:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.qt {
 		flex: 1;
@@ -784,6 +791,9 @@
 		gap: 8px;
 		list-style: none;
 	}
+	.rqcard:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	.rqcard {
 		display: flex;
 		width: 100%;
@@ -796,7 +806,7 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 다듬기 줄(.qbtn)은 그림자를 둔다 */
+		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 다듬기 줄(.qbtn)도 평평하다 */
 		box-shadow: none;
 		cursor: pointer;
 	}
