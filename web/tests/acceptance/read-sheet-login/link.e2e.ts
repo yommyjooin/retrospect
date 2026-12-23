@@ -6,7 +6,7 @@
 // 맨 아래 가운데로 옮겨주고, 주황색으로". 앞 판(#262)의 "맨 위 한 줄 바로 아래 밑줄 글자 링크" 테스트는 이 판으로 바꿨다(README).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seedsWithoutMe, standardSeeds, q, REVEAL_QUESTION } from '../flow-03/fake-api';
-import { leaveButton, outsiderTree, peopleTab, questionsTab, readSheet, readTree, writeChip } from '../flow-03/helpers';
+import { exactFoldRow, leaveButton, outsiderTree, peopleTab, questionsTab, readSheet, readTree, writeChip } from '../flow-03/helpers';
 import { expectReallyVisible } from '../visible';
 import {
 	LINK_NAME,
@@ -171,7 +171,8 @@ test.describe('who sees the button (1-C 누가 보나, 언제)', () => {
 		await page.goto(YARD_PATH);
 		await expect(readTree(page)).toBeVisible();
 		await ensureReadSheet(page, readTree);
-		await expect(readSheet(page).getByRole('button', { name: q(0).text, exact: true })).toBeVisible();
+		// 함께한 사람(나)은 질문 0에 내 답이 있어 접힌 줄 이름이 "{질문}, 내 답 있음"이다(07 "[질문] 칸" 접근성 줄, #714)
+		await expect(exactFoldRow(page, q(0), true)).toBeVisible();
 		await page.waitForTimeout(500);
 		await expect(anyLoginLinkTrace(page)).toHaveCount(0);
 		await peopleTab(page).click();

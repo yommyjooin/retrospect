@@ -302,7 +302,8 @@ test.describe('yard link', () => {
 		expect(await reallyVisibleProblem(yardLink(page))).toBeNull();
 	});
 
-	test('focus_goes_back_then_yard_link_then_the_first_answer_card', async ({ page, browserName }) => {
+	test('focus_goes_back_then_yard_link_then_owner_row_link_then_the_first_answer_card', async ({ page, browserName }) => {
+		// 11 "시즌 안 화면" 표 "초점 순서" 남의 아지트(4ba69bff, 12-23 #723): ← → 마당 보기 → 주인 줄 링크(O의 방, 자리 표 13) → 목록 카드
 		test.skip(browserName === 'webkit', 'WebKit은 Tab이 링크를 건너뛴다(기기 설정)');
 		await openSeason(page);
 		const back = await backArrow(page);
@@ -310,12 +311,21 @@ test.describe('yard link', () => {
 		await page.keyboard.press('Tab');
 		await expect(yardLink(page)).toBeFocused();
 		await page.keyboard.press('Tab');
+		const third = await page.evaluate(() => {
+			const a = document.activeElement;
+			const href = a instanceof HTMLAnchorElement ? decodeURIComponent(new URL(a.href).pathname) : null;
+			return { href, text: a?.textContent ?? '', inArticle: !!a?.closest('article, [role="article"]') };
+		});
+		expect(third.href, '셋째 초점은 O의 방으로 가는 주인 줄 링크').toBe(`/azit/${O}`);
+		expect(third.text, '주인 줄(닉네임 글이 든 링크)').toContain(O);
+		expect(third.inArticle, '주인 줄은 답 카드가 아니다').toBe(false);
+		await page.keyboard.press('Tab');
 		const inFirst = await page.evaluate(() => {
 			const a = document.activeElement;
 			const first = document.querySelector('article, [role="article"]');
 			return !!a && !!first && (a === first || first.contains(a));
 		});
-		expect(inFirst, '셋째 초점은 첫 답 카드 안').toBe(true);
+		expect(inFirst, '넷째 초점은 첫 답 카드 안').toBe(true);
 	});
 
 	test('back_bar_title_does_not_push_the_yard_link_and_is_cut_with_an_ellipsis', async ({ page }) => {
