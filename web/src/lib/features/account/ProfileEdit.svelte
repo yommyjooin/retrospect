@@ -722,7 +722,7 @@
 		box-sizing: border-box;
 	}
 	.once {
-		font: var(--t-body);
+		font: var(--t-note);
 		color: var(--tx-sub);
 	}
 	.nm {

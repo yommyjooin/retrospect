@@ -563,8 +563,8 @@
 		color: var(--link);
 	}
 	.tn {
-		font: var(--t-meta);
-		color: var(--tx-meta);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 	.sr-only {
 		position: absolute;
@@ -657,7 +657,7 @@
 		flex: 1;
 		padding: 12px 0;
 		color: var(--tx-sub);
-		font: var(--t-body);
+		font: var(--t-note);
 	}
 	/* 나만 보는 답: 글은 제 너비만, 링크는 글 바로 뒤(12-06 2차 "한 덩어리") */
 	.w.tight {

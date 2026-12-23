@@ -174,8 +174,8 @@
 	}
 	.note {
 		margin-top: 2px;
-		font: var(--t-meta);
-		color: var(--tx-meta);
+		font: var(--t-note);
+		color: var(--tx-sub);
 		text-align: center;
 	}
 	.after {

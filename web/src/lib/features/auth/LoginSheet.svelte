@@ -527,7 +527,7 @@
 				{/if}
 			{/if}
 		{:else if step === 'phone'}
-			<p class="lead">{messages.phoneTrust}</p>
+			<p class="lead note-size">{messages.phoneTrust}</p>
 			<form class="form" onsubmit={submitPhone} novalidate>
 				<Field
 					label={messages.phoneLabel}
@@ -586,7 +586,7 @@
 				<InlineNote kind="wait" text={waitText(otpWait.wait)} />
 			{/if}
 		{:else}
-			<p class="lead">{messages.nicknameLine}</p>
+			<p class="lead note-size">{messages.nicknameLine}</p>
 			<div class="face">
 				<div class="face-box">
 					{#if faceShown}
@@ -660,13 +660,21 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
+	/* 믿음 문구(번호·닉네임 안내)는 안내 글 14, 같은 .lead의 로그인 설명은 16(#730 10번) */
+	.lead.note-size {
+		font: var(--t-note);
+	}
 	.note {
+		font: var(--t-note);
+		color: var(--tx-sub);
+	}
+	.meta {
 		font: var(--t-meta);
 		color: var(--tx-meta);
 	}
-	.meta {
-		font: var(--t-body);
-		color: var(--tx-sub);
+	/* 남은 시간 숫자도 13(굵기는 그대로 700, #730 10번) */
+	.meta :global(.num) {
+		font: var(--t-meta-strong);
 	}
 	/* 시안 .otprow: 왼쪽 남은 시간, 오른쪽 작은 다시 받기 */
 	.otprow {

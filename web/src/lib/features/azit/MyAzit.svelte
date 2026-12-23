@@ -430,7 +430,7 @@
 		font: var(--t-row);
 	}
 	.start-card .tx span {
-		font: var(--t-meta);
+		font: var(--t-note);
 	}
 	.start-card .chev {
 		flex: none;

@@ -940,7 +940,7 @@
 		color: var(--meta);
 	}
 	.note {
-		font: var(--t-body);
+		font: var(--t-note);
 		color: var(--tx-sub);
 	}
 	.note.strong {

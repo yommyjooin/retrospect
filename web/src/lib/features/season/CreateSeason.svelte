@@ -685,8 +685,8 @@
 		font: var(--t-row);
 	}
 	.tline {
-		font: var(--t-meta);
-		color: var(--sub);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 	.stamp {
 		position: absolute;

@@ -444,6 +444,18 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
+	/* 안내 글은 14(#730 10번), 남은 시간은 13 */
+	.note {
+		font: var(--t-note);
+	}
+	.meta {
+		font: var(--t-meta);
+		color: var(--tx-meta);
+	}
+	/* 남은 시간 숫자도 13(굵기는 그대로 700, #730 10번) */
+	.meta :global(.num) {
+		font: var(--t-meta-strong);
+	}
 	/* 시안 .otprow: 왼쪽 남은 시간, 오른쪽 작은 다시 받기 */
 	.otprow {
 		display: flex;
