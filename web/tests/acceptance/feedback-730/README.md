@@ -111,3 +111,88 @@
 | 같은 파일 `summary_has_no_theme_row_when_the_theme_is_empty` | 주석 "직접 짓기는 테마 칸이 빈다" | 주석만 "어느 세트든 줄이 없다". 기대 값은 그대로 | 같다 |
 
 `grep -rn "theme\|테마" web/tests/acceptance`로 찾은 다른 곳은 색 테마(바탕 색), 가짜 API의 `theme` 값, 관리 화면 "색 테마 줄 없음"이라 만들기 테마 칸과 상관없다.
+
+---
+
+# B 묶음: #730 3b-1 · 4A · 8B · 2A · 14 (12-23 대표 답)
+
+> 작성: test-designer, 2026-12-23. 명세 커밋 9221411a(3b-1·4A·8B). 2A·14는 planner 명세가 아직 없어 시안 `design/current/feedback-730d.md` "정함 기록"과 `feedback-730d.html` 2번·14번 절 값으로 쓴다. 상태: 구현 전(실패가 정상).
+
+대표 원문: "3번: 3b-1 / 4번: 4a / 8b번: 8b", "2번:a 14번: 말풍선편집 글자 옆에 제대로 위치시켜서 진행."
+
+명세:
+- `docs/design/flows/07-after-reveal.md` "[질문] 칸: 접힌 줄과 펼침" 표 "내 얼굴"(3b-1), "내 얼굴과 고리의 가운데", "줄 간격"(4A).
+- `docs/design/flows/10-season-manage.md` 10-B "관리 정보 표의 줄 모양"(8B), Q10-15(시즌 이름 줄이지 않음).
+- `docs/design/flows/16-owner-decisions.md` "미리 보기 모양 3·4·8번 (#730)".
+- 값: `design/current/feedback-730d.md` "정함 기록" 표(3b-1 금 고리 3px 한 겹·칸 2px 먹 테두리 / 4A 위아래 14·사이 8 / 8B 두 층·화살표 값 줄 / 14 연필 8칸 × 2px = 16), `feedback-730d.html` 2번 안 A(`.tool` 48, `.pill` 36·테두리 2·`--t-label`·gap 6·안쪽 여백 왼 10 오른 14), 14번(`.wline` gap 8).
+
+## B 묶음 재는 법
+
+- 공용 손잡이는 `measure-b.ts`. 클래스 이름을 보지 않는다.
+- **얼굴 칸과 띠**(`read-sheet-me-ring-3b1.e2e.ts`): 얼굴 묶음·칸은 A 묶음 13번과 같은 규칙으로 찾는다(왼쪽 칸 = 내 얼굴). 칸 하나만 보이게 하고(다른 칸 `visibility:hidden`) 칸 둘레 6px를 dpr 2로 찍는다. 칸 가운데에서 15° 간격 반지름 줄(위쪽 120°는 질문 글이 있어 뺌)을 바깥에서 안으로 걸으며 픽셀을 금(`--gold`에 L1 90 안)·먹(`--ink`)·바탕(칸 아래 왼쪽 모서리 픽셀) 중 가까운 것으로 가르고 띠를 센다. "바깥 먹 링 없음" = 바깥 바탕 다음 첫 띠가 먹인 줄이 0개. "금 한 겹" = 첫 띠 금, 다음 띠 먹(칸 테두리)인 줄이 80% 이상. 금 두께 = 금 띠 길이의 가운데값(3 ± 0.75). 칸 테두리 두께·색은 픽셀이 아니라 칸(또는 칸 안 요소) 중 가장 두꺼운 `border`로 견준다(얼굴 그림의 어두운 픽셀이 테두리에 붙어 픽셀 두께가 흔들린다).
+- **질문 줄 간격**(`question-row-gap.e2e.ts`): 줄 = 펼침 단추(`aria-expanded`). 질문 글 = 단추 안에서 글이 질문 글 그대로인 가장 안쪽 요소(글 줄이면 블록 부모). 얼굴 묶음 = 가장 바깥 `aria-hidden` 덩어리 중 얼굴 그림을 품은 것. 위 여백 = 글 위 − 줄 위, 사이 = 묶음 위 − 글 아래, 아래 여백 = 줄 아래 − 묶음 아래, ±1. 구분선 = 두 줄 사이(앞 줄 아래 4px ~ 다음 줄 위 4px) 가로 가운데 40px를 찍어 바탕과 L1 10 넘게 다른 가로 픽셀 줄이 90% 폭 이상인 것이 하나 이상.
+- **관리 정보 표**(`manage-table-rows.e2e.ts`, 390 × 844): 이름 글 요소 = 글이 줄 이름 그대로인 가장 안쪽 요소(제목·시트 밖). 줄 = 그 요소가 든 단추, 단추가 없으면(잠긴 줄) 위로 올라가 다른 글을 처음 품는 요소. 값 = 줄 안 나머지 보이는 글 마디(`›`·`aria-hidden` 뺌)의 Range 합, 줄 수 = Range 사각형 위 끝을 3px 안으로 묶은 수. `›` = 글 "›" 또는 줄 안 `aria-hidden` 그림(4–32px). 날짜는 0-16 규칙(`../date-rule/date-label.ts`)으로 날짜 글자만 맞추고 시각 글자는 구현(`day.ts`) 그대로 둔다(값에 "시"가 있는지만 본다).
+- **글자 곁 연필**(`write-pill-2a.e2e.ts`, `pencil-beside-text.e2e.ts`): 그림 = 단추 안 img·svg·canvas·`role=img`·배경 그림(8–40px, svg 안 조각은 세지 않음). 글자 = 보이는 글 마디의 Range 합(글자 크기·굵기는 첫 글 마디의 부모 요소). 보이는 면(알약) = 글자를 품고 테두리가 있는 가장 작은 요소(단추 자신 포함). 누르는 영역 = 단추 상자.
+- 2A 자리: 읽기 시트 [함께한 사람] → 내 줄(털실, 답 없는 시즌 주인, `seedsWithoutMe`) 펼침 → "질문 보고 쓰기"(`../flow-03-flip/flip-write-and-failure.e2e.ts`와 같은 길).
+
+## B 명세 문장 → 테스트
+
+### 3b-1. 내 얼굴 고리 (`read-sheet-me-ring-3b1.e2e.ts`, 390 × 844와 360 × 740, dpr 2)
+
+| 명세 문장 | 테스트 |
+|---|---|
+| 1 내 얼굴 칸 바깥 그림자는 금 한 겹, 바깥 먹색 링 없음 | `my_face_cell_outside_is_one_gold_ring_with_no_ink_ring_outside_it_q{0,1}_{w390x844,w360x740}` |
+| 1 (값) 금 고리 3px | `my_gold_ring_is_3px_thick_{…}` |
+| 2 얼굴 그림과 고리 가운데 x·y 각 ±1px | A 묶음 `read-sheet-me-ring.e2e.ts` `my_face_center_matches_the_gold_ring_center_within_1px_on_folded_row_q{0,1}_{…}`(같은 규칙이라 고치지 않고 함께 쓴다) |
+| 3 내 얼굴 칸 안쪽 먹 테두리 2px는 남의 칸과 같음 | `my_face_cell_inner_ink_border_is_2px_like_the_other_faces_{…}` |
+| 4 남의 칸에는 금 고리 없음 | `other_faces_have_no_gold_ring_{…}` |
+
+### 4A. 질문 줄 간격 (`question-row-gap.e2e.ts`)
+
+| 명세 문장 | 테스트 |
+|---|---|
+| 5 질문 줄 위·아래 여백 14±1 | `folded_question_row_has_14px_above_the_question_and_14px_below_the_faces_q{0,1,2}` |
+| 6 질문 글 아래 끝 ~ 얼굴 묶음 위 끝 8±1 | `question_text_bottom_to_face_group_top_is_8px_q{0,1,2}` |
+| 7 공개일 질문 카드 안 접힌 줄도 같음 | `folded_row_in_the_reveal_question_card_has_the_same_14_8_14_spacing`, `reveal_card_row_and_question_tab_row_have_the_same_space_around_the_question` |
+| 8 줄 사이 구분선 남음 | `a_divider_line_still_separates_folded_question_rows` |
+
+### 8B. 시즌 관리 정보 표 (`manage-table-rows.e2e.ts`, 390 × 844)
+
+| 명세 문장 | 테스트 |
+|---|---|
+| 9 각 정보 줄에서 이름 상자 아래 끝이 값 상자 위 끝보다 위(공개 전·공개 후 잠긴 줄 포함) | `each_info_row_puts_the_name_above_the_value_{before_reveal,after_reveal}` |
+| 9 (명세 "값은 줄 폭을 쓴다") 값이 이름과 같은 왼쪽 끝에서 시작 | `each_info_row_value_starts_at_the_same_left_edge_as_its_name_{…}` |
+| 10 공개일·지난 시즌으로 날짜 값이 390에서 한 줄(기본 날짜, 연도·분이 붙는 긴 날짜) | `reveal_and_past_season_date_values_fit_on_one_line_at_390_{default_dates,long_dates_with_minutes}` |
+| 11 바꿀 수 있는 줄의 ›는 값 오른쪽, 값과 세로 가운데 ±2px(이름 줄이 아니라 값 줄) | `editable_row_arrow_sits_right_of_the_value_and_vertically_centered_on_it` |
+| 12 잠긴 줄 › 없음 | `locked_rows_have_no_arrow_after_reveal` |
+| 13 40자 시즌 이름 줄이지 않음(여러 줄, 이름 아래, › 는 여러 줄 값의 가운데) | `forty_char_season_name_is_not_shortened_and_wraps_below_its_name`, 픽스처 `forty_char_title_fixture_is_40_code_points` |
+| 14 줄 순서·접근 이름은 전과 같음 | `row_order_and_accessible_names_stay_the_same_{before_reveal,after_reveal}` |
+
+### 2A. "질문 보고 쓰기" 도구 알약 (`write-pill-2a.e2e.ts`)
+
+| 명세 문장(PM 브리핑) | 테스트 |
+|---|---|
+| 보이는 면 높이 36±1 | `write_from_empty_pill_visible_face_is_36px_tall` |
+| 누르는 영역 48 이상 | `write_from_empty_touch_area_is_at_least_48px` |
+| 테두리 있음 | `write_from_empty_pill_has_a_visible_border` |
+| 글자 14px/700 | `write_from_empty_label_is_14px_bold` |
+| 연필 16×16 글자 앞 | `write_from_empty_shows_a_16px_pencil_before_the_label` |
+| 누르면 하는 일은 그대로([질문] 칸으로, 시트 열림) | `write_from_empty_still_switches_the_sheet_to_the_questions_tab` |
+
+### 14. 글자 곁 연필 (`pencil-beside-text.e2e.ts`, 자리 = `azit_bubble_edit`, `read_sheet_write_line`, `write_from_empty_pill`)
+
+| 명세 문장(PM 브리핑) | 테스트 |
+|---|---|
+| 연필 16×16, 지우개 연필(24px) 없음(단추 안 그림은 연필 하나) | `pencil_is_16px_square_and_the_only_picture_{place}` |
+| 연필과 글자의 세로 가운데 차 ±1px | `pencil_and_text_share_a_vertical_center_within_1px_{place}` |
+| 연필 오른쪽 끝 ~ 글자 왼쪽 끝 = 시안 간격(알약 6, 쓰기 줄 8) ±1 | `pencil_sits_6px_left_of_the_text_{azit_bubble_edit,write_from_empty_pill}`, `pencil_sits_8px_left_of_the_text_read_sheet_write_line` |
+| 단추 안 연필 + 글자 자리(알약 왼끝 ~ 연필 12 = 테두리 2 + 여백 10, 글자 ~ 알약 오른끝 16 = 14 + 2, 연필은 알약 세로 가운데, 알약은 누르는 영역 가로 가운데) | `pencil_and_text_sit_in_the_pill_with_design_insets_{azit_bubble_edit,write_from_empty_pill}` |
+
+## B 묶음 모호한 점
+
+1. 2A·14는 planner 명세가 없다. 값은 시안 html에서 읽었다: 알약 안쪽 여백 왼 10 · 오른 14(`.pill { padding: 0 14px 0 10px }`). 시안 html "지금" 판의 말풍선 편집 알약은 앱과 같은 모양이라고 했지만, 지금 앱은 왼쪽 12(24px 연필 기준)라 2px 다르다. 16px 연필에서 왼 10이 맞는지 designer 확인이 필요하다. 시험은 시안 html 값(왼 12 = 2 + 10)을 쓴다.
+2. "단추 안에서 연필+글자 묶음이 가로 가운데(시안이 그렇다면)": 시안 알약은 좌우 여백이 10·14로 다르다. 그래서 "묶음이 알약 가로 가운데"가 아니라 "여백이 시안 값"으로 본다. 대표가 말한 "제대로 위치"가 대칭(가운데)이면 여백 값을 바꿔야 한다.
+3. 2A의 "누르는 영역 48"은 단추 요소 상자로 잰다(시안 `.tool` 48 안에 `.pill` 36). 단추를 36으로 두고 다른 방법(의사 요소 등)으로 누르는 영역을 넓히는 구현은 이 시험을 통과하지 못한다.
+4. 3b-1 "금 고리 한 겹"의 두께 3px는 명세 문장이 아니라 "정함 기록" 표 값이다. 명세 07은 값을 표로 넘긴다.
+5. 8B "줄 순서·접근 이름은 전과 같음": 앞 판 접근 이름 글을 명세가 적지 않는다. 시험은 `../flow-04/helpers.ts` `manageRow`처럼 "이름 글로 시작하는 단추 하나"와 위아래 순서(시즌 이름 → 질문 → 공개일 → 공개일 질문 → 지난 시즌으로 → 누가, 시안 html "지금" 판 순서)만 본다.
+6. 8B 공개일 질문이 둘 이상이면 둘째 줄부터 이름이 비는지(명세에 없음)는 보지 않는다. 시험은 공개일 질문 하나인 기본 시즌만 쓴다.
