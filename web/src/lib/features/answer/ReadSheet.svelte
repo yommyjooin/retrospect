@@ -240,7 +240,7 @@
 			{/each}
 			{#if !closed && !hasMine}
 				<button type="button" class="wline" onclick={() => onwrite(q)}>
-					<PixelIcon glyph="pencil" />
+					<PixelIcon glyph="pencil-text" />
 					<span>{messages.writeLine}</span>
 				</button>
 			{/if}
@@ -270,7 +270,12 @@
 			<p class="pe-t">{messages.noSharedAnswer}</p>
 			{#if p.isMe && !closed}
 				<p class="pe-s">{messages.emptyMineLine}</p>
-				<button type="button" class="btn line sm" onclick={() => (tab = 'questions')}>{messages.writeFromEmpty}</button>
+				<button type="button" class="tool" onclick={() => (tab = 'questions')}>
+					<span class="pill">
+						<PixelIcon glyph="pencil-text" />
+						<span>{messages.writeFromEmpty}</span>
+					</span>
+				</button>
 			{/if}
 		</div>
 	{:else}
@@ -481,7 +486,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 8px 0;
+		padding: 14px 0;
 		border: 0;
 		background: none;
 		color: var(--tx);
@@ -493,7 +498,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 8px;
 	}
 	.tx > .t {
 		flex: none;
@@ -550,11 +555,10 @@
 		z-index: 2;
 		margin-right: 0;
 	}
-	/* 얼굴 그림(28)이 안쪽 칸(24)보다 크다. 칸을 그림 크기로 늘리지 않고(minmax(0, 1fr)) 그림 가운데를 칸 가운데에 맞춘다 */
+	/* 얼굴 그림(28)이 안쪽 칸(24)보다 크다: 칸 가운데에 두려고 양쪽 2px씩 잘리게 절대 위치로 놓는다(#730 3b-1) */
 	.fa {
-		display: grid;
-		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-		place-items: center;
+		display: block;
+		position: relative;
 		width: 28px;
 		height: 28px;
 		border: 2px solid var(--ink);
@@ -563,8 +567,13 @@
 		overflow: hidden;
 		box-sizing: border-box;
 	}
+	.fa > :global(svg) {
+		position: absolute;
+		left: -2px;
+		top: -2px;
+	}
 	.fw.mine .fa {
-		box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink);
+		box-shadow: 0 0 0 3px var(--gold);
 	}
 	.plus {
 		flex: none;
@@ -583,6 +592,42 @@
 		box-sizing: border-box;
 	}
 	/* 맨 아래 쓰기 줄(#714): 연필 24 + 글, 높이 48 */
+	/* 도구 알약(MyAzit `.tool`·`.pill`과 같은 모양, system.md 5-1): 누르는 영역 48, 보이는 면 36 */
+	.tool {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		min-width: 48px;
+		min-height: 48px;
+		padding: 6px 3px;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		box-sizing: border-box;
+		min-height: 36px;
+		padding: 0 14px 0 12px;
+		border: 2px solid var(--ink);
+		border-radius: var(--r-pill);
+		background: var(--paper);
+		font: var(--t-label);
+		white-space: nowrap;
+	}
+	.tool:active .pill {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
+	.tool:focus-visible {
+		outline: 3px solid var(--link);
+		outline-offset: 0;
+		border-radius: var(--r-pill);
+	}
 	.wline {
 		width: 100%;
 		min-height: 48px;

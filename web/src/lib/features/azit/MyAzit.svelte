@@ -259,7 +259,7 @@
 			{/if}
 			<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
 				<span class="pill">
-					<PixelIcon glyph="pencil-tool" />
+					<PixelIcon glyph="pencil-text" />
 					<span>{messages.bubbleEditButton}</span>
 				</span>
 			</button>
