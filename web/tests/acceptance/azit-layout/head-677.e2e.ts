@@ -744,6 +744,7 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
           api.callsTo("GET /auth/me").length,
       )
       .toBeGreaterThan(0);
+    await expect(page.locator("h1")).toBeVisible();
     const before = await headFacts(page, OWNER);
     expectBareHead(before, "390 불러오는 중");
     expect(before.nick, "불러오는 중에는 닉네임이 없다").toBeNull();
@@ -804,17 +805,24 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
     });
     await seedDeviceKeys(page, [SHELF_KEY]);
     const g = gate();
+    let held = 0;
     api.on("GET /me/azit", async (_c, a) => {
       const r = a.meAzit();
+      held += 1;
       await g.wait;
       return r;
     });
     await page.goto(AZIT_PATH);
+    // 페이지 기다림(GET /auth/me)에도 "불러오는 중"을 읽으므로 방 요청이 붙잡힌 것을 먼저 기다린다
+    await expect
+      .poll(() => held, { message: "GET /me/azit 붙잡음" })
+      .toBeGreaterThan(0);
     await expect
       .poll(() => spokenHas(page, LOADING_SPOKEN), {
         message: "불러오는 중(#714 R1: 화면 읽기 글)",
       })
       .toBe(true);
+    await expect(page.locator("h1")).toBeVisible();
     const before = await headFacts(page, LONG);
     expectBareHead(before, "360 불러오는 중");
     g.open();

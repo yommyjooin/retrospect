@@ -39,6 +39,7 @@ import {
   waitRealUntil,
   watchAppearance,
 } from "./world";
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from "../feedback-714/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -203,13 +204,18 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     const base = api.overrides.get("GET /me/azit");
+    let asked = 0;
     api.on("GET /me/azit", async (call, a) => {
+      asked += 1;
       await gate;
       return base?.(call, a);
     });
     await page.goto("/azit");
     await expect(myRoom(page)).toBeVisible();
-    await expect(page.getByText("불러오는 중…", { exact: true })).toBeVisible();
+    // #714 R1: 보이는 글은 없다. 방 요청(GET /me/azit)이 붙잡힌 것과 화면 읽기 "불러오는 중"으로 기다린다
+    await expect.poll(() => asked, { message: "GET /me/azit 붙잡음" }).toBeGreaterThan(0);
+    await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: "불러오는 중(화면 읽기)" }).toBe(true);
+    expect(await visibleTextsMatching(page, LOADING_SEEN), "보이는 불러오기 글 없음").toEqual([]);
     await page.clock.runFor(3_500);
     await expectStays(page, ALL, null, "불러오는 중", 300);
     // 기준점은 브라우저가 적은 나타난 때다. 시험이 늦게 알아챈 때가 아니다(느린 러너에서 4초 전 창이 4초를 넘었다, CI #708)

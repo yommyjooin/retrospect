@@ -138,6 +138,40 @@ async function secondEntryFrozen(page: Page): Promise<TreeClip> {
   return treeClip(tree(page));
 }
 
+/** 이 기기 첫 진입의 초대 말풍선 첫 줄(02 "초대 말풍선") */
+const INVITE_LINE = "회고에 초대받았어요";
+
+/**
+ * 첫 진입의 초대 말풍선을 사진에서 뺀다: 말풍선이 나타나며 트리 위 노란 장식을 덮었다 드러내 "새 노랑"으로 잘못 세지 않게
+ * (12-23 구현 실행에서 966 픽셀). 말풍선 글을 품은 가장 가까운 바탕 있는 상자를 보이지 않게 한다. 말풍선이 없으면 아무것도 하지 않는다.
+ * 반짝 쉼은 트리 가장자리에 그려지므로 이것으로 가려지지 않는다(말풍선 밖 둘레는 그대로 잰다).
+ */
+async function hideInviteBubble(page: Page): Promise<void> {
+  const line = page.getByText(INVITE_LINE, { exact: true });
+  for (let t = 0; t < 1_000 && (await line.count()) === 0; t += 16)
+    await page.clock.runFor(16);
+  if ((await line.count()) === 0) return;
+  await line.first().evaluate((el) => {
+    const opaque = (e: Element) => {
+      const c = getComputedStyle(e).backgroundColor.replace(/\s+/g, "");
+      return c !== "transparent" && !/rgba\([^)]*,0\)$/.test(c);
+    };
+    let box: Element = el;
+    for (
+      let e: Element | null = el;
+      e && e !== document.body;
+      e = e.parentElement
+    ) {
+      if (opaque(e)) {
+        box = e;
+        break;
+      }
+    }
+    (box as HTMLElement).style.setProperty("visibility", "hidden", "important");
+  });
+  await page.clock.runFor(32);
+}
+
 /** 첫 진입부터 시계를 멈추고 연다 */
 async function firstEntryFrozen(page: Page): Promise<TreeClip> {
   await page.clock.install();
@@ -171,6 +205,7 @@ test.describe("no tree edge pulse in the yard before reveal (#714 R2)", () => {
   }) => {
     await installApi(page, { others: OTHERS });
     const clip = await firstEntryFrozen(page);
+    await hideInviteBubble(page);
     const names = await record(page, clip, END, STEP, "f");
     await expectNoPulse(page, tree(page), clip, names, names.at(-1) ?? "");
   });
