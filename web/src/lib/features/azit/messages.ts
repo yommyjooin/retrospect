@@ -16,16 +16,15 @@ export const messages = {
 	ownerAnswers: (owner: string) => `${owner}의 답`,
 	/** 시즌 줄의 공개일 한 줄(날 글자는 ui/day.ts, 다이어리 시즌 줄과 같은 말) */
 	revealDone: (day: string) => `${day}에 열렸어요`,
-	/** 방문 불가: 이유를 말하지 않는다. 버튼은 이전 화면으로 */
-	notVisitable: '이 아지트는 지금 볼 수 없어요',
+	/** 아직 못 보는 아지트 카드 한 줄(#714, content-writer 12-22): 규칙만 말한다. 이 사람에게 일어난다고도 곧 열린다고도 하지 않는다 */
+	lockedLine: '함께한 시즌이 공개되면 서로의 아지트를 볼 수 있어요',
+	/** 버튼은 이전 화면으로 */
 	back: '돌아가기',
 	/** 머리 ←의 읽는 이름 */
 	backLabel: '뒤로',
 	/** 시즌 안 화면의 마당 길(#544, docs/content/diary-to-madang-copy.md 6-3: 다이어리와 같은 말). 읽는 이름에 보이는 글자가 들어 있다 */
 	/** 시즌 안 빈 상태 */
 	seasonEmpty: '이 시즌에 남긴 답이 없어요',
-	/** 불러오는 중 */
-	loading: '불러오는 중…',
 	/** 실패 제목과 줄(버튼은 ui commonMessages.retry) */
 	roomFailedTitle: '아지트를 불러오지 못했어요',
 	seasonFailedTitle: '답을 불러오지 못했어요',
@@ -51,8 +50,6 @@ export const messages = {
 	enterByCodeLine: '초대받은 시즌에 함께해요',
 	/** 받은 기념품 카드 단추 이름(12-22 #691, 임시 문구 content-writer). 보이는 이름이 맨 앞이다 */
 	keepsakeView: (name: string) => `${name}, 방에서 보기`,
-	/** 카드를 누르면 카드 줄 자리에 2초 보이는 알림 줄(12-22 #691, 임시 문구 content-writer) */
-	keepsakeNotice: '방 안에 놓여 있어요',
 	/** 곧 올 기념품의 공개일 줄(4절). day는 ui/day.ts */
 	upcomingLine: (day: string) => `${day}에 열린 뒤 받아요`,
 	/** 불러오기 실패 한 줄(6절). 버튼은 ui commonMessages.retry */
@@ -79,12 +76,9 @@ export const messages = {
 	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
 	/** 12-21 #644: 내 말풍선은 글자만이다. 쓰는 길은 방 아래 단추 "말풍선 편집"(#677)(이름 = 보이는 글자) */
 	bubbleEditButton: '말풍선 편집',
-	/** 멈춤 단추의 보이는 글자(flows 11 "멈춤 단추 글자"). 이름은 아래 `bubblePause`·`bubbleResume`이 이 글자를 품는다 */
-	bubblePauseText: '멈추기',
-	bubbleResumeText: '이어 보기',
-	/** 멈춤 단추 이름(9절, #593, 12-21 #644로 배지가 단추가 됨). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
-	bubblePause: '말풍선 멈추기',
-	bubbleResume: '말풍선 이어 보기',
+	/** 멈춤 단추의 보이는 글자와 이름은 같다(WCAG 2.5.3, 12-23 #714 "정지"/"재생"). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	bubblePause: '정지',
+	bubbleResume: '재생',
 	/** 남의 방 말풍선 단추 이름·설명(10절, #593). 목록이 여럿일 때만 */
 	visitBubbleLabel: (nickname: string, shown: string) => `${nickname}의 말풍선. 지금 ${shown}`,
 	visitBubbleHint: '누르면 다음 말풍선이 보여요',

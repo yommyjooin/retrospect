@@ -3,7 +3,7 @@
   - 85% 높이(Sheet tall), 손잡이로 전체 화면(3-6). [질문 | 함께한 사람] 칸 늘.
   - 읽는 사람(canRead):
     - [질문] 공개 전 질문 줄(position 순서)은 처음 모두 접힘. 줄 = 펼침 버튼(이름 = 질문 글, aria-expanded) + 오른쪽 칩(흐름 02와 같은 이름).
-      펼치면 답 카드: 내 답 맨 위 → 가나다순, 얼굴 + 닉네임 + 두 줄 + 서울 날짜(created_at). 내 나만 보는 답은 회색 "나만 보는 답".
+      펼치면 답 카드(이때 "내 답" 칩은 뺀다, #714): 내 답 맨 위 → 가나다순, 얼굴 + 닉네임 + 두 줄 + 서울 날짜(created_at). 내 나만 보는 답은 회색 "나만 보는 답".
       내가 답하지 않은 질문에 빈 자리 없음. 맨 아래 따로 놓인 공개일 질문 카드(같은 줄 모양).
     - 답 목록을 받지 못하면 칸 세로 가운데 한 줄 + "다시 시도하기"(Q7-19). [함께한 사람]은 시즌 요약으로 따로.
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 그 줄 아래에 그 사람의 답 목록이 펼쳐진다(#460, 여럿 펼침, 처음엔 모두 접힘).
@@ -19,7 +19,8 @@
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
 		import { PersonIcon } from '#lib/scene/index.js';
-	import { azitRoomPath } from '#lib/features/azit/index.js';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import { azitPathOf } from '#lib/features/azit/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
@@ -28,6 +29,7 @@
 	import SoloNote from './SoloNote.svelte';
 	import { messages } from './messages';
 	import { personDeck } from './flip';
+	import { faceStack } from './face-stack';
 	import { peopleOrder, readingOrder, type ReadAnswer } from './read';
 
 	type Tab = 'questions' | 'people';
@@ -55,8 +57,12 @@
 		onretry: () => void;
 		/** [함께한 사람] 펼친 답 줄: 사람별 넘겨보기를 그 답부터(answerId) */
 		onperson: (nickname: string, answerId: string) => void;
-		/** 답 카드: 질문별 넘겨보기 */
+		/** 남의 답 카드: 질문별 넘겨보기 */
 		oncard: (answer: ReadAnswer) => void;
+		/** 펼친 줄 맨 위 내 답 카드: 그 답을 연다(열린 시즌은 고치기 상태, 닫힌 시즌은 읽기, #714) */
+		onedit: (answer: ReadAnswer) => void;
+		/** 펼친 줄 맨 아래 "이 질문에 답 쓰기"(내 답 없음 × 열린 시즌, #714): 새 답 글쓰기 */
+		onwrite: (question: SeasonQuestion) => void;
 		oninvite: () => void;
 		/** 공개일 연출 다시 보기(읽는 사람만, 맨 아래) */
 		onreplay?: () => void;
@@ -83,6 +89,8 @@
 		onretry,
 		onperson,
 		oncard,
+		onedit,
+		onwrite,
 		oninvite,
 		onreplay,
 		onlogin,
@@ -134,6 +142,13 @@
 	const questionText = $derived(new Map(questions.map((q) => [q.id, q.text])));
 	/** 한 사람의 답(질문 순서). 읽을 수 있는 답만 */
 	const personAnswers = (nickname: string) => personDeck(answers, questions, nickname);
+	/** 접힌 사람 줄 미리보기: 그 사람의 첫 답(질문 순서) 본문의 첫 줄바꿈 앞까지. 읽을 답이 없으면 null(#714) */
+	const firstLine = (nickname: string): string | null => {
+		const first = personAnswers(nickname)[0];
+		if (!first) return null;
+		const line = first.body.trim().split(/\r?\n/, 1)[0] ?? '';
+		return line === '' ? null : line;
+	};
 
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'questions', label: messages.tabQuestions },
@@ -147,46 +162,67 @@
 	}
 </script>
 
-{#snippet chip(q: SeasonQuestion, pvId: string | undefined = undefined)}
-	{@const has = mine.has(q.id)}
-	{#if has || !closed}
-		<button type="button" class="qw" aria-label={chipLabel(q)} aria-describedby={pvId} onclick={() => onpick(q)}>
-			<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
-		</button>
+{#snippet faceStackOf(list: readonly ReadAnswer[])}
+	{@const stack = faceStack(list)}
+	{#if stack !== null}
+		<span class="fstack" data-face-stack aria-hidden="true">
+			{#each stack.faces as f (f.key)}
+				<span class="fw" class:mine={f.mine}>
+					<span class="fa" data-face={f.mine ? 'me' : 'other'}><PersonIcon icon={f.icon} size="face" cell={2} /></span>
+				</span>
+			{/each}
+			{#if stack.more > 0}<span class="plus">+{stack.more}</span>{/if}
+		</span>
 	{/if}
 {/snippet}
 
 {#snippet row(q: SeasonQuestion)}
 	{@const isOpen = open.has(q.id)}
 	{@const list = byQuestion[q.id] ?? []}
-	{@const pv = isOpen ? null : previewOf(q.id)}
-	{@const priv = mine.get(q.id) === true}
-	<div class="qhd" class:has-pv={pv !== null} class:priv={priv && pv !== null}>
+	{@const hasMine = mine.has(q.id)}
+	{@const myList = list.filter((a) => a.isMine)}
+	{@const otherList = list.filter((a) => !a.isMine)}
+	<div class="qhd">
 		<button
 			type="button"
 			class="qfold"
-			aria-label={q.text}
+			aria-label={hasMine ? messages.foldRowMine(q.text) : q.text}
 			aria-expanded={isOpen}
 			aria-controls="{uid}-qa-{q.id}"
 			onclick={() => toggle(q.id)}
 		>
 			<span class="tx">
 				<span class="t">{q.text}</span>
-				{#if pv !== null}
-					<span class="pv" id="{uid}-pv-{q.id}"
-						>{#if priv}<span class="pvl">{messages.privateMark} ·</span> {/if}{pv}</span
-					>
-				{/if}
+				{#if !isOpen}{@render faceStackOf(list)}{/if}
 			</span>
 			<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
 				<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
 			</svg>
 		</button>
-		{@render chip(q, pv !== null ? `${uid}-pv-${q.id}` : undefined)}
 	</div>
 	<div class="qa" id="{uid}-qa-{q.id}" hidden={!isOpen}>
 		{#if isOpen}
-			{#each list as a (a.id)}
+			{#each myList as a (a.id)}
+				{@const day = dayLabel(a.createdAt)}
+				<button
+					type="button"
+					class="arow mycard"
+					aria-label={a.isPrivate ? messages.myCardPrivate(closed) : closed ? messages.myCardRead : messages.myCardEdit}
+					aria-describedby="{uid}-mc-{a.id}"
+					onclick={() => onedit(a)}
+				>
+					<span class="avatar"><PersonIcon icon={a.authorIcon} size="face" cell={3} /></span>
+					<span class="at" id="{uid}-mc-{a.id}">
+						{#if a.isPrivate}<span class="pv">{messages.privateMark}</span>{/if}
+						<span class="n"
+							><span class="nk">{a.authorNickname}</span><span class="me" aria-hidden="true">{messages.me}</span></span
+						>
+						<span class="x">{a.body}</span>
+						<span class="d">{day}</span>
+					</span>
+				</button>
+			{/each}
+			{#each otherList as a (a.id)}
 				{@const day = dayLabel(a.createdAt)}
 				<button
 					type="button"
@@ -196,15 +232,18 @@
 				>
 					<span class="avatar"><PersonIcon icon={a.authorIcon} size="face" cell={3} /></span>
 					<span class="at">
-						{#if a.isPrivate}<span class="pv">{messages.privateMark}</span>{/if}
-						<span class="n"
-							><span class="nk">{a.authorNickname}</span>{#if a.isMine}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
-						>
+						<span class="n"><span class="nk">{a.authorNickname}</span></span>
 						<span class="x">{a.body}</span>
 						<span class="d">{day}</span>
 					</span>
 				</button>
 			{/each}
+			{#if !closed && !hasMine}
+				<button type="button" class="wline" onclick={() => onwrite(q)}>
+					<PixelIcon glyph="pencil" />
+					<span>{messages.writeLine}</span>
+				</button>
+			{/if}
 		{/if}
 	</div>
 {/snippet}
@@ -359,17 +398,21 @@
 								onclick={() => togglePerson(p.nickname)}
 							>
 								<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-								<span class="n"
-									><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
-								>
+								<span class="who">
+									<span class="n"
+										><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
+									>
+									{#if !isOpen}
+										{@const line = firstLine(p.nickname)}
+										{#if line !== null}<span class="ppv" aria-hidden="true">{line}</span>{/if}
+									{/if}
+								</span>
 								<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
 									<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
 								</svg>
 							</button>
-							{#if !p.isMe}
-								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소(닉네임 %2F 인코딩, #512) -->
-									<a class="azit" href={azitRoomPath(p.nickname)} aria-label={messages.azitLinkLabel(p.nickname)}>{messages.azitLink}</a>
-							{/if}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitPathOf가 resolve로 만든 주소(닉네임 %2F 인코딩, #512) -->
+							<a class="azit" href={azitPathOf(p.nickname, p.isMe)} aria-label={p.isMe ? messages.azitLinkMine : messages.azitLinkLabel(p.nickname)}>{messages.azitLink}</a>
 						</div>
 						<div class="pa" id="{uid}-pa-{n}" hidden={!isOpen}>
 							{#if isOpen}{@render personPanel(p)}{/if}
@@ -455,16 +498,7 @@
 	.tx > .t {
 		flex: none;
 	}
-	.qhd.has-pv {
-		align-items: flex-start;
-	}
-	.qhd.has-pv .qfold {
-		padding: 10px 0;
-	}
-	.qhd.has-pv .qw {
-		margin-top: 10px;
-	}
-	/* 접힌 줄의 내 답 미리보기(#479, 시안 3절): 질문 아래 두 줄까지. 펼치면 없다 */
+	/* 함께하지 않은 사람 줄의 내 답 미리보기(#479, 시안 3절): 질문 아래 두 줄까지 */
 	.pv {
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
@@ -479,9 +513,7 @@
 		font: var(--t-meta-strong);
 		color: var(--meta);
 	}
-	.qhd.priv {
-		background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 2px, transparent 2px 8px);
-	}
+	
 	.t {
 		flex: 1;
 		font: var(--t-row);
@@ -501,13 +533,66 @@
 	.chev.up {
 		transform: rotate(180deg);
 	}
-	.qw {
+	/* 접힌 줄 얼굴 묶음(#714 시안 r5): 얼굴 28px, 겹침 -6px, 내 얼굴은 금 칸 고리, 회색 "+n" */
+	.fstack {
+		display: flex;
+		align-items: center;
+		min-height: 28px;
+	}
+	.fw {
+		position: relative;
 		flex: none;
+		width: 28px;
+		height: 28px;
+		margin-right: -6px;
+	}
+	.fw.mine {
+		z-index: 2;
+		margin-right: 0;
+	}
+	.fa {
 		display: grid;
 		place-items: center;
+		width: 28px;
+		height: 28px;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		background: var(--paper2);
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+	.fw.mine .fa {
+		box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink);
+	}
+	.plus {
+		flex: none;
+		margin-left: 12px;
+		padding: 0 6px;
+		min-width: 28px;
+		height: 28px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 2px solid var(--ink);
+		border-radius: 14px;
+		background: #e6e2d6;
+		font: var(--t-meta-strong);
+		color: var(--ink);
+		box-sizing: border-box;
+	}
+	/* 맨 아래 쓰기 줄(#714): 연필 24 + 글, 높이 48 */
+	.wline {
+		width: 100%;
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		padding: 0;
 		border: 0;
 		background: none;
+		color: var(--tx-link);
+		font: var(--t-button-s);
+		text-align: left;
 		cursor: pointer;
 	}
 	.qw:active:not(:disabled) {
@@ -689,9 +774,24 @@
 		overflow: hidden;
 		box-sizing: border-box;
 	}
-	.person .n {
+	.who {
 		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.person .n {
 		color: var(--tx);
+	}
+	/* 접힌 사람 줄 미리보기(#714): 첫 답 첫 줄, 한 줄 말줄임. 눈에만 보인다(aria-hidden) */
+	.ppv {
+		font: var(--t-body);
+		color: var(--tx);
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.person .chev {
 		margin-right: 4px;

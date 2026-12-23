@@ -19,8 +19,9 @@
 
 - 가짜 API를 새로 만들지 않는다. 내 아지트·남의 아지트는 `../azit-bubble/world.ts`(→ `../azit-tab/fake-api.ts` 지금 = 서울 2026-12-20 낮, `../azit-visit/fake-api.ts`), 로그아웃·다른 계정은 `../diary/accounts.ts`. 2027·2038·케이크 기념품은 가짜 응답으로 만든다.
 - 판: 보통 판 키(`dev:azit-bubble=on`)를 스스로 적는다(`../azit-bubble/hidden-edition.ts`).
-- 글 바뀜(4초)·알림 줄(2초)은 가짜 시계(`page.clock`)로 잰다. 흔들림(2.4초 주기 2번)과 반짝(튀기 8px)은 CSS 애니메이션일 수 있어 가짜 시계와 상관없이 움직인다고 본다. 그래서 "5초·10초" 시험은 가짜 시계를 5초 넘기고 실제 시간도 나타난 때부터 5초(10초)가 지나기를 기다린 뒤 400ms 동안 잰다. 흔들림은 세로 자리 폭 1px 이상이면 흔들림, 0.5px 미만이면 섬. 반짝은 방 안 그 기념품 그림(`img` 이름 = 기념품 이름)과 자손 상자 윗변이 3px 이상 움직이면 튐으로 본다.
+- 글 바뀜(4초)은 가짜 시계(`page.clock`)로 잰다(알림 줄 2초는 12-22 #714에서 뺐다). 흔들림(2.4초 주기 2번)과 반짝(튀기 8px)은 CSS 애니메이션일 수 있어 가짜 시계와 상관없이 움직인다고 본다. 그래서 "5초·10초" 시험은 가짜 시계를 5초 넘기고 실제 시간도 나타난 때부터 5초(10초)가 지나기를 기다린 뒤 400ms 동안 잰다. 흔들림은 세로 자리 폭 1px 이상이면 흔들림, 0.5px 미만이면 섬. 반짝은 방 안 그 기념품 그림(`img` 이름 = 기념품 이름)과 자손 상자 윗변이 3px 이상 움직이면 튐으로 본다.
 - "나타난 때"는 테스트가 처음 본 때다. 실제로 나타난 때보다 늦을 수 있어(폴링) 실제 경과는 그 이상이다.
+- 4초 바뀜 경계를 재는 시험(두 안내 시간표, 글꼴 늦음, 불러온 뒤)은 브라우저가 적은 나타난 때(`world.ts` `watchAppearanceFromStart`·`watchAppearance`)부터 가짜 시계로 3.6초를 넘긴다(`runFromAppearance`, 불러온 뒤 시험은 같은 계산을 시험 안에서). 시험이 첫 글을 보고 시계를 멈추기까지의 틈이 느린 WebKit에서 0.4초를 넘어 "4초 전"이 쓰기 안내를 봤다(PR #720 CI, 12-23).
 - "아무 일 없음"(곧 올 카드 누름, 숨김 뒤 기념품 안내 누름, 남의 방 기념품 누름)은 누른 뒤 실제 0.6초 동안 시트·알림 줄이 생기지 않는지 본다(없음을 보려면 시간이 필요하다).
 - 우표 색: `--postage-N-face`를 계산된 rgb로 바꿔(`world.ts` `tokenColor`) 카드 안에 그 배경색(또는 SVG fill)인 요소가 있는지 본다. 색 번호는 `world.ts` `postageIndex`(이름 표 색 칸, 없으면 (시작 번호 + (해 − 2026)) mod 12).
 - 이름 표는 `../azit-tab/helpers.ts` `NAME_TABLE`·`keepsakeName` 한 곳에 둔다. 대표가 새 이름을 지으면 PM이 그 표에 한 줄을 더한다.
@@ -31,7 +32,7 @@
 |---|---|---|---|
 | 내 아지트 | 받은 기념품 카드 | `button` 이름 정확히 "{기념품 이름}, 방에서 보기"(예 "2026 회고 트리, 방에서 보기"), 항목(`listitem`) 안 단추 하나, 링크 없음, 높이 64 이상(항목 높이 − 2 이상) | flows "기념품 카드 누름" 요소·접근 이름·누르는 영역 |
 | 내 아지트 | 곧 올 기념품 카드 | 항목 안에 `button`·`link` 없음 | 같은 표 "누를 수 있는 카드" |
-| 내 아지트 | 알림 줄 | 그 카드 항목 안 `role="status"` 안의 글 정확히 "방 안에 놓여 있어요"(임시). 2초 뒤 숨는다 | 같은 표 "알림 줄", "화면 읽기" |
+| 내 아지트 | 알림 줄 | (12-22 #714에서 뺌) "방 안에 놓여 있어요"와 카드 안 `role="status"`가 어디에도 없다 | 대표 12-22 #714, 시안 `design/explorations/1222-714/azit-714.md` B, `../feedback-714/README.md` |
 | 내 아지트 | 이름 줄 | 항목 안 글이 정확히 기념품 이름인 요소. 한 줄(`white-space: nowrap`·`text-overflow: ellipsis`·`overflow-x: hidden|clip`) | "기념품 이름 줄과 우표" 이름 줄 |
 | 내 아지트 | 소인 | 글이 정확히 해 네 자리인 요소, `aria-hidden` 안, 13px 이상, 우표 면의 오른쪽 아래 절반, 면 밖으로 8px 넘게 나가지 않음. 카드의 `aria-hidden` 부분 글은 해뿐 | 소인·소인 글자 크기·화면 읽기 |
 | 내 아지트 | 우표 면 | 계산된 배경색(또는 SVG fill) = `var(--postage-N-face)`, `aria-hidden` 안, 이름 줄 왼쪽. 면 안 가장 큰 `svg`·`img`·`canvas`(그림) 가운데 = 면 가운데(±2px) | 우표 색, 그림, system.md 7-1 |
@@ -97,16 +98,15 @@
 | 받은 카드만 단추, 접근 이름 "{이름}, 방에서 보기", 링크 아님 | `received_card_is_one_button_named_with_the_keepsake_name_then_view_in_room_{tree-2026-from-the-name-table,tree-2025-not-in-the-table}` |
 | 누르는 영역 카드 전체, 64 이상 | `received_card_press_area_is_the_whole_card_at_least_64px_tall` |
 | 곧 올 카드는 단추가 아니다, 눌러도 아무 일 없음 | `upcoming_card_is_not_a_button_and_pressing_it_does_nothing` |
-| 누르면 ② 알림 줄 2초 | `pressing_a_received_card_shows_the_notice_line_in_that_card_for_2s_then_it_goes` |
+| (12-22 #714) 알림 줄 없음, 튀기만 | `pressing_a_received_card_shows_no_notice_line_after_the_bounce`, `pressing_a_card_announces_no_notice_status` |
 | 누르면 ① 방 안 그 기념품이 한 번 반짝(튀기) | `pressing_a_received_card_bounces_that_keepsake_in_the_room_once` |
-| 다시 누름: 다시 반짝, 2초 새로 셈 | `pressing_the_same_card_again_while_the_line_shows_bounces_again_and_counts_2s_anew`, `pressing_the_same_card_again_restarts_the_2s_on_the_page_clock` |
-| 다른 받은 카드: 앞 줄 바로 없어짐, 한 번에 하나 | `pressing_another_received_card_clears_the_first_line_at_once_and_shows_one_line_only` |
-| 알림 줄 자리: 카드 높이·다른 카드 위치 그대로(1px 미만) | `the_notice_line_does_not_change_the_card_height_or_move_other_cards` |
-| 화면 읽기: `role="status"`로 한 번 | `the_notice_line_is_a_status_announced_once_inside_the_card` |
+| 다시 누름: 다시 반짝 | `pressing_the_same_card_again_after_the_bounce_bounces_again` |
+| 다른 받은 카드: 그 기념품이 반짝, 줄 없음 | `pressing_another_received_card_bounces_that_keepsake_and_shows_no_line` |
+| 누름이 카드 높이·다른 카드 위치를 바꾸지 않음(1px 미만) | `pressing_a_card_does_not_change_the_card_height_or_move_other_cards` |
 | 누르면 ③ 주소·스크롤·말풍선·멈춤 그대로, 방이 화면 밖은 생기지 않음(스크롤 안 옮김) | `pressing_keeps_the_address_scroll_bubble_pause_and_opens_nothing_and_sends_nothing` |
 | 초점 그대로, Enter·Space | `keyboard_{enter,space}_presses_the_card_and_focus_stays_on_it` |
 | 초점 순서: 편집 단추 → 방 아래 받은 카드 | `tab_reaches_the_received_cards_after_the_edit_button`(Chromium) |
-| 움직임 줄이기: 빛·별·튀기 없음, 알림 줄만 | `reduced_motion_pressing_a_card_changes_only_the_notice_line_without_bounce` |
+| 움직임 줄이기: 빛·별·튀기 없음(12-22 #714 뒤 알림 줄도 없음) | `reduced_motion_pressing_a_card_shows_neither_bounce_nor_notice_line` |
 | 남의 아지트 없음 | `the_visited_room_has_no_view_in_room_button_and_pressing_a_keepsake_shows_no_line` |
 
 ### 기념품 이름 줄과 우표 (`postcard.e2e.ts`, `../azit-tab/arrival.e2e.ts`)

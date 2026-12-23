@@ -633,3 +633,41 @@
 ### O-4. 우리 말풍선 쓰기 시트 (`docs/design/flows/11-azit-diary.md` 975~977행)
 - 가져올 점: 칸 안 ×는 바로 없애고 확인이 없다. ≡는 끌기·눌러 옮기기·길게 누르기·키보드. 지금 말풍선 칸은 "글 + × + ≡"이지만 글이 입력칸(쓰는 곳)이라 누르는 곳이 둘로 센다.
 - 피할 점: 질문 줄의 글은 입력칸이 아니라 시트를 여는 단추라서, × 와 ≡ 를 같은 줄에 모두 놓으면 누르는 곳이 셋이 된다(대표 12-22 "버튼이 세개").
+
+## 12-22 #714 피드백 시안 (나 표시, 마당 꾸밈, 아지트 만질 거리)
+
+### P-1. Neko Atsume (고양이 모으기)
+- URL: https://en.wikipedia.org/wiki/Neko_Atsume · https://medium.com/ideo-stories/neko-atsume-a-short-story-on-games-cats-addiction-206b74ca032a
+- 가져올 점: 목표·점수·도전이 없는 마당. 들어와서 몇 초 보고 나가도 되는 짧은 방문, 물건을 놓으면 저절로 일어나는 작은 일. 우리 방·마당의 "그냥 구경해도 심심하지 않은" 정도의 기준.
+- 피할 점: 모으기 도감(찾은 개수)과 재화(멸치 값). 우리는 개수·달성 표시를 만들지 않는다(AGENTS.md).
+
+### P-2. 아늑한 픽셀 방 게임 (Lofi Cozy Room, Room In Dream, Twinkleby)
+- URL: https://store.steampowered.com/app/4621450/Lofi_Cozy%20Room/ · https://www.siliconera.com/review-twinkleby-feels-like-decorating-dollhouses/
+- 가져올 점: 방 물건을 눌러 보면 숨은 작은 반응, 기기 시계에 맞춰 창밖이 바뀌는 낮밤·눈비, 방 식구가 방 안을 돌아다님.
+- 피할 점: 어느 물건이 눌리는지 알 수 없다는 플레이어 불만(itch.io 댓글) → 우리는 처음 한 번 안내 한 줄을 둔다. 꾸미기 상점·재화.
+
+### P-3. 픽셀 겨울 밤 하늘 장면 (Pixel Peaks, CSS 픽셀 날씨 하늘, Winter Solstice Magic)
+- URL: https://discourse.threejs.org/t/pixel-peaks-a-16-bit-ski-resort-in-three-js-one-749-kb-file/98070 · https://dev.to/abduarrahman/css-pixel-art-weather-sky-sun-moon-rain-aurora-with-code-1596
+- 가져올 점: 오로라 띠, 별똥별, 눈송이 겹침(멀고 가까운), 눈 내림 켜고 끄기. 원리만 가져오고 코드·그림은 쓰지 않는다(라이선스 확인 못 함).
+- 피할 점: 부드러운 벡터 그라데이션(우리는 칸 그림 + 먹 윤곽). 3D 렌더.
+
+### P-4. 우리 기념품 카드·방(앞 시안 azit-1222-3)과 읽기 시트(`design/current/read-sheet-459-460.html`)
+- 가져올 점: 우표 칸·점선·가는 줄 바탕을 접힌 줄에 그대로 가져와 한 가족으로 묶음.
+- 피할 점: 답 개수를 줄에 크게 쓰는 것(개수 경쟁).
+
+## 12-22 #714 시안 2차 (트리 나 표시, 살아 있는 마당, 처음 들어가는 연출)
+
+### Q-1. 멀티플레이 내 캐릭터 표시 (itch.io 개발 일지 "players and how they want to see themselves")
+- URL: https://itch.io/devlog/105418/14-players-and-how-they-want-to-see-themselves.amp
+- 가져올 점: "나"를 알리는 단서를 한 가지에만 기대지 않는다. 발밑 고리 + 다른 단서 하나를 같이 둔다. 우리는 고리(모양) + 화면 읽기 "(나)"(글자)로 둔다.
+- 피할 점: 색 하나(주황)만으로 구분하기. 개발자 한 사람의 글이라 표준이 아니다(찾은 근거는 이것뿐).
+
+### Q-2. CSS 3D 어드벤트 달력 (문 열림 연출)
+- URL: https://raw.org/software/graphics/css-3d-advent-calendar/
+- 가져올 점: 문은 왼쪽 경첩에서 650ms 안팎으로 열린다. `aria-expanded`로 상태를 알리고 움직임 줄이기를 지킨다. 우리 "처음 들어가는 연출"의 문 열림 길이 기준(0.4초대).
+- 피할 점: 날짜로 문을 잠그고 하루에 한 칸씩 여는 달력 구조(연속 기록·달성 압박). 호버로만 내용을 보이는 것.
+
+### Q-3. 아늑한 게임의 배경 생명감 (Kitfox "Designing for Coziness", Ghost of Tsushima 동물 시스템 글)
+- URL: https://medium.com/kitfox-games/designing-for-coziness-d33d2519a59e · https://www.gamesradar.com/video-game-animals-stray-ghost-of-tsushima
+- 가져올 점: 배경 동물은 "있는 것만으로" 세계가 살아 있게 한다. 안전·부드러움·풍성함이 아늑함이다. 우리는 눌러야 하는 것이 아니라 보는 것만으로 되는 배경으로 둔다.
+- 피할 점: 동물 행동을 많이 관리하는 큰 시스템(우리는 규칙표 하나). 소리로 알리기(소리 없음). 배경에 목표·수집을 붙이는 것.

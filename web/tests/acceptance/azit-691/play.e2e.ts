@@ -30,6 +30,7 @@ import {
 } from "../azit-bubble/world";
 import {
   centerProblem,
+  runFromAppearance,
   seedHintKey,
   shadowsIn,
   sinceAppearance,
@@ -38,7 +39,9 @@ import {
   visibleFaceHeight,
   waitRealUntil,
   watchAppearance,
+  watchAppearanceFromStart,
 } from "./world";
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from "../feedback-714/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -63,11 +66,15 @@ test.describe("guide bubble plays once (12-22 #691 Q11-691a A)", () => {
     page,
   }) => {
     // 시간표: 0초 기념품 안내, 4.0–4.3초 쓰기 안내로 바뀜, 4.8초 뒤 쓰기 안내에 서 있다(다시 바뀌지 않는다)
-    await openMine(page, { bubbles: [], keepsakes: [] });
+    await prepareMine(page, { bubbles: [], keepsakes: [] });
+    await watchAppearanceFromStart(page, COPY.keepsakeGuide);
+    // 지켜보기가 그리기마다 배치를 재서 글꼴 요청이 load 전에 나간다. load(글꼴)까지 기다리면 4초가 지난다. 방 그림으로 기다린다
+    await page.goto("/azit", { waitUntil: "commit" });
+    await expect(myRoom(page)).toBeVisible();
     await expectFirstShown(page, ALL, COPY.keepsakeGuide, "0초");
     await freezeClock(page);
-    // freezeClock이 나타난 때보다 늦을 수 있는 여유 0.4초를 뺀 3.6초
-    await page.clock.runFor(3_600);
+    // 0초 = 브라우저가 적은 나타난 때. 시험이 알아채고 멈춘 때가 아니다(느린 WebKit에서 그 틈이 0.4초를 넘었다, PR #720 CI)
+    await runFromAppearance(page, COPY.keepsakeGuide, 3_600);
     await expectStays(page, ALL, COPY.keepsakeGuide, "4초 전", 300);
     await page.clock.runFor(800);
     await expectShown(page, ALL, COPY.writeGuide, "4초 뒤");
@@ -203,13 +210,18 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     const base = api.overrides.get("GET /me/azit");
+    let asked = 0;
     api.on("GET /me/azit", async (call, a) => {
+      asked += 1;
       await gate;
       return base?.(call, a);
     });
     await page.goto("/azit");
     await expect(myRoom(page)).toBeVisible();
-    await expect(page.getByText("불러오는 중…", { exact: true })).toBeVisible();
+    // #714 R1: 보이는 글은 없다. 방 요청(GET /me/azit)이 붙잡힌 것과 화면 읽기 "불러오는 중"으로 기다린다
+    await expect.poll(() => asked, { message: "GET /me/azit 붙잡음" }).toBeGreaterThan(0);
+    await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: "불러오는 중(화면 읽기)" }).toBe(true);
+    expect(await visibleTextsMatching(page, LOADING_SEEN), "보이는 불러오기 글 없음").toEqual([]);
     await page.clock.runFor(3_500);
     await expectStays(page, ALL, null, "불러오는 중", 300);
     // 기준점은 브라우저가 적은 나타난 때다. 시험이 늦게 알아챈 때가 아니다(느린 러너에서 4초 전 창이 4초를 넘었다, CI #708)
@@ -245,11 +257,15 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
       fontsServed = true;
       await route.continue();
     });
-    await openMine(page, { bubbles: [], keepsakes: [] });
+    await prepareMine(page, { bubbles: [], keepsakes: [] });
+    await watchAppearanceFromStart(page, COPY.keepsakeGuide);
+    // 지켜보기가 그리기마다 배치를 재서 글꼴 요청이 load 전에 나간다. load(글꼴)까지 기다리면 4초가 지난다. 방 그림으로 기다린다
+    await page.goto("/azit", { waitUntil: "commit" });
+    await expect(myRoom(page)).toBeVisible();
     await expectFirstShown(page, ALL, COPY.keepsakeGuide, "글꼴이 오기 전");
     expect(fontsServed, "글꼴이 아직 오지 않은 때 보였다").toBe(false);
     await freezeClock(page);
-    await page.clock.runFor(3_600);
+    await runFromAppearance(page, COPY.keepsakeGuide, 3_600);
     await expectStays(page, ALL, COPY.keepsakeGuide, "나타난 뒤 4초 전", 300);
     await page.clock.runFor(800);
     await expectShown(page, ALL, COPY.writeGuide, "나타난 뒤 4초");
@@ -452,7 +468,7 @@ test.describe("tool pills (12-22 #691, system.md 5-1)", () => {
     );
     for (const [b, what] of [
       [editButton(page), "말풍선 편집"],
-      [pauseBadge(page), "멈추기"],
+      [pauseBadge(page), "정지"],
     ] as const) {
       const box = await b.boundingBox();
       if (!box) throw new Error(`${what} 상자가 없다`);

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import Offline from '#lib/ui/Offline.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { loadSeasonPage, receivedSeasonPage } from './lazy';
 	import { messages } from './messages';
 	import type SeasonPageType from './SeasonPage.svelte';
@@ -19,7 +20,10 @@
 	{@const SeasonPage = received.default}
 	<SeasonPage {...props} />
 {:else}
-	{#await loaded then m}
+	{#await loaded}
+		<!-- 덩어리를 받는 동안도 같은 점: 페이지 기다림에서 이어 받는다(#714) -->
+		<ScreenDots delay={400} />
+	{:then m}
 		{@const SeasonPage = m.default}
 		<SeasonPage {...props} />
 	{:catch}

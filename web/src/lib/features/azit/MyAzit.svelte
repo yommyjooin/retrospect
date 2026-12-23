@@ -1,11 +1,12 @@
 <!--
   내 아지트 방 화면 `/azit`(#489, flows 11 "12/25 아지트 탭 화면", design/current/azit-room-1216.md). 로그인한 사람만(부르는 쪽 routes가 확인한다). 아래 탭도 부르는 쪽이 둔다.
   방 그림(`Room`: 남의 아지트와 같은 부품. 빈 방 + 책장 + 내 사람 아이콘 + 받은 기념품) 아래에 상태 하나:
-  - 불러오는 중: 한 줄 "불러오는 중…"(잠깐이면 띄우지 않는다). 방 그림은 그대로 보인다. 말풍선은 받은 뒤에 정한다.
+  - 목록 캐시(#714, `api/list-cache.ts`): 받아 둔 방이 있으면 점 없이 바로 그리고 뒤에서 `GET /me/azit`를 한 번 다시 부른다(실패해도 알리지 않는다). 없으면 아래 불러오는 중.
+  - 불러오는 중: 뷰포트 가운데 점 셋(`ScreenDots`, 보이는 글 없음, 0.4초 CSS 지연 뒤에 보임, #714). 방 그림은 그대로 보인다. 말풍선은 받은 뒤에 정한다.
   - 불러오지 못함: 한 줄 + "다시 시도하기". 방만 보인다. 실패를 "목록 없음"으로 보이지 않는다(기념품 없음으로 잘못 알리지 않는다).
   - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 시작하기 카드 둘(#644 B1: "새 시즌 만들기" 강조 면 + 설명, "초대 코드로 들어가기" 바탕 없음 + 흰 테두리 + 설명, 링크 요소). 목록 틀을 그리지 않는다.
   - 목록 있음: 방 아래 엽서 카드 목록(#691: 우표 칸 + 이름 줄 + 줄 하나, `Stamp`·`keepsake-names.ts`). 곧 올 기념품은 우표 그림만 흐리게 + 공개일 줄, 받은 기념품은 이름뿐. 방에는 받은 기념품만 놓는다.
-  - 받은 기념품 카드는 단추 하나(#691, "{이름}, 방에서 보기"): 누르면 방 안 그 기념품이 한 번 반짝하고(`Room` `pulse`) 카드의 줄 자리에 알림 줄이 2초 보인다(`role=status`, 카드 높이 그대로).
+  - 받은 기념품 카드는 단추 하나(#691, "{이름}, 방에서 보기"): 누르면 방 안 그 기념품이 한 번 반짝한다(`Room` `pulse`, 알림 줄은 없다, #714).
     알림 줄은 한 번에 하나. 같은 카드를 다시 누르면 다시 반짝하고 2초를 새로 센다. 곧 올 기념품 카드는 단추가 아니다.
   배치(#543): 머리·방(높이 고정 `--azit-room-h`)·목록 칸 머리·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다. 방 아래 자리는 상태가 달라도 같은 크기다.
   곧 올 기념품 그림은 blur(4px)(`Stamp`).
@@ -15,7 +16,7 @@
   - 닉네임 있음 + 목록 빔 + 쓰기 안내 숨김 있음(#691, `bubble-hint.ts`): 기념품 목록 없음이면 기념품 안내만(서 있고 누름 없음), 아니면 사람 위를 비운다. 숨김은 쓰기 시트가 닫힐 때 저장된 목록이 비어 있으면 생긴다(저장 성공 0개·빈 칸 저장·닫기·저장 실패 뒤 닫기). 그 화면에서 바로 바뀌고 알림은 없다.
   - 닉네임 짓기 전: 기념품 목록 없음일 때만 기념품 안내 하나(단추 아님, 돌지 않는다). 기념품이 있으면 아무것도 없다.
   - 숨김 판(`bubbleEnabled()` false): 말풍선·안내·시트가 없다. 기념품 목록 없음이면 기념품 안내 하나(옛 모양 그대로).
-  방 아래 단추 줄(#644, #677: 방 밖 바로 아래 한 줄 오른쪽 맞춤, flows 11 "말풍선 단추 자리"): "말풍선 편집"(연필 + 글자, 쓰기 시트를 연다)은 판 보통 × 받음 × 닉네임 있음이면 늘 있고, 그 왼쪽 멈춤 단추("멈추기" ⏸ / "이어 보기" ▶, 이름 "말풍선 멈추기"/"말풍선 이어 보기")는
+  방 아래 단추 줄(#644, #677: 방 밖 바로 아래 한 줄 오른쪽 맞춤, flows 11 "말풍선 단추 자리"): "말풍선 편집"(연필 + 글자, 쓰기 시트를 연다)은 판 보통 × 받음 × 닉네임 있음이면 늘 있고, 그 왼쪽 멈춤 단추("정지" ⏸ / "재생" ▶, 이름도 같다, 12-23 #714)는
   내 말풍선이 여럿이고 움직임 줄이기가 꺼졌을 때만 있다(#593, #691: 안내 말풍선은 한 번 재생이 5초 안에 끝나 멈춤 단추가 없다). 오른쪽 끝에 붙여 두 단추 중 편집 단추 자리가 고정된다.
   두 단추는 도구 알약이다(#691): 누르는 영역 48(바깥 단추) 안에 보이는 면 36, 그림자 없음.
   쓰기 시트를 닫으면(저장·닫기·Esc, 말풍선을 눌러 열었어도) 초점은 편집 단추로 간다.
@@ -26,13 +27,13 @@
 	import { resolve } from '$app/paths';
 	import { onMount, tick, untrack } from 'svelte';
 	import type { MyAzitWire } from '#lib/api/index.js';
-	import PixelDots from '#lib/ui/PixelDots.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { loadMyAzit } from './api';
+	import { cachedMyAzit, loadMyAzit } from './api';
 	import { bubbleEnabled } from './bubble-flag';
 	import BubbleSheet from './BubbleSheet.svelte';
 	import SpeechBubble from './SpeechBubble.svelte';
@@ -43,9 +44,6 @@
 	import ListArea from './ListArea.svelte';
 	import Room from './Room.svelte';
 	import StartArt from './StartArt.svelte';
-
-	/** 알림 줄이 보이는 시간(flows 11 "기념품 카드 누름", 화면 상수) */
-	const NOTICE_MS = 2000;
 
 	const uid = $props.id();
 	const newTitleId = `${uid}-new-title`;
@@ -69,21 +67,29 @@
 	} = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; azit: MyAzitWire };
-	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed' } : { kind: 'loading' })));
-	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
+	/** 처음 보이는 것: 받아 둔 방(목록 캐시, 뒤에서 다시 받는다)이 있으면 그것, 없으면 불러오는 중 */
+	function first(): View {
+		if (blocked) return { kind: 'failed' };
+		const kept = cachedMyAzit();
+		return kept ? { kind: 'ready', azit: kept } : { kind: 'loading' };
+	}
+	let view = $state<View>(untrack(first));
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 	/** 쓰기 안내 숨김(#691): 이 화면이 열릴 때 기기 키를 읽는다. 다른 탭에서 바뀐 것은 다시 그릴 때만 본다 */
 	let hintHidden = $state(false);
+	/** 숨김 키를 읽었다. 읽기 전에는 사람 위 말풍선을 그리지 않는다(숨긴 사람에게 안내가 잠깐 보이지 않게) */
+	let hintKnown = $state(false);
 	let hintLoaded: Promise<void> = Promise.resolve();
 
-	async function load() {
+	/** `quiet`: 받아 둔 방을 보이는 채로 뒤에서 다시 받는다. 실패해도 알리지 않고 받아 둔 방을 그대로 둔다 */
+	async function load(quiet = false) {
 		const mine = (token += 1);
-		view = { kind: 'loading' };
-		savedList = null;
-		pulse = null;
-		notice = null;
+		if (!quiet) {
+			view = { kind: 'loading' };
+			savedList = null;
+			pulse = null;
+		}
 		const res = await loadMyAzit();
 		// 쓰기 안내 숨김은 방을 그리기 전에 안다(숨긴 사람에게 안내가 잠깐 보이지 않게)
 		await hintLoaded;
@@ -91,25 +97,22 @@
 		if (res.kind === 'login') onunauthorized();
 		if (mine !== token) return;
 		if (res.kind === 'login') return;
-		if (res.kind === 'failed') view = { kind: 'failed' };
-		else view = { kind: 'ready', azit: res.azit };
+		if (res.kind === 'failed') {
+			if (!quiet) view = { kind: 'failed' };
+		} else if (!quiet || savedList === null) {
+			// 뒤에서 다시 받는 동안 말풍선을 저장했으면 그 응답(서버가 정리한 목록)이 더 새롭다
+			savedList = null;
+			view = { kind: 'ready', azit: res.azit };
+		}
 	}
 
 	onMount(() => {
 		hintLoaded = readHintHidden().then((hidden) => {
 			hintHidden = hidden;
+			hintKnown = true;
 		});
-		if (!blocked) void load();
+		if (!blocked) void load(view.kind === 'ready');
 		return () => (token += 1);
-	});
-
-	$effect(() => {
-		if (view.kind !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
 	});
 
 	const items = $derived(view.kind === 'ready' ? view.azit.keepsakes : []);
@@ -131,7 +134,7 @@
 
 	type Spot = { texts: string[]; tone: 'paper' | 'guide'; press: boolean; still?: boolean } | null;
 	const spot = $derived.by((): Spot => {
-		if (view.kind !== 'ready') return null;
+		if (view.kind !== 'ready' || !hintKnown) return null;
 		const keepsakeGuide = { texts: [messages.bubble], tone: 'guide' as const, press: false, still: true };
 		if (!bubblesOn || !named) return empty ? keepsakeGuide : null;
 		const first = bubbles[0];
@@ -152,6 +155,7 @@
 	});
 	/** 멈춤 단추로 건 멈춤(화면이 떠 있는 동안만, 저장하지 않는다). 말풍선 부품이 쥐고 단추가 바꾼다 */
 	let userPaused = $state(false);
+	const pauseName = $derived(userPaused ? messages.bubbleResume : messages.bubblePause);
 	/** 말풍선 편집 단추: 판 보통 × 받음 × 닉네임 있음이면 늘 있다 */
 	const showEdit = $derived(view.kind === 'ready' && bubblesOn && named);
 	/** 멈춤 단추: 내 말풍선이 여럿일 때만(#691). 안내 말풍선·하나·빔에는 없다 */
@@ -187,26 +191,14 @@
 	// --- 기념품 카드 누름(#691) ---
 	/** 반짝할 기념품과 누른 횟수(같은 카드를 다시 눌러도 다시 반짝하게 횟수를 세어 넘긴다) */
 	let pulse = $state<{ key: { object_type: string; year: number }; n: number } | null>(null);
-	/** 알림 줄이 보이는 카드(한 번에 하나)와 누른 횟수(다시 누르면 2초를 새로 센다) */
-	let notice = $state<{ id: string; n: number } | null>(null);
 	let presses = 0;
 	const cardId = (k: { object_type: string; year: number }) => `${k.object_type}-${k.year}`;
 
 	function pressCard(k: { object_type: string; year: number }) {
 		presses += 1;
-		// 움직임 줄이기면 빛·별·튀기가 없고 알림 줄만 바뀐다
+		// 움직임 줄이기면 빛·별·튀기가 없다(알림 줄은 두지 않는다, #714)
 		if (!reduced) pulse = { key: { object_type: k.object_type, year: k.year }, n: presses };
-		notice = { id: cardId(k), n: presses };
 	}
-	// 알림 줄은 2초 뒤 없어진다. 다시 누르면(`notice`가 새 값) 앞 시간을 버리고 새로 센다. 화면을 떠나면 정리한다
-	$effect(() => {
-		const shown = notice;
-		if (shown === null) return;
-		const t = setTimeout(() => {
-			if (notice === shown) notice = null;
-		}, NOTICE_MS);
-		return () => clearTimeout(t);
-	});
 
 	function saved(list: string[]) {
 		savedList = list;
@@ -222,7 +214,7 @@
 {/snippet}
 
 <main class="screen surface-theme">
-	<!-- 머리 닉네임(#677)은 `GET /me/azit`가 ready일 때만: 불러오는 중·실패·다시 받는 동안은 없다 -->
+	<!-- 머리 닉네임(#677)은 `GET /me/azit`를 받았을 때만: 불러오는 중·실패는 없고, 받아 둔 방을 보이며 다시 받는 동안은 받아 둔 닉네임이다(목록 캐시, #714) -->
 	<TabHead
 		title={messages.myAzitTitle}
 		nickname={view.kind === 'ready' ? view.azit.nickname : null}
@@ -256,18 +248,18 @@
 					bind:this={pauseButton}
 					type="button"
 					class="tool"
-					aria-label={userPaused ? messages.bubbleResume : messages.bubblePause}
+					aria-label={pauseName}
 					onclick={() => (userPaused = !userPaused)}
 				>
 					<span class="pill">
 						<PixelIcon glyph={userPaused ? 'play' : 'pause'} />
-						<span>{userPaused ? messages.bubbleResumeText : messages.bubblePauseText}</span>
+						<span>{pauseName}</span>
 					</span>
 				</button>
 			{/if}
 			<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
 				<span class="pill">
-					<PixelIcon glyph="pencil" />
+					<PixelIcon glyph="pencil-tool" />
 					<span>{messages.bubbleEditButton}</span>
 				</span>
 			</button>
@@ -295,18 +287,14 @@
 		<ListArea {topSignal} title={messages.keepsakesLabel}>
 			{#each items as k (cardId(k))}
 				{#if k.state === 'received'}
-					<!-- 받은 기념품 카드: 단추 하나가 카드 전체(#691). 알림 줄은 단추 밖 형제(`role=status`는 단추 안에서 읽히지 않는다)이고 카드의 빈 줄 자리에 겹쳐 놓는다 -->
+					<!-- 받은 기념품 카드: 단추 하나가 카드 전체(#691). 누르면 방 안 그 기념품이 튄다. 알림 줄은 없다(#714) -->
 					<div class="item surface-paper" role="listitem">
 						<button type="button" class="card" aria-label={messages.keepsakeView(spokenKeepsakeName(k))} onclick={() => pressCard(k)}>
 							<Stamp keepsake={k} />
-							<span class="tx">
+							<span class="tx alone">
 								<b class="nm">{keepsakeName(k)}</b>
-								<span class="line"></span>
 							</span>
 						</button>
-						<span class="note-line" role="status">
-							{#if notice?.id === cardId(k)}{#key notice.n}{messages.keepsakeNotice}{/key}{/if}
-						</span>
 					</div>
 				{:else}
 					<div class="item surface-paper" role="listitem">
@@ -325,7 +313,7 @@
 	{:else}
 		<div class="under">
 			{#if view.kind === 'loading'}
-				<p class="note" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+				<ScreenDots delay={400} />
 			{:else if view.kind === 'failed'}
 				<div class="failbox" role="alert">
 					<p class="note">{messages.keepsakesFailed}</p>
@@ -514,7 +502,7 @@
 		border-radius: var(--r-pill);
 	}
 	/* 엽서 카드(#691, system.md 7-1): 종이 바탕 + 2px 먹 테두리(카드가 가진다), 그림자 없음. 우표 칸(왼쪽) + 이름 줄 + 줄 하나.
-	   이름 줄·줄 하나의 자리는 변수로 고정한다: 받은 카드의 알림 줄이 그 빈 줄 자리에 겹쳐도 카드 높이가 바뀌지 않는다 */
+	   이름 줄·줄 하나의 자리는 변수로 고정한다. 받은 카드는 이름만 있고 이름을 우표 오른쪽 칸 가운데에 둔다(#714) */
 	.item {
 		--card-pad-y: 4px;
 		--card-pad-l: 8px;
@@ -566,12 +554,17 @@
 		gap: 2px;
 		padding-top: var(--tx-top);
 	}
-	/* 이름 줄: 한 줄, 넘치면 끝을 말줄임 */
+	/* 받은 카드는 이름만 있다: 우표 오른쪽 칸의 세로 가운데 */
+	.tx.alone {
+		justify-content: center;
+		padding-top: 0;
+	}
+	/* 이름 줄: 우표 오른쪽 칸 가운데, 한 줄, 넘치면 끝을 말줄임. 글꼴은 간판체(system.md 1절 "기념품 이름 한 줄" 예외, #714) */
 	.nm {
 		display: block;
-		height: var(--name-h);
-		font: var(--t-title);
-		line-height: var(--name-h);
+		min-height: var(--name-h);
+		font: var(--t-scene);
+		text-align: center;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -581,16 +574,5 @@
 		min-height: var(--line-h);
 		font: var(--t-meta);
 		color: var(--tx-meta);
-	}
-	/* 알림 줄: 받은 카드의 빈 줄 자리. 누르는 것을 가로채지 않는다 */
-	.note-line {
-		position: absolute;
-		top: calc(2px + var(--card-pad-y) + var(--tx-top) + var(--name-h) + 2px);
-		left: calc(2px + var(--card-pad-l) + var(--stamp-w) + var(--card-gap));
-		right: 14px;
-		min-height: var(--line-h);
-		font: var(--t-meta-strong);
-		color: var(--postage-0-art);
-		pointer-events: none;
 	}
 </style>

@@ -170,6 +170,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 둘러보기 말풍선(#462) 두 파일
 		const yardTour = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-tour\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(yardTour?.[1]?.split(' ').sort()).toEqual(['after', 'before']);
+		// 초대 말풍선 본문 시즌 상태별(#717) 한 파일
+		const inviteAfterReveal = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-after-reveal\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(inviteAfterReveal?.[1]?.split(' ').sort()).toEqual(['bubble-body']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
@@ -179,6 +182,41 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 마당 불러오기 점·트리 반짝 쉼(#691) 네 파일
 		const yardLoading = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-loading\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(yardLoading?.[1]?.split(' ').sort()).toEqual(['loading-dots', 'small-dots', 'tree-focus', 'tree-pulse']);
+		// #714 1차 묶음 여섯 파일
+		const feedback714 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714?.[1]?.split(' ').sort()).toEqual([
+			'keepsake-name',
+			'loading-center',
+			'read-sheet-chip',
+			'reveal-ask-line',
+			'reveal-me-ring',
+			'reveal-seats'
+		]);
+		// #714 2차 묶음 여섯 파일
+		const feedback714w2 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714-w2\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714w2?.[1]?.split(' ').sort()).toEqual([
+			'azit-links',
+			'azit-locked',
+			'before-reveal-bubble',
+			'no-link',
+			'people-preview',
+			'read-sheet-rows'
+		]);
+		// #714 2차 묶음 장면 다섯 파일
+		const scene714 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714-scene\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(scene714?.[1]?.split(' ').sort()).toEqual(['azit-window', 'keepsake-room', 'living-yard', 'tree-ring', 'yard-pause']);
+		// #714 1b 묶음 일곱 파일
+		const feedback714b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714b?.[1]?.split(' ').sort()).toEqual([
+			'arrival-postcard',
+			'azit-loading',
+			'list-cache',
+			'list-cache-accounts',
+			'list-cache-changes',
+			'list-cache-edits',
+			'list-cache-more',
+			'reveal-bubble'
+		]);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);

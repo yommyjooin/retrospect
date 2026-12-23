@@ -24,10 +24,12 @@ import {
   standardSeeds,
 } from "../flow-03/fake-api";
 import {
+  myCardWith,
   openReadSheet,
   openYard as openRevealedYard,
   outsiderTree,
   readSheet,
+  unfold,
 } from "../flow-03/helpers";
 import { installAfter, installBefore } from "../closed-season/helpers";
 import {
@@ -36,10 +38,10 @@ import {
   closeRead,
   countAsks,
   editableFocused,
+  expectEditMode,
   expectReadMode,
   leaveAgainIn,
   leaveIn,
-  mineChip,
   mineRow,
   patches,
   privateMineChip,
@@ -267,7 +269,7 @@ test.describe("read mode in a closed season is read only (03 닫힌 시즌 × �
 });
 
 test.describe('read mode after reveal (07 질문 줄 "내 답", 03)', () => {
-  test("after_reveal_my_answer_chip_opens_editable_read_mode_in_an_open_season", async ({
+  test("after_reveal_my_card_opens_my_answer_in_edit_state_in_an_open_season", async ({
     page,
   }) => {
     const api = await installAfterApi(page, {
@@ -276,8 +278,11 @@ test.describe('read mode after reveal (07 질문 줄 "내 답", 03)', () => {
     });
     await openRevealedYard(page);
     await openReadSheet(page);
-    await mineChip(page, qAfter(0)).click();
-    await expectReadMode(page, BODY.meQ0);
+    // #714 acceptance-change: 앞 판 after_reveal_my_answer_chip_opens_editable_read_mode_in_an_open_season("내 답" 칩 → 내 답 읽기).
+    // 07 "펼침" 표: 읽는 사람은 펼친 줄 맨 위 내 카드를 누르고, 3절 "글 칸을 눌러 고치기"의 고치기 상태로 연다
+    await unfold(page, qAfter(0));
+    await myCardWith(page, BODY.meQ0).click();
+    await expectEditMode(page, BODY.meQ0);
     await expect(
       readSheet(page).getByRole("button", { name: /내 답 고치기$/ }),
     ).toHaveCount(0);
@@ -294,7 +299,9 @@ test.describe('read mode after reveal (07 질문 줄 "내 답", 03)', () => {
     });
     await openRevealedYard(page);
     await openReadSheet(page);
-    await mineChip(page, qAfter(0)).click();
+    // #714: 닫힌 시즌의 내 카드는 읽기 전용(07 "펼침" 표 "내 답 있음 × 닫힌 시즌")
+    await unfold(page, qAfter(0));
+    await myCardWith(page, BODY.meQ0).click();
     await expectReadMode(page, BODY.meQ0, { editable: false });
   });
 

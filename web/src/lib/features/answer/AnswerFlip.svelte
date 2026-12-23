@@ -18,6 +18,7 @@
 	import { CardComments } from './comments.svelte';
 	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
+	import { azitPathOf } from '#lib/features/azit/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { mixedDeck, nextPerson, personDeck, questionDeck } from './flip';
 	import { dayLabel } from '#lib/ui/day.js';
@@ -158,7 +159,7 @@
 	let drag: { id: number; x: number; y: number } | null = null;
 
 	function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
-		if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return;
+		if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button, a'))) return;
 		drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
 		e.currentTarget.setPointerCapture(e.pointerId);
 	}
@@ -189,6 +190,16 @@
 	{#if who}<span class="avatar" style:--cell="{cell * 16}px"><PersonIcon icon={who} size="face" {cell} /></span>{/if}
 {/snippet}
 
+<!-- 쓴 사람: 얼굴 + 닉네임이 링크 하나, 그 사람의 아지트로(#714 11 자리 표 9). 내 답은 내 아지트 탭 -->
+{#snippet whoLink(nickname: string, who: SeasonParticipant['icon'] | undefined, mine: boolean, cell: number)}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitPathOf가 resolve로 만든 주소 -->
+	<a class="wl" href={azitPathOf(nickname, mine)}>
+		{@render face(who, cell)}
+		<span class="nick">{nickname}</span>
+		{#if mine}<span class="own" aria-hidden="true">{messages.me}</span>{/if}
+	</a>
+{/snippet}
+
 {#snippet home(primary: boolean)}
 	<button type="button" class="btn" class:primary class:line={!primary} onclick={onclose}
 		>{fromList ? messages.toList : messages.toTree}</button
@@ -204,9 +215,7 @@
 		</button>
 		<div class="mid">
 			{#if mode === 'person'}
-				{@render face(icon, 2)}
-				<span class="nick">{person}</span>
-				{#if isMe}<span class="own" aria-hidden="true">{messages.me}</span>{/if}
+				{@render whoLink(person, icon, isMe, 2)}
 			{:else if mode === 'mixed'}
 				<span class="kick">{messages.flipMixedTitle}</span>
 			{/if}
@@ -246,11 +255,8 @@
 						<p class="meta">{dayLabel(card.createdAt)}</p>
 					{:else}
 						<div class="lwho">
-							{@render face(card.authorIcon, 3)}
-							<span>
-								<b>{card.authorNickname}{#if card.isMine}<span class="own" aria-hidden="true">{messages.me}</span>{/if}</b>
-								<span class="meta">{dayLabel(card.createdAt)}</span>
-							</span>
+							{@render whoLink(card.authorNickname, card.authorIcon, card.isMine, 3)}
+							<span class="meta">{dayLabel(card.createdAt)}</span>
 						</div>
 					{/if}
 					<p class="lans">{card.body}</p>
@@ -524,12 +530,22 @@
 		gap: 12px;
 		margin-top: 12px;
 	}
-	.lwho b {
-		display: block;
+	.lwho .wl {
 		font: var(--t-title);
 	}
 	.lwho .meta {
-		display: block;
+		margin-left: auto;
+		flex: none;
+	}
+	/* 쓴 사람 링크(#714): 얼굴 + 닉네임이 한 덩어리, 누르는 영역 48 이상 */
+	.wl {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 48px;
+		min-height: 48px;
+		color: inherit;
+		text-decoration: none;
 	}
 	.lans {
 		flex: 1;

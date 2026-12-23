@@ -39,7 +39,7 @@ import {
   toast,
   windowConfirm,
   windowKeep,
-  writeChipIn,
+  foldRowIn,
   writeRowIn,
 } from "./fixtures";
 
@@ -130,13 +130,9 @@ test.describe("delete from my answer read mode (03 순서, 지운 뒤)", () => {
       readSheet(page),
       "연 시트(읽기 시트)로 돌아간다",
     ).toBeVisible();
-    await expect(writeChipIn(page, qAfter(1)), '칩이 "쓰기"').toBeVisible();
-    await expect(
-      readSheet(page).getByRole("button", {
-        name: `${qAfter(1).text}, 내 답 보기`,
-        exact: true,
-      }),
-    ).toHaveCount(0);
+    // #714: 칩 대신 줄 이름. 지운 뒤 "{질문}, 내 답 있음"이 아니라 질문 글 그대로
+    await expect(foldRowIn(page, qAfter(1), false), "내 답 없는 줄").toBeVisible();
+    await expect(foldRowIn(page, qAfter(1), true)).toHaveCount(0);
     expect(await sameDocument(page)).toBe(true);
   });
 

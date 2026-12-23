@@ -61,6 +61,8 @@
 		closed?: boolean;
 		/** 내 답 읽기(#479, 바뀐 글 없음): 포커스는 닫기 ×, 머리 ⋯. 글 칸을 눌러야 입력칸이 열린다(#691) */
 		reading?: boolean;
+		/** 내 답 읽기를 글 칸에 들어온 채로 연다(열 때만 읽는다, #714): 읽기 시트의 내 답 카드. 포커스가 입력칸에 있고 바뀐 글은 없다 */
+		startEditing?: boolean;
 		/** 내 답 읽기에서 이어진 고치기(바뀐 글 있음, #479·#691): 머리 알약 "저장", 닫기 이름 7a, 고치던 글은 따로 저장한다. 다이어리는 false */
 		editFromRead?: boolean;
 		/** 입력칸 글이 바뀔 때마다(바뀐 글 비교와 읽기 ↔ 고치기 바꾸기는 여는 쪽이 한다) */
@@ -98,6 +100,7 @@
 		noSwitch = false,
 		closed = false,
 		reading = false,
+		startEditing = false,
 		editFromRead = false,
 		onbody,
 		refocus = 0,
@@ -114,7 +117,7 @@
 	 * 내 답 읽기에서 글 칸에 들어와 있다(포커스가 입력칸에 있고 바뀐 글 없음, #691). 입력칸이 열려 있다.
 	 * 바뀐 글이 생기면 여는 쪽이 reading을 false로 바꾼다(그때는 이 값과 상관없이 입력칸이 열려 있다).
 	 */
-	let editing = $state(false);
+	let editing = $state(untrack(() => startEditing && reading && !closed));
 	/** 입력칸이 글을 받는다: 닫힌 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 새 답이 아닌 모양은 보내는 동안 안 받는다 */
 	const editable = $derived(!closed && (reading ? editing : !(busy && mode !== 'new')));
 	const readOnly = $derived(!editable);
@@ -148,7 +151,7 @@
 	// 열면 포커스를 안으로(system.md 6·8절). 읽기(닫힌 시즌·내 답 읽기)는 입력칸이 아니라 닫기 버튼에 둔다(키보드가 열리지 않는다, #479). 한 번만 한다
 	$effect(() => {
 		untrack(() => {
-			if (closed || reading) closeBtn?.focus();
+			if (closed || (reading && !editing)) closeBtn?.focus();
 			else focusEnd();
 		});
 	});

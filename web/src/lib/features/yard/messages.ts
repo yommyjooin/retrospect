@@ -4,11 +4,15 @@ export const messages = {
 	/** 공개일 칩(proto-yard, 12-02) */
 	revealChip: (day: string) => `${day} 공개 예정`,
 	/**
-	 * 2: 초대 말풍선 본문 두 줄(12-06 8차). 말하는 이 줄 "{주인}님이 회고에 초대했어요"(9차)는 아직 없다.
-	 * 주인 닉네임이 빈 시즌의 줄은 52(`inviteOwnerless`, #188).
+	 * 2: 초대 말풍선 본문 두 줄. 시즌 상태별 셋(#717 Q1-717a, 01 화면 순서 2 "본문" 표, docs/content/reveal-after-invite-copy-717.md).
+	 * 어느 것을 쓰는지는 `invite-text.ts`가 정한다.
 	 */
 	inviteBubble: (day: string) => ['답을 하나 남겨 주세요.', `${day}에 함께 공개돼요.`] as const,
-	/** 52: 초대 말풍선 말하는 이 줄. 시즌 주인 닉네임이 빈 시즌(계약 seasons `owner_nickname` null, #99) */
+	inviteBubbleAfterReveal: ['답을 하나 남겨 주세요.', '남기면 모두의 답을 읽을 수 있어요.'] as const,
+	inviteBubbleClosed: ['이 시즌은 닫혔어요.', '지금은 답을 남길 수 없어요.'] as const,
+	/** 초대 말풍선 말하는 이 줄(9차, #188). 주인 닉네임이 있으면 */
+	inviteFrom: (owner: string) => `${owner}님이 회고에 초대했어요`,
+	/** 52: 말하는 이 줄. 시즌 주인 닉네임이 빈 시즌(계약 seasons `owner_nickname` null, #99) */
 	inviteOwnerless: '회고에 초대받았어요',
 	/** 3: 첫 진입 안내. 두 줄 */
 	entryHint: ['트리를 누르면', '질문에 답할 수 있어요'],
@@ -16,6 +20,9 @@ export const messages = {
 	waitingPersonBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 46: 함께한 사람을 눌렀을 때 말풍선 둘째 줄(첫 줄은 닉네임) */
 	personBubbleLine: (day: string) => `답은 ${day}에 함께 공개돼요`,
+	/** 닉네임 줄 링크 이름(#714, content-writer 12-22): 가는 곳을 말한다. 볼 수 있다는 약속은 하지 않는다 */
+	personAzitLink: (nickname: string) => `${nickname}의 아지트로 가기`,
+	myAzitLink: '내 아지트로 가기',
 	/** 내 말풍선의 닉네임 뒤 표 */
 	meMark: '(나)',
 	/** 마당 머리 ←(flows 2 "마당 구성") */
@@ -39,8 +46,6 @@ export const messages = {
 	hintRead: ['트리를 누르면', '모두의 답을 볼 수 있어요'],
 	hintOwner: ['트리를 누르면', '답을 읽고 남길 수 있어요'],
 	hintOutsider: ['트리를 누르면 질문에 답할 수 있어요', '하나 남기면 모두의 답이 열려요'],
-	/** 공개일 질문 말풍선(2-7, 자리 문구): 읽기 시트를 처음 닫을 때 한 번 */
-	revealQuestionBubble: ['공개일 질문이 열렸어요', '트리를 누르면 맨 아래에 있어요'],
 	/** 얼굴 장식 이름: 함께하지 않은 사람에게(닉네임 없음, 시안 2-3) */
 	faceOrnament: '얼굴 장식',
 	/** 이름표(2-2): 버튼 이름과 둘째 줄 */
@@ -49,13 +54,15 @@ export const messages = {
 	/** 함께하지 않은 사람이 장식을 눌렀을 때(2-4, 12-06 6차) */
 	anonOrnamentBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 내 장식 아래 표 */
-	meTag: '나',
+	/** 마당 멈춤 단추 이름(#714, 대표 12-23 "정지" "재생"). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	moveStop: '정지',
+	moveResume: '재생',
 	// --- 공개일 연출(③, #282, reveal-spec 2·3·8절, design/current/flow-03-reveal.md 1-x 문구) ---
 	/** 건너뛰기(글자 버튼) */
 	skip: '건너뛰기',
 	/** 4단계 안내 제목·둘째 줄(role=status), 내 사람 버튼 이름(오브제 동작 말이라 "걸기") */
 	askTitle: '트리에 불을 켜 볼까요?',
-	askLine: '내 불빛을 톡 누르면 돼요. 기다려도 괜찮아요',
+	askLine: '내 불빛을 톡 눌러서 트리에 불을 켜요',
 	myLight: '내 불빛을 트리에 걸기',
 	/** 연출 장면 이름(끝나면 둘째 문장이 바뀐다) */
 	revealScene: '공개일 장면. 눈길에 모인 사람들이 트리의 얼굴 장식이 돼요',

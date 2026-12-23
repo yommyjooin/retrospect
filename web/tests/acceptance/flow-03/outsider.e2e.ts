@@ -38,6 +38,7 @@ import {
   openReadSheet,
   openYard,
   ornament,
+  myCardWith,
   outsiderTree,
   paper,
   peopleTab,
@@ -283,9 +284,8 @@ test.describe("leaving one answer makes an outsider a reader (12-05 A)", () => {
     await expect(answerCard(page, "가람")).toContainText(
       BODY.garamQ0.slice(0, 8),
     );
-    await expect(answerCard(page, ME)).toContainText(
-      "공개 뒤에 처음 남기는 답",
-    );
+    // #714: 이제 읽는 사람이라 내 답은 펼친 줄 맨 위 내 카드("(나)")
+    await expect(myCardWith(page, "공개 뒤에 처음 남기는 답")).toBeVisible();
   });
 
   test("after_leaving_and_reentering_ornaments_show_real_names_including_mine", async ({

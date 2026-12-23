@@ -13,7 +13,7 @@ export {
 	toPersonIcon
 } from './parts';
 export type { PersonIcon, PersonIconKey } from './parts';
-export { PERSON_SIZES, personSprite, renderPerson } from './render';
+export { PERSON_SIZES, personSpan, personSprite, renderPerson } from './render';
 export type { PersonOptions, PersonSize } from './render';
 export { describePerson } from './describe';
 export { FIG_BACK, randomBackColors, renderBack, type BackColors } from './back';

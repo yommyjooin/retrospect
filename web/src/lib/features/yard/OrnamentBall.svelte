@@ -9,7 +9,7 @@
 		icon: PersonIconValue;
 		/** 16–30명 mid: 32px */
 		mid?: boolean;
-		/** 내 장식(강조색 테두리) */
+		/** 내 장식: `data-me-ball`(고리를 맞추는 기준 상자). 테두리는 남의 장식과 같다. 고리는 부모가 얹는다(`MeRing`, #714) */
 		mine?: boolean;
 		/** 불 켜진 모양(연출에서 막 달린 장식) */
 		lit?: boolean;
@@ -18,7 +18,7 @@
 	let { icon, mid = false, mine = false, lit = false }: Props = $props();
 </script>
 
-<span class="ball" class:mid class:mine class:lit aria-hidden="true">
+<span class="ball" class:mid class:lit data-me-ball={mine ? '' : undefined} aria-hidden="true">
 	<PersonIcon {icon} size="face" cell={mid ? 2 : 3} />
 </span>
 
@@ -38,11 +38,6 @@
 	.ball.mid {
 		width: 32px;
 		height: 32px;
-	}
-	/* 내 장식: 강조색 테두리(시안 2-1) */
-	.ball.mine {
-		outline: 3px solid var(--cta);
-		outline-offset: 1px;
 	}
 	.ball.lit {
 		box-shadow:

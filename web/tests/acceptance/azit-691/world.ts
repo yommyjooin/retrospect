@@ -559,57 +559,57 @@ export async function staysEachStep(
 }
 
 /**
- * 글이 처음 "보이게 된" 때를 페이지 시계(Date.now)로 적어 둔다. 나타나기 전에 부른다(명세 "0초 = 나타난 때" = 보인 때).
+ * 글이 처음 "보이게 된" 때를 페이지 시계(Date.now)로 적어 둔다. 브라우저 안에서 도는 함수다(watchAppearance·watchAppearanceFromStart).
  * 보임 조건은 shownTexts(azit-bubble/world.ts)와 같다: 상자 8px 이상, 창 안, 조상에 visibility hidden·display none 없음,
  * 조상까지 곱한 opacity 0.5 이상, 가운데 점을 그 글이 맞음. DOM에 들어온 때가 아니다(숨겼다가 보이면 보인 때).
  * opacity transition은 DOM 바뀜이 없어 MutationObserver로 못 잡는다. 그래서 그리기마다 본다.
  * 그리기 신호는 시험이 만든 16ms element.animate의 끝이다(실제 시간 document.timeline: page.clock이 rAF를 가짜로 바꿔도 돈다).
  * 시험 쪽에서 보임을 늦게 알아채도(느린 러너) 기준점은 브라우저가 적은 그때다(CI #708, QA 4차).
  */
-export async function watchAppearance(page: Page, text: string): Promise<void> {
-  await page.evaluate((t) => {
-    const w = window as unknown as Record<string, number | undefined>;
-    const key = `__test691_appear_${t}`;
-    w[key] = undefined;
-    const norm = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
-    const visible = () => {
-      const els = Array.from(
-        document.querySelectorAll<HTMLElement>("body *"),
-      ).filter(
-        (el) =>
-          norm(el.textContent) === t &&
-          !Array.from(el.children).some((c) => norm(c.textContent) === t),
-      );
-      return els.some((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.width < 8 || r.height < 8) return false;
-        if (
-          r.bottom <= 0 ||
-          r.right <= 0 ||
-          r.top >= innerHeight ||
-          r.left >= innerWidth
-        )
-          return false;
-        let opacity = 1;
-        for (let n: HTMLElement | null = el; n; n = n.parentElement) {
-          const cs = getComputedStyle(n);
-          if (cs.visibility === "hidden" || cs.display === "none") return false;
-          opacity *= Number(cs.opacity);
-        }
-        if (opacity < 0.5) return false;
-        const touched = [
-          el,
-          ...Array.from(el.querySelectorAll<HTMLElement>("*")),
-        ];
-        const saved = touched.map((n) => n.style.pointerEvents);
-        for (const n of touched) n.style.pointerEvents = "auto";
-        const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
-        const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
-        const hit = document.elementFromPoint(x, y);
-        touched.forEach((n, i) => (n.style.pointerEvents = saved[i] ?? ""));
-        return hit !== null && (hit === el || el.contains(hit));
-      });
-    };
+function appearanceWatcher(t: string): void {
+  const w = window as unknown as Record<string, number | undefined>;
+  const key = `__test691_appear_${t}`;
+  w[key] = undefined;
+  const norm = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+  const visible = () => {
+    const els = Array.from(
+      document.querySelectorAll<HTMLElement>("body *"),
+    ).filter(
+      (el) =>
+        norm(el.textContent) === t &&
+        !Array.from(el.children).some((c) => norm(c.textContent) === t),
+    );
+    return els.some((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 8 || r.height < 8) return false;
+      if (
+        r.bottom <= 0 ||
+        r.right <= 0 ||
+        r.top >= innerHeight ||
+        r.left >= innerWidth
+      )
+        return false;
+      let opacity = 1;
+      for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.visibility === "hidden" || cs.display === "none") return false;
+        opacity *= Number(cs.opacity);
+      }
+      if (opacity < 0.5) return false;
+      const touched = [
+        el,
+        ...Array.from(el.querySelectorAll<HTMLElement>("*")),
+      ];
+      const saved = touched.map((n) => n.style.pointerEvents);
+      for (const n of touched) n.style.pointerEvents = "auto";
+      const x = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
+      const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+      const hit = document.elementFromPoint(x, y);
+      touched.forEach((n, i) => (n.style.pointerEvents = saved[i] ?? ""));
+      return hit !== null && (hit === el || el.contains(hit));
+    });
+  };
+  const begin = () => {
     if (visible()) {
       w[key] = Date.now();
       return;
@@ -639,7 +639,27 @@ export async function watchAppearance(page: Page, text: string): Promise<void> {
       }
       probe.remove();
     })();
-  }, text);
+  };
+  // 페이지보다 먼저 돌 때(addInitScript)는 body가 아직 없다
+  if (document.body) begin();
+  else document.addEventListener("DOMContentLoaded", begin, { once: true });
+}
+
+/** 지금 열린 문서에서 글이 보이게 된 때를 적기 시작한다. 나타나기 전에 부른다(명세 "0초 = 나타난 때" = 보인 때) */
+export async function watchAppearance(page: Page, text: string): Promise<void> {
+  await page.evaluate(appearanceWatcher, text);
+}
+
+/**
+ * 페이지를 열기 전에 부른다. 이 페이지가 여는 문서마다 처음부터 글이 보이게 된 때를 적는다.
+ * 시험이 첫 글을 본 뒤 시계를 멈추기까지의 실제 시간(느린 러너에서 0.4초를 넘었다, PR #720 CI WebKit)에 기대지 않고,
+ * 나타난 때부터 가짜 시계로 잰다(runFromAppearance).
+ */
+export async function watchAppearanceFromStart(
+  page: Page,
+  text: string,
+): Promise<void> {
+  await page.addInitScript(appearanceWatcher, text);
 }
 
 /** watchAppearance가 적은 때부터 지금(페이지 시계)까지 ms. 아직 나타나지 않았으면 null */
@@ -653,4 +673,24 @@ export async function sinceAppearance(
     ];
     return at === undefined ? null : Date.now() - at;
   }, text);
+}
+
+/**
+ * 시계를 멈춘 뒤 부른다. 페이지 시계를 글이 나타난 때부터 at ms인 자리까지 넘긴다.
+ * 멈추기 전에 이미 at을 지났으면(시험이 너무 늦게 멈춤) 판정할 수 없어 실패한다.
+ */
+export async function runFromAppearance(
+  page: Page,
+  text: string,
+  at: number,
+): Promise<void> {
+  await expect
+    .poll(() => sinceAppearance(page, text), {
+      message: `"${text}"가 보인 때를 브라우저가 적었다`,
+    })
+    .not.toBeNull();
+  const since = await sinceAppearance(page, text);
+  if (since === null) throw new Error("나타난 때를 적지 못했다");
+  expect(since, `시계를 멈춘 때가 나타난 뒤 ${at}ms 안`).toBeLessThan(at);
+  await page.clock.runFor(at - since);
 }

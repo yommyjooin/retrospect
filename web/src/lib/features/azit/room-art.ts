@@ -2,6 +2,7 @@
 // 바닥·두 벽·창·러그·책장·방석·낮은 상·받은 기념품(트리 + 선물)을 그린다. 시안의 전구 줄·벽 소품·라디오·스탠드·화분·책 더미는
 // 내 아지트 탭(#489)이 같은 부품을 넓힐 때 더한다. 이 파일은 그림 값만 계산하고 화면을 모른다.
 import type { KeepsakeKey } from './keepsake';
+import type { WindowTime } from './window-view';
 
 export type Pt = readonly [number, number];
 export type Poly = { readonly points: string; readonly fill: string; readonly stroke?: boolean };
@@ -37,6 +38,8 @@ export type Draw =
 	| { kind: 'line'; line: Line }
 	| { kind: 'rects'; rects: readonly Rect[] }
 	| { kind: 'keepsake'; key: KeepsakeKey; rects: readonly Rect[]; box: Rect }
+	/** 창밖 그림 자리(#714 F3). 하늘은 `windowDraws(time)`, 눈은 `windowFlake`가 그린다. 부르는 쪽(Room.svelte)이 `data-azit-window` 묶음으로 낸다 */
+	| { kind: 'window' }
 	/** 이름이 있는 가구 하나(책장). 그림 안 그림이라 접근 이름과 장면 강조(빛 테두리·튀기)를 붙인다 */
 	| { kind: 'part'; name: 'bookshelf'; draws: readonly Draw[]; box: Rect };
 
@@ -185,14 +188,7 @@ export function roomDraws(keepsakes: readonly KeepsakeKey[]): Draw[] {
 	// 창문(밤하늘, 눈)과 커튼
 	d.push(line(rw(1.3, 121), rw(4.3, 121), '#5E3A1C', 3));
 	d.push(poly([rw(1.8, 112), rw(3.8, 112), rw(3.8, 46), rw(1.8, 46)], '#7A4A26', OL));
-	d.push(poly([rw(1.95, 106), rw(3.65, 106), rw(3.65, 52), rw(1.95, 52)], '#25336E'));
-	const star = (i: number, h: number, s: number): Draw => {
-		const p = rw(i, h);
-		return { kind: 'rects', rects: [{ x: p[0], y: p[1], w: s, h: s, fill: '#FFF3C2' }] };
-	};
-	[[2.1, 96], [2.45, 88], [3.0, 100], [2.25, 74], [3.3, 78]].forEach(([i, h], k) => d.push(star(i!, h!, k % 3 ? 2 : 3)));
-	const moon = rw(3.35, 102);
-	d.push({ kind: 'rects', rects: [{ x: moon[0], y: moon[1], w: 8, h: 8, fill: '#FFF3C2' }, { x: moon[0] + 3, y: moon[1] - 1, w: 7, h: 7, fill: '#1A2557' }] });
+	d.push({ kind: 'window' });
 	d.push(poly([rw(1.95, 52), rw(1.95, 62), rw(2.5, 66), rw(3.0, 60), rw(3.65, 64), rw(3.65, 52)], '#E9EEF8'));
 	d.push(line(rw(2.8, 106), rw(2.8, 52), '#7A4A26', 3));
 	d.push(line(rw(1.95, 79), rw(3.65, 79), '#7A4A26', 3));
@@ -234,6 +230,68 @@ export function roomDraws(keepsakes: readonly KeepsakeKey[]): Draw[] {
 		d.push({ kind: 'keepsake', key, rects: s.rects, box: s.box });
 	}
 	return d;
+}
+
+// --- 창밖(#714 F3): 시각대마다 하늘이 다르다. 유리는 오른쪽 벽의 평행사변형이라 가로 위치 i(1.95–3.65)와 높이 h(52–106)로 그린다.
+const GLASS = { i0: 1.95, i1: 3.65, h0: 52, h1: 106 } as const;
+const glassBand = (h0: number, h1: number, fill: string): Draw => poly([rw(GLASS.i0, h1), rw(GLASS.i1, h1), rw(GLASS.i1, h0), rw(GLASS.i0, h0)], fill);
+const dot = (i: number, h: number, w: number, hh: number, fill: string): Draw => {
+	const p = rw(i, h);
+	return { kind: 'rects', rects: [{ x: p[0], y: p[1], w, h: hh, fill }] };
+};
+const STARS: readonly (readonly [number, number])[] = [[2.1, 96], [2.45, 88], [3.0, 100], [2.25, 74], [3.3, 78]];
+
+/** 창 안 하늘 그림. 새벽·낮·노을·밤(밤은 지금까지의 그림 그대로) */
+export function windowDraws(time: WindowTime): Draw[] {
+	const { h0, h1 } = GLASS;
+	switch (time) {
+		case 'dawn':
+			return [
+				glassBand(h0, 72, '#F2A488'),
+				glassBand(72, 90, '#C58AA6'),
+				glassBand(90, h1, '#6B5B95'),
+				dot(2.3, 100, 2, 2, '#FFF3C2'),
+				dot(3.2, 94, 2, 2, '#FFF3C2'),
+				dot(2.75, 54, 12, 5, '#FFD9A0')
+			];
+		case 'day':
+			return [
+				glassBand(h0, 82, '#B5E2FA'),
+				glassBand(82, h1, '#8ECDF2'),
+				dot(3.3, 100, 8, 8, '#FFE066'),
+				dot(2.15, 82, 12, 4, '#FFFFFF'),
+				dot(2.25, 86, 8, 3, '#FFFFFF'),
+				dot(2.95, 70, 12, 4, '#FFFFFF')
+			];
+		case 'dusk':
+			return [
+				glassBand(h0, 66, '#F7B15C'),
+				glassBand(66, 84, '#E8714A'),
+				glassBand(84, h1, '#7A4FA0'),
+				dot(2.7, 58, 12, 5, '#FFD28A'),
+				dot(3.2, 98, 2, 2, '#FFF3C2')
+			];
+		default: {
+			const out: Draw[] = [glassBand(h0, h1, '#25336E')];
+			STARS.forEach(([i, h], k) => out.push(dot(i, h, k % 3 ? 2 : 3, k % 3 ? 2 : 3, '#FFF3C2')));
+			const moon = rw(3.35, 102);
+			out.push({
+				kind: 'rects',
+				rects: [
+					{ x: moon[0], y: moon[1], w: 8, h: 8, fill: '#FFF3C2' },
+					{ x: moon[0] + 3, y: moon[1] - 1, w: 7, h: 7, fill: '#1A2557' }
+				]
+			});
+			return out;
+		}
+	}
+}
+
+/** 눈 한 알의 창 안 자리(그림 값 좌표). x·y는 창 안 0–1(0이 위·왼쪽) */
+export function windowFlake(x: number, y: number, size: 1 | 2): Rect {
+	const p = rw(GLASS.i0 + x * (GLASS.i1 - GLASS.i0), GLASS.h1 - 2 - y * (GLASS.h1 - GLASS.h0 - 4));
+	const w = size === 2 ? 3 : 2;
+	return { x: Math.round(p[0]), y: Math.round(p[1]), w, h: w, fill: '#FFFFFF' };
 }
 
 /** 기념품 목록 줄의 작은 그림(방에 놓이는 것과 같은 그림, 칸 하나 = 1). 오브제는 12/25에 트리 하나다 */

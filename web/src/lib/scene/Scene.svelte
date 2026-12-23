@@ -3,10 +3,7 @@
 	장면 상자는 부모가 준 크기를 다 채운다. 마당에서는 하단 내비 아래까지 덮는다(높이 = 마당 전체 높이 H).
 	글자(시즌 이름, 공개일 칩, 말풍선)는 이 부품 밖 DOM이 그 위에 얹는다.
 	트리 가장자리 선(#691, system.md 7-1, tree-edge.md 안1): 트리 모양 둘레 노랑 2px를 그림 위 캔버스 하나에 둔다(장식, aria-hidden).
-	- 반짝 쉼(`pulse`): 내 답이 없는 사람의 마당. 주기 2.5초 = 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춘다.
-	  시계는 페이지 타이머와 performance.now다(CSS 애니메이션이 아니다). 움직임 줄이기면 깜빡임 없이 고정 선 5초.
-	  트리·사람을 누르거나 키보드 초점이 오거나 `pulse`가 꺼지면 즉시 멈추고 이 장면에서는 다시 하지 않는다.
-	  장면이 처음 보일 때 `pulse`가 꺼져 있으면 이 장면에서는 하지 않는다.
+	- 반짝 쉼은 없다(12-23 #714: 공개일 연출에서만 쓰는 모양이라 마당 장면에서는 뺐다).
 	- 키보드 초점(`:focus-visible`): 노랑 + 바깥 남색 받침 2px 고정(WCAG 2.4.7). 네모 outline은 없다(고대비 forced-colors만 outline).
 -->
 <script lang="ts">
@@ -14,7 +11,8 @@
 	import { drawScene } from './draw/index';
 	import { drawTreeRing } from './draw/ring';
 	import { pickPersonAt, sceneHitBoxes } from './layout/index';
-	import { prefersReducedMotion, TWINKLE_MS } from './motion/index';
+	import { createFrameLoop } from './motion/frame-loop';
+	import { prefersReducedMotion, twinkleBeat } from './motion/index';
 	import { SKY, THEME_CLASS } from './palette';
 	import type { CssBox, SceneGeom, SceneInput } from './types';
 	import { browserWatchEnv, watchSceneSize } from './watch';
@@ -35,23 +33,17 @@
 		passive?: boolean;
 		/** 장면 폭(CSS px)을 알릴 때마다. 공개 전 사람 자리 차례가 폭으로 정해진다(#678) */
 		onSize?: (width: number) => void;
-		/** 트리 가장자리 반짝 쉼을 해도 되는가(내 답이 없는 사람의 마당). 처음 보일 때 꺼져 있으면 이 장면에서는 하지 않고, 켜진 뒤 꺼지면 멈춘다 */
-		pulse?: boolean;
+		/** 멈춤: 별 반짝을 세운다(마당 정지 단추, WCAG 2.2.2). 풀면 별 반짝이 이어진다 */
+		paused?: boolean;
 	};
 
-	/** 반짝 쉼(system.md 7-1): 주기 2.5초 = 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춤 */
-	const PULSE_PERIOD_MS = 2500;
-	const PULSE_FLASH_MS = 1250;
-	const PULSE_TOTAL_MS = 5000;
-	const PULSE_TICK_MS = 40;
-
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, pulse = false }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, paused = false }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
 	let ringCanvas = $state<HTMLCanvasElement>();
-	/** 트리 가장자리 선: null 없음, pulse 깜빡임, steady 고정(움직임 줄이기), focus 키보드 초점(남색 받침) */
-	let ringMode = $state<'pulse' | 'steady' | 'focus' | null>(null);
+	/** 트리 가장자리 선: null 없음, focus 키보드 초점(남색 받침) */
+	let ringMode = $state<'focus' | null>(null);
 	let geom = $state<SceneGeom | null>(null);
 	let reducedMotion = $state(true);
 	const started = typeof performance === 'undefined' ? 0 : performance.now();
@@ -61,75 +53,16 @@
 	const boxes = $derived(geom && !passive ? sceneHitBoxes(input, geom) : []);
 	const me = $derived(new Set(input.people.filter((p) => p.isMe).map((p) => `seat:${p.seat}`)));
 
-	function paint(g: SceneGeom, scene: SceneInput) {
+	function paint(g: SceneGeom, scene: SceneInput, time: number) {
 		const ctx = canvas?.getContext('2d');
 		if (!canvas || !ctx) return;
 		if (canvas.width !== g.pixelWidth) canvas.width = g.pixelWidth;
 		if (canvas.height !== g.pixelHeight) canvas.height = g.pixelHeight;
-		drawScene(ctx, scene, g, { reducedMotion, time: performance.now() - started, backSeed });
+		drawScene(ctx, scene, g, { reducedMotion, time, backSeed });
 	}
 
-	// --- 트리 가장자리 선(#691) ---
-	let pulseStage: 'idle' | 'running' | 'done' = 'idle';
-	let pulseStart = 0;
-	let pulseTimer: ReturnType<typeof setInterval> | undefined;
-	let pulseEnd: ReturnType<typeof setTimeout> | undefined;
-
-	/** 선 캔버스의 opacity. 캔버스는 선이 있을 때만 만든다(큰 비트맵을 쓸데없이 잡지 않으려고) */
-	let ringOpacity = $state(0);
-	function setRingOpacity(v: number) {
-		ringOpacity = v;
-	}
-
-	/** 반짝 쉼을 멈춘다. 이 장면에서는 다시 하지 않는다 */
-	function stopPulse() {
-		if (pulseStage === 'done') return;
-		pulseStage = 'done';
-		clearInterval(pulseTimer);
-		clearTimeout(pulseEnd);
-		if (ringMode === 'pulse' || ringMode === 'steady') ringMode = null;
-	}
-
-	function pulseOpacity(elapsed: number): number {
-		const p = elapsed % PULSE_PERIOD_MS;
-		return p < PULSE_FLASH_MS ? Math.sin((Math.PI * p) / PULSE_FLASH_MS) : 0;
-	}
-
-	function startPulse() {
-		pulseStage = 'running';
-		pulseStart = performance.now();
-		if (reducedMotion) {
-			ringMode = 'steady';
-			setRingOpacity(1);
-		} else {
-			ringMode = 'pulse';
-			setRingOpacity(0);
-			pulseTimer = setInterval(() => {
-				const elapsed = performance.now() - pulseStart;
-				if (elapsed >= PULSE_TOTAL_MS) stopPulse();
-				else setRingOpacity(pulseOpacity(elapsed));
-			}, PULSE_TICK_MS);
-		}
-		pulseEnd = setTimeout(stopPulse, PULSE_TOTAL_MS);
-	}
-
-	// 장면이 처음 보일 때 pulse를 정한다. 켜져 있으면 시작하고, 켜진 뒤 꺼지면 멈춘다. 그 밖에는 이 장면에서 하지 않는다.
-	$effect(() => {
-		const want = pulse && !passive;
-		const ready = geom !== null;
-		untrack(() => {
-			if (pulseStage === 'idle' && ready) {
-				if (want) startPulse();
-				else pulseStage = 'done';
-			} else if (pulseStage === 'running' && !want) stopPulse();
-		});
-	});
-	$effect(() => () => {
-		clearInterval(pulseTimer);
-		clearTimeout(pulseEnd);
-	});
-
-	// 선 그림: 구도나 받침 여부가 바뀔 때만 다시 그린다(깜빡임은 opacity만 바꾼다)
+	// --- 트리 가장자리 선(#691): 키보드 초점일 때만 ---
+	// 선 그림: 구도나 받침 여부가 바뀔 때만 다시 그린다
 	$effect(() => {
 		const g = geom;
 		const mode = ringMode;
@@ -141,17 +74,10 @@
 		drawTreeRing(ctx, g, { backing: mode === 'focus' });
 	});
 
-	/** 누르기(손가락·마우스·키): 반짝 쉼을 멈춘다 */
-	function onHitDown() {
-		stopPulse();
-	}
-
 	/** 트리에 키보드 초점이 오면 고정 선. 마우스·터치로 온 초점(:focus-visible이 아님)에는 선이 없다 */
 	function onTreeFocus(e: FocusEvent & { currentTarget: HTMLButtonElement }) {
 		if (!e.currentTarget.matches(':focus-visible')) return;
-		stopPulse();
 		ringMode = 'focus';
-		setRingOpacity(1);
 	}
 	function onTreeBlur() {
 		if (ringMode === 'focus') ringMode = null;
@@ -175,15 +101,27 @@
 	});
 
 	// 구도·입력이 바뀌면 다시 그린다. 움직임 줄이기가 아니면 별이 박자마다 반짝인다.
+	// 반짝임의 시계는 그릴 때마다(requestAnimationFrame) 쌓는 시간이다: 멈추면 그 박자에서 서고 풀면 이어진다.
 	$effect(() => {
 		const g = geom;
 		const scene = input;
+		const hold = paused;
 		if (!g) return;
-		paint(g, scene);
+		const now = untrack(() => performance.now() - started);
+		paint(g, scene, now);
 		// 연출 배경(passive)은 별 반짝임을 쉬어 연출 중 메인 스레드를 비워 둔다(#282)
-		if (reducedMotion || passive) return;
-		const timer = setInterval(() => paint(g, scene), TWINKLE_MS);
-		return () => clearInterval(timer);
+		if (reducedMotion || passive || hold) return;
+		let clock = now;
+		let beat = twinkleBeat(clock, false);
+		const loop = createFrameLoop((dt) => {
+			clock += dt;
+			const next = twinkleBeat(clock, false);
+			if (next === beat) return;
+			beat = next;
+			paint(g, scene, clock);
+		});
+		loop.start();
+		return () => loop.stop();
 	});
 
 	/**
@@ -201,7 +139,6 @@
 	}
 
 	function press(id: string) {
-		stopPulse();
 		if (id === 'tree') onTree?.();
 		else if (id.startsWith('seat:')) onPerson?.(Number(id.slice(5)));
 	}
@@ -221,7 +158,6 @@
 			aria-hidden="true"
 			style:width={geom ? `${geom.width}px` : '100%'}
 			style:height={geom ? `${geom.height}px` : '100%'}
-			style:opacity={ringOpacity}
 		></canvas>
 	{/if}
 	{#each boxes as b (b.id)}
@@ -235,12 +171,12 @@
 			style:top="{b.top}px"
 			style:width="{b.width}px"
 			style:height="{b.height}px"
-			onpointerdown={onHitDown}
 			onfocus={b.id === 'tree' ? onTreeFocus : undefined}
 			onblur={b.id === 'tree' ? onTreeBlur : undefined}
 			onclick={(e) => press(pressed(e, b))}
 		>
-			{#if me.has(b.id)}<span class="me" aria-hidden="true">나</span>{/if}
+			<!-- 공개 후 마당은 "나" 글자 대신 발밑 금 고리(#714, flows 06). 공개 전 마당은 지금 그대로 -->
+			{#if me.has(b.id) && input.phase !== 'after_reveal'}<span class="me" aria-hidden="true">나</span>{/if}
 		</button>
 	{/each}
 	{#if geom && overlay}{@render overlay(geom)}{/if}
