@@ -158,6 +158,14 @@
 	let revealWithoutMe = $state(false);
 	/** 카카오에서 남기기로 돌아와 들어올 때 첫 연출을 미뤘다(#430): 연출은 남긴 뒤에 연다 */
 	let revealAfterLeave = false;
+	/** 시트·넘겨보기·글쓰기·확인·로그인이 마당을 덮고 있다: 뒤 마당의 움직이는 것은 선다(#714) */
+	const yardCovered = $derived(
+		page.state.sheet !== undefined ||
+			page.state.writer !== undefined ||
+			page.state.flip !== undefined ||
+			page.state.login !== undefined ||
+			page.state.confirm !== undefined
+	);
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
 	const revealOpen = $derived(
 		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
@@ -1652,6 +1660,7 @@
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
+			covered={yardCovered}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 		/>
