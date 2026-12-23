@@ -45,9 +45,18 @@ interface TextStyle {
 }
 
 /** 글 요소의 글자 값과, 같은 자리에서 푼 토큰 색 */
-async function styleOf(l: Locator): Promise<TextStyle> {
+async function styleOf(l: Locator, line = false): Promise<TextStyle> {
 	await expect(l).toBeVisible();
-	return l.evaluate((el) => {
+	return l.evaluate((start, asLine) => {
+		// asLine이면 이 글을 품고 다른 글도 품는 첫 조상(라벨이 든 줄)을 잰다
+		let el: Element = start;
+		if (asLine) {
+			const own = (start.textContent ?? '').trim();
+			let up = start.parentElement;
+			while (up && (up.textContent ?? '').trim() === own) up = up.parentElement;
+			if (!up) throw new Error('글을 품은 줄이 없다');
+			el = up;
+		}
 		const s = getComputedStyle(el);
 		const probe = (token: string) => {
 			const p = document.createElement('span');
@@ -68,7 +77,7 @@ async function styleOf(l: Locator): Promise<TextStyle> {
 			txSub: probe('--tx-sub'),
 			txMeta: probe('--tx-meta')
 		};
-	});
+	}, line);
 }
 
 /** 안내 글의 크기·굵기·줄 간격(색은 면이 정한다) */
@@ -280,14 +289,20 @@ test.describe('remaining time is 13px --t-meta (#730 10 B)', () => {
 		await openWriter(page, first());
 		await paper(page).pressSequentially('올해는 뜨개를 시작했어요');
 		await goToOtp(page);
-		expectMeta(await styleOf(remainingTime(page)), '로그인 인증번호 남은 시간');
+		expectMeta(await styleOf(remainingTime(page)), '로그인 인증번호 남은 시간 숫자');
+		const line = await styleOf(remainingTime(page), true);
+		expect(line.text, '줄에 "남은 시간" 라벨이 있다').toMatch(/남은 시간/);
+		expectMeta(line, '로그인 인증번호 남은 시간 줄');
 	});
 
 	test('delete_code_step_remaining_time_is_13px_meta', async ({ page }) => {
 		await openDelete(page);
 		await page.getByRole('button', { name: /^인증번호 받기/ }).click();
 		await expect(otpField(page)).toBeVisible();
-		expectMeta(await styleOf(remainingTime(page)), '계정 삭제 인증번호 남은 시간');
+		expectMeta(await styleOf(remainingTime(page)), '계정 삭제 인증번호 남은 시간 숫자');
+		const line = await styleOf(remainingTime(page), true);
+		expect(line.text, '줄에 "남은 시간" 라벨이 있다').toMatch(/남은 시간/);
+		expectMeta(line, '계정 삭제 인증번호 남은 시간 줄');
 	});
 });
 

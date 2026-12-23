@@ -20,6 +20,7 @@ import {
 	trackApi,
 	type Held
 } from './helpers';
+import { CARD_NAMES, STEP1, setCard, stepHeading } from '../flow-04/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -171,7 +172,9 @@ test.describe('login-required screens follow logout without waiting for the chec
 		const a = await context.newPage();
 		const tracker = trackApi(a);
 		await a.goto('/seasons/new');
-		await expect(a.getByRole('textbox').first()).toBeVisible();
+		// 1단계가 다 그려짐: 단계 제목과 세트 카드 radio(flows 10 1단계). #731(12-21 "테마 칸은 없애고")로 1단계에 글 칸이 없다
+		await expect(stepHeading(a, STEP1)).toBeVisible();
+		for (const name of CARD_NAMES) await expect(setCard(a, name)).toBeVisible();
 		await settle(a, tracker);
 		await logoutFromMore(b);
 		await a.bringToFront();

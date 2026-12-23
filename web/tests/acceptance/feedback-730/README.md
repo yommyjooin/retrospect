@@ -225,7 +225,7 @@ QA 반려: `mock-keepsake.test.ts`는 기본 계정(0000)만 봤다. 새 번호(
 
 ### 10. 안내 글 크기 (`note-text-size.e2e.ts`, 대표 12-23 "ㅇㅇ"(14 A), "남은시간은 … 13으로 가야지", "1,2 둘다 제안대로")
 
-명세: `docs/design/system.md` 1-3 "안내 글"(`--t-note` 14 / 400 / 1.6 / `--tx-sub`)·"메타"(13, `--tx-meta`), 1-5 7항. 자리: `design/current/feedback-730d.md` "10번 정함 기록"·"10번 최종 표". 재는 법: 자리는 글자로 찾고(글이 그 문장인 가장 안쪽 보이는 요소), 계산된 `font-size`·`font-weight`·`line-height ÷ font-size`(1.6 ± 0.05)·`color`를 본다. 색은 그 요소의 부모 안에서 `var(--tx-sub)`·`var(--tx-meta)`를 풀어 본 값과 같아야 한다. 남은 시간 = "m:ss"를 품은 가장 안쪽 보이는 요소.
+명세: `docs/design/system.md` 1-3 "안내 글"(`--t-note` 14 / 400 / 1.6 / `--tx-sub`)·"메타"(13, `--tx-meta`), 1-5 7항. 자리: `design/current/feedback-730d.md` "10번 정함 기록"·"10번 최종 표". 재는 법: 자리는 글자로 찾고(글이 그 문장인 가장 안쪽 보이는 요소), 계산된 `font-size`·`font-weight`·`line-height ÷ font-size`(1.6 ± 0.05)·`color`를 본다. 색은 그 요소의 부모 안에서 `var(--tx-sub)`·`var(--tx-meta)`를 풀어 본 값과 같아야 한다. 남은 시간 = "m:ss"를 품은 가장 안쪽 보이는 요소(숫자)와, 그 숫자를 품고 다른 글도 품는 첫 조상("남은 시간" 라벨이 든 줄, QA 빈칸 B4). 둘 다 13px·`--tx-meta`.
 
 | 명세 문장(A 14 `--t-note`) | 테스트 |
 |---|---|
