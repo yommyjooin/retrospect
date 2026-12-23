@@ -348,7 +348,7 @@ frontend-dev: 공용 머리 부품 하나(예: `TabHead.svelte`)를 만들어 �
 | `--cta-soft` | #FFF4CF | #FFE9D2 | proto-yard 추가분에만 있음 → a4-base로 옮긴다 |
 | `--tab-on` | `var(--cta)` | `var(--cta)` | 같은 색을 따로 적어 둠 → 변수로 잇는다 |
 
-- `--cta`를 쓰는 곳: 강조 버튼, "내 답" 칩, "나" 표(`.own`, `.me`, `.metag`), 내 것 테두리(`.rvf.mine`, `.orn.sm.mine`, `.rvmine`), 아래 탭 선택. 입력칸 포커스 고리는 `--cta`가 아니라 `--focus`다(8-1, 12-22).
+- `--cta`를 쓰는 곳: 강조 버튼, "내 답" 칩, ~~"나" 표(`.own`, `.me`, `.metag`)~~ (R1-C, #714 2차: 글자 표 없음, 고리 `MeRing`), 내 것 테두리(`.rvf.mine`, `.orn.sm.mine`, `.rvmine`), 아래 탭 선택. 입력칸 포커스 고리는 `--cta`가 아니라 `--focus`다(8-1, 12-22).
 - `--cta-soft`를 쓰는 곳: 누름 바탕(질문 줄, 사람 줄), 돌아온 답 카드 잠깐 강조, 고른 선택지 카드 바탕.
 - `--cta`를 쓰지 않는 곳: 선택 상태(세그먼트, 칩, 달력 날짜, 질문 세트 타일, 기념품 칸). 선택은 종이색 바탕 + 2px 먹 테두리 + 700 글자로 한다. 이유: 강조색이 한 화면에 한 곳이어야 주 버튼이 보인다. [대표가 고를 것 1]
 - `--accent`(초록 테마 빨강, 남색 테마 금)는 그림·장식 면에만 쓴다. 글자·테두리·그림자에 쓰지 않는다.
@@ -356,7 +356,7 @@ frontend-dev: 공용 머리 부품 하나(예: `TabHead.svelte`)를 만들어 �
 
 | 강조색이 테마를 안 따르는 곳 (지금) | 어디 |
 |---|---|
-| "나" 표·내 장식 테두리가 #F5C842 고정 | final.html `.s-yard .orn .me`, `.pp .me`, `.metag`, `.rvf.mine`, `.rvmine`, `@keyframes mpulse`; a4-people `.orn .me`, `.orn.sm.mine` |
+| ~~"나" 표·~~ (R1-C, #714 2차: 글자 표 없음, 고리 `MeRing`) 내 장식 테두리가 #F5C842 고정 | final.html `.s-yard .orn .me`, `.pp .me`, `.metag`, `.rvf.mine`, `.rvmine`, `@keyframes mpulse`; a4-people `.orn .me`, `.orn.sm.mine` |
 | 세그먼트 선택이 #F5C842 고정 | final.html `.s-yard .sseg button.on`, `.s-people .sseg button.on` |
 | 누름 바탕 #FFF4CF / #FFE9D2를 테마별로 직접 적음 | final.html `.ztile.pressed`, `.prow.pressed`, `.choice.on`; a4-season `.choice.on` |
 | 선택에 `--cta` | a4-base `.chip.on`, a4-season `.chunk button.on`, `.cal td button.on`, `.tset.on` 외곽선, proto-yard `.sseg button.on`, a4-participant `.check.on` |
@@ -413,7 +413,7 @@ frontend-dev: 공용 머리 부품 하나(예: `TabHead.svelte`)를 만들어 �
 
 - 질문 세트 카드 그림(12-16, #464, 시안 `design/current/small-ui-1216.html` C, 그림 데이터 `design/current/question-set-art-464.json`): 칸 28 × 16, 칸 하나 4px → 112 × 64. 카드 그림 면(높이 84, `--paper2`, 아래 2px `--ink` 선) 가운데에 2px `--ink` 테두리를 두르고 놓는다. 그림 색은 장면 팔레트(`web/src/lib/scene/palette.ts`)에서 뽑은 그림 고유 색이라 토큰이 아니다. 하나가 넷 중 하나를 뜻한다(연말 회고 = 트리, n일 챌린지 = 해와 달과 물음표, 관계 회고 = 두 사람과 털실, 직접 짓기 = 종이와 연필). 숫자·칸·진행 표시·빈 칸을 그리지 않는다.
 - 픽셀 그림은 정수 배율로만 그린다. 칸 하나 = 2px 또는 3px. 지금 `ico()`는 7칸 그림에 여백 1칸씩을 더한 9칸을 22px에 넣어 칸 하나가 2.44px다 → 칸이 고르지 않게 보인다. 기준: 아이콘 상자 24px 안에 7칸 × 3px = 21px를 가운데 둔다. 구역 표시 18px = 9칸 × 2px.
-- 픽셀 글꼴은 짧은 도장 글자에만 쓴다(12-05 확정): 장면 위 공개일 칩(`.ycap`), "나" 표(`.own`, `.me`, `.metag`), 소인(`.pmark`) 작은 글자, 브랜드 한 줄(`.kick.brand`), 화면 안 한 줄 라벨(`.label`). 모두 우리가 정한 글, 한 줄, 약 12자 이하다.
+- 픽셀 글꼴은 짧은 도장 글자에만 쓴다(12-05 확정): 장면 위 공개일 칩(`.ycap`), ~~"나" 표(`.own`, `.me`, `.metag`)~~ (R1-C, #714 2차: 글자 표 없음, 고리 `MeRing`), 소인(`.pmark`) 작은 글자, 브랜드 한 줄(`.kick.brand`), 화면 안 한 줄 라벨(`.label`). 모두 우리가 정한 글, 한 줄, 약 12자 이하다.
 - 픽셀 글꼴을 쓰지 않는 곳(→ 본문체): 제목(픽셀 30 제목 C안은 쓰지 않는다, 12-05), 입력칸 라벨(`.flab`), 말하는 이 줄(`.who`, 닉네임이 들어감), 넘겨보기 안내(`.axisnote`), URL(`.urlbox`, 0/O·l/1 구분), 남은 시간(`.timer`, `.cd`), 달력 요일(`.cal th`), 시트 그룹 라벨(a4-participant `.grpl`). flow-01·proto-yard는 12-05에 고쳤다. a4-participant·a4-season 등은 남았다.
 - 픽셀 글꼴 크기: Galmuri14를 15px(제 격자 크기)로 쓴다(12-04 대표 선택지 3-C). 굵게 쓰지 않는다. 역할은 1-3 `--t-pixel`.
 
