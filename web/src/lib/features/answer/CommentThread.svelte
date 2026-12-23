@@ -131,7 +131,7 @@
 	.wl {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--sp-3);
 		min-width: 48px;
 		min-height: 48px;
 		color: inherit;

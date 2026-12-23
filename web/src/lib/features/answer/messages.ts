@@ -143,6 +143,8 @@ export const messages = {
 	/** 펼친 줄 맨 위 내 답 카드 이름(#714, content-writer 12-22): 열린 시즌은 고치기, 닫힌 시즌은 읽기 */
 	myCardEdit: '내 답, 고치기',
 	myCardRead: '내 답, 읽기',
+	/** 나만 보는 내 답 카드 이름: 앞에 "나만 보는 답"이 든다(화면 위 회색 줄과 같은 말) */
+	myCardPrivate: (closed: boolean) => `나만 보는 답, ${closed ? '읽기' : '고치기'}`,
 	/** 펼친 줄 맨 아래 쓰기 줄(#714): 내 답이 없는 열린 시즌 질문 */
 	writeLine: '이 질문에 답 쓰기',
 	/** [함께한 사람] 사람 줄 이름: 누르면 그 줄 아래에 답 목록이 펼쳐진다(#460, docs/content/read-sheet-459-460-copy.md 1-A). 펼침은 aria-expanded가 알린다 */

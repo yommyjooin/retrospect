@@ -207,7 +207,7 @@
 				<button
 					type="button"
 					class="arow mycard"
-					aria-label={closed ? messages.myCardRead : messages.myCardEdit}
+					aria-label={a.isPrivate ? messages.myCardPrivate(closed) : closed ? messages.myCardRead : messages.myCardEdit}
 					aria-describedby="{uid}-mc-{a.id}"
 					onclick={() => onedit(a)}
 				>
