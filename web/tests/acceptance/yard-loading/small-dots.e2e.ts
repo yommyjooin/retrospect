@@ -1,129 +1,170 @@
-// 흰 종이 화면 "불러오는 중…" 줄의 작은 픽셀 점(#691). 근거: 대표 12-22 "[불러오는 중] 이런 불러오는 중에서도 애니메이션 넣어줘"
-// (이슈 #691 PM 댓글: "흰 종이 화면 '불러오는 중…'도 픽셀 점, 작은 모양"), 값은 design/explorations/1222-yard/loading.md
-// "같은 글이 다른 화면에도 있는가" 표의 제안(같은 점을 작은 모양: `--dot-size` 6px, 색 `currentColor`).
-// PM 12-22 답(모호한 점 2): 대표 원문이 정함. 움직임은 큰 점과 같은 규칙(주기 1.4s, 시차 .18s), 움직임 줄이기도 큰 점과 같이
-// 하나씩 밝아짐(.7s). 오르는 높이·자리(글 위·옆)는 정해지지 않아 보지 않는다.
-import { expect, test, type Page } from '@playwright/test';
-import { installApi as installAzit } from '../azit-tab/fake-api';
-import { AZIT_PATH, AZIT_TAB_ON, SHELF_KEY, seedDeviceKeys } from '../azit-tab/helpers';
-import { LINE_LOADING_TEXT, findDots, sampleDots, shownDots, type DotQuery, type DotTimeline } from './helpers';
+// 아지트 방 불러오기 점(#691 → 12-22 #714 1b R1). 앞 판(#691)은 내 아지트 방의 "불러오는 중…" 글 줄 옆 작은 점(6px, 글자 색)이었다.
+// 12-22 밤 대표 원문: "아지트에서 불러오기 로딩도 좀 더 아랫쪽으로 내리고 불러오기 글자 없애고 로딩 아이콘만 /
+// 지금 시즌에서 로딩이랑 다이어리/아지트 에서 로딩이랑 다른 모양인데, 이것도 맞출 예정인가?"
+// PM 규칙 R1(12-22): 내 아지트·남의 아지트 방 불러오기도 1차 묶음(#714, flows 0-17)의 불러오기 점 부품과 같은 모양.
+//   로그인 뒤 모든 화면이 같은 점 모양·자리.
+// 이 파일은 "같은 모양"을 본다: 아지트 방의 점이 시즌 탭 목록 기다림의 점과 크기·색·움직임(애니메이션 길이·반복·늦춤)이 같다.
+// 자리·보이는 글 없음·화면 읽기는 ../feedback-714b/azit-loading.e2e.ts가 본다.
+// 앞 판 두 시험(my_azit_loading_line_has_three_small_pixel_dots_that_hop_one_after_another,
+// with_reduced_motion_my_azit_small_dots_stay_put_and_light_up_one_at_a_time)은 이 규칙이 덮어 지웠다(README).
+import { expect, test, type Page } from "@playwright/test";
+import {
+  OWNER,
+  VISITOR,
+  installApi as installAzit,
+  received,
+} from "../azit-tab/fake-api";
+import {
+  AZIT_PATH,
+  AZIT_TAB_ON,
+  SHELF_KEY,
+  seedDeviceKeys,
+} from "../azit-tab/helpers";
+import { installApi as installSeasons } from "../flow-14/fake-api";
+import { expectHeld, holdApi } from "../feedback-714/helpers";
 
-test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-/** loading.md 제안: 작은 모양 6px, 색은 그 줄 글자 색 */
-const SMALL: DotQuery = { size: 6, colorOfText: LINE_LOADING_TEXT };
-
-const loadingLine = (p: Page) => p.getByText(LINE_LOADING_TEXT, { exact: true }).first();
-
-/** 시안 loading.md 값(큰 점과 같은 규칙) */
-const PERIOD = 1_400;
-const STAGGER = 180;
-const LIT_STEP = 700;
-const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
-
-async function expectSmallDots(page: Page): Promise<string> {
-	await expect(loadingLine(page)).toBeVisible();
-	await expect.poll(async () => (await shownDots(page, SMALL)).length, '줄 옆 작은 점 셋').toBe(3);
-	const dots = await shownDots(page, SMALL);
-	for (const [i, d] of dots.entries()) {
-		expect(d.ariaHidden, `점 ${i + 1}은 aria-hidden 안`).toBe(true);
-		expect(Math.abs(d.w - d.h), `점 ${i + 1}은 정사각`).toBeLessThanOrEqual(0.6);
-	}
-	return dots[0]?.bg ?? '';
+interface DotLook {
+  size: number;
+  bg: string;
+  /** 점마다 걸린 애니메이션의 "길이|반복|늦춤" (왼쪽 점부터) */
+  motion: string[];
 }
 
-/** 큰 점과 같은 튀는 규칙: 움직이고, 끝없이 반복, 주기 1.4s, 둘째 .18s·셋째 .36s 늦음 */
-function expectHopRule(tl: DotTimeline): void {
-	expect(tl.tops, '점은 셋').toHaveLength(3);
-	expect(tl.animations, '작은 점도 움직인다').toBeGreaterThan(0);
-	for (const it of tl.iterations) expect(it, '끝없이 반복').toBe(Infinity);
-	const offsets = tl.tops.map((ys) => {
-		const rest = Math.max(...ys);
-		return ys.map((y) => rest - y);
-	});
-	for (const [i, off] of offsets.entries()) expect(Math.max(...off), `점 ${i + 1}은 튄다`).toBeGreaterThan(1);
-	const k = (ms: number) => Math.round(ms / 10);
-	const same = (a: number[], shift: number, b: number[], count: number) => {
-		let ok = 0;
-		for (let j = 0; j < count; j += 1) if (near(a[j] ?? NaN, b[j + shift] ?? NaN, 1)) ok += 1;
-		return ok / count;
-	};
-	const [d0, d1, d2] = offsets as [number[], number[], number[]];
-	const n = k(PERIOD + STAGGER);
-	expect(same(d0, k(PERIOD), d0, n), '주기 1.4초').toBeGreaterThanOrEqual(0.97);
-	expect(same(d0, k(STAGGER), d1, n), '둘째 점은 .18초 늦다').toBeGreaterThanOrEqual(0.97);
-	expect(same(d0, k(2 * STAGGER), d2, n), '셋째 점은 .36초 늦다').toBeGreaterThanOrEqual(0.97);
-	expect(same(d0, 0, d1, n), '한꺼번에 튀지 않는다(차례로)').toBeLessThan(0.9);
+/**
+ * 보이는 불러오기 점 묶음 하나(aria-hidden 안 정사각 셋, 같은 크기·색·부모)의 모양. 없거나 둘 이상이면 null.
+ * 찾는 규칙은 ../feedback-714/helpers loadingDotGroups와 같다.
+ */
+async function dotLook(page: Page): Promise<DotLook | null> {
+  return page.evaluate(() => {
+    const norm = (c: string) => c.replace(/\s+/g, "").toLowerCase();
+    const transparent = (c: string) =>
+      c === "transparent" || /rgba\([^)]*,0\)$/.test(norm(c));
+    type D = { el: Element; r: DOMRect; bg: string; size: number };
+    const dots: D[] = [];
+    for (const el of document.querySelectorAll("body *")) {
+      if (el.closest('[aria-hidden="true"]') === null) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 3 || r.width > 16 || Math.abs(r.width - r.height) > 0.6)
+        continue;
+      const cs = getComputedStyle(el);
+      if (
+        transparent(cs.backgroundColor) ||
+        cs.visibility !== "visible" ||
+        cs.display === "none"
+      )
+        continue;
+      dots.push({
+        el,
+        r,
+        bg: norm(cs.backgroundColor),
+        size: Math.round(r.width * 2) / 2,
+      });
+    }
+    const leaves = dots.filter(
+      (d) => !dots.some((o) => o !== d && d.el.contains(o.el)),
+    );
+    const groups: D[][] = [];
+    for (const d of leaves) {
+      const g = groups.find(
+        (q) =>
+          q[0] !== undefined &&
+          q[0].bg === d.bg &&
+          Math.abs(q[0].size - d.size) <= 0.6 &&
+          Math.abs(q[0].r.top - d.r.top) <= 16 &&
+          d.el.parentElement === q[0].el.parentElement,
+      );
+      if (g) g.push(d);
+      else groups.push([d]);
+    }
+    const three = groups.filter((g) => g.length === 3);
+    if (three.length !== 1) return null;
+    const g = (three[0] ?? []).sort((a, b) => a.r.left - b.r.left);
+    const motion = g.map((d) =>
+      d.el
+        .getAnimations({ subtree: true })
+        .map((a) => {
+          const t = a.effect?.getTiming();
+          return `${String(t?.duration)}|${String(t?.iterations)}|${String(t?.delay)}`;
+        })
+        .sort()
+        .join(","),
+    );
+    return { size: g[0]?.size ?? 0, bg: g[0]?.bg ?? "", motion };
+  });
 }
 
-/** 큰 점과 같은 움직임 줄이기: 제자리, 밝기 100%/50% 계단, 한 번에 하나, 왼쪽부터 .7초마다 다음 점 */
-function expectLitRule(tl: DotTimeline): void {
-	expect(tl.tops).toHaveLength(3);
-	for (const [i, ys] of tl.tops.entries()) expect(Math.max(...ys) - Math.min(...ys), `점 ${i + 1}은 제자리`).toBeLessThanOrEqual(0.6);
-	for (const [i, ls] of tl.lights.entries()) {
-		expect(ls.filter((v) => !near(v, 1, 0.03) && !near(v, 0.5, 0.03)), `점 ${i + 1} 밝기는 100% 아니면 50%`).toEqual([]);
-	}
-	const bright = tl.times.map((_, k) => tl.lights.map((ls) => near(ls[k] ?? 0, 1, 0.03)));
-	expect(bright.filter((row) => row.filter(Boolean).length === 1).length / bright.length, '한 번에 한 점만 밝다').toBeGreaterThanOrEqual(0.97);
-	const runs: { i: number; len: number }[] = [];
-	for (const w of bright.map((row) => row.indexOf(true))) {
-		if (w < 0) continue;
-		const last = runs.at(-1);
-		if (last && last.i === w) last.len += 1;
-		else runs.push({ i: w, len: 1 });
-	}
-	const meaningful = runs.filter((r) => r.len > 3);
-	for (let j = 1; j < meaningful.length; j += 1) {
-		expect(meaningful[j]?.i, '다음 밝은 점은 오른쪽 이웃').toBe(((meaningful[j - 1]?.i ?? 0) + 1) % 3);
-	}
-	for (const r of meaningful.slice(1, -1)) expect(Math.abs(r.len * 10 - LIT_STEP), `.7초씩: ${r.len * 10}ms`).toBeLessThanOrEqual(30);
-	expect(meaningful.length).toBeGreaterThanOrEqual(5);
+async function lookWhileHeld(page: Page, why: string): Promise<DotLook> {
+  let look: DotLook | null = null;
+  await expect
+    .poll(
+      async () => {
+        look = await dotLook(page);
+        return look !== null;
+      },
+      { message: `${why} 불러오기 점` },
+    )
+    .toBe(true);
+  if (!look) throw new Error(`${why} 점이 없다`);
+  return look;
 }
 
-/** 내 아지트 불러오는 중에 세운다 */
-async function holdAzit(page: Page): Promise<() => void> {
-	const api = await installAzit(page, { keepsakes: [] });
-	let release!: () => void;
-	const gate = new Promise<void>((r) => (release = r));
-	api.on('GET /me/azit', async () => {
-		await gate;
-		return undefined;
-	});
-	await seedDeviceKeys(page, [SHELF_KEY]);
-	await page.goto(AZIT_PATH);
-	return release;
+/** 시즌 탭 목록 기다림의 점 모양(1차 묶음 부품의 기준) */
+async function seasonTabLook(page: Page): Promise<DotLook> {
+  await installSeasons(page, { pages: [[]] });
+  const h = await holdApi(page, (p, m) => m === "GET" && p === "/seasons");
+  await page.goto("/seasons");
+  await expectHeld(h, "GET /seasons");
+  const look = await lookWhileHeld(page, "시즌 탭");
+  await h.release();
+  return look;
 }
 
-// 12-22 #714(flows 0-17): 다이어리 목록 기다림은 보이는 글이 없고 점이 뷰포트 가운데다(../feedback-714/loading-center.e2e.ts).
-// 그래서 "글 줄 옆 작은 점"은 내 아지트 방(부분 기다림, 바뀌지 않음)만 본다.
-const SCREENS = [{ id: 'my_azit', hold: holdAzit, azit: true }] as const;
+/** 아지트 방(내 방 / 남의 방)의 방 요청을 붙잡고 점 모양을 잰다 */
+async function azitLook(page: Page, visited: boolean): Promise<DotLook> {
+  const api = await installAzit(page, { keepsakes: [received(2025)] });
+  if (visited) api.viewer = VISITOR;
+  await seedDeviceKeys(page, [SHELF_KEY]);
+  const h = await holdApi(
+    page,
+    (p, m) =>
+      m === "GET" && (visited ? p.startsWith("/azits/") : p === "/me/azit"),
+  );
+  await page.goto(
+    visited ? `${AZIT_PATH}/${encodeURIComponent(OWNER)}` : AZIT_PATH,
+  );
+  await expectHeld(h, "방");
+  const look = await lookWhileHeld(page, "아지트 방");
+  await h.release();
+  return look;
+}
 
-test.describe('small loading dots on paper screens (대표 12-22, loading.md 6px currentColor)', () => {
-	for (const s of SCREENS) {
-		test(`${s.id}_loading_line_has_three_small_pixel_dots_that_hop_one_after_another`, async ({ page }) => {
-			test.skip(s.azit && !AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책): /azit 방 화면이 없다');
-			const release = await s.hold(page);
-			const color = await expectSmallDots(page);
-			// 늦게 시작하는 점이 모두 움직인 뒤부터. 5ms 어긋나게 잡아 계단 경계를 피한다
-			const from = 1005;
-			expectHopRule(await sampleDots(page, { size: 6, color }, from, from + 2 * PERIOD + 2 * STAGGER, 10));
-			release();
-			await expect(page.getByText(LINE_LOADING_TEXT, { exact: true })).toHaveCount(0);
-			await expect.poll(async () => (await findDots(page, SMALL)).filter((d) => d.shown).length).toBe(0);
-		});
-	}
-});
-
-test.describe('small loading dots with reduced motion (큰 점과 같이 하나씩 밝아짐)', () => {
-	test.use({ reducedMotion: 'reduce' });
-	for (const s of SCREENS) {
-		test(`with_reduced_motion_${s.id}_small_dots_stay_put_and_light_up_one_at_a_time`, async ({ page }) => {
-			test.skip(s.azit && !AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책): /azit 방 화면이 없다');
-			const release = await s.hold(page);
-			const color = await expectSmallDots(page);
-			const from = 3 * LIT_STEP + 5;
-			expectLitRule(await sampleDots(page, { size: 6, color }, from, from + 6 * LIT_STEP, 10));
-			release();
-		});
-	}
-});
+for (const motion of ["normal", "reduced"] as const) {
+  test.describe(`azit room loading dots are the season tab dots (${motion} motion)`, () => {
+    test.use({
+      reducedMotion: motion === "reduced" ? "reduce" : "no-preference",
+    });
+    for (const visited of [false, true]) {
+      const id = visited ? "visited_azit" : "my_azit";
+      const prefix = motion === "reduced" ? "with_reduced_motion_" : "";
+      test(`${prefix}${id}_loading_dots_have_the_same_size_color_and_motion_as_the_season_tab_dots`, async ({
+        page,
+        context,
+      }) => {
+        test.skip(
+          !AZIT_TAB_ON,
+          "AZIT_TAB_ON 꺼짐(대비책): /azit 방 화면이 없다",
+        );
+        const base = await seasonTabLook(page);
+        const other = await context.newPage();
+        const azit = await azitLook(other, visited);
+        expect(azit.size, "점 크기가 같다").toBe(base.size);
+        expect(azit.bg, "점 색이 같다").toBe(base.bg);
+        expect(azit.motion, "점 움직임(길이·반복·늦춤)이 같다").toEqual(
+          base.motion,
+        );
+      });
+    }
+  });
+}

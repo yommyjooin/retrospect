@@ -2,7 +2,7 @@
 // 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전, 끊김·5xx·20초는 세션 확인 실패(모름 그대로, `auth.checkFailed`, #609). 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
 // (둘 다 null이면 닉네임 짓기 전, 계약 answers #76 2a).
 // 웹은 토큰을 읽지도 저장하지도 않는다(세션은 API 쿠키). 로그인 응답 본문의 token도 읽지 않는다.
-import { send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
+import { clearLists, send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
 import { emitLogin, emitLogout } from './events';
 import { startSession } from './session';
@@ -169,6 +169,7 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 		const before = auth.userId;
 		if (before !== res.data.user.id) {
 			epoch += 1;
+			clearLists();
 			// 다른 계정을 확인했다: 다른 탭 로그아웃 알림을 놓쳤어도 앞 계정이 보낸 늦은 응답이 들어오지 않게 한다(계약 10)
 			identityGen += 1;
 		}
@@ -256,6 +257,7 @@ export function recheckSession(): Promise<void> {
 export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	const userId = user.id;
 	epoch += 1;
+	clearLists();
 	stateGen += 1;
 	identityGen += 1;
 	unannounced = null;
@@ -305,6 +307,8 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
 export function markLoggedOut(): void {
+	// 받아 둔 목록(시즌 탭·다이어리·내 아지트)은 앞 계정 것이다(list-cache.ts)
+	clearLists();
 	stateGen += 1;
 	logoutGen += 1;
 	identityGen += 1;

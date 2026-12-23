@@ -24,8 +24,6 @@ export const messages = {
 	/** 시즌 안 화면의 마당 길(#544, docs/content/diary-to-madang-copy.md 6-3: 다이어리와 같은 말). 읽는 이름에 보이는 글자가 들어 있다 */
 	/** 시즌 안 빈 상태 */
 	seasonEmpty: '이 시즌에 남긴 답이 없어요',
-	/** 불러오는 중 */
-	loading: '불러오는 중…',
 	/** 실패 제목과 줄(버튼은 ui commonMessages.retry) */
 	roomFailedTitle: '아지트를 불러오지 못했어요',
 	seasonFailedTitle: '답을 불러오지 못했어요',
@@ -77,12 +75,9 @@ export const messages = {
 	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
 	/** 12-21 #644: 내 말풍선은 글자만이다. 쓰는 길은 방 아래 단추 "말풍선 편집"(#677)(이름 = 보이는 글자) */
 	bubbleEditButton: '말풍선 편집',
-	/** 멈춤 단추의 보이는 글자(flows 11 "멈춤 단추 글자"). 이름은 아래 `bubblePause`·`bubbleResume`이 이 글자를 품는다 */
-	bubblePauseText: '멈추기',
-	bubbleResumeText: '이어 보기',
-	/** 멈춤 단추 이름(9절, #593, 12-21 #644로 배지가 단추가 됨). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
-	bubblePause: '말풍선 멈추기',
-	bubbleResume: '말풍선 이어 보기',
+	/** 멈춤 단추의 보이는 글자와 이름은 같다(WCAG 2.5.3, 12-23 #714 "정지"/"재생"). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	bubblePause: '정지',
+	bubbleResume: '재생',
 	/** 남의 방 말풍선 단추 이름·설명(10절, #593). 목록이 여럿일 때만 */
 	visitBubbleLabel: (nickname: string, shown: string) => `${nickname}의 말풍선. 지금 ${shown}`,
 	visitBubbleHint: '누르면 다음 말풍선이 보여요',

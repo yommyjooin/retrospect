@@ -8,7 +8,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { AZIT_TAB_ON } from '../../../src/lib/features/azit/tab-switch';
 import { ME, installApi } from './fake-api';
 import {
-	LOADING,
 	LOAD_FAILED,
 	NOT_VISITABLE,
 	O,
@@ -27,6 +26,7 @@ import {
 	waitRoomReady,
 	world
 } from './helpers';
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -35,12 +35,13 @@ test.describe('loading and failure (방 그림 + 목록 자리 한 줄)', () => 
 		const api = await installApi(page, world());
 		api.on('GET /azits/{nickname}', (call, a) => ({ ...a.defaultReply(call), delayMs: 2500 }));
 		await page.goto(roomPath(O));
-		await expect(page.getByText(LOADING).first()).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
+		expect(await visibleTextsMatching(page, LOADING_SEEN), '보이는 불러오기 글 없음(#714 R1)').toEqual([]);
 		await expect(tryAgain(page)).toHaveCount(0);
 		await expect(seasonRow(page, T_XMAS)).toHaveCount(0);
 		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
 		await waitRoomReady(page, T_XMAS);
-		await expect(page.getByText(LOADING)).toHaveCount(0);
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중이 끝났다' }).toBe(false);
 	});
 
 	test('server_failure_shows_one_line_and_try_again_then_the_list_after_retry', async ({ page }) => {
