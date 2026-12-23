@@ -10,13 +10,8 @@
 | 3 "나" 고리 | 지금 / 3a 가운데 맞춤 / 3b-1 가운데+검은 바깥 테두리 없음 / 3b-2 +종이 틈 | 3b-1 |
 | 4 질문 줄 간격 | 지금(8·2) / 4A(14·8) / 4B(18·10) | 4A |
 | 8b 날짜 표 | 지금 / 8A 요일 줄임+시각 숫자 / 8B 이름 위·값 아래 / 8C 날짜·시각 두 줄 | 8B |
-| 10 안내 글 | 지금 16 / A 14·tx-sub / B 14·tx-meta / C 13·tx-meta | A (`--t-note`) |
+| 10 안내 글 | 지금 16 / A 14·tx-sub / B 14·tx-meta / C 13·tx-meta | A (`--t-note`), 정함 |
 | 14 연필 | 새 12×12 기존 연필 하나 | 결정 반영 |
-
-## 10번 토큰안
-- 새 토큰 `--t-note: 400 var(--fs-2)/1.6 var(--f-body)`, 색 `--tx-sub`. `system.md` 9-8 "보조 문장"(16)을 "안내 글"(14)로 바꾼다. `tokens.css`와 `a4-base.css`에 함께 넣어야 tokens-match가 맞는다.
-- 바뀌는 화면 9곳: 시즌 관리, 프로필 수정, 계정 삭제, 로그인 시트, 처음 화면, 읽기 시트(혼자 시즌 안내), 더보기, 글쓰기, 시즌 만들기(누가 카드). 자리는 html 표.
-- 안 바뀜: 시트·창 맨 위 설명(.lead·ConfirmWindow, 결정 앞에서 읽는 문장). 안내가 두 줄을 넘으면 16 규칙(`system.md` 1-5 7항)과 부딪치니 두 줄 안으로.
 
 ## 14번
 - 지우개 달린 연필(`pencil-tool`) 사용처: `MyAzit.svelte` 말풍선 편집 단추 한 곳. 새 그림 경로(12×12칸, 칸 2px=24px): `M10 0h2v1h-2zM9 1h3v1H9zM8 2h4v1H8zM7 3h4v1H7zM6 4h4v1H6zM5 5h4v1H5zM4 6h4v1H4zM3 7h4v1H3zM2 8h4v1H2zM1 9h3v1H1zM1 10h2v1H1zM0 11h1v1H0z`.
@@ -42,3 +37,30 @@
 | 14 연필 | `PixelIcon`에 새 글리프(예 `pencil-text`): 8칸 × 칸 2px = 16×16, 경로 `M6 0h2v1H6zM5 1h3v1H5zM4 2h3v1H4zM3 3h3v1H3zM2 4h3v1H2zM1 5h3v1H1zM1 6h2v1H1zM0 7h1v1H0z`. `pencil-tool`(지우개 연필)과 `BOX`의 12칸 예외를 지운다. 쓰는 곳: 아지트 "말풍선 편집" 단추, 읽기 시트 "이 질문에 답 쓰기" 줄(`.wline`), (2번이 A나 C면) "질문 보고 쓰기" |
 
 system.md 바뀐 줄: 7절 "픽셀 그림" 끝에 글자 곁 연필 규칙 한 줄을 더했다. 3b-1·4A·8B는 system.md에 이미 있는 규칙을 바꾸지 않는다(얼굴 묶음·질문 줄·정보 표 값은 `docs/design/flows/07`·`10`, planner 몫. 아래 PM 제안).
+
+## 10번 정함 기록 (12-23 대표)
+
+PM "14 (A)로 진행할까요?" → 대표 "ㅇㅇ". 정함: 안내 글(설명·안심·주의 문장)은 14px / 400 / 줄 간격 1.6 / `--tx-sub`, 토큰 `--t-note`. 13(`--t-meta`)은 시각·개수·탭 라벨 같은 한 줄 메타에만.
+
+바뀌는 곳(8화면, 코드는 `origin/main` 읽기만, 줄 번호는 이 날짜):
+
+| 화면 | 자리 | 문구 | 지금 | 바꿀 토큰 |
+|---|---|---|---|---|
+| 시즌 관리 | `ManageSeason.svelte:920` `.note` | 닉네임만 보이고, 휴대폰 번호는 시즌 주인에게도 보이지 않아요. / 질문이 30개라, 하나를 빼야 다시 보이게 할 수 있어요. | `--t-body` / `--tx-sub` | `--t-note` / `--tx-sub` |
+| 프로필 수정 | `ProfileEdit.svelte:727` `.once` | 한 번만 바꿀 수 있어요. / 이미 바꿨어요. | `--t-body` / `--tx-sub` | `--t-note` / `--tx-sub` |
+| 계정 삭제 | `DeleteAccount.svelte:442` `.note` | 나 말고 아무도 답을 남기지 않은 내 시즌이에요. / 다른 사람의 답이 있어 남고… | `--t-body` / `--tx-sub` | `--t-note` / `--tx-sub` |
+| 계정 삭제 | `DeleteAccount.svelte:443` `.meta` | 남은 시간 | `--t-body` / `--tx-sub` | `--t-meta` / `--tx-meta` (시각이라 13) |
+| 로그인 시트 | `LoginSheet.svelte:663` `.note` | 처음 로그인한 방법으로 다시 들어와야 내 답이 보여요. / 지금은 로그인할 수 없어요. | `--t-meta` / `--tx-meta` | `--t-note` / `--tx-sub` (13에서 14로 커짐) |
+| 로그인 시트 | `LoginSheet.svelte:659` `.lead` 중 믿음 문구(`phoneTrust`, `nicknameLine`) | 번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요. / 다른 사람에게는 이 이름만 보이고, 나중에 바꿀 수 있어요. | `--t-body` / `--tx-sub` | `--t-note` / `--tx-sub`. 같은 `.lead`를 쓰는 다른 줄(`loginLine` 등)은 16이라 클래스를 하나 나눈다 |
+| 로그인 시트 | `LoginSheet.svelte:667` `.meta` | 남은 시간 | `--t-body` / `--tx-sub` | `--t-meta` / `--tx-meta` |
+| 처음 화면 | `Landing.svelte:176` `.note` | 처음 로그인한 방법으로 다시 들어와야 내 답이 보여요. | `--t-meta` / `--tx-meta` | `--t-note` / `--tx-sub` |
+| 읽기 시트 [함께한 사람] | `SoloNote.svelte:46` `.note` | 혼자 쓰는 시즌이에요. 함께 쓰려면 링크 시즌으로 바꿀 수 있어요. | `--t-body` / `--tx-sub` | `--t-note` / `--tx-sub` |
+| 글쓰기 | `PaperWriter.svelte:653` `.w` | 나만 보는 답이에요 · 닫힌 시즌이라 고칠 수 없어요 등 | `--t-body` / `--tx-sub` | `--t-note` / `--tx-sub` |
+| 시즌 만들기 | `WhoCards.svelte:64` `.line` | 링크를 받은 친구들과 함께 남겨요. / 혼자 돌아보는 시즌이에요. | `--t-body` / `--sub` | `--t-note` / `--tx-sub` |
+
+경계:
+- 13으로 둘 것: 남은 시간, 쓴 날, 탭 라벨, 개수 같은 한 줄 메타(`--t-meta`).
+- 16으로 둘 것: 시트·확인 창 맨 위 설명(`.lead`·`.dlead`·`ProfileEdit .sline`·`ConfirmWindow .line`·`MoreScreen` 로그아웃 시트 `.line`), 빈 상태·오류·불러오기 실패 문장, 답·질문·한마디. 이 시트 설명도 같은 `--t-body` 보조 문장이라 대표가 14를 원하면 한 번에 바꾼다(확인 필요).
+- 안내 글이 두 줄을 넘으면 16(`system.md` 1-5 7항).
+
+토큰 값(`web/src/lib/ui/tokens.css`는 frontend-dev 몫): `--t-note: 400 var(--fs-2) / var(--lh-body) var(--f-body);`. `design/current/a4-base.css`에는 이미 넣었다. `tests/rules/tokens-match`가 `:root` 변수를 정확히 맞추므로 tokens.css에 같은 줄이 들어가기 전에는 실패한다. 두 변경을 같은 PR 흐름으로 합쳐야 한다.

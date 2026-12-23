@@ -29,6 +29,7 @@
   --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
   --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
   --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-note:400 var(--fs-2)/var(--lh-body) var(--f-body);
   --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
   --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
   --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
