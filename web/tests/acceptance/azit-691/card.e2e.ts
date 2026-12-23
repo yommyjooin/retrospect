@@ -1,8 +1,10 @@
-// 12-22 #691 기념품 카드 누름: 받은 기념품 카드는 단추 하나. 누르면 방 안 그 기념품이 한 번 반짝이고 카드 아래 알림 줄 "방 안에 놓여 있어요"가 2초.
+// 12-22 #691 기념품 카드 누름: 받은 기념품 카드는 단추 하나. 누르면 방 안 그 기념품이 한 번 반짝인다(튀기).
+// 12-22 #714(대표, 시안 design/explorations/1222-714/azit-714.md B): 알림 줄 "방 안에 놓여 있어요"를 뺐다. 튀기만 남는다.
+// 그래서 앞 판의 알림 줄 2초 시험을 "줄 없음"과 튀기 시험으로 바꿨다(../feedback-714/README.md "바꾼 기존 시험").
 // 곧 올 기념품 카드는 누름이 없다. 남의 아지트에는 없다.
 // 명세: docs/design/flows/11-azit-diary.md "기념품 카드 누름 (12-22 #691)"(반짝·알림 줄 이름, 항목 표), 내 아지트 배치 표 "기념품 카드" 줄,
 // "키보드와 초점(내 아지트)" 1, requirements/azit.md 12-22 카드 줄. 대표 원문 "기념품 카드 누르면 (가)로 하고"(시안 design/explorations/1222-azit 2절 (가)).
-// 문구 "방 안에 놓여 있어요", "{기념품 이름}, 방에서 보기"는 임시(content-writer). 바뀌면 world.ts NOTICE·cardName 한 곳을 PM이 고친다.
+// 문구 "{기념품 이름}, 방에서 보기"는 임시(content-writer). 바뀌면 world.ts cardName 한 곳을 PM이 고친다.
 // 가짜 API = ../azit-bubble/world.ts(→ ../azit-tab/fake-api.ts, 남의 방 ../azit-visit/fake-api.ts).
 import { expect, test, type Page } from "@playwright/test";
 import { received, upcoming } from "../azit-tab/fake-api";
@@ -17,7 +19,6 @@ import { useNormalBubbleEdition } from "../azit-bubble/hidden-edition";
 import {
   editButton,
   expectShown,
-  freezeClock,
   openMine,
   openVisit,
   ownerRoom,
@@ -29,7 +30,6 @@ import {
 } from "../azit-bubble/world";
 import {
   NOTICE,
-  NOTICE_MS,
   anyCard,
   cardName,
   notice,
@@ -76,12 +76,20 @@ async function artRangeWhilePressing(
   return r;
 }
 
-/** 알림 줄이 그 카드(항목) 안에 보인다 */
-async function expectNoticeIn(page: Page, year: number): Promise<void> {
+/** 알림 줄이 어디에도 없다(12-22 #714: 줄을 뺐다). 카드 안에 role=status도 없다 */
+async function expectNoNotice(page: Page, year: number): Promise<void> {
+  await expect(notice(page), "알림 줄 없음").toHaveCount(0);
   await expect(
-    notice(itemOf(page, year)),
-    `${year} 카드의 알림 줄`,
-  ).toBeVisible();
+    itemOf(page, year).getByRole("status"),
+    `${year} 카드 안 알림 자리 없음`,
+  ).toHaveCount(0);
+}
+
+/** 튀기가 끝나 그림이 다시 설 때까지(조건으로 기다린다) */
+async function bounceEnded(page: Page, year: number): Promise<void> {
+  await expect
+    .poll(() => artRange(page, year, 300), { message: "반짝이 끝났다" })
+    .toBeLessThan(STILL);
 }
 
 /** 항목 상자들 */
@@ -168,18 +176,20 @@ test.describe("received keepsake card is a button (12-22 #691)", () => {
 
 // ---------------------------------------------------------------------------------------------------------------
 test.describe("pressing a received keepsake card (12-22 #691)", () => {
-  test("pressing_a_received_card_shows_the_notice_line_in_that_card_for_2s_then_it_goes", async ({
+  test("pressing_a_received_card_shows_no_notice_line_after_the_bounce", async ({
     page,
   }) => {
+    // 12-22 #714: 알림 줄을 뺐다. 튀기가 끝난 뒤에도 줄·알림 자리가 없다
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(receivedCard(page, 2025)).toBeVisible();
-    await freezeClock(page);
-    await receivedCard(page, 2025).click();
-    await expectNoticeIn(page, 2025);
-    await page.clock.runFor(NOTICE_MS - 200);
-    await expectNoticeIn(page, 2025);
-    await page.clock.runFor(400);
-    await expect(notice(page), "2초 뒤 없어진다").toBeHidden();
+    expect(
+      await artRangeWhilePressing(page, 2025, () =>
+        receivedCard(page, 2025).click(),
+      ),
+      "누르면 튄다",
+    ).toBeGreaterThanOrEqual(BOUNCED);
+    await bounceEnded(page, 2025);
+    await expectNoNotice(page, 2025);
   });
 
   test("pressing_a_received_card_bounces_that_keepsake_in_the_room_once", async ({
@@ -204,50 +214,25 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
     ).toBeLessThan(STILL);
   });
 
-  test("pressing_the_same_card_again_while_the_line_shows_bounces_again_and_counts_2s_anew", async ({
+  test("pressing_the_same_card_again_after_the_bounce_bounces_again", async ({
     page,
   }) => {
+    // 다시 누름: 다시 반짝한다. 막지 않는다(flows 11 "기념품 카드 누름")
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(receivedCard(page, 2025)).toBeVisible();
-    // 첫 누름 전에 페이지 시계를 멈춘다: 알림 줄 2초는 페이지 시계로 세고, 반짝(CSS)은 실제 시간으로 끝난다.
-    // 느린 러너에서도 두 번째 누름이 알림 줄이 보이는 동안에 온다
-    await freezeClock(page);
     await receivedCard(page, 2025).click();
-    await expectNoticeIn(page, 2025);
-    await expect
-      .poll(() => artRange(page, 2025, 300), { message: "첫 반짝이 끝났다" })
-      .toBeLessThan(STILL);
-    await page.clock.runFor(1_500);
-    await expectNoticeIn(page, 2025);
+    await bounceEnded(page, 2025);
     expect(
       await artRangeWhilePressing(page, 2025, () =>
         receivedCard(page, 2025).click(),
       ),
       "다시 누르면 다시 튄다(막지 않음)",
     ).toBeGreaterThanOrEqual(BOUNCED);
-    await page.clock.runFor(NOTICE_MS - 200);
-    await expectNoticeIn(page, 2025);
-    await page.clock.runFor(400);
-    await expect(notice(page), "두 번째 누른 때부터 2초").toBeHidden();
+    await bounceEnded(page, 2025);
+    await expectNoNotice(page, 2025);
   });
 
-  test("pressing_the_same_card_again_restarts_the_2s_on_the_page_clock", async ({
-    page,
-  }) => {
-    await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
-    await expect(receivedCard(page, 2025)).toBeVisible();
-    await freezeClock(page);
-    await receivedCard(page, 2025).click();
-    await page.clock.runFor(1_500);
-    await expectNoticeIn(page, 2025);
-    await receivedCard(page, 2025).click();
-    await page.clock.runFor(1_500);
-    await expectNoticeIn(page, 2025);
-    await page.clock.runFor(700);
-    await expect(notice(page)).toBeHidden();
-  });
-
-  test("pressing_another_received_card_clears_the_first_line_at_once_and_shows_one_line_only", async ({
+  test("pressing_another_received_card_bounces_that_keepsake_and_shows_no_line", async ({
     page,
   }) => {
     await openMine(page, {
@@ -255,22 +240,20 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
       keepsakes: [received(2026), received(2025)],
     });
     await expect(receivedCard(page, 2026)).toBeVisible();
-    await freezeClock(page);
     await receivedCard(page, 2026).click();
-    await expectNoticeIn(page, 2026);
-    await receivedCard(page, 2025).click();
-    await expect(
-      notice(itemOf(page, 2026)),
-      "앞 카드의 알림 줄은 바로 없어진다",
-    ).toBeHidden();
-    await expectNoticeIn(page, 2025);
-    await expect(
-      notice(page).filter({ visible: true }),
-      "알림 줄은 한 번에 하나",
-    ).toHaveCount(1);
+    await bounceEnded(page, 2026);
+    expect(
+      await artRangeWhilePressing(page, 2025, () =>
+        receivedCard(page, 2025).click(),
+      ),
+      "다른 카드를 누르면 그 기념품이 튄다",
+    ).toBeGreaterThanOrEqual(BOUNCED);
+    await bounceEnded(page, 2025);
+    await expectNoNotice(page, 2026);
+    await expectNoNotice(page, 2025);
   });
 
-  test("the_notice_line_does_not_change_the_card_height_or_move_other_cards", async ({
+  test("pressing_a_card_does_not_change_the_card_height_or_move_other_cards", async ({
     page,
   }) => {
     await openMine(page, {
@@ -278,7 +261,7 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
       keepsakes: [upcoming(XMAS), received(2025), received(2024)],
     });
     await expect(receivedCard(page, 2025)).toBeVisible();
-    // 누를 카드를 먼저 화면 안으로 옮긴다: click()이 스크롤하면 그 움직임이 알림 줄 탓으로 잡힌다.
+    // 누를 카드를 먼저 화면 안으로 옮긴다: click()이 스크롤하면 그 움직임이 누름 탓으로 잡힌다.
     // 스크롤과 배치가 멎은 뒤(150ms 사이 두 번 잰 자리가 같음) before를 잰다
     await receivedCard(page, 2025).scrollIntoViewIfNeeded();
     let before = await itemBoxes(page);
@@ -296,16 +279,14 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
       if (same) break;
       if (i >= 20) throw new Error("카드 자리가 3초 안에 멈추지 않는다");
     }
-    await freezeClock(page);
     await receivedCard(page, 2025).click();
-    await expectNoticeIn(page, 2025);
     const during = await itemBoxes(page);
-    await page.clock.runFor(NOTICE_MS + 200);
-    await expect(notice(page)).toBeHidden();
+    await bounceEnded(page, 2025);
+    await expectNoNotice(page, 2025);
     const after = await itemBoxes(page);
     for (const [i, b] of before.entries()) {
       for (const [when, list] of [
-        ["알림 줄이 보이는 동안", during],
+        ["누른 직후", during],
         ["없어진 뒤", after],
       ] as const) {
         const o = list[i];
@@ -321,20 +302,16 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
     }
   });
 
-  test("the_notice_line_is_a_status_announced_once_inside_the_card", async ({
-    page,
-  }) => {
+  test("pressing_a_card_announces_no_notice_status", async ({ page }) => {
+    // 12-22 #714: 알림 줄(role=status "방 안에 놓여 있어요")을 뺐다
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
-    await freezeClock(page);
+    await expect(receivedCard(page, 2025)).toBeVisible();
     await receivedCard(page, 2025).click();
-    const status = itemOf(page, 2025).getByRole("status");
-    await expect(
-      status.filter({ hasText: NOTICE }),
-      "알림 줄은 role=status",
-    ).toHaveCount(1);
+    await bounceEnded(page, 2025);
     await expect(
       page.getByRole("status").filter({ hasText: NOTICE }),
-    ).toHaveCount(1);
+    ).toHaveCount(0);
+    await expectNoNotice(page, 2025);
   });
 
   test("pressing_keeps_the_address_scroll_bubble_pause_and_opens_nothing_and_sends_nothing", async ({
@@ -363,7 +340,7 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
     };
     await card.click();
     await page.mouse.move(1, 1);
-    await expectNoticeIn(page, 2022);
+    await expectNoNotice(page, 2022);
     expect(page.url(), "주소 그대로").toBe(before.url);
     expect(await scrollState(page), "스크롤 그대로").toBe(before.scroll);
     expect(
@@ -380,10 +357,14 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
       page,
     }) => {
       await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
+      await expect(receivedCard(page, 2025)).toBeVisible();
       await receivedCard(page, 2025).focus();
-      await page.keyboard.press(key);
-      await expectNoticeIn(page, 2025);
+      expect(
+        await artRangeWhilePressing(page, 2025, () => page.keyboard.press(key)),
+        `${key}가 누름과 같다(튄다)`,
+      ).toBeGreaterThanOrEqual(BOUNCED);
       await expect(receivedCard(page, 2025), "초점 그대로").toBeFocused();
+      await expectNoNotice(page, 2025);
     });
   }
 
@@ -407,20 +388,19 @@ test.describe("pressing a received keepsake card (12-22 #691)", () => {
 test.describe("pressing a received keepsake card with reduced motion (12-22 #691)", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("reduced_motion_pressing_a_card_changes_only_the_notice_line_without_bounce", async ({
+  test("reduced_motion_pressing_a_card_shows_neither_bounce_nor_notice_line", async ({
     page,
   }) => {
     await openMine(page, { bubbles: [], keepsakes: [received(2025)] });
     await expect(keepsakeImg(page, 2025).first()).toBeVisible();
-    // 알림 줄 2초는 페이지 시계로 센다: 멈춰 두면 느린 러너에서도 재기(1.5초, 실제 시간) 뒤에 알림 줄이 남아 있다
-    await freezeClock(page);
+    // 12-22 #714: 알림 줄을 뺐다. 움직임 줄이기에서는 바뀌는 것이 없다(README 모호한 점)
     expect(
       await artRangeWhilePressing(page, 2025, () =>
         receivedCard(page, 2025).click(),
       ),
       "빛·별·튀기가 없다",
     ).toBeLessThan(STILL);
-    await expectNoticeIn(page, 2025);
+    await expectNoNotice(page, 2025);
   });
 });
 

@@ -3,8 +3,6 @@
 export const messages = {
 	/** 일반 헤더 제목(1-1) */
 	title: '다이어리',
-	/** 2-1: 불러오는 중 */
-	loading: '불러오는 중…',
 	/** 2-2: 처음 불러오기 실패(임시). 버튼은 ui commonMessages.retry */
 	loadFailedTitle: '다이어리를 불러오지 못했어요',
 	loadFailedLine: '연결을 확인하고 다시 시도해 주세요.',

@@ -1,7 +1,7 @@
 <!--
   시즌 탭(web-client.md 1-2 `/seasons`, flows 14, design/current/flow-14-season-tab.md 14-1–14-4, 이슈 #260).
   위: 제목 "시즌" + 버튼 둘(주 "새 시즌 만들기", 보조 "초대 코드로 들어가기"). 로딩·실패 중에도 쓸 수 있다.
-  아래(상태 하나): 불러오는 중(점 셋, role=status aria-busy, 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
+  아래(상태 하나): 불러오는 중(`ScreenDots`: 뷰포트 가운데 점 셋, 보이는 글 없음, 화면 읽기 "불러오는 중". 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
   빈 상태(눈 마당 + 트리 + 말풍선) / "참여 중" 카드 목록(공개일 가까운 순, 카드 = 링크 하나).
   숫자(남은 날·사람 수·답 수·시즌 수)는 그리지 않는다. 닫힌 시즌(`closed`)은 칩 "닫힘"(점선 테두리, #360). 401은 onunauthorized(웹 첫 주소로).
   여러 페이지 중 하나라도 실패하면 받은 카드를 버리고 실패 화면. 다시 시도는 첫 페이지부터(PM 정리 13).
@@ -12,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { CENTER_Y, cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import { commonMessages, type LoadFailure } from '#lib/ui/messages.js';
 	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
@@ -68,10 +69,7 @@
 	</div>
 
 	{#if view.kind === 'loading'}
-		<div class="body" role="status" aria-busy="true">
-			<div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
-			<span class="sr-only">{messages.tab.loading}</span>
-		</div>
+		<ScreenDots srLabel={messages.tab.loading} />
 	{:else if view.kind === 'failed'}
 		<div class="body">
 			<div class="failbox" role="alert">
@@ -238,35 +236,6 @@
 		flex: none;
 		font: var(--t-title);
 		color: var(--tx-meta);
-	}
-	/* 불러오는 중: 점 셋 */
-	.wait {
-		display: flex;
-		justify-content: center;
-		gap: 10px;
-		padding: 48px 0;
-	}
-	.wait i {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--on-bg);
-		animation: blink 1s ease-in-out infinite;
-	}
-	.wait i:nth-child(2) {
-		animation-delay: 0.2s;
-	}
-	.wait i:nth-child(3) {
-		animation-delay: 0.4s;
-	}
-	@keyframes blink {
-		0%,
-		100% {
-			opacity: 0.25;
-		}
-		50% {
-			opacity: 1;
-		}
 	}
 	.failbox {
 		display: flex;

@@ -22,7 +22,7 @@
 	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
-	import PixelDots from '#lib/ui/PixelDots.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
@@ -53,18 +53,6 @@
 	const DRAFT_CODE = 'diary';
 
 	const season = $derived(diary.season(seasonId));
-	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
-
-	$effect(() => {
-		if (season) {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
-	});
-
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number } | null>(null);
 	let toastKey = 0;
@@ -460,7 +448,7 @@
 				<AnswerList {items} {pageHead} menu={cardMenu} note={beforeNote} />
 			</main>
 		{:else}
-			<p class="center" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+			<ScreenDots delay={400} />
 		{/if}
 	</div>
 {/if}
@@ -524,15 +512,6 @@
 		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
 		background: var(--paper);
 		color: var(--tx);
-	}
-	.center {
-		min-height: 50dvh;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		text-align: center;
-		font: var(--t-body);
-		color: var(--tx-sub);
 	}
 	main {
 		padding: 14px var(--pad) 0;

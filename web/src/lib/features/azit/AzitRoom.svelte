@@ -49,7 +49,6 @@
 	let next = $state<string | null>(null);
 	let moreState = $state<'idle' | 'loading' | 'failed'>('idle');
 	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
 
 	async function first() {
 		status = 'loading';
@@ -92,15 +91,6 @@
 		next = r.azit.next_cursor;
 		moreState = 'idle';
 	}
-
-	$effect(() => {
-		if (status !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
-	});
 
 	// --- 큰 카드(시즌 하나)의 첫 질문·O의 답: 시즌 요약 + 답 목록. 받는 중·실패에는 줄 없이 둔다 ---
 	const one = $derived(status === 'ready' && seasons.length === 1 && next === null);
@@ -208,7 +198,7 @@
 						<button type="button" class="btn line" onclick={() => (blocked ? blocked.retry() : void first())}>{commonMessages.retry}</button>
 					</div>
 				{:else}
-					<p class="note" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+					<p class="note wait-late" style:--wait-delay="400ms" aria-live="polite">{messages.loading}<PixelDots small /></p>
 				{/if}
 			</div>
 		{/if}

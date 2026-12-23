@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crowdMode, midSeats } from './crowd';
+import { crowdMode, midSeats, standSeatOrder } from './crowd';
 
 /** 들어가는 가장 큰 n(reveal-spec 6-1 표의 gap 32 칸 = 마지막 gap의 자리 수) */
 function capacity(S: number): number {
@@ -36,4 +36,12 @@ describe('16–30명 mid 자리(reveal-spec 6-1)', () => {
 		expect(capacity(4)).toBe(19);
 	});
 
+});
+
+describe('standSeatOrder (#714)', () => {
+	it('공개 전 마당 차례에서 팻말 자리 3·4를 뺀 여덟이다', () => {
+		expect(standSeatOrder(390)).toEqual([2, 5, 1, 6, 0, 7, 8, 9]);
+		expect(standSeatOrder(360)).toEqual([2, 1, 5, 0, 6, 7, 8, 9]);
+		expect(standSeatOrder(320)).toEqual([2, 1, 0, 5, 6, 7, 8, 9]);
+	});
 });

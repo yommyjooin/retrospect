@@ -41,8 +41,9 @@
 | 7-1 "차례로 튄다", `--dot-rise` 12px(4px씩 `step-end`), 주기 1.4s, 시차 .18s, loading.md "쉬는 0.5s 이상", "끝이 없는 반복" | `dots_hop_one_after_another_up_to_12px_in_4px_steps_with_a_rest` |
 | loading.md 배치: 점 사이 8px, 점 줄 아래 16px 띄워 글, 합쳐 세로 가운데 | `dots_sit_in_one_row_8px_apart_centered_above_the_text_with_a_16px_gap` (움직임 줄이기에서 잰다: 점이 제자리) |
 | 7-1 움직임 줄이기: 제자리에서 한 개씩 차례로 밝아짐(100% ↔ 50%, .7s), loading.md "계단 전환" | `with_reduced_motion_dots_stay_put_and_light_up_one_at_a_time_left_to_right` |
-| 대표 12-22 "불러오는 중에서도 애니메이션", loading.md 제안(6px, `currentColor`), PM 12-22: 움직임은 큰 점과 같은 규칙(주기 1.4s, 시차 .18s) | `small-dots` `diary_loading_line_has_three_small_pixel_dots_that_hop_one_after_another`, `my_azit_..._that_hop_one_after_another` |
-| PM 12-22: 작은 점의 움직임 줄이기도 큰 점과 같이 하나씩 밝아짐 | `with_reduced_motion_diary_small_dots_stay_put_and_light_up_one_at_a_time`, `with_reduced_motion_my_azit_...` |
+| 대표 12-22 "불러오는 중에서도 애니메이션", loading.md 제안(6px, `currentColor`), PM 12-22: 움직임은 큰 점과 같은 규칙(주기 1.4s, 시차 .18s) | `small-dots` `my_azit_loading_line_has_three_small_pixel_dots_that_hop_one_after_another` (다이어리는 #714에서 뺌, 아래) |
+| PM 12-22: 작은 점의 움직임 줄이기도 큰 점과 같이 하나씩 밝아짐 | `with_reduced_motion_my_azit_small_dots_stay_put_and_light_up_one_at_a_time` |
+| (#714 12-22, flows 0-17) 다이어리 목록 기다림은 글 없이 점만, 뷰포트 가운데 | 다이어리 두 시험(`diary_loading_line_…`, `with_reduced_motion_diary_…`)을 지웠다. `../feedback-714/loading-center.e2e.ts`가 본다 |
 | 7-1 트리 반짝 쉼: 주기 2.5초, 1.25초 서서히 밝았다 꺼짐 + 1.25초 쉼, 두 주기(5초) 뒤 멈춤 | `tree-pulse` `tree_edge_flashes_twice_with_a_full_rest_between_then_stops_within_five_seconds` |
 | 7-1 "트리 가장자리 노랑 2px 선", 대표 "안1 가는 선", "네모박스 없애줘" | `tree_edge_is_a_thin_gold_line_around_the_tree_shape_not_a_box` |
 | 7-1 "내 답이 없는 사람에게만"(로그인 전 사람도 답이 없다) | `logged_out_visitor_without_answers_also_sees_the_pulse` |

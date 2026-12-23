@@ -526,6 +526,10 @@ jobs:
           for f in loading-dots small-dots tree-pulse tree-focus; do
             grep -q "acceptance/yard-loading/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # #714 1차 묶음(연출 자리·나 고리·안내 줄·불러오기 점·기념품 이름·내 답 칩)
+          for f in keepsake-name loading-center read-sheet-chip reveal-ask-line reveal-me-ring reveal-seats; do
+            grep -q "acceptance/feedback-714/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
