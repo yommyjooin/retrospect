@@ -98,8 +98,8 @@
 |                      | `quit_on_step1_after_only_choosing_a_set_goes_to_the_season_tab_without_asking`                                                                                   | 그만두기(시험 문장)                                                                                                 |
 |                      | `a_touched_name_counts_as_written_when_quitting`                                                                                                                  | "손댄 이름만 든다"                                                                                                  |
 |                      | `any_inserted_text_keeps_the_first_40_code_points_and_the_counter_shows_only_from_31`                                                                             | 성질: 40 멈춤·수 표시                                                                                               |
-| `summary.e2e.ts`     | `summary_is_a_dl_titled_this_way_in_order_name_theme_questions_reveal_who`                                                                                        | 줄 순서, 스크린리더 dl. 연말 회고의 테마(주제 글)는 처음 "연말 회고"(design/current/flow-04-season.md 1-1)          |
-|                      | `summary_has_no_theme_row_when_the_theme_is_empty`                                                                                                                | "테마가 없으면 줄이 없다"(직접 짓기, 1-2)                                                                           |
+| `summary.e2e.ts`     | `summary_is_a_dl_titled_this_way_in_order_name_questions_reveal_who` | 줄 순서(시즌 이름 → 질문 → 공개일 → 누가), 스크린리더 dl. 테마 줄 없음(12-21 #675·#730 "테마 칸 없앰", 명세 2698575b. 앞 판 이름 `…_name_theme_questions_reveal_who`) |
+|                      | `summary_has_no_theme_row_when_the_theme_is_empty` | 직접 짓기도 테마 줄 없음(#730 뒤에는 어느 세트든 없다) |
 |                      | `summary_uses_the_new_labels_not_the_old_ones`(요약 `dt`만 본다. 4단계 화면 제목은 범위 밖)                                                                       | 공개일(전 "날짜"), 누가(전 "누가 들어올까요?")                                                                      |
 |                      | `each_summary_row_has_its_name_above_its_value_at_the_same_left`                                                                                                  | 줄 모양                                                                                                             |
 |                      | `summary_has_nothing_to_press`                                                                                                                                    | 틀 "누르는 곳이 없다"                                                                                               |
@@ -198,7 +198,7 @@ flows 10 "질문 다듬기의 편집 모드"의 표마다 줄을 적는다. (만
 6. 관리 "누가" 시트의 카드 바탕: 시즌 색 테마가 초록이면 #FFF4CF다. 지금 시즌에는 색 테마 값이 없어 남색으로 본다.
 7. 관리 질문 다듬기에서 "←"로 관리 화면에 돌아갈 때 토스트가 사라지는지(되돌리기 표 "화면을 떠남")는 머리 ← 이름이 정해지지 않아 새로고침으로만 본다.
 8. 4단계 화면 제목: flows 10 단계 표는 화면 이름을 "누가"로, 지금 화면 제목은 "누가 들어올까요?"다. 3절은 요약의 이름 칸만 "누가"로 바꿨다. 시험은 요약 `dt`만 본다.
-9. 요약의 테마 줄: 연말 회고·관계 회고는 테마(주제 글)가 처음부터 세트 이름으로 채워진다(design/current/flow-04-season.md 1-1). 그래서 기본 요약은 다섯 줄이다. 직접 짓기만 테마 줄이 없다.
+9. 요약의 테마 줄: ~~연말 회고·관계 회고는 테마가 세트 이름으로 채워져 기본 요약은 다섯 줄이다.~~ 12-21 #675·#730 "테마 칸 없앰"(명세 2698575b)으로 테마 줄이 없다. 요약은 늘 네 줄이다(test-designer 12-23).
 
 ## 지금 결과 (2026-12-22, 구현 전)
 

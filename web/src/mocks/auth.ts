@@ -47,6 +47,11 @@ const authUser = () => ({
 	login_method: state.loginMethod
 });
 
+/** 쓰던 번호(번호 끝자리): 닉네임 "털실"과 아이콘이 이미 있고 함께한 시즌(J01N-*)이 있는 계정. 그 밖의 번호는 처음 오는 사람이다 */
+const KNOWN_TAILS = ['0000', '4205', '4206', '4207', '4891', '4892', '4893', '4894', '4895'];
+/** 지금 로그인한 번호가 쓰던 번호인가 */
+export const isKnownAccount = () => KNOWN_TAILS.includes(state.maskedPhone?.slice(-4) ?? '');
+
 const digitsOf = (v: unknown) => (typeof v === 'string' ? v.replace(/\D/g, '') : '');
 const isMobile = (d: string) => /^01[016789]\d{7,8}$/.test(d);
 
@@ -80,7 +85,7 @@ export const authHandlers = [
 		state.loginMethod = 'phone';
 		state.maskedPhone = `+82${d.slice(1, 3)}****${tail}`;
 		state.kakaoMember = null;
-		const known = ['0000', '4205', '4206', '4207', '4891', '4892', '4893', '4894', '4895'].includes(tail);
+		const known = KNOWN_TAILS.includes(tail);
 		state.nickname = known ? '털실' : null;
 		state.icon = known ? icon(1, 1, 2) : null;
 		const nicknameUsed = tail === '4205' || tail === '4207';

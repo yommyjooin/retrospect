@@ -21,7 +21,6 @@ export const createMessages = {
 	setsLabel: '질문 세트',
 	/** 정함(12-06 12차 보충) */
 	preparing: '준비 중',
-	themeLabel: '테마',
 	/** 2단계 */
 	step2Title: '질문 다듬기',
 	step2Line: '위에서부터 차례로 보여요.',

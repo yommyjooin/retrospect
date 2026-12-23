@@ -114,6 +114,7 @@
 		aria-haspopup={fine ? 'listbox' : undefined}
 		aria-expanded={fine ? shown === 'time' : undefined}
 		aria-describedby={error ? errorId : undefined}
+		data-error-focus={error ? '' : undefined}
 		onclick={() => (fine ? toggle('time') : open(timeInput))}
 	>
 		<span class="key">{m.timeKey}</span>

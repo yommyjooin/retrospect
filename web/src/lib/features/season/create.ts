@@ -14,8 +14,6 @@ export const REVEAL_QUESTION_MAX = 3;
 export const QUESTION_TEXT_MAX = 200;
 /** 시즌 이름 1–40자(계약 title) */
 export const TITLE_MAX = 40;
-/** 테마(주제 글) 0–40자(계약 theme) */
-export const THEME_MAX = 40;
 
 export interface DraftQuestion {
 	/** 화면 안 열쇠(서버 id 아님) */
@@ -122,7 +120,6 @@ export function clampText(s: string, max: number): string {
 
 export interface SeasonDraft {
 	readonly set: QuestionSetId;
-	readonly theme: string;
 	readonly questions: readonly DraftQuestion[];
 	readonly title: string;
 	readonly revealAt: number;
@@ -144,10 +141,10 @@ export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
 	}));
 	// 공개일 질문은 공개 전 질문 뒤에 초안 순서로 보낸다 (#296).
 	for (const { text } of d.revealQuestions) questions.push({ text: text.trim(), answer_phase: 'after_reveal' });
-	const theme = d.theme.trim();
 	return {
 		title: d.title.trim(),
-		theme: theme === '' ? null : theme,
+		// 테마(주제 글)는 칸이 없다(flows 10 "테마 칸 없앰", #730). 계약상 theme은 보내는 값이 null이다
+		theme: null,
 		reveal_at: toIso(d.revealAt),
 		visibility: d.visibility,
 		question_set: d.set,

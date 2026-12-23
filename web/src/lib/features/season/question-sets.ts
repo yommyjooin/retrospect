@@ -14,11 +14,11 @@ export type AvailableQuestionSet = QuestionSetOption & {
 export const ZONES: readonly Zone[] = ['past', 'present', 'future'];
 
 export const questionSetCopy = {
-	year_end: { name: '연말 회고', line: '크리스마스 트리', theme: '연말 회고' },
-	n_day_challenge: { name: 'n일 챌린지', line: '하루 한 질문', theme: '' },
-	relationship: { name: '관계 회고', line: '곁에 있는 사람', theme: '관계 회고' },
-	custom: { name: '직접 짓기', line: '빈 질문지에서', theme: '' }
-} satisfies Record<QuestionSetOption['key'], { name: string; line: string; theme: string }>;
+	year_end: { name: '연말 회고', line: '크리스마스 트리' },
+	n_day_challenge: { name: 'n일 챌린지', line: '하루 한 질문' },
+	relationship: { name: '관계 회고', line: '곁에 있는 사람' },
+	custom: { name: '직접 짓기', line: '빈 질문지에서' }
+} satisfies Record<QuestionSetOption['key'], { name: string; line: string }>;
 
 export function isAvailable(option: QuestionSetOption): option is AvailableQuestionSet {
 	return option.available && option.key !== 'n_day_challenge' && option.reveal_question !== null;
