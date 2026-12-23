@@ -570,6 +570,8 @@
 		margin: calc(-5px * var(--k, 1)) 0 0 calc(-5px * var(--k, 1));
 		border-radius: 50%;
 		background: #fff6c8;
+		/* 번짐 그림자(box-shadow 블러)를 제 합성 층에 한 번 그려 두고 옮기기·투명도만 바꾼다. 위쪽 층이 보였다 숨었다 해도 번짐 다시 그리기로 가장자리 픽셀이 흔들리지 않는다 */
+		will-change: transform, opacity;
 		box-shadow:
 			0 0 6px 3px rgba(255, 220, 120, 0.85),
 			0 0 16px 6px rgba(255, 190, 80, 0.35);
