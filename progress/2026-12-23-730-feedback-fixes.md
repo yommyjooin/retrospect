@@ -8,6 +8,9 @@
 - **결정과 이유**:
   - 포커스는 컴포넌트 참조가 아니라 오류 표시 속성 첫 번째로 보냄. 이유: 다른 `.svelte`의 `export function`은 eslint 타입이 `any`가 되어 lint가 막고, 속성 찾기가 순서 규칙(위쪽 우선)을 그대로 따른다.
   - 모의 기념품은 쓰던 번호(`isKnownAccount`, `auth.ts`)만. 이유: `azit-visit/mock-azits.test.ts`(번호 5010, 새 계정)가 "답 없는 시즌 주인은 기념품 없음"을 기대하고, `feedback-730/mock-keepsake.test.ts`(번호 0000)는 있음을 기대한다. 두 시험이 같은 모의에서 모두 맞으려면 계정을 가르는 수밖에 없다. 고정 계정(4891–4895)은 `fixedKeepsakes()`가 먼저라 그대로다.
-- **남은 일(2차)**: `bubble-sheet-height.e2e.ts`(BubbleSheet 시트 높이), `read-sheet-me-ring.e2e.ts`(#723 읽기 시트 코드). #723·#726이 main에 들어간 뒤. 두 시험은 지금 실패한다.
+- **2차(main·#726 합친 뒤)**:
+  - 말풍선 쓰기 시트: `BubbleSheet.svelte`의 `tall`을 `size="fit"`으로(내용 높이, 저장 줄은 이미 `foot`이라 스크롤 밖 맨 아래).
+  - 읽기 시트 접힌 줄 내 얼굴: `ReadSheet.svelte` `.fa`가 그림(28)을 안쪽 칸(24)에 넣을 때 칸이 그림 크기로 늘어 오른쪽 아래로 삐졌다. `grid-template: minmax(0, 1fr)`로 칸을 고정해 그림 가운데를 칸 가운데에 맞춤. 고리 모양은 그대로.
+- **남은 일(2차 전 기록, 끝남)**: `bubble-sheet-height.e2e.ts`(BubbleSheet 시트 높이), `read-sheet-me-ring.e2e.ts`(#723 읽기 시트 코드). #723·#726이 main에 들어간 뒤. 두 시험은 지금 실패한다.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/azit/BubbleSheet.svelte`(main 최신으로 옮긴 뒤), `web/tests/acceptance/feedback-730/README.md` 10–13절.

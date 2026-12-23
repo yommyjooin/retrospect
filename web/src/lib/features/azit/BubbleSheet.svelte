@@ -260,7 +260,7 @@
 	const liftedIndex = $derived(lifted === null ? -1 : rows.findIndex((r) => r.id === lifted));
 </script>
 
-<Sheet title={m.bubbleSheetTitle} tall onclose={close} closeDisabled={busy}>
+<Sheet title={m.bubbleSheetTitle} size="fit" onclose={close} closeDisabled={busy}>
 	<p class="sub">{m.bubbleSheetSub}</p>
 	<ul class="rows">
 		{#each rows as row, i (row.id)}

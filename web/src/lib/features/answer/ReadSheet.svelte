@@ -550,8 +550,10 @@
 		z-index: 2;
 		margin-right: 0;
 	}
+	/* 얼굴 그림(28)이 안쪽 칸(24)보다 크다. 칸을 그림 크기로 늘리지 않고(minmax(0, 1fr)) 그림 가운데를 칸 가운데에 맞춘다 */
 	.fa {
 		display: grid;
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 		place-items: center;
 		width: 28px;
 		height: 28px;
