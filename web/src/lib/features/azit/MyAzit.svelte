@@ -68,7 +68,6 @@
 	type View = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; azit: MyAzitWire };
 	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed' } : { kind: 'loading' })));
 	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 	/** 쓰기 안내 숨김(#691): 이 화면이 열릴 때 기기 키를 읽는다. 다른 탭에서 바뀐 것은 다시 그릴 때만 본다 */
@@ -97,15 +96,6 @@
 		});
 		if (!blocked) void load();
 		return () => (token += 1);
-	});
-
-	$effect(() => {
-		if (view.kind !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
 	});
 
 	const items = $derived(view.kind === 'ready' ? view.azit.keepsakes : []);
@@ -305,7 +295,7 @@
 	{:else}
 		<div class="under">
 			{#if view.kind === 'loading'}
-				<p class="note" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+				<p class="note wait-late" style:--wait-delay="400ms" aria-live="polite">{messages.loading}<PixelDots small /></p>
 			{:else if view.kind === 'failed'}
 				<div class="failbox" role="alert">
 					<p class="note">{messages.keepsakesFailed}</p>
