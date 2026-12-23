@@ -98,4 +98,3 @@ PM 결정 A: 키를 계약 이름으로 정하고(web-client.md 5절), 있는 �
 ## #717 닉네임 말풍선 날짜 고정 (test-designer 12-23)
 
 `personBubble`(`../flow-02/helpers.ts`)은 "답은 12월 25일에 함께 공개돼요"를 정확히 찾는다. 가짜 API 기본 공개일이 서울 12-23부터 다음 해가 되어 화면이 "2027년 12월 25일"을 보이자, `pressing_a_person_on_a_non_last_bubble_shows_the_next_bubble_not_the_person_bubble`의 `toBeHidden`은 아무것도 찾지 못한 채 늘 통과했다. 이제 `enterAsParticipant`가 기기·서버 시계와 공개일을 같은 해로 고정하고(`pinDeviceClock`, `SAME_YEAR_BEFORE_REVEAL`), 같은 시험 끝에 대조를 더한다: 둘러보기를 건너뛴 뒤 같은 사람을 누르면 그 말풍선이 보인다(acceptance-change).
-
