@@ -17,22 +17,22 @@ import {
   type Seed,
 } from "./fake-api";
 import {
-  openMyAnswerEditor,
   LEAVE_FAILED,
   PRIVATE_DESC_AFTER,
   PRIVATE_DESC_BEFORE,
-  answerCard,
   closeReadMode,
   closeWithoutEditing,
   closeWriter,
   leaveAgainLink,
+  exactFoldRow,
   leaveButton,
-  myAnswerChip,
+  myCardWith,
   myOrnament,
+  openMyCardEditor,
   openReadSheet,
+  openWriteLine,
   openYard,
   paper,
-  privateChip,
   privateSheet,
   readSheet,
   readTree,
@@ -41,7 +41,6 @@ import {
   toPrivateLink,
   toast,
   unfold,
-  writeChip,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -68,13 +67,13 @@ function withMyPrivateQ1(): Seed[] {
 }
 
 test.describe("writing a new answer after reveal (6-1)", () => {
-  test("write_chip_opens_the_writer_with_the_after_reveal_footer_and_no_private_link", async ({
+  test("write_line_opens_the_writer_with_the_after_reveal_footer_and_no_private_link", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await writeChip(page, q(2)).click();
+    await openWriteLine(page, q(2));
     await expect(paper(page)).toBeVisible();
     await expect(paper(page)).toBeFocused();
     await expect(page.getByText(q(2).text).first()).toBeVisible();
@@ -91,7 +90,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await writeChip(page, q(2)).click();
+    await openWriteLine(page, q(2));
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
@@ -106,20 +105,20 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     await expect(page.getByText("12월 25일, 공개됐어요")).toHaveCount(0);
   });
 
-  test("the_new_answer_shows_at_the_top_of_its_question_with_the_write_chip_now_my_answer", async ({
+  test("the_new_answer_shows_at_the_top_of_its_question_and_the_row_now_says_my_answer_exists", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await writeChip(page, q(2)).click();
+    await openWriteLine(page, q(2));
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
     await openReadSheet(page);
-    await expect(myAnswerChip(page, q(2))).toBeVisible();
+    await expect(exactFoldRow(page, q(2), true)).toBeVisible();
     await unfold(page, q(2));
-    const mine = answerCard(page, ME);
+    const mine = myCardWith(page, "공개 뒤에 새로 남기는 답");
     await expect(mine).toContainText("공개 뒤에 새로 남기는 답");
     await expect(mine).toContainText("12월 26일");
   });
@@ -132,7 +131,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     }));
     await openYard(page);
     await openReadSheet(page);
-    await writeChip(page, q(2)).click();
+    await openWriteLine(page, q(2));
     await paper(page).fill("한 번만");
     await leaveButton(page).click();
     await leaveButton(page)
@@ -155,7 +154,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
       );
       await openYard(page);
       await openReadSheet(page);
-      await writeChip(page, q(2)).click();
+      await openWriteLine(page, q(2));
       await paper(page).fill("남기지 못할 글");
       await leaveButton(page).click();
       await expect(page.getByText(LEAVE_FAILED)).toBeVisible();
@@ -172,7 +171,7 @@ test.describe("writing the reveal question (6-3)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await writeChip(page, REVEAL_QUESTION).click();
+    await openWriteLine(page, REVEAL_QUESTION);
     await expect(paper(page)).toBeVisible();
     // 시안 6-3: 질문 줄의 구역 표시 자리에 "공개일 질문"(글자)
     await expect(
@@ -195,27 +194,25 @@ test.describe("writing the reveal question (6-3)", () => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await writeChip(page, REVEAL_QUESTION).click();
+    await openWriteLine(page, REVEAL_QUESTION);
     await paper(page).fill("조금 떨리고 많이 따뜻해요");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
     await openReadSheet(page);
-    await expect(myAnswerChip(page, REVEAL_QUESTION)).toBeVisible();
+    await expect(exactFoldRow(page, REVEAL_QUESTION, true)).toBeVisible();
     await unfold(page, REVEAL_QUESTION);
-    await expect(answerCard(page, ME)).toContainText(
-      "조금 떨리고 많이 따뜻해요",
-    );
+    await expect(myCardWith(page, "조금 떨리고 많이 따뜻해요")).toBeVisible();
   });
 });
 
 test.describe("only me after reveal (6-4, 6-5)", () => {
-  test("my_answer_chip_opens_the_editor_filled_with_the_private_link", async ({
+  test("my_card_opens_the_editor_filled_with_the_private_link", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+    await openMyCardEditor(page, q(0), BODY.meQ0);
     await expect(paper(page)).toHaveValue(BODY.meQ0);
     // 12-22 #691: 바뀐 글 없음이면 × 이름 "닫기", 바뀐 글이 생기면 "고치지 않고 내 답으로 돌아가기"
     await expect(closeReadMode(page)).toBeVisible();
@@ -233,7 +230,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+    await openMyCardEditor(page, q(0), BODY.meQ0);
     await toPrivateLink(page).click();
     const sheet = privateSheet(page);
     await expect(sheet).toBeVisible();
@@ -255,7 +252,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+    await openMyCardEditor(page, q(0), BODY.meQ0);
     await toPrivateLink(page).click();
     await privateSheet(page)
       .getByRole("button", { name: "그대로 두기", exact: true })
@@ -270,7 +267,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+    await openMyCardEditor(page, q(0), BODY.meQ0);
     await toPrivateLink(page).click();
     await privateSheet(page)
       .getByRole("button", { name: "나만 보기", exact: true })
@@ -291,16 +288,17 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+    await openMyCardEditor(page, q(0), BODY.meQ0);
     await toPrivateLink(page).click();
     await privateSheet(page)
       .getByRole("button", { name: "나만 보기", exact: true })
       .click();
     await expect(toast(page, "이제 나만 봐요")).toBeVisible();
     await openReadSheet(page);
-    await expect(privateChip(page, q(0))).toBeVisible();
+    // #714: 줄 이름은 그대로 "{질문}, 내 답 있음"(나만 보는 답도 내 답), 내 카드에 "나만 보는 답"
+    await expect(exactFoldRow(page, q(0), true)).toBeVisible();
     await unfold(page, q(0));
-    await expect(answerCard(page, ME)).toContainText("나만 보는 답");
+    await expect(myCardWith(page, BODY.meQ0)).toContainText("나만 보는 답");
   });
 
   test("editing_my_answer_after_reveal_patches_the_body_only", async ({
@@ -310,7 +308,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+    await openMyCardEditor(page, q(0), BODY.meQ0);
     await replaceText(page, "고쳐 남기는 목도리 이야기");
     // 12-22 #691 Q3-691a B: 고칠 때 머리 알약은 "저장"
     await expect(leaveButton(page)).toHaveCount(0);
@@ -329,7 +327,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, privateChip(page, q(1)));
+    await openMyCardEditor(page, q(1), BODY.meQ1);
     await expect(paper(page)).toHaveValue(BODY.meQ1);
     // 12-22 #691: 머리 "저장"은 바뀐 글이 있을 때만
     await expect(saveButton(page)).toHaveCount(0);
@@ -347,7 +345,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, privateChip(page, q(1)));
+    await openMyCardEditor(page, q(1), BODY.meQ1);
     await leaveAgainLink(page).click();
     await expect(toast(page, "다시 남겼어요")).toBeVisible();
     const patches = patchesOf(api);
@@ -355,7 +353,9 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     expect(patches[0]?.["is_private"]).toBe(false);
     expect(nonContractPatchKeys(patches[0])).toEqual([]);
     await openReadSheet(page);
-    await expect(myAnswerChip(page, q(1))).toBeVisible();
+    await expect(exactFoldRow(page, q(1), true)).toBeVisible();
+    await unfold(page, q(1));
+    await expect(myCardWith(page, BODY.meQ1)).not.toContainText("나만 보는 답");
   });
 
   test("saving_my_private_answer_after_reveal_keeps_it_private", async ({
@@ -364,7 +364,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await openMyAnswerEditor(page, privateChip(page, q(1)));
+    await openMyCardEditor(page, q(1), BODY.meQ1);
     await replaceText(page, "혼자 고쳐 둔 아침 이야기");
     await saveButton(page).click();
     await expect(toast(page, "나만 보기로 저장했어요")).toBeVisible();

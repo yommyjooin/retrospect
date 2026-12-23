@@ -26,24 +26,29 @@ import {
   answerCards,
   cardNicknames,
   comesBefore,
+  exactFoldRow,
   foldRow,
   grip,
   inviteButtons,
-  myAnswerChip,
+  myCardWith,
+  myCards,
   openReadSheet,
   openYard,
   peopleTab,
   personRowNicknames,
   personRows,
-  privateChip,
   questionsTab,
   readSheet,
+  readerCardOrder,
   retryButton,
   revealCard,
   unfold,
   wholeDom,
-  writeChip,
+  writeLines,
 } from "./helpers";
+
+/** #714: 읽는 사람 시트에는 질문 줄 칩("{질문}, 쓰기"·"내 답 보기"·"나만 보는 내 답 보기")이 없다(07 "누르는 곳 → 결과") */
+const CHIP_NAME = /, (쓰기|내 답 보기|나만 보는 내 답 보기)$/;
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -114,14 +119,19 @@ test.describe("reading sheet opens from the tree (3-1, 3-6)", () => {
     await expect(answerCards(page)).toHaveCount(0);
   });
 
-  test("question_rows_carry_my_answer_or_write_chips", async ({ page }) => {
+  test("question_rows_say_my_answer_exists_in_their_name_instead_of_chips", async ({
+    page,
+  }) => {
+    // #714(12-22): 칩 대신 줄 이름 "{질문}, 내 답 있음"(07 "[질문] 칸: 접힌 줄과 펼침")
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await expect(myAnswerChip(page, q(0))).toBeVisible();
-    await expect(myAnswerChip(page, q(1))).toBeVisible();
-    await expect(writeChip(page, q(2))).toBeVisible();
-    await expect(writeChip(page, q(0))).toHaveCount(0);
+    await expect(exactFoldRow(page, q(0), true)).toBeVisible();
+    await expect(exactFoldRow(page, q(1), true)).toBeVisible();
+    await expect(exactFoldRow(page, q(2), false)).toBeVisible();
+    await expect(
+      readSheet(page).getByRole("button", { name: CHIP_NAME }),
+    ).toHaveCount(0);
   });
 });
 
@@ -134,8 +144,8 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     await openYard(page);
     await openReadSheet(page);
     await unfold(page, q(0));
-    await expect(answerCards(page)).toHaveCount(4);
-    expect(await cardNicknames(page)).toEqual([ME, "가람", "눈오리", "하늘"]);
+    await expect(myCards(page).or(answerCards(page))).toHaveCount(4);
+    expect(await readerCardOrder(page)).toEqual([ME, "가람", "눈오리", "하늘"]);
   });
 
   test("a_post_reveal_answer_follows_the_same_order_rule", async ({ page }) => {
@@ -143,7 +153,8 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     await openYard(page);
     await openReadSheet(page);
     await unfold(page, q(1));
-    expect(await cardNicknames(page)).toEqual([ME, "가람", "눈오리", "다온"]);
+    await expect(myCards(page).or(answerCards(page))).toHaveCount(4);
+    expect(await readerCardOrder(page)).toEqual([ME, "가람", "눈오리", "다온"]);
   });
 
   test("answer_card_shows_nickname_body_and_the_seoul_date_it_was_first_left", async ({
@@ -172,6 +183,7 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     await openReadSheet(page);
     await unfold(page, q(2));
     expect(await cardNicknames(page)).toEqual(["하늘"]);
+    await expect(myCards(page)).toHaveCount(0);
     await expect(readSheet(page).getByText(/아직|안 씀|비어/)).toHaveCount(0);
   });
 
@@ -182,12 +194,13 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await expect(privateChip(page, q(1))).toBeVisible();
+    // #714: 칩 대신 줄 이름 "{질문}, 내 답 있음", 내 카드는 고치기 단추(넘겨 읽기 아님)
+    await expect(exactFoldRow(page, q(1), true)).toBeVisible();
     await unfold(page, q(1));
-    const mine = answerCard(page, ME);
+    const mine = myCardWith(page, BODY.meQ1);
     await expect(mine).toContainText("나만 보는 답");
     await expect(mine).toHaveAccessibleName(/나만 보는 답/);
-    expect((await cardNicknames(page))[0]).toBe(ME);
+    expect((await readerCardOrder(page))[0]).toBe(ME);
     for (const name of ["가람", "눈오리", "다온"]) {
       await expect(answerCard(page, name)).not.toContainText("나만 보는 답");
     }
@@ -231,23 +244,21 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     for (const x of [q(0), q(1), q(2), REVEAL_QUESTION]) {
       await unfold(page, x);
     }
-    await expect(answerCards(page)).toHaveCount(230);
+    await expect(myCards(page).or(answerCards(page))).toHaveCount(230);
+    // #714: 내 카드 4장(질문마다 하나)은 고치기 단추다. 남의 카드 226장은 넘겨 읽기
+    await expect(myCards(page)).toHaveCount(4);
 
-    // 순서: 질문 순서대로, 질문 안에서는 나 → 가나다순(서버 created_at 순서와 다르다). 중복·누락이 없다.
+    // 순서: 질문 순서대로, 질문 안에서는 (내 카드 맨 위 →) 가나다순(서버 created_at 순서와 다르다). 중복·누락이 없다.
     const ganada = (xs: readonly string[]) => [...xs].sort();
     const expected = [
-      [ME, ...ganada([...FIFTEEN, ...LATE_JOINERS])],
-      [ME, ...ganada(FIFTEEN)],
-      [ME, ...ganada(FIFTEEN)],
-      [
-        ME,
-        ...ganada([
-          ...FIFTEEN,
-          ...LATE_JOINERS.slice(0, LATE_JOINERS_ON_REVEAL),
-        ]),
-      ],
+      ganada([...FIFTEEN, ...LATE_JOINERS]),
+      ganada(FIFTEEN),
+      ganada(FIFTEEN),
+      ganada([...FIFTEEN, ...LATE_JOINERS.slice(0, LATE_JOINERS_ON_REVEAL)]),
     ].flat();
-    expect(await cardNicknames(page)).toEqual(expected);
+    expect((await cardNicknames(page)).filter((n) => n !== ME)).toEqual(
+      expected,
+    );
 
     // 페이지 넘김이 실제로 일어났다: 요청 2번 이상, 커서를 실은 요청이 하나 이상
     expect(sent.length).toBeGreaterThanOrEqual(2);
@@ -294,16 +305,20 @@ test.describe("reveal question card (3-4)", () => {
     await expect(cards).toHaveCount(orderedTexts.length);
     for (const [index, text] of orderedTexts.entries()) {
       await expect(cards.nth(index)).toContainText(text);
+      // #714: 읽는 사람의 공개일 질문 카드도 접힌 줄이고 칩이 없다
       await expect(
-        cards.nth(index).getByRole("button", { name: `${text}, 쓰기`, exact: true }),
+        cards.nth(index).getByRole("button", { name: text, exact: true }),
       ).toBeVisible();
+      await expect(
+        cards.nth(index).getByRole("button", { name: CHIP_NAME }),
+      ).toHaveCount(0);
     }
     for (const question of [q(0), q(1), q(2)]) {
       expect(await comesBefore(foldRow(page, question), cards.first())).toBe(true);
     }
   });
 
-  test("reveal_question_card_has_a_fold_row_and_a_write_chip_for_a_reader", async ({
+  test("reveal_question_card_has_a_fold_row_and_no_write_chip_for_a_reader", async ({
     page,
   }) => {
     await installApi(page);
@@ -316,22 +331,20 @@ test.describe("reveal question card (3-4)", () => {
       }),
     ).toHaveAttribute("aria-expanded", "false");
     await expect(
-      revealCard(page).getByRole("button", {
-        name: `${REVEAL_QUESTION.text}, 쓰기`,
-        exact: true,
-      }),
-    ).toBeVisible();
+      revealCard(page).getByRole("button", { name: CHIP_NAME }),
+    ).toHaveCount(0);
   });
 
-  test("reveal_question_without_answers_unfolds_to_nothing_but_write", async ({
+  test("reveal_question_without_answers_unfolds_to_nothing_but_the_write_line", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
     await unfold(page, REVEAL_QUESTION);
+    await expect(writeLines(page)).toHaveCount(1);
     await expect(answerCards(page)).toHaveCount(0);
-    await expect(writeChip(page, REVEAL_QUESTION)).toBeVisible();
+    await expect(myCards(page)).toHaveCount(0);
   });
 
   test("reveal_question_with_answers_unfolds_to_their_cards", async ({
@@ -404,7 +417,7 @@ test.describe("people tab for a reader (3-5)", () => {
     expect((await personRowNicknames(page))[0]).toBe(OWNER);
   });
 
-  test("answerless_owner_reads_others_answers_with_write_chips_everywhere", async ({
+  test("answerless_owner_reads_others_answers_with_a_write_line_on_every_row", async ({
     page,
   }) => {
     await installApi(page, {
@@ -415,9 +428,13 @@ test.describe("people tab for a reader (3-5)", () => {
     await openYard(page);
     await openReadSheet(page);
     for (const x of [q(0), q(1), q(2), REVEAL_QUESTION])
-      await expect(writeChip(page, x), x.text).toBeVisible();
+      await expect(exactFoldRow(page, x, false), x.text).toBeVisible();
+    await expect(
+      readSheet(page).getByRole("button", { name: CHIP_NAME }),
+    ).toHaveCount(0);
     await unfold(page, q(0));
     expect(await cardNicknames(page)).toEqual(["가람", "눈오리", "하늘"]);
+    await expect(writeLines(page)).toHaveCount(1);
     await expect(answerCard(page, "가람")).toContainText(
       BODY.garamQ0.slice(0, 8),
     );
@@ -455,7 +472,8 @@ test.describe("reading sheet load failure (Q7-19)", () => {
         .poll(() => api.callsTo("GET /invites/{code}/answers").length)
         .toBeGreaterThan(before);
       await unfold(page, q(0));
-      expect(await cardNicknames(page)).toEqual([ME, "가람", "눈오리", "하늘"]);
+      await expect(myCards(page).or(answerCards(page))).toHaveCount(4);
+      expect(await readerCardOrder(page)).toEqual([ME, "가람", "눈오리", "하늘"]);
       await expect(retryButton(page)).toHaveCount(0);
     });
   }

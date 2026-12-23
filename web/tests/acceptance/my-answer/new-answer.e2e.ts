@@ -13,9 +13,9 @@ import {
 } from "../flow-03/fake-api";
 import {
   openReadSheet,
+  openWriteLine,
   openYard as openRevealedYard,
   readSheet,
-  writeChip,
 } from "../flow-03/helpers";
 import {
   answerWrites,
@@ -131,7 +131,7 @@ test.describe("new answer before reveal stays as it was (03 새 답 쓰기, Q3-3
 });
 
 test.describe("new answer after reveal stays as it was (03 새 답 쓰기, 07)", () => {
-  test("after_reveal_write_chip_opens_a_new_answer_writer_with_focus_and_close_keeps_the_text", async ({
+  test("after_reveal_write_line_opens_a_new_answer_writer_with_focus_and_close_keeps_the_text", async ({
     page,
   }) => {
     const api = await installAfterApi(page, {
@@ -141,7 +141,8 @@ test.describe("new answer after reveal stays as it was (03 새 답 쓰기, 07)",
     const asks = countAsks(page);
     await openRevealedYard(page);
     await openReadSheet(page);
-    await writeChip(page, qAfter(2)).click();
+    // #714: 읽는 사람은 칩 대신 펼친 줄 맨 아래 "이 질문에 답 쓰기"
+    await openWriteLine(page, qAfter(2));
     await expectNewAnswerWriter(page);
     await paper(page).pressSequentially(DRAFT);
     await expect
@@ -153,7 +154,7 @@ test.describe("new answer after reveal stays as it was (03 새 답 쓰기, 07)",
     expect(await asks()).toBe(0);
     expect(await deviceHas(page, DRAFT), "글은 기기에 남는다").toBe(true);
     expect(api.callsTo("POST /invites/{code}/answers")).toHaveLength(0);
-    await writeChip(page, qAfter(2)).click();
+    await openWriteLine(page, qAfter(2));
     await expectNewAnswerWriter(page, DRAFT);
   });
 });

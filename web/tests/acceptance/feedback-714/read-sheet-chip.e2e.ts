@@ -1,10 +1,11 @@
-// #714 6: 읽기 시트 [질문]의 "내 답" 칩은 접힌 줄에만 있다(docs/design/flows/07-after-reveal.md "누르는 곳" 표 "질문 줄 오른쪽 '쓰기'/'내 답'",
-// Q7-714e 시험 문장). 대표 원문(12-22): "답을 열었을 때 내 답도 보이는데 '내답' 버튼도 있어서 이상한것 같아..." → "접힌 줄에만 (추천)".
-// 시험 문장(A): 내 보이는 답이 있는 질문 줄이 접혀 있으면 "내 답" 칩이 보인다. 그 줄을 펼치면 칩이 보이지 않고, 펼친 목록 맨 위에 "(나)" 답 카드가 있다.
-// 다시 접으면 칩이 보인다. 나만 보는 답도 같다. 공개일 질문 카드는 답 목록에 내 답 카드가 있으면 칩이 없다(PM 판단 12-22).
-// 셀렉터는 흐름 03 공개 이름(../flow-03/helpers.ts): 칩 "{질문}, 내 답 보기"·"{질문}, 나만 보는 내 답 보기", 펼침 줄 = 질문 글(aria-expanded).
+// #714 6 → #714 2차 17·18(12-22 밤): 읽는 사람(함께한 사람·시즌 주인) 읽기 시트 [질문]에는 "내 답"·"쓰기" 칩이 없다. 접혀도 펼쳐도 없다.
+// 앞 판(Q7-714e A "내 답 칩은 접힌 줄에만")을 바꿨다(acceptance-change). 대표 원문(12-22 밤): "내답이랑 쓰기 버튼 둘 다 있으니까 너무 이상하네".
+// 명세: docs/design/flows/07-after-reveal.md "[질문] 칸: 접힌 줄과 펼침 (12-22 #714)", "누르는 곳 → 결과"("질문 줄 오른쪽 '쓰기'/'내 답'" 없앰),
+// 17-conflicts C-714f. 자세한 시험(얼굴 묶음·펼침 표·닫힌 시즌)은 ../feedback-714-w2/read-sheet-rows.e2e.ts.
+// 함께하지 않은 사람의 읽기 시트(칩 그대로)는 ../flow-03/outsider.e2e.ts와 ../feedback-714-w2/read-sheet-rows.e2e.ts "non-readers".
 import { expect, test, type Page } from "@playwright/test";
 import {
+  BODY,
   ME,
   REVEAL_QUESTION,
   installApi,
@@ -14,23 +15,30 @@ import {
   type Seed,
 } from "../flow-03/fake-api";
 import {
-  answerCard,
   answerCards,
+  comesBefore,
+  exactFoldRow,
   foldRow,
-  myAnswerChip,
+  myCardWith,
+  myCards,
   openReadSheet,
   openYard,
-  privateChip,
   readSheet,
   revealCard,
   unfold,
-  writeChip,
+  writeLines,
 } from "../flow-03/helpers";
-import { openMyAnswerEditor } from "../flow-01/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-const MINE_FIRST = new RegExp(`^${ME}\\s*\\(나\\)`);
+/** 남의 답 카드(넘겨 읽기). 글에 "(나)"가 든 내 카드는 뺀다 */
+const othersCards = (p: Page) =>
+  answerCards(p).filter({ hasNotText: /\(나\)/ });
+
+/** 질문 줄 칩 이름 셋(흐름 02·03 공개 이름) */
+const CHIP_NAME = /, (쓰기|내 답 보기|나만 보는 내 답 보기)$/;
+const anyChip = (p: Page) =>
+  readSheet(p).getByRole("button", { name: CHIP_NAME });
 
 async function fold(page: Page, x: Question) {
   const row = foldRow(page, x);
@@ -38,140 +46,107 @@ async function fold(page: Page, x: Question) {
   await expect(row).toHaveAttribute("aria-expanded", "false");
 }
 
-test("a_folded_row_with_my_answer_shows_the_my_answer_chip", async ({
+async function openSheet(page: Page) {
+  await openYard(page);
+  await openReadSheet(page);
+  await expect(foldRow(page, q(0))).toBeVisible();
+}
+
+test("a_readers_folded_row_with_my_answer_has_no_chip_and_its_name_says_my_answer_exists", async ({
   page,
 }) => {
   await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
-  await expect(foldRow(page, q(0))).toHaveAttribute("aria-expanded", "false");
-  await expect(myAnswerChip(page, q(0))).toBeVisible();
+  await openSheet(page);
+  await expect(exactFoldRow(page, q(0), true)).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(anyChip(page)).toHaveCount(0);
 });
 
-test("unfolding_the_row_hides_the_my_answer_chip_and_my_card_is_at_the_top", async ({
+test("unfolding_the_row_shows_my_card_at_the_top_and_still_no_chip", async ({
   page,
 }) => {
   await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
+  await openSheet(page);
   await unfold(page, q(0));
-  await expect(myAnswerChip(page, q(0)), "펼치면 칩이 없다").toBeHidden();
-  await expect(
-    answerCards(page).first(),
-    "펼친 목록 맨 위에 내 답 카드",
-  ).toHaveAccessibleName(MINE_FIRST);
-  await expect(answerCard(page, ME)).toHaveCount(1);
+  const mine = myCardWith(page, BODY.meQ0);
+  await expect(mine).toHaveCount(1);
+  await expect(answerCards(page).first()).toBeVisible();
+  expect(await comesBefore(mine, othersCards(page).first())).toBe(true);
+  await expect(anyChip(page)).toHaveCount(0);
 });
 
-test("folding_the_row_again_brings_the_my_answer_chip_back", async ({
-  page,
-}) => {
+test("folding_the_row_again_brings_no_chip_back", async ({ page }) => {
   await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
-  await unfold(page, q(0));
-  await expect(myAnswerChip(page, q(0))).toBeHidden();
-  await fold(page, q(0));
-  await expect(
-    myAnswerChip(page, q(0)),
-    "접으면 칩이 다시 보인다",
-  ).toBeVisible();
-});
-
-test("unfolding_one_row_keeps_the_chip_on_my_other_folded_row", async ({
-  page,
-}) => {
-  await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
-  await unfold(page, q(0));
-  await expect(myAnswerChip(page, q(0))).toBeHidden();
-  await expect(foldRow(page, q(1))).toHaveAttribute("aria-expanded", "false");
-  await expect(
-    myAnswerChip(page, q(1)),
-    "접힌 다른 줄은 칩 그대로",
-  ).toBeVisible();
-});
-
-test("the_chip_on_a_folded_row_still_opens_my_answer_reading", async ({
-  page,
-}) => {
-  // 고치기 길(#479)은 접힌 줄의 칩에 남는다: 펼쳤다 접은 뒤에도 칩을 누르면 내 답 읽기가 열린다
-  await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
+  await openSheet(page);
   await unfold(page, q(0));
   await fold(page, q(0));
-  // 칩 → 내 답 읽기 → 글 칸 누름 → 고치기(12-22 #691). 흐름 01 손잡이로 고치기까지 간다
-  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+  await expect(exactFoldRow(page, q(0), true)).toBeVisible();
+  await expect(anyChip(page)).toHaveCount(0);
 });
 
-test("a_row_without_my_answer_keeps_its_write_chip_when_unfolded", async ({
+test("a_row_without_my_answer_has_no_write_chip_and_shows_the_write_line_when_unfolded", async ({
   page,
 }) => {
-  // 반례: 칩 숨김은 "내 답" 칩만이다. 내 답이 없는 질문 2의 "쓰기"는 펼쳐도 그대로
   await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
+  await openSheet(page);
+  await expect(exactFoldRow(page, q(2), false)).toBeVisible();
+  await expect(anyChip(page)).toHaveCount(0);
   await unfold(page, q(2));
-  await expect(writeChip(page, q(2))).toBeVisible();
+  await expect(writeLines(page)).toHaveCount(1);
+  await expect(myCards(page)).toHaveCount(0);
 });
 
-test("a_private_answer_row_also_shows_its_chip_only_when_folded", async ({
+test("a_private_answer_row_has_no_chip_folded_or_unfolded", async ({
   page,
 }) => {
-  // 나만 보는 답도 같다(Q7-714e 시험 문장). 질문 1의 내 답을 나만 보는 답으로 둔다(질문 0은 보이는 답이라 나는 함께한 사람)
+  // 질문 1의 내 답을 나만 보는 답으로 둔다(질문 0은 보이는 답이라 나는 함께한 사람)
   const seeds: Seed[] = standardSeeds().map((x) =>
     x.by === ME && x.q === 1 ? { ...x, private: true } : x,
   );
   await installApi(page, { seeds });
-  await openYard(page);
-  await openReadSheet(page);
-  await expect(privateChip(page, q(1)), "접힌 줄").toBeVisible();
+  await openSheet(page);
+  await expect(anyChip(page), "접힌 줄").toHaveCount(0);
   await unfold(page, q(1));
-  await expect(privateChip(page, q(1)), "펼치면 칩이 없다").toBeHidden();
-  await expect(myAnswerChip(page, q(1))).toHaveCount(0);
+  await expect(myCardWith(page, BODY.meQ1)).toContainText("나만 보는 답");
+  await expect(anyChip(page), "펼친 줄").toHaveCount(0);
   await fold(page, q(1));
-  await expect(privateChip(page, q(1)), "접으면 다시").toBeVisible();
+  await expect(anyChip(page), "다시 접은 줄").toHaveCount(0);
 });
 
-test("the_reveal_question_card_has_no_my_answer_chip_while_my_card_is_in_its_list", async ({
+test("the_reveal_question_card_with_my_answer_has_no_chip_and_my_card_on_top", async ({
   page,
 }) => {
-  // 공개일 질문 카드: 답 목록에 내 답 카드가 있으면 "내 답" 칩이 없다(PM 판단 12-22, Q7-714e A와 같은 뜻)
+  const body = "조금 떨리고 많이 따뜻해요";
   const seeds: Seed[] = [
     ...standardSeeds(),
-    {
-      by: ME,
-      q: "reveal",
-      body: "조금 떨리고 많이 따뜻해요",
-      at: "2026-12-26T02:00:00Z",
-    },
+    { by: ME, q: "reveal", body, at: "2026-12-26T02:00:00Z" },
   ];
   await installApi(page, { seeds });
-  await openYard(page);
-  await openReadSheet(page);
+  await openSheet(page);
+  await expect(
+    revealCard(page).getByRole("button", { name: CHIP_NAME }),
+  ).toHaveCount(0);
   await unfold(page, REVEAL_QUESTION);
   await expect(
-    revealCard(page)
-      .getByRole("button", { name: /,\s*넘겨 읽기$/ })
-      .first(),
-  ).toHaveAccessibleName(MINE_FIRST);
+    revealCard(page).getByRole("button").filter({ hasText: /\(나\)/ }),
+  ).toContainText(body);
   await expect(
-    myAnswerChip(page, REVEAL_QUESTION),
-    "목록에 내 답 카드가 있으면 칩 없음",
-  ).toBeHidden();
+    revealCard(page).getByRole("button", { name: CHIP_NAME }),
+  ).toHaveCount(0);
 });
 
-test("the_reveal_question_card_keeps_write_when_i_have_no_answer_there", async ({
+test("the_reveal_question_card_without_my_answer_has_no_write_chip_and_shows_the_write_line", async ({
   page,
 }) => {
-  // 내 답이 없으면 "쓰기"는 그대로(07 "공개일 질문 카드" 줄)
   await installApi(page);
-  await openYard(page);
-  await openReadSheet(page);
-  await expect(writeChip(page, REVEAL_QUESTION)).toBeVisible();
+  await openSheet(page);
+  await expect(
+    revealCard(page).getByRole("button", { name: CHIP_NAME }),
+  ).toHaveCount(0);
   await unfold(page, REVEAL_QUESTION);
-  await expect(writeChip(page, REVEAL_QUESTION)).toBeVisible();
-  await expect(readSheet(page)).toBeVisible();
+  await expect(
+    revealCard(page).getByRole("button", { name: /이 질문에 답 쓰기/ }),
+  ).toHaveCount(1);
 });

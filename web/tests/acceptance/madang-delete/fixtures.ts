@@ -37,19 +37,19 @@ import {
 } from "../closed-season/helpers";
 import { openSheet, questionSheet, tree, YARD_PATH } from "../flow-02/helpers";
 import {
+  myCards,
   openReadSheet,
   openYard as openRevealedYard,
   readSheet,
   readTree,
+  unfold,
 } from "../flow-03/helpers";
 import type { MyKeepsake } from "../azit-tab/fake-api";
 import { COPY, keepsakeName } from "../azit-tab/helpers";
 import {
   escapeRe,
   installBeforeWithLogin,
-  mineChip,
   mineRow,
-  privateMineChip,
   privateMineRow,
   writer,
   type BeforeLoginOptions,
@@ -722,7 +722,11 @@ export async function openMineBefore(
   await expect(writer(page)).toBeVisible();
 }
 
-/** 공개 후 마당(트리 "모두의 답 읽기") → 읽기 시트 → 그 질문의 "내 답" 칩 → 내 답 읽기 */
+/**
+ * 공개 후 마당(트리 "모두의 답 읽기") → 읽기 시트 → 그 질문 줄을 펼쳐 맨 위 내 카드 → 내 답 고치기(⋯ 있음).
+ * #714(12-22): 읽는 사람 시트에는 "내 답" 칩이 없다. 내 카드를 누르면 고치기(07 "펼침" 표). o.private는 #714 뒤 쓰지 않는다
+ * (나만 보는 답도 같은 내 카드).
+ */
 export async function openMineAfter(
   page: Page,
   x: Question,
@@ -733,7 +737,9 @@ export async function openMineAfter(
     await expect(readTree(page)).toBeVisible();
   } else await openRevealedYard(page);
   await openReadSheet(page);
-  await (o.private ? privateMineChip(page, x) : mineChip(page, x)).click();
+  await unfold(page, x);
+  await expect(myCards(page)).toHaveCount(1);
+  await myCards(page).click();
   await expect(writer(page)).toBeVisible();
 }
 
@@ -743,9 +749,12 @@ export const writeRowIn = (p: Page, x: Question) =>
     name: `${x.text}, 쓰기`,
     exact: true,
   });
-/** 공개 후 읽기 시트의 "쓰기" 칩 */
-export const writeChipIn = (p: Page, x: Question) =>
-  readSheet(p).getByRole("button", { name: `${x.text}, 쓰기`, exact: true });
+/** #714: 공개 후 읽는 사람 읽기 시트의 접힌 줄(내 답 없음이면 이름이 질문 글 그대로, 있으면 "{질문}, 내 답 있음") */
+export const foldRowIn = (p: Page, x: Question, mine: boolean) =>
+  readSheet(p).getByRole("button", {
+    name: mine ? `${x.text}, 내 답 있음` : x.text,
+    exact: true,
+  });
 
 /** scope 안에 본문의 앞 세 낱말이 보이는가(미리보기) */
 export const bodyIn = (scope: Locator, body: string) =>

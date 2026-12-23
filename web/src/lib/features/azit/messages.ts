@@ -16,8 +16,9 @@ export const messages = {
 	ownerAnswers: (owner: string) => `${owner}의 답`,
 	/** 시즌 줄의 공개일 한 줄(날 글자는 ui/day.ts, 다이어리 시즌 줄과 같은 말) */
 	revealDone: (day: string) => `${day}에 열렸어요`,
-	/** 방문 불가: 이유를 말하지 않는다. 버튼은 이전 화면으로 */
-	notVisitable: '이 아지트는 지금 볼 수 없어요',
+	/** 아직 못 보는 아지트 카드 한 줄(#714, content-writer 12-22): 규칙만 말한다. 이 사람에게 일어난다고도 곧 열린다고도 하지 않는다 */
+	lockedLine: '함께한 시즌이 공개되면 서로의 아지트를 볼 수 있어요',
+	/** 버튼은 이전 화면으로 */
 	back: '돌아가기',
 	/** 머리 ←의 읽는 이름 */
 	backLabel: '뒤로',

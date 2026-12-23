@@ -8,7 +8,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { dayLabel } from '../date-rule/date-label';
 import { NOW, installApi, type FakeApi, type FakeApiOptions } from '../azit-visit/fake-api';
-import { MY_BODY_B, SKY_BODY_A, roomPath } from '../azit-visit/helpers';
+import { MY_BODY_B, SKY_BODY_A, notVisibleBack, roomPath } from '../azit-visit/helpers';
+import { lockedHeading } from '../feedback-714-w2/helpers';
 import {
 	FIXED_VIEWPORT_SKIP,
 	TOL,
@@ -482,7 +483,10 @@ test.describe('more', () => {
 			return { ...base, body: { ...(base.body as object), seasons: [], next_cursor: null } };
 		});
 		await page.goto(roomPath(O));
-		await expect(page.getByText(/(볼|열|들어갈) 수 없/).first()).toBeVisible();
+		// 방문 불가는 "아직 못 보는 아지트" 화면(11 "방" 줄 방문 불가 칸, 12-22 #714): 머리 글 "{O}의 아지트" + "돌아가기".
+		// 한 줄 글은 대표 승인 전 초안(docs/content/wave2-copy-714.md 1)이라 글로 찾지 않는다
+		await expect(lockedHeading(page, O)).toBeVisible();
+		await expect(notVisibleBack(page)).toBeVisible();
 		await expect(ownerRoom(page, O)).toHaveCount(0);
 		await expect(visitList(page)).toHaveCount(0);
 	});

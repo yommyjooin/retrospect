@@ -49,13 +49,23 @@ test.describe('read sheet people after reveal', () => {
 		}
 	});
 
-	test('my_own_row_has_no_azit_link', async ({ page }) => {
+	test('my_own_row_has_the_same_link_to_my_own_azit', async ({ page }) => {
+		// #714 acceptance-change: 앞 판 my_own_row_has_no_azit_link. 11 "얼굴 누르기 → 아지트" 자리 표 8: 내 줄에도 같은 링크 → `/azit`
+		// (내 닉네임 주소 `/azit/{내 닉네임}`가 아니다)
 		await installAfterApi(page);
 		await openPeople(page);
 		await expect(personRow(page, ME)).toBeVisible();
-		await expect(azitLink(readSheet(page), ME)).toHaveCount(0);
 		await expect(readSheet(page).locator(`a[href*="/azit/${encodeURIComponent(ME)}"]`)).toHaveCount(0);
 		await expect(readSheet(page).locator(`a[href*="/azit/${ME}"]`)).toHaveCount(0);
+		await expect
+			.poll(() =>
+				readSheet(page)
+					.locator('a[href]')
+					.evaluateAll((els) =>
+						els.filter((a) => new URL((a as HTMLAnchorElement).href).pathname.replace(/\/$/, '') === '/azit').length
+					)
+			)
+			.toBe(1);
 	});
 
 	test('person_row_still_unfolds_their_answer_list_beside_the_azit_link', async ({ page }) => {

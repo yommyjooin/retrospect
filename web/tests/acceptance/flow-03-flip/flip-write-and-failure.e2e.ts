@@ -16,8 +16,8 @@ import {
   openYard,
   peopleTab,
   questionsTab,
+  exactFoldRow,
   unfoldPerson,
-  writeChip,
 } from "../flow-03/helpers";
 import { WRITE_FROM_EMPTY, flipBack, flipState, mixedEntry, parseLine, readSheet, skipReveal } from "./helpers";
 
@@ -25,13 +25,13 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const writeFromEmpty = (p: Page) => p.getByRole("button", { name: WRITE_FROM_EMPTY, exact: true });
 
-/** 넘겨보기가 닫히고 읽기 시트가 [질문] 칸으로 보인다. 답 없는 주인이라 질문 줄에 "쓰기"가 있다 */
+/** 넘겨보기가 닫히고 읽기 시트가 [질문] 칸으로 보인다. 답 없는 주인이라 질문 줄 이름이 질문 글 그대로다(#714: 칩 없음) */
 async function expectReadSheetOnQuestionsTab(page: Page): Promise<void> {
   await expect(flipBack(page)).toBeHidden();
   await expect(readSheet(page)).toBeVisible();
   await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(peopleTab(page)).toHaveAttribute("aria-selected", "false");
-  await expect(writeChip(page, q(0))).toBeVisible();
+  await expect(exactFoldRow(page, q(0), false)).toBeVisible();
 }
 
 test.describe("write from my empty person flip (4-7, decision 12-10)", () => {

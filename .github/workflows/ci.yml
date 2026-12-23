@@ -526,6 +526,10 @@ jobs:
           for f in keepsake-name loading-center read-sheet-chip reveal-ask-line reveal-me-ring reveal-seats; do
             grep -q "acceptance/feedback-714/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # #714 2차 묶음(읽기 시트 접힌 줄·함께한 사람 미리보기·얼굴 → 아지트·아직 못 보는 아지트)
+          for f in read-sheet-rows people-preview azit-links no-link before-reveal-bubble azit-locked; do
+            grep -q "acceptance/feedback-714-w2/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # #714 2차 묶음 장면(트리 칸 고리·살아 있는 마당·마당 정지 단추·아지트 창밖·기념품 반짝)
           for f in azit-window keepsake-room living-yard tree-ring yard-pause; do
             grep -q "acceptance/feedback-714-scene/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
