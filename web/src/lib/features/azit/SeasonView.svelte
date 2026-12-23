@@ -23,6 +23,7 @@
 	import { AnswerList, type ListAnswer } from '#lib/features/answer/index.js';
 	import { auth } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
+	import { azitRoomPath } from './path';
 	import { keepSnapshot, takeSnapshot } from './return-snapshot';
 	import type { LoadFailure } from '#lib/ui/messages.js';
 	import { loadOwnerAnswers, loadSummary } from './api';
@@ -139,10 +140,12 @@
 {/snippet}
 
 {#snippet ownerLine()}
-	<p class="own">
+	<!-- 주인 줄은 그 사람의 방으로 가는 링크(#714 11 자리 표 13) -->
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소 -->
+	<a class="own" href={azitRoomPath(nickname)}>
 		{#if face}<span class="face" aria-hidden="true"><PersonIcon icon={toPersonIcon(face)} size="face" cell={2} /></span>{/if}
 		<span>{messages.ownerAnswers(nickname)}</span>
-	</p>
+	</a>
 {/snippet}
 
 {#snippet pageHead()}
@@ -209,8 +212,10 @@
 		align-items: center;
 		gap: 8px;
 		margin-top: 6px;
+		min-height: 48px;
 		font: var(--t-title);
 		color: var(--on-bg);
+		text-decoration: none;
 	}
 	.face {
 		flex: none;
