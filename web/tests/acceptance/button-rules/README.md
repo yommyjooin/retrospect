@@ -110,3 +110,11 @@
 | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `../azit-bubble/shadow.e2e.ts` 세 시험(`*_bubble_shadow_is_1px`)                                      | 12-21 #644 "말풍선 그림자 1px"를 본다. 12-22 3절은 말풍선을 `--shadow` 2px로 정했다(시안 `rules.md` 3-1 "SpeechBubble 1px → 2px(한 가지로)"). 이 폴더의 `azit_bubble_has_the_2px_shadow`와 함께 통과할 수 없다. 2px로 바꾸기를 제안한다 |
 | `../create-polish/chosen-card.e2e.ts` `*_chosen_card_is_pressed_with_a_smaller_shadow_and_sits_lower` | 고른 카드의 그림자가 고르지 않은 카드보다 작아야 한다고 본다. 12-22 3절은 모든 카드 그림자 없음(고른 것은 `--cta-soft` 면 + 700 글자)이라 "더 작다"를 만족할 수 없다. "그림자 없음 + 내려앉음"으로 바꾸기를 제안한다                    |
+
+## 변형 확인 (2026-12-23, 버린 사본에서)
+
+| 틀린 구현 | 잡은 시험 |
+| --- | --- |
+| 종이 면의 강조 버튼에 `0 2px 0 var(--ink)` | `landing__button_shadow_follows_the_surface`, `login_sheet__button_shadow_follows_the_surface` ("휴대폰 번호로 로그인": 종이 위 강조 버튼인데 그림자) |
+| 보조 버튼(`.btn.line`)에 `0 2px 0 var(--ink)` | `logout_sheet__…`("그대로 두기"), `account_delete__…`("그만두기"), `invite_sheet__…`("링크 복사", "코드 복사"), `manage__…`("초대 링크 보내기")의 `button_shadow_follows_the_surface` |
+| 장면·테마 면의 강조 버튼 그림자를 없앰 | `reveal_end_scene__button_shadow_follows_the_surface`("한 통씩 넘겨 읽기": 그림자가 0개) |
