@@ -28,6 +28,7 @@ import {
   goTab,
   installWorld,
   openFirst,
+  reseedShelf,
   seasonCard,
   twoFrames,
   visitAll,
@@ -148,6 +149,54 @@ test.describe("after logging out and in as another account no list of the accoun
       expect(
         await seenTexts(page),
         "A의 늦은 응답이 화면에 나온 적 없음",
+      ).toEqual([]);
+    });
+  }
+
+  for (const s of SCREENS) {
+    test(`a_late_${s.id}_answer_of_the_first_account_arriving_after_the_second_accounts_answer_never_shows_even_going_round_the_tabs`, async ({
+      page,
+    }) => {
+      // 0-17 "로그아웃 … 비운다. 다음 사람이 앞 사람 목록을 보지 않는다": B의 응답이 먼저 오고 A의 늦은 응답이 그 뒤에 온다
+      await page.addInitScript(textWatch(A_MARKS));
+      const w = await installWorld(page);
+      await openFirst(page, s);
+      await goMore(page);
+      const each = w.holdEach(s.key);
+      await goTab(page, s.tab, s.path);
+      await expect.poll(() => each.held(), { message: `A의 ${s.key}` }).toBe(1);
+      await expect(s.itemA(page)).toBeVisible();
+      await logOutFromMore(page);
+      await clearSeen(page);
+      await logInAsB(page, w.acc);
+      await reseedShelf(page);
+      if (s.id !== "season_tab") await goTab(page, s.tab, s.path);
+      await expect
+        .poll(() => each.held(), { message: `B의 ${s.key}` })
+        .toBeGreaterThanOrEqual(2);
+      // B 먼저
+      for (let i = 1; i < each.held(); i += 1) each.release(i);
+      await expect(itemB(page, s), "B의 목록").toBeVisible();
+      // 그 뒤 A의 늦은 응답
+      each.stop();
+      for (let i = 1; i < each.held(); i += 1) each.release(i);
+      each.release(0);
+      await expect
+        .poll(() => each.sent(0), { message: "A의 늦은 응답을 보냄" })
+        .toBe(true);
+      await twoFrames(page);
+      await twoFrames(page);
+      await expect(itemB(page, s)).toBeVisible();
+      // 탭을 한 바퀴 돈다
+      for (const x of [...SCREENS.filter((y) => y.id !== s.id), s]) {
+        await goTab(page, x.tab, x.path);
+        await expect(itemB(page, x)).toBeVisible();
+        await twoFrames(page);
+      }
+      for (const x of SCREENS) await expect(x.itemA(page)).toHaveCount(0);
+      expect(
+        await seenTexts(page),
+        "B 응답 뒤에 온 A의 늦은 응답이 화면에 나온 적 없음",
       ).toEqual([]);
     });
   }

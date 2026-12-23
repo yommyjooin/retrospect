@@ -134,6 +134,20 @@ export interface World {
   keepsakes: { A: MyKeepsake[]; B: MyKeepsake[] };
   /** 다음부터 오는 그 열쇠의 요청을 문을 열 때까지 붙잡는다(응답은 요청이 온 때 그 계정으로 만든다) */
   hold: (key: string) => Hold;
+  /** 그 열쇠의 응답을 reply로 바꾼다(null이면 계정별 응답으로 돌아감) */
+  fail: (key: string, reply: Reply | null) => void;
+  /** hold와 같지만 요청마다 따로 놓는다(i번째로 온 요청, 0부터). 놓는 차례를 테스트가 정한다 */
+  holdEach: (key: string) => HoldEach;
+}
+
+export interface HoldEach {
+  held: () => number;
+  /** i번째 요청을 보내고, 그 응답이 브라우저에 갈 때까지(가짜 API가 돌려줄 때까지) 기다리지 않는다 */
+  release: (i: number) => void;
+  /** i번째 요청의 응답을 가짜 API가 돌려주었다 */
+  sent: (i: number) => boolean;
+  /** 앞으로 오는 요청은 붙잡지 않는다(붙잡힌 것은 그대로) */
+  stop: () => void;
 }
 
 /**
@@ -158,6 +172,11 @@ export async function installWorld(
     A: [received(KEEPSAKE_A)],
     B: [received(KEEPSAKE_B)],
   };
+  const failures = new Map<string, Reply>();
+  const eachGates = new Map<
+    string,
+    { on: boolean; waits: { go: () => void; done: boolean }[] }
+  >();
   const gates = new Map<
     string,
     { closed: boolean; count: number; wait: Promise<void>; open: () => void }
@@ -204,11 +223,21 @@ export async function installWorld(
   for (const [key, fn] of Object.entries(compute)) {
     api.on(key, async (call, a) => {
       sync();
-      const reply = fn(call, a);
+      const reply = failures.get(key) ?? fn(call, a);
       const g = gates.get(key);
       if (g?.closed) {
         g.count += 1;
         await g.wait;
+      }
+      const e = eachGates.get(key);
+      if (e?.on) {
+        const slot = { go: () => undefined as void, done: false };
+        const wait = new Promise<void>((r) => {
+          slot.go = r;
+        });
+        e.waits.push(slot);
+        await wait;
+        slot.done = true;
       }
       return reply;
     });
@@ -231,7 +260,43 @@ export async function installWorld(
       gates.set(key, g);
       return { held: () => g.count, open: () => g.open() };
     },
+    fail: (key, reply) => {
+      if (reply) failures.set(key, reply);
+      else failures.delete(key);
+    },
+    holdEach: (key) => {
+      const e = { on: true, waits: [] as { go: () => void; done: boolean }[] };
+      eachGates.set(key, e);
+      return {
+        held: () => e.waits.length,
+        release: (i) => {
+          const slot = e.waits[i];
+          if (!slot) throw new Error(`${key}: ${i}번째 요청이 없다`);
+          slot.go();
+        },
+        sent: (i) => e.waits[i]?.done ?? false,
+        stop: () => {
+          e.on = false;
+        },
+      };
+    },
   };
+}
+
+/**
+ * 로그아웃은 아지트 첫 책장 장면 본 키를 지운다(PM 12-22 "아지트 숨김 키는 로그아웃 때 지움"). 다음 계정이 아지트에 오면 책장 장면이 방을 가린다.
+ * 이 묶음은 목록을 보므로 로그인 뒤 그 키를 다시 적는다(../azit-tab/helpers seedDeviceKeys와 같은 값 모양).
+ */
+export async function reseedShelf(page: Page): Promise<void> {
+  await page.evaluate(
+    ([k, v]) => {
+      if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
+    },
+    [
+      SHELF_KEY,
+      JSON.stringify({ v: 1, seenAt: new Date().toISOString() }),
+    ] as const,
+  );
 }
 
 /** 붙잡힌 요청이 생길 때까지 */

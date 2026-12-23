@@ -14,7 +14,8 @@
 | `npx playwright test tests/acceptance/yard-loading/tree-pulse.e2e.ts tests/acceptance/yard-loading/tree-focus.e2e.ts tests/acceptance/yard-loading/small-dots.e2e.ts --project chromium-390` | R1·R2로 바꾼 앞 시험 |
 
 - 다른 작업 폴더와 같이 돌리면 `PW_PORT=<포트>`. 구현이 없으면 `--timeout=25000`이 빠르다.
-- CI `--list`(`ci.yml`)와 `tests/rules/ci-steps.test.ts`에 이 폴더 파일을 넣는 것은 PM 일이다(제안: `feedback-714b/*.e2e.ts` 여섯 파일).
+- CI `--list`(`ci.yml`)와 `tests/rules/ci-steps.test.ts`에 이 폴더 파일을 넣는 것은 PM 일이다. 12-23 새 파일: `list-cache-changes.e2e.ts`.
+- 로그아웃은 아지트 첫 책장 장면 본 키를 지운다. 계정을 바꾸는 시험은 로그인 뒤 `reseedShelf`로 그 키를 다시 적는다(장면이 목록을 가리지 않게).
 
 ## 테스트 방식과 가정
 
@@ -52,6 +53,12 @@
 | R4 같은 문장, 다른 탭에서 로그아웃(web-client-auth.md 세션 세대) | `logging_out_in_another_tab_then_in_here_as_another_account_shows_no_list_of_the_first_account_on_any_tab` |
 | R4 같은 문장, 늦게 온 앞 계정 응답 | `a_late_season_tab_answer_asked_by_the_first_account_never_shows_after_another_account_logs_in`, `a_late_diary_…`, `a_late_my_azit_…` |
 | R4 시즌 이름 바꾸기·지우기·만들기 뒤 돌아오면 바뀐 값(앞 값이 한 프레임도 없음) | `list-cache-edits` `after_renaming_a_season_the_old_name_never_shows_on_the_season_tab`, `after_deleting_a_season_it_never_shows_on_the_season_tab`, `after_making_a_season_the_list_without_it_never_shows_on_the_season_tab` |
+| (12-23 00 "목록 다시 보기" 표) 로그아웃: 늦은 앞 계정 응답이 B의 응답 **뒤에** 와도, 탭을 한 바퀴 돌아도 A 목록이 한 프레임도 없다 | `list-cache-accounts` `a_late_{season_tab,diary,my_azit}_answer_of_the_first_account_arriving_after_the_second_accounts_answer_never_shows_even_going_round_the_tabs` |
+| 이 탭에서 바꾼 뒤(다이어리 예): 다이어리 시즌 안에서 답을 고치기·지우기·나만 보기 뒤 다이어리 목록으로 돌아오면 고치기 전 목록 없이 기다림 점 뒤 새 목록 | `list-cache-changes` `after_{editing,deleting,making_private}_an_answer_in_a_diary_season_coming_back_to_the_diary_list_shows_dots_not_the_list_from_before` |
+| 이 탭에서 바꾼 뒤: 답 남기기(처음 남겨 함께한 시즌·다이어리 묶음·기념품이 생김) 뒤 세 목록에 옛 값 없음 | `after_leaving_the_first_answer_in_a_yard_the_{season_tab,diary,my_azit}_never_shows_the_list_from_before` |
+| 이 탭에서 바꾼 뒤: 아지트 말풍선 저장 뒤 옛 말풍선 없음, 다시 받는 동안 저장하면 늦은 옛 응답이 와도 저장한 값이 남음 | `after_saving_a_bubble_coming_back_to_the_azit_tab_never_shows_the_old_bubble`, `saving_a_bubble_while_my_azit_is_asked_again_keeps_the_saved_bubble_when_the_late_answer_arrives` |
+| 다시 받기 실패(끊김·5xx): 옛 목록 그대로, 실패 줄·토스트 없음 | `{season_tab,diary,my_azit}_refetch_{server_error,network_drop}_keeps_the_old_list_with_no_failure_line_or_toast` |
+| 다시 받기 401: 로그인으로, 목록을 비움(다음 계정이 앞 목록을 보지 않음) | `{season_tab,diary,my_azit}_refetch_401_goes_to_log_in_and_the_next_account_never_sees_the_list` |
 | R5 도착 엽서: 이름 묶음 세로 가운데 = 우표 세로 가운데(4px 이하) | `arrival-postcard` `arrival_postcard_name_group_is_vertically_centered_on_the_stamp_within_4px_w390x844`, `_w360x740`, `_w320x568` |
 | R6 내 아지트 멈춤 단추 이름: 움직일 때 "정지", 멈춘 뒤 "재생"(aria-pressed 없음 그대로) | `../azit-bubble/copy.ts`의 값을 바꿨다. 이 값을 쓰는 시험(`../azit-bubble/buttons.e2e.ts`, `pause.e2e.ts`, `../azit-691/play.e2e.ts` 등)이 따라간다(아래 "바꾼 앞 시험") |
 
