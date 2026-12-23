@@ -30,6 +30,7 @@ import {
 } from "../azit-bubble/world";
 import {
   centerProblem,
+  runFromAppearance,
   seedHintKey,
   shadowsIn,
   sinceAppearance,
@@ -38,6 +39,7 @@ import {
   visibleFaceHeight,
   waitRealUntil,
   watchAppearance,
+  watchAppearanceFromStart,
 } from "./world";
 import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from "../feedback-714/helpers";
 
@@ -64,11 +66,15 @@ test.describe("guide bubble plays once (12-22 #691 Q11-691a A)", () => {
     page,
   }) => {
     // 시간표: 0초 기념품 안내, 4.0–4.3초 쓰기 안내로 바뀜, 4.8초 뒤 쓰기 안내에 서 있다(다시 바뀌지 않는다)
-    await openMine(page, { bubbles: [], keepsakes: [] });
+    await prepareMine(page, { bubbles: [], keepsakes: [] });
+    await watchAppearanceFromStart(page, COPY.keepsakeGuide);
+    // 지켜보기가 그리기마다 배치를 재서 글꼴 요청이 load 전에 나간다. load(글꼴)까지 기다리면 4초가 지난다. 방 그림으로 기다린다
+    await page.goto("/azit", { waitUntil: "commit" });
+    await expect(myRoom(page)).toBeVisible();
     await expectFirstShown(page, ALL, COPY.keepsakeGuide, "0초");
     await freezeClock(page);
-    // freezeClock이 나타난 때보다 늦을 수 있는 여유 0.4초를 뺀 3.6초
-    await page.clock.runFor(3_600);
+    // 0초 = 브라우저가 적은 나타난 때. 시험이 알아채고 멈춘 때가 아니다(느린 WebKit에서 그 틈이 0.4초를 넘었다, PR #720 CI)
+    await runFromAppearance(page, COPY.keepsakeGuide, 3_600);
     await expectStays(page, ALL, COPY.keepsakeGuide, "4초 전", 300);
     await page.clock.runFor(800);
     await expectShown(page, ALL, COPY.writeGuide, "4초 뒤");
@@ -251,11 +257,15 @@ test.describe('when the guide plays (12-22 #691 "들어올 때")', () => {
       fontsServed = true;
       await route.continue();
     });
-    await openMine(page, { bubbles: [], keepsakes: [] });
+    await prepareMine(page, { bubbles: [], keepsakes: [] });
+    await watchAppearanceFromStart(page, COPY.keepsakeGuide);
+    // 지켜보기가 그리기마다 배치를 재서 글꼴 요청이 load 전에 나간다. load(글꼴)까지 기다리면 4초가 지난다. 방 그림으로 기다린다
+    await page.goto("/azit", { waitUntil: "commit" });
+    await expect(myRoom(page)).toBeVisible();
     await expectFirstShown(page, ALL, COPY.keepsakeGuide, "글꼴이 오기 전");
     expect(fontsServed, "글꼴이 아직 오지 않은 때 보였다").toBe(false);
     await freezeClock(page);
-    await page.clock.runFor(3_600);
+    await runFromAppearance(page, COPY.keepsakeGuide, 3_600);
     await expectStays(page, ALL, COPY.keepsakeGuide, "나타난 뒤 4초 전", 300);
     await page.clock.runFor(800);
     await expectShown(page, ALL, COPY.writeGuide, "나타난 뒤 4초");
