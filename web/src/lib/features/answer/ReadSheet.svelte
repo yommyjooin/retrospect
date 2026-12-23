@@ -595,7 +595,7 @@
 		text-align: left;
 		cursor: pointer;
 	}
-	.qw:active:not(:disabled) {
+	.wline:active:not(:disabled) {
 		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.chip {
