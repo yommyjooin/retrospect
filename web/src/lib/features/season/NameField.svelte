@@ -18,8 +18,8 @@
 		max: number;
 		/** 사람이 칸에 입력(글자·지우기·붙여넣기·×)을 했다 */
 		ontouch?: () => void;
-		/** 값이 바뀌었다(오류를 걷는 쪽이 쓴다) */
-		onedit?: () => void;
+		/** 값이 바뀌었다(오류를 걷는 쪽이 쓴다). 바뀐 값을 준다 */
+		onedit?: (value: string) => void;
 		enterkeyhint?: 'done';
 	};
 
@@ -50,12 +50,9 @@
 
 	function oninput(e: Event & { currentTarget: HTMLInputElement }) {
 		ontouch?.();
-		onedit?.();
-		if (composing) {
-			value = e.currentTarget.value;
-			return;
-		}
-		settle(e.currentTarget);
+		if (composing) value = e.currentTarget.value;
+		else settle(e.currentTarget);
+		onedit?.(value);
 	}
 
 	/** 글자를 넣기 전에 막는다: 남은 자리(코드 포인트)보다 길게 넣으면 들어갈 만큼만 넣는다. 꽉 찼으면 아무것도 들어가지 않는다(커서가 어디에 있어도) */
@@ -73,14 +70,14 @@
 		el.setRangeText(part, start, end, 'end');
 		value = el.value;
 		ontouch?.();
-		onedit?.();
+		onedit?.(value);
 	}
 
 	function clear() {
 		value = '';
 		if (input) input.value = '';
 		ontouch?.();
-		onedit?.();
+		onedit?.('');
 		input?.focus();
 	}
 

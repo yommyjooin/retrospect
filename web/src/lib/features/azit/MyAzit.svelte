@@ -322,7 +322,7 @@
 			{:else if empty}
 				<!-- 시작하기 카드 둘(#644 B1): 카드 하나가 링크 하나. 이름 = 제목(aria-labelledby, 설명을 이름에 합치지 않는다), 설명은 aria-describedby, 그림은 장식. 무게 차는 모양뿐이다 -->
 				<div class="start">
-					<a class="card main" href={resolve('/seasons/new')} aria-labelledby={newTitleId} aria-describedby={newLineId}>
+					<a class="start-card main" href={resolve('/seasons/new')} aria-labelledby={newTitleId} aria-describedby={newLineId}>
 						<span class="art" aria-hidden="true"><StartArt kind="tree" /></span>
 						<span class="tx">
 							<b id={newTitleId}>{messages.newSeason}</b>
@@ -333,7 +333,7 @@
 						>
 					</a>
 					<a
-						class="card quiet"
+						class="start-card quiet"
 						href={resolve('/azit')}
 						aria-labelledby={codeTitleId}
 						aria-describedby={codeLineId}
@@ -396,7 +396,7 @@
 		gap: 12px;
 	}
 	/* 시작하기 카드(#644 B1, 시안 `.ac2`): 주 카드 = 강조 면 + 그림자, 보조 카드 = 바탕 없음 + 흰 테두리(system.md 5-1 버튼 단계를 카드로) */
-	.card {
+	.start-card {
 		display: flex;
 		align-items: center;
 		gap: 12px;
@@ -408,7 +408,7 @@
 		text-align: left;
 		text-decoration: none;
 	}
-	.card .art {
+	.start-card .art {
 		flex: none;
 		display: grid;
 		place-items: center;
@@ -419,42 +419,42 @@
 		border-radius: var(--r);
 		background: var(--paper);
 	}
-	.card .tx {
+	.start-card .tx {
 		flex: 1;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 	}
-	.card .tx b {
+	.start-card .tx b {
 		font: var(--t-row);
 	}
-	.card .tx span {
+	.start-card .tx span {
 		font: var(--t-meta);
 	}
-	.card .chev {
+	.start-card .chev {
 		flex: none;
 		margin: 0 7px;
 	}
-	.card.main {
+	.start-card.main {
 		border: 2px solid var(--ink);
 		background: var(--cta);
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
 	}
-	.card.main:active {
+	.start-card.main:active {
 		transform: translateY(3px);
 		box-shadow: var(--shadow-press);
 	}
-	.card.quiet {
+	.start-card.quiet {
 		border: 2px solid var(--on-bg);
 		background: transparent;
 		color: var(--on-bg);
 	}
-	.card.quiet .tx span {
+	.start-card.quiet .tx span {
 		color: var(--on-bg-sub);
 	}
-	.card:focus-visible {
+	.start-card:focus-visible {
 		outline: 3px solid var(--on-bg);
 		outline-offset: 3px;
 	}
@@ -548,7 +548,7 @@
 		outline: 3px solid var(--link);
 		outline-offset: 2px;
 	}
-	.tx {
+	.item .tx {
 		flex: 1;
 		min-width: 0;
 		display: flex;
@@ -557,7 +557,7 @@
 		padding-top: var(--tx-top);
 	}
 	/* 받은 카드는 이름만 있다: 우표 오른쪽 칸의 세로 가운데 */
-	.tx.alone {
+	.item .tx.alone {
 		justify-content: center;
 		padding-top: 0;
 	}

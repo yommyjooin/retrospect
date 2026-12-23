@@ -75,7 +75,6 @@ describe('만들기 본문', () => {
 	it('공개일 질문에는 zone이 없고 이름은 앞뒤 공백을 뺀다', () => {
 		const body = createBody({
 			set: 'year_end',
-			theme: ' ',
 			questions: [draftQuestion('q', 'present')],
 			title: '  우리  ',
 			revealAt: Date.parse('2026-12-25T19:00:00+09:00'),

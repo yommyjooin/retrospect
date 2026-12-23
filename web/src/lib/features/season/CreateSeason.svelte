@@ -15,7 +15,6 @@
 	import { tick, untrack } from 'svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
-	import Field from '#lib/ui/Field.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import {
 		createBody,
@@ -32,7 +31,6 @@
 		replaceQuestion,
 		rowAfterRemoval,
 		revealIsFuture,
-		THEME_MAX,
 		TITLE_MAX,
 		type CreateResult,
 		type DraftQuestion,
@@ -74,8 +72,6 @@
 	// --- 초안 ---
 	const startedAt = Date.now();
 	let set = $state<QuestionSetId>(initial.key);
-	let theme = $state(questionSetCopy[initial.key].theme);
-	let themeTouched = $state(false);
 	let questions = $state<DraftQuestion[]>(questionsOf(initial));
 	let questionsTouched = $state(false);
 	// 시즌 이름: 처음 골라진 세트로 미리 채운다. 손대지 않은 이름만 세트를 따라 바뀐다(#675 4절). {올해}는 만들기를 연 때의 서울 연도
@@ -94,13 +90,12 @@
 
 	/** 적은 것이 있나(× 그만두기 확인) */
 	const written = $derived(
-		titleTouched || themeTouched || questionsTouched || revealQuestionsTouched || step > 2
+		titleTouched || questionsTouched || revealQuestionsTouched || step > 2
 	);
 
 	function pickSet(option: AvailableQuestionSet) {
 		if (option.key === set) return;
 		set = option.key;
-		if (!themeTouched) theme = questionSetCopy[option.key].theme;
 		if (!titleTouched) title = titleFor(option.key);
 		// 세트를 바꾸면 질문은 새 세트로. 주인이 고친 공개일 질문은 그대로(시안 3-1R, 디자이너)
 		questions = questionsOf(option);
@@ -116,6 +111,7 @@
 
 	async function show(next: Step) {
 		step = next;
+		titleError = '';
 		editing = false;
 		dropToast();
 		await tick();
@@ -137,7 +133,12 @@
 			nowMs = Date.now();
 			titleError = title.trim() === '' ? m.emptyTitle : '';
 			timeError = revealIsFuture(revealAt, nowMs) ? '' : m.pastTime;
-			if (titleError || timeError) return;
+			if (titleError || timeError) {
+				await tick();
+				// 화면에서 가장 위에 있는 오류 칸으로(공개일 줄이 시즌 이름 칸보다 위). 화면 밖이면 보이게 스크롤된다
+				main?.querySelector<HTMLElement>('[data-error-focus], [aria-invalid="true"]')?.focus();
+				return;
+			}
 			await show(4);
 		}
 	}
@@ -275,7 +276,7 @@
 	let lastBody: CreateSeasonBodyWire | null = null;
 
 	function draft(): SeasonDraft {
-		return { set, theme, questions, title, revealAt, revealQuestions, visibility };
+		return { set, questions, title, revealAt, revealQuestions, visibility };
 	}
 
 	async function create(retry = false) {
@@ -364,13 +365,6 @@
 					{/if}
 				{/each}
 			</div>
-			<Field
-				label={m.themeLabel}
-				maxlength={THEME_MAX}
-				autocomplete="off"
-				bind:value={theme}
-				oninput={() => (themeTouched = true)}
-			/>
 		{:else if step === 2}
 			<div class="qlist">
 				{#each grouped as g, gi (g.zone)}
@@ -437,7 +431,9 @@
 					bind:value={title}
 					error={titleError}
 					ontouch={() => (titleTouched = true)}
-					onedit={() => (titleError = '')}
+					onedit={(v: string) => {
+						if (v.trim() !== '') titleError = '';
+					}}
 				/>
 				<section class="rq" aria-labelledby="create-reveal-questions">
 					<div class="rqh">
@@ -470,7 +466,6 @@
 					<h2 class="label">{m.summaryLabel}</h2>
 					<dl>
 						<div><dt>{m.titleLabel}</dt><dd class="name">{title.trim()}</dd></div>
-						{#if theme.trim() !== ''}<div><dt>{m.themeLabel}</dt><dd>{theme.trim()}</dd></div>{/if}
 						<div>
 							<dt>{m.questionLabel}</dt>
 							<dd>
