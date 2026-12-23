@@ -42,7 +42,7 @@ system.md 바뀐 줄: 7절 "픽셀 그림" 끝에 글자 곁 연필 규칙 한 �
 
 PM "14 (A)로 진행할까요?" → 대표 "ㅇㅇ". 정함: 안내 글(설명·안심·주의 문장)은 14px / 400 / 줄 간격 1.6 / `--tx-sub`, 토큰 `--t-note`. 13(`--t-meta`)은 시각·개수·탭 라벨 같은 한 줄 메타에만.
 
-바뀌는 곳(8화면, 코드는 `origin/main` 읽기만, 줄 번호는 이 날짜):
+바뀌는 곳(첫 표 8화면, 전체는 아래 최종 표. 코드는 `origin/main` 읽기만, 줄 번호는 이 날짜):
 
 | 화면 | 자리 | 문구 | 지금 | 바꿀 토큰 |
 |---|---|---|---|---|
@@ -60,7 +60,17 @@ PM "14 (A)로 진행할까요?" → 대표 "ㅇㅇ". 정함: 안내 글(설명·
 
 경계:
 - 13으로 둘 것: 남은 시간, 쓴 날, 탭 라벨, 개수 같은 한 줄 메타(`--t-meta`).
-- 16으로 둘 것: 시트·확인 창 맨 위 설명(`.lead`·`.dlead`·`ProfileEdit .sline`·`ConfirmWindow .line`·`MoreScreen` 로그아웃 시트 `.line`), 빈 상태·오류·불러오기 실패 문장, 답·질문·한마디. 이 시트 설명도 같은 `--t-body` 보조 문장이라 대표가 14를 원하면 한 번에 바꾼다(확인 필요).
+- 16으로 둘 것: 시트·확인 창 맨 위 설명(`.lead`·`.dlead`·`ProfileEdit .sline`·`ConfirmWindow .line`·`MoreScreen` 로그아웃 시트 `.line`), 빈 상태·오류·불러오기 실패 문장, 답·질문·한마디(대표 이의 없음, 12-23).
 - 안내 글이 두 줄을 넘으면 16(`system.md` 1-5 7항).
 
 토큰 값(`web/src/lib/ui/tokens.css`는 frontend-dev 몫): `--t-note: 400 var(--fs-2) / var(--lh-body) var(--f-body);`. `design/current/a4-base.css`에는 이미 넣었다. `tests/rules/tokens-match`가 `:root` 변수를 정확히 맞추므로 tokens.css에 같은 줄이 들어가기 전에는 실패한다. 두 변경을 같은 PR 흐름으로 합쳐야 한다.
+
+### 10번 최종 표 (13·14 전수 분류, 12-23)
+
+대표 원문: "남은시간은 … 13으로 가야지"(남은 시간 13). "1,2 둘다 제안대로"(1 = 세트 카드 `.tline` 14, 2 = 아지트 방 `.q` 13 그대로). 시트·확인 창 위 설명은 16 유지(대표 이의 없음). 기준: 읽는 문장(설명·안내·안심)은 14 `--t-note`, 시각·개수·짧은 라벨 한 줄은 13 `--t-meta`. 위 8화면 표와 아래 A를 합친 것이 바꿀 곳 전체다(코드는 `retro-730f` 읽기만).
+
+**A. 14 `--t-note`로 바꿈 (16개 자리)**: 시즌 관리 `ManageSeason .note` / 프로필 수정 `ProfileEdit .once` / 계정 삭제 `DeleteAccount .note` / 로그인 시트 `LoginSheet .note`(13→14)와 `.lead` 중 `phoneTrust`·`nicknameLine` / 처음 화면 `Landing .note`(13→14) / 읽기 시트 `SoloNote .note` / 글쓰기 `PaperWriter .w`와 `.tn`(13→14, 임시 글 안내) / 시즌 만들기 `WhoCards .line`와 세트 카드 `CreateSeason .tline`(13→14, 카드 제목 16 + 설명 14) / 아지트 시작 카드 `MyAzit .start-card .tx span`(13→14) / 말풍선 쓰기 시트 `BubbleSheet .hint`(13→14) / 질문 순서 `ReorderList .hint`(13→14) / 다이어리 시즌 안 `diary/SeasonPage .note`(13→14).
+
+**B. 13 `--t-meta` 그대로 또는 내림**: 남은 시간(`DeleteAccount .meta`, `LoginSheet .meta`: 16→13) / 날짜(읽기 시트 `.d`, 넘겨보기 `.meta`, 목록 카드 `.dm`, 한 장 `.meta`, 한마디 `.cd`, 시즌 머리 `.day`, 기념품 `.line`, 아지트 방 `.m`) / 꼬리표·라벨(나만 보는 답 `.pv`·`.pvl`, 공개일 질문 `.rq`, 도착 `.pmark b`, 아지트 링크 `.azit`, 오늘 `.tag`, 숨긴 한마디 보기 `.more`) / 개수(`+n` `.plus`, `NameField .count`, `BubbleSheet .count`, 외 n개 `.more`) / 칩(`SeasonTab .chip`) / 이름표 보조 줄(`ManageSeason .nm`, `RevealedYard .ntag small`) / 도장·표(`Stamp .pmk`, `Scene .me`, 다이어리 표지 `.cst`·`.band`) / 탭 라벨(`TabBar a`) / 아지트 방 질문 미리보기 `.q`(13 그대로, 대표 결정).
+
+**16 그대로**: 시트·확인 창 맨 위 설명(`.lead`·`.dlead`·`ProfileEdit .sline`·`ConfirmWindow .line`·더보기 로그아웃 시트 `.line`), 빈 상태·오류·불러오기 실패 문장, 답·질문·한마디.
