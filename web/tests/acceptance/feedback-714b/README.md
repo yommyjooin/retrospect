@@ -14,7 +14,7 @@
 | `npx playwright test tests/acceptance/yard-loading/tree-pulse.e2e.ts tests/acceptance/yard-loading/tree-focus.e2e.ts tests/acceptance/yard-loading/small-dots.e2e.ts --project chromium-390` | R1·R2로 바꾼 앞 시험 |
 
 - 다른 작업 폴더와 같이 돌리면 `PW_PORT=<포트>`. 구현이 없으면 `--timeout=25000`이 빠르다.
-- CI `--list`(`ci.yml`)와 `tests/rules/ci-steps.test.ts`에 이 폴더 파일을 넣는 것은 PM 일이다. 12-23 새 파일: `list-cache-changes.e2e.ts`.
+- CI `--list`(`ci.yml`)와 `tests/rules/ci-steps.test.ts`에 이 폴더 파일을 넣는 것은 PM 일이다. 12-23 새 파일: `list-cache-changes.e2e.ts`, `list-cache-more.e2e.ts`.
 - 로그아웃은 아지트 첫 책장 장면 본 키를 지운다. 계정을 바꾸는 시험은 로그인 뒤 `reseedShelf`로 그 키를 다시 적는다(장면이 목록을 가리지 않게).
 
 ## 테스트 방식과 가정
@@ -59,6 +59,13 @@
 | 이 탭에서 바꾼 뒤: 아지트 말풍선 저장 뒤 옛 말풍선 없음, 다시 받는 동안 저장하면 늦은 옛 응답이 와도 저장한 값이 남음 | `after_saving_a_bubble_coming_back_to_the_azit_tab_never_shows_the_old_bubble`, `saving_a_bubble_while_my_azit_is_asked_again_keeps_the_saved_bubble_when_the_late_answer_arrives` |
 | 다시 받기 실패(끊김·5xx): 옛 목록 그대로, 실패 줄·토스트 없음 | `{season_tab,diary,my_azit}_refetch_{server_error,network_drop}_keeps_the_old_list_with_no_failure_line_or_toast` |
 | 다시 받기 401: 로그인으로, 목록을 비움(다음 계정이 앞 목록을 보지 않음) | `{season_tab,diary,my_azit}_refetch_401_goes_to_log_in_and_the_next_account_never_sees_the_list` |
+| 계정 삭제 끝: 비운다. 다음 계정이 앞 계정 목록을 보지 않는다(세 탭, 한 프레임도) | `list-cache-accounts` `finishing_account_deletion_then_logging_in_as_another_account_shows_no_list_of_the_deleted_account_on_any_tab` |
+| 같은 줄, 지우기 전에 A가 부른 늦은 응답이 B 로그인 뒤에 옴 | `a_late_{season_tab,diary,my_azit}_answer_asked_before_account_deletion_never_shows_after_another_account_logs_in` |
+| 이 탭에서 바꾼 뒤: 닉네임 바꾸기 → 내 아지트 머리에 옛 닉네임 없음 | `list-cache-more` `after_changing_the_nickname_the_my_azit_head_never_shows_the_old_nickname` |
+| 이 탭에서 바꾼 뒤: 얼굴 바꾸기 → 내 아지트 방 얼굴에 옛 얼굴 없음(머리색 픽셀) | `after_changing_the_face_the_my_azit_room_never_draws_the_old_face` |
+| 이 탭에서 바꾼 뒤: 초대 코드로 들어가기 → 시즌 탭에 들어가기 전 목록 없음 | `after_entering_a_season_by_invite_code_the_season_tab_never_shows_the_list_from_before` |
+| 이 탭에서 바꾼 뒤: 시즌 닫기 → 시즌 탭에 "닫힘" 없는 카드 없음 / 다시 열기 → "닫힘" 카드 없음 | `after_closing_a_season_the_season_tab_never_shows_it_without_the_closed_tag`, `after_reopening_a_season_the_season_tab_never_shows_it_with_the_closed_tag` |
+| 다이어리 여러 쪽: 받은 쪽까지 다시 보인다(점 없음, 1쪽만 보인 프레임 없음). 다시 받기는 첫 쪽부터(커서 없음) | `coming_back_to_the_diary_shows_every_page_received_and_the_refetch_starts_from_the_first_page` |
 | R5 도착 엽서: 이름 묶음 세로 가운데 = 우표 세로 가운데(4px 이하) | `arrival-postcard` `arrival_postcard_name_group_is_vertically_centered_on_the_stamp_within_4px_w390x844`, `_w360x740`, `_w320x568` |
 | R6 내 아지트 멈춤 단추 이름: 움직일 때 "정지", 멈춘 뒤 "재생"(aria-pressed 없음 그대로) | `../azit-bubble/copy.ts`의 값을 바꿨다. 이 값을 쓰는 시험(`../azit-bubble/buttons.e2e.ts`, `pause.e2e.ts`, `../azit-691/play.e2e.ts` 등)이 따라간다(아래 "바꾼 앞 시험") |
 
@@ -76,6 +83,24 @@
 | `../flow-03/yard.e2e.ts` "reveal question bubble (2-7)" 세 시험, `../flow-03/README.md` | "처음 닫을 때 뜬다" → "어떤 닫기에도 없다"(이름은 위 표) | R3(12-23) |
 | `../azit-bubble/buttons.e2e.ts`, `pause.e2e.ts`, `visit.e2e.ts`, `../azit-691/play.e2e.ts`, `../azit-bubble/README.md` | 글자로 적은 "멈추기"를 "정지"로, 멈춤 단추를 찾는 정규식에 "정지"/"재생" | R6 |
 
+## 뮤턴트로 잰 것 (12-23, 사본에서만)
+
+QA 반려(12-23)의 뮤턴트를 버리는 사본에 넣고 이 폴더 시험을 돌렸다. 사본은 지웠다.
+
+| 뮤턴트 | 잡은 시험 |
+|---|---|
+| M11 시즌 탭·내 아지트(바꾼 뒤 캐시를 그대로 둠) | `list-cache-changes` 첫 답 남기기 뒤 시험, `list-cache-edits` |
+| M11 다이어리 | **같은 뮤턴트**(동작이 바뀌지 않음). 다이어리는 바꾼 뒤 이미 기다림 점 뒤 새 목록이라(위 표 다이어리 예) 그 줄을 지워도 다른 길이 같은 일을 한다. 시험을 더하지 않는다 |
+| M3 마당 첫 답(세 목록) | `after_leaving_the_first_answer_in_a_yard_the_{season_tab,diary,my_azit}_…` |
+| M4 말풍선 저장 | `after_saving_a_bubble_…` |
+| M8 다시 받기 실패에 실패 줄 | `season_tab_refetch_{server_error,network_drop}_…` |
+| M10 내 아지트 늦은 옛 응답 | `saving_a_bubble_while_my_azit_is_asked_again_…`(첫 요청만 붙잡음) |
+| 닉네임·얼굴 바꾸기(`PUT /me/nickname`·`PUT /me/icon`)가 목록을 비우지 않음 | `list-cache-more` `after_changing_the_nickname_…`, `after_changing_the_face_…` |
+| 시즌 닫기·다시 열기가 목록을 비우지 않음 | `after_closing_a_season_…`, `after_reopening_a_season_…` |
+| 초대 코드로 들어간 뒤 목록을 비우지 않음 | `after_entering_a_season_by_invite_code_…` |
+| 계정 삭제·로그인에서 목록을 비우지 않음(세션 세대는 그대로) | `finishing_account_deletion_…`, `a_late_{season_tab,my_azit}_answer_asked_before_account_deletion_…` |
+| 다이어리로 돌아오면 앞 목록 없이 점(받은 쪽을 보이지 않음) / 1쪽만 보임 | `coming_back_to_the_diary_shows_every_page_received_…` |
+
 ## 모호한 점
 
 1. (풀림, 12-23 대표 "없애는게 낫고" → PM: 말풍선 없앰) **R3과 흐름 07의 충돌.** flows 07 "공개 후 처음 읽기 시트를 닫을 때 한 번"은 planner가 고친다.
@@ -86,3 +111,6 @@
 6. **R1 방 그림.** 불러오는 동안 방 그림(벽·바닥)이 남는 것은 그대로 두었다(`../azit-layout/mine.e2e.ts` 방 상자 같음). 점은 방 위가 아니라 뷰포트 가운데에 있다.
 7. **R1 "같은 모양"**은 시즌 탭 점과 크기·색·애니메이션 타이밍(길이·반복·늦춤)이 같음으로 쟀다. 같은 부품을 쓰면 통과한다.
 8. **다른 탭 로그아웃 뒤** 이 탭이 로그인 화면으로 가는 것으로 두었다(web-client-auth.md 세션 세대).
+9. **다이어리 여러 쪽, 다시 받은 뒤.** 이 시험은 2쪽까지 다 받은 뒤라(남은 쪽 없음) "앞 커서부터 다시 받기" 뮤턴트와 구별하지 못한다. "다시 받기는 첫 쪽부터"를 "돌아온 뒤 첫 요청에 커서가 없다"로 읽었다. 첫 쪽 응답이 온 뒤 받은 2쪽을 그대로 두는지, 2쪽도 다시 받는지, 2쪽을 비우고 내리면 다시 받는지는 문서에 없다. 그래서 놓은 뒤에는 "같은 시즌이 두 번 없다"만 본다.
+10. **초대 코드로 들어가기의 "새 값".** 들어가기만으로 서버 시즌 목록이 바뀌는지는 계약에 없다. 시험은 들어간 뒤 서버 목록에 그 시즌이 든다고 두고, 옛 목록(그 시즌 없음)이 한 프레임도 없음을 본다. 들어가기로 목록이 바뀌지 않는 서버여도 "옛 값을 보이지 않음"은 같다(00 "바꾼 뒤에 드는 일").
+11. **다시 열기 뒤 가는 곳.** 닫기 뒤는 마당이다(흐름 04). 다시 열기 뒤는 관리에 남거나 마당으로 갈 수 있게 두었다.

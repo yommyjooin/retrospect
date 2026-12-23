@@ -10,6 +10,7 @@ import {
   type Call,
   type FakeApi,
   type Reply,
+  type SeedSeason,
 } from "../diary/fake-api";
 import { cover, tabItem, yearEnd, T_YEAR_END } from "../diary/helpers";
 import { addAccounts, bDiary, type Accounts } from "../diary/accounts";
@@ -155,14 +156,22 @@ export interface HoldEach {
  * 첫 책장 장면은 본 기기로 둔다(장면이 방을 가리지 않게). 말풍선은 보통 판.
  * shared를 주면 다른 탭과 같은 서버(계정·목록)를 나눈다. 붙잡기는 탭마다 따로다.
  */
+export interface WorldOptions {
+  /** A의 다이어리 시즌(기본 [yearEnd()]) */
+  diary?: SeedSeason[];
+  /** 주면 A의 GET /me/diary를 이 수만큼씩 나눠 준다(다음 쪽 커서 "c-{시작 차례}"). 없으면 다이어리 가짜 API 기본(20개, "diary-p…") */
+  diaryPage?: number;
+}
+
 export async function installWorld(
   page: Page,
   shared?: Pick<World, "acc" | "seasons" | "keepsakes">,
+  o: WorldOptions = {},
 ): Promise<World> {
   await useNormalBubbleEdition(page.context());
   await seedDeviceKeys(page, [SHELF_KEY]);
   const acc: Accounts = shared?.acc ?? { who: "A", bDiaryCalls: 0 };
-  const api = await installDiary(page, { seasons: [yearEnd()] });
+  const api = await installDiary(page, { seasons: o.diary ?? [yearEnd()] });
   addAccounts(api, acc);
   const seasons = shared?.seasons ?? {
     A: [{ ...SEASON_A }],
@@ -217,7 +226,21 @@ export async function installWorld(
         acc.bDiaryCalls += 1;
         return bDiary.defaultReply(call);
       }
-      return a.defaultReply(call);
+      const size = o.diaryPage;
+      if (size === undefined) return a.defaultReply(call);
+      const all = a.seasons.map((x) => a.diarySeason(x));
+      const cursor = call.query.get("cursor");
+      const m = cursor === null ? ["", "0"] : /^c-([0-9]+)$/.exec(cursor);
+      if (!m) return { status: 400, body: { error: "invalid_cursor" } };
+      const from = Number(m[1]);
+      const end = from + size;
+      return {
+        status: 200,
+        body: {
+          seasons: all.slice(from, end),
+          next_cursor: end < all.length ? `c-${end}` : null,
+        },
+      };
     },
   };
   for (const [key, fn] of Object.entries(compute)) {

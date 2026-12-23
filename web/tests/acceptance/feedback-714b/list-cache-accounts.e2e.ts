@@ -9,6 +9,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { cover } from "../diary/helpers";
 import {
   B_TITLE,
+  OTP,
   clearSeen,
   logInAsB,
   logOutFromMore,
@@ -16,6 +17,8 @@ import {
   textWatch,
 } from "../diary/accounts";
 import { phoneLogin } from "../flow-01c/helpers";
+import { otpField } from "../flow-04/helpers";
+import { accountDeleteLink } from "../nickname-change/helpers";
 import { logoutRow, logoutSheet, sheetConfirm } from "../more-logout/helpers";
 import { itemOf } from "../azit-tab/helpers";
 import {
@@ -37,6 +40,50 @@ import {
 } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+
+/** 계정 삭제 미리 보기의 "인증번호 받기"(../account-delete/delete.e2e.ts와 같은 찾기) */
+const getCode = (p: Page) => p.getByRole("button", { name: /^인증번호 받기/ });
+
+/**
+ * 계정 삭제(contracts/accounts-delete.md): 미리 보기 200, 인증번호 202, 6자리 맞으면 204 + 쿠키 지움.
+ * 지우면 A 세션이 끝난다(acc.who = null). 다음 로그인은 B다(../diary/accounts.ts).
+ */
+function addAccountDeletion(w: World): void {
+  w.api.on("GET /me/delete/preview", () => ({
+    status: 200,
+    body: { answer_count: 3, seasons_to_delete: [], seasons_to_keep: [] },
+  }));
+  w.api.on("POST /me/delete/otp", () => ({
+    status: 202,
+    body: { expires_in: 180, resend_after: 60 },
+  }));
+  w.api.on("POST /me/delete", (call) => {
+    const code = (call.body as Record<string, unknown> | null)?.["code"];
+    if (code !== OTP) return { status: 400, body: { error: "invalid_code" } };
+    w.acc.who = null;
+    w.api.loggedIn = false;
+    return {
+      status: 204,
+      headers: {
+        "set-cookie":
+          "__Host-session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0",
+      },
+    };
+  });
+}
+
+/** 더보기 → "계정 삭제" → "인증번호 받기" → 6자리 → 끝(웹 첫 주소, 로그인 버튼). flows 12 "계정 삭제 흐름" 화면 순서 1–3 */
+async function deleteAccountFromMore(page: Page, w: World): Promise<void> {
+  await goMore(page);
+  await accountDeleteLink(page).click();
+  await expect(getCode(page)).toBeVisible();
+  await getCode(page).click();
+  await expect(otpField(page)).toBeVisible();
+  await otpField(page).pressSequentially(OTP);
+  await expect.poll(() => w.acc.who, { message: "계정을 지움" }).toBeNull();
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/");
+  await expect(phoneLogin(page)).toBeVisible();
+}
 
 /** B의 목록 항목 */
 const itemB = (p: Page, s: Screen) =>
@@ -120,6 +167,62 @@ test.describe("after logging out and in as another account no list of the accoun
     await logInAsB(page, w.acc);
     await walkAsB(page, w, seasonsHold);
   });
+
+  // 00 "목록 다시 보기" 줄 "로그아웃, 계정 삭제 끝 | 비운다. 다음 사람이 앞 사람 목록을 보지 않는다"(계정 삭제는 planner 판단)
+  test("finishing_account_deletion_then_logging_in_as_another_account_shows_no_list_of_the_deleted_account_on_any_tab", async ({
+    page,
+  }) => {
+    await page.addInitScript(textWatch(A_MARKS));
+    const w = await installWorld(page);
+    addAccountDeletion(w);
+    await visitAll(page, SCREENS[0] as Screen);
+    await deleteAccountFromMore(page, w);
+    await clearSeen(page);
+    const seasonsHold = w.hold("GET /seasons");
+    await logInAsB(page, w.acc);
+    await reseedShelf(page);
+    await walkAsB(page, w, seasonsHold);
+  });
+
+  for (const s of SCREENS) {
+    test(`a_late_${s.id}_answer_asked_before_account_deletion_never_shows_after_another_account_logs_in`, async ({
+      page,
+    }) => {
+      // 지우기 전에 A가 다시 부른 응답을 붙잡아 두고, 지운 뒤 B가 로그인한 다음에 보낸다(B의 응답보다 늦게)
+      await page.addInitScript(textWatch(A_MARKS));
+      const w = await installWorld(page);
+      addAccountDeletion(w);
+      await openFirst(page, s);
+      await goMore(page);
+      const each = w.holdEach(s.key);
+      await goTab(page, s.tab, s.path);
+      await expect.poll(() => each.held(), { message: `A의 ${s.key}` }).toBe(1);
+      await expect(s.itemA(page)).toBeVisible();
+      await deleteAccountFromMore(page, w);
+      await clearSeen(page);
+      await logInAsB(page, w.acc);
+      await reseedShelf(page);
+      if (s.id !== "season_tab") await goTab(page, s.tab, s.path);
+      await expect
+        .poll(() => each.held(), { message: `B의 ${s.key}` })
+        .toBeGreaterThanOrEqual(2);
+      each.stop();
+      for (let i = 1; i < each.held(); i += 1) each.release(i);
+      await expect(itemB(page, s), "B의 목록").toBeVisible();
+      each.release(0);
+      await expect
+        .poll(() => each.sent(0), { message: "A의 늦은 응답을 보냄" })
+        .toBe(true);
+      await twoFrames(page);
+      await twoFrames(page);
+      await expect(itemB(page, s)).toBeVisible();
+      await expect(s.itemA(page)).toHaveCount(0);
+      expect(
+        await seenTexts(page),
+        "지운 계정의 늦은 응답이 화면에 나온 적 없음",
+      ).toEqual([]);
+    });
+  }
 
   for (const s of SCREENS) {
     test(`a_late_${s.id}_answer_asked_by_the_first_account_never_shows_after_another_account_logs_in`, async ({
