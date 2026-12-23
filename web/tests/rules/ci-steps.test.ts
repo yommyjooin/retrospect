@@ -205,10 +205,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// #714 2차 묶음 장면 다섯 파일
 		const scene714 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714-scene\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(scene714?.[1]?.split(' ').sort()).toEqual(['azit-window', 'keepsake-room', 'living-yard', 'tree-ring', 'yard-pause']);
-		// #730 A 묶음 다섯 파일
+		// #730 A 묶음 여섯 파일
 		const feedback730 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-730\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(feedback730?.[1]?.split(' ').sort()).toEqual([
 			'bubble-sheet-height',
+			'create-double-press',
 			'create-name-error',
 			'create-theme',
 			'read-sheet-me-ring',
