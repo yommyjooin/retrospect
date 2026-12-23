@@ -510,6 +510,10 @@ jobs:
           for f in before after; do
             grep -q "acceptance/yard-tour/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 초대 말풍선 본문 시즌 상태별(#717)
+          for f in bubble-body; do
+            grep -q "acceptance/invite-after-reveal/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"

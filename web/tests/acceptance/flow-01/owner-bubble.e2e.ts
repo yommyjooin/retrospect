@@ -3,7 +3,7 @@
 // 주인이 없거나 닉네임이 NULL이면 null). 본문 두 줄·자리·누름은 2-1 그대로(entry.e2e.ts가 본다).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type FakeApi } from './fake-api';
-import { SAME_YEAR_REVEAL_AT, YARD_PATH, pinDeviceClock, questionSheet, statusWith, tree } from './helpers';
+import { SAME_YEAR_BEFORE_REVEAL, YARD_PATH, pinDeviceClock, questionSheet, statusWith, tree } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -42,7 +42,7 @@ test.describe('invite bubble speaker line', () => {
 	});
 
 	test('ownerless_season_bubble_says_invited_to_a_retrospect_above_the_same_body', async ({ page }) => {
-		const api = await installApi(page, { revealAt: SAME_YEAR_REVEAL_AT });
+		const api = await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL });
 		withOwner(api, null);
 		const bubble = await inviteBubble(page);
 		const text = (await bubble.innerText()).replace(/\s+/g, ' ').trim();
@@ -54,7 +54,7 @@ test.describe('invite bubble speaker line', () => {
 	});
 
 	test('ownerless_season_bubble_line_is_the_same_for_a_logged_in_visitor', async ({ page }) => {
-		const api = await installApi(page, { loggedIn: true, nickname: '털실', revealAt: SAME_YEAR_REVEAL_AT });
+		const api = await installApi(page, { loggedIn: true, nickname: '털실', ...SAME_YEAR_BEFORE_REVEAL });
 		withOwner(api, null);
 		const bubble = await inviteBubble(page);
 		await expect(bubble).toContainText(OWNERLESS);
@@ -62,7 +62,7 @@ test.describe('invite bubble speaker line', () => {
 	});
 
 	test('tapping_the_ownerless_bubble_passes_through_to_the_tree_like_2_1', async ({ page }) => {
-		const api = await installApi(page, { revealAt: SAME_YEAR_REVEAL_AT });
+		const api = await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL });
 		withOwner(api, null);
 		const bubble = await inviteBubble(page);
 		await expect(bubble).toContainText(OWNERLESS);

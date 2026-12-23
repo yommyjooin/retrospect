@@ -19,6 +19,8 @@
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
 	import { azitPathOf } from '#lib/features/azit/index.js';
 	import type { EntryBubble } from './bubbles';
+	import InviteBubbleText from './InviteBubbleText.svelte';
+	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import { nextPick, SPARKLE_MS } from './sparkle';
 	import Tour from './Tour.svelte';
@@ -29,6 +31,8 @@
 		season: InviteSeason;
 		participants: readonly SeasonParticipant[];
 		bubble: EntryBubble;
+		/** 초대 말풍선 글(마당 그림을 고른 값 하나에서 부르는 쪽이 만든다, #717) */
+		invite: InviteText;
 		/** 로그인한 사람: 머리에 ←와 공유 버튼 */
 		loggedIn: boolean;
 		/** 말풍선이 닫혔다(눌림, 키, 2.5초) */
@@ -56,6 +60,7 @@
 		season,
 		participants,
 		bubble,
+		invite,
 		loggedIn,
 		onbubbleclose,
 		onTree,
@@ -275,10 +280,7 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>
-							{#if !season.ownerNickname}<span class="line who">{messages.inviteOwnerless}</span>{/if}
-							{#each messages.inviteBubble(day) as line (line)}<span class="line">{line}</span>{/each}
-						</p>
+						<InviteBubbleText {invite} />
 					{:else}
 						<p>{#each messages.entryHint as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
@@ -380,11 +382,6 @@
 	}
 	.go {
 		font: var(--t-title);
-	}
-	/* 말하는 이 줄: 굵은 라벨, 색은 메타(system.md 4-1 본문·라벨 표) */
-	.who {
-		font: var(--t-label);
-		color: var(--tx-meta);
 	}
 	@keyframes rise {
 		from {

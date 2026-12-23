@@ -230,6 +230,11 @@ export interface FakeApiOptions {
 	/** 맞는 인증번호 */
 	otp?: string;
 	revealAt?: string;
+	/**
+	 * 서버 시계(계약의 clock()). 공개 판단에 쓴다: 공개 전(clock() < reveal_at)이면 InviteSeason의 공개일 질문(after_reveal) text가 null(#137).
+	 * 기본: 지금(실제 시각). 공개일 글자를 보는 시험은 기기 시계와 함께 고정한다(#717, helpers.ts SAME_YEAR_BEFORE_REVEAL)
+	 */
+	clock?: () => Date;
 	questions?: Question[];
 }
 
@@ -246,6 +251,7 @@ export class FakeApi {
 	readonly token = `TOKEN-${randomUUID().replaceAll('-', '')}`;
 	readonly otp: string;
 	readonly revealAt: string;
+	readonly clock: () => Date;
 	readonly questions: Question[];
 	readonly mine: AnswerItem[] = [];
 	readonly leaked: AnswerItem[];
@@ -268,6 +274,7 @@ export class FakeApi {
 		this.participant = o.participant ?? false;
 		this.otp = o.otp ?? '123456';
 		this.revealAt = o.revealAt ?? nextChristmas();
+		this.clock = o.clock ?? (() => new Date());
 		this.questions = o.questions ?? QUESTIONS;
 		this.leaked = o.contractBreakingOthers ?? [];
 		this.otherNicknames = o.otherNicknames ?? [];
@@ -331,14 +338,24 @@ export class FakeApi {
 		return this.calls.filter((c) => routeKey(c.method, c.path) === key);
 	}
 
+	/** 공개(seasons 계약: clock() >= reveal_at) */
+	isRevealed(): boolean {
+		return this.clock().getTime() >= Date.parse(this.revealAt);
+	}
+
 	season() {
+		const revealed = this.isRevealed();
 		return {
 			invite_code: CODE,
 			title: '우리들의 크리스마스',
 			theme: null,
 			object_type: 'tree',
 			reveal_at: this.revealAt,
-			questions: this.questions,
+			// #137(#717에서 맞춤): 공개 전에는 공개일 질문의 text가 null이다. 앞 판은 공개 전에도 글을 줘 계약과 달랐다
+			questions: this.questions.map((q) => ({
+				...q,
+				text: q.answer_phase === 'after_reveal' && !revealed ? null : q.text
+			})),
 			people_count: this.peopleCountOverride ?? this.participants().length
 		};
 	}

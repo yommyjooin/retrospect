@@ -9,6 +9,7 @@ import { CODE, CODE_NORMAL, installApi } from './fake-api';
 import {
 	CLOTH_HEX,
 	HAIR_HEX,
+	SAME_YEAR_BEFORE_REVEAL,
 	SAME_YEAR_REVEAL_AT,
 	SKIN_HEX,
 	YARD_PATH,
@@ -52,7 +53,7 @@ test.describe('invite link opens the yard', () => {
 	test('yard_shows_reveal_chip_with_the_seasons_reveal_date', async ({ page }) => {
 		// #717: 기기와 공개일을 같은 해로 고정한다(실제 날짜에 기대면 서울 12-23부터 공개일이 다음 해가 된다)
 		await pinDeviceClock(page);
-		await installApi(page, { revealAt: SAME_YEAR_REVEAL_AT });
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL });
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		await expect(page.getByText('12월 25일 공개 예정')).toBeVisible();
@@ -250,7 +251,7 @@ test.describe('bubbles on entering the yard', () => {
 	test('invite_bubble_says_leave_one_answer_and_the_seasons_reveal_date', async ({ page }) => {
 		// #717: 기기 서울 2026-12-20, 공개일 서울 2026-12-25(같은 해). 실제 날짜에 기대지 않는다.
 		await pinDeviceClock(page);
-		await installApi(page, { revealAt: SAME_YEAR_REVEAL_AT });
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL });
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		// 12-06 8차 2: "답을 하나 남겨 주세요. / {날짜}에 함께 공개돼요." 가짜 시즌의 공개일은 12월 25일(서울).
@@ -371,7 +372,8 @@ async function figureSignatures(page: Page): Promise<string[]> {
  */
 async function inviteBubbleDate(page: Page, device: string, revealAt: string): Promise<string> {
 	await pinDeviceClock(page, device);
-	await installApi(page, { revealAt });
+	// 서버 시계도 기기와 같은 때(공개 전)에 둔다(#717 Q1-717a: 본문은 서버 단계로 가른다)
+	await installApi(page, { revealAt, clock: () => new Date(device) });
 	await page.goto(YARD_PATH);
 	await expect(tree(page)).toBeVisible();
 	const bubble = statusWith(page, /답을 하나 남겨 주세요\./);
