@@ -94,3 +94,7 @@ PM 결정 A: 키를 계약 이름으로 정하고(web-client.md 5절), 있는 �
 
 - 미리 적기를 넣은 곳: `flow-01`·`flow-01b`·`flow-01c`·`flow-02`·`flow-03`·`flow-04`·`client-reports`의 `fake-api.ts` `installApi`. closed-season·read-sheet-login·history-entries·page-titles·ui·writer-inert·flow-03-flip·flow-03-reveal은 이 가짜를 쓴다.
 - 확인(12-16, chromium-390): 지금 구현에서 영향 폴더 전부 + flow-04가 1202개 통과, 1개 건너뜀, 실패 0. 키를 읽는 사본 구현에서 위 네 파일과 이 폴더가 127개 모두 통과.
+
+## #717 닉네임 말풍선 날짜 고정 (test-designer 12-23)
+
+`personBubble`(`../flow-02/helpers.ts`)은 "답은 12월 25일에 함께 공개돼요"를 정확히 찾는다. 가짜 API 기본 공개일이 서울 12-23부터 다음 해가 되어 화면이 "2027년 12월 25일"을 보이자, `pressing_a_person_on_a_non_last_bubble_shows_the_next_bubble_not_the_person_bubble`의 `toBeHidden`은 아무것도 찾지 못한 채 늘 통과했다. 이제 `enterAsParticipant`가 기기·서버 시계와 공개일을 같은 해로 고정하고(`pinDeviceClock`, `SAME_YEAR_BEFORE_REVEAL`), 같은 시험 끝에 대조를 더한다: 둘러보기를 건너뛴 뒤 같은 사람을 누르면 그 말풍선이 보인다(acceptance-change).

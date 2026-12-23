@@ -204,31 +204,35 @@ test.describe('season tab fetches every page', () => {
 });
 
 test.describe('season tab cards use the Korea date', () => {
-	// 브라우저 시간대가 한국이 아니어도 공개 칩은 한국 시간 날짜다(PM 정리 5)
+	// 브라우저 시간대가 한국이 아니어도 공개 칩은 한국 시간 날짜다(PM 정리 5).
+	// #717: 실제 시계 대신 page.clock으로 기기 지금을 고정한다. 앞 판은 공개 해를 실제 UTC 해 + 1로 정해 서울 1월 1일 00:00–09:00에 깨졌다.
 	test.use({ timezoneId: 'America/New_York', locale: 'ko-KR' });
 
-	test('upcoming_chip_uses_the_korea_date_in_another_browser_time_zone', async ({ page }) => {
-		const year = new Date().getUTCFullYear() + 1;
-		// 한국 1월 1일 0시 30분 = 뉴욕 12월 31일
-		const s: SeasonSeed = {
-			title: '새해 첫 숲',
-			code: codeOf(0),
-			revealAt: `${year}-01-01T00:30:00+09:00`,
-			stage: 'before_reveal',
-			owner: false
-		};
-		await installApi(page, { pages: [[s]] });
-		await openSeasonTab(page);
-		// 공개일은 늘 다음 해다(0-16, 12-16 #459): "{year}년 1월 1일 공개 예정"
-		expect(upcomingChip(s.revealAt)).toBe(`${year}년 1월 1일 공개 예정`);
-		await expect(
-			page.getByRole('link', {
-				name: `새해 첫 숲, ${year}년 1월 1일 공개 예정`,
-				exact: true
-			})
-		).toBeVisible();
-		await expect(page.getByText('12월 31일')).toHaveCount(0);
-	});
+	/** 한국 2027-01-01 0시 30분 공개 = 뉴욕 2026-12-31 10:30 */
+	const NEW_YEAR_REVEAL = '2027-01-01T00:30:00+09:00';
+
+	for (const [id, device, want] of [
+		// 기기 서울 2026-12-20 12:00(뉴욕 12-19): 공개일이 다음 서울 해라 연도가 붙는다(0-16)
+		['device_in_the_year_before', '2026-12-20T12:00:00+09:00', '2027년 1월 1일 공개 예정'],
+		// 기기 서울 2027-01-01 00:10(UTC·뉴욕은 아직 2026-12-31): 서울 해가 같아 연도가 없다. 기기·UTC 해로 고르면 연도가 붙는다
+		['device_at_seoul_new_year_while_utc_is_still_dec_31', '2027-01-01T00:10:00+09:00', '1월 1일 공개 예정']
+	] as const) {
+		test(`upcoming_chip_uses_the_korea_date_in_another_browser_time_zone_${id}`, async ({ page }) => {
+			await page.clock.install({ time: new Date(device) });
+			const s: SeasonSeed = {
+				title: '새해 첫 숲',
+				code: codeOf(0),
+				revealAt: NEW_YEAR_REVEAL,
+				stage: 'before_reveal',
+				owner: false
+			};
+			expect(upcomingChip(s.revealAt, Date.parse(device))).toBe(want);
+			await installApi(page, { pages: [[s]] });
+			await openSeasonTab(page);
+			await expect(page.getByRole('link', { name: `새해 첫 숲, ${want}`, exact: true })).toBeVisible();
+			await expect(page.getByText('12월 31일')).toHaveCount(0);
+		});
+	}
 });
 
 test.describe('season tab has no numbers', () => {
