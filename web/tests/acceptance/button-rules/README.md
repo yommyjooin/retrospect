@@ -104,17 +104,20 @@
 | `confirm_window_both_buttons_are_48_high`                                                                                      | 두 단추 52                                                                                                                  |
 | `logout_sheet_is_content_height_below_the_header`, `invite_sheet_is_content_height_below_the_header`                           | 판 224~844 고정(내용은 446, 554에서 끝남)                                                                                   |
 
-## 다른 폴더와 부딪치는 시험 (acceptance-change 필요, PM 판단)
+## 바꾼 앞 시험 (acceptance-change, 12-23 PM 판단)
 
-| 파일 · 시험                                                                                           | 부딪침                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `../azit-bubble/shadow.e2e.ts` 세 시험(`*_bubble_shadow_is_1px`)                                      | 12-21 #644 "말풍선 그림자 1px"를 본다. 12-22 3절은 말풍선을 `--shadow` 2px로 정했다(시안 `rules.md` 3-1 "SpeechBubble 1px → 2px(한 가지로)"). 이 폴더의 `azit_bubble_has_the_2px_shadow`와 함께 통과할 수 없다. 2px로 바꾸기를 제안한다 |
-| `../create-polish/chosen-card.e2e.ts` `*_chosen_card_is_pressed_with_a_smaller_shadow_and_sits_lower` | 고른 카드의 그림자가 고르지 않은 카드보다 작아야 한다고 본다. 12-22 3절은 모든 카드 그림자 없음(고른 것은 `--cta-soft` 면 + 700 글자)이라 "더 작다"를 만족할 수 없다. "그림자 없음 + 내려앉음"으로 바꾸기를 제안한다                    |
+12-22 system.md 3절과 함께 통과할 수 없던 앞 시험을 고쳤다.
+
+| 파일                                  | 앞 이름                                                                                              | 새 이름                                        | 바뀐 것                                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `../azit-bubble/shadow.e2e.ts`        | `my_azit_bubble_shadow_is_1px`, `my_guide_bubble_shadow_is_1px`, `visited_azit_bubble_shadow_is_1px` | `…_shadow_is_2px` 셋                           | 말풍선 그림자 1px(12-21 #644) → 2px(3절 떠 있는 것 `--shadow`)                                   |
+| `../create-polish/chosen-card.e2e.ts` | `{…}_chosen_card_is_pressed_with_a_smaller_shadow_and_sits_lower`                                    | `{…}_chosen_card_has_no_shadow_and_sits_lower` | "그림자가 준다" → 고르기 전·후 그림자 없음 + 내려앉음(3절 모든 카드 없음)                        |
+| `../create-polish/step3-look.e2e.ts`  | `step2_question_rows_keep_their_shadow`                                                              | `step2_question_rows_have_no_shadow`           | "질문 다듬기 줄 그림자 그대로" → 없음(3절 모든 카드 없음, 이 폴더 `create_step2__*`와 같은 문장) |
 
 ## 변형 확인 (2026-12-23, 버린 사본에서)
 
-| 틀린 구현 | 잡은 시험 |
-| --- | --- |
-| 종이 면의 강조 버튼에 `0 2px 0 var(--ink)` | `landing__button_shadow_follows_the_surface`, `login_sheet__button_shadow_follows_the_surface` ("휴대폰 번호로 로그인": 종이 위 강조 버튼인데 그림자) |
+| 틀린 구현                                     | 잡은 시험                                                                                                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 종이 면의 강조 버튼에 `0 2px 0 var(--ink)`    | `landing__button_shadow_follows_the_surface`, `login_sheet__button_shadow_follows_the_surface` ("휴대폰 번호로 로그인": 종이 위 강조 버튼인데 그림자)                                 |
 | 보조 버튼(`.btn.line`)에 `0 2px 0 var(--ink)` | `logout_sheet__…`("그대로 두기"), `account_delete__…`("그만두기"), `invite_sheet__…`("링크 복사", "코드 복사"), `manage__…`("초대 링크 보내기")의 `button_shadow_follows_the_surface` |
-| 장면·테마 면의 강조 버튼 그림자를 없앰 | `reveal_end_scene__button_shadow_follows_the_surface`("한 통씩 넘겨 읽기": 그림자가 0개) |
+| 장면·테마 면의 강조 버튼 그림자를 없앰        | `reveal_end_scene__button_shadow_follows_the_surface`("한 통씩 넘겨 읽기": 그림자가 0개)                                                                                              |

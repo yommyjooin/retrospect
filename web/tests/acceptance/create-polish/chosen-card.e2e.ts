@@ -254,7 +254,8 @@ for (const place of PLACES) {
       );
     });
 
-    test(`${place.id}_chosen_card_is_pressed_with_a_smaller_shadow_and_sits_lower`, async ({
+    // 12-22 system.md 3절 "모든 카드 그림자 없음"(#691 조각 A): 고르기 전·후 모두 그림자가 없고, 고르면 내려앉는다
+    test(`${place.id}_chosen_card_has_no_shadow_and_sits_lower`, async ({
       page,
     }) => {
       const { other } = await place.open(page);
@@ -262,10 +263,8 @@ for (const place of PLACES) {
       await other.click();
       await expect(other).toHaveAttribute("aria-checked", "true");
       const after = await settledLook(page, other, true);
-      expect(
-        after.shadowY,
-        `눌림: 그림자가 준다(${before.boxShadow} → ${after.boxShadow})`,
-      ).toBeLessThan(before.shadowY);
+      expect(before.boxShadow, "고르기 전 카드: 그림자 없음").toBe("none");
+      expect(after.boxShadow, "고른 카드: 그림자 없음").toBe("none");
       expect(after.top, "눌림: 카드가 내려앉는다").toBeGreaterThan(
         before.top + 0.4,
       );

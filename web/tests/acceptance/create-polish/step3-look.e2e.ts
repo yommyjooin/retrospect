@@ -79,16 +79,14 @@ test.describe("step 3 look", () => {
     }
   });
 
-  test("step2_question_rows_keep_their_shadow", async ({ page }) => {
+  // 12-22 system.md 3절 "모든 카드 그림자 없음"(#691 조각 A)이 앞 "질문 다듬기 줄의 그림자 그대로"를 덮는다
+  test("step2_question_rows_have_no_shadow", async ({ page }) => {
     await installApi(page, { loggedIn: true });
     await toStep2(page);
     const texts = YEAR_END.map((x) => x.text);
     const [first, ...rest] = texts as [string, ...string[]];
     const shadows = await rowShadows(page, first, [...rest, "지난날", "오늘"]);
-    expect(
-      shadows.length,
-      '질문 다듬기 줄의 그림자는 그대로(12-22 "1절 R2")',
-    ).toBeGreaterThan(0);
+    expect(shadows, "질문 다듬기 줄(질문 카드)은 그림자 없음(system.md 3절)").toEqual([]);
   });
 
   test("reveal_chip_sits_on_the_reveal_heading_line_to_its_right", async ({
