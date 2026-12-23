@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/yommyjooin/retrospect/compare/v0.10.0...v0.11.0) (2026-12-23)
+
+
+### Features
+
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 조각 A — 버튼·그림자·시트 높이 규칙을 앱 전체에 ([#726](https://github.com/yommyjooin/retrospect/issues/726)) ([bb362e0](https://github.com/yommyjooin/retrospect/commit/bb362e0363a535e2b5f5678e680494facacc5190))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 1b — 목록 다시 보기 캐시·아지트 점·도착 엽서·정지 단추 ([#727](https://github.com/yommyjooin/retrospect/issues/727)) ([bb3b514](https://github.com/yommyjooin/retrospect/commit/bb3b514e625ea1973c16d135c228f37a4b8e1427))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 1차 — 연출 자리·나 고리·안내 문구·불러오기 점·기념품·연필·칩 ([#718](https://github.com/yommyjooin/retrospect/issues/718)) ([4d08623](https://github.com/yommyjooin/retrospect/commit/4d0862397b56180f268074eed67eb2a67f8eae3e))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 2차 — 읽기 시트 내 답 고치기·사람 미리보기·아지트 링크 ([#723](https://github.com/yommyjooin/retrospect/issues/723)) ([d33e547](https://github.com/yommyjooin/retrospect/commit/d33e5476ab9821f6be5c97723a3b710d1db292ae))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 2차 장면 — 트리 칸 고리·살아 있는 마당·정지 단추·아지트 창밖 ([#720](https://github.com/yommyjooin/retrospect/issues/720)) ([2921205](https://github.com/yommyjooin/retrospect/commit/2921205575ae4718218ecf5c76e32b03cdc88f35))
+* **web:** [#717](https://github.com/yommyjooin/retrospect/issues/717) 공개 후 초대 말풍선 문구 (Q1-717a) ([#728](https://github.com/yommyjooin/retrospect/issues/728)) ([e911649](https://github.com/yommyjooin/retrospect/commit/e911649e52dcfb40a867b13b0bf22f0e59a899e5))
+* **web:** [#730](https://github.com/yommyjooin/retrospect/issues/730) 미리 보기 피드백 A — 테마 칸 없앰·빈 이름 오류·아지트 시작 카드·말풍선 시트 높이·나 고리 가운데 ([#731](https://github.com/yommyjooin/retrospect/issues/731)) ([9730f12](https://github.com/yommyjooin/retrospect/commit/9730f12cbb363ad5dd4091c1ee5c3eaa07744732))
+
 ## [0.10.0](https://github.com/yommyjooin/retrospect/compare/v0.9.0...v0.10.0) (2026-12-22)
 
 
