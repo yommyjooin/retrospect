@@ -176,3 +176,16 @@ export async function closeInviteBubble(page: Page, bubble: Locator): Promise<vo
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 }
+
+/** 말풍선 안에서 글이 정확히 말하는 이 줄인 요소의 계산된 모양(굵기·크기·색) */
+export async function speakerStyle(
+	bubble: Locator,
+	speaker: string
+): Promise<{ fontWeight: string; fontSize: string; color: string }> {
+	const el = bubble.getByText(speaker, { exact: true });
+	await expect(el).toBeVisible();
+	return el.evaluate((e) => {
+		const c = getComputedStyle(e);
+		return { fontWeight: c.fontWeight, fontSize: c.fontSize, color: c.color };
+	});
+}

@@ -24,6 +24,7 @@ import {
 	installWorld,
 	openInvite,
 	otherStatusText,
+	speakerStyle,
 	speakerLine,
 	type World
 } from './helpers';
@@ -176,11 +177,24 @@ test.describe('no entry hint on an entry with the invite bubble after reveal (01
 		await expect(others).toHaveCount(0);
 		await page.clock.runFor(1_000);
 		await expect(others).toHaveCount(0);
-		// 말풍선을 닫은 뒤에도 같은 진입에는 안내가 뜨지 않는다(다음 진입으로 미룸)
-		await closeInviteBubble(page, bubble);
-		await page.clock.runFor(3_000);
+		// 말풍선을 닫은 뒤에도 같은 진입에는 안내가 뜨지 않는다(다음 진입으로 미룸).
+		// 안내는 약 2.5초 뒤, 또는 누름·키로 사라진다. 그래서 기기 시계를 멈추고(안내가 떠 있으면 떠 있는 채로) 키를 누르지 않고 본다
+		const now = await page.evaluate(() => Date.now());
+		await page.clock.pauseAt(now + 2_000);
+		const box = await bubble.boundingBox();
+		if (!box) throw new Error('말풍선 상자가 없다');
+		await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(inviteBubble(page)).toHaveCount(0);
+		// 누름이 트리로 지나가 읽기 시트가 열린다. 그 위에서도, 뒤로 가기로 시트를 닫은 뒤에도(Esc 없이) 안내가 없다
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(others).toHaveCount(0);
+		await page.goBack();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(others).toHaveCount(0);
+		await page.clock.runFor(1_000);
 		await expect(others).toHaveCount(0);
 		// 대조: 다음 진입에는 첫 진입 안내가 뜬다(07: 함께하지 않은 사람은 매번). 위 셀렉터가 안내를 실제로 찾는다는 증거
+		await page.clock.resume();
 		await page.reload();
 		await expect(anyTree(page).first()).toBeVisible();
 		await expect(others.first()).toBeVisible();
@@ -206,6 +220,29 @@ test.describe('bubble rules stay the same after reveal and in a closed season (�
 			await expect(inviteBubble(page)).toHaveCount(0);
 		});
 	}
+});
+
+test.describe('speaker line looks the same before and after reveal (01 분기표 "초대 말풍선 규칙은 공개 전과 같다", system.md --t-label·--tx-meta)', () => {
+	test('speaker_line_has_the_same_weight_size_and_color_before_and_after_reveal', async ({ page }) => {
+		// 공개 전 그림에서 말풍선을 연다(누르지 않아 "봄"이 남지 않는다)
+		await installWorld(page, { serverNow: BEFORE_REVEAL_NOW, closed: false });
+		const before = await openInvite(page, CODE);
+		await expectYardPicture(page, 'before');
+		await expectBubble(before, speakerLine(null), BODY.openBeforeReveal(REVEAL_DAY));
+		const beforeStyle = await speakerStyle(before, speakerLine(null));
+		// 기기 시계를 공개 뒤로 옮겨 다시 들어온다: 공개 후 그림, 같은 시즌의 초대 말풍선
+		await page.clock.setSystemTime(new Date(AFTER_REVEAL_NOW));
+		await page.reload();
+		await expectYardPicture(page, 'after');
+		const after = inviteBubble(page);
+		await expect(after).toBeVisible();
+		await expectBubble(after, speakerLine(null), BODY.openAfterReveal);
+		const afterStyle = await speakerStyle(after, speakerLine(null));
+		expect(afterStyle, '공개 후 말하는 이 줄').toEqual(beforeStyle);
+		// system.md 라벨: 본문체 700, 14px(말하는 이 줄)
+		expect(beforeStyle.fontWeight).toBe('700');
+		expect(beforeStyle.fontSize).toBe('14px');
+	});
 });
 
 test.describe('"first time only" is one record per season (PM 판단 12-23)', () => {

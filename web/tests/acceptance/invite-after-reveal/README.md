@@ -36,7 +36,8 @@
 | 34. 기기 공개 전 × 서버 공개 후 → 공개 전 그림 + 공개 전 문구 | `before_reveal_yard_and_before_reveal_body_when_the_device_clock_is_before_reveal_at_while_the_server_is_after` |
 | 34. 경계(기기 시계): 공개 시각 − 1ms는 공개 전, 정확히 공개 시각은 공개 후 | `before_reveal_yard_and_body_when_the_device_clock_is_one_ms_before_reveal_at`, `after_reveal_yard_and_body_when_the_device_clock_is_exactly_reveal_at` |
 | 34. 말풍선이 떠 있는 채로 공개 시각을 넘김: 본문은 그때 보이는 그림과 같다 | `passing_reveal_time_while_the_bubble_is_up_keeps_the_body_matching_the_yard_picture` |
-| 공개 후에도 초대 말풍선이 뜨는 진입에는 첫 진입 안내가 없다(다음 진입으로) | `after_reveal_entry_with_the_invite_bubble_shows_no_entry_hint_until_the_next_entry` |
+| 공개 후에도 초대 말풍선이 뜨는 진입에는 첫 진입 안내가 없다(다음 진입으로) | `after_reveal_entry_with_the_invite_bubble_shows_no_entry_hint_until_the_next_entry`. 말풍선을 닫은 뒤는 기기 시계를 멈추고(안내 수명 2.5초가 지나지 않게) 키 없이 뒤로 가기로 시트를 닫아 본다(Esc는 안내를 닫는다) |
+| 말하는 이 줄 모양(굵기·크기·색)은 공개 전·후 같다(분기표 "초대 말풍선 규칙은 공개 전과 같다", `system.md` 라벨 `--t-label`·`--tx-meta`: 700, 14px) | `speaker_line_has_the_same_weight_size_and_color_before_and_after_reveal` |
 | "처음 한 번"은 시즌마다 하나(공개 전에 닫으면 공개 후에도 다시 뜨지 않음) | `bubble_dismissed_before_reveal_is_not_shown_again_after_reveal` |
 | 분기표 "로그인한 사람 × 이 시즌 처음": 처음 온 사람과 같은 말풍선 | `logged_in_person_new_to_the_season_{open_season_before_reveal,open_season_after_reveal,closed_season_before_reveal,closed_season_after_reveal}_sees_the_…_body` |
 | 공개일 질문이 없는 시즌(0개, seasons 계약)도 같은 규칙 | `after_reveal_body_also_for_a_season_without_a_reveal_question`, `before_reveal_body_also_for_a_season_without_a_reveal_question` |
