@@ -15,9 +15,11 @@ import {
 	openYard,
 	paper,
 	personBubble,
+	pinDeviceClock,
 	questionSheet,
 	statusWith,
 	tree,
+	SAME_YEAR_BEFORE_REVEAL,
 	waitingPeople
 } from './helpers';
 
@@ -101,7 +103,9 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 	});
 
 	test('tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers', async ({ page }) => {
+		await pinDeviceClock(page);
 		await installApi(page, {
+			...SAME_YEAR_BEFORE_REVEAL,
 			mine: [{ question: 0, body: '뜨개질' }],
 			others: OTHERS
 		});
@@ -197,7 +201,8 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 	});
 
 	test('tapping_an_empty_spot_closes_the_back_figure_bubble', async ({ page }) => {
-		await installApi(page, { others: OTHERS });
+		await pinDeviceClock(page);
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL, others: OTHERS });
 		await toSecondEntry(page);
 		await waitingPeople(page).first().click({ force: true });
 		await expect(statusWith(page, ANON_LINE)).toBeVisible();
@@ -261,7 +266,8 @@ test.describe('season name in the yard head (1-4)', () => {
 	});
 
 	test('reveal_chip_stays_below_a_two_line_name', async ({ page }) => {
-		await installApi(page, { title: LONG });
+		await pinDeviceClock(page);
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL, title: LONG });
 		await openYard(page);
 		const { box } = await titleBox(page, LONG);
 		const chip = await page.getByText('12월 25일 공개 예정').boundingBox();

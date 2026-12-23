@@ -31,8 +31,11 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 /** 장면 가운데와 앞줄 가운데의 허용 차이(px): 연출 한 칸(배율 4–7) + 반올림 */
 const CENTER_TOL = 8;
-/** 한 장면 칸의 가장 큰 값(px): 연출 배율 4–7. 이웃과 테두리 한 칸 겹침을 받는 한도 */
-const SCENE_CELL_MAX = 7;
+/**
+ * 사람 그림의 가로 칸 수 가장 작은 값: 테두리까지 8–9칸(#714 구현 보고, 공개 전 마당과 같은 그림).
+ * 잰 그림 폭 / 8 ≥ 한 장면 칸. 이웃과 테두리 한 칸 겹침을 받는 한도로 쓴다
+ */
+const FIGURE_CELLS_MIN = 8;
 /** 같은 줄로 보는 발끝 차이(px) */
 const SAME_ROW = 1;
 
@@ -128,9 +131,13 @@ function cases(): void {
     // 이웃과 테두리 한 칸이 겹친다(공개 전 마당에 이미 있는 모양, PM 12-22). 그래서 한 장면 칸까지 겹침을 받는다.
     // 공개 전 마당 인수 시험은 canvas 안 그림 겹침을 보지 않는다(../visible.ts 머리말).
     const [l, r] = me.cx < other.cx ? [me, other] : [other, me];
-    expect(l.right, `나란히(한 칸까지 겹침). ${msg}`).toBeLessThanOrEqual(
-      r.left + SCENE_CELL_MAX,
-    );
+    // 한 장면 칸 = 잰 그림 폭 / 8(배율마다 다르다). 기기 픽셀 반올림 0.5px
+    const cell =
+      Math.max(l.right - l.left, r.right - r.left) / FIGURE_CELLS_MIN;
+    expect(
+      l.right,
+      `나란히(한 칸 ${cell.toFixed(2)}px까지 겹침). ${msg}`,
+    ).toBeLessThanOrEqual(r.left + cell + 0.5);
     // 반례: 한 칸 넘게 겹치거나 포개 서지 않는다(가운데 사이가 그림 폭의 반보다 넓다)
     expect(r.cx - l.cx, `포개 서지 않음. ${msg}`).toBeGreaterThan(
       Math.max(l.right - l.left, r.right - r.left) / 2,

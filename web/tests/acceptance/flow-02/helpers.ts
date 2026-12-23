@@ -1,7 +1,15 @@
 // 흐름 02 화면을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·시안 문구만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 흐름 01과 같은 이름(트리, 질문 시트, 질문 줄, 글쓰기, 토스트)은 flow-01/helpers.ts에서 가져온다.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { exactly, openMyAnswerEditor, paper, questionSheet, tree } from '../flow-01/helpers';
+import {
+	BEFORE_REVEAL_NOW,
+	SAME_YEAR_REVEAL_AT,
+	exactly,
+	openMyAnswerEditor,
+	paper,
+	questionSheet,
+	tree
+} from '../flow-01/helpers';
 import { CODE, type Question } from './fake-api';
 
 export {
@@ -75,7 +83,19 @@ export const personRow = (p: Page, nickname: string) =>
 /** 글쓰기 띠 "남기지 못했어요. 다시 남겨 주세요."(3-4) */
 export const LEAVE_FAILED = /남기지 못했어요\.\s*다시 남겨 주세요\./;
 
-/** 마당 말풍선(1-2, 2-5): 닉네임 + "답은 12월 25일에 함께 공개돼요"만 든 요소 */
+export { pinDeviceClock } from '../flow-01/helpers';
+
+/**
+ * 공개일 글자("12월 25일")를 보는 시험의 고정 시각(#717). installApi 옵션에 펼쳐 넣고, 페이지를 열기 전에 pinDeviceClock(page)을 부른다.
+ * 기본 공개일(nextChristmas)은 실제 날짜로 정해져 서울 12-23부터 다음 해가 되고, 화면 날짜는 0-16 규칙으로 "2027년 12월 25일"이 된다.
+ * 서버 시계도 기기와 같은 공개 전 때(서울 2026-12-20 12:00)에 둔다. 실제 날짜가 공개일을 넘어도 가짜 서버가 공개 후로 바꾸지 않게.
+ */
+export const SAME_YEAR_BEFORE_REVEAL = {
+	revealAt: SAME_YEAR_REVEAL_AT,
+	clock: () => new Date(BEFORE_REVEAL_NOW)
+} as const;
+
+/** 마당 말풍선(1-2, 2-5): 닉네임 + "답은 12월 25일에 함께 공개돼요"만 든 요소. 공개일이 서울 2026-12-25이고 기기가 같은 해일 때(SAME_YEAR_BEFORE_REVEAL) */
 export const personBubble = (p: Page, nickname: string) =>
 	p
 		.locator('*')

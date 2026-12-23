@@ -405,3 +405,16 @@ export async function colorCounts(page: Page, target: Locator): Promise<Map<stri
 export async function accessibleName(target: Locator): Promise<string> {
 	return nameFromAriaSnapshot(await target.ariaSnapshot());
 }
+
+/**
+ * 공개 전 시즌을 날짜에 기대지 않고 보는 고정 시각(#717). 가짜 API의 기본 공개일(nextChristmas)은 실제 날짜로 정해져
+ * 서울 12-23부터는 다음 해 12월 25일이 되고, 그러면 화면 날짜는 0-16 규칙으로 "2027년 12월 25일"이 된다.
+ * 그래서 공개일 글자를 보는 시험은 기기 시계와 공개일을 함께 고정한다: 기기 서울 2026-12-20 12:00, 공개일 서울 2026-12-25 0시(같은 해).
+ */
+export const BEFORE_REVEAL_NOW = '2026-12-20T12:00:00+09:00';
+export const SAME_YEAR_REVEAL_AT = '2026-12-25T00:00:00+09:00';
+
+/** 기기 시계를 time에서 흐르게 둔다(page.clock.install). 페이지를 열기 전에 부른다 */
+export async function pinDeviceClock(page: Page, time: string = BEFORE_REVEAL_NOW): Promise<void> {
+	await page.clock.install({ time: new Date(time) });
+}
