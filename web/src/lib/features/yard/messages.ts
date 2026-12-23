@@ -16,6 +16,9 @@ export const messages = {
 	waitingPersonBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 46: 함께한 사람을 눌렀을 때 말풍선 둘째 줄(첫 줄은 닉네임) */
 	personBubbleLine: (day: string) => `답은 ${day}에 함께 공개돼요`,
+	/** 닉네임 줄 링크 이름(#714, content-writer 12-22): 가는 곳을 말한다. 볼 수 있다는 약속은 하지 않는다 */
+	personAzitLink: (nickname: string) => `${nickname}의 아지트로 가기`,
+	myAzitLink: '내 아지트로 가기',
 	/** 내 말풍선의 닉네임 뒤 표 */
 	meMark: '(나)',
 	/** 마당 머리 ←(flows 2 "마당 구성") */

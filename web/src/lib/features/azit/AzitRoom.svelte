@@ -23,6 +23,7 @@
 	import { loadAzit, loadOwnerAnswers, loadSummary } from './api';
 	import KeepsakeArt from './KeepsakeArt.svelte';
 	import ListArea from './ListArea.svelte';
+	import LockedAzit from './LockedAzit.svelte';
 	import { firstLines, type FirstLines } from './model';
 	import { messages } from './messages';
 	import { azitSeasonPath } from './path';
@@ -141,16 +142,13 @@
 		`${s.title}, ${messages.revealDone(dayLabel(s.reveal_at))}. ${messages.viewAnswers(roomName)}`;
 </script>
 
+{#if status === 'hidden'}
+	<LockedAzit {nickname} {back} />
+{:else}
 <div class="screen surface-theme">
 	<BackHead label={messages.backLabel} onclick={back}>
-		{#if status !== 'hidden'}<h1>{roomName}<span>{messages.roomTitleSuffix}</span></h1>{/if}
+		<h1>{roomName}<span>{messages.roomTitleSuffix}</span></h1>
 	</BackHead>
-	{#if status === 'hidden'}
-		<main class="gone">
-			<p>{messages.notVisitable}</p>
-			<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
-		</main>
-	{:else}
 		<Room
 			keepsakes={azit?.keepsakes ?? []}
 			icon={azit?.icon ?? null}
@@ -212,8 +210,9 @@
 				{/if}
 			</div>
 		{/if}
-	{/if}
+	
 </div>
+{/if}
 
 <style>
 	.screen {
@@ -239,18 +238,6 @@
 		color: var(--on-bg);
 		text-shadow: var(--title-shadow);
 		overflow-wrap: anywhere;
-	}
-	.gone {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 16px;
-		padding: 0 var(--pad);
-		text-align: center;
-		font: var(--t-body);
-		color: var(--on-bg-sub);
 	}
 	/* 불러오는 중·실패: 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {
