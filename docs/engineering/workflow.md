@@ -73,6 +73,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 | 로컬 검증 | 바꾼 쪽의 lint·type·단위·관련 테스트 파일만. 전체 e2e를 에이전트 여러 개가 동시에 돌리지 않는다(컴퓨터 부하로 흔들림이 생긴다, #220) |
 | 초안 PR | 작업 중에는 초안으로 연다. 초안에서는 무거운 job이 건너뜀이라 push마다 CI가 돌지 않는다 |
 | QA 뒤 | qa-reviewer 통과 뒤 PM이 "Ready for review"로 바꾼다. CI 결과로 마무리한다 |
+| 머지 전 확인 (12-24) | 마지막 커밋(head SHA)에서 e2e job이 **실제로 돌아 성공**했는지 본다: `gh run list --commit <head sha> --workflow CI --json databaseId,conclusion,event`와 `gh run view <id> --json jobs`에서 `web e2e (…)`가 `success`여야 한다. `skipped`면 통과가 아니다(초안 run은 모든 job이 건너뜀 = 통과로 보고되어 PR이 CLEAN이 된다). 초안에서 push한 뒤에는 그 run이 끝난 다음에 ready로 바꾼다. 릴리스 승인을 묻기 전에 `main`의 마지막 CI가 초록인지 본다 |
 | 실패 | 로그를 읽고 원인을 고친 뒤 push한다. 원인을 모르는 채 다시 돌리지 않는다. Re-run은 러너 문제일 때만 |
 | `main` 합치기 | 충돌이 있거나 ready 직전일 때만 한다 |
 | 새 job | 기존 job의 단계로 넣을 수 있는지 먼저 본다 |

@@ -15,7 +15,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # 초안 run과 준비된 run을 다른 묶음으로 둔다. 같은 묶음이면 거의 동시에 온 초안 push run이 ready_for_review run을 취소해, e2e가 건너뜀인 채 PR이 통과로 보였다(12-24, #726 #731).
+  group: ci-${{ github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: true
 
 jobs:
