@@ -9,3 +9,6 @@ export const azitRoomPath = (nickname: string): string =>
 /** 시즌 안 화면 `/azit/{닉네임}/{초대 코드}` */
 export const azitSeasonPath = (nickname: string, code: string): string =>
 	resolve('/azit/[nickname]/[code]', { nickname: encodeURIComponent(nickname), code: encodeURIComponent(code) });
+
+/** 사람 하나의 아지트 주소(#714 11 "얼굴 누르기 → 아지트"): 남은 `/azit/{닉네임}`, 나는 내 아지트 탭 `/azit` */
+export const azitPathOf = (nickname: string, isMe: boolean): string => (isMe ? resolve('/azit') : azitRoomPath(nickname));

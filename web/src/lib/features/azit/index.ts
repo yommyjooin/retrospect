@@ -11,7 +11,7 @@ export { default as SeasonHead } from './SeasonHead.svelte';
 export { default as Room } from './Room.svelte';
 export { default as MyAzit } from './MyAzit.svelte';
 export { default as ArrivalScene } from './ArrivalScene.svelte';
-export { azitRoomPath, azitSeasonPath } from './path';
+export { azitRoomPath, azitSeasonPath, azitPathOf } from './path';
 export { keepsakeLostByDeleting, keepsakeName } from './keepsake';
 export type { KeepsakeKey, MyKeepsakeInput } from './keepsake';
 // 기념품이 빠지는 지우기 확인 줄(#513). 마당 내 답 지우기(#525)도 같은 판정·문구를 쓴다
