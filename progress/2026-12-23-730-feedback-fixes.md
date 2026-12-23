@@ -19,3 +19,10 @@
 - 모의 기념품: 번호로 `keepsakes`만 가르던 것을 바꿨다. J01N-* 자체를 쓰던 번호 계정(`isKnownAccount`)에만 둔다: 시즌 탭(`myJoined()`), 요약·초대·reveal-seen·답 목록(`myJoinedByCode`), 기념품이 모두 같은 기준이다. 처음 오는 번호는 시즌 탭·기념품 어디에도 없다. 이유: 모든 계정에 같은 페르소나를 주면 새 계정 시험(`azit-visit` `season_owner_without_answers_has_no_keepsakes`)이 깨지고, 번호별로 가르되 한 곳에서 가르면 화면끼리 어긋나지 않는다. 가장 작은 변경이다.
 - 이어진 누름: 시즌 만들기 아래 주 버튼(다음·시즌 만들기)은 click `detail >= 2`를 버린다(`CreateSeason.svelte` `isRepeatPress`). 키보드(`detail` 0)는 그대로. 단추를 끄거나 타이머를 쓰지 않는다.
 - `frontend.md`: 시트 높이 규칙에 말풍선 쓰기 시트(내용 높이) 예외 없음 서술, 모의 기념품 줄.
+
+## QA (12-23, qa-reviewer)
+
+- 1차 반려: 모의 기념품이 새 번호에서 어긋남, frontend.md 시트 높이 줄, 노트 문장. ci-steps 포맷(PM)도 되돌림.
+- 2차 통과(HEAD 93e50338): 반려 세 건 풀림, 뮤테이션 R1·R3 죽음, R4는 같은 결과 뮤턴트.
+- 남은 것: 이어진 누름 규칙(click `detail` ≥ 2)은 Playwright WebKit 터치 두 번 누름(`detail` 1, 1)을 막지 못한다. 마우스와 Chromium 터치는 막는다. 후속 이슈로 넘김(PM 판단 12-23). 실기기 아이폰 확인 필요.
+- 권고(후속): 모의 `GET /azits/{nickname}`도 계정 기준을 맞춤, frontend.md "1111" 줄, 같은 단계 안 두 번 누름의 포커스(planner).
