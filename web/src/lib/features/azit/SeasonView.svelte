@@ -17,17 +17,18 @@
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import { resolve } from '$app/paths';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
-	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { AnswerList, type ListAnswer } from '#lib/features/answer/index.js';
 	import { auth } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
+	import { azitRoomPath } from './path';
 	import { keepSnapshot, takeSnapshot } from './return-snapshot';
 	import type { LoadFailure } from '#lib/ui/messages.js';
-	import { loadOwnerAnswers, loadSummary } from './api';
+	import { loadAzit, loadOwnerAnswers, loadSummary } from './api';
 	import { messages } from './messages';
 	import { orderOwnerAnswers, type OwnerAnswer } from './model';
+	import LockedAzit from './LockedAzit.svelte';
 	import SeasonHead from './SeasonHead.svelte';
 
 	let {
@@ -51,8 +52,11 @@
 
 	async function load(silent = false) {
 		if (!silent) status = 'loading';
-		const summary = await loadSummary(code);
-		if (summary.kind === 'login') return onunauthorized();
+		// 시즌 안 주소도 아지트 조회가 404면 "아직 못 보는 아지트"다(flows 11, #714). 시즌 요약과 서로 기다리지 않는다
+		const [room, summary] = await Promise.all([loadAzit(nickname, null), loadSummary(code)]);
+		if (room.kind === 'login' || summary.kind === 'login') return onunauthorized();
+		if (room.kind === 'hidden') return void (status = 'hidden');
+		if (room.kind === 'failed') return silent ? undefined : fail(room.reason);
 		if (summary.kind === 'missing') return void (status = 'hidden');
 		if (summary.kind === 'failed') return silent ? undefined : fail(summary.reason);
 		// 답 쪽을 끝까지 받는다(서버가 이어 받을 자리를 next_cursor로 준다)
@@ -139,10 +143,12 @@
 {/snippet}
 
 {#snippet ownerLine()}
-	<p class="own">
+	<!-- 주인 줄은 그 사람의 방으로 가는 링크(#714 11 자리 표 13) -->
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소 -->
+	<a class="own" href={azitRoomPath(nickname)}>
 		{#if face}<span class="face" aria-hidden="true"><PersonIcon icon={toPersonIcon(face)} size="face" cell={2} /></span>{/if}
 		<span>{messages.ownerAnswers(nickname)}</span>
-	</p>
+	</a>
 {/snippet}
 
 {#snippet pageHead()}
@@ -153,13 +159,7 @@
 {#if status === 'failed'}
 	<Offline title={messages.seasonFailedTitle} reason={failure} line={messages.failedLine} onretry={() => void load()} />
 {:else if status === 'hidden'}
-	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backLabel} onclick={back} sticky />
-		<main class="gone">
-			<p>{messages.notVisitable}</p>
-			<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
-		</main>
-	</div>
+	<LockedAzit {nickname} back={back} />
 {:else}
 	<div class="screen surface-paper paper-screen">
 		<SeasonHead
@@ -209,8 +209,10 @@
 		align-items: center;
 		gap: 8px;
 		margin-top: 6px;
+		min-height: 48px;
 		font: var(--t-title);
 		color: var(--on-bg);
+		text-decoration: none;
 	}
 	.face {
 		flex: none;
@@ -230,8 +232,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.center,
-	.gone {
+	.center {
 		min-height: 50dvh;
 		display: flex;
 		flex-direction: column;
@@ -243,7 +244,7 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	main:not(.gone) {
+	main {
 		padding: 14px var(--pad) 0;
 	}
 </style>

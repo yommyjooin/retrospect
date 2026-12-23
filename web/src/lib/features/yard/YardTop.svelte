@@ -49,7 +49,8 @@
 			{/if}
 		</header>
 	{/if}
-	<p class="chip">{chip}</p>
+	<!-- data-living-block: 살아 있는 마당의 움직임이 지나가지 않는 자리(#714) -->
+<p class="chip" data-living-block>{chip}</p>
 </div>
 
 <style>

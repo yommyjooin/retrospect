@@ -31,7 +31,7 @@ import {
 	readSheet,
 	unfoldPerson,
 	wholeDom,
-	writeChip
+	exactFoldRow
 } from '../flow-03/helpers';
 import { expectAt, flipBack, prevAnswer } from '../flow-03-flip/helpers';
 import { withMyPrivate } from '../flow-03-flip/scenarios';
@@ -278,7 +278,8 @@ test.describe('empty rows (07 펼친 사람 × 상태)', () => {
 		await expect(readSheet(page)).toBeVisible();
 		await expect(questionsTab(page)).toHaveAttribute('aria-selected', 'true');
 		await expect(peopleTab(page)).toHaveAttribute('aria-selected', 'false');
-		await expect(writeChip(page, q(0))).toBeVisible();
+		// #714: 칩 대신 줄 이름(내 답 없음 = 질문 글 그대로)
+		await expect(exactFoldRow(page, q(0), false)).toBeVisible();
 		await expect(flipBack(page)).toHaveCount(0);
 	});
 

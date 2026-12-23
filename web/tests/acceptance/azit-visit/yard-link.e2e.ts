@@ -144,10 +144,19 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
 	}
 }
 
-// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 칩 "{질문}, 내 답 보기", 읽기 머리 ⋯ "이 답에 할 수 있는 것", 닫기 "닫기",
+// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 접힌 줄 "{질문}[, 내 답 있음]"과 그 안 맨 위 내 카드("(나)", #714),
+// 읽기 머리 ⋯ "이 답에 할 수 있는 것", 닫기 "닫기",
 // 바뀐 글이 있는 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(12-22 #691), 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
-const myAnswerChip = (p: Page, question: string) =>
-	p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 보기`, exact: true });
+/** #714: 읽는 사람 시트에서 그 질문 줄을 펼치고 맨 위 내 카드를 누른다(바뀐 글 없는 고치기가 열린다) */
+async function openMyCard(p: Page, question: string): Promise<void> {
+	const row = p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 있음`, exact: true });
+	await expect(row).toBeVisible();
+	if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+	await expect(row).toHaveAttribute('aria-expanded', 'true');
+	const mine = p.getByRole('dialog').getByRole('button').filter({ hasText: /\(나\)/ });
+	await expect(mine).toHaveCount(1);
+	await mine.click();
+}
 /** 글쓰기 머리 ⋯(내 답 읽기·바뀐 글 없는 고치기에만 있다, 12-22 #691) */
 const answerMore = (p: Page) => p.getByRole('button', { name: '이 답에 할 수 있는 것', exact: true });
 /** 글 칸: 입력칸이거나 읽기 글 칸 article "내 답"(#479) */
@@ -156,7 +165,10 @@ const closeReadMode = (p: Page) => p.getByRole('button', { name: '닫기', exact
 const closeWithoutEditing = (p: Page) =>
 	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });
 const paperField = (p: Page) => p.locator('textarea');
-const foldRow = (p: Page, question: string) => p.getByRole('dialog').getByRole('button', { name: question, exact: true });
+const foldRow = (p: Page, question: string) =>
+	p.getByRole('dialog').getByRole('button', {
+		name: new RegExp(`^${question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, 내 답 있음)?$`)
+	});
 const answerCardOf = (p: Page, nickname: string) =>
 	p.getByRole('dialog').getByRole('button', { name: new RegExp(`^${nickname}\\s*(\\(나\\))?\\s*,.*,\\s*넘겨 읽기$`) });
 const flipBack = (p: Page) => p.getByRole('button', { name: '뒤로', exact: true });
@@ -375,8 +387,7 @@ test.describe('pressing the yard link and the yard back', () => {
 			await goToYard(page);
 			const yardPath = pathname(page);
 			await anyTree(page).click({ force: true });
-			await expect(myAnswerChip(page, QB)).toBeVisible();
-			await myAnswerChip(page, QB).click();
+			await openMyCard(page, QB);
 			await expect(answerMore(page)).toBeVisible();
 			if (how === 'app_close') await closeReadMode(page).first().click();
 			else await page.goBack();
@@ -397,7 +408,7 @@ test.describe('pressing the yard link and the yard back', () => {
 		await openReadySeason(page);
 		await goToYard(page);
 		await anyTree(page).click({ force: true });
-		await myAnswerChip(page, QB).click();
+		await openMyCard(page, QB);
 		await expect(answerMore(page)).toBeVisible();
 		// 12-22 #691: 글 칸을 누르면 고치기. 바뀐 글 → × → 버릴지 묻는 시트 "그만 고치기" → 내 답 읽기 → 닫기
 		await textBox(page).click();
@@ -407,8 +418,8 @@ test.describe('pressing the yard link and the yard back', () => {
 		await paperField(page).pressSequentially(' 더');
 		await closeWithoutEditing(page).click();
 		await page.getByRole('button', { name: '그만 고치기', exact: true }).click();
-		await expect(answerMore(page)).toBeVisible();
-		await closeReadMode(page).first().click();
+		// #714: 내 카드에서 연 고치기를 그만둔 뒤 어디로 가는지(내 답 읽기·시트)는 이 테스트가 보지 않는다. 남은 것을 모두 닫는다
+		await expect(closeWithoutEditing(page)).toHaveCount(0);
 		await closeEverythingInYard(page);
 		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();
 		await yardBack(page, backToAzitSeason(O)).click();

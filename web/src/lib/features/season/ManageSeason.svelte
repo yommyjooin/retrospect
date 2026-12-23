@@ -11,6 +11,7 @@
 	import { tick } from 'svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
+	import { azitPathOf } from '#lib/features/azit/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
@@ -545,10 +546,14 @@
 				<ul class="people" role="list">
 					{#each orderedPeople as p (p.nickname)}
 						<li>
-							<span class="face"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-							<span class="nm"
-								><span class="pn" title={p.nickname}>{p.nickname}</span>{#if p.isMe}<span class="me">{m.me}</span>{/if}</span
-							>
+							<!-- 얼굴 + 닉네임이 링크 하나, 그 사람의 아지트로(#714 11 자리 표 15). 나는 내 아지트 탭 -->
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitPathOf가 resolve로 만든 주소 -->
+							<a class="plink" href={azitPathOf(p.nickname, p.isMe)}>
+								<span class="face"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
+								<span class="nm"
+									><span class="pn" title={p.nickname}>{p.nickname}</span>{#if p.isMe}<span class="me">{m.me}</span>{/if}</span
+								>
+							</a>
 						</li>
 					{/each}
 				</ul>
@@ -877,12 +882,17 @@
 		gap: 12px 8px;
 	}
 	.people li {
+		min-width: 0;
+	}
+	.plink {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 4px;
 		min-width: 0;
 		min-height: 96px;
+		color: inherit;
+		text-decoration: none;
 	}
 	.face {
 		display: flex;

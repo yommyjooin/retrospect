@@ -42,8 +42,9 @@ lib/scene/
   sprites/        # 칸 그림 데이터: 트리, 별, 눈, 사람 아이콘 부위, 뒷모습(FIG_BACK), 얼굴 장식, 장식
   layout/         # 순수 함수: 배율 S 고르기, 장면 구도(sceneGeom), 사람 자리 10칸, 장식 자리, 말풍선 자리(placeBubble)
   draw/           # canvas 2D에 그리기. imageSmoothingEnabled = false, devicePixelRatio 반영
-  motion/         # 연출 시간표(불 켜기, 걸어가기, 반짝). 움직임 줄이기면 마지막 장면만
+  motion/         # 연출 시간표(불 켜기, 걸어가기, 반짝), 움직임 시계 `frame-loop.ts`(rAF), 살아 있는 마당 순서표 `living-yard.ts`(순수 함수). 움직임 줄이기면 마지막 장면만
   Scene.svelte    # canvas 하나 + 누르는 곳(DOM 버튼) + 말풍선·칩 자리
+  LivingYard.svelte # 살아 있는 마당(#714): 땅 띠·하늘 띠 캔버스 두 장. 기존 장면 캔버스와 따로
   bake.ts         # 단체 사진·공유 이미지를 Blob으로 굽기
 ```
 
@@ -206,6 +207,11 @@ type Icon = {
 | `sprites/people.ts` | 눈길 위 사람(#116): 아이콘이 있으면 작은 그림, 없으면 뒷모습(색은 장면 씨앗과 자리로 정함) |
 | `draw/index.ts` | `drawScene`: 칸 격자를 기기 픽셀로 칠한다 |
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
+| `motion/frame-loop.ts` | `createFrameLoop(step)`: `requestAnimationFrame`이 부를 때마다 지난 시간(dt, 100ms에서 자름)을 `step`에 준다. 별 반짝·고리 반짝 점·살아 있는 마당·창밖 눈이 쓴다(#714). 세우면 그 자리에서 이어진다 |
+| `motion/living-yard.ts` | `createLivingYard({ seed, width, height, blocked })` → `castAt`·`slots`·`frame`·`still`(#714 1단계). 씨앗 → 출연진(땅 하나 이상 + 하늘 0~1, 4분마다 하나 바꿈) → 8~14초 칸 순서표 → 사건 모양(토끼, 눈싸움 아이 둘, 별똥별)·발자국. DOM·시계·`Math.random`을 모른다. 사건이 지나는 모든 자리가 금지 구역과 겹치면 그 사건을 건너뛴다(칸은 남는다) |
+| `sprites/living.ts`, `draw/living.ts` | 토끼·아이 칸 그림(칸 3px)과 띠 캔버스에 칠하기(바뀐 사각형만 지우고 다시 칠한다) |
+| `draw/me-ring.ts` | 얼굴 공 둘레 칸 고리와 반짝 점 계산·칠하기(#714 R1-C). 칠하는 부품은 `features/yard/MeRing.svelte` |
+| `LivingYard.svelte` | 땅 띠·하늘 띠 캔버스 두 장(`[data-living-yard]`, `aria-hidden`, 누름 없음). 금지 구역을 DOM에서 읽고(누르는 것·말풍선·머리 띠·아래 탭·`data-living-block`, 둘레 6px) 배치가 바뀌면(MutationObserver·ResizeObserver) 같은 씨앗으로 계획을 다시 짠다. 8fps 걸음으로 칠한다. 평균 프레임이 24ms를 넘으면 하늘 → 땅 순서로 끈다(다시 켜지 않음). 움직임 줄이기는 `still()` 한 번 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
 | `bake.ts` | `bakeScene`: 정지 장면을 PNG Blob으로. `OffscreenCanvas`가 없으면 `null`. 캡션 글자는 단체 사진 이슈에서 더한다(예정) |
 | `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다. #89: 선택 props `overlay`(Snippet, 구도 `SceneGeom`을 받는다)로 장면 위 글(마당 말풍선)을 장면 칸 좌표로 얹는다 |
@@ -218,7 +224,8 @@ type Icon = {
 - 시안의 투명 겹침(`globalAlpha`)은 격자에 칠할 때 아래 색과 미리 섞는다. 결과는 단색이다.
 - 결정: 트리 칸에는 겹침을 칠하지 않는다. 트리 칸 색은 `TREE_COLORS`에만 있다. 이유: 덮개 맞춤 검사(2-5 3)가 트리 버튼 가운데 점의 색을 그 목록에서 찾는다. 그래서 시안과 두 곳이 다르다. ① 트리 위 별빛 겹침을 그리지 않는다. ② 트리 불빛 둘레 3×3 겹침을 그리지 않는다.
 - 캔버스 130칸보다 장면이 넓으면 캔버스 줄과 눈 바닥 줄은 양끝 칸 색을 늘인다. 하늘 띠는 `SKY`로 채운다.
-- 반짝임: 움직임 줄이기가 아니면 하늘 띠 별 중 4분의 1이 700ms마다 어두워진다. 움직임 줄이기면 `time`과 상관없이 같은 그림이다.
+- 반짝임: 움직임 줄이기가 아니면 하늘 띠 별 중 4분의 1이 700ms마다 어두워진다. 움직임 줄이기면 `time`과 상관없이 같은 그림이다. 시계는 `createFrameLoop`이 쌓은 시간이다(#714: 예전 `setInterval`을 바꿨다). `Scene`의 `paused`(마당 정지 단추)이면 그 박자에서 서고 풀면 이어진다.
+- 살아 있는 마당(#714, `LivingYard.svelte`): 기존 장면 캔버스는 `TWINKLE_MS`마다 전체를 다시 그리므로 같은 캔버스에 얹지 않는다. 땅 띠·하늘 띠 캔버스 두 장이 따로 있고 그림 순서는 장면 → 살아 있는 마당 → 버튼·말풍선이다. 움직이는 것은 동시에 3개 이하, 발자국 24개 이하. 공개 후 마당만이다(공개 전 마당은 지금 그대로).
 - 트리 가장자리 선(#691, `draw/ring.ts` `drawTreeRing`): 키보드 초점(`:focus-visible`)일 때만 있다. 트리 모양(층·밑동·별, `sprites/yard.ts` `treeShapeCells`) 둘레 바깥에 노랑 + 바깥 남색 받침 2px 고정 선을 장면 그림 위 캔버스 하나(`aria-hidden`, 누름 없음)에 그린다. 네모 `outline`은 없다(`forced-colors: active`에서만 `outline`). 마우스·터치로 온 초점에는 선이 없다. 마당에는 반짝 쉼이 없다(12-23 #714, 앞 판 `pulse` 속성·5초 반짝은 없앴다. 공개일 연출의 것은 그대로).
 - 공개 후 그림은 불 켜진 트리다(시안 1안, 방울 없음). 얼굴 장식은 장면 위에 얹는 버튼이다(`features/yard/RevealedYard.svelte`, 자리 `scene/layout/ornaments.ts`, #201).
 

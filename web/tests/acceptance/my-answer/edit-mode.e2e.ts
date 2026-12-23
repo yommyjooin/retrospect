@@ -31,8 +31,10 @@ import {
   standardSeeds,
 } from "../flow-03/fake-api";
 import {
+  myCardWith,
   openReadSheet,
   openYard as openRevealedYard,
+  unfold,
 } from "../flow-03/helpers";
 import {
   DISCARD_CONFIRM,
@@ -55,7 +57,6 @@ import {
   expectChanged,
   expectEditMode,
   expectReadMode,
-  mineChip,
   mineRow,
   paper,
   patches,
@@ -521,9 +522,9 @@ test.describe('edit mode after reveal (03 분기표 "× 내 답 고치기(공개
     });
     await openRevealedYard(page);
     await openReadSheet(page);
-    await mineChip(page, qAfter(0)).click();
-    await expectReadMode(page, BODY.meQ0);
-    await tapToEdit(page);
+    // #714: 읽는 사람은 칩 대신 펼친 줄 맨 위 내 카드. 누르면 곧바로 고치기(바뀐 글 없음)(07 "펼침" 표)
+    await unfold(page, qAfter(0));
+    await myCardWith(page, BODY.meQ0).click();
     await expectEditMode(page, BODY.meQ0);
     await appendText(page, EDITED_TAIL);
     await saveIn(page).click();
@@ -549,8 +550,8 @@ test.describe('edit mode after reveal (03 분기표 "× 내 답 고치기(공개
     });
     await openRevealedYard(page);
     await openReadSheet(page);
-    await mineChip(page, qAfter(0)).click();
-    await tapToEdit(page);
+    await unfold(page, qAfter(0));
+    await myCardWith(page, BODY.meQ0).click();
     await expectEditMode(page, BODY.meQ0);
     await appendText(page, EDITED_TAIL);
     await closeEdit(page).click();

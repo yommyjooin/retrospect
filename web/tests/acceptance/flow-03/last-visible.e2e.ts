@@ -13,8 +13,7 @@ import {
 } from "./fake-api";
 import { expectMyAnswerText, myAnswerTextBox } from "../flow-01/helpers";
 import {
-  openMyAnswerEditor,
-  myAnswerChip,
+  openMyCardEditor,
   openReadSheet,
   openYard,
   paper,
@@ -45,7 +44,7 @@ const hidePatches = (api: FakeApi) =>
 async function openMyQ0(page: Page): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
-  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+  await openMyCardEditor(page, q(0), BODY.meQ0);
   await expect(paper(page)).toHaveValue(BODY.meQ0);
 }
 

@@ -30,6 +30,7 @@
 	import { columnWidth } from '#lib/ui/viewport.js';
 	import { messages } from './messages';
 	import { RING_TOP, ringShape } from './me-ring';
+	import MeRing from './MeRing.svelte';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { seatOrder, standPick } from './ornaments';
 	import {
@@ -324,23 +325,14 @@
 	/** 4단계 "나" 표(#714, 시안 A1): 내 사람 발밑의 금빛 고리. 칸 하나가 사람 그림 칸과 같다. 가로는 내 사람 그림의 가운데에 맞춘다 */
 	const ring = ringShape(mySpan ? (mySpan.from + mySpan.to) % 2 === 1 : false);
 	const meRing = $derived.by(() => {
-		if (!inAsk || !myCell || !mySpan) return null;
+		if (!(inAsk || (run.done && stand)) || !myCell || !mySpan) return null;
 		return {
 			left: X(myCell[0] + myMidCell - ring.w / 2),
 			top: Y(myCell[1] + RING_TOP)
 		};
 	});
 
-	/** 끝 장면의 "나" 표: 큰 장식은 내 장식 아래, 31명 이상은 눈길의 내 사람 위 */
-	const meTag = $derived.by(() => {
-		if (!model.me || !run.done) return null;
-		if (stand && myCell) return { left: X(myCell[0] + myMidCell), top: myTop - 16 };
-		if (!stand) {
-			const s = seatOf(model.me);
-			return { left: X(s[0]), top: Y(s[1]) + (mode === 'big' ? 27 : 19) };
-		}
-		return null;
-	});
+	/** 끝 장면: 31명 이상은 눈길의 내 사람 발밑에도 연출 고리를 그대로 둔다(flows 06 "31명 이상"). 큰·중간 장식은 장식 둘레 고리(MeRing, #714 R1-C) */
 
 	const sceneLabel = $derived(run.done ? (stand ? messages.revealSceneDoneStand : messages.revealSceneDoneBig) : messages.revealScene);
 
@@ -383,17 +375,14 @@
 			<div class="glow" style:left="{X(65.5)}px" style:top="{Y(45)}px" style:opacity={glow} style:transform="scale({0.6 + glow * 0.8})"></div>
 			<div class="layer" aria-hidden="true">
 				{#each view.orns as o (o.key)}
+					{@const mine = people.find((p) => p.nickname === o.key)!.isMe}
 					<span class="rvf" style:left="{o.left}px" style:top="{o.top}px" style:transform={o.scale === 1 ? undefined : `scale(${o.scale})`}>
-						<OrnamentBall
-							icon={people.find((p) => p.nickname === o.key)!.icon}
-							mid={mode === 'mid'}
-							mine={people.find((p) => p.nickname === o.key)!.isMe}
-							lit={o.lit}
-						/>
+						<OrnamentBall icon={people.find((p) => p.nickname === o.key)!.icon} mid={mode === 'mid'} {mine} lit={o.lit} />
+						{#if mine && run.done}<MeRing ball={mode === 'mid' ? 32 : 48} />{/if}
 					</span>
 				{/each}
 				{#if meRing}
-					<span class="mering" data-reveal-me-mark style:left="{meRing.left}px" style:top="{meRing.top}px">
+					<span class="mering" data-reveal-me-mark data-me-ring style:left="{meRing.left}px" style:top="{meRing.top}px">
 						<svg
 							width={ring.w * g.cell}
 							height={ring.h * g.cell}
@@ -430,7 +419,6 @@
 				{#each dust as d (d.key)}
 					<span class="dust" style:left="{d.left}px" style:top="{d.top}px" style:opacity={d.opacity}></span>
 				{/each}
-				{#if meTag}<span class="metag" style:left="{meTag.left}px" style:top="{meTag.top}px">{messages.meTag}</span>{/if}
 			</div>
 			<div class="ask" class:on={inAsk} role="status" aria-live="polite" bind:clientHeight={askH} style:top="{askTop}px" style:--tail="{askTail}px">
 				{#if inAsk}
@@ -582,6 +570,8 @@
 		margin: calc(-5px * var(--k, 1)) 0 0 calc(-5px * var(--k, 1));
 		border-radius: 50%;
 		background: #fff6c8;
+		/* 번짐 그림자(box-shadow 블러)를 제 합성 층에 한 번 그려 두고 옮기기·투명도만 바꾼다. 위쪽 층이 보였다 숨었다 해도 번짐 다시 그리기로 가장자리 픽셀이 흔들리지 않는다 */
+		will-change: transform, opacity;
 		box-shadow:
 			0 0 6px 3px rgba(255, 220, 120, 0.85),
 			0 0 16px 6px rgba(255, 190, 80, 0.35);
@@ -609,18 +599,6 @@
 		margin: -3px 0 0 -3px;
 		border-radius: 1px;
 		background: #ffffff;
-	}
-	.metag {
-		position: absolute;
-		z-index: 6;
-		transform: translateX(-50%);
-		padding: 0 6px;
-		border: 1.5px solid var(--ink);
-		border-radius: 5px;
-		background: var(--cta);
-		color: var(--cta-ink);
-		font: var(--t-meta-strong);
-		line-height: 18px;
 	}
 	/* 4단계 안내 상자(reveal-spec 2절): 내 사람 아래, 화면 안 */
 	.ask {

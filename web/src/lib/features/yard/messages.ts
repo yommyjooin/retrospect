@@ -20,6 +20,9 @@ export const messages = {
 	waitingPersonBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 46: 함께한 사람을 눌렀을 때 말풍선 둘째 줄(첫 줄은 닉네임) */
 	personBubbleLine: (day: string) => `답은 ${day}에 함께 공개돼요`,
+	/** 닉네임 줄 링크 이름(#714, content-writer 12-22): 가는 곳을 말한다. 볼 수 있다는 약속은 하지 않는다 */
+	personAzitLink: (nickname: string) => `${nickname}의 아지트로 가기`,
+	myAzitLink: '내 아지트로 가기',
 	/** 내 말풍선의 닉네임 뒤 표 */
 	meMark: '(나)',
 	/** 마당 머리 ←(flows 2 "마당 구성") */
@@ -51,7 +54,9 @@ export const messages = {
 	/** 함께하지 않은 사람이 장식을 눌렀을 때(2-4, 12-06 6차) */
 	anonOrnamentBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 내 장식 아래 표 */
-	meTag: '나',
+	/** 마당 멈춤 단추 이름(#714, 대표 12-23 "정지" "재생"). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	moveStop: '정지',
+	moveResume: '재생',
 	// --- 공개일 연출(③, #282, reveal-spec 2·3·8절, design/current/flow-03-reveal.md 1-x 문구) ---
 	/** 건너뛰기(글자 버튼) */
 	skip: '건너뛰기',

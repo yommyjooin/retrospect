@@ -5,7 +5,7 @@
 // 장면의 "나"(얼굴 장식 아래, 눈길 위)는 그대로다: ../flow-03-reveal/seats.e2e.ts가 정확히 "나"인 표를 본다(바꾸지 않음).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ME, installApi as installAfterApi, q, standardSeeds } from '../flow-03/fake-api';
-import { answerCard, openReadSheet, openYard, readSheet, unfold } from '../flow-03/helpers';
+import { answerCard, myCards, openReadSheet, openYard, readSheet, unfold } from '../flow-03/helpers';
 import { flipScreen, nextAnswer, openPersonFlipFromSheet, openQuestionFlip, expectAt } from '../flow-03-flip/helpers';
 import { installApi as installBeforeApi } from '../flow-02/fake-api';
 import {
@@ -36,10 +36,10 @@ test.describe('read sheet after reveal (07 내 표시)', () => {
 		await openYard(page);
 		await openReadSheet(page);
 		await unfold(page, q(0));
-		const mine = answerCard(page, ME);
-		await expect(mine).toBeVisible();
+		// #714: 내 카드는 넘겨 읽기 카드가 아니라 고치기 단추다. 접근 이름은 content-writer 몫이라 보지 않는다(앞 판: ^털실(나), )
+		const mine = myCards(page);
+		await expect(mine).toHaveCount(1);
 		await expect(mine).toContainText(withMark(ME));
-		await expect(mine).toHaveAccessibleName(new RegExp(`^${ME}\\(나\\), `));
 		await expect(bareMe(readSheet(page)), '따로 선 "나" 표 없음').toHaveCount(0);
 	});
 
