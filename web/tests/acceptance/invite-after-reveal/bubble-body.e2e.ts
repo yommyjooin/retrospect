@@ -1,6 +1,8 @@
 // 초대 말풍선 본문은 시즌 상태에 따라 셋이다(#717 Q1-717a, 12-23 대표 B).
 // 명세: docs/design/flows/01-entry.md 화면 순서 2 "본문" 표(열린 시즌 × 공개 전 / 열린 시즌 × 공개 후 / 닫힌 시즌(공개 전·후)),
-// "공개 전·후는 공개 시각(서버의 단계 값)으로 가른다. 기기 시계로 가르지 않는다", 분기표 "처음 온 사람 × 공개 전·공개 후·닫힌 시즌 × 공개 전·후",
+// "공개 전·후는 지금 보이는 마당 그림과 같은 기준(web-client.md 3-4: 기기 시계와 공개 시각)으로 가른다. 둘이 어긋나는 화면이 없다.
+// 말풍선이 떠 있는 동안 마당 그림이 공개 후로 바뀌면 본문도 함께 바뀐다"(PM 판단 12-23, f6184abc), "처음 한 번"은 시즌마다 하나,
+// 공개 후에도 초대 말풍선이 뜨는 진입에는 첫 진입 안내가 없다, 분기표 "처음 온 사람 × 공개 전·공개 후·닫힌 시즌 × 공개 전·후",
 // "로그인한 사람 × 이 시즌 처음", 00-common-states.md 0-16 초대 말풍선 줄(날짜는 열린 시즌 × 공개 전만), 문구 docs/content/reveal-after-invite-copy-717.md.
 // 말하는 이 줄은 셋 모두 그대로("{주인}님이 회고에 초대했어요" / 닉네임 없으면 "회고에 초대받았어요"). 처음 한 번, 누를 때까지(01 Q1-2).
 import { expect, test } from '@playwright/test';
@@ -13,11 +15,15 @@ import {
 	REVEAL_AT,
 	REVEAL_DAY,
 	anyTree,
+	closeInviteBubble,
+	expectBodyMatchesPicture,
 	expectBubble,
 	expectNoRevealDate,
+	expectYardPicture,
 	inviteBubble,
 	installWorld,
 	openInvite,
+	otherStatusText,
 	speakerLine,
 	type World
 } from './helpers';
@@ -26,6 +32,8 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 공개 시각 − 1ms, 공개 시각 */
 const ONE_MS_BEFORE_REVEAL = new Date(Date.parse(REVEAL_AT) - 1).toISOString();
+/** 공개 시각 − 1분 */
+const ONE_MINUTE_BEFORE_REVEAL = new Date(Date.parse(REVEAL_AT) - 60_000).toISOString();
 
 type State = {
 	id: string;
@@ -107,38 +115,76 @@ test.describe('season without a reveal question (공개일 질문 0개)', () => 
 	});
 });
 
-test.describe('before or after reveal is the server stage, not the device clock (01 화면 순서 2)', () => {
-	test('before_reveal_body_when_the_server_says_before_reveal_but_the_device_clock_is_past_reveal_at', async ({
+test.describe('bubble body follows the yard picture: device clock and reveal time (01 화면 순서 2, web-client.md 3-4)', () => {
+	test('after_reveal_yard_and_after_reveal_body_when_the_device_clock_is_past_reveal_at_while_the_server_is_before', async ({
 		page
 	}) => {
-		// 기기: 서울 2026-12-26 12:00(공개 시각 뒤). 서버: 2026-12-20 12:00(공개 전)
+		// 기기: 서울 2026-12-26 12:00(공개 시각 뒤). 서버: 2026-12-20 12:00(공개 전, 공개일 질문 text null). 마당 그림을 따른다
 		await installWorld(page, { serverNow: BEFORE_REVEAL_NOW, device: AFTER_REVEAL_NOW, closed: false });
 		const bubble = await openInvite(page, CODE);
-		await expectBubble(bubble, speakerLine(null), BODY.openBeforeReveal(REVEAL_DAY));
-	});
-
-	test('after_reveal_body_when_the_server_says_revealed_but_the_device_clock_is_before_reveal_at', async ({
-		page
-	}) => {
-		// 기기: 서울 2026-12-20 12:00(공개 전). 서버: 2026-12-26 12:00(공개 후)
-		await installWorld(page, { serverNow: AFTER_REVEAL_NOW, device: BEFORE_REVEAL_NOW, closed: false });
-		const bubble = await openInvite(page, CODE);
+		await expectYardPicture(page, 'after');
 		await expectBubble(bubble, speakerLine(null), BODY.openAfterReveal);
 		await expectNoRevealDate(bubble);
 	});
 
-	test('before_reveal_body_when_the_server_clock_is_one_ms_before_reveal_at', async ({ page }) => {
-		// 경계: 서버는 공개 1ms 전에 멈춰 있다(공개 전). 기기 시계는 같은 때에서 흘러 화면이 뜰 때는 공개 시각을 넘는다
-		await installWorld(page, { serverNow: ONE_MS_BEFORE_REVEAL, closed: false });
+	test('before_reveal_yard_and_before_reveal_body_when_the_device_clock_is_before_reveal_at_while_the_server_is_after', async ({
+		page
+	}) => {
+		// 기기: 서울 2026-12-20 12:00(공개 전). 서버: 2026-12-26 12:00(공개 후, 공개일 질문 text 있음)
+		await installWorld(page, { serverNow: AFTER_REVEAL_NOW, device: BEFORE_REVEAL_NOW, closed: false });
 		const bubble = await openInvite(page, CODE);
+		await expectYardPicture(page, 'before');
 		await expectBubble(bubble, speakerLine(null), BODY.openBeforeReveal(REVEAL_DAY));
 	});
 
-	test('after_reveal_body_when_the_server_clock_is_exactly_reveal_at', async ({ page }) => {
-		// 경계: 공개 = clock() >= reveal_at(seasons 계약). 정확히 공개 시각이면 공개 후
-		await installWorld(page, { serverNow: REVEAL_AT, closed: false });
+	test('before_reveal_yard_and_body_when_the_device_clock_is_one_ms_before_reveal_at', async ({ page }) => {
+		// 경계: 기기 시계를 공개 시각 − 1ms에 멈춘다(서버도 같은 때)
+		await installWorld(page, { serverNow: ONE_MS_BEFORE_REVEAL, closed: false, deviceFixed: true });
+		const bubble = await openInvite(page, CODE);
+		await expectYardPicture(page, 'before');
+		await expectBubble(bubble, speakerLine(null), BODY.openBeforeReveal(REVEAL_DAY));
+	});
+
+	test('after_reveal_yard_and_body_when_the_device_clock_is_exactly_reveal_at', async ({ page }) => {
+		// 경계: 공개 = 지금 >= 공개 시각. 기기 시계를 정확히 공개 시각에 멈춘다(서버도 같은 때)
+		await installWorld(page, { serverNow: REVEAL_AT, closed: false, deviceFixed: true });
+		const bubble = await openInvite(page, CODE);
+		await expectYardPicture(page, 'after');
+		await expectBubble(bubble, speakerLine(null), BODY.openAfterReveal);
+	});
+
+	test('passing_reveal_time_while_the_bubble_is_up_keeps_the_body_matching_the_yard_picture', async ({ page }) => {
+		// 공개 1분 전에 들어와 말풍선이 떠 있는 채로 기기 시계를 2분 넘긴다(공개 시각을 지남).
+		// 명세: 마당 그림이 공개 후로 바뀌면 본문도 함께 바뀐다. 그림이 그대로면(web-client.md 3-4 "다음 진입 때") 본문도 그대로. 어긋나는 화면이 없다
+		await installWorld(page, { serverNow: ONE_MINUTE_BEFORE_REVEAL, closed: false });
+		const bubble = await openInvite(page, CODE);
+		await expectYardPicture(page, 'before');
+		await expectBubble(bubble, speakerLine(null), BODY.openBeforeReveal(REVEAL_DAY));
+		await page.clock.runFor(120_000);
+		await expect(bubble, '말풍선은 누를 때까지 떠 있다').toBeVisible();
+		await expectBodyMatchesPicture(page, bubble);
+	});
+});
+
+test.describe('no entry hint on an entry with the invite bubble after reveal (01 화면 순서 2)', () => {
+	test('after_reveal_entry_with_the_invite_bubble_shows_no_entry_hint_until_the_next_entry', async ({ page }) => {
+		await installWorld(page, { serverNow: AFTER_REVEAL_NOW, closed: false });
 		const bubble = await openInvite(page, CODE);
 		await expectBubble(bubble, speakerLine(null), BODY.openAfterReveal);
+		// 초대 말풍선 말고 글이 있는 status(첫 진입 안내 등)는 없다
+		const others = otherStatusText(page);
+		await expect(others).toHaveCount(0);
+		await page.clock.runFor(1_000);
+		await expect(others).toHaveCount(0);
+		// 말풍선을 닫은 뒤에도 같은 진입에는 안내가 뜨지 않는다(다음 진입으로 미룸)
+		await closeInviteBubble(page, bubble);
+		await page.clock.runFor(3_000);
+		await expect(others).toHaveCount(0);
+		// 대조: 다음 진입에는 첫 진입 안내가 뜬다(07: 함께하지 않은 사람은 매번). 위 셀렉터가 안내를 실제로 찾는다는 증거
+		await page.reload();
+		await expect(anyTree(page).first()).toBeVisible();
+		await expect(others.first()).toBeVisible();
+		await expect(inviteBubble(page)).toHaveCount(0);
 	});
 });
 
@@ -152,12 +198,7 @@ test.describe('bubble rules stay the same after reveal and in a closed season (�
 			await page.clock.runFor(10_000);
 			await expectBubble(bubble, speakerLine(null), s.body);
 			// 누르면 닫힌다(그 누름은 아래로 지나간다. 열린 시트가 있으면 닫는다)
-			const box = await bubble.boundingBox();
-			if (!box) throw new Error('말풍선 상자가 없다');
-			await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-			await expect(inviteBubble(page)).toHaveCount(0);
-			await page.keyboard.press('Escape');
-			await expect(page.getByRole('dialog')).toHaveCount(0);
+			await closeInviteBubble(page, bubble);
 			// 다시 들어오면 이 기기에서는 다시 뜨지 않는다
 			await page.reload();
 			await expect(anyTree(page).first()).toBeVisible();
@@ -165,4 +206,19 @@ test.describe('bubble rules stay the same after reveal and in a closed season (�
 			await expect(inviteBubble(page)).toHaveCount(0);
 		});
 	}
+});
+
+test.describe('"first time only" is one record per season (PM 판단 12-23)', () => {
+	test('bubble_dismissed_before_reveal_is_not_shown_again_after_reveal', async ({ page }) => {
+		await installWorld(page, { serverNow: BEFORE_REVEAL_NOW, closed: false });
+		const bubble = await openInvite(page, CODE);
+		await expectBubble(bubble, speakerLine(null), BODY.openBeforeReveal(REVEAL_DAY));
+		await closeInviteBubble(page, bubble);
+		// 기기 시계가 공개 뒤로 지난 다음 진입: 공개 후 그림이어도 초대 말풍선(공개 후 문구)은 다시 뜨지 않는다
+		await page.clock.setSystemTime(new Date(AFTER_REVEAL_NOW));
+		await page.reload();
+		await expectYardPicture(page, 'after');
+		await page.clock.runFor(1_000);
+		await expect(inviteBubble(page)).toHaveCount(0);
+	});
 });

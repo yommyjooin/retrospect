@@ -7,8 +7,10 @@
 //   - 공개 전(서버 clock() < reveal_at)이면 공개일 질문(after_reveal)의 text가 null(#137). 공개부터는 글.
 //   - closed(#280): 닫힌 시즌이면 true. 닫혀도 공개일은 그대로 온다(stage를 바꾸지 않는다).
 // 서버 시계와 기기 시계는 따로 둔다. 기기 시계는 page.clock으로 정한다(날짜에 기대지 않는다, #717).
+// 공개 전·후는 마당 그림과 같은 기준(기기 시계와 공개 시각)이다(PM 판단 12-23). 서버 시계를 다르게 두는 것은 그 반례(서버 신호로 가르는 구현)를 잡으려고다.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { BEFORE_REVEAL_NOW } from '../flow-01/helpers';
+import { beforeChip, revealedChip } from '../flow-03/helpers';
 import {
 	NOW as AFTER_REVEAL_NOW,
 	REVEAL_AT,
@@ -56,6 +58,8 @@ export interface World {
 	revealQuestion?: boolean;
 	/** 공개 시각. 기본 REVEAL_AT */
 	revealAt?: string;
+	/** 기기 시계를 device에 멈춘다(page.clock.setFixedTime, 타이머는 돈다). 경계 시험용. 기본 false(흐른다) */
+	deviceFixed?: boolean;
 }
 
 type RawQuestion = { id: string; position: number; text: string | null; answer_phase: string };
@@ -93,8 +97,10 @@ export async function installWorld(page: Page, w: World): Promise<FakeApi> {
 		revealAt: w.revealAt ?? REVEAL_AT,
 		clock: () => fixed
 	});
-	// 흐름 03 installApi는 기기 시계를 공개 후(NOW)에 둔다. 이 세계의 기기 시각으로 옮긴다(흐른다).
-	await page.clock.setSystemTime(new Date(w.device ?? w.serverNow));
+	// 흐름 03 installApi는 기기 시계를 공개 후(NOW)에 둔다. 이 세계의 기기 시각으로 옮긴다(흐르거나 멈춘다).
+	const device = new Date(w.device ?? w.serverNow);
+	if (w.deviceFixed) await page.clock.setFixedTime(device);
+	else await page.clock.setSystemTime(device);
 	const shape = { closed: w.closed, revealQuestion: w.revealQuestion ?? true };
 	api.on('GET /invites/{code}', (c: Call, a: FakeApi) => withSeason(a.defaultReply(c), shape));
 	api.on('GET /invites/{code}/summary', (c: Call, a: FakeApi) => withSeason(a.defaultReply(c), shape));
@@ -135,4 +141,38 @@ export async function expectNoRevealDate(bubble: Locator): Promise<void> {
 	const text = await bubble.innerText();
 	expect(text).not.toContain('공개돼요');
 	expect(text).not.toMatch(/\d+월\s*\d+일/);
+}
+
+/** 초대 말풍선이 아닌, 글이 있는 role="status"(첫 진입 안내 등) */
+export const otherStatusText = (p: Page) =>
+	p.getByRole('status').filter({ hasText: /\S/ }).filter({ hasNotText: /회고에 초대/ });
+
+/** 마당 그림: 공개 전 그림은 "{날짜} 공개 예정" 칩, 공개 후 그림은 "공개 완료" 칩(flow-03 helpers) */
+export async function expectYardPicture(page: Page, picture: 'before' | 'after'): Promise<void> {
+	if (picture === 'before') {
+		await expect(beforeChip(page)).toBeVisible();
+		await expect(revealedChip(page)).toHaveCount(0);
+	} else {
+		await expect(revealedChip(page)).toBeVisible();
+		await expect(beforeChip(page)).toHaveCount(0);
+	}
+}
+
+/** 지금 보이는 마당 그림과 본문이 같은 기준이다(공개 전 그림 = 공개 전 문구, 공개 후 그림 = 공개 후 문구) */
+export async function expectBodyMatchesPicture(page: Page, bubble: Locator): Promise<void> {
+	const after = (await revealedChip(page).count()) > 0;
+	const before = (await beforeChip(page).count()) > 0;
+	expect(after !== before, '마당 그림은 공개 전·후 중 하나다').toBe(true);
+	await expectBubble(bubble, speakerLine(null), after ? BODY.openAfterReveal : BODY.openBeforeReveal(REVEAL_DAY));
+	await expectYardPicture(page, after ? 'after' : 'before');
+}
+
+/** 초대 말풍선 가운데를 눌러 닫는다. 누름이 트리로 지나가 시트가 열리면 Esc로 닫고 시트가 사라질 때까지 기다린다 */
+export async function closeInviteBubble(page: Page, bubble: Locator): Promise<void> {
+	const box = await bubble.boundingBox();
+	if (!box) throw new Error('말풍선 상자가 없다');
+	await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+	await expect(inviteBubble(page)).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 }
