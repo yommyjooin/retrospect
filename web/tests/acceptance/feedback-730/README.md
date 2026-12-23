@@ -16,7 +16,8 @@
 | 명령(`web/`) | 하는 일 |
 |---|---|
 | `PW_PORT=4191 npx playwright test tests/acceptance/feedback-730 --project=chromium-390 --workers=1` | 이 폴더 e2e. 뷰포트는 파일이 정한다(390×844, 고리·시작 카드는 360×740도) |
-| `npx vitest run tests/acceptance/feedback-730` | 모의 API(MSW) 기념품(`mock-keepsake.test.ts`) |
+| `PW_PORT=4191 npx playwright test tests/acceptance/feedback-730/create-double-press.e2e.ts --project=chromium-390 --workers=1` | 이어진 누름(dblclick) |
+| `npx vitest run tests/acceptance/feedback-730` | 모의 API(MSW) 기념품(`mock-keepsake.test.ts`, `mock-keepsake-any-account.test.ts`) |
 
 - 구현이 없으면 `--timeout=25000`이 빠르다.
 - CI `--list`(`ci.yml`)와 `tests/rules/ci-steps.test.ts`에 이 폴더 파일을 넣는 것은 PM 일이다.
@@ -102,6 +103,40 @@
 | 참여해 공개된 시즌의 도착 장면을 본 계정이 `/azit`에 가면 시작 카드가 없다(목록 없음이 아니다) | `after_a_revealed_joined_season_my_azit_keepsakes_are_not_empty_so_no_start_cards` |
 | 그 기념품이 목록에 있다(그 공개 해의 받은 트리) | `each_revealed_joined_season_year_is_a_received_tree_in_my_azit` |
 | 마당을 읽고 연출 본 기록을 남긴 뒤에도 같다 | `the_received_keepsake_stays_after_reading_the_season_summary_and_answers_again` |
+
+### 15b. 모의 API 기념품: 어떤 번호로 로그인하든 (`mock-keepsake-any-account.test.ts`, vitest, QA 반려 12-23)
+
+QA 반려: `mock-keepsake.test.ts`는 기본 계정(0000)만 봤다. 새 번호(01055557777)로 로그인하면 시즌 탭에 J01N-BBBB가 공개된 참여 시즌으로 나오는데 `GET /me/azit` `keepsakes`가 `[]`였다(대표 #730 12번 증상). 근거: 계약 `azits.md` "용어"(근거 답·받은 기념품·곧 올 기념품·기념품 해), `answers.md` 요약 `viewer.is_participant`, `docs/engineering/frontend.md` 모의 상태 "`GET /me/azit`"·"끝자리 4891~4895", flows 11 "12/25 아지트 탭 화면"(시작 카드는 목록 없음일 때만).
+
+| 성질 | 테스트 |
+|---|---|
+| (a) 시즌 탭(`GET /seasons`)의 공개된 시즌 중 요약이 참여자인 것마다 그 해의 받은 기념품이 있다. 그런 시즌이 있으면 `keepsakes`는 비지 않는다 | `season_tab_revealed_participating_seasons_give_received_keepsakes_for_{01055557777,01012340000,01012341111}` |
+| (b) 다이어리(`GET /me/diary`)의 공개된 묶음 중 보이는 답(보이는 질문, `is_private` false)이 있는 것마다 그 해의 받은 기념품이 있다 | `diary_revealed_seasons_with_a_visible_answer_give_received_keepsakes_for_{…}` |
+| (c) 반대로 받은 기념품의 해마다 시즌 탭(공개된 참여 시즌)이나 다이어리(공개된 묶음, 보이는 답)에 그 해의 시즌이 있다. 공개 전 시즌은 받은 기념품으로 세지 않는다. 고정 번호 4891~4895는 뺀다(근거 답 없는 고정 목록) | `no_received_keepsake_without_a_revealed_season_on_screen_for_{…}` |
+| (a)~(c)를 아무 번호로(fast-check `010` + 8자리, 25번 + 위 세 번호) | `for_any_phone_number_season_tab_diary_and_keepsakes_agree` |
+| (전제) 기본 계정에게 공개된 참여 시즌이 있다(빈 말 방지) | `the_new_number_qa_used_sees_a_revealed_participating_season_so_the_checks_are_not_empty` |
+
+- (c)가 시즌 탭과 다이어리를 합치는 까닭: 모의 다이어리는 예시 시즌 하나만 묶는다(frontend.md 모의 상태 "`GET /me/diary`"). 서버 계약대로면 다이어리만으로 충분하다.
+- 고치는 길은 둘 다 통과한다: 새 번호에도 J01N 기념품을 준다, 또는 새 번호의 시즌 탭에서 J01N을 뺀다(어느 쪽이 명세인지는 planner).
+- 한계: 같은 해에 공개 전 시즌과 공개된 시즌이 함께 있으면(J01N-AAAA·BBBB 모두 2026) 공개 전 시즌을 받은 것으로 잘못 세어도 해로는 가를 수 없다.
+- 12-23 HEAD 8bcb7c62: 11개 중 3개 실패(01055557777·01012341111의 (a), 성질 시험). 변형(버린 사본): 번호 가름을 없앰 → 11개 통과(고친 꼴), 받은 해 +1 → 7개 실패, 공개된 J01N을 빼고 공개 전만 → 4개 실패.
+
+### 9b. 이어진 누름 (`create-double-press.e2e.ts`, flows 10 "이어진 누름 (12-23 #730 QA)", 명세 커밋 e4fb65f3)
+
+이어진 누름 = `click`의 `detail`이 2 이상. 사람의 빠른 두 번 누름은 단추 가운데에 `page.mouse.dblclick`(click detail 1 → 2). 12-23 확인: 첫 누름으로 단추 요소가 새로 그려져도 두 번째 click은 새 요소에 `detail` 2로 간다(chromium·webkit, `locator.dblclick`도 같다). 누른 뒤에는 두 프레임(`requestAnimationFrame` 두 번)을 기다려 화면 바뀜이 다 그려진 뒤 본다.
+
+| 명세 줄 | 테스트 |
+|---|---|
+| 시험 1. 동작 표 "2단계 '다음'을 두 번 눌러 들어옴": 3단계, 빈 이름이어도 `aria-invalid`·오류 줄 없음, 포커스가 칸으로 옮겨지지 않음 | `double_pressing_step_2_next_shows_step_3_with_an_empty_name_and_no_error` |
+| 시험 2. "새 단계에서 따로 한 번 누름(`detail` 1)": 그 단추의 일(3단계 빈 이름 검사) | `after_a_double_press_into_step_3_one_press_on_next_with_an_empty_name_shows_the_error` |
+| 시험 3. "2단계·3단계 '다음' × 이어진 누름": 4단계, `POST /seasons` 0번 | `double_pressing_step_3_next_with_a_valid_name_shows_step_4_and_creates_nothing` (뒤에 따로 한 번 눌러 만든 요청이 정확히 하나) |
+| "1단계 '다음' × 이어진 누름" | `double_pressing_step_1_next_shows_step_2_and_stays_there` |
+| "4단계 '시즌 만들기' × 이어진 누름" | `double_pressing_create_season_on_step_4_sends_one_create_request` |
+| "같은 단계 안에서 두 번 누름": 첫 누름이 검사해 오류, 결과가 한 번 누름과 같다 | `double_pressing_step_3_next_with_an_empty_name_is_the_same_as_one_press` (오류 줄 하나, 3단계에 머묾. 포커스는 보지 않는다) |
+| "키보드 Enter·Space(`detail` 0)": 늘 그 단추의 일 | `keyboard_{enter,space}_on_each_step_button_does_its_job_every_time` (1→2→3단계, 빈 이름 두 번 검사, 4단계, 만들기 요청 1번) |
+
+- 12-23 HEAD 4d83187b: chromium-390·chromium-360·webkit-390 모두 8개 중 4개 실패(시험 1·2·3·1단계). 시험 3은 지금 두 번째 누름이 시즌을 만들어 초대 시트까지 간다. 1단계는 3단계까지 간다. 4단계 dblclick·같은 단계·키보드 넷은 지금도 통과(되돌림 막기).
+- 변형(버린 사본, 단추 `onclick`): `detail >= 2`면 버림(맞는 꼴) → 8개 통과. 3단계에서만 버림 → 1단계 시험 실패. "시즌 만들기"는 막지 않음 → 시험 3 실패. `detail !== 1`이면 버림(키보드도 버림) → 키보드 둘 실패.
 
 ## 바꾼 기존 테스트(acceptance-change)
 

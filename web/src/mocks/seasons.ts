@@ -29,6 +29,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Answer, type Icon } from './state';
 import { apiUrl } from './apiUrl';
+import { isKnownAccount } from './auth';
 
 const SEASON_CODE = '7K3MQ9TD';
 const OFFLINE_CODE = '0FF11NE0';
@@ -317,9 +318,10 @@ export function azitSeasonsOf(match: (nickname: string) => boolean): Joined[] {
 		.filter((j) => (j.azitOnly ? match(j.azitOnly.by) : j.invite_code === 'J01N-BBBB'))
 		.sort((a, b) => (a.reveal_at < b.reveal_at ? 1 : a.reveal_at > b.reveal_at ? -1 : 0));
 }
+/** 내가 답한 시즌(J01N-*): 쓰던 번호 계정의 것이다. 처음 오는 번호는 답한 적이 없어 시즌 탭·요약·답 목록·기념품 어디에도 없다(#730) */
+export const myJoined = (): Joined[] => (isKnownAccount() ? joinedList().filter((j) => !j.azitOnly) : []);
 function joinedSeasons() {
-	return joinedList()
-		.filter((j) => !j.azitOnly)
+	return myJoined()
 		.map((j) => ({
 			closed: j.closed,
 			invite_code: j.invite_code,
@@ -333,6 +335,10 @@ function joinedSeasons() {
 /** 코드로 찾는다(J01N-*). 아니면 undefined */
 export function joinedByCode(raw: string): Joined | undefined {
 	return joinedList().find((j) => normalize(j.invite_code) === normalize(raw));
+}
+/** 지금 계정이 답한 시즌(J01N-*)을 코드로 찾는다. 처음 오는 번호는 없다(시즌 탭 `joinedSeasons()`와 같은 기준) */
+export function myJoinedByCode(raw: string): Joined | undefined {
+	return isKnownAccount() ? joinedByCode(raw) : undefined;
 }
 const joinedRevealed = (j: Joined) => Date.now() >= Date.parse(j.reveal_at);
 function joinedInvite(j: Joined) {
@@ -530,11 +536,11 @@ const ownerHandlers = [
 	http.get(apiUrl('/season-options'), () => HttpResponse.json(SEASON_OPTIONS)),
 	// 내가 답한 시즌(J01N-*, #260): 코드로 열리고 요약에 내 답이 있다
 	http.get(apiUrl('/invites/:code'), ({ params }) => {
-		const j = joinedByCode(String(params.code));
+		const j = myJoinedByCode(String(params.code));
 		return j ? HttpResponse.json({ season: joinedInvite(j) }) : undefined;
 	}),
 	http.get(apiUrl('/invites/:code/summary'), ({ params }) => {
-		const j = joinedByCode(String(params.code));
+		const j = myJoinedByCode(String(params.code));
 		if (!j) return undefined;
 		if (!state.loggedIn) return unauthorized();
 		if (j.privateOnly) {
@@ -554,7 +560,7 @@ const ownerHandlers = [
 		});
 	}),
 	http.post(apiUrl('/invites/:code/reveal-seen'), ({ params }) => {
-		const j = joinedByCode(String(params.code));
+		const j = myJoinedByCode(String(params.code));
 		if (!j) return undefined;
 		if (!state.loggedIn) return unauthorized();
 		if (j.privateOnly) return err(403, 'not_participant');

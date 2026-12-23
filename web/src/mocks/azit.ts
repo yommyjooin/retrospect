@@ -8,10 +8,9 @@
 // - 번호 끝자리 4891~4895로 로그인하면 GET /me/azit의 keepsakes가 고정 상태다(쓰던 번호: 닉네임 "털실"과 아이콘). 4891 목록 없음, 4892 곧 올 것만(공개일은 다음 12월 25일 19시), 4893 받은 것만(둘, 근거 답 없음), 4894 받은 것 둘 + 곧 올 것, 4895 목록 넘침(곧 올 것 하나 + 받은 것 아홉). (#489, #543)
 import { http, HttpResponse } from 'msw';
 import { exampleSeasons, type ExampleSeason } from './answers';
-import { isKnownAccount } from './auth';
 import { lookupKey } from './azit-key';
 import { apiUrl } from './apiUrl';
-import { azitSeasonsOf, joinedAll, joinedAnswers, joinedByCode, mockSeasonRevealAt, participant } from './seasons';
+import { azitSeasonsOf, joinedAnswers, myJoined, joinedByCode, mockSeasonRevealAt, participant } from './seasons';
 import { cleanNickname, FORBIDDEN, isProfaneKey, nickKey, VISIBLE } from './profile';
 import { err, OTHERS, state, unauthorized } from './state';
 
@@ -39,9 +38,9 @@ function visibleAnswerIds(s: ExampleSeason): string[] {
 /** 내 기념품(계약 azits MyKeepsake). upcoming이 먼저(공개일 이른 순), 그다음 received(해 늦은 순) */
 export function myKeepsakes(): MyKeepsake[] {
 	const seasons = exampleSeasons().map((s) => ({ revealAt: s.reveal_at, ids: visibleAnswerIds(s) }));
-	// 내가 답한 시즌(J01N-*, 시즌 탭 "함께한 시즌"): 공개가 지났으면 받은 기념품이다(계약 azits "기념품 셈"). 남의 아지트 배치용(azitOnly)·나만 보는 답만 있는 시즌은 아니다
-	for (const j of isKnownAccount() ? joinedAll() : []) {
-		if (j.azitOnly || j.privateOnly) continue;
+	// 내가 답한 시즌(J01N-*, 시즌 탭 "함께한 시즌"): 시즌 탭·요약이 보이는 계정에만 있다(seasons.ts `joinedSeasons`). 공개 전 시즌은 곧 올 기념품, 공개가 지났으면 받은 기념품이다(계약 azits "기념품 셈"). 남의 아지트 배치용(azitOnly)·나만 보는 답만 있는 시즌은 아니다
+	for (const j of myJoined()) {
+		if (j.privateOnly) continue;
 		seasons.push({ revealAt: j.reveal_at, ids: joinedAnswers(j).filter((a) => a.is_mine && !a.is_private).map((a) => a.id) });
 	}
 	if (participant()) seasons.push({ revealAt: mockSeasonRevealAt(), ids: state.mine.filter((a) => !a.is_private).map((a) => a.id) });

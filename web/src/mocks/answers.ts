@@ -20,7 +20,7 @@
 // - GET /invites/{code}/answers의 author_nickname은 계약대로 그 사람의 답만 거른다(빈 값·두 번·형식 틀림 400 invalid_nickname, 모르는 닉네임은 빈 목록). 내 링크 시즌(POST /seasons로 만든 시즌)의 답 목록·남기기는 그 시즌의 질문만 본다. (#501)
 import { http, HttpResponse } from 'msw';
 import { lookupKey } from './azit-key';
-import { joinedAnswers, joinedByCode, ownedQuestion, ownedQuestionIds, seasonGate } from './seasons';
+import { joinedAnswers, myJoinedByCode, ownedQuestion, ownedQuestionIds, seasonGate } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
 import { apiUrl } from './apiUrl';
 
@@ -151,7 +151,7 @@ export const answerHandlers = [
 	http.get(apiUrl('/invites/:code/answers'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const code = String(params.code);
-		const j = joinedByCode(code);
+		const j = myJoinedByCode(code);
 		if (!j) {
 			const gate = await seasonGate(code);
 			if (gate) return gate;

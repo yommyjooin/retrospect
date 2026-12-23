@@ -143,6 +143,12 @@
 		}
 	}
 
+	/**
+	 * 이어진 누름(click의 detail ≥ 2, flows 10 "이어진 누름"): 같은 자리의 아래 주 버튼을 거듭 누르면 두 번째부터는 새 단계의 버튼에 떨어진다. 버린다.
+	 * 키보드 Enter·Space는 detail 0이라 늘 일을 한다
+	 */
+	const isRepeatPress = (e: MouseEvent) => e.detail >= 2;
+
 	function back() {
 		if (step > 1) void show((step - 1) as Step);
 	}
@@ -483,9 +489,9 @@
 
 	<BottomAction>
 		{#if step < 4}
-			<button type="button" class="btn primary" onclick={next}>{m.next}</button>
+			<button type="button" class="btn primary" onclick={(e) => !isRepeatPress(e) && next()}>{m.next}</button>
 		{:else}
-			<button type="button" class="btn primary" disabled={busy} onclick={() => create()}
+			<button type="button" class="btn primary" disabled={busy} onclick={(e) => !isRepeatPress(e) && create()}
 				>{busy ? m.creating : m.create}</button
 			>
 		{/if}
