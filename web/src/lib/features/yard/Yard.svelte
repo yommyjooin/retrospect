@@ -19,6 +19,7 @@
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
 	import type { EntryBubble } from './bubbles';
+	import InviteBubbleText from './InviteBubbleText.svelte';
 	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import { nextPick, SPARKLE_MS } from './sparkle';
@@ -279,10 +280,7 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>
-							<span class="line who">{invite.speaker}</span>
-							{#each invite.lines as line (line)}<span class="line">{line}</span>{/each}
-						</p>
+						<InviteBubbleText {invite} />
 					{:else}
 						<p>{#each messages.entryHint as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
@@ -361,10 +359,6 @@
 		display: block;
 	}
 	/* 말하는 이 줄: 굵은 라벨, 색은 메타(system.md 4-1 본문·라벨 표) */
-	.who {
-		font: var(--t-label);
-		color: var(--tx-meta);
-	}
 	strong.line {
 		font: var(--t-body-strong);
 	}

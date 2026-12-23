@@ -16,3 +16,7 @@
 
 ## 다음 시작점
 - `web/src/lib/features/yard/invite-text.ts`, `web/src/routes/i/[code]/+page.svelte`(`enter`, `inviteLines`, `closeCenter`)
+
+## QA 반려와 고침
+- 반려: 공개 후 마당(`RevealedYard`)의 말하는 이 줄이 본문 모양이었다(system.md 55·59: --t-label, --tx-meta).
+- 고침: 글 덩어리를 `features/yard/InviteBubbleText.svelte` 한 부품으로 모아 `Yard`·`RevealedYard`가 같이 쓴다(스타일 한 곳).

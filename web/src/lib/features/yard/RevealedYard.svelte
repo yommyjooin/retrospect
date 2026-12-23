@@ -31,6 +31,7 @@
 	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
+	import InviteBubbleText from './InviteBubbleText.svelte';
 	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import OrnamentBall from './OrnamentBall.svelte';
@@ -422,10 +423,7 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>
-							<span class="line">{invite.speaker}</span>
-							{#each invite.lines as line (line)}<span class="line">{line}</span>{/each}
-						</p>
+						<InviteBubbleText {invite} />
 					{:else}
 						<p>{#each centerLines as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
