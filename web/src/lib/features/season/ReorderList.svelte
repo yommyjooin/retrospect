@@ -389,8 +389,8 @@
 	}
 	.hint {
 		margin: 8px 0 0;
-		font: var(--t-meta);
-		color: var(--meta);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 	.hint:empty {
 		display: none;

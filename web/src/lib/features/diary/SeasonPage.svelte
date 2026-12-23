@@ -541,7 +541,7 @@
 	/* 공개 전 안내 한 줄(목록 맨 위) */
 	.note {
 		margin-bottom: 12px;
-		font: var(--t-meta);
-		color: var(--tx-meta);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 </style>

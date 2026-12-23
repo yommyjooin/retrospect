@@ -25,6 +25,7 @@ import {
   type FailMode,
 } from "./helpers";
 import type { FakeApi } from "../flow-04/fake-api";
+import { CARD_NAMES, STEP1, setCard, stepHeading } from "../flow-04/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -76,8 +77,10 @@ const SCREENS: Screen[] = [
   {
     id: "seasons_new",
     where: "/seasons/new",
+    // 1단계가 다 그려짐: 단계 제목과 세트 카드 radio(flows 10 1단계). #731(12-21 "테마 칸은 없애고")로 1단계에 글 칸이 없다
     loaded: async (p) => {
-      await expect(p.getByRole("textbox").first()).toBeVisible();
+      await expect(stepHeading(p, STEP1)).toBeVisible();
+      for (const name of CARD_NAMES) await expect(setCard(p, name)).toBeVisible();
     },
   },
   { id: "diary_season", where: "/diary/{seasonId}" },

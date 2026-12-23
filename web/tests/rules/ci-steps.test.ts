@@ -205,15 +205,21 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// #714 2차 묶음 장면 다섯 파일
 		const scene714 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714-scene\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(scene714?.[1]?.split(' ').sort()).toEqual(['azit-window', 'keepsake-room', 'living-yard', 'tree-ring', 'yard-pause']);
-		// #730 A 묶음 여섯 파일
+		// #730 A·B 묶음 열두 파일
 		const feedback730 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-730\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(feedback730?.[1]?.split(' ').sort()).toEqual([
 			'bubble-sheet-height',
 			'create-double-press',
 			'create-name-error',
 			'create-theme',
+			'manage-table-rows',
+			'note-text-size',
+			'pencil-beside-text',
+			'question-row-gap',
 			'read-sheet-me-ring',
-			'start-cards-shape'
+			'read-sheet-me-ring-3b1',
+			'start-cards-shape',
+			'write-pill-2a'
 		]);
 		// #714 1b 묶음 일곱 파일
 		const feedback714b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);

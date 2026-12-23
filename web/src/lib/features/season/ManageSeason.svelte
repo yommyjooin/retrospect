@@ -839,11 +839,15 @@
 		background: #fff;
 		overflow: hidden;
 	}
+	/* 정보 표 줄(#730 8B): 이름 한 층, 값과 › 한 층. 값이 줄 폭을 쓴다 */
 	.row {
-		display: flex;
+		display: grid;
+		grid-template-columns: 1fr 18px;
+		grid-template-areas: 'k k' 'v a';
 		align-items: center;
-		gap: 12px;
-		min-height: var(--row-h);
+		align-content: center;
+		gap: 2px 8px;
+		min-height: 72px;
 		padding: 10px 14px;
 		border: 0;
 		background: none;
@@ -857,14 +861,17 @@
 	.row + .row {
 		border-top: 1px solid var(--hair);
 	}
+	.row.locked {
+		grid-template-columns: 1fr;
+		grid-template-areas: 'k' 'v';
+	}
 	.key {
-		flex: none;
-		width: 96px;
+		grid-area: k;
 		font: var(--t-label);
 		color: var(--sub);
 	}
 	.val {
-		flex: 1;
+		grid-area: v;
 		min-width: 0;
 		font: var(--t-body);
 		color: var(--ink);
@@ -872,6 +879,9 @@
 	}
 	.locked .val {
 		color: var(--sub);
+	}
+	.row .arr {
+		grid-area: a;
 	}
 	.arr {
 		font: var(--t-row);
@@ -930,7 +940,7 @@
 		color: var(--meta);
 	}
 	.note {
-		font: var(--t-body);
+		font: var(--t-note);
 		color: var(--tx-sub);
 	}
 	.note.strong {

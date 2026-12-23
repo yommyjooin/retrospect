@@ -67,6 +67,7 @@
 	--t-button: 700 var(--fs-4) / var(--lh-ui) var(--f-body);
 	--t-button-s: 700 var(--fs-3) / var(--lh-ui) var(--f-body);
 	--t-error: 700 var(--fs-2) / var(--lh-body) var(--f-body);
+	--t-note: 400 var(--fs-2) / var(--lh-body) var(--f-body);
 	--t-meta: 400 var(--fs-1) / var(--lh-ui) var(--f-body);
 	--t-meta-strong: 700 var(--fs-1) / var(--lh-ui) var(--f-body);
 	--t-preview: 400 var(--fs-2) / 1.5 var(--f-body);

@@ -259,7 +259,7 @@
 			{/if}
 			<button bind:this={editButton} type="button" class="tool" onclick={() => (sheetOpen = true)}>
 				<span class="pill">
-					<PixelIcon glyph="pencil-tool" />
+					<PixelIcon glyph="pencil-text" />
 					<span>{messages.bubbleEditButton}</span>
 				</span>
 			</button>
@@ -430,7 +430,7 @@
 		font: var(--t-row);
 	}
 	.start-card .tx span {
-		font: var(--t-meta);
+		font: var(--t-note);
 	}
 	.start-card .chev {
 		flex: none;

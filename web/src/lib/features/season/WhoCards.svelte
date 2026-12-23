@@ -67,8 +67,8 @@
 		font: var(--t-row);
 	}
 	.line {
-		font: var(--t-body);
-		color: var(--sub);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 	.chk {
 		position: absolute;

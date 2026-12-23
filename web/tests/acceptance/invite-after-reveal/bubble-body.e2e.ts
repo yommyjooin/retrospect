@@ -5,7 +5,7 @@
 // 공개 후에도 초대 말풍선이 뜨는 진입에는 첫 진입 안내가 없다, 분기표 "처음 온 사람 × 공개 전·공개 후·닫힌 시즌 × 공개 전·후",
 // "로그인한 사람 × 이 시즌 처음", 00-common-states.md 0-16 초대 말풍선 줄(날짜는 열린 시즌 × 공개 전만), 문구 docs/content/reveal-after-invite-copy-717.md.
 // 말하는 이 줄은 셋 모두 그대로("{주인}님이 회고에 초대했어요" / 닉네임 없으면 "회고에 초대받았어요"). 처음 한 번, 누를 때까지(01 Q1-2).
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { CODE } from '../flow-03/fake-api';
 import {
 	AFTER_REVEAL_NOW,
@@ -167,6 +167,34 @@ test.describe('bubble body follows the yard picture: device clock and reveal tim
 	});
 });
 
+/**
+ * 초대 말풍선 상자 안에서, 말풍선을 빼고 그 점 바로 아래에 있는 누를 수 있는 것(button·a·role=button)이 트리 버튼("트리: …")인 점.
+ * 말풍선 가운데에 가까운 점부터 4px 격자로 찾는다. 클래스 이름을 보지 않는다
+ */
+async function treePointUnderBubble(page: Page, bubble: Locator): Promise<{ x: number; y: number }> {
+	await anyTree(page).first().evaluate((e) => e.setAttribute('data-td-tree', ''));
+	await bubble.evaluate((e) => e.setAttribute('data-td-bubble', ''));
+	const at = await page.evaluate(() => {
+		const b = document.querySelector('[data-td-bubble]');
+		if (!b) return null;
+		const r = b.getBoundingClientRect();
+		const cx = r.left + r.width / 2;
+		const cy = r.top + r.height / 2;
+		const pts: { x: number; y: number; d: number }[] = [];
+		for (let x = r.left + 2; x <= r.right - 2; x += 4)
+			for (let y = r.top + 2; y <= r.bottom - 2; y += 4) pts.push({ x, y, d: Math.hypot(x - cx, y - cy) });
+		pts.sort((p, q) => p.d - q.d);
+		for (const pt of pts) {
+			const under = document.elementsFromPoint(pt.x, pt.y).filter((e) => !b.contains(e));
+			const hit = under.map((e) => e.closest('button, a, [role="button"]')).find((e) => e !== null);
+			if (hit && hit.hasAttribute('data-td-tree')) return { x: pt.x, y: pt.y };
+		}
+		return null;
+	});
+	if (!at) throw new Error('말풍선 아래가 트리인 점이 없다');
+	return at;
+}
+
 test.describe('no entry hint on an entry with the invite bubble after reveal (01 화면 순서 2)', () => {
 	test('after_reveal_entry_with_the_invite_bubble_shows_no_entry_hint_until_the_next_entry', async ({ page }) => {
 		await installWorld(page, { serverNow: AFTER_REVEAL_NOW, closed: false });
@@ -181,9 +209,10 @@ test.describe('no entry hint on an entry with the invite bubble after reveal (01
 		// 안내는 약 2.5초 뒤, 또는 누름·키로 사라진다. 그래서 기기 시계를 멈추고(안내가 떠 있으면 떠 있는 채로) 키를 누르지 않고 본다
 		const now = await page.evaluate(() => Date.now());
 		await page.clock.pauseAt(now + 2_000);
-		const box = await bubble.boundingBox();
-		if (!box) throw new Error('말풍선 상자가 없다');
-		await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+		// 말풍선 위의 누름은 아래로 지나간다(01 화면 순서 2). 아래가 얼굴이면 얼굴 말풍선이 열리므로(폭에 따라 자리가 다르다),
+		// 말풍선 안에서 바로 아래 누를 수 있는 것이 트리인 점을 골라 누른다
+		const at = await treePointUnderBubble(page, bubble);
+		await page.touchscreen.tap(at.x, at.y);
 		await expect(inviteBubble(page)).toHaveCount(0);
 		// 누름이 트리로 지나가 읽기 시트가 열린다. 그 위에서도, 뒤로 가기로 시트를 닫은 뒤에도(Esc 없이) 안내가 없다
 		await expect(page.getByRole('dialog')).toBeVisible();

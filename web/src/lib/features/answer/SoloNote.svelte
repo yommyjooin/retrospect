@@ -44,7 +44,7 @@
 		background: var(--paper2);
 	}
 	.note {
-		font: var(--t-body);
+		font: var(--t-note);
 		color: var(--tx-sub);
 		padding-bottom: 12px;
 	}
