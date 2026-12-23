@@ -19,6 +19,7 @@ export { keepsakeLine } from './keepsake-line';
 export type { KeepsakeLineKind } from './keepsake-line';
 // 아지트 탭 되돌리기 설정과 장면 "봄" 표시(#489)
 export { AZIT_TAB_ON } from './tab-switch';
+export { cachedMyAzit } from './api';
 export { claimKeepsakeScene, claimShelfScene, seoulYear } from './scene-keys';
 export { bubbleEnabled } from './bubble-flag';
 export { messages as azitMessages } from './messages';

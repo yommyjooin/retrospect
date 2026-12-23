@@ -148,10 +148,8 @@
 	let firstReveal = $state(false);
 	/** 새로 온 사람의 첫 연출이 끝날 때까지 미뤄 둔 토스트(시안 6-2C) */
 	let heldNotice: string | null = null;
-	/** 공개 후 마당 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선) */
+	/** 공개 후 마당 가운데 말풍선(첫 진입 안내) */
 	let center = $state<CenterBubble | null>(null);
-	/** 공개일 질문 말풍선을 이 페이지에서 띄웠다(읽기 시트를 처음 닫을 때 한 번, 2-7) */
-	let rqShown = false;
 	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
 	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
@@ -1375,14 +1373,9 @@
 	}
 
 	// --- 공개 후: 읽기 시트 닫기·넘겨보기 자리(#201) ---
-	/** 읽기 시트를 닫는다. 읽는 사람이 처음 닫으면 공개일 질문 말풍선(2-7, 함께한 사람·시즌 주인만) */
+	/** 읽기 시트를 닫는다. 어떤 닫기에도 말풍선은 없다(12-23 #714, 앞 판의 공개일 질문 말풍선을 없앴다) */
 	function closeRead() {
 		history.back();
-		const hasRevealQuestion = season?.questions.some((q) => q.phase === 'after_reveal') ?? false;
-		if (canRead && hasRevealQuestion && !rqShown) {
-			rqShown = true;
-			center = 'reveal_question';
-		}
 	}
 
 	/** 답 목록을 다시 받는다. 받았으면 true */
@@ -1676,7 +1669,6 @@
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
-			pulse={mine.size === 0}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 		/>
@@ -1696,7 +1688,6 @@
 		{focus}
 		{meSparkle}
 		tour={tourOn && tourKind === 'before'}
-		pulse={mine.size === 0}
 		ontourend={endTour}
 		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
 	/>

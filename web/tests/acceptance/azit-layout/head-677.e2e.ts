@@ -37,7 +37,6 @@ import {
 import {
   AZIT_PATH,
   AZIT_TAB_ON,
-  COPY,
   SHELF_KEY,
   failedLine,
   itemOf,
@@ -51,6 +50,7 @@ import {
   waitRoom,
 } from "../azit-tab/helpers";
 import { openVisit, O } from "../azit-bubble/world";
+import { LOADING_SPOKEN, spokenHas } from "../feedback-714/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -694,7 +694,11 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
       .toBeGreaterThan(0);
     // 응답을 그렸다: 받은 기념품 항목이 보이고 불러오는 중 줄이 없다
     await expect(itemOf(page, 2025)).toBeVisible();
-    await expect(page.getByText(COPY.loading, { exact: true })).toHaveCount(0);
+    await expect
+      .poll(() => spokenHas(page, LOADING_SPOKEN), {
+        message: "불러오는 중이 끝났다",
+      })
+      .toBe(false);
     await eachWidth(page, async (w) => {
       const f = await headFacts(page, null);
       expectBareHead(f, `${w} 짓기 전`);
@@ -727,7 +731,11 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
     await expect
       .poll(() => held, { message: "GET /me/azit 붙잡음" })
       .toBeGreaterThan(0);
-    await expect(page.getByText(COPY.loading, { exact: true })).toBeVisible();
+    await expect
+      .poll(() => spokenHas(page, LOADING_SPOKEN), {
+        message: "불러오는 중(#714 R1: 화면 읽기 글)",
+      })
+      .toBe(true);
     // GET /me/profile은 이미 "털실"을 주었다. 머리 닉네임은 GET /me/azit에서만 온다
     await expect
       .poll(
@@ -736,6 +744,7 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
           api.callsTo("GET /auth/me").length,
       )
       .toBeGreaterThan(0);
+    await expect(page.locator("h1")).toBeVisible();
     const before = await headFacts(page, OWNER);
     expectBareHead(before, "390 불러오는 중");
     expect(before.nick, "불러오는 중에는 닉네임이 없다").toBeNull();
@@ -746,12 +755,16 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
     expectSameBox(after.head!, before.head!, "390: 받은 뒤 머리");
   });
 
-  test("when_coming_back_to_the_azit_tab_the_old_nickname_is_not_shown_while_my_azit_loads_again", async ({
+  // 12-22 #714 1b R4(목록 캐시, PM 규칙): 한 세션 안에서 다른 탭에 갔다가 돌아오면 이전 값을 바로 보이고 뒤에서 한 번 다시 부른다.
+  // 같은 계정의 앞서 받은 닉네임은 다시 받는 동안에도 머리에 있다. 앞 판 이름(#677)
+  // when_coming_back_to_the_azit_tab_the_old_nickname_is_not_shown_while_my_azit_loads_again은 이 규칙과 반대라 바꿨다.
+  // 계정이 바뀐 경우(앞 계정 닉네임이 보이지 않음)는 ../feedback-714b/list-cache-accounts.e2e.ts가 본다.
+  test("when_coming_back_to_the_azit_tab_the_nickname_already_received_stays_while_my_azit_is_asked_again", async ({
     page,
   }) => {
     ON();
     const api = await openMine(page, OWNER);
-    await waitNick(page, OWNER);
+    const first = await waitNick(page, OWNER);
     // 다른 탭에 갔다가 돌아온다. 그 사이 다시 부른 GET /me/azit은 붙잡는다(같은 문서, 다시 열지 않는다)
     await tabLink(page, "다이어리").click();
     await expect.poll(() => new URL(page.url()).pathname).toBe("/diary");
@@ -769,12 +782,11 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
       .poll(() => held, { message: "돌아와서 다시 부른 GET /me/azit" })
       .toBeGreaterThan(0);
     await expect(page.locator("h1")).toBeVisible();
-    const before = await headFacts(page, OWNER);
-    expectBareHead(before, "다시 불러오는 중");
-    expect(
-      before.nick,
-      "다시 불러오는 중에는 앞서 받은 닉네임도 띄우지 않는다",
-    ).toBeNull();
+    // 응답이 오기 전: 앞서 받은 닉네임이 그대로 머리에 있다(캐시)
+    const before = await waitNick(page, OWNER);
+    expectNamedHead(before, "다시 받는 중(캐시)");
+    expectSameBox(before.h1!.box, first.h1!.box, "다시 받는 중 h1");
+    expect(held, "뒤에서 한 번 다시 부른다").toBe(1);
     g.open();
     const after = await waitNick(page, OWNER);
     expectNamedHead(after, "다시 받은 뒤");
@@ -793,13 +805,24 @@ test.describe("my azit head nickname: when there is none (12-22 #677)", () => {
     });
     await seedDeviceKeys(page, [SHELF_KEY]);
     const g = gate();
+    let held = 0;
     api.on("GET /me/azit", async (_c, a) => {
       const r = a.meAzit();
+      held += 1;
       await g.wait;
       return r;
     });
     await page.goto(AZIT_PATH);
-    await expect(page.getByText(COPY.loading, { exact: true })).toBeVisible();
+    // 페이지 기다림(GET /auth/me)에도 "불러오는 중"을 읽으므로 방 요청이 붙잡힌 것을 먼저 기다린다
+    await expect
+      .poll(() => held, { message: "GET /me/azit 붙잡음" })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => spokenHas(page, LOADING_SPOKEN), {
+        message: "불러오는 중(#714 R1: 화면 읽기 글)",
+      })
+      .toBe(true);
+    await expect(page.locator("h1")).toBeVisible();
     const before = await headFacts(page, LONG);
     expectBareHead(before, "360 불러오는 중");
     g.open();

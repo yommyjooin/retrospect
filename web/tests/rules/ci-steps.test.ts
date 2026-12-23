@@ -196,6 +196,18 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			'people-preview',
 			'read-sheet-rows'
 		]);
+		// #714 1b 묶음 일곱 파일
+		const feedback714b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714b?.[1]?.split(' ').sort()).toEqual([
+			'arrival-postcard',
+			'azit-loading',
+			'list-cache',
+			'list-cache-accounts',
+			'list-cache-changes',
+			'list-cache-edits',
+			'list-cache-more',
+			'reveal-bubble'
+		]);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);

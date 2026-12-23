@@ -14,7 +14,7 @@
 	import { auth, markLoggedOut } from '#lib/features/auth/index.js';
 	import { untrack } from 'svelte';
 	import { SessionGate } from '../session-gate.svelte';
-	import { ArrivalScene, AZIT_TAB_ON, MyAzit, claimShelfScene } from '#lib/features/azit/index.js';
+	import { ArrivalScene, AZIT_TAB_ON, MyAzit, cachedMyAzit, claimShelfScene } from '#lib/features/azit/index.js';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
@@ -26,7 +26,9 @@
 	let shelf = $state(false);
 
 	// 세션 확인의 끝 셋(#609): 로그인함 → 방, 401 → 웹 첫 주소, 확인 실패 → 방 그림 + 목록 자리 "불러오기 실패" 줄 + 다시 시도하기
+	// 받아 둔 방이 있으면(목록 캐시, #714: 첫 책장 장면 확인을 이미 거친 화면이다) 처음부터 그린다. 세션 확인은 그대로 돈다
 	const gate = new SessionGate({
+		initialReady: auth.status === 'in' && cachedMyAzit() !== undefined,
 		onIn: async () => {
 			shelf = await claimShelfScene();
 		}
@@ -82,5 +84,5 @@
 		<ArrivalScene kind="shelf" onplace={() => (shelf = false)} />
 	{/if}
 {:else}
-	<Loading background="var(--bg)" />
+	<Loading dots={400} background="var(--bg)" />
 {/if}

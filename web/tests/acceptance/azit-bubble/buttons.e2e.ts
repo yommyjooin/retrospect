@@ -37,6 +37,7 @@ import {
 	occurrences,
 	tabTo
 } from './world';
+import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -156,7 +157,7 @@ test.describe('bubble edit button and pause button (12-21 #644)', () => {
 		await page.mouse.move(1, 1);
 		await expect(resumeBadge(page)).toHaveAccessibleName(COPY.resumeBadge);
 		await expectIconAndText(resumeBadge(page), COPY.resumeText);
-		expect((await resumeBadge(page).innerText()).includes(COPY.pauseText), '▶일 때 "멈추기" 글자가 없다').toBe(false);
+		expect((await resumeBadge(page).innerText()).includes(COPY.pauseText), '▶일 때 "정지" 글자가 없다').toBe(false);
 		expect(COPY.resumeBadge).toContain(COPY.resumeText);
 	});
 
@@ -321,7 +322,7 @@ test.describe('bubble buttons are absent (12-21 #644)', () => {
 		});
 		await page.goto('/azit');
 		await expect(myRoom(page)).toBeVisible();
-		await expect(page.getByText('불러오는 중…', { exact: true })).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 		await expect(editButton(page)).toHaveCount(0);
 		await expect(anyBadge(page)).toHaveCount(0);
 		release();

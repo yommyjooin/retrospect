@@ -103,3 +103,12 @@
 ## #691 acceptance-change (test-designer 12-22)
 
 12-22 대표 "답화면 A1"(#691): 머리 [고치기]가 없고 글 칸을 눌러 고친다. 고칠 때 머리 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도, Q3-691a B)이고, 바뀐 글 없이 닫기 ×·Esc·뒤로를 누르면 글쓰기가 닫힌다(Q3-691d A). 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 "저장"이다(Q3-691c A). 이 폴더에서 바꾼 테스트와 앞 이름은 `../my-answer/README.md` "#691" 절 "acceptance-change" 표에 있다. 명세: `docs/design/flows/03-answer.md` "글 칸을 눌러 고치기".
+
+## #717 날짜 고정 (test-designer 12-23)
+
+가짜 API의 기본 공개일(`nextChristmas`)은 실제 날짜로 정해져 서울 2026-12-23부터 2027-12-25가 된다. 화면은 0-16 규칙대로 "답은 2027년 12월 25일에 함께 공개돼요"를 보여, "12월 25일"을 바로 찾는 `personBubble` 시험 2개가 main에서 실패했다(구현은 명세대로). 공개일 글자를 보는 아래 시험은 기기 시계(`pinDeviceClock`, 서울 2026-12-20 12:00), 공개일(서울 2026-12-25 0시), 가짜 서버 시계(같은 때)를 함께 고정한다(`helpers.ts` `SAME_YEAR_BEFORE_REVEAL`). 기대 글자는 그대로다(acceptance-change).
+
+| 파일 | 시험 |
+|---|---|
+| `yard.e2e.ts` | `tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers`, `tapping_an_empty_spot_closes_the_back_figure_bubble`, `reveal_chip_stays_below_a_two_line_name` |
+| `sheet.e2e.ts` | `tapping_a_person_row_closes_the_sheet_and_shows_the_nickname_bubble_in_the_yard` |

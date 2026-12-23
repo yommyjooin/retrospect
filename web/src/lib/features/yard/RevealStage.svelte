@@ -124,8 +124,6 @@
 
 	let skipBtn = $state<HTMLButtonElement>();
 	let mineBtn = $state<HTMLButtonElement>();
-	/** 내 사람 버튼에 키보드 초점이 있나. 버튼은 보이지 않는 누르는 곳이라 초점 표시는 고리가 맡는다(#714) */
-	let mineFocus = $state(false);
 
 	/** 다음 진행으로 바꾼다. 안내가 끝나면서 포커스가 내 사람 버튼에 있었으면 건너뛰기로 옮긴다(reveal-spec 2절) */
 	function commit(next: Run) {
@@ -395,7 +393,7 @@
 					</span>
 				{/each}
 				{#if meRing}
-					<span class="mering" class:focus={mineFocus} data-reveal-me-mark style:left="{meRing.left}px" style:top="{meRing.top}px">
+					<span class="mering" data-reveal-me-mark style:left="{meRing.left}px" style:top="{meRing.top}px">
 						<svg
 							width={ring.w * g.cell}
 							height={ring.h * g.cell}
@@ -404,7 +402,7 @@
 							focusable="false"
 						>
 							{#each ring.cells as c (`${c.x}.${c.y}`)}
-								<rect x={c.x} y={c.y} width="1" height="1" fill={c.ink ? '#141414' : '#F5C842'} />
+								<rect x={c.x} y={c.y} width="1" height="1" class={c.ink ? 'ink' : 'gold'} />
 							{/each}
 						</svg>
 					</span>
@@ -444,8 +442,6 @@
 					type="button"
 					class="mine"
 					bind:this={mineBtn}
-					onfocus={() => (mineFocus = mineBtn?.matches(':focus-visible') ?? false)}
-					onblur={() => (mineFocus = false)}
 					aria-label={messages.myLight}
 					style:width="{MW}px"
 					style:height="{MH}px"
@@ -557,6 +553,12 @@
 		position: absolute;
 		display: block;
 	}
+	.mering .ink {
+		fill: var(--ink);
+	}
+	.mering .gold {
+		fill: var(--gold);
+	}
 	.mering {
 		position: absolute;
 		display: block;
@@ -613,7 +615,7 @@
 		z-index: 6;
 		transform: translateX(-50%);
 		padding: 0 6px;
-		border: 1.5px solid #141414;
+		border: 1.5px solid var(--ink);
 		border-radius: 5px;
 		background: var(--cta);
 		color: var(--cta-ink);
@@ -676,7 +678,7 @@
 		outline: none;
 	}
 	/* 윗변 없는 점선 테두리: 윗변이 있으면 발끝 줄 위로 올라와 옆 사람 그림을 덮는다 */
-	.mering.focus::after {
+	.layers:has(.mine:focus-visible) .mering::after {
 		content: '';
 		position: absolute;
 		inset: 0 -6px -6px;

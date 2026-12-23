@@ -24,7 +24,8 @@
 	import { APP_TABS } from '../app-tabs';
 
 	// 세션 확인의 끝 셋(#609): 로그인함 → 목록, 401 → 웹 첫 주소, 확인 실패 → 목록 받기 실패 모양 + 다시 시도하기
-	const gate = new SessionGate();
+	// 이미 로그인한 채 다른 탭에서 돌아왔으면 처음부터 그린다(목록 캐시: 받아 둔 목록이 점 없이 바로 보인다, #714). 세션 확인은 그대로 돈다
+	const gate = new SessionGate({ initialReady: auth.status === 'in' });
 	$effect(() => {
 		void untrack(() => gate.run());
 	});

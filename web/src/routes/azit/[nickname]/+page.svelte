@@ -68,5 +68,5 @@
 	{/key}
 	<TabBar items={APP_TABS} current="" />
 {:else}
-	<Loading label="" background="var(--bg)" />
+	<Loading dots={400} background="var(--bg)" />
 {/if}
