@@ -71,10 +71,16 @@ async function styleOf(l: Locator): Promise<TextStyle> {
 	});
 }
 
-function expectNote(st: TextStyle, where: string): void {
+/** 안내 글의 크기·굵기·줄 간격(색은 면이 정한다) */
+function expectNoteShape(st: TextStyle, where: string): void {
 	expect(st.fontSize, `${where} "${st.text}" 글자 크기`).toBe(14);
 	expect(st.fontWeight, `${where} 굵기`).toBe(400);
 	expect(Math.abs(st.lineRatio - 1.6), `${where} 줄 간격 ${st.lineRatio.toFixed(3)}`).toBeLessThanOrEqual(0.05);
+}
+
+/** 종이·장면 면 위 안내 글: 모양 + 색 --tx-sub(그 면에서 푼 값) */
+function expectNote(st: TextStyle, where: string): void {
+	expectNoteShape(st, where);
 	expect(st.color, `${where} 색 = --tx-sub`).toBe(st.txSub);
 }
 
@@ -224,11 +230,39 @@ test.describe('note text is 14px --t-note (#730 10 A)', () => {
 		expectNote(await styleOf(textEl(page, '링크를 받은 친구들과 함께 남겨요.')), '누가 카드');
 	});
 
-	test('azit_start_card_description_is_note_text', async ({ page }) => {
-		await useNormalBubbleEdition(page.context());
-		await openMine(page, { bubbles: [], keepsakes: [] });
-		expectNote(await styleOf(textEl(page, '질문을 직접 만들고 함께할 사람을 초대해요')), '시작 카드 설명');
-	});
+	for (const [id, line, cardName] of [
+		['new_season', '질문을 직접 만들고 함께할 사람을 초대해요', '새 시즌 만들기'],
+		['enter_code', '초대받은 시즌에 함께해요', '초대 코드로 들어가기']
+	] as const) {
+		test(`azit_start_card_description_is_note_text_${id}`, async ({ page }) => {
+			// 크기·굵기·줄 간격은 안내 글. 색은 면이 정한다(system.md 1-4·5-2): 카드 바탕이 --cta면 --cta-ink, 아니면 --tx-sub
+			await useNormalBubbleEdition(page.context());
+			await openMine(page, { bubbles: [], keepsakes: [] });
+			const el = textEl(page, line);
+			const st = await styleOf(el);
+			expectNoteShape(st, `시작 카드 설명(${id})`);
+			const face = await el.evaluate((e) => {
+				let card: Element | null = e.closest('a');
+				if (!card) card = e.parentElement;
+				const probe = (token: string, prop: 'color' | 'backgroundColor') => {
+					const p = document.createElement('span');
+					p.style[prop] = `var(${token})`;
+					(card ?? e).appendChild(p);
+					const v = getComputedStyle(p)[prop];
+					p.remove();
+					return v;
+				};
+				return {
+					bg: card ? getComputedStyle(card).backgroundColor : '',
+					cta: probe('--cta', 'backgroundColor'),
+					ctaInk: probe('--cta-ink', 'color')
+				};
+			});
+			const want = face.bg === face.cta ? face.ctaInk : st.txSub;
+			const which = face.bg === face.cta ? '--cta-ink(강조 면)' : '--tx-sub(종이 면)';
+			expect(st.color, `시작 카드 설명(${id}, 카드 "${cardName}") 색 = ${which}`).toBe(want);
+		});
+	}
 
 	test('bubble_sheet_order_hint_is_note_text', async ({ page }) => {
 		await useNormalBubbleEdition(page.context());
