@@ -5,9 +5,10 @@ import {
   accessibleName,
   escapeRe,
   exactly,
+  openMyAnswerEditor as openMyAnswerEditorFrom,
   tree as questionTree,
 } from "../flow-01/helpers";
-import { CODE, type Question } from "./fake-api";
+import { CODE, ME, type Question } from "./fake-api";
 
 export {
   closeWriter,
@@ -109,9 +110,39 @@ export const peopleTab = (p: Page) =>
 /** 손잡이(ui README: "크게 보기" / "원래 크기로") */
 export const grip = (p: Page) =>
   readSheet(p).getByRole("button", { name: /^(크게 보기|원래 크기로)$/ });
-/** 질문 줄의 펼침 버튼: 이름이 정확히 질문 글, aria-expanded가 있다 */
+/**
+ * 질문 줄의 펼침 버튼(aria-expanded). 이름은 "{질문}", 읽는 사람 시트에서 내 답이 있으면 "{질문}, 내 답 있음"
+ * (12-22 밤 #714, 07 "[질문] 칸: 접힌 줄과 펼침" 접근성). 둘 다 받는다. 정확한 이름은 exactFoldRow로 본다.
+ */
 export const foldRow = (p: Page, x: Question) =>
-  readSheet(p).getByRole("button", { name: x.text, exact: true });
+  readSheet(p).getByRole("button", {
+    name: new RegExp(`^${escapeRe(x.text)}(, ${MINE_ROW_SUFFIX})?$`),
+  });
+/** #714: 읽는 사람 [질문] 접힌 줄 이름의 꼬리(내 답이 있을 때) */
+export const MINE_ROW_SUFFIX = "내 답 있음";
+/** #714: 접힌 줄을 이름 그대로 찾는다. mine이면 "{질문}, 내 답 있음", 아니면 "{질문}" */
+export const exactFoldRow = (p: Page, x: Question, mine: boolean) =>
+  readSheet(p).getByRole("button", {
+    name: mine ? `${x.text}, ${MINE_ROW_SUFFIX}` : x.text,
+    exact: true,
+  });
+/**
+ * #714: 펼친 [질문] 줄의 내 답 카드. 카드 전체가 단추 하나이고 "(나)"가 보인다(07 "펼침" 표 "내 답 있음" 줄).
+ * 접근 이름은 content-writer("내 답, 고치기" 류)라 보지 않는다. 남의 답 카드에는 "(나)"가 없다.
+ * 펼친 줄이 하나일 때 쓴다(펼친 줄마다 내 카드가 있다).
+ */
+export const myCards = (p: Page) =>
+  readSheet(p).getByRole("button").filter({ hasText: /\(나\)/ });
+/** #714: 이 본문이 든 내 답 카드 */
+export const myCardWith = (p: Page, body: string) =>
+  myCards(p).filter({ hasText: body });
+/**
+ * #714: 내 답이 없는 질문을 펼치면 남의 카드 목록 맨 아래에 "이 질문에 답 쓰기" 줄(07 "펼침" 표, 시안 r5).
+ * 펼친 줄이 하나일 때 쓴다(펼친 줄마다 같은 이름이다).
+ */
+export const WRITE_LINE = "이 질문에 답 쓰기";
+export const writeLines = (p: Page) =>
+  readSheet(p).getByRole("button", { name: new RegExp(escapeRe(WRITE_LINE)) });
 /** 질문 줄 오른쪽 칩(흐름 02와 같은 이름) */
 export const writeChip = (p: Page, x: Question) =>
   readSheet(p).getByRole("button", { name: `${x.text}, 쓰기`, exact: true });
@@ -225,6 +256,28 @@ export async function unfold(page: Page, x: Question): Promise<void> {
   await expect(row).toHaveAttribute("aria-expanded", "true");
 }
 
+/**
+ * #714: 질문 줄을 펼치고 그 안의 내 답 카드(이 본문)를 눌러 내 답 고치기로 간다(07 "펼침" 표 "내 답 있음 × 열린 시즌").
+ * 고치기 상태(입력칸에 포커스, 쓸 수 있음)가 될 때까지 기다린다. 카드가 내 답 읽기로 열어도 글 칸을 한 번 눌러 고치기로 간다
+ * (흐름 01 openMyAnswerEditor). 고치기 상태로 바로 여는지는 ../feedback-714-w2/read-sheet-rows.e2e.ts가 본다.
+ */
+export async function openMyCardEditor(
+  page: Page,
+  x: Question,
+  body: string,
+): Promise<void> {
+  await unfold(page, x);
+  await openMyAnswerEditorFrom(page, myCardWith(page, body));
+}
+
+/** #714: 질문 줄을 펼치고 맨 아래 "이 질문에 답 쓰기" 줄을 눌러 새 답 글쓰기를 연다 */
+export async function openWriteLine(page: Page, x: Question): Promise<void> {
+  await unfold(page, x);
+  await expect(writeLines(page)).toHaveCount(1);
+  await writeLines(page).click();
+  await expect(page.locator("textarea")).toBeVisible();
+}
+
 /** 시트의 닫기 버튼으로 읽기 시트를 닫는다 */
 export async function closeReadSheet(page: Page): Promise<void> {
   await readSheet(page)
@@ -236,6 +289,22 @@ export async function closeReadSheet(page: Page): Promise<void> {
 /** 지금 보이는 답 카드의 닉네임(위에서 아래로). 카드 이름 앞의 닉네임만 */
 export async function cardNicknames(page: Page): Promise<string[]> {
   return namesBeforeComma(readSheet(page), answerCards(page), CARD_NAME);
+}
+
+/**
+ * #714: 읽는 사람이 펼친 줄의 카드 차례. 내 카드(글에 "(나)")는 ME, 남의 카드는 닉네임(위에서 아래로).
+ * 내 카드는 이제 넘겨보기 카드가 아니라 고치기 단추라 cardNicknames에 들지 않을 수 있다(07 "펼침" 표).
+ * 내 카드가 남의 카드보다 모두 위인지는 comesBefore로 확인하고, 아니면 던진다.
+ */
+export async function readerCardOrder(page: Page): Promise<string[]> {
+  const mine = await myCards(page).count();
+  const othersLoc = answerCards(page).filter({ hasNotText: /\(나\)/ });
+  const others = (await cardNicknames(page)).filter((n) => n !== ME);
+  if (mine > 0 && others.length > 0) {
+    const ok = await comesBefore(myCards(page).last(), othersLoc.first());
+    if (!ok) throw new Error("내 카드가 남의 카드보다 위가 아니다");
+  }
+  return [...Array.from({ length: mine }, () => ME), ...others];
 }
 
 /** [함께한 사람]의 사람 줄 닉네임(위에서 아래로) */

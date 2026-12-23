@@ -510,6 +510,10 @@ jobs:
           for f in before after; do
             grep -q "acceptance/yard-tour/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 초대 말풍선 본문 시즌 상태별(#717)
+          for f in bubble-body; do
+            grep -q "acceptance/invite-after-reveal/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -525,6 +529,14 @@ jobs:
           # #714 1차 묶음(연출 자리·나 고리·안내 줄·불러오기 점·기념품 이름·내 답 칩)
           for f in keepsake-name loading-center read-sheet-chip reveal-ask-line reveal-me-ring reveal-seats; do
             grep -q "acceptance/feedback-714/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #714 2차 묶음(읽기 시트 접힌 줄·함께한 사람 미리보기·얼굴 → 아지트·아직 못 보는 아지트)
+          for f in read-sheet-rows people-preview azit-links no-link before-reveal-bubble azit-locked; do
+            grep -q "acceptance/feedback-714-w2/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #714 2차 묶음 장면(트리 칸 고리·살아 있는 마당·마당 정지 단추·아지트 창밖·기념품 반짝)
+          for f in azit-window keepsake-room living-yard tree-ring yard-pause; do
+            grep -q "acceptance/feedback-714-scene/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # #714 1b 묶음(아지트 불러오기 점·공개일 질문 말풍선 없음·목록 캐시·도착 엽서)
           for f in arrival-postcard azit-loading list-cache list-cache-accounts list-cache-changes list-cache-edits list-cache-more reveal-bubble; do

@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import { PersonIcon } from '#lib/scene/index.js';
+	import { azitPathOf } from '#lib/features/azit/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import type { CommentItemWire } from '#lib/api/index.js';
@@ -27,10 +28,14 @@
 
 {#snippet row(item: CommentItemWire, mode: 'shown' | 'hidden')}
 	<li class="c">
-		<span class="av" aria-hidden="true"><PersonIcon icon={item.author_icon} size="face" cell={2} /></span>
 		<div class="cb">
 			<p class="cw">
-				<b>{item.author_nickname}{#if item.is_mine}<span class="own">{messages.me}</span>{/if}</b>
+				<!-- 쓴 사람: 얼굴 + 닉네임이 링크 하나, 그 사람의 아지트로(#714 11 자리 표 10·11). 내 한마디는 내 아지트 탭 -->
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitPathOf가 resolve로 만든 주소 -->
+				<a class="wl" href={azitPathOf(item.author_nickname, item.is_mine)}>
+					<span class="av" aria-hidden="true"><PersonIcon icon={item.author_icon} size="face" cell={2} /></span>
+					<b>{item.author_nickname}{#if item.is_mine}<span class="own">{messages.me}</span>{/if}</b>
+				</a>
 				<span class="cd">{dayLabel(item.created_at)}</span>
 			</p>
 			<p class="ct">{item.body}</p>
@@ -123,6 +128,15 @@
 		overflow: hidden;
 		box-sizing: border-box;
 	}
+	.wl {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-3);
+		min-width: 48px;
+		min-height: 48px;
+		color: inherit;
+		text-decoration: none;
+	}
 	.cb {
 		flex: 1;
 		min-width: 0;
@@ -130,8 +144,8 @@
 	.cw {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 2px 8px;
+		align-items: center;
+		gap: 0 8px;
 		font: var(--t-label);
 		color: var(--ink);
 	}

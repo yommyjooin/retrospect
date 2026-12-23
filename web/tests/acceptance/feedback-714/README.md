@@ -108,21 +108,21 @@
 | 누르면 "방 안에 놓여 있어요" 줄 없음, 튀기는 그대로 | `pressing_a_received_card_bounces_the_keepsake_and_shows_no_room_notice_line` |
 | 움직임 줄이기에서도 줄 없음 | `reduced_motion_pressing_a_card_shows_no_room_notice_line_either` |
 
-### 6. 읽기 시트 "내 답" 칩 (`read-sheet-chip.e2e.ts`)
+### 6. 읽기 시트 칩 (`read-sheet-chip.e2e.ts`) — #714 2차(12-22 밤)로 바꿈
 
-| Q7-714e 시험 문장 | 테스트 |
+앞 판(Q7-714e A "내 답 칩은 접힌 줄에만")은 #714 2차 17·18이 바꿨다: 읽는 사람 시트에는 "내 답"·"쓰기" 칩이 없다(07 "[질문] 칸: 접힌 줄과 펼침", C-714f).
+앞 판 테스트 9개(`a_folded_row_with_my_answer_shows_the_my_answer_chip` 등)를 지우고 아래로 바꿨다(acceptance-change). 자세한 시험은 `../feedback-714-w2/read-sheet-rows.e2e.ts`.
+
+| 명세 문장(#714 2차) | 테스트 |
 |---|---|
-| 접혀 있으면 칩이 보인다 | `a_folded_row_with_my_answer_shows_the_my_answer_chip` |
-| 펼치면 칩이 보이지 않고 펼친 목록 맨 위에 "(나)" 카드 | `unfolding_the_row_hides_the_my_answer_chip_and_my_card_is_at_the_top` |
-| 다시 접으면 칩이 보인다 | `folding_the_row_again_brings_the_my_answer_chip_back` |
-| (반례) 다른 접힌 줄의 칩은 그대로 | `unfolding_one_row_keeps_the_chip_on_my_other_folded_row` |
-| 고치기는 접힌 줄의 칩에서(#479 길이 남음) | `the_chip_on_a_folded_row_still_opens_my_answer_reading` |
-| (반례) 내 답이 없는 줄의 "쓰기"는 펼쳐도 그대로 | `a_row_without_my_answer_keeps_its_write_chip_when_unfolded` |
-| 나만 보는 답도 같다 | `a_private_answer_row_also_shows_its_chip_only_when_folded` |
-| 공개일 질문 카드: 목록에 내 답 카드가 있으면 칩 없음 | `the_reveal_question_card_has_no_my_answer_chip_while_my_card_is_in_its_list` |
-| 공개일 질문 카드: 내 답이 없으면 "쓰기" 그대로 | `the_reveal_question_card_keeps_write_when_i_have_no_answer_there` |
-| 닫힌 시즌도 같다 | 쓰지 않음(모호한 점 6) |
-| 함께하지 않은 사람의 읽기 시트(펼침 없음)는 바뀌지 않음 | 기존 `../flow-03/outsider.e2e.ts` |
+| 접힌 줄에 칩이 없고 이름이 "{질문}, 내 답 있음" | `a_readers_folded_row_with_my_answer_has_no_chip_and_its_name_says_my_answer_exists` |
+| 펼치면 맨 위 내 카드, 칩 없음 | `unfolding_the_row_shows_my_card_at_the_top_and_still_no_chip` |
+| 다시 접어도 칩이 없다 | `folding_the_row_again_brings_no_chip_back` |
+| 내 답 없는 줄: "쓰기" 칩 대신 펼친 줄 맨 아래 "이 질문에 답 쓰기" | `a_row_without_my_answer_has_no_write_chip_and_shows_the_write_line_when_unfolded` |
+| 나만 보는 답도 같다 | `a_private_answer_row_has_no_chip_folded_or_unfolded` |
+| 공개일 질문 카드(내 답 있음) | `the_reveal_question_card_with_my_answer_has_no_chip_and_my_card_on_top` |
+| 공개일 질문 카드(내 답 없음) | `the_reveal_question_card_without_my_answer_has_no_write_chip_and_shows_the_write_line` |
+| 함께하지 않은 사람의 읽기 시트는 바뀌지 않음 | 기존 `../flow-03/outsider.e2e.ts`, `../feedback-714-w2/read-sheet-rows.e2e.ts` "non-readers" |
 
 ## 바꾼 기존 시험(같은 커밋)
 
@@ -134,7 +134,7 @@
 - `../diary/list.e2e.ts`(4번): `shows_loading_line_while_the_season_list_is_on_its_way` → `while_the_season_list_is_on_its_way_no_loading_text_shows_but_screen_readers_hear_it`.
 - `../azit-layout/season-band.e2e.ts`(4번, 남의 아지트 시즌 안 본문): `while_loading_the_band_is_174_high_…`, `loaded_one_line_title_does_not_push_…`, `summary_{503,404}_shows_no_band_…`가 불러오는 중을 보이는 글 "불러오는 중"으로 알았다 → 화면 읽기 글로 안다. 첫 시험은 보이는 글이 없는지도 본다.
 - `../yard-loading/small-dots.e2e.ts`(4번): 다이어리 두 시험(`diary_loading_line_has_three_small_pixel_dots_…`, `with_reduced_motion_diary_small_dots_…`)을 지웠다. 내 아지트 방(부분 기다림)은 그대로.
-- 바꾸지 않음(확인함): 연출 끝 장면·마당의 "나" 글자 표 시험(`../flow-03-reveal/seats.e2e.ts`, `../reveal-participants/*`, `../flow-03/yard.e2e.ts`)은 그대로 두었다(모호한 점 1). 읽기 시트 칩 시험(`../flow-03/write.e2e.ts`·`read-sheet.e2e.ts`, `../my-answer/preview.e2e.ts`)은 칩을 접힌 줄에서만 보므로 맞는다. 다른 폴더에 "기다려도 괜찮아요"를 보는 시험은 없다.
+- 바꾸지 않음(확인함): 연출 끝 장면·마당의 "나" 글자 표 시험(`../flow-03-reveal/seats.e2e.ts`, `../reveal-participants/*`, `../flow-03/yard.e2e.ts`)은 그대로 두었다(모호한 점 1). 읽기 시트 칩 시험(`../flow-03/write.e2e.ts`·`read-sheet.e2e.ts`, `../my-answer/preview.e2e.ts`)은 #714 2차에서 바꿨다(`../feedback-714-w2/README.md` "바꾼 기존 테스트"). 다른 폴더에 "기다려도 괜찮아요"를 보는 시험은 없다.
 
 ## 모호한 점
 

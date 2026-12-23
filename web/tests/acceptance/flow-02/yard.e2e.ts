@@ -102,7 +102,9 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 		expect(await inviteButtons(page).innerText()).not.toMatch(/\d/);
 	});
 
-	test('tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers', async ({ page }) => {
+	test('tapping_a_person_shows_nickname_and_reveal_date_with_only_the_azit_link_and_no_way_to_answers', async ({ page }) => {
+		// #714 acceptance-change: 앞 판 tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers(링크 0개).
+		// 11 "공개 전 말풍선과 누르기": 닉네임 줄이 그 사람의 아지트 링크다. 답으로 가는 길은 여전히 없다
 		await pinDeviceClock(page);
 		await installApi(page, {
 			...SAME_YEAR_BEFORE_REVEAL,
@@ -113,9 +115,11 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 		await page.getByRole('button', { name: '몽글', exact: true }).click({ force: true });
 		const bubble = personBubble(page, '몽글');
 		await expect(bubble).toBeVisible();
-		// 답으로 가는 길 없음(11-18)
+		// 답으로 가는 길 없음(11-18). 링크는 아지트 하나뿐
 		await expect(bubble.getByRole('button')).toHaveCount(0);
-		await expect(bubble.getByRole('link')).toHaveCount(0);
+		await expect(bubble.getByRole('link')).toHaveCount(1);
+		const href = (await bubble.getByRole('link').getAttribute('href')) ?? '';
+		expect(decodeURIComponent(new URL(href, 'https://x.invalid').pathname)).toBe('/azit/몽글');
 		await expect(questionSheet(page)).toHaveCount(0);
 		await expect(paper(page)).toHaveCount(0);
 	});

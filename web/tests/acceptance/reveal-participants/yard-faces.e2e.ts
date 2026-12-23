@@ -1,7 +1,7 @@
 // 이슈 #679: 공개 후 마당의 얼굴 장식은 서버가 보내는 summary.participants로 그린다(answers 계약 SeasonSummary, #420).
 // 서버는 summary.ornament_roster를 보내지 않는다. 운영(0.7.0)에서 공개된 시즌 마당에 사람이 하나도 없던 버그를 막는다.
 // PM 기본(대표 답 대기, 이슈 #679 "열린 것"): 얼굴 = participants(공개 후 처음 답한 사람·답 없는 시즌 주인 포함).
-// 인원 모양(reveal-spec 6절): 1–15 big(장식 버튼 = 닉네임), 16–30 mid(누르지 않음, "나" 표만), 31 이상 stand(눈길 여덟 + 팻말).
+// 인원 모양(reveal-spec 6절): 1–15 big(장식 버튼 = 닉네임), 16–30 mid(누르지 않음, 내 장식에 칸 고리만 — 12-22 #714 R1-C, 앞 판 "나" 글자 표), 31 이상 stand(눈길 여덟 + 팻말).
 import { expect, test } from "@playwright/test";
 import {
   FACE_OTHERS,
@@ -28,8 +28,8 @@ import {
   expectServerShaped,
   faceButtonCount,
   installServerShaped,
-  naMark,
 } from "./helpers";
+import { expectMeRing } from "../feedback-714-scene/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -59,12 +59,12 @@ test.describe("two people as in the owner's report (12-22)", () => {
     expect(await faceButtonCount(page, [ME, OTHER])).toBe(2);
   });
 
-  test("my_face_in_a_two_person_yard_carries_the_na_mark", async ({ page }) => {
-    // flows 07 마당 구성: 내 장식 아래 "나". 남의 장식 이름에는 "(나)"가 없다
+  test("my_face_in_a_two_person_yard_wears_the_me_ring", async ({ page }) => {
+    // flows 07 마당 구성(12-22 #714 R1-C): 내 장식은 칸 고리, 아래 "나" 글자 없음. 남의 장식 이름에는 "(나)"가 없다
     await installServerShaped(page, OWNER_VIEW);
     await openYard(page);
     await expect(myOrnament(page, ME)).toBeVisible();
-    await expect(naMark(page)).toHaveCount(1);
+    await expectMeRing(page);
     await expect(myOrnament(page, OTHER)).toHaveCount(0);
   });
 });
@@ -83,7 +83,7 @@ test.describe("fifteen or fewer participants (big)", () => {
     expect(
       await faceButtonCount(page, [ME, ...FACE_OTHERS, PRIVATE_ONLY_OTHER]),
     ).toBe(6);
-    await expect(naMark(page)).toHaveCount(1);
+    await expectMeRing(page);
   });
 
   test("a_person_who_first_answered_after_reveal_has_a_face", async ({
@@ -98,13 +98,13 @@ test.describe("fifteen or fewer participants (big)", () => {
 });
 
 test.describe("sixteen or more participants", () => {
-  test("with_twenty_one_participants_every_face_is_on_the_tree_and_mine_is_marked_na", async ({
+  test("with_twenty_one_participants_every_face_is_on_the_tree_and_mine_wears_the_me_ring", async ({
     page,
   }) => {
     // 20명 + 답 없는 주인 = 함께한 사람 21명: mid(트리에 모두, 누르지 않음). 내 장식에 "나" 표(reveal-spec 4·6절)
     await installServerShaped(page, { seeds: crowdSeeds(20) });
     await openYard(page);
-    await expect(naMark(page)).toHaveCount(1);
+    await expectMeRing(page);
     expect(
       await faceButtonCount(page, [ME, OWNER, ...CROWD.slice(0, 19)]),
     ).toBe(0);

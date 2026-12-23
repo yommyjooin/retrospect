@@ -17,7 +17,10 @@
 	import { cssY, sceneHitBoxes, waitingSeatOrder, ME_TAG } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
+	import { azitPathOf } from '#lib/features/azit/index.js';
 	import type { EntryBubble } from './bubbles';
+	import InviteBubbleText from './InviteBubbleText.svelte';
+	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import { nextPick, SPARKLE_MS } from './sparkle';
 	import Tour from './Tour.svelte';
@@ -28,6 +31,8 @@
 		season: InviteSeason;
 		participants: readonly SeasonParticipant[];
 		bubble: EntryBubble;
+		/** 초대 말풍선 글(마당 그림을 고른 값 하나에서 부르는 쪽이 만든다, #717) */
+		invite: InviteText;
 		/** 로그인한 사람: 머리에 ←와 공유 버튼 */
 		loggedIn: boolean;
 		/** 말풍선이 닫혔다(눌림, 키, 2.5초) */
@@ -55,6 +60,7 @@
 		season,
 		participants,
 		bubble,
+		invite,
 		loggedIn,
 		onbubbleclose,
 		onTree,
@@ -119,7 +125,10 @@
 	$effect(() => {
 		const open = pick;
 		if (open === null) return;
-		const close = () => {
+		// 닉네임 줄 링크(#714)를 누르거나 키보드로 쓰는 동안에는 닫지 않는다(링크가 눌리기 전에 사라지지 않게). Tab은 링크로 가는 길이다
+		const close = (e: Event) => {
+			if (e.target instanceof Element && e.target.closest('[data-person-link]')) return;
+			if (e instanceof KeyboardEvent && e.key === 'Tab') return;
 			justClosed = open;
 			justClosedAt = performance.now();
 			pick = null;
@@ -271,10 +280,7 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>
-							{#if !season.ownerNickname}<span class="line who">{messages.inviteOwnerless}</span>{/if}
-							{#each messages.inviteBubble(day) as line (line)}<span class="line">{line}</span>{/each}
-						</p>
+						<InviteBubbleText {invite} />
 					{:else}
 						<p>{#each messages.entryHint as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
@@ -295,9 +301,15 @@
 							<p>{messages.waitingPersonBubble}</p>
 						{:else}
 							<p>
-								<strong class="line">{picked.nickname}{picked.isMe ? messages.meMark : ''}</strong><span class="line"
-									>{messages.personBubbleLine(day)}</span
-								>
+								<!-- 닉네임 줄은 그 사람의 아지트로 가는 링크(#714 11 자리 표 1·2, 높이 48, 끝 ›). 공개 안내 줄은 링크가 아니다 -->
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- azitPathOf가 resolve로 만든 주소 -->
+								<a
+									class="line plink"
+									data-person-link
+									href={azitPathOf(picked.nickname, picked.isMe)}
+									aria-label={picked.isMe ? messages.myAzitLink : messages.personAzitLink(picked.nickname)}
+									><strong>{picked.nickname}{picked.isMe ? messages.meMark : ''}</strong><span class="go" aria-hidden="true">›</span></a
+								><!-- eslint-enable svelte/no-navigation-without-resolve --><span class="line">{messages.personBubbleLine(day)}</span>
 							</p>
 						{/if}
 					</div>
@@ -352,13 +364,24 @@
 	.line {
 		display: block;
 	}
-	/* 말하는 이 줄: 굵은 라벨, 색은 메타(system.md 4-1 본문·라벨 표) */
-	.who {
-		font: var(--t-label);
-		color: var(--tx-meta);
+	/* 닉네임 줄 링크(#714): 누를 수 있는 줄. 말풍선 나머지는 누름을 장면에 넘긴다(pointer-events 없음) */
+	.plink {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 48px;
+		margin: -12px -14px 0;
+		padding: 0 14px;
+		color: var(--tx);
+		text-decoration: none;
+		pointer-events: auto;
 	}
-	strong.line {
+	.plink strong {
 		font: var(--t-body-strong);
+	}
+	.go {
+		font: var(--t-title);
 	}
 	@keyframes rise {
 		from {

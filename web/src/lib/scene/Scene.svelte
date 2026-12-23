@@ -7,11 +7,12 @@
 	- 키보드 초점(`:focus-visible`): 노랑 + 바깥 남색 받침 2px 고정(WCAG 2.4.7). 네모 outline은 없다(고대비 forced-colors만 outline).
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { drawScene } from './draw/index';
 	import { drawTreeRing } from './draw/ring';
 	import { pickPersonAt, sceneHitBoxes } from './layout/index';
-	import { prefersReducedMotion, TWINKLE_MS } from './motion/index';
+	import { createFrameLoop } from './motion/frame-loop';
+	import { prefersReducedMotion, twinkleBeat } from './motion/index';
 	import { SKY, THEME_CLASS } from './palette';
 	import type { CssBox, SceneGeom, SceneInput } from './types';
 	import { browserWatchEnv, watchSceneSize } from './watch';
@@ -32,9 +33,11 @@
 		passive?: boolean;
 		/** 장면 폭(CSS px)을 알릴 때마다. 공개 전 사람 자리 차례가 폭으로 정해진다(#678) */
 		onSize?: (width: number) => void;
+		/** 멈춤: 별 반짝을 세운다(마당 정지 단추, WCAG 2.2.2). 풀면 별 반짝이 이어진다 */
+		paused?: boolean;
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, paused = false }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -50,12 +53,12 @@
 	const boxes = $derived(geom && !passive ? sceneHitBoxes(input, geom) : []);
 	const me = $derived(new Set(input.people.filter((p) => p.isMe).map((p) => `seat:${p.seat}`)));
 
-	function paint(g: SceneGeom, scene: SceneInput) {
+	function paint(g: SceneGeom, scene: SceneInput, time: number) {
 		const ctx = canvas?.getContext('2d');
 		if (!canvas || !ctx) return;
 		if (canvas.width !== g.pixelWidth) canvas.width = g.pixelWidth;
 		if (canvas.height !== g.pixelHeight) canvas.height = g.pixelHeight;
-		drawScene(ctx, scene, g, { reducedMotion, time: performance.now() - started, backSeed });
+		drawScene(ctx, scene, g, { reducedMotion, time, backSeed });
 	}
 
 	// --- 트리 가장자리 선(#691): 키보드 초점일 때만 ---
@@ -98,15 +101,27 @@
 	});
 
 	// 구도·입력이 바뀌면 다시 그린다. 움직임 줄이기가 아니면 별이 박자마다 반짝인다.
+	// 반짝임의 시계는 그릴 때마다(requestAnimationFrame) 쌓는 시간이다: 멈추면 그 박자에서 서고 풀면 이어진다.
 	$effect(() => {
 		const g = geom;
 		const scene = input;
+		const hold = paused;
 		if (!g) return;
-		paint(g, scene);
+		const now = untrack(() => performance.now() - started);
+		paint(g, scene, now);
 		// 연출 배경(passive)은 별 반짝임을 쉬어 연출 중 메인 스레드를 비워 둔다(#282)
-		if (reducedMotion || passive) return;
-		const timer = setInterval(() => paint(g, scene), TWINKLE_MS);
-		return () => clearInterval(timer);
+		if (reducedMotion || passive || hold) return;
+		let clock = now;
+		let beat = twinkleBeat(clock, false);
+		const loop = createFrameLoop((dt) => {
+			clock += dt;
+			const next = twinkleBeat(clock, false);
+			if (next === beat) return;
+			beat = next;
+			paint(g, scene, clock);
+		});
+		loop.start();
+		return () => loop.stop();
 	});
 
 	/**
@@ -160,7 +175,8 @@
 			onblur={b.id === 'tree' ? onTreeBlur : undefined}
 			onclick={(e) => press(pressed(e, b))}
 		>
-			{#if me.has(b.id)}<span class="me" aria-hidden="true">나</span>{/if}
+			<!-- 공개 후 마당은 "나" 글자 대신 발밑 금 고리(#714, flows 06). 공개 전 마당은 지금 그대로 -->
+			{#if me.has(b.id) && input.phase !== 'after_reveal'}<span class="me" aria-hidden="true">나</span>{/if}
 		</button>
 	{/each}
 	{#if geom && overlay}{@render overlay(geom)}{/if}

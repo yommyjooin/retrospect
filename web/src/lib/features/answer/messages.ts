@@ -138,11 +138,22 @@ export const messages = {
 	/** 답 카드 이름(html arowHTML): "{닉네임}[(나)], [나만 보는 답, ]{12월 N일}, 넘겨 읽기" */
 	cardLabel: (nickname: string, isMe: boolean, isPrivate: boolean, day: string) =>
 		`${nickname}${isMe ? '(나)' : ''}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
+	/** 읽는 사람 [질문] 접힌 줄 이름(#714): 내 답이 있으면 꼬리를 붙인다(나만 보는 답뿐이어도). 칩이 없어서 이름이 알린다 */
+	foldRowMine: (q: string) => `${q}, 내 답 있음`,
+	/** 펼친 줄 맨 위 내 답 카드 이름(#714, content-writer 12-22): 열린 시즌은 고치기, 닫힌 시즌은 읽기 */
+	myCardEdit: '내 답, 고치기',
+	myCardRead: '내 답, 읽기',
+	/** 나만 보는 내 답 카드 이름: 앞에 "나만 보는 답"이 든다(화면 위 회색 줄과 같은 말) */
+	myCardPrivate: (closed: boolean) => `나만 보는 답, ${closed ? '읽기' : '고치기'}`,
+	/** 펼친 줄 맨 아래 쓰기 줄(#714): 내 답이 없는 열린 시즌 질문 */
+	writeLine: '이 질문에 답 쓰기',
 	/** [함께한 사람] 사람 줄 이름: 누르면 그 줄 아래에 답 목록이 펼쳐진다(#460, docs/content/read-sheet-459-460-copy.md 1-A). 펼침은 aria-expanded가 알린다 */
 	personLabel: (nickname: string, isMe: boolean) => `${nickname}${isMe ? '(나)' : ''}, 답 목록`,
 	/** [함께한 사람] 다른 사람 줄 오른쪽 링크(#501): 그 사람의 아지트로. 보이는 글과 읽는 이름(content-writer 12-17) */
 	azitLink: '아지트',
 	azitLinkLabel: (nickname: string) => `${nickname}의 아지트로 가기`,
+	/** 내 줄의 아지트 링크 이름(#714 11 자리 표 8) */
+	azitLinkMine: '내 아지트로 가기',
 	/** 펼친 답 줄 이름(copy 2): "{질문}, [나만 보는 답, ]{날짜}, 넘겨 읽기" */
 	personAnswerLabel: (question: string, isPrivate: boolean, day: string) =>
 		`${question}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,

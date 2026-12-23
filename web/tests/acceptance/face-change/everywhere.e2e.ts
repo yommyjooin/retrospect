@@ -16,7 +16,7 @@ import {
   type FakeApi as YardApi,
 } from "../flow-03/fake-api";
 import {
-  answerCard,
+  myCards,
   myOrnament,
   openReadSheet,
   openYard,
@@ -186,10 +186,11 @@ test("after_changing_the_face_the_read_sheet_answer_card_and_people_row_show_the
   await openYard(page);
   await openReadSheet(page);
   await unfold(page, q(0));
-  await expect(answerCard(page, ME)).toBeVisible();
+  // #714: 읽는 사람의 내 카드는 펼친 줄 맨 위 "(나)" 카드(넘겨 읽기 카드가 아니다)
+  await expect(myCards(page)).toBeVisible();
   await expectDrawnFrom(
     page,
-    answerCard(page, ME),
+    myCards(page),
     AFTER,
     BEFORE,
     "읽기 시트 내 답 카드",
@@ -229,7 +230,7 @@ test("after_changing_the_face_a_reload_still_shows_the_new_face_everywhere", asy
   await unfold(page, q(0));
   await expectDrawnFrom(
     page,
-    answerCard(page, ME),
+    myCards(page),
     AFTER,
     BEFORE,
     "새로고침한 읽기 시트",
@@ -246,8 +247,8 @@ test("after_changing_the_nickname_the_yard_and_read_sheet_show_the_new_name_and_
   await expect(myOrnament(page, ME)).toHaveCount(0);
   await openReadSheet(page);
   await unfold(page, q(0));
-  await expect(answerCard(page, NEW_NAME)).toBeVisible();
-  await expect(answerCard(page, ME)).toHaveCount(0);
+  await expect(myCards(page).filter({ hasText: NEW_NAME })).toBeVisible();
+  await expect(myCards(page).filter({ hasText: ME })).toHaveCount(0);
   await peopleTab(page).click();
   await expect(personRow(page, NEW_NAME)).toBeVisible();
   await expect(personRow(page, ME)).toHaveCount(0);
@@ -277,7 +278,7 @@ test("after_changing_both_a_reload_shows_the_new_face_with_the_new_name", async 
   await unfold(page, q(0));
   await expectDrawnFrom(
     page,
-    answerCard(page, NEW_NAME),
+    myCards(page).filter({ hasText: NEW_NAME }),
     AFTER,
     BEFORE,
     "둘 다 바꾸고 새로고침한 읽기 시트",

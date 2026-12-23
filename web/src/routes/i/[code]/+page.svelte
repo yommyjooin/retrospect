@@ -102,6 +102,8 @@
 	import {
 		entryBubble,
 		inviteBubbleSeen,
+		inviteDue,
+		inviteText,
 		leaveToOrigin,
 		noteYardNavigation,
 		yardBackLabel,
@@ -158,6 +160,14 @@
 	let revealWithoutMe = $state(false);
 	/** 카카오에서 남기기로 돌아와 들어올 때 첫 연출을 미뤘다(#430): 연출은 남긴 뒤에 연다 */
 	let revealAfterLeave = false;
+	/** 시트·넘겨보기·글쓰기·확인·로그인이 마당을 덮고 있다: 뒤 마당의 움직이는 것은 선다(#714) */
+	const yardCovered = $derived(
+		page.state.sheet !== undefined ||
+			page.state.writer !== undefined ||
+			page.state.flip !== undefined ||
+			page.state.login !== undefined ||
+			page.state.confirm !== undefined
+	);
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
 	const revealOpen = $derived(
 		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
@@ -331,7 +341,10 @@
 			bubble = null;
 			// 둘러보기 공개 후 판(#462): 연출이 열리는 진입·닫힌 시즌의 함께하지 않은 사람에게는 없다. 뜨는 진입에는 첫 진입 안내가 없다
 			const revealPending = canRead && viewer !== null && !viewer.revealSeen;
-			if (!revealPending && !(res.value.closed && !canRead) && (await tourPending('after'))) {
+			// 함께하지 않은 사람의 처음 진입은 초대 말풍선 하나(공개 후에도, 닫힌 시즌에서도, #717). 뜨는 진입에는 첫 진입 안내·둘러보기가 없다
+			if (await inviteDue(res.value.code, { isParticipant: canRead, hasAnswer: mine.size > 0 })) {
+				center = 'invite';
+			} else if (!revealPending && !(res.value.closed && !canRead) && (await tourPending('after'))) {
 				center = null;
 				tourKind = 'after';
 			} else {
@@ -363,6 +376,13 @@
 		view = 'yard';
 		await resumeKakao(res.value.code);
 	}
+
+	/** 초대 말풍선 글: 마당 그림을 고르는 `revealed` 하나에서 본문도 정한다(#717) */
+	const inviteLines = $derived(
+		season
+			? inviteText(season, revealed, revealDay(season.revealAt))
+			: { speaker: '', lines: [] as readonly string[] }
+	);
 
 	/** 진입 말풍선을 정한다. 'tour'는 말풍선이 아니라 둘러보기(공개 전 판) 예약이다 */
 	function setEntryBubble(b: EntryChoice) {
@@ -520,6 +540,12 @@
 		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }), { state: { manageFromYard: true } });
 	}
 
+	/** 공개 후 마당 가운데 말풍선을 닫는다. 초대 말풍선은 이 기기에서 다시 띄우지 않는다 */
+	function closeCenter(kind: CenterBubble) {
+		center = null;
+		if (kind === 'invite' && season) void inviteBubbleSeen(season.code);
+	}
+
 	function closeBubble(kind: 'invite' | 'hint') {
 		bubble = null;
 		if (kind === 'invite' && season) void inviteBubbleSeen(season.code);
@@ -612,6 +638,8 @@
 		temp: boolean;
 		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
 		loaded: boolean;
+		/** 내 답 읽기를 글 칸에 들어온 채로 연다(바뀐 글 없는 고치기, #714): 읽기 시트 펼친 줄의 내 답 카드 */
+		editing?: boolean;
 	};
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
@@ -659,12 +687,13 @@
 	 * - read: 서버 본문만. 기기 저장분을 채우지 않고, 남은 고치던 글은 지운다(탭을 닫았다 다시 연 뒤, Q3-479c A). 닫힌 시즌은 쓰던 글을 건드리지 않는다(#426)
 	 * - edit: 고치던 글(새로고침) 또는 서버 본문
 	 */
-	async function prepareWriter(questionId: string, view: WriterView): Promise<WriterInit | null> {
+	async function prepareWriter(questionId: string, view: WriterView, answerId: string | null = null): Promise<WriterInit | null> {
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
 		const code = season.code;
 		const closed = season.closed;
-		const own = myAnswers.find((a) => a.questionId === questionId) ?? null;
+		// 한 질문에 내 답이 둘 이상이면 누른 그 답(answerId). 없으면 그 질문의 첫 내 답
+		const own = (answerId === null ? undefined : myAnswers.find((a) => a.id === answerId && a.questionId === questionId)) ?? myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
 		const store = await drafts();
 		// 로그인 시트를 연 채 새로고침(03 #506): 세션이 없어 서버의 내 답을 모른다. 고치기 저장분으로 불러온 고치기를 다시 연다.
@@ -734,6 +763,20 @@
 		// 내 답 읽기는 새로고침해도 다시 열린다. 새 답 쓰기는 기기에 쓰던 글이 남는다(기록은 남기지 않는다)
 		if (init.view === 'read') void keepState(state);
 		else void pushState('', state);
+	}
+
+	/**
+	 * 읽기 시트 펼친 줄의 내 답 카드(#714): 그 답을 연다. 열린 시즌은 글 칸에 들어온 고치기(바뀐 글 없음), 닫힌 시즌은 읽기 전용.
+	 * 기록·새로고침은 내 답 읽기와 같다
+	 */
+	async function openMine(a: ReadAnswer) {
+		const q = season?.questions.find((x) => x.id === a.questionId);
+		if (!q || !season) return;
+		const init = await prepareWriter(q.id, 'read', a.id);
+		if (!init) return;
+		applyWriter(init.view === 'read' && !season.closed ? { ...init, editing: true } : init);
+		const state = { sheet: page.state.sheet, writer: writerState(q.id, init.view) };
+		void keepState(state);
 	}
 
 	/**
@@ -1644,7 +1687,8 @@
 			roster={viewer?.participants ?? []}
 			loggedIn={auth.status === 'in'}
 			bubble={center}
-			onbubbleclose={() => (center = null)}
+			invite={inviteLines}
+			onbubbleclose={closeCenter}
 			onTree={openSheet}
 			onsign={openPeople}
 			onback={() => void leaveYard()}
@@ -1652,6 +1696,7 @@
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
+			covered={yardCovered}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 		/>
@@ -1661,6 +1706,7 @@
 		{season}
 		participants={viewer?.participants ?? []}
 		{bubble}
+		invite={inviteLines}
 		loggedIn={auth.status === 'in'}
 		onbubbleclose={closeBubble}
 		onTree={openSheet}
@@ -1693,6 +1739,8 @@
 			bind:tab={readTab}
 			onclose={closeRead}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
+			onedit={(a: ReadAnswer) => void openMine(a)}
+			onwrite={(q: SeasonQuestion) => void openWriter(q, true)}
 			onretry={retryAnswers}
 			onperson={(nickname: string, answerId: string) => void openFlip('person', nickname, answerId)}
 			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
@@ -1771,6 +1819,7 @@
 				ontempdelete={askDeleteTemp}
 				{busy}
 				reading={writer.view === 'read'}
+				startEditing={writer.editing === true}
 				editFromRead={writer.view === 'edit'}
 				onbody={onBody}
 				{refocus}

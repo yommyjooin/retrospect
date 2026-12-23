@@ -20,7 +20,7 @@ import {
   type Seed,
 } from "./fake-api";
 import {
-  myAnswerChip,
+  openMyCardEditor,
   openReadSheet,
   openYard,
   outsiderTree,
@@ -66,7 +66,7 @@ async function openMyQ0BeforeReveal(page: Page): Promise<void> {
 async function openMyQ0AfterReveal(page: Page): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
-  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+  await openMyCardEditor(page, q(0), OWNER_Q0);
   await expect(paper(page)).toHaveValue(OWNER_Q0);
 }
 
