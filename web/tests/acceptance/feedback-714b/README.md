@@ -22,6 +22,7 @@
 - 가짜 API는 있는 것을 고치지 않고 쓴다: 시즌 탭 `../flow-14/fake-api.ts`, 다이어리·계정 둘 `../diary/fake-api.ts`·`../diary/accounts.ts`, 내 아지트·남의 아지트 `../azit-tab/fake-api.ts`, 공개 후 마당 `../flow-03/fake-api.ts`, 시즌 만들기·관리 `../flow-04/fake-api.ts`. 세 목록을 한 세상에 묶는 것은 `world.ts`.
 - **기다림은 조건으로만**: 요청을 붙잡고(`holdApi`, 문에 갇힌 수를 셈) 풀어 준다. 응답 본문은 요청을 받은 때 정한다(늦게 온 앞 계정 응답은 앞 계정 값을 싣는다). 시간을 짐작하는 기다림은 없다. 시계를 쓰는 시험(R3)은 `page.clock`을 멈추고 `runFor`로만 옮긴다.
 - **불러오기 점**: `../feedback-714/helpers.ts` `loadingDotGroups`(aria-hidden 안 같은 크기·색·부모의 정사각 셋). 화면 읽기 글은 aria 스냅숏(`spokenHas`), 보이는 글은 `visibleTextsMatching`(1×1 화면 읽기 전용 글은 세지 않음).
+- **목록 화면 프레임만 센다(#727)**: 뒤로 가기는 주소를 먼저 바꾸고, 떠나는 화면(시즌 안 화면·마당·프로필 수정)이 몇 프레임 남는다. 주소로 고른 프레임 중 보이는 h1이 목록 화면 제목(시즌 탭 "시즌", 다이어리 "다이어리", 내 아지트 "나의 아지트…")이 아닌 것은 세지 않는다(`world.ts` `onListScreen`). h1이 없는 프레임은 센다.
 - **"한 프레임도 보이지 않음"**: 페이지 안에서 `requestAnimationFrame`마다 그리고 DOM이 바뀔 때마다(MutationObserver) 화면 글을 적는다(`world.ts` `startFrames`, `../diary/accounts.ts` `textWatch`, `reveal-bubble.e2e.ts` `watchBubble`). 적은 것 중 하나라도 걸리면 실패.
 - **목록 캐시 "한 번 다시 부름"**: 돌아온 뒤 그 API 요청이 문에 정확히 하나 갇힌다(`expectHeld` 수 1). 갇힌 동안 화면에 앞서 받은 목록이 있고 점이 없다.
 - **기기 저장소**: localStorage, sessionStorage, IndexedDB 모든 저장소, Cache Storage 응답 본문, `document.cookie`에서 목록 글(시즌 이름, 다이어리 제목, 기념품 이름)을 찾는다.

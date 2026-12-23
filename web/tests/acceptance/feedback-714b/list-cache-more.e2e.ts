@@ -67,6 +67,7 @@ import {
   startFrames,
   twoFrames,
   SEASON_A,
+  onListScreen,
 } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -149,8 +150,7 @@ async function backToAzit(page: Page): Promise<void> {
   await expect.poll(() => pathOf(page)).toBe(AZIT);
 }
 
-const onAzit = async (page: Page) =>
-  (await readFrames(page)).filter((f) => f.path === AZIT);
+const onAzit = async (page: Page) => onListScreen(await readFrames(page), AZIT);
 
 test.describe("after changing the nickname or face the my azit shows no old value (00 list again)", () => {
   test("after_changing_the_nickname_the_my_azit_head_never_shows_the_old_nickname", async ({
@@ -295,7 +295,7 @@ async function toManage(page: Page): Promise<void> {
 }
 
 const onSeasonTab = async (page: Page) =>
-  (await readFrames(page)).filter((f) => f.path === SEASONS);
+  onListScreen(await readFrames(page), SEASONS);
 
 test.describe("after entering by code or closing or reopening the season tab shows no old value (00 list again)", () => {
   test("after_entering_a_season_by_invite_code_the_season_tab_never_shows_the_list_from_before", async ({
@@ -451,7 +451,7 @@ test.describe("diary with several pages comes back up to the pages received and 
       .slice(before)
       .map((c) => c.query.get("cursor"));
     expect(again[0], "다시 받기는 첫 쪽부터(커서 없음)").toBeNull();
-    const frames = (await readFrames(page)).filter((f) => f.path === "/diary");
+    const frames = onListScreen(await readFrames(page), "/diary");
     expect(
       frames.filter((f) => f.dots > 0),
       `기다림 점이 나온 프레임: ${fmtFrames(frames)}`,

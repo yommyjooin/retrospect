@@ -77,6 +77,7 @@ import {
   startFrames,
   twoFrames,
   type Screen,
+  onListScreen,
 } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -88,8 +89,8 @@ const staleFrames = async (
   old: string,
   fresh: string,
 ) =>
-  (await readFrames(page)).filter(
-    (f) => f.path === path && f.has.includes(old) && !f.has.includes(fresh),
+  onListScreen(await readFrames(page), path).filter(
+    (f) => f.has.includes(old) && !f.has.includes(fresh),
   );
 
 // ---------------------------------------------------------------- 다이어리 시즌 안에서 바꾼 뒤
@@ -151,8 +152,8 @@ test.describe("after changing an answer inside a diary season the diary list wai
         })
         .toBe(1);
       await twoFrames(page);
-      const before = (await readFrames(page)).filter(
-        (f) => f.path === "/diary" && f.has.includes(T_YEAR_END),
+      const before = onListScreen(await readFrames(page), "/diary").filter(
+        (f) => f.has.includes(T_YEAR_END),
       );
       expect(
         before,
@@ -451,8 +452,8 @@ test.describe("after saving azit bubbles the old bubble never comes back (0-17)"
     h.open();
     await expect(page.getByText(NEW_BUBBLE).first()).toBeVisible();
     await twoFrames(page);
-    const old = (await readFrames(page)).filter(
-      (f) => f.path === "/azit" && f.has.includes(OLD_BUBBLE),
+    const old = onListScreen(await readFrames(page), "/azit").filter((f) =>
+      f.has.includes(OLD_BUBBLE),
     );
     expect(old, `옛 말풍선이 보인 프레임: ${fmtFrames(old)}`).toEqual([]);
   });

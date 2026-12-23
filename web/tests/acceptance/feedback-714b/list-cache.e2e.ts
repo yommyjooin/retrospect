@@ -36,6 +36,7 @@ import {
   visitAll,
   type Screen,
   type World,
+  onListScreen,
 } from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -91,7 +92,7 @@ test.describe("coming back to a list tab in the same session (R4)", () => {
       // 응답이 오기 전에 이전 목록이 보인다
       await expect(s.itemA(page), "이전 목록이 바로 보인다").toBeVisible();
       expect(await loadingDotGroups(page), "불러오기 점 없음").toEqual([]);
-      const frames = (await readFrames(page)).filter((f) => f.path === s.path);
+      const frames = onListScreen(await readFrames(page), s.path);
       expect(frames.length, "돌아온 뒤 그린 프레임").toBeGreaterThan(0);
       expect(
         frames.filter((f) => f.dots > 0 || f.spoken),
@@ -147,7 +148,7 @@ test.describe("coming back to a list tab in the same session (R4)", () => {
       await goTab(page, s.tab, s.path);
       await expectHeld(h, s.key);
       await expect(s.itemA(page)).toBeVisible();
-      const frames = (await readFrames(page)).filter((f) => f.path === s.path);
+      const frames = onListScreen(await readFrames(page), s.path);
       expect(
         frames.filter((f) => f.dots > 0 || f.spoken),
         `${s.id}: ${fmtFrames(frames)}`,

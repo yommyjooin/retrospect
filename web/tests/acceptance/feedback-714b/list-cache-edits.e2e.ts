@@ -26,7 +26,13 @@ import {
 } from "../flow-04/helpers";
 import { newSeason } from "../flow-14/helpers";
 import { backArrow } from "../diary/helpers";
-import { fmtFrames, readFrames, seasonCard, startFrames } from "./world";
+import {
+  fmtFrames,
+  onListScreen,
+  readFrames,
+  seasonCard,
+  startFrames,
+} from "./world";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -81,7 +87,7 @@ async function toManage(page: Page): Promise<void> {
 }
 
 const onSeasonTab = async (page: Page) =>
-  (await readFrames(page)).filter((f) => f.path === SEASONS_PATH);
+  onListScreen(await readFrames(page), SEASONS_PATH);
 
 test.describe("coming back to the season tab after changing a season (R4)", () => {
   test("after_renaming_a_season_the_old_name_never_shows_on_the_season_tab", async ({

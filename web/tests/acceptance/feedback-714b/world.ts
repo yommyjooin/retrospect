@@ -373,7 +373,30 @@ export interface Frame {
   dots: number;
   /** 화면 읽기 "불러오는 중"(숨긴 글, aria-label 포함) */
   spoken: boolean;
+  /** 보이는 h1 글(빈칸 하나로 줄임). 어느 화면이 그려져 있는지 가린다 */
+  h1: string[];
 }
+
+/** 목록 화면의 h1: 탭 제목(tab-title, system.md 4-1)과 내 아지트 머리(azit-layout head-644·677) */
+const LIST_H1: Record<string, (h: string) => boolean> = {
+  "/seasons": (h) => h === "시즌",
+  "/diary": (h) => h === "다이어리",
+  "/azit": (h) => h.startsWith("나의 아지트"),
+};
+
+/**
+ * 그 주소의 목록 화면이 그려진 프레임만. 뒤로 가기(popstate)는 주소를 먼저 바꾸고, 떠나는 화면(시즌 안 화면·마당·프로필 수정, h1 = 그 화면 제목)이
+ * 새 화면을 그리기 전 몇 프레임 남는다(#727 CI, CPU 느림). 그 프레임은 목록이 아니라 세지 않는다.
+ * 보이는 h1이 없는 프레임은 센다(목록 화면이 아니라고 가릴 근거가 없다).
+ */
+export const onListScreen = (
+  frames: readonly Frame[],
+  path: string,
+): Frame[] => {
+  const ok = LIST_H1[path];
+  if (!ok) throw new Error(`목록 화면 h1을 모른다: ${path}`);
+  return frames.filter((f) => f.path === path && f.h1.every(ok));
+};
 
 /** 지금부터 프레임마다 적는다. 다시 부르면 기록을 비우고 새로 적는다 */
 export async function startFrames(
@@ -381,7 +404,13 @@ export async function startFrames(
   marks: readonly string[],
 ): Promise<void> {
   await page.evaluate((ms) => {
-    type F = { path: string; has: string[]; dots: number; spoken: boolean };
+    type F = {
+      path: string;
+      has: string[];
+      dots: number;
+      spoken: boolean;
+      h1: string[];
+    };
     const w = window as unknown as {
       __f714b?: { frames: F[]; stop: () => void };
     };
@@ -446,6 +475,9 @@ export async function startFrames(
         has: ms.filter((m) => text.includes(m)),
         dots: dotGroups(),
         spoken: spoken(),
+        h1: Array.from(document.querySelectorAll("h1"))
+          .filter((h) => h.getClientRects().length > 0)
+          .map((h) => (h as HTMLElement).innerText.replace(/\s+/g, " ").trim()),
       });
     };
     let on = true;
@@ -498,6 +530,6 @@ export const fmtFrames = (fs: readonly Frame[]) =>
     .slice(0, 12)
     .map(
       (f) =>
-        `${f.path} 점${f.dots}${f.spoken ? " 읽기" : ""} [${f.has.join("|")}]`,
+        `${f.path} h1[${f.h1.join("|")}] 점${f.dots}${f.spoken ? " 읽기" : ""} [${f.has.join("|")}]`,
     )
     .join(" / ");
