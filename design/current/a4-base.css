@@ -12,7 +12,7 @@
   --err:#A81B2E; --danger:var(--err);
   /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
   --err-on-bg:#FFB4AB;
-  --r:12px; --r-sheet:20px; --r-pill:999px; --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  --r:12px; --r-sheet:20px; --r-pill:999px; --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --shadow:0 2px 0 var(--ink); --shadow-press:none;
   /* 불러오기 점(system.md 7-1, #691): 마당 불러오는 중 글 위 픽셀 점 셋이 차례로 튄다 */
   --dot-size:8px; --dot-gap:8px; --dot-color:var(--gold); --dot-rise:12px; --dot-period:1.4s; --dot-stagger:.18s;
   /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
@@ -40,7 +40,7 @@
   --t-preview:400 var(--fs-2)/1.5 var(--f-body);
   --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
   --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
-  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+  --pad:20px; --tab-h:64px; --btn-h-fixed:52px; --btn-h-in:48px; --btn-h:var(--btn-h-fixed); --input-h:56px; --row-h:56px;
   /* 기념품 우표 열두 색(12-22 #691, system.md 7-1, 시안 azit-1222.md 우표 색 돌림 규칙) */
   --postage-0-face:#BDEFCE; --postage-0-art:#0F5727;
   --postage-1-face:#BDDAEF; --postage-1-art:#0F3957;
@@ -81,7 +81,7 @@
 .meta{color:var(--on-bg-sub);font-size:13px}
 .card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
 .btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
-.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn:active,.btn.pressed{transform:translateY(2px);box-shadow:var(--shadow-press)}
 .btn.primary{background:var(--cta);color:var(--cta-ink)}
 /* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
 .paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}

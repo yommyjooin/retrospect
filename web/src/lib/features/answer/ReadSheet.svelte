@@ -449,11 +449,13 @@
 		font: var(--t-button-s);
 		cursor: pointer;
 	}
+	.tabs button:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	.tabs button.on {
 		border-color: var(--line);
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: var(--shadow-press);
 	}
 	.lead {
 		font: var(--t-body);
@@ -593,6 +595,9 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	.wline:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	.chip {
 		flex: none;
 		padding: 4px 12px;
@@ -601,7 +606,6 @@
 		background: var(--paper);
 		color: var(--ink);
 		font: var(--t-label);
-		box-shadow: var(--shadow-press);
 	}
 	.chip.mine {
 		background: var(--cta);
@@ -693,14 +697,13 @@
 		font: var(--t-meta);
 		color: var(--meta);
 	}
-	/* 공개일 질문 카드(3-4): 종이2, 먹 테두리, 그림자 3 */
+	/* 공개일 질문 카드(3-4): 종이2, 먹 테두리, 그림자 없음 */
 	.rqcard {
 		margin: 20px 0 0;
 		padding: 12px 14px 4px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: var(--paper2);
-		box-shadow: 0 3px 0 var(--ink);
 	}
 	.rqh {
 		font: var(--t-label);

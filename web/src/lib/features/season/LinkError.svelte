@@ -63,6 +63,5 @@
 		color: var(--cta-ink);
 		font: var(--t-button);
 		text-decoration: none;
-		box-shadow: var(--shadow);
 	}
 </style>

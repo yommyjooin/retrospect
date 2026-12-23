@@ -688,8 +688,7 @@
 		outline-offset: 2px;
 	}
 	.facebtn:active:not(:disabled) .bigav {
-		transform: translateY(3px);
-		box-shadow: var(--shadow-press);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.avwrap {
 		position: relative;
@@ -705,7 +704,6 @@
 		border: 2px solid var(--ink);
 		border-radius: 50%;
 		background: var(--paper2);
-		box-shadow: var(--shadow);
 		overflow: hidden;
 		box-sizing: border-box;
 	}
@@ -721,7 +719,6 @@
 		border-radius: 50%;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 2px 0 var(--ink);
 		box-sizing: border-box;
 	}
 	.once {

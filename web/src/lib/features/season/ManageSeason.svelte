@@ -645,6 +645,7 @@
 />
 
 {#if sheet?.kind === 'title'}
+	<!-- 키보드가 올라오는 시트는 높이 예외(system.md 6절): 지금 높이 -->
 	<Sheet title={m.titleSheet} onclose={close}>
 		<div class="sb">
 			<NameField label={m.rowTitle} max={TITLE_MAX} bind:value={titleValue} {error} />
@@ -652,6 +653,7 @@
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'reveal'}
+	<!-- 달력·시각 고르기 시트도 높이 예외(system.md 6절) -->
 	<Sheet title={m.revealSheet} onclose={close}>
 		<div class="sb">
 			<p class="lead">{m.revealSheetLine}</p>
@@ -669,7 +671,7 @@
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'transition'}
-	<Sheet title={m.transitionSheet} onclose={close}>
+	<Sheet size="fit" title={m.transitionSheet} onclose={close}>
 		<div class="sb">
 			<p class="lead">{m.transitionSheetLine}</p>
 			<DateTimeRows
@@ -699,7 +701,7 @@
 		onclose={close}
 	/>
 {:else if sheet?.kind === 'who'}
-	<Sheet title={m.whoSheet} onclose={close}>
+	<Sheet size="fit" title={m.whoSheet} onclose={close}>
 		<div class="sb">
 			<WhoCards bind:value={whoValue} label={m.whoSheet} />
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -743,7 +745,7 @@
 	</QuestionEditSheet>
 {:else if sheet?.kind === 'deleteQuestion'}
 	{@const q = sheet.q}
-	<Sheet title={m.deleteQuestionTitle} onclose={close}>
+	<Sheet size="fit" title={m.deleteQuestionTitle} onclose={close}>
 		<div class="sb">
 			{#if q.hasAnswers}<p class="lead">{m.deleteQuestionLine}</p>{/if}
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -754,7 +756,7 @@
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'last'}
-	<Sheet title={m.lastTitle} onclose={close}>
+	<Sheet size="fit" title={m.lastTitle} onclose={close}>
 		<div class="sb">
 			<p class="lead">{m.lastLine}</p>
 			<button type="button" class="btn line" onclick={toDeleteSeason}>{m.toDeleteSeason}</button>
@@ -762,7 +764,7 @@
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'close'}
-	<Sheet title={m.closeTitle} onclose={close}>
+	<Sheet size="fit" title={m.closeTitle} onclose={close}>
 		<div class="sb">
 			<p class="lead">{sheet.instead ? m.closeInstead : m.closeLine}</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -771,7 +773,7 @@
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'delete'}
-	<Sheet title={m.deleteTitle} onclose={close}>
+	<Sheet size="fit" title={m.deleteTitle} onclose={close}>
 		<div class="sb">
 			<p class="lead">{m.deleteLine}</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -959,7 +961,6 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		box-shadow: 0 3px 0 var(--ink);
 		cursor: pointer;
 	}
 	.qt {

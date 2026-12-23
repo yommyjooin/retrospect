@@ -120,6 +120,8 @@
 		background: var(--paper);
 		color: var(--tx);
 		box-shadow: var(--shadow);
+		/* 창 안 단추 쌍은 48(system.md 5-1) */
+		--btn-h: var(--btn-h-in);
 		animation: pop-in 160ms ease-out;
 	}
 	h2 {
@@ -145,7 +147,7 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 52px;
+		min-height: var(--btn-h);
 		padding: 0 8px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);

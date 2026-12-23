@@ -251,7 +251,9 @@
 		background: var(--paper);
 		color: var(--ink);
 		text-decoration: none;
-		box-shadow: var(--shadow);
+	}
+	.card:active {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.top {
 		display: flex;

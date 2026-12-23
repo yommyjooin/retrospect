@@ -440,11 +440,9 @@
 		border: 2px solid var(--ink);
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	.card.main:active {
-		transform: translateY(3px);
-		box-shadow: var(--shadow-press);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.card.quiet {
 		border: 2px solid var(--on-bg);
@@ -496,7 +494,7 @@
 		white-space: nowrap;
 	}
 	.tool:active .pill {
-		transform: translateY(1px);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.tool:focus-visible {
 		outline: 3px solid var(--link);
@@ -539,7 +537,7 @@
 	}
 	/* 눌린 동안만 3px 내려앉고 노란 테두리, 손을 떼면 돌아온다 */
 	.item:has(button.card:active) {
-		transform: translateY(3px);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	button.card:active {
 		border-color: var(--gold);
