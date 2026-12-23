@@ -1,6 +1,7 @@
 // 초대 코드로 시즌 열기(계약 seasons GET /invites/{code}, answers GET /invites/{code}/summary).
 // 답 개수는 계약에 없다(#93). 사람 수(people_count)는 뒷모습 수로만 쓴다. 남의 닉네임은 서버가 볼 수 있는 계정에만 준다.
 import {
+	clearLists,
 	recordRevealSeen,
 	send,
 	type ApiResult,
@@ -151,6 +152,8 @@ export type EnterResult = LoadResult<InviteSeason> | { kind: 'wait' };
 export async function enterInvite(code: string, timeoutMs: number = FIRST_LOAD_TIMEOUT_MS): Promise<EnterResult> {
 	const res = await askInvite(code, timeoutMs);
 	if (res !== 'timeout' && !res.ok && res.status === 429) return { kind: 'wait' };
+	// 초대 코드로 들어가면 받아 둔 목록(시즌 탭)이 옛 것이 된다(flows 00 "바꾼 뒤", #714)
+	if (res !== 'timeout' && res.ok) clearLists();
 	return toLoadResult(res);
 }
 
