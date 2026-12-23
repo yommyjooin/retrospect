@@ -115,7 +115,7 @@ test.describe('visited azit bubbles', () => {
 		await expect(oldBubbleButton(page)).toHaveCount(0);
 		// #593: 목록 여럿이면 말풍선 자체가 단추 하나("가람의 말풍선. 지금 …", pause.e2e.ts). 고치기·쓰기·멈춤 단추는 없다
 		await expect(
-			page.getByRole('button', { name: /말풍선 (고치기|쓰기|멈추기|이어 보기)/ }),
+			page.getByRole('button', { name: /말풍선 (고치기|쓰기|멈추기|이어 보기)|^(정지|재생)$/ }),
 			'남의 방에 고치기·쓰기·멈춤 단추가 없다'
 		).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /말풍선/ }), '말풍선 단추는 하나뿐').toHaveCount(1);

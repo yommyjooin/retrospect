@@ -62,8 +62,8 @@ export function inviteBubbleSeen(code: string): Promise<void> {
  */
 export type RevealedHint = 'read' | 'owner' | 'outsider';
 
-/** 공개 후 마당 가운데 말풍선: 첫 진입 안내 셋 또는 공개일 질문 말풍선(2-7, 읽기 시트를 처음 닫을 때 한 번) */
-export type CenterBubble = RevealedHint | 'reveal_question' | 'invite';
+/** 공개 후 마당 가운데 말풍선: 초대 말풍선(#717)과 첫 진입 안내 셋 */
+export type CenterBubble = RevealedHint | 'invite';
 
 const revealedHintKey = (code: string): SeenKey => `seen:hint-revealed-${code}`;
 

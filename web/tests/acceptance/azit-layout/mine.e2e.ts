@@ -27,6 +27,7 @@ import {
 	scrollListTo,
 	waitFrames
 } from './helpers';
+import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -117,7 +118,7 @@ test.describe('room size does not depend on the number of keepsakes', () => {
 		const loaded = await boxOf(myRoom(page), '방(받은 뒤)');
 		api.on('GET /me/azit', (_c, a) => ({ ...a.meAzit(), delayMs: 3000 }));
 		await page.goto('/azit');
-		await expect(page.getByText('불러오는 중…', { exact: true })).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 		const loading = await boxOf(myRoom(page), '방(불러오는 중)');
 		expect(sameBox(loaded, loading), `받은 뒤 ${fmt(loaded)} / 불러오는 중 ${fmt(loading)}`).toBe(true);
 		api.on('GET /me/azit', () => ({ status: 503, body: { error: 'unavailable' } }));

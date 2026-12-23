@@ -1,7 +1,7 @@
 // 시즌 탭 목록(#260, 계약 seasons "GET /seasons", 흐름 14).
 // 참여 중 = stage가 before_reveal·revealed인 시즌(내가 주인인 시즌 + 내가 답한 시즌). past는 이번에 그리지 않는다(PM 정리 3).
 // 정렬: |reveal_at − 지금| 오름차순, 같으면 받은 순서(PM 정리 4). 숫자(남은 날·사람 수·답 수·시즌 수)는 모델에 없다.
-import { send, type SeasonPageWire } from '#lib/api/index.js';
+import { keepList, listTicket, readList, send, type SeasonPageWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { dayLabel } from '#lib/ui/day.js';
 
@@ -45,6 +45,7 @@ export function sortByNearest(cards: readonly SeasonCard[], nowMs: number): Seas
 
 /** 첫 페이지부터 next_cursor가 null이 될 때까지 받아, 한 번에 정렬한다. 한 페이지라도 실패하면 받은 것을 버린다(PM 정리 13) */
 export async function loadSeasonList(nowMs: number = Date.now()): Promise<SeasonListResult> {
+	const ticket = listTicket();
 	const api = await startSession();
 	const all: SeasonCard[] = [];
 	let cursor: string | undefined;
@@ -68,5 +69,11 @@ export async function loadSeasonList(nowMs: number = Date.now()): Promise<Season
 		if (res.data.next_cursor === null) break;
 		cursor = res.data.next_cursor;
 	}
-	return { kind: 'ok', cards: sortByNearest(all, nowMs) };
+	const cards = sortByNearest(all, nowMs);
+	// 목록 캐시(api/list-cache.ts): 보낸 뒤 비워졌거나 세션이 바뀌었으면 두지 않는다
+	keepList('seasons', cards, ticket);
+	return { kind: 'ok', cards };
 }
+
+/** 받아 둔 시즌 탭 목록(목록 캐시). 없으면 undefined */
+export const cachedSeasonList = (): SeasonCard[] | undefined => readList<SeasonCard[]>('seasons');

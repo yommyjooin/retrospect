@@ -1,6 +1,6 @@
 // 트리 키보드 초점 표시(#691): 대표 12-22 "네모박스 없애줘"의 네모는 트리 버튼의 키보드 초점 테두리였다(tree-edge.md "네모의 정체").
 // 초점 표시를 없애지 않고 모양을 바꾼다(WCAG 2.4.7): 키보드 초점이면 트리 모양을 따라 노랑 + 바깥 남색 받침, 깜빡이지 않음
-// (tree-pulse.md "접근성" 키보드 초점, tree-edge.md "상태 나누기"). 초점이 오면 반짝 쉼은 즉시 멈춘다(system.md 7-1).
+// (tree-pulse.md "접근성" 키보드 초점, tree-edge.md "상태 나누기"). 12-22 #714 R2: 마당에는 반짝 쉼이 없다(공개일 연출에서만). 초점 선만 남는다.
 // 터치로 시트를 닫으면 표시 없음(tree-edge.md "구현 제안" 3). 고대비(forced-colors)에서는 네모 outline을 그대로 둔다(tree-edge.md).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi } from '../flow-02/fake-api';
@@ -131,10 +131,13 @@ test.describe('keyboard focus on the tree (WCAG 2.4.7, tree-edge.md)', () => {
 	});
 });
 
-test.describe('keyboard focus stops the pulse (system.md 7-1 "초점이 오면 즉시 멈춤")', () => {
-	test('keyboard_focus_stops_the_pulse_and_the_pulse_does_not_return_after_focus_leaves', async ({ page }) => {
+test.describe('keyboard focus ring for a person without answers (#714 R2: 반짝 쉼 없음)', () => {
+	// 앞 판(#691): "초점이 오면 반짝 쉼이 즉시 멈추고 초점이 떠나도 다시 오지 않는다". 12-22 #714 R2로 마당에는 반짝 쉼이 없다.
+	// 남는 것: 초점 동안 고정 선이 보이고, 초점 전·뒤에는 트리 둘레에 노랑이 없다
+	// (앞 판 이름 keyboard_focus_stops_the_pulse_and_the_pulse_does_not_return_after_focus_leaves)
+	test('for_a_person_without_answers_the_tree_edge_shows_only_while_the_keyboard_focus_is_on_the_tree', async ({ page }) => {
 		await installApi(page, { others: OTHERS });
-		// 이 기기 첫 진입(초대 말풍선)을 지나 두 번째 진입에서 잰다
+		// 이 기기 첫 진입(초대 말풍선)을 지나 두 번째 진입에서 잰다(앞 판에서 반짝 쉼이 뜨던 진입)
 		await page.clock.install();
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
@@ -147,7 +150,6 @@ test.describe('keyboard focus stops the pulse (system.md 7-1 "초점이 오면 �
 		await runUntilVisible(page, tree(page));
 		await page.clock.runFor(48);
 		const clip = await treeClip(tree(page));
-		// 첫 반짝임(0–1.25초)을 사진으로 남기고, 쉼(1.5초)에 키보드 초점을 준다
 		const pre: string[] = [];
 		for (let t = 0; t <= 1_500; t += 100) {
 			await shoot(page, clip, `p${t}`);
@@ -156,8 +158,6 @@ test.describe('keyboard focus stops the pulse (system.md 7-1 "초점이 오면 �
 		}
 		let elapsed = 1_600;
 		await focusTreeByKeyboard(page);
-		// 초점 동안(1.6–2.6초, 본디 쉼): 고정 선. 둘째 반짝임(2.5–3.75초)이 오기 전에 초점을 뺀다:
-		// 초점이 반짝 쉼을 멈추지 않았다면 초점이 떠난 뒤 둘째 반짝임이 보인다
 		const during: string[] = [];
 		for (let t = 0; t <= 750; t += 250) {
 			await page.clock.runFor(250);
@@ -165,7 +165,6 @@ test.describe('keyboard focus stops the pulse (system.md 7-1 "초점이 오면 �
 			await shoot(page, clip, `k${t}`);
 			during.push(`k${t}`);
 		}
-		// 초점이 떠나면: 선도 반짝임도 없다(남은 5초 안 시간 포함)
 		await page.keyboard.press('Shift+Tab');
 		expect(await isFocused(page)).toBe(false);
 		const after: string[] = [];
@@ -176,14 +175,14 @@ test.describe('keyboard focus stops the pulse (system.md 7-1 "초점이 오면 �
 			after.push(`a${elapsed}`);
 		}
 		const ref = after.at(-1) ?? '';
-		// 기준(ref)은 끝 사진: 반짝 쉼도 첫 진입 안내(장식을 가림)도 없는 때
-		const golds: number[] = [];
-		for (const n of pre) golds.push(await colorCount(page, n, GOLD, GOLD_TOL));
-		const peak = pre[golds.indexOf(Math.max(...golds))] ?? '';
-		expect(await makeRingMask(page, peak, ref), '초점 전에 반짝이고 있었다').toBeGreaterThanOrEqual(RING_MIN);
 		for (const n of during) {
-			expect(await newColorCount(page, n, ref, GOLD, GOLD_TOL), `초점 동안 ${n}: 선이 깜빡이지 않고 보인다`).toBeGreaterThanOrEqual(RING_MIN);
+			expect(await newColorCount(page, n, ref, GOLD, GOLD_TOL), `초점 동안 ${n}: 선이 보인다`).toBeGreaterThanOrEqual(RING_MIN);
 		}
-		for (const n of after) expect(await ringShare(page, n, ref), `초점이 떠난 뒤 ${n}`).toBeLessThanOrEqual(0.15);
+		// 초점 선 자리(초점 사진 - 끝 사진)에서 초점 전·뒤 사진에 노랑이 없다: 반짝 쉼 없음
+		expect(await makeRingMask(page, during[0] ?? '', ref), '초점 선 자리').toBeGreaterThanOrEqual(RING_MIN);
+		for (const n of [...pre, ...after]) expect(await ringShare(page, n, ref), `초점 밖 ${n}: 둘레에 노랑 없음`).toBeLessThanOrEqual(0.15);
+		const grown: number[] = [];
+		for (const n of [...pre, ...after]) grown.push(await newColorCount(page, n, ref, GOLD, GOLD_TOL));
+		expect(Math.max(...grown), '초점 밖에서 새 노랑 없음').toBeLessThan(RING_MIN / 2);
 	});
 });

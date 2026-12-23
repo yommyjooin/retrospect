@@ -32,6 +32,7 @@ import {
 	type Box
 } from './helpers';
 import { O, T_XMAS, manyWorld, oneWorld, titleOf } from './visit-world';
+import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -41,7 +42,6 @@ test.beforeEach(() => {
 
 const XMAS = '2026-12-25T19:00:00+09:00';
 const BUBBLE = '시즌에 답을 남기면 기념품이 도착해요';
-const LOADING = /불러오는 중/;
 const RETRY = '다시 시도하기';
 
 /** 곧 올 것 하나 + 받은 것 열둘 = 열세 항목. 어느 화면에서도 넘친다 */
@@ -158,7 +158,7 @@ test.describe('room height follows the screen width and height', () => {
 
 			api.on('GET /me/azit', (_c, a) => ({ ...a.meAzit(), delayMs: 3000 }));
 			await page.goto('/azit');
-			await expect(page.getByText(LOADING).first()).toBeVisible();
+			await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 			boxes.push(['불러오는 중', await boxOf(myRoom(page), '불러오는 중')]);
 
 			api.on('GET /me/azit', () => ({ status: 503, body: { error: 'unavailable' } }));
@@ -180,7 +180,7 @@ test.describe('room height follows the screen width and height', () => {
 
 			api.on('GET /azits/{nickname}', (call, a) => ({ ...a.defaultReply(call), delayMs: 3000 }));
 			await page.goto(roomPath(O));
-			await expect(page.getByText(LOADING).first()).toBeVisible();
+			await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 			boxes.push(['불러오는 중', await boxOf(ownerRoom(page, O), '불러오는 중')]);
 
 			api.on('GET /azits/{nickname}', () => ({ status: 503, body: { error: 'unavailable' } }));

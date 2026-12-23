@@ -7,7 +7,7 @@
   - 함께하지 않은 사람(로그인 전 포함): 자리마다 무작위 얼굴(이름 "얼굴 장식", 들어올 때마다 다름, flows 0-12). 수는 people_count를 15까지.
     누르면 그 장식 위 말풍선 "답을 하나 남기면 누구인지 보여요"(2-4). 이름표 없음. 같은 장식을 다시 누르면 닫힌다.
   - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit). 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다.
-  - 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
+  - 가운데 말풍선(첫 진입 안내): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
   - 16명 이상(④, #282, reveal-spec 6절): n = 읽는 사람은 함께한 사람 수, 함께하지 않은 사람은 people_count. 16–30명(mid)은 트리 안 육각 배열에 모두 달고(32px, 누르지 않음, aria-hidden),
     31명 이상(stand)은 트리엔 불빛만, 눈길에 여덟(장면 엔진 standing 사람, 나 먼저 + 들어올 때마다 섞은 일곱) + 팻말 "함께한 {N}명"(N = people_count)(누르면 읽기 시트 [함께한 사람]).
     장면 배율 4(작은 화면)에서 20명 이상은 stand로 그린다. 숫자는 팻말 글만(공개 후라 개수 원칙에 걸리지 않는다, 대표 12-11).
@@ -63,8 +63,6 @@
 		onsign?: () => void;
 		/** 둘러보기 공개 후 판이 떠 있다(#462, flows 7 "마당 구성"). 시작·표시 적기는 부르는 쪽이 한다 */
 		tour?: boolean;
-		/** 트리 가장자리 반짝 쉼(#691, system.md 7-1): 내 답이 없는 사람. 둘러보기가 뜬 진입에는 하지 않는다 */
-		pulse?: boolean;
 		ontourend?: (focusTree: boolean) => void;
 		head?: Snippet;
 	};
@@ -84,7 +82,6 @@
 		onenter,
 		onsign,
 		tour = false,
-		pulse = false,
 		ontourend = () => {},
 		head
 	}: Props = $props();
@@ -256,8 +253,6 @@
 				return messages.hintOwner;
 			case 'outsider':
 				return messages.hintOutsider;
-			case 'reveal_question':
-				return messages.revealQuestionBubble;
 			default:
 				return [];
 		}
@@ -324,7 +319,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
-	<Scene {input} pulse={pulse && !tour} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
+	<Scene {input} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
 				<div class="mids" aria-hidden="true">
