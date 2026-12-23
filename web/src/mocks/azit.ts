@@ -1,16 +1,17 @@
 // 모의 API: 아지트 조회(계약 azits.md, #501).
 //
 // 모의 상태(docs/engineering/frontend.md 5절 "모의 API 상태" 아지트). 항목 하나에 한 줄로 쓴다:
-// - GET /me/azit: 내 닉네임·아이콘과 기념품. 기념품은 다이어리 예시 시즌(답이 있는 계정에만)의 보이는 답에서 계산한다. 공개 뒤 해마다 received(근거 답이 하나뿐이면 sole_answer_id), 공개 전은 upcoming. (#501)
+// - GET /me/azit: 내 닉네임·아이콘과 기념품. 기념품은 다이어리 예시 시즌(답이 있는 계정에만)과 내가 답한 시즌(J01N-*, 쓰던 번호 계정만, 나만 보는 답만 있는 시즌 빼고)의 보이는 답에서 계산한다. 공개 뒤 해마다 received(근거 답이 하나뿐이면 sole_answer_id), 공개 전은 upcoming. (#501)
 // - GET /azits/{nickname}: 모의 사람 눈오리·몽글·솔방울만 열린다. 함께한 시즌: 몽글 1개(J01N-BBBB, 큰 카드), 눈오리 8개(긴 시즌 이름·답 많은 시즌 포함), 솔방울 52개(`limit` 50이면 next_cursor). 그 밖(모르는·내 닉네임·형식 틀림)은 모두 같은 404 not_found. (#501, #543)
 // - bubbles(#552): GET /me/azit·GET /azits/{nickname} 200에 늘 있다(내 것은 닉네임을 짓기 전 []). 몽글 둘, 솔방울 하나, 눈오리 없음. 솔방울은 페이지마다 같다. PUT /me/azit/bubbles는 계약 검사 순서(401 → 409 → 400 invalid_body → 400 invalid_bubble → 200)로 정리해 저장한다(사칭 낱말은 안 막고 욕설만). 새로고침하면 처음으로. (#552)
 // - 내 닉네임을 앞뒤 빈칸이나 대소문자만 바꿔도 같은 404다(조회 키로 맞춤). (#501)
 // - 번호 끝자리 4891~4895로 로그인하면 GET /me/azit의 keepsakes가 고정 상태다(쓰던 번호: 닉네임 "털실"과 아이콘). 4891 목록 없음, 4892 곧 올 것만(공개일은 다음 12월 25일 19시), 4893 받은 것만(둘, 근거 답 없음), 4894 받은 것 둘 + 곧 올 것, 4895 목록 넘침(곧 올 것 하나 + 받은 것 아홉). (#489, #543)
 import { http, HttpResponse } from 'msw';
 import { exampleSeasons, type ExampleSeason } from './answers';
+import { isKnownAccount } from './auth';
 import { lookupKey } from './azit-key';
 import { apiUrl } from './apiUrl';
-import { azitSeasonsOf, joinedByCode, mockSeasonRevealAt, participant } from './seasons';
+import { azitSeasonsOf, joinedAll, joinedAnswers, joinedByCode, mockSeasonRevealAt, participant } from './seasons';
 import { cleanNickname, FORBIDDEN, isProfaneKey, nickKey, VISIBLE } from './profile';
 import { err, OTHERS, state, unauthorized } from './state';
 
@@ -38,6 +39,11 @@ function visibleAnswerIds(s: ExampleSeason): string[] {
 /** 내 기념품(계약 azits MyKeepsake). upcoming이 먼저(공개일 이른 순), 그다음 received(해 늦은 순) */
 export function myKeepsakes(): MyKeepsake[] {
 	const seasons = exampleSeasons().map((s) => ({ revealAt: s.reveal_at, ids: visibleAnswerIds(s) }));
+	// 내가 답한 시즌(J01N-*, 시즌 탭 "함께한 시즌"): 공개가 지났으면 받은 기념품이다(계약 azits "기념품 셈"). 남의 아지트 배치용(azitOnly)·나만 보는 답만 있는 시즌은 아니다
+	for (const j of isKnownAccount() ? joinedAll() : []) {
+		if (j.azitOnly || j.privateOnly) continue;
+		seasons.push({ revealAt: j.reveal_at, ids: joinedAnswers(j).filter((a) => a.is_mine && !a.is_private).map((a) => a.id) });
+	}
 	if (participant()) seasons.push({ revealAt: mockSeasonRevealAt(), ids: state.mine.filter((a) => !a.is_private).map((a) => a.id) });
 	const now = Date.now();
 	const received = new Map<number, string[]>();
