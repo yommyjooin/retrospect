@@ -186,13 +186,14 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			'reveal-me-ring',
 			'reveal-seats'
 		]);
-		// #714 1b 묶음 여섯 파일
+		// #714 1b 묶음 일곱 파일
 		const feedback714b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(feedback714b?.[1]?.split(' ').sort()).toEqual([
 			'arrival-postcard',
 			'azit-loading',
 			'list-cache',
 			'list-cache-accounts',
+			'list-cache-changes',
 			'list-cache-edits',
 			'reveal-bubble'
 		]);

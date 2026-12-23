@@ -1,7 +1,7 @@
 // 다이어리 화면이 두 곳(시즌 목록 화면 `/diary`, 시즌 안 화면 `/diary/{시즌 id}`)이라 받은 시즌을 한 곳에 둔다(flows 11절 "다이어리 두 단계").
 // 서버가 먼저다: 여기 값은 `GET /me/diary`로 받은 것의 복사일 뿐이고, 동작의 결과는 서버 응답으로만 바꾼다.
 // 다시 부르는 규칙(flows 11절 "다시 부르기", "더 불러온 묶음" B):
-//  - 시즌 목록 화면으로 돌아올 때: 시즌 안에서 서버 상태를 바꾼 동작이나 다시 부름이 있었으면(`dirty`) 지금까지 받은 시즌 수 N만큼 처음부터 다시 받는다
+//  - 시즌 목록 화면으로 돌아올 때: 시즌 안에서 서버 상태를 바꾼 동작이나 다시 부름이 있었으면(`dirty`) 지금까지 받은 시즌 수 N만큼 처음부터 다시 받는다(받는 동안 옛 목록을 그리지 않고 점을 보인다, #714)
 //    (limit = N을 20–50으로, 50 넘으면 next_cursor로 이어 받음). 없었으면 받은 목록을 그대로 보인다.
 //  - 시즌 안 화면의 다시 부름: 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
 import { listTicket, listTicketValid, type ListTicket } from '#lib/api/index.js';
@@ -73,7 +73,8 @@ class DiaryStore {
 	enterList(): Promise<Settled> {
 		if (this.reuse && this.status === 'ready') {
 			this.reuse = false;
-			return this.dirty ? this.loadFirst(true) : Promise.resolve('ok');
+			// 시즌 안에서 바꾼 뒤에는 고치기 전 목록을 보이지 않고, 기다림 점 뒤에 새 목록을 보인다(flows 00 "이 탭에서 바꾼 뒤", #714)
+			return this.dirty ? this.loadFirst(true, true) : Promise.resolve('ok');
 		}
 		this.reuse = false;
 		// 목록 캐시: 받은 목록이 아직 믿을 만하면 보이는 채로 뒤에서 다시 받는다(실패해도 알리지 않는다)
@@ -85,11 +86,12 @@ class DiaryStore {
 	 * 처음부터 받는다. keep이면 지금 받은 시즌 수 N만큼 받고(20–50, 50 넘으면 next_cursor로 이어 받는다),
 	 * 다 받은 뒤 한 번에 바꾼다(받는 동안 보이는 시즌 줄을 지우지 않는다, #425 C-414a)
 	 */
-	async loadFirst(keep: boolean): Promise<Settled> {
+	async loadFirst(keep: boolean, hide = false): Promise<Settled> {
 		const gen = ++this.generation;
 		const sent = listTicket();
 		const want = keep ? this.seasons.length : 0;
-		if (!keep) {
+		// hide: 받은 시즌 수만큼 다시 받되(keep) 그동안 목록을 그리지 않는다(점)
+		if (!keep || hide) {
 			this.status = 'loading';
 			this.ticket = null;
 		}
@@ -104,7 +106,7 @@ class DiaryStore {
 		}
 		if (res.kind === 'ok') {
 			// 뒤에서 다시 받는 동안 목록을 바꾸는 요청이 있었다면 이 응답은 옛 값일 수 있다: 쓰지 않고 다음에 처음부터 받는다
-			if (keep && !listTicketValid(sent)) {
+			if (keep && !hide && !listTicketValid(sent)) {
 				this.ticket = null;
 				return 'ok';
 			}
@@ -116,7 +118,7 @@ class DiaryStore {
 			return 'ok';
 		}
 		if (res.kind === 'login') return 'login';
-		if (!keep) {
+		if (!keep || hide) {
 			this.failure = res.reason;
 			this.status = 'failed';
 		}

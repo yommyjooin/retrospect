@@ -1,7 +1,6 @@
 // 트리 가장자리 선(#691, system.md 7-1, 마당에서는 키보드 초점일 때만(#714), design/explorations/1222-yard/tree-edge.md 안1).
 // 트리 모양(층·밑동·별) 둘레를 따라 노랑 2px 선을 칠한다. 키보드 초점이면 바깥에 남색 받침 2px를 더한다(WCAG 2.4.7, C40).
 // 선은 트리 칸 바깥에만 칠한다: 칸 경계를 따라 바깥 변마다 띠를 놓고 끝을 선 굵기만큼 늘려 바깥 모서리를 메운 뒤, 트리 칸은 도로 비운다.
-// 깜빡임은 이 그림을 다시 그리지 않고 캔버스의 opacity만 바꾼다(Scene.svelte).
 import { treeShapeCells } from '../sprites/yard';
 import type { SceneGeom } from '../types';
 
