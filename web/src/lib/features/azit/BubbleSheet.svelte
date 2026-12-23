@@ -361,7 +361,7 @@
 		display: block;
 		box-sizing: border-box;
 		width: 100%;
-		height: 56px;
+		height: var(--input-h);
 		padding: 0 54px 0 12px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);

@@ -447,7 +447,7 @@ jobs:
             grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 버튼 그림자·떠 있는 것·단추 크기와 시트 높이 규칙(#691 조각 A)
-          for f in shadow floating size-and-sheet; do
+          for f in shadow floating size-and-sheet input-height; do
             grep -q "acceptance/button-rules/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 마당 내 답 지우기(#525)

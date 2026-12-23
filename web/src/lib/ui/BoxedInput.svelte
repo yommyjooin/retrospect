@@ -199,7 +199,7 @@
 	.box {
 		flex: 1;
 		min-width: 0;
-		height: var(--btn-h);
+		height: var(--input-h);
 		display: grid;
 		place-items: center;
 		background: var(--paper);

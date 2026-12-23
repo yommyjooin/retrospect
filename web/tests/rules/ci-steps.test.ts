@@ -120,9 +120,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// + 글 칸을 눌러 고치기·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(#691) 다섯 파일
 		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'focus-color', 'more-menu-box', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'save-states', 'sheet-height', 'tap-to-edit', 'temp-saved']);
-		// 버튼 그림자·떠 있는 것·단추 크기와 시트 높이 규칙(#691 조각 A) 세 파일
+		// 버튼 그림자·떠 있는 것·단추 크기와 시트 높이 규칙(#691 조각 A) 네 파일
 		const buttonRules = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/button-rules\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(buttonRules?.[1]?.split(' ').sort()).toEqual(['floating', 'shadow', 'size-and-sheet']);
+		expect(buttonRules?.[1]?.split(' ').sort()).toEqual(['floating', 'input-height', 'shadow', 'size-and-sheet']);
 		// 마당 내 답 지우기(#525) 네 파일
 		const madangDelete = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/madang-delete\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(madangDelete?.[1]?.split(' ').sort()).toEqual(['failures', 'flow', 'same-window', 'window-lines']);
