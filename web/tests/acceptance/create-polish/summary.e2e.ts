@@ -1,5 +1,6 @@
 // #675 3절: 4단계 요약 "이렇게 만들어요".
-// 명세: flows 10 '요약 "이렇게 만들어요"' 표(틀, 줄 모양, 줄 순서, 시즌 이름, 테마, 질문 "외 {N}개", 공개일, 누가, 스크린리더 dl),
+// 명세: flows 10 '요약 "이렇게 만들어요"' 표(틀, 줄 모양, 줄 순서, 시즌 이름, 질문 "외 {N}개", 공개일, 누가, 스크린리더 dl),
+// 12-21 #675·#730 "테마 칸 없앰"(요약 테마 줄 없음, 명세 2698575b),
 // "날짜 줄·요약의 글자"(12-16 #459). 대표 12-22 #675 "3절 안A". 테스트 시계: 서울 2026-12-08.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installApi, type FakeApi } from "../flow-04/fake-api";
@@ -65,7 +66,7 @@ async function open4(page: Page, title = "우리 연말"): Promise<FakeApi> {
 }
 
 test.describe("step 4 summary", () => {
-  test("summary_is_a_dl_titled_this_way_in_order_name_theme_questions_reveal_who", async ({
+  test("summary_is_a_dl_titled_this_way_in_order_name_questions_reveal_who", async ({
     page,
   }) => {
     await open4(page);
@@ -76,15 +77,14 @@ test.describe("step 4 summary", () => {
     const labels = (await summary(page).locator("dt").allInnerTexts()).map(
       (x) => x.trim(),
     );
-    // 연말 회고의 테마(주제 글)는 처음 "연말 회고"다(design/current/flow-04-season.md 1-1)
-    expect(labels, "줄 순서: 시즌 이름 → 테마 → 질문 → 공개일 → 누가").toEqual([
+    // 12-21 #675·#730 "테마 칸 없앰": 연말 회고를 골라도 테마 줄이 없다(앞 판은 테마 "연말 회고" 줄)
+    expect(labels, "줄 순서: 시즌 이름 → 질문 → 공개일 → 누가").toEqual([
       "시즌 이름",
-      "테마",
       "질문",
       "공개일",
       "누가",
     ]);
-    expect(await flat(dd(page, "테마"))).toBe("연말 회고");
+    await expect(dt(page, "테마"), "테마 줄 없음").toHaveCount(0);
   });
 
   test("summary_has_no_theme_row_when_the_theme_is_empty", async ({ page }) => {
@@ -96,8 +96,8 @@ test.describe("step 4 summary", () => {
     const labels = (await summary(page).locator("dt").allInnerTexts()).map(
       (x) => x.trim(),
     );
-    // 직접 짓기는 테마 칸이 빈다(flow-04-season.md 1-2)
-    expect(labels, "테마가 없으면 줄이 없다").toEqual([
+    // 직접 짓기도 테마 줄이 없다(12-21 #675·#730 "테마 칸 없앰": 어느 세트든 줄이 없다)
+    expect(labels, "테마 줄이 없다").toEqual([
       "시즌 이름",
       "질문",
       "공개일",

@@ -103,8 +103,11 @@
 | 그 기념품이 목록에 있다(그 공개 해의 받은 트리) | `each_revealed_joined_season_year_is_a_received_tree_in_my_azit` |
 | 마당을 읽고 연출 본 기록을 남긴 뒤에도 같다 | `the_received_keepsake_stays_after_reading_the_season_summary_and_answers_again` |
 
-## 바꿔야 할 기존 테스트(acceptance-change, PM 몫)
+## 바꾼 기존 테스트(acceptance-change)
 
-| 파일 | 지금 | 새 명세 |
-|---|---|---|
-| `../create-polish/summary.e2e.ts` `summary_is_a_dl_titled_this_way_in_order_name_theme_questions_reveal_who` | 연말 회고 요약에 "테마" 줄(값 "연말 회고")을 기대 | 테마 줄 없음(flows 10 "테마 칸 없앰"). 구현하면 이 시험이 깨진다. 이 폴더 `summary_rows_are_name_questions_reveal_who_without_theme_for_year_end`가 대신한다 |
+| 파일 | 앞 판 | 지금 | 이유 |
+|---|---|---|---|
+| `../create-polish/summary.e2e.ts` | `summary_is_a_dl_titled_this_way_in_order_name_theme_questions_reveal_who`: 연말 회고 요약에 "테마" 줄(값 "연말 회고") | `summary_is_a_dl_titled_this_way_in_order_name_questions_reveal_who`: 줄 순서 시즌 이름 → 질문 → 공개일 → 누가, 테마 줄 없음 | flows 10 "테마 칸 없앰"(명세 2698575b) |
+| 같은 파일 `summary_has_no_theme_row_when_the_theme_is_empty` | 주석 "직접 짓기는 테마 칸이 빈다" | 주석만 "어느 세트든 줄이 없다". 기대 값은 그대로 | 같다 |
+
+`grep -rn "theme\|테마" web/tests/acceptance`로 찾은 다른 곳은 색 테마(바탕 색), 가짜 API의 `theme` 값, 관리 화면 "색 테마 줄 없음"이라 만들기 테마 칸과 상관없다.
