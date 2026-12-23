@@ -4,13 +4,22 @@
 import { seeded } from '../sprites/grid';
 import { treeHalfWidth } from '../sprites/yard';
 import { ORNAMENT_SEATS } from './ornaments';
+import { waitingSeatOrder } from './seats';
 
 export type CrowdMode = 'big' | 'mid' | 'stand';
 
 /** 눈길(stand)에 서는 사람 수. 팻말 글은 "함께한 {N}명"(N = 시즌 함께한 사람 전체 수) */
 export const STAND_PEOPLE = 8;
-/** stand 눈길 자리: 공개 전 마당 눈길 열 곳 가운데 가운데 앞 둘(팻말 자리)을 뺀 여덟. 첫 자리(뒷줄 왼쪽 8)가 "나"의 자리 */
-export const STAND_SEATS: readonly number[] = [8, 0, 1, 2, 5, 6, 7, 9];
+/** 팻말이 서는 앞줄 가운데 둘 사이의 두 자리(팻말은 3·4 가운데). stand 눈길 사람은 이 둘을 쓰지 않는다 */
+const SIGN_SEATS: readonly number[] = [3, 4];
+
+/**
+ * stand 눈길에 서는 차례(#714). 공개 전 마당과 같은 차례 `waitingSeatOrder(W)`에서 팻말 자리(3·4)를 뺀 여덟.
+ * 첫 자리가 "나"의 자리이고 팻말 바로 옆 앞줄이다. 연출 끝 장면과 공개 후 마당이 같은 차례를 쓴다.
+ */
+export function standSeatOrder(width: number): readonly number[] {
+	return waitingSeatOrder(width).filter((seat) => !SIGN_SEATS.includes(seat));
+}
 
 /** mid 장식 지름과 그 안 그림 지름(CSS px) */
 export const MID_BALL = 32;

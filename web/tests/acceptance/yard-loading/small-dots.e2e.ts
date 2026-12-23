@@ -4,8 +4,6 @@
 // PM 12-22 답(모호한 점 2): 대표 원문이 정함. 움직임은 큰 점과 같은 규칙(주기 1.4s, 시차 .18s), 움직임 줄이기도 큰 점과 같이
 // 하나씩 밝아짐(.7s). 오르는 높이·자리(글 위·옆)는 정해지지 않아 보지 않는다.
 import { expect, test, type Page } from '@playwright/test';
-import { installApi as installDiary } from '../diary/fake-api';
-import { DIARY_PATH } from '../diary/helpers';
 import { installApi as installAzit } from '../azit-tab/fake-api';
 import { AZIT_PATH, AZIT_TAB_ON, SHELF_KEY, seedDeviceKeys } from '../azit-tab/helpers';
 import { LINE_LOADING_TEXT, findDots, sampleDots, shownDots, type DotQuery, type DotTimeline } from './helpers';
@@ -82,19 +80,6 @@ function expectLitRule(tl: DotTimeline): void {
 	expect(meaningful.length).toBeGreaterThanOrEqual(5);
 }
 
-/** 다이어리 목록 불러오는 중에 세운다. 놓는 함수를 돌려준다 */
-async function holdDiary(page: Page): Promise<() => void> {
-	const api = await installDiary(page, { seasons: [] });
-	let release!: () => void;
-	const gate = new Promise<void>((r) => (release = r));
-	api.on('GET /me/diary', async () => {
-		await gate;
-		return undefined;
-	});
-	await page.goto(DIARY_PATH);
-	return release;
-}
-
 /** 내 아지트 불러오는 중에 세운다 */
 async function holdAzit(page: Page): Promise<() => void> {
 	const api = await installAzit(page, { keepsakes: [] });
@@ -109,10 +94,9 @@ async function holdAzit(page: Page): Promise<() => void> {
 	return release;
 }
 
-const SCREENS = [
-	{ id: 'diary', hold: holdDiary, azit: false },
-	{ id: 'my_azit', hold: holdAzit, azit: true }
-] as const;
+// 12-22 #714(flows 0-17): 다이어리 목록 기다림은 보이는 글이 없고 점이 뷰포트 가운데다(../feedback-714/loading-center.e2e.ts).
+// 그래서 "글 줄 옆 작은 점"은 내 아지트 방(부분 기다림, 바뀌지 않음)만 본다.
+const SCREENS = [{ id: 'my_azit', hold: holdAzit, azit: true }] as const;
 
 test.describe('small loading dots on paper screens (대표 12-22, loading.md 6px currentColor)', () => {
 	for (const s of SCREENS) {

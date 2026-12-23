@@ -43,6 +43,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
@@ -547,6 +548,8 @@
 				{/if}
 			</section>
 		</div>
+	{:else}
+		<ScreenDots delay={400} />
 	{/if}
 </main>
 

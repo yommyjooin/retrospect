@@ -25,6 +25,7 @@ import {
 	settled,
 	themeColours
 } from './helpers';
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -356,7 +357,9 @@ test.describe('loading and failure', () => {
 		api.on('GET /invites/{code}/summary', (call, a) => ({ ...a.defaultReply(call), delayMs: 4000 }));
 		api.on('GET /invites/{code}/answers', (call, a) => ({ ...a.defaultReply(call), delayMs: 4000 }));
 		await page.goto(seasonPath(O, CODE_XMAS));
-		await expect(page.getByText(/불러오는 중/).first()).toBeVisible();
+		// 12-22 #714(flows 0-17): 본문 불러오기는 점만, 보이는 글 없음. 화면 읽기의 "불러오는 중"으로 불러오는 중을 안다
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중' }).toBe(true);
+		expect(await visibleTextsMatching(page, LOADING_SEEN), '보이는 불러오기 글 없음').toEqual([]);
 		await expect(yardLink(page)).toHaveCount(0);
 		await expect(h1(page).filter({ visible: true })).toHaveCount(0);
 		await expect(page.getByText(SHORT)).toHaveCount(0);
@@ -370,7 +373,7 @@ test.describe('loading and failure', () => {
 		const api = await installApi(page, { loggedIn: true, ...longWorld(SHORT) });
 		api.on('GET /invites/{code}/summary', (call, a) => ({ ...a.defaultReply(call), delayMs: 2500 }));
 		await page.goto(seasonPath(O, CODE_XMAS));
-		await expect(page.getByText(/불러오는 중/).first()).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중' }).toBe(true);
 		const before = (await bandStrip(page)).lineTop;
 		await expect(h1(page)).toHaveText(SHORT, { timeout: 8000 });
 		const after = (await bandStrip(page)).lineTop;
@@ -386,7 +389,9 @@ test.describe('loading and failure', () => {
 			api.on('GET /invites/{code}/summary', () => ({ ...reply }));
 			await page.goto(seasonPath(O, CODE_XMAS));
 			await expect.poll(() => api.callsTo('GET /invites/{code}/summary').length).toBeGreaterThan(0);
-			await expect(page.getByText(/불러오는 중/)).toHaveCount(0, { timeout: 8000 });
+			await expect
+				.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중이 끝났다', timeout: 8000 })
+				.toBe(false);
 			await expect(yardLink(page)).toHaveCount(0);
 			await expect(page.getByText(SHORT)).toHaveCount(0);
 			const s = await bandStrip(page);

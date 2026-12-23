@@ -3,7 +3,7 @@
   - 85% 높이(Sheet tall), 손잡이로 전체 화면(3-6). [질문 | 함께한 사람] 칸 늘.
   - 읽는 사람(canRead):
     - [질문] 공개 전 질문 줄(position 순서)은 처음 모두 접힘. 줄 = 펼침 버튼(이름 = 질문 글, aria-expanded) + 오른쪽 칩(흐름 02와 같은 이름).
-      펼치면 답 카드: 내 답 맨 위 → 가나다순, 얼굴 + 닉네임 + 두 줄 + 서울 날짜(created_at). 내 나만 보는 답은 회색 "나만 보는 답".
+      펼치면 답 카드(이때 "내 답" 칩은 뺀다, #714): 내 답 맨 위 → 가나다순, 얼굴 + 닉네임 + 두 줄 + 서울 날짜(created_at). 내 나만 보는 답은 회색 "나만 보는 답".
       내가 답하지 않은 질문에 빈 자리 없음. 맨 아래 따로 놓인 공개일 질문 카드(같은 줄 모양).
     - 답 목록을 받지 못하면 칸 세로 가운데 한 줄 + "다시 시도하기"(Q7-19). [함께한 사람]은 시즌 요약으로 따로.
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 그 줄 아래에 그 사람의 답 목록이 펼쳐진다(#460, 여럿 펼침, 처음엔 모두 접힘).
@@ -147,9 +147,10 @@
 	}
 </script>
 
-{#snippet chip(q: SeasonQuestion, pvId: string | undefined = undefined)}
+{#snippet chip(q: SeasonQuestion, pvId: string | undefined = undefined, mineShown: boolean = false)}
 	{@const has = mine.has(q.id)}
-	{#if has || !closed}
+	<!-- "내 답" 칩은 접힌 줄에만 있다(#714, flows 07 Q7-714e). 펼쳐서 목록 맨 위에 내 답 카드가 보이면 칩이 같은 말을 두 번 하므로 뺀다 -->
+	{#if (has && !mineShown) || (!has && !closed)}
 		<button type="button" class="qw" aria-label={chipLabel(q)} aria-describedby={pvId} onclick={() => onpick(q)}>
 			<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
 		</button>
@@ -182,7 +183,7 @@
 				<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
 			</svg>
 		</button>
-		{@render chip(q, pv !== null ? `${uid}-pv-${q.id}` : undefined)}
+		{@render chip(q, pv !== null ? `${uid}-pv-${q.id}` : undefined, isOpen && list.some((a) => a.isMine))}
 	</div>
 	<div class="qa" id="{uid}-qa-{q.id}" hidden={!isOpen}>
 		{#if isOpen}

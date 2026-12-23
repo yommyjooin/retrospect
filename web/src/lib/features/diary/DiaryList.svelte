@@ -7,7 +7,7 @@
   - 이 화면은 초대 코드 요청을 하지 않고, 남의 답·닉네임·개수를 받지도 그리지도 않는다. 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
-	import PixelDots from '#lib/ui/PixelDots.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
@@ -19,9 +19,6 @@
 
 	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
 	let { onunauthorized }: { onunauthorized: () => void } = $props();
-
-	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
 
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number } | null>(null);
@@ -43,15 +40,6 @@
 	void diary.enterList().then(settled);
 	// 시즌 줄을 누르기 전에 시즌 안 화면 덩어리를 받아 둔다
 	warmSeasonPage();
-
-	$effect(() => {
-		if (diary.status !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
-	});
 
 	async function loadMore() {
 		const r = await diary.loadMore();
@@ -88,7 +76,7 @@
 		<TabHead title={messages.title} />
 		<main>
 			{#if diary.status !== 'ready'}
-				<p class="center" aria-live="polite">{#if lateLoading}{messages.loading}<PixelDots small />{/if}</p>
+				<ScreenDots delay={400} />
 			{:else if diary.seasons.length === 0}
 				<p class="center">{messages.empty}</p>
 			{:else}
