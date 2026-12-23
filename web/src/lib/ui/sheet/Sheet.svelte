@@ -289,6 +289,8 @@
 		/* 기본 위끝. baseTopPx()와 같은 식이다. */
 		--base-top: max(56px, calc(100dvh - 620px));
 		--size-top: var(--base-top);
+		/* 시트 안 단추는 48(system.md 5-1). 입력 단계처럼 화면 아래 고정 강조는 52(--btn-h-fixed)를 다시 준다 */
+		--btn-h: var(--btn-h-in);
 		position: fixed;
 		left: var(--col-x);
 		width: var(--col-w);
