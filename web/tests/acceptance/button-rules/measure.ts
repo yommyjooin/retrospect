@@ -137,6 +137,15 @@ async function ensureProbe(page: Page): Promise<void> {
       return out;
     };
     /** "box-shadow …" / "drop-shadow …" 한 개씩 */
+    /**
+     * 떨어지는 그림자가 아닌 고리: 가로·세로 오프셋 0, 번짐 0(퍼짐만). 3절 단계는 모두 아래로 떨어지는 값(`0 2px 0`, 끌 때 `0 8px 0`)이라
+     * 퍼짐만 있는 box-shadow는 테두리 고리로 보고 그림자로 세지 않는다(예: 읽기 시트 접힌 줄의 "나" 금 칸 고리,
+     * flows/07-after-reveal.md "내 얼굴 | 금 칸 고리(칸 2px)"). README "규칙 밖"
+     */
+    const isRing = (one: string) => {
+      const l = lengths(one);
+      return l[0] === 0 && l[1] === 0 && (l[2] ?? 0) === 0;
+    };
     const shadowsOf = (el: Element): string[] => {
       const found: string[] = [];
       for (const pseudo of [null, "::before", "::after"]) {
@@ -146,7 +155,7 @@ async function ensureProbe(page: Page): Promise<void> {
         if (cs.display === "none") continue;
         if (cs.boxShadow && cs.boxShadow !== "none")
           for (const one of splitTop(cs.boxShadow))
-            found.push(`box-shadow ${one}`);
+            if (!isRing(one)) found.push(`box-shadow ${one}`);
         const re = /drop-shadow\(((?:[^()]|\([^()]*\))*)\)/g;
         let m: RegExpExecArray | null;
         while ((m = re.exec(cs.filter)) !== null)
