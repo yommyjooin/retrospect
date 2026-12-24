@@ -140,6 +140,7 @@ class _NewSeason:
     reveal_at: datetime
     visibility: str = _LINK
     question_set: str = _CUSTOM
+    contribute_deadline: datetime | None = None  # #737: None = 공개 때까지
 
 
 @dataclass(frozen=True)
@@ -190,6 +191,14 @@ class SeasonView:
     closed: bool = False  # #280: `closed_at`이 있다
     others_answered: bool = False  # #280: 남의 답 행이 있다(`SeasonDetail`용으로만 읽는다)
     past_season_interval: timedelta = _PAST_INTERVAL_DEFAULT  # #330
+    contribute_deadline: datetime | None = (
+        None  # #737: 시즌 주인이 정한 보태기 마감. None = 공개 때까지
+    )
+
+    @property
+    def contribute_closes_at(self) -> datetime:
+        """보태기 마감(#737): `rules.contribute_closes_at`의 값."""
+        return rules.contribute_closes_at(self.reveal_at, self.contribute_deadline)
 
     @property
     def shown_invite_code(self) -> str:
@@ -299,6 +308,20 @@ def _parse_reveal_at(raw: object) -> datetime | None:
         return None
 
 
+def _parse_contribute_deadline(
+    raw: object, now: datetime, reveal_at: datetime
+) -> datetime | Invalid | None:
+    """`contribute_closes_at`(#737)의 저장할 값. 키 없음·`null`은 None(공개 때까지). 문자열이면
+    `now < 값 <= reveal_at`이어야 한다. `reveal_at`과 같은 시각은 None으로 저장한다(뜻이 같고,
+    공개일을 미뤄도 그 뜻이 남는다)."""
+    if raw is None:
+        return None
+    parsed = _parse_reveal_at(raw)
+    if parsed is None or not now < parsed <= reveal_at:
+        return Invalid("invalid_contribute_closes_at")
+    return None if parsed == reveal_at else parsed
+
+
 def _parse_choice(raw: object, choices: Sequence[str], default: str) -> str | None:
     """키 없음·`null`이면 `default`, `choices` 중 하나인 문자열이면 그 값, 아니면 None."""
     if raw is None:
@@ -308,8 +331,8 @@ def _parse_choice(raw: object, choices: Sequence[str], default: str) -> str | No
 
 
 def parse_new_season(body: Mapping[str, Any], now: datetime) -> _NewSeason | Invalid:
-    """검사 순서: title → theme → questions → reveal_at(형식, 범위) → visibility → question_set.
-    처음 걸린 것만 알린다."""
+    """검사 순서: title → theme → questions → reveal_at(형식, 범위) → visibility → question_set →
+    contribute_closes_at(#737). 처음 걸린 것만 알린다."""
     title = _parse_title(body.get("title"))
     if title is None:
         return Invalid("invalid_title")
@@ -328,7 +351,10 @@ def parse_new_season(body: Mapping[str, Any], now: datetime) -> _NewSeason | Inv
     question_set = _parse_choice(body.get("question_set"), _CHOOSABLE_QUESTION_SETS, _CUSTOM)
     if question_set is None:
         return Invalid("invalid_question_set")
-    return _NewSeason(title, theme, questions, reveal_at, visibility, question_set)
+    deadline = _parse_contribute_deadline(body.get("contribute_closes_at"), now, reveal_at)
+    if isinstance(deadline, Invalid):
+        return deadline
+    return _NewSeason(title, theme, questions, reveal_at, visibility, question_set, deadline)
 
 
 # ---------------------------------------------------------------- DB
@@ -396,6 +422,7 @@ async def create_season(
                 reveal_at=new.reveal_at,
                 visibility=new.visibility,
                 question_set=new.question_set,
+                contribute_deadline=new.contribute_deadline,
                 invite_code=candidate,
                 created_at=now,
             )
@@ -438,6 +465,7 @@ async def create_season(
         invite_code=code,
         questions=questions,
         question_set=new.question_set,
+        contribute_deadline=new.contribute_deadline,
     )
 
 
@@ -586,6 +614,7 @@ def _view_row(s: Season, questions: tuple[_QuestionView, ...], others: bool) -> 
         closed=s.closed_at is not None,
         others_answered=others,
         past_season_interval=s.past_season_interval,
+        contribute_deadline=s.contribute_deadline,
     )
 
 
@@ -826,6 +855,7 @@ class _Open:
                 closed=self.closed,
                 others_answered=self.others_answered,
                 past_season_interval=s.past_season_interval,
+                contribute_deadline=s.contribute_deadline,
             ),
             **changes,
         )
@@ -927,6 +957,40 @@ async def change_reveal_at(
         return Refused("invalid_reveal_at")
     await _set(session, ctx.season.id, reveal_at=new)
     return ctx.view(reveal_at=new)
+
+
+async def change_contribute_closes_at(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PUT /seasons/{season_id}/contribute-closes-at`(#737)의 검사 2-7과 저장. 인증(1)은 호출자가
+    했다.
+
+    검사 순서: 404 → 공개 `season_revealed` → 닫힘 `season_closed` → 본문 `invalid_body` → 키·형식
+    `invalid_contribute_closes_at` → `now < 값 <= reveal_at`. `reveal_at`은 시즌 행을 잠근 뒤 읽은
+    값이라 같은 시즌의 공개일 바꾸기와 줄을 선다. `reveal_at`을 바꾸지 않고 이 열만 쓴다.
+    """
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.revealed:
+        return Refused("season_revealed")
+    if ctx.closed:
+        return Refused("season_closed")
+    if body is None:
+        return Refused("invalid_body")
+    if "contribute_closes_at" not in body:
+        return Refused("invalid_contribute_closes_at")
+    deadline = _parse_contribute_deadline(
+        body["contribute_closes_at"], ctx.now, ctx.season.reveal_at
+    )
+    if isinstance(deadline, Invalid):
+        return Refused(deadline.code)
+    await _set(session, ctx.season.id, contribute_deadline=deadline)
+    return ctx.view(contribute_deadline=deadline)
 
 
 async def change_past_season_at(
@@ -1516,7 +1580,7 @@ def _contribute_gate(season: Season, now: datetime) -> str | None:
         return "season_revealed"
     if season.closed_at is not None:
         return "season_closed"
-    if now >= rules.contribute_closes_at(season.reveal_at):
+    if now >= rules.contribute_closes_at(season.reveal_at, season.contribute_deadline):
         return "contribute_closed"
     return None
 

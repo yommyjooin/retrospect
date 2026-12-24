@@ -166,6 +166,10 @@ _Viewer = create_model(
             description="질문을 보탤 수 있는 계정이면 true(주인이 아닌 참여자, 공개 전, 마감 전)"
         ),
     ),
+    contribute_closes_at=(
+        datetime | None,
+        Field(description="can_contribute가 true이면 보태기 마감, 아니면 null(#737)"),
+    ),
 )
 _QuestionSummary = create_model(
     "QuestionSummary",
@@ -355,6 +359,9 @@ def _summary_body(result: service.SummaryResult, owner_nickname: str | None) -> 
             "is_participant": result.participant,
             "reveal_seen": result.reveal_seen,
             "can_contribute": result.can_contribute,
+            "contribute_closes_at": (
+                iso(result.contribute_closes_at) if result.contribute_closes_at else None
+            ),
         },
         "summary": summary,
     }

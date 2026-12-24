@@ -185,5 +185,13 @@ async def test_deleting_the_account_clears_who_added_the_question(sm: SM) -> Non
         assert await s.scalar(select(Question.id).where(Question.id == qid)) == qid
 
 
-def test_the_deadline_is_72_hours_before_the_reveal() -> None:
-    assert season_rules.contribute_closes_at(T0) == T0 - timedelta(hours=72)
+def test_the_deadline_is_the_reveal_when_the_owner_did_not_choose_one() -> None:
+    assert season_rules.contribute_closes_at(T0, None) == T0
+
+
+def test_the_deadline_is_the_earlier_of_the_chosen_time_and_the_reveal() -> None:
+    chosen = T0 - timedelta(hours=5)
+    assert season_rules.contribute_closes_at(T0, chosen) == chosen
+    # 공개일을 앞당겨 정한 값이 더 늦어져도 마감은 공개 뒤로 가지 않는다.
+    assert season_rules.contribute_closes_at(chosen, T0) == chosen
+    assert season_rules.contribute_closes_at(T0, T0) == T0

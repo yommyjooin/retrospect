@@ -170,7 +170,13 @@ _SeasonDetail = create_model(
     visibility=(_Visibility, ...),
     question_set=(_QuestionSet, Field(description="시즌을 만들 때 고른 질문 세트(기록)")),
     reveal_at=(datetime, ...),
-    contribute_closes_at=(datetime, Field(description="질문 보태기 마감 = reveal_at - 72시간")),
+    contribute_closes_at=(
+        datetime,
+        Field(
+            description="질문 보태기 마감(#737): 주인이 정한 시각과 reveal_at 중 이른 것. "
+            "정하지 않았으면 reveal_at"
+        ),
+    ),
     past_season_at=(
         datetime,
         Field(description="지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)"),
@@ -311,6 +317,23 @@ _NEW_SEASON: Final[dict[str, Any]] = {
             ],
             "description": "없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다",
         },
+        "contribute_closes_at": {
+            "anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}],
+            "description": "참여자가 질문을 보탤 수 있는 마감(#737). 없거나 null이면 공개 때까지. "
+            "지금보다 늦고 reveal_at 이하",
+        },
+    },
+}
+_CONTRIBUTE_CLOSES_AT_CHANGE: Final[dict[str, Any]] = {
+    "title": "ContributeClosesAtChange",
+    "type": "object",
+    "required": ["contribute_closes_at"],
+    "properties": {
+        "contribute_closes_at": {
+            "anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}],
+            "description": "UTC 오프셋 포함 ISO 8601. null이면 공개 때까지. 지금보다 늦고 "
+            "reveal_at 이하",
+        },
     },
 }
 _REVEAL_AT_CHANGE: Final[dict[str, Any]] = {
@@ -447,6 +470,7 @@ _CHANGE_STATUS: Final = {
     "question_holds_last_visible_answer": 409,
     "invalid_body": 400,
     "invalid_reveal_at": 400,
+    "invalid_contribute_closes_at": 400,
     "invalid_past_season_at": 400,
     "invalid_zone": 400,
     "invalid_zone_index": 400,
@@ -495,7 +519,7 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
         "visibility": view.visibility,
         "question_set": view.question_set,
         "reveal_at": iso(view.reveal_at),
-        "contribute_closes_at": iso(rules.contribute_closes_at(view.reveal_at)),
+        "contribute_closes_at": iso(view.contribute_closes_at),
         "past_season_at": iso(rules.past_season_at(view.reveal_at, view.past_season_interval)),
         "created_at": iso(view.created_at),
         "invite_code": view.shown_invite_code,
@@ -549,7 +573,7 @@ def invite_season(
         400: {
             "description": "`invalid_body`, `invalid_title`, `invalid_theme`, "
             "`invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, "
-            "`invalid_question_set`"
+            "`invalid_question_set`, `invalid_contribute_closes_at`"
         },
         **UNAUTHORIZED_DOC,
         **TOO_MANY_DOC,
@@ -702,6 +726,25 @@ async def _change(request: Request, season_id: str, change: _Change) -> Response
 )
 async def change_reveal_at(request: Request, season_id: str) -> Response:
     return await _change(request, season_id, service.change_reveal_at)
+
+
+@seasons_router.put(
+    "/seasons/{season_id}/contribute-closes-at",
+    response_model=_SeasonResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_contribute_closes_at`"},
+        409: {"description": "`season_revealed`, `season_closed`"},
+        **_CHANGE_DOCS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _CONTRIBUTE_CLOSES_AT_CHANGE}},
+        }
+    },
+)
+async def change_contribute_closes_at(request: Request, season_id: str) -> Response:
+    return await _change(request, season_id, service.change_contribute_closes_at)
 
 
 @seasons_router.put(

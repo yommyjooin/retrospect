@@ -179,6 +179,8 @@ class SummaryResult:
     summary: _SeasonSummary | None
     reveal_seen: bool  # 이 시즌과 보는 계정의 연출 본 기록이 있는지(#76 3덩어리)
     can_contribute: bool = False  # #737: 이미 읽은 값으로 계산한다(새 문장 없음)
+    # #737: `can_contribute`가 true일 때만 그 시즌의 보태기 마감, 아니면 None(같은 시즌 값).
+    contribute_closes_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -234,7 +236,7 @@ def _can_contribute(
         and not is_owner
         and not season.closed
         and not _revealed(season.reveal_at, now, roster_fixed_at)
-        and now < contribute_closes_at(season.reveal_at)
+        and now < contribute_closes_at(season.reveal_at, season.contribute_deadline)
     )
 
 
@@ -648,7 +650,18 @@ async def read_summary(
         participant=participant,
     )
     return SummaryResult(
-        view, len(people), is_owner, participant, summary, seen, can_contribute=can_contribute
+        view,
+        len(people),
+        is_owner,
+        participant,
+        summary,
+        seen,
+        can_contribute=can_contribute,
+        contribute_closes_at=(
+            contribute_closes_at(season.reveal_at, season.contribute_deadline)
+            if can_contribute
+            else None
+        ),
     )
 
 
