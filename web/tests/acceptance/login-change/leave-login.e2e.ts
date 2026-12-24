@@ -1,0 +1,207 @@
+// 이 탭에서 로그인한 뒤의 마당(#754 "일어난 일" 1–4, 문장 1–4와 규칙 1).
+// 문장 5(읽기 시트 버튼 로그인 → 연출 한 번, 토스트 없음)는 ../history-entries/link-login-reveal-back.e2e.ts가 본다.
+import { expect, test } from "@playwright/test";
+import { LEAVE_FAILED_LINE } from "../my-answer/helpers";
+import { skipButton } from "../flow-03-reveal/helpers";
+import { watchStatusText } from "../history-entries/helpers";
+import { loginButton } from "../read-sheet-login/helpers";
+import { phoneLogin, settle } from "../auth-late-check/helpers";
+import {
+  A,
+  B,
+  FRIEND,
+  LEAVE,
+  LEFT,
+  SEEN,
+  closeAll,
+  entries,
+  expectNoReveal,
+  expectSameAsFreshOpen,
+  leaveButton,
+  loginElsewhere,
+  loginHere,
+  manage,
+  openSheet,
+  openTabs,
+  openYard,
+  paper,
+  toast,
+  tree,
+  watch,
+  writeAndAskLogin,
+  type Tabs,
+} from "./helpers";
+
+test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+
+const BODY = "로그인하기 전에 적은 한 줄";
+const friend = { q: 0, by: FRIEND, body: "눈사람을 만든 날" };
+const unavailable = { status: 503, body: { error: "unavailable" } };
+
+for (const revealed of [false, true]) {
+  const when = revealed ? "after_reveal_seen" : "before_reveal";
+  test(`s01_owner_who_logs_in_to_leave_has_manage_without_reload__${when}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, {
+      revealed,
+      answers: [friend],
+      seen: [A],
+    });
+    await openYard(t);
+    await expect(manage(t.a)).toHaveCount(0);
+    await writeAndAskLogin(t.a, 0, BODY);
+    await loginHere(t, A);
+    await expect(toast(t.a, LEFT)).toBeVisible();
+    await expect(manage(t.a)).toHaveCount(1);
+    await closeAll(t.a);
+    await expect(manage(t.a)).toBeVisible();
+  });
+}
+
+for (const revealed of [false, true]) {
+  const when = revealed ? "after_reveal_unseen" : "before_reveal";
+  test(`s02_leave_503_after_login_shows_manage_and_keeps_the_writer_text_and_band_without_reveal__${when}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, { revealed, answers: [friend] });
+    t.world.special.set(LEAVE, () => unavailable);
+    await openYard(t);
+    const seen = await watch(t.a, { 연출: "건너뛰기" });
+    await writeAndAskLogin(t.a, 0, BODY);
+    await loginHere(t, A);
+    await expect(
+      t.a.getByText(LEAVE_FAILED_LINE, { exact: true }),
+    ).toBeVisible();
+    await expect(manage(t.a)).toHaveCount(1);
+    await settle(t.a, t.tracker);
+    await expect(paper(t.a)).toHaveValue(BODY);
+    await expect(
+      t.a.getByText(LEAVE_FAILED_LINE, { exact: true }),
+    ).toBeVisible();
+    await expect(manage(t.a)).toHaveCount(1);
+    expect(seen()).toEqual([]);
+    expect(t.world.sent(SEEN)).toBe(0);
+  });
+}
+
+test("s03_leaving_again_after_the_503_opens_the_reveal_once_and_back_shows_one_left_toast", async ({
+  context,
+}) => {
+  const t = await openTabs(context, { revealed: true, answers: [friend] });
+  const left = await watchStatusText(t.a, "__left754", LEFT);
+  let failing = true;
+  t.world.special.set(LEAVE, () => (failing ? unavailable : undefined));
+  await openYard(t);
+  await writeAndAskLogin(t.a, 0, BODY);
+  await loginHere(t, A);
+  await expect(t.a.getByText(LEAVE_FAILED_LINE, { exact: true })).toBeVisible();
+  failing = false;
+  await leaveButton(t.a).click();
+  await expect(skipButton(t.a)).toBeVisible();
+  await expect.poll(() => t.world.sent(SEEN)).toBe(1);
+  expect(left(), '연출 중 "남겼어요"').toBe(0);
+  await t.a.goBack();
+  await expectNoReveal(t.a);
+  await expect(tree(t.a)).toBeVisible();
+  await expect(toast(t.a, LEFT)).toBeVisible();
+  await expect(toast(t.a, LEFT)).toHaveCount(0);
+  await settle(t.a, t.tracker);
+  expect(left()).toBe(1);
+  expect(t.world.sent(SEEN)).toBe(1);
+  await expectNoReveal(t.a);
+});
+
+test("s04_reload_after_the_503_opens_the_reveal_of_the_entry", async ({
+  context,
+}) => {
+  const t = await openTabs(context, { revealed: true, answers: [friend] });
+  t.world.special.set(LEAVE, () => unavailable);
+  await openYard(t);
+  await writeAndAskLogin(t.a, 0, BODY);
+  await loginHere(t, A);
+  await expect(t.a.getByText(LEAVE_FAILED_LINE, { exact: true })).toBeVisible();
+  await expectNoReveal(t.a);
+  await t.a.reload();
+  await expect(skipButton(t.a)).toBeVisible();
+  await expect.poll(() => t.world.sent(SEEN)).toBe(1);
+});
+
+// --- 규칙 1: 로그인이 바뀐 마당은 새로고침해서 연 모습과 같다. 로그인하는 길마다(번호). ---
+// 카카오는 페이지를 떠났다가 새로 열어 메모리에 남는 값이 없다
+
+interface Way {
+  id: string;
+  revealed: boolean;
+  login: (t: Tabs) => Promise<void>;
+}
+const leave = async (t: Tabs) => {
+  await writeAndAskLogin(t.a, 1, BODY);
+  await loginHere(t, A);
+  await expect.poll(() => t.world.sent(LEAVE)).toBe(1);
+};
+const WAYS: Way[] = [false, true].flatMap((revealed) => {
+  const when = revealed ? "after_reveal" : "before_reveal";
+  return [
+    { id: `leave__${when}`, revealed, login: leave },
+    {
+      id: `leave_503__${when}`,
+      revealed,
+      login: (t: Tabs) => {
+        t.world.special.set(LEAVE, () => unavailable);
+        return leave(t);
+      },
+    },
+    {
+      id: `leave_409__${when}`,
+      revealed,
+      login: (t: Tabs) => {
+        t.world.special.set(LEAVE, () => ({
+          status: 409,
+          body: { error: "already_answered" },
+        }));
+        return leave(t);
+      },
+    },
+    {
+      id: `other_tab__${when}`,
+      revealed,
+      login: (t: Tabs) => loginElsewhere(t, A),
+    },
+  ];
+});
+WAYS.push({
+  id: "read_sheet_button__after_reveal",
+  revealed: true,
+  login: async (t) => {
+    await openSheet(t.a);
+    await loginButton(t.a).click();
+    await expect(phoneLogin(t.a)).toBeVisible();
+    await loginHere(t, A);
+  },
+});
+
+for (const who of ["owner", "participant"] as const) {
+  for (const way of WAYS) {
+    test(`rule1_${who}_yard_after_login_looks_like_a_fresh_open__${way.id}`, async ({
+      context,
+    }) => {
+      const t = await openTabs(context, {
+        owner: who === "owner" ? A : B,
+        revealed: way.revealed,
+        answers: [friend, { q: 0, by: A, body: "예전에 남긴 답" }],
+        seen: [A],
+      });
+      await openYard(t);
+      await way.login(t);
+      await settle(t.a, t.tracker);
+      await closeAll(t.a);
+      await settle(t.a, t.tracker);
+      const fresh = await expectSameAsFreshOpen(t);
+      // 기준이 맞는지: 새로 연 모습에 나와 초대 입구가 있다
+      expect(fresh.people).toMatch(new RegExp(`${A.nickname}\\s*\\(나\\)`));
+      expect(fresh.head.includes("관리")).toBe(who === "owner");
+      expect(await entries(t.a).count()).toBeGreaterThan(0);
+    });
+  }
+}
