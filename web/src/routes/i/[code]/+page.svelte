@@ -95,8 +95,7 @@
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
-		type SeasonViewer,
-		shareInvite
+		type SeasonViewer
 	} from '#lib/features/season/index.js';
 	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
@@ -119,7 +118,6 @@
 		showsNewAnswerSparkle,
 		sparklesMe,
 		Yard,
-		yardMessages,
 		type EntryBubble,
 		type EntryChoice
 	} from '#lib/features/yard/index.js';
@@ -530,7 +528,7 @@
 	});
 
 	// --- 시즌 주인 머리·초대 시트(#171) ---
-	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && owner?.visibility === 'link');
+	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && owner?.visibility !== 'private');
 
 	function openInvite() {
 		void pushState('', { sheet: { id: 'invite', size: 'base' } });
@@ -555,21 +553,9 @@
 	let focus = $state<{ nickname: string; key: number } | null>(null);
 	let meSparkle = $state(0);
 
-	let sharing = false;
-	async function invite() {
-		if (!season) return;
-		// 시즌 주인은 초대 시트(#171). 질문 시트 위에서 눌러도 시트를 바꿔 연다
-		if (owner?.visibility === 'link') return openInvite();
-		// 공유 창이 열린 동안 다시 누르면 무시한다(#357)
-		if (sharing) return;
-		sharing = true;
-		try {
-			const res = await shareInvite(season.code, season.title);
-			if (res === 'copied') notice(yardMessages.copied);
-			else if (res === 'failed') notice(yardMessages.shareFailed);
-		} finally {
-			sharing = false;
-		}
+	/** 모든 입구가 초대 시트를 연다(#737 Q0-737a B). 질문 시트 위에서 눌러도 시트를 바꿔 연다 */
+	function invite() {
+		if (season) openInvite();
 	}
 
 	function retryAnswers() {
@@ -1722,7 +1708,13 @@
 	/>
 	{/if}
 	{#if inviteOpen}
-		<InviteSheet code={season.code} onclose={() => history.back()} />
+		<InviteSheet
+			code={season.code}
+			title={season.title}
+			revealAt={season.revealAt}
+			closed={season.closed}
+			onclose={() => history.back()}
+		/>
 	{/if}
 	{#if sheetOpen && revealed && !revealOpen}
 		<ReadSheet

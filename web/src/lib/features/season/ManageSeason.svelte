@@ -709,7 +709,7 @@
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'invite'}
-	<InviteSheet code={s.code} onclose={close} />
+	<InviteSheet code={s.code} title={s.title} revealAt={s.revealAt} closed={s.closed} onclose={close} />
 {:else if sheet?.kind === 'add'}
 	<QuestionEditSheet
 		title={cm.addTitle}

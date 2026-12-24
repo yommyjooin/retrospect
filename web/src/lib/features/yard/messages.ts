@@ -32,7 +32,7 @@ export const messages = {
 	/** 남의 아지트 시즌 안 화면에서 연 마당의 ←(#544, 6절). 닉네임은 자르지 않는다 */
 	backToAzitSeason: (nickname: string) => `${nickname}의 아지트 시즌으로`,
 	/** 38: 마당 머리 공유(초대) 버튼 aria-label */
-	invite: '초대 링크 보내기',
+	invite: '초대장 보내기',
 	/** 공유 창이 없어 주소를 복사했을 때(flow-04-season.md 5-2와 같은 문구) */
 	copied: '링크를 복사했어요',
 	/** 공유 창도 복사도 안 됐을 때(주인 아닌 머리, #357, docs/content/share-failed-copy.md) */

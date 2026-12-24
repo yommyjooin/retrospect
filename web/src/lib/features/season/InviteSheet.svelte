@@ -1,22 +1,65 @@
 <!--
-  초대 시트(flows 0-15, flow-04-season.md 5-1·5-2, a4-season #14). 세 입구(만든 직후, 시즌 주인 머리 공유, 관리 "초대 링크 보내기")가 같은 시트다.
-  위에서 아래로 안내 문장 → 링크 상자 + 복사 → 초대 코드 + 복사 → 맨 아래 가로 전체 주 버튼 "공유하기". 사람 수·답 수를 보이지 않는다(12-04 Q2-5).
-  "공유하기"는 기기 공유 창을 연다(마당 머리 공유와 같은 shareInvite). 공유 창이 없으면 주소를 복사하고 링크 복사와 같은 토스트를 띄운다.
-  사용자가 공유 창을 닫으면('cancelled') 아무것도 띄우지 않는다. 카카오 SDK·카카오톡 전용 버튼은 없다(#291).
+  초대 시트(flows 0-15, invite-card-737.md, flow-04-season.md 5-1·5-2, a4-season #14). 모든 입구(만든 직후, 마당 머리 공유, [함께한 사람] 맨 아래, 관리)가 같은 시트다.
+  위에서 아래로 초대장 카드 미리보기(닫힌 시즌은 없음) → 안내 문장 → 주 버튼 "초대장 보내기"(카드 없으면 "공유하기") → 링크 + 복사 → 초대 코드 + 복사. 사람 수·답 수를 보이지 않는다(12-04 Q2-5).
+  카드(1200×900 PNG)는 시트가 열릴 때 미리 만든다. 누른 뒤 만들면 기기 공유 창이 거절할 수 있어서다(transient activation). 만드는 중에 누르면 카드 없이 보낸다.
+  공유 창이 없으면 초대 링크를 복사하고 링크 복사와 같은 토스트를 띄운다. 사용자가 공유 창을 닫으면('cancelled') 아무것도 띄우지 않는다. 카카오 SDK·카카오톡 전용 버튼은 없다(#291).
   복사 알림은 시트 안 토스트(시트 밖 알림은 시트가 열린 동안 가려진다).
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { auth } from '#lib/features/auth/index.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { copyText } from './copy';
+	import { cardPlan, makeInviteCard, type CardInput } from './invite-card';
 	import { inviteMessages as m } from './owner-messages';
 	import { inviteUrl, shareInvite } from './share';
 
-	let { code, onclose }: { code: string; onclose: () => void } = $props();
+	let {
+		code,
+		title,
+		revealAt,
+		closed,
+		onclose
+	}: { code: string; title: string; revealAt: string; closed: boolean; onclose: () => void } = $props();
 
 	const link = $derived(inviteUrl(location.origin, code));
 	const shownLink = $derived(link.replace(/^https?:\/\//, ''));
+
+	// 카드는 시트가 열릴 때 한 번 만든다. 시트가 열린 동안 값이 바뀌어도 다시 만들지 않는다(다시 열면 새로 만든다)
+	const input: CardInput = untrack(() => ({
+		title,
+		revealAt,
+		closed,
+		sender: auth.status === 'in' && auth.nickname !== null && auth.icon !== null ? { nickname: auth.nickname, icon: auth.icon } : null
+	}));
+	const plan = cardPlan(input);
+	let card = $state<{ phase: 'none' | 'making' | 'ready' | 'failed'; file: File | null; url: string | null }>({
+		phase: plan.hasCard ? 'making' : 'none',
+		file: null,
+		url: null
+	});
+	$effect(() => {
+		if (!plan.hasCard) return;
+		let alive = true;
+		let objectUrl: string | null = null;
+		void makeInviteCard(input).then((file) => {
+			// 시트가 닫힌 뒤 끝난 만들기는 버린다
+			if (!alive) return;
+			if (!file) {
+				card = { phase: 'failed', file: null, url: null };
+				return;
+			}
+			objectUrl = URL.createObjectURL(file);
+			card = { phase: 'ready', file, url: objectUrl };
+		});
+		return () => {
+			alive = false;
+			if (objectUrl) URL.revokeObjectURL(objectUrl);
+		};
+	});
+	const withCard = $derived(card.phase === 'making' || card.phase === 'ready');
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -33,7 +76,8 @@
 		if (sharing) return;
 		sharing = true;
 		try {
-			const res = await shareInvite(code, m.shareText);
+			// 눌렀을 때 이미 있는 카드만 쓴다. 만드는 중이면 기다리지 않고 카드 없이 보낸다(공유는 누름 바로 뒤에 불러야 한다)
+			const res = await shareInvite(code, plan.hasCard ? m.cardShareText : m.shareText, card.phase === 'ready' ? card.file : null);
 			if (res === 'copied') notice(m.linkCopied);
 			else if (res === 'failed') notice(m.copyFailed);
 		} finally {
@@ -44,24 +88,29 @@
 
 <Sheet size="fit" title={m.title} {onclose}>
 	<div class="invite">
+		{#if card.phase === 'making'}
+			<div class="card making" role="status">{m.making}</div>
+		{:else if card.phase === 'ready' && card.url}
+			<img class="card" src={card.url} alt={plan.alt} width="1200" height="900" />
+		{/if}
 		<p class="lead">{m.line}</p>
+		<button type="button" class="btn primary share" onclick={share}>
+			<PixelIcon glyph="share" />{withCard ? m.sendCard : m.share}
+		</button>
 		<div class="linkbox">
 			<span class="sr-only">{m.linkLabel}</span>
 			<span class="url">{shownLink}</span>
 			<button type="button" class="btn line sm" aria-label={m.copyLink} onclick={() => copy(link, m.linkCopied)}
-				>복사</button
+				>{m.copyLink}</button
 			>
 		</div>
 		<div class="coderow">
 			<span class="codekey">{m.codeLabel}</span>
 			<span class="code">{code}</span>
 			<button type="button" class="btn line sm" aria-label={m.copyCode} onclick={() => copy(code, m.codeCopied)}
-				>복사</button
+				>{m.copyCode}</button
 			>
 		</div>
-		<button type="button" class="btn primary share" onclick={share}>
-			<PixelIcon glyph="share" />{m.share}
-		</button>
 	</div>
 	<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 </Sheet>
@@ -72,6 +121,23 @@
 		flex-direction: column;
 		gap: 16px;
 		padding-bottom: 24px;
+	}
+	.card {
+		display: block;
+		width: 100%;
+		max-width: 280px;
+		aspect-ratio: 4 / 3;
+		height: auto;
+		margin: 0 auto;
+		border: 2px solid var(--line);
+		border-radius: 10px;
+		background: #fff8e6;
+	}
+	.card.making {
+		display: grid;
+		place-items: center;
+		font: var(--t-body);
+		color: var(--tx-sub);
 	}
 	.lead {
 		font: var(--t-body);
