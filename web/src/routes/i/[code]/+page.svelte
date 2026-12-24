@@ -1907,7 +1907,7 @@
 			{answersState}
 			answers={canRead ? readable : []}
 			participants={canRead ? (viewer?.participants ?? []) : []}
-			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			canInvite={owner?.visibility !== 'private'}
 			soloCode={owner?.visibility === 'private' ? season.code : null}
 			bind:size={sheetSize}
 			bind:tab={readTab}
@@ -1932,7 +1932,7 @@
 			{bodies}
 			questionsState={answersState}
 			participants={viewer?.participants ?? []}
-			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			canInvite={owner?.visibility !== 'private'}
 			soloCode={owner?.visibility === 'private' ? season.code : null}
 			soloRevealed={isRevealedAt(season.revealAt)}
 			bind:size={sheetSize}
