@@ -9,7 +9,7 @@ export const messages = {
 	 */
 	inviteBubble: (day: string) => ['답을 하나 남겨 주세요.', `${day}에 함께 공개돼요.`] as const,
 	inviteBubbleAfterReveal: ['답을 하나 남겨 주세요.', '남기면 모두의 답을 읽을 수 있어요.'] as const,
-	inviteBubbleClosed: ['이 시즌은 닫혔어요.', '지금은 답을 남길 수 없어요.'] as const,
+	inviteBubbleClosed: ['이 시즌은 답 받기를 멈췄어요.', '지금은 답을 남길 수 없어요.'] as const,
 	/** 초대 말풍선 말하는 이 줄(9차, #188). 주인 닉네임이 있으면 */
 	inviteFrom: (owner: string) => `${owner}님이 회고에 초대했어요`,
 	/** 52: 말하는 이 줄. 시즌 주인 닉네임이 빈 시즌(계약 seasons `owner_nickname` null, #99) */

@@ -81,9 +81,9 @@ export const messages = {
 	/** 읽는 중 답이 지워짐(문구 5) */
 	answerGone: '이 답은 이제 없어요',
 	/** 닫힌 시즌 글쓰기 아래 줄(#426) */
-	closedNote: '닫힌 시즌이라 고칠 수 없어요',
+	closedNote: '답 받기를 멈춘 시즌이라 고칠 수 없어요',
 	/** 글쓰기를 연 사이 시즌이 닫혀 서버가 거절했다(409 season_closed, #426) */
-	seasonClosedWhileWriting: '이 시즌은 닫혔어요. 이제 고칠 수 없어요.',
+	seasonClosedWhileWriting: '이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.',
 	leave: '남기기',
 	/** 고칠 때 머리 알약(나만 보는 답 12-06 Q3-11 A, 보이는 답 12-22 #691 Q3-691a B). 새 답을 처음 낼 때만 "남기기" */
 	save: '저장',

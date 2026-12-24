@@ -1,8 +1,8 @@
 <!--
   시즌 관리(flows 10-B·10-C, flow-04-season.md C-1–C-23). 마당 "관리"에서 여는 종이 화면, 아래 탭 없음.
-  - 시즌 정보 줄: 시즌 이름 / 질문 / 공개일 / 공개일 질문 / 지난 시즌으로 / 누가. 고칠 수 없는 줄은 버튼이 아니고 값만 보인다(흐린 버튼 없음).
+  - 시즌 정보 줄: 시즌 이름 / 질문 / 공개일 / 공개일 질문 / 답 받는 기간 / 누가. 고칠 수 없는 줄은 버튼이 아니고 값만 보인다(흐린 버튼 없음).
   - 초대 링크 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
-  - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "시즌 닫기" / 닫힌 공개 전 "다시 열기".
+  - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "답 받기 멈추기" / 멈춘 공개 전 "답 다시 받기".
   - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
     평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡](#675 5절). − 는 답 없는 질문이면 지우기 확인 시트, 답이 달린 질문이면 바로 보관(+ "되돌리기" 토스트).
   - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
@@ -492,6 +492,8 @@
 	}
 
 	const whenText = (iso: string) => `${dayLabel(Date.parse(iso), nowMs)} ${timeLabel(Date.parse(iso))}`;
+	/** 답 받는 기간 줄 값: 끝나는 때 + "까지"(#737 문구 2) */
+	const untilText = (iso: string) => `${whenText(iso)}까지`;
 	const firstQuestion = $derived(visible[0]?.text ?? '');
 </script>
 
@@ -532,7 +534,7 @@
 							`${m.rowRevealQuestion} ${q.text}`
 						)}
 					{/each}
-					{@render row(m.rowTransition, whenText(s.transitionAt), rules.transitionAt, () =>
+					{@render row(m.rowTransition, untilText(s.transitionAt), rules.transitionAt, () =>
 						open({ kind: 'transition' })
 					)}
 					{@render row(m.rowWho, visibilityNames[s.visibility].name, rules.visibility, () => open({ kind: 'who' }))}
@@ -739,6 +741,7 @@
 		onclose={close}
 	>
 		{#snippet actions()}
+			<p class="lead">{m.archiveLine}</p>
 			<button type="button" class="btn line" disabled={busy} onclick={() => archive(q)}>{m.archive}</button>
 			<button type="button" class="btn dl" onclick={() => askDelete(q)}>{m.deleteQuestion}</button>
 		{/snippet}
@@ -747,7 +750,7 @@
 	{@const q = sheet.q}
 	<Sheet size="fit" title={m.deleteQuestionTitle} onclose={close}>
 		<div class="sb">
-			{#if q.hasAnswers}<p class="lead">{m.deleteQuestionLine}</p>{/if}
+			<p class="lead">{q.hasAnswers ? m.deleteQuestionLine : m.deleteQuestionLineEmpty}</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			<button type="button" class="btn danger" disabled={busy} onclick={() => confirmDeleteQuestion(q)}
 				>{m.deleteConfirm}</button
@@ -766,10 +769,10 @@
 {:else if sheet?.kind === 'close'}
 	<Sheet size="fit" title={m.closeTitle} onclose={close}>
 		<div class="sb">
-			<p class="lead">{sheet.instead ? m.closeInstead : m.closeLine}</p>
+			<p class="lead">{sheet.instead ? m.closeInstead : revealed ? m.closeLineRevealed : m.closeLine}</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			<button type="button" class="btn primary" disabled={busy} onclick={confirmClose}>{m.close}</button>
-			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keepClose}</button>
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'delete'}
