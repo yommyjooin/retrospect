@@ -51,7 +51,7 @@
 | QA ① 다른 계정·로그아웃 뒤에는 앞 글이 없다 | typed-text-kept | `another_account_logging_in_after_401_…`, `typed_text_is_gone_when_the_{same,other}_account_logs_in_…` |
 | QA ② 다른 시즌에는 없다 | typed-text-kept | `typed_text_of_one_season_…` |
 | QA ③ 다른 줄을 지워도 글이 남는다 | typed-text-kept | `deleting_another_row_keeps_…` |
-| QA ④ 늦은 응답, 보내는 중 다시 열기 | typed-text-kept | `a_late_response_does_not_erase_…`, `pressing_add_again_after_reopening_…` |
+| QA ④ 늦은 응답, 보내는 중 다시 열기 | typed-text-kept | `a_late_response_does_not_erase_…`, `pressing_add_again_after_reopening_…`, `a_late_response_of_the_previous_account_…` |
 | QA ⑤ 밀린 줄 밖을 누름 | participant-change | `pressing_outside_a_swiped_row_…` |
 | QA ⑥ 공개 시각과 같은 때를 고른 뒤 공개일을 미룸 | deadline | `choosing_the_reveal_instant_then_postponing_reveal_…` |
 | QA ⑦ 연 채 공개일이 미뤄짐 | participant-change | `a_reveal_postponed_meanwhile_…` |

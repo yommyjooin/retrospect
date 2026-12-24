@@ -184,6 +184,48 @@ test.describe('closing the list while an add is on its way', () => {
 		expect(w.api.callsTo(POST)).toHaveLength(1);
 	});
 
+	test('a_late_response_of_the_previous_account_does_not_let_the_next_account_send_twice', async ({ page }) => {
+		const w = await install(page);
+		const accounts = addAccounts(w.api);
+		const release: (() => void)[] = [];
+		w.api.on(POST, async (c, a) => {
+			const reply = a.defaultReply(c); // 서버는 바로 처리했고 응답만 늦다
+			await new Promise<void>((r) => release.push(r));
+			return reply;
+		});
+		// 앞 계정이 보낸다. 응답은 아직이다
+		await openList(page);
+		await openAdd(page, 'present');
+		await field(page).fill(TYPED);
+		await button(list(page), '추가하기').click();
+		await expect.poll(() => release.length).toBe(1);
+		await page.goBack();
+		await expect(listHeading(page)).toHaveCount(0);
+		// 다른 계정으로 로그인해 보낸다. 이 응답도 아직이다
+		accounts.nextLogin = 'other';
+		accounts.cut();
+		await logInByLeavingAnAnswer(page, w, accounts);
+		const second = '다음 사람이 쓴 질문은?';
+		await contributeButton(page).click();
+		await openAdd(page, 'present');
+		await field(page).fill(second);
+		await button(list(page), '추가하기').click();
+		await expect.poll(() => release.length).toBe(2);
+		// 앞 계정의 응답이 온 뒤에도 다음 계정은 보내는 중이다. 여러 프레임에 걸쳐 다시 눌러도 요청이 없다
+		const arrived = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/questions'));
+		release[0]?.();
+		await (await arrived).finished();
+		for (let i = 0; i < 5; i += 1) {
+			await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+			await pressTwice(page, button(list(page), '추가하기'), 'tap');
+		}
+		await expect(field(page)).toHaveValue(second);
+		expect(w.api.callsTo(POST)).toHaveLength(2);
+		release[1]?.();
+		await expect(myRow(page, second)).toBeVisible();
+		expect(w.api.callsTo(POST)).toHaveLength(2);
+	});
+
 	test('pressing_add_again_after_reopening_sends_no_second_request', async ({ page }) => {
 		const { w, release } = await reopenWhileSending(page);
 		const again = button(list(page), '추가하기');
