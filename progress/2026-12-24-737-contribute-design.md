@@ -143,3 +143,28 @@ WHERE q.season_id = :sid AND q.added_by_user_id IS NOT NULL AND (<viewable>)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01HunGVzqBwCaHumecR1a6i5
+
+## 보태기 마감 (12-24 대표 #737 "시즌 만드는 사람이 정하도록") 설계 메모
+
+계약: seasons.md "보태기 마감 정하기 (#737)", answers.md `viewer.contribute_closes_at`. 72시간 고정판을 대체한다.
+
+**열과 마이그레이션 0023** (0022는 고치지 않는다)
+- `seasons.contribute_deadline timestamptz NULL`, 기본값 없음. 상수 NULL을 더하는 `ADD COLUMN`이라 표를 다시 쓰지 않는다(메타데이터만 바뀜). 이미 있는 시즌은 모두 `NULL` = "공개 때까지".
+- FK·CHECK·인덱스 없음. CHECK는 계약이 금지한다(공개일을 앞당기면 값이 `reveal_at`보다 늦을 수 있다). 인덱스는 필요 없다: 이 열로 시즌을 찾거나 거르는 문장이 없다. 이미 `pk_seasons`·`uq_seasons_invite_code`로 찾은 한 행에서 읽기만 한다.
+- 잠금: `seasons`만 ACCESS EXCLUSIVE(`SET LOCAL lock_timeout = '2s'`, 앱의 3초보다 짧게). 문장은 `ADD COLUMN` 하나라 잠금을 쥐는 시간은 밀리초다. 표가 하나라 다른 표와 잠금 순서가 얽히지 않는다. 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다. `CONCURRENTLY`는 필요 없다(인덱스 없음).
+- 내리기: `seasons`를 잠그고 `contribute_deadline IS NOT NULL` 시즌을 센다. 하나라도 있으면 실패(개수만 문구에), 아무것도 바꾸지 않는다. 없으면 열을 지운다. `--sql`은 거부(0022와 같다).
+- 배포 순서: 0023 먼저 → 새 코드. 옛 코드는 새 열을 모르고 INSERT에서 빠뜨려도 `NULL`이라 계속 돈다.
+- 되돌리기: 코드만 되돌려도 안전하다. 열은 남고 옛 코드는 72시간 규칙을 쓴다(정해 둔 값은 그동안 무시). 마이그레이션 내리기는 정한 값이 없을 때만 된다. 기존 데이터는 어느 경로에서도 지우거나 바꾸지 않는다.
+
+**트랜잭션·잠금·경쟁**
+- `PUT /seasons/{id}/contribute-closes-at`는 `_open`(시즌 행 `FOR UPDATE` → `clock()` 한 번 → 질문·플래그 읽기) 뒤 `UPDATE seasons SET contribute_deadline`. `reveal-at`·보태기·답 작성과 같은 시즌 행 잠금이라 순서가 선다. 공개일 바꾸기는 `contribute_deadline`을 건드리지 않고(`UPDATE ... SET reveal_at`만), 마감은 읽을 때 `min(deadline, reveal_at)`으로 계산한다. 그래서 두 PUT이 서로의 값을 덮지 않는다(다른 열).
+- 보태기·고치기·지우기와 `viewer.can_contribute`는 같은 `contribute_closes_at(reveal_at, contribute_deadline)` 한 함수를 쓴다. 잠근 뒤 읽은 값으로 계산한다.
+- 받은 시각 = `reveal_at`이면 `NULL`로 저장한다.
+
+**쿼리와 개수**
+- `PUT`: 인증(계약 기준 그대로) + 시즌 `FOR UPDATE` 1 + 질문 읽기 1 + `UPDATE` 1. `reveal-at`과 같다(5 이하). 새 문장 없음.
+- `POST /seasons`: `INSERT`에 열 하나가 더해질 뿐. 문장 수 그대로.
+- 요약·`GET /seasons`·`GET /seasons/{id}`: 시즌 엔티티·행을 이미 읽으므로 열이 같이 온다. 문장 수 그대로. 답 쪽 요약은 `view_of`에 넘기는 시즌 행 전체를 쓰므로 새 SELECT가 없다.
+- EXPLAIN은 새 문장(`UPDATE seasons ... WHERE id = $1`, 시즌 `FOR UPDATE`)만 붙인다. `pk_seasons` Index Scan 기대.
+
+**새 공개 이름**: 계약에 있는 것만. `Season.contribute_deadline`, `change_contribute_closes_at`, `contribute_closes_at(reveal_at, contribute_deadline)`(기존 이름의 인자 바뀜). 나머지는 `_`.
