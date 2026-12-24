@@ -75,7 +75,7 @@ test.describe('others answers and counts stay hidden before reveal', () => {
 		expect(await wholeDom(page), '나만 보기 시트').not.toContain(marker);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		expect(await wholeDom(page), '나만 보기 뒤 마당').not.toContain(marker);
+		expect(await wholeDom(page), '나만 보기 뒤 질문 시트').not.toContain(marker);
 		await editRow(page, (p) => privateRow(p, q(0)));
 		expect(await wholeDom(page), '나만 보는 답 글쓰기').not.toContain(marker);
 	});

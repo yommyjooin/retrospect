@@ -4,7 +4,7 @@
 // "planner 판단: 새로고침"(A 불러옴 표시를 되살린다), "planner 판단: 나만 보기"(A 두 시트를 차례로), 경계 표
 // (새로고침, 시트가 열린 채 새로고침, 탭 닫기, 마지막 보이는 답, 네트워크 끊김, 공개 후), "절대 일어나지 않는다".
 // 요구사항 docs/product/requirements/my-answer-read-edit.md "임시 저장된 글". 문구 docs/content/my-answer-read-edit-copy.md 14·15.
-// 모양 design/current/my-answer-479.md 7절(처음 포커스 "계속 고치기", 닫기 ×·Esc·뒤로 = "계속 고치기").
+// 모양 design/current/my-answer-479.md 7절(처음 포커스 "이어서 하기", 닫기 ×·Esc·뒤로 = "이어서 하기").
 // 계약: contracts/answers.md PATCH {"body"?, "is_private"?}. 새 계약 없음.
 // 테스트하지 않는 것: 시트 가림막 누름(공개 이름 없음, README 모호한 점 4). 확인 뒤 401·404·409는 replace-confirm-401.e2e.ts(#506).
 import { expect, test, type Page } from "@playwright/test";
@@ -94,9 +94,9 @@ async function loadedEdit(
 }
 
 /**
- * 시트가 바꿔 남기기 확인 시트다(12-22 #691): 보이는 답은 제목 14a "…저장할까요?", 나만 보는 답은 15a, 둘 다 버튼 "저장"·"계속 고치기".
+ * 시트가 바꿔 남기기 확인 시트다(12-22 #691): 보이는 답은 제목 14a "…저장할까요?", 나만 보는 답은 15a, 둘 다 버튼 "저장"·"이어서 하기".
  * 나만 보는 답의 아래 줄 "다시 남기기"(o.leaveAgain)는 누른 링크의 동사대로 앞 판 14a "…남길까요?"와 버튼 "남기기".
- * 보조 줄 14b, 처음 포커스 "계속 고치기".
+ * 보조 줄 14b, 처음 포커스 "이어서 하기".
  */
 async function expectReplaceSheet(
   page: Page,
@@ -119,10 +119,10 @@ async function expectReplaceSheet(
     await expect(replaceSave(page), '"저장"(Q3-691a B)').toBeVisible();
     await expect(replaceLeave(page)).toHaveCount(0);
   }
-  await expect(replaceKeep(page), '처음 포커스 "계속 고치기"').toBeFocused();
+  await expect(replaceKeep(page), '처음 포커스 "이어서 하기"').toBeFocused();
 }
 
-/** 시트를 닫는 방법 넷(모두 "계속 고치기"와 같다) */
+/** 시트를 닫는 방법 넷(모두 "이어서 하기"와 같다) */
 type Cancel = "keep_button" | "esc" | "sheet_close" | "back";
 async function cancelReplace(page: Page, how: Cancel): Promise<void> {
   if (how === "keep_button") await replaceKeep(page).click();
@@ -220,7 +220,7 @@ test.describe('save in loaded edit asks first (03 바꿔 남기기 확인 시트
   test("property_any_sequence_of_edits_and_cancelled_leaves_never_patches", async ({
     page,
   }) => {
-    // 성질: 불러온 고치기에서 글을 고치고 "저장" → 시트를 어떻게 닫든(계속 고치기·Esc·닫기 ×) PATCH는 0이다
+    // 성질: 불러온 고치기에서 글을 고치고 "저장" → 시트를 어떻게 닫든(이어서 하기·Esc·닫기 ×) PATCH는 0이다
     const api = await loadedEdit(page);
     const step = fc.record({
       add: fc.constantFrom("", "a", "눈", " ."),

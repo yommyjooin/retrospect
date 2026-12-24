@@ -15,6 +15,8 @@ import {
 	colorCounts,
 	exactly,
 	expectFace,
+	expectOnSheet,
+	expectOnSheetThenBackToYard,
 	faceImg,
 	first,
 	leaveButton,
@@ -22,7 +24,6 @@ import {
 	meButton,
 	nicknameConfirm,
 	nicknameField,
-	openSheet,
 	openWriter,
 	otherFace,
 	paper,
@@ -168,7 +169,7 @@ test.describe('how the face is drawn and read', () => {
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, LEFT)).toBeVisible();
-		await openSheet(page);
+		await expectOnSheet(page);
 		await questionSheet(page).getByRole('tab', { name: '함께한 사람', exact: true }).click();
 		for (const name of ['지니', '눈오리']) {
 			const row = questionSheet(page).getByRole('listitem').filter({ hasText: name });
@@ -185,6 +186,7 @@ test.describe('how the face is drawn and read', () => {
 	// 털모자를 쓰면 윗머리가 가려 짧은 머리는 머리색이 보이지 않고, 긴 머리는 양옆 실루엣으로 보인다.
 	const PINK_HAIR = HAIR_HEX[7] ?? '';
 	const PINK_GLASSES = CLOTH_HEX[6] ?? '';
+	const YELLOW_HAT = CLOTH_HEX[3] ?? '';
 	const small = (hairStyle: number): Icon => ({
 		skin: 0,
 		hair_style: hairStyle,
@@ -211,8 +213,13 @@ test.describe('how the face is drawn and read', () => {
 			await nicknameField(page).fill('지니');
 			await nicknameConfirm(page).click();
 			await expect(statusWith(page, LEFT)).toBeVisible();
+			// 12-24 #737 F4: 질문 시트에 머문다. 시트를 닫아야 마당의 작은 그림이 보인다
+			await expectOnSheetThenBackToYard(page);
+			await expect(meButton(page, '지니')).toBeVisible();
 			await page.waitForTimeout(2_500);
 			const counts = await colorCounts(page, meButton(page, '지니'));
+			// 작은 그림을 정말 찍었다: 색이 0개라는 아래 기대가 빈 그림으로 통과하지 않게 모자 색을 먼저 본다
+			expect(counts.get(YELLOW_HAT) ?? 0, '작은 그림의 털모자').toBeGreaterThan(0);
 			if (hairSeen) expect(counts.get(PINK_HAIR) ?? 0).toBeGreaterThan(0);
 			else expect(counts.get(PINK_HAIR) ?? 0).toBe(0);
 			expect(counts.get(PINK_GLASSES) ?? 0, '작은 그림에 안경').toBe(0);

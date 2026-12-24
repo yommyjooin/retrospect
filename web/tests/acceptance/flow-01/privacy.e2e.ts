@@ -23,7 +23,9 @@ import {
 	tree,
 	typeOtp,
 	visibleText,
-	wholeDom
+	wholeDom,
+	expectOnSheet,
+	expectOnSheetThenBackToYard,
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -185,6 +187,11 @@ test.describe('before reveal', () => {
 		await goToOtp(page);
 		await typeOtp(page, api.otp);
 		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
+		// 12-24 #737 F4: 질문 시트에 머문다. 그 시트, 닫은 뒤 마당, 다시 연 시트를 차례로 본다
+		await expectOnSheet(page);
+		expect(await wholeDom(page), '남긴 뒤 머문 시트').not.toContain(marker);
+		await expectNoHiddenPerson(page, '남긴 뒤 머문 시트');
+		await expectOnSheetThenBackToYard(page);
 		expect(await wholeDom(page), '남긴 뒤 마당').not.toContain(marker);
 		await expectNoHiddenPerson(page, '남긴 뒤 마당');
 		await openSheet(page);

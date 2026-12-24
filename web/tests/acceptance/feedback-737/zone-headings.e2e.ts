@@ -474,7 +474,12 @@ test.describe("zone headings in the question sheet (F3)", () => {
   // 시험할 문장 9
   test("keyboard_enter_collapses_space_expands_and_tab_skips_collapsed_rows", async ({
     page,
+    browserName,
   }) => {
+    // WebKit은 기본 설정에서 Tab이 단추를 건너뛴다(Safari "Tab으로 각 항목 강조" 꺼짐). 단추까지 도는 키는 Option+Tab이다.
+    // 같은 순서를 같은 기대로 보려고 WebKit에서는 그 키를 누른다.
+    const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+    const shiftTab = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
     const qs = ownerQuestions();
     await openWith(page, qs);
     const b = zoneButton(page, "present");
@@ -483,16 +488,16 @@ test.describe("zone headings in the question sheet (F3)", () => {
     await expect(b).toHaveAttribute("aria-expanded", "false");
     await expect(b).toBeFocused();
     // 접힌 구역의 질문 줄로 Tab이 가지 않는다: 다음 Tab은 "다가올 날" 단추(오늘 줄을 건너뜀)
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     await expect(
       zoneButton(page, "future"),
       "Tab은 접힌 오늘 줄을 건너뛴다",
     ).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press(shiftTab);
     await expect(b).toBeFocused();
     await page.keyboard.press("Space");
     await expect(b).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
     const firstPresent = ofZone(qs, "present")[0];
     if (!firstPresent) throw new Error("오늘 질문 없음");
     await expect

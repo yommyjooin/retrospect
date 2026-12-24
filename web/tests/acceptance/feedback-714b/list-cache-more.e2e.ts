@@ -1,6 +1,6 @@
 // #714 1b R4: 목록 다시 보기 표(docs/design/flows/00-common-states.md "목록 다시 보기 (12-23 #714)")의 남은 줄.
 // - "이 탭에서 바꾼 뒤 | 옛 값이 보이지 않는다 … 다음에 오면 기다림 또는 새 값" × "바꾼 뒤에 드는 일"의
-//   닉네임·얼굴 바꾸기(내 아지트 머리 닉네임·방 얼굴), 초대 코드로 들어가기, 시즌 닫기·다시 열기(시즌 탭).
+//   닉네임·얼굴 바꾸기(내 아지트 머리 닉네임·방 얼굴), 초대 코드로 들어가기, 답 받기 멈추기·답 다시 받기(시즌 탭).
 // - "다이어리 여러 쪽 | 받은 쪽까지 다시 보인다. 다시 받기는 첫 쪽부터".
 // 방식: 돌아올 때 다시 받는 응답을 붙잡아 두고(응답은 요청이 온 때 만든다), 프레임 감시(./world startFrames)로 옛 값이 한 프레임도
 // 나오지 않았는지 본다. 앱이 다시 받지 않고 새 값으로 고쳐 두었다면 그것도 맞다("비우거나 새 값으로 바꾼다").
@@ -219,7 +219,7 @@ test.describe("after changing the nickname or face the my azit shows no old valu
   });
 });
 
-// ---------------------------------------------------------------- 초대 코드로 들어가기·닫기·다시 열기 → 시즌 탭
+// ---------------------------------------------------------------- 초대 코드로 들어가기·닫기·답 다시 받기 → 시즌 탭
 
 const OLD = "털실네 겨울 산책";
 const OLD_CODE = "7K3M-Q9TD";
@@ -347,11 +347,11 @@ test.describe("after entering by code or closing or reopening the season tab sho
     const frames = await onSeasonTab(page);
     expect(
       frames.filter((f) => f.has.includes(OLD) && !f.has.includes(CLOSED_TAG)),
-      `닫기 전 카드(닫힘 없음)가 나온 프레임: ${fmtFrames(frames)}`,
+      `닫기 전 카드(답 받기 멈춤 없음)가 나온 프레임: ${fmtFrames(frames)}`,
     ).toEqual([]);
     g.open();
     await expect(seasonCard(page, OLD)).toBeVisible();
-    await expect(closedTag(page), "닫힘").toBeVisible();
+    await expect(closedTag(page), "답 받기 멈춤").toBeVisible();
   });
 
   test("after_reopening_a_season_the_season_tab_never_shows_it_with_the_closed_tag", async ({
@@ -361,7 +361,7 @@ test.describe("after entering by code or closing or reopening the season tab sho
     await expect(closedTag(page)).toBeVisible();
     await toManage(page);
     await reopenSeason(page).click();
-    // 다시 열기는 확인 시트가 있을 수도 없을 수도 있다(흐름 04 manage.e2e.ts reopen 줄과 같은 읽기)
+    // 답 다시 받기는 확인 시트가 있을 수도 없을 수도 있다(흐름 04 manage.e2e.ts reopen 줄과 같은 읽기)
     const confirm = dialog(page).getByRole("button", {
       name: "답 다시 받기", // 12-24 #737: 앞 판 "다시 열기"
       exact: true,
@@ -393,7 +393,7 @@ test.describe("after entering by code or closing or reopening the season tab sho
     const frames = await onSeasonTab(page);
     expect(
       frames.filter((f) => f.has.includes(CLOSED_TAG)),
-      `다시 열기 전 카드(닫힘)가 나온 프레임: ${fmtFrames(frames)}`,
+      `답 다시 받기 전 카드(답 받기 멈춤)가 나온 프레임: ${fmtFrames(frames)}`,
     ).toEqual([]);
     g.open();
     await expect(seasonCard(page, OLD)).toBeVisible();

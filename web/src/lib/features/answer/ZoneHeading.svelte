@@ -23,7 +23,11 @@
 </script>
 
 <h3 class="zh" class:tight {id}>
-	<button type="button" aria-expanded={expanded} aria-controls={controls} onclick={ontoggle}>
+	<button type="button" aria-expanded={expanded} aria-controls={controls} onclick={(e: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+			// WebKit(Safari)은 단추를 눌러도 초점을 옮기지 않는다: 눌러도 접어도 펴도 초점이 이 머리글 단추에 남게 한다(flows 02 "접기와 펴기")
+			e.currentTarget.focus({ preventScroll: true });
+			ontoggle();
+		}}>
 		{#if glyph}<PixelIcon {glyph} />{/if}
 		<span class="t">{label}</span>
 		<svg class="chev" class:up={expanded} viewBox="0 3 9 4" width="18" height="8" aria-hidden="true" shape-rendering="crispEdges">

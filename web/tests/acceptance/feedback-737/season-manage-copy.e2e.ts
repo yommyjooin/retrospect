@@ -16,6 +16,7 @@ import {
   questionCard,
   setDateTime,
 } from "../flow-04/helpers";
+import { settled } from "../my-answer/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -343,6 +344,8 @@ test.describe("question sheet lines (#737 copy 21, 29-31)", () => {
     await expect(line, "보관하기 설명 한 줄").toBeVisible();
     const archive = sheet.getByRole("button", { name: /보관하기/ }).first();
     await expect(archive, '단추 이름 "보관하기" 그대로').toBeVisible();
+    // 시트가 올라오는 중에 재면 두 상자를 잰 때가 달라 어긋난다(WebKit): 움직임이 끝난 뒤 잰다
+    await settled(sheet);
     const lineBox = await line.boundingBox();
     const archiveBox = await archive.boundingBox();
     expect(

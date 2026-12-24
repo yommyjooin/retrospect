@@ -207,9 +207,15 @@ export async function unfoldPerson(page: Page, nickname: string): Promise<Locato
   await expect(panel).toBeVisible();
   return panel;
 }
-/** 공개일 질문 카드(3-4): aria-label "공개일 질문"인 구역 */
+/**
+ * 공개일 질문 카드들이 든 "공개일 질문" 묶음(region). 12-24 #737 Q7-737g(07 "읽기 시트 [질문]의 구역 머리글"):
+ * 글 "공개일 질문"은 묶음 머리글 하나이고 카드는 그 아래다. 질문이 여럿이어도 묶음은 하나다(앞 판: 카드마다 region 하나).
+ */
 export const revealCard = (p: Page) =>
   readSheet(p).getByRole("region", { name: "공개일 질문", exact: true });
+/** "공개일 질문" 묶음 머리글 */
+export const revealHeading = (p: Page) =>
+  readSheet(p).getByRole("heading", { name: "공개일 질문", exact: true });
 /** 불러오지 못함(Q7-19)의 다시 시도 */
 export const retryButton = (p: Page) =>
   readSheet(p).getByRole("button", { name: "다시 시도하기", exact: true });
