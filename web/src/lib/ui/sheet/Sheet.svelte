@@ -44,6 +44,8 @@
 		closeDisabled?: boolean;
 		/** 열 때 포커스를 닫기 버튼이 아니라 제목에 둔다(프로필 수정 확인 시트 #487: 제목부터 읽는다). 기본은 닫기 버튼 */
 		focusTitle?: boolean;
+		/** 머리 닫기 ×를 그리지 않는다(나가기 확인 시트 #737 F5: 단추 "이어서 하기"가 같은 일을 한다). Esc·가림막·끌어내림은 그대로 onclose다. 초점은 제목에 둔다 */
+		hideClose?: boolean;
 		/** 한 시트 안의 단계(#644 얼굴 시트: 고르기 → 확인). 값이 바뀌면 초점이 새 제목으로 간다. 처음 값은 열 때 초점 규칙을 따른다 */
 		step?: string;
 		/** 제목 위 왼쪽 줄(머리 ← 버튼, #290). 없으면 그리지 않는다 */
@@ -61,6 +63,7 @@
 		onclose,
 		closeDisabled = false,
 		focusTitle = false,
+		hideClose = false,
 		step,
 		lead,
 		foot,
@@ -101,7 +104,7 @@
 			}
 		}
 		// preventScroll: 올라오는 중(slide-in)인 시트에 포커스하면 iOS가 화면을 아래로 민다(#640).
-		(focusTitle ? titleEl : closeButton).focus({ preventScroll: true });
+		(focusTitle || hideClose ? titleEl : closeButton).focus({ preventScroll: true });
 		return () => {
 			for (const el of inerted) el.inert = false;
 			if (opener?.isConnected) opener.focus();
@@ -262,9 +265,11 @@
 		{#if lead}<div class="lead">{@render lead()}</div>{/if}
 		<div class="head">
 			<h2 id={titleId} bind:this={titleEl} tabindex="-1">{title}</h2>
-			<button type="button" class="close" bind:this={closeButton} disabled={closeDisabled} onclick={onclose}
-				>닫기</button
-			>
+			{#if !hideClose}
+				<button type="button" class="close" bind:this={closeButton} disabled={closeDisabled} onclick={onclose}
+					>닫기</button
+				>
+			{/if}
 		</div>
 		<div class="body" class:has-foot={foot !== undefined}>
 			{@render children()}
