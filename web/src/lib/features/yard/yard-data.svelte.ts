@@ -214,10 +214,10 @@ export class YardData {
 	/**
 	 * 쓰기 요청(남기기·고치기·나만 보기·지우기)을 보낸다. 보내기 직전에 `blocked()`가 참이면(글의 주인이 지금 계정이 아니다) 보내지 않는다.
 	 * 응답이 올 때 로그인 표가 보낼 때와 다르면 결과를 `stale`로 돌려준다: 부르는 쪽은 화면·토스트·띠·이동을 하지 않는다.
-	 * 성공을 포함한 모든 응답 앞에서, 이 쓰기 전에 나간 읽기 응답은 버린다(방금 쓴 답이 사라지지 않는다)
+	 * 쓰기가 성공하면(`succeeded`, 기본은 항상) 그 전에 나간 읽기 응답은 버린다(방금 쓴 답이 사라지지 않는다)
 	 */
-	async write<T>(run: () => Promise<T>, blocked?: () => boolean): Promise<WriteResult<T>> {
-		if (blocked?.() === true) return { kind: 'blocked' };
+	async write<T>(run: () => Promise<T>, opts: { blocked?: () => boolean; succeeded?: (value: T) => boolean } = {}): Promise<WriteResult<T>> {
+		if (opts.blocked?.() === true) return { kind: 'blocked' };
 		const ticket = loginTicket();
 		const value = await run();
 		const now = loginTicket();
@@ -225,7 +225,8 @@ export class YardData {
 			// 같은 계정으로 다시 로그인했는가는 세대를 뺀 계정 id로 안다
 			return { kind: 'stale', sameAccount: ticket !== 'anon' && now !== 'anon' && ticket.split('|')[1] === now.split('|')[1] };
 		}
-		this.#seq += 1;
+		// 성공이면 이 쓰기 전에 나간 읽기는 낡았다. 실패면 서버는 그대로라 읽기를 버리지 않는다
+		if (opts.succeeded?.(value) ?? true) this.#seq += 1;
 		return { kind: 'done', value };
 	}
 }

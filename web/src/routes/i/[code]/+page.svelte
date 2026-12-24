@@ -1097,8 +1097,17 @@
 			deleteFailure = ready.failure;
 			return;
 		}
-		const res = await deleteDiaryAnswer(own.id);
+		writeTicket = data.ticket();
+		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id), { succeeded: (r) => r.kind === 'done' });
+		writeTicket = null;
 		busy = false;
+		// 보낸 때와 로그인이 달라졌다(#754 12): 마당·로그인은 그대로다. 같은 계정이면 한 번 다시 받는다
+		if (sentDelete.kind === 'stale') {
+			if (sentDelete.sameAccount) await refreshViewer(code, true);
+			return;
+		}
+		if (sentDelete.kind !== 'done') return;
+		const res = sentDelete.value;
 		if (!open()) return;
 		if (res.kind === 'done') {
 			// 확인 창과 글쓰기를 닫고 글쓰기를 연 시트로. 고치기 저장분은 지우고 임시 저장된 글은 남긴다(새 답 쓰던 글로)
@@ -1503,16 +1512,24 @@
 	let actionInFlight = $state(false);
 
 	/**
-	 * 로그인 효과가 마당 값을 받지 않는 때: 이 마당의 쓰기가 가는 중이거나(끝나면 그 길이 직접 받는다), 로그인 시트가 이어 보낼 것을 쥐고 있다(`afterLogin`).
-	 * 값이라 효과가 `afterLogin`보다 먼저 돌든 늦게 돌든 같다. 끝나면 효과가 다시 판단한다(#754 PM 12-25)
+	 * 로그인 효과가 마당 값을 받지 않는 때: 지금 로그인 표로 보낸 쓰기가 가는 중이다(끝나면 그 길이 직접 받는다. 효과는 그때 다시 판단한다).
+	 * 앞 계정이 보낸 쓰기는 막지 않는다: 그 응답은 버려지니 지금 계정의 요약을 바로 받는다(명세 "응답 규칙").
+	 * 새 답을 이어 보내려는 로그인 시트는 막지 않는다: 계정이 정해지면 요약을 바로 받고 이어 보내기와 나란히 간다(시험 13).
+	 * 이미 있는 답을 고치려던 로그인 시트는 막는다: 그 요청의 401이 먼저다(03 #506). 요약의 401이 먼저 와서 로그인을 끊으면 안 된다
 	 */
-	const writeHold = $derived(actionInFlight || busy || (pending !== null && page.state.login !== undefined));
+	let writeTicket = $state<string | null>(null);
+	const writeHold = $derived(
+		(writeTicket !== null && writeTicket === loginTicket()) ||
+			(pending !== null && pending.kind !== 'leave' && page.state.login !== undefined)
+	);
 	async function send() {
 		actionInFlight = true;
+		writeTicket = data.ticket();
 		try {
 			await sendInner();
 		} finally {
 			actionInFlight = false;
+			writeTicket = null;
 		}
 	}
 
@@ -1528,14 +1545,29 @@
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
-		const res = await sendAnswer(action);
+		const sent = await data.write(() => sendAnswer(action), { succeeded: (r) => r.kind === 'done' });
 		busy = false;
+		if (sent.kind === 'stale') {
+			// 보낸 때와 로그인이 달라졌다(#754 10·11): 토스트·띠·연출·글쓰기 닫기 없음. 다른 계정으로 다시 보내지 않는다. 같은 계정이면 마당을 한 번 다시 받는다
+			if (pending === action) pending = null;
+			if (sent.sameAccount) await refreshViewer(code, true);
+			return;
+		}
+		if (sent.kind !== 'done') return;
+		const res = sent.value;
 		if (res.kind === 'done') {
 			const stillHere = writer?.question.id === sentQid;
 			if (pending === action) pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
 			const leftQuestionId = sentQid;
-			const newcomer = revealed && (!canRead || revealAfterLeave) && action.kind === 'leave';
+			// 연출을 열지는 서버의 요약이 정한다(#754 3절): 새 답을 남겼고 공개 뒤이고 연출을 봤는지 모르면 요약을 받아 보고 정한다.
+			// 연출을 이미 연 마당(firstReveal)이거나 본 줄 아는 사람(revealSeen)이면 기다리지 않고 바로 닫는다. 요약을 못 받으면 "남겼어요"만 하고 다음 진입에 연다
+			const canReadBefore = canRead;
+			const waitSummary = revealed && action.kind === 'leave' && !firstReveal && viewer?.revealSeen !== true;
+			const summaryOk = waitSummary ? await refreshViewer(code, true) : false;
+			const unseenNow = summaryOk && canRead && viewer !== null && !viewer.revealSeen;
+			const newcomer =
+				revealed && action.kind === 'leave' && (waitSummary ? summaryOk : true) && (!canReadBefore || revealAfterLeave || unseenNow);
 			revealAfterLeave = false;
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
 			const store = await drafts();
@@ -1570,7 +1602,7 @@
 				if (toSheet) sparkleWaiting = true;
 				else meSparkle += 1;
 			}
-			await refreshViewer(season.code, true);
+			if (!summaryOk) await refreshViewer(season.code, true);
 			if (newcomer) {
 				if (canRead && viewer !== null && !viewer.revealSeen) {
 					heldNotice = doneNotice(action.kind);

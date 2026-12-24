@@ -114,7 +114,7 @@ describe('YardData', () => {
 		ticket = '1|A';
 		const data = new YardData(loaders([]));
 		const run = vi.fn(() => Promise.resolve(1));
-		expect(await data.write(run, () => true)).toEqual({ kind: 'blocked' });
+		expect(await data.write(run, { blocked: () => true })).toEqual({ kind: 'blocked' });
 		expect(run).not.toHaveBeenCalled();
 	});
 
