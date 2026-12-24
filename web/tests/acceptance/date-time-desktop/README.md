@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #461), 2026-12-16. 상태: 컴퓨터 테스트는 구현 전(실패가 정상). 터치 테스트(`touch.e2e.ts`)는 지금도 통과한다.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #461), 2026-12-16. 상태: 컴퓨터 테스트는 구현됨. 터치 테스트(`touch.e2e.ts`)는 #746(2026-12-24)에서 기대를 바꿔 #746 구현 전에는 실패가 정상이다.
 
 # 인수 테스트: 컴퓨터 날짜·시각 고르기(달력, 시각 목록) #461
 
@@ -21,7 +21,7 @@
 
 - 가짜 API·시계·손잡이는 흐름 04 것을 그대로 쓴다(`../flow-04/fake-api.ts`, `../flow-04/helpers.ts`, 고치지 않음). 지금 = 서울 2026-12-08(화) 10:00, 기본 공개일 2026-12-25(금) 19:00.
 - 기기 가르기: 컴퓨터 파일은 `(hover: hover) and (pointer: fine)`가 참인지 먼저 확인한다(`this_desktop_setup_matches_hover_and_fine_pointer`). 터치 파일은 거짓인지 확인한다. 테스트는 `matchMedia`를 바꾸지 않는다.
-- `showPicker`: 페이지보다 먼저 `HTMLInputElement.prototype.showPicker`를 부른 수만 세는 함수로 바꾼다(`spyShowPicker`). 컴퓨터는 0번, 터치는 1번 이상.
+- `showPicker`: 페이지보다 먼저 `HTMLInputElement.prototype.showPicker`를 부른 수만 세는 함수로 바꾼다(`spyShowPicker`). 컴퓨터는 0번이다. 터치는 세지 않는다(#746: 아이폰은 이 함수로 선택기를 열지 않는다. 누른 자리가 진짜 칸인지 본다, `../date-time-touch/`).
 - 키보드가 가리키는 것: 포커스한 요소, 그 요소에 `aria-activedescendant`가 있으면 그 요소. 어느 방식이든 된다(`expectActiveName`, `expectActiveIs`).
 - 범위 밖 날짜·시각을 누를 때는 `force: true`로 누른다(`aria-disabled`이면 Playwright가 기다리기 때문).
 
@@ -77,7 +77,7 @@
 | | `a_time_not_on_the_half_hour_grid_gets_its_own_selected_row_in_time_order` | 시각 목록 2(19:15 → 49줄) |
 | | `transition_calendar_offers_one_to_ninety_days_after_reveal_and_saves_only_past_season_at` | 전환일 범위(공개일 + 1–90일), 달력 5, 본문 `{past_season_at}`만 |
 | `touch.e2e.ts` | `touch_projects_do_not_match_hover_and_fine_pointer` | 테스트 설정 확인(터치 = 거짓) |
-| | `on_touch_the_create_step_keeps_the_device_pickers_and_never_opens_the_calendar_or_time_list` | 기기 가르기 거짓 줄: 숨은 input, showPicker, 달력·목록 없음 |
+| | `on_touch_the_create_step_keeps_the_device_pickers_and_never_opens_the_calendar_or_time_list` | 기기 가르기 거짓 줄: 누른 자리가 진짜 칸(#746), 달력·목록 없음 |
 | | `on_touch_the_manage_reveal_sheet_keeps_the_device_pickers` | 같은 것, 관리 공개일 |
 
 ## 테스트를 확인한 방법 (2026-12-16)
