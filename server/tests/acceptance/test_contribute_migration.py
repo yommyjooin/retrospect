@@ -8,7 +8,8 @@
   `downgrade`는 실패하고 아무것도 바꾸지 않는다.
 
 리비전 번호는 계약이 정하지 않았다(PM이 구현 브리핑에서 정한다). 그래서 이 마이그레이션이
-지금 head인 `0021` 뒤에 온다는 것만 가정하고 `downgrade 0021`로 내린다.
+지금 head인 `0021` 뒤에 온다는 것만 가정하고 `downgrade 0021`로 내린다. 내리기 시험의 시즌은
+보태기 마감을 정하지 않는다: 정한 마감도 내리기를 막는다(`test_contribute_deadline_migration.py`).
 """
 
 from __future__ import annotations
@@ -152,7 +153,7 @@ async def test_deleting_the_user_row_sets_the_contributor_to_null(
 async def test_downgrading_removes_the_column_and_upgrading_fills_null(
     mig: str, aapi: AnswerApi, engine: Any
 ) -> None:
-    w = make_cw(aapi)
+    w = make_cw(aapi, closes_before=None)
     await engine.dispose()
     run_alembic(mig, "downgrade", BASE)
     assert await version(mig) == [BASE]
@@ -170,7 +171,7 @@ async def test_downgrading_removes_the_column_and_upgrading_fills_null(
 async def test_downgrade_fails_and_changes_nothing_while_a_contributed_question_exists(
     mig: str, aapi: AnswerApi, engine: Any
 ) -> None:
-    w = make_cw(aapi)
+    w = make_cw(aapi, closes_before=None)
     Contrib(aapi).add(w.a, w.code, "내리기를 막는 보탠 질문")
     snapshot = (await version(mig), set(await _rows(mig, "SELECT * FROM questions")))
     await engine.dispose()

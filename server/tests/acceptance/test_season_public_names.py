@@ -4,7 +4,8 @@
   `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173 `reveal-job.md`:
   `roster_fixed_at`은 필수 키워드 인자 `datetime | None`. 있으면 `True`, 없으면 `now >= reveal_at`),
   `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`),
-  `contribute_closes_at(reveal_at)`(공개 72시간 전), `past_season_at(reveal_at)`(공개 14일 뒤,
+  `contribute_closes_at(reveal_at, contribute_deadline)`(#737: 정하지 않았으면 `reveal_at`, 정했으면
+  둘 중 이른 것. 두 인자 모두 기본값이 없다), `past_season_at(reveal_at)`(공개 14일 뒤,
   seasons 계약 "계산 시각").
 - `find_by_invite_code(session, code, *, viewer_id=None)`,
   `find_invite_with_owner_nickname(session, code, *, viewer_id=None)`: `viewer_id`가 그 시즌
@@ -28,7 +29,7 @@ from hypothesis import strategies as st
 # isort: split
 from tests.acceptance.support import AUTH_T0, FakeClock
 from tests.acceptance.support_answers import AnswerApi
-from tests.acceptance.support_settings import CLOSES, HOUR, PAST, YEAR, make_world
+from tests.acceptance.support_settings import HOUR, PAST, YEAR, make_world
 
 US = timedelta(microseconds=1)
 KST = timezone(timedelta(hours=9))
@@ -186,23 +187,38 @@ def test_reveal_at_change_ok_is_exactly_the_contract_range(now: datetime, delta:
     ],
     ids=["kst_evening", "utc_one_us", "after_february"],
 )
-def test_contribute_closes_at_is_72_hours_and_past_season_at_14_days_from_reveal(
+def test_unset_contribute_closes_at_is_reveal_and_past_season_at_is_14_days_after(
     reveal: datetime,
 ) -> None:
-    closes = rules().contribute_closes_at(reveal)
+    closes = rules().contribute_closes_at(reveal, None)
     past = rules().past_season_at(reveal)
     assert isinstance(closes, datetime)
     assert isinstance(past, datetime)
     assert closes.tzinfo is not None
     assert past.tzinfo is not None
-    assert closes == reveal - timedelta(hours=72)
+    assert closes == reveal
     assert past == reveal + timedelta(days=14)
 
 
 @given(reveal=aware)
-def test_computed_times_are_fixed_offsets_from_reveal_at(reveal: datetime) -> None:
-    assert rules().contribute_closes_at(reveal) == reveal - CLOSES
+def test_past_season_at_is_a_fixed_offset_from_reveal_at(reveal: datetime) -> None:
     assert rules().past_season_at(reveal) == reveal + PAST
+
+
+@given(reveal=aware, delta=st.one_of(st.none(), st.sampled_from([-US, timedelta(0), US]), offsets))
+def test_contribute_closes_at_is_the_earlier_of_the_deadline_and_reveal_at(
+    reveal: datetime, delta: timedelta | None
+) -> None:
+    deadline = None if delta is None else (reveal + delta).astimezone(KST)
+    closes = rules().contribute_closes_at(reveal, deadline)
+    assert closes.tzinfo is not None
+    assert closes == (reveal if deadline is None else min(deadline, reveal))
+    assert closes <= reveal
+
+
+def test_the_seasons_package_exports_contribute_closes_at() -> None:
+    # answers는 이 이름을 쓰고 사본을 두지 않는다(PM 12-24).
+    assert seasons().contribute_closes_at is rules().contribute_closes_at
 
 
 def test_rules_functions_are_plain_functions_of_exactly_the_contract_arguments() -> None:
@@ -212,7 +228,7 @@ def test_rules_functions_are_plain_functions_of_exactly_the_contract_arguments()
     for name, arity, keywords in (
         ("is_revealed", 2, {"roster_fixed_at"}),
         ("reveal_at_change_ok", 2, set()),
-        ("contribute_closes_at", 1, set()),
+        ("contribute_closes_at", 2, set()),
         ("past_season_at", 1, set()),
     ):
         fn = getattr(r, name)

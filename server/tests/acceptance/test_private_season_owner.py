@@ -98,6 +98,7 @@ def test_the_owner_opens_the_summary_of_a_private_season(
         "is_participant": False,
         "reveal_seen": False,
         "can_contribute": False,
+        "contribute_closes_at": None,
     }
     assert body["summary"] is not None
     assert [q["question_id"] for q in body["summary"]["questions"]] == [
@@ -121,6 +122,7 @@ def test_the_private_summary_for_the_owner_equals_the_link_summary(aapi: AnswerA
         "is_participant": True,
         "reveal_seen": False,
         "can_contribute": False,
+        "contribute_closes_at": None,
     }
     assert b["season"]["people_count"] == 1
 

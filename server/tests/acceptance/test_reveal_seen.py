@@ -342,6 +342,7 @@ async def test_reveal_seen_stays_after_deleting_every_answer(
         "is_participant": False,
         "reveal_seen": True,
         "can_contribute": False,
+        "contribute_closes_at": None,
     }
     assert s["summary"] is None
     assert [r["seen_at"] for r in await rows_of(auth_db, pw.c.user_id)] == [t]

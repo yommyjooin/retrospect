@@ -268,6 +268,9 @@ with TestClient(create_app(), raise_server_exceptions=False) as client:
         "reveal": (f"/seasons/{sid}/reveal-at", {"reveal_at": "2099-01-01T00:00:00Z"}, bearer),
         "reveal_no_header": (f"/seasons/{sid}/reveal-at", {"reveal_at": "x"}, {}),
         "reveal_not_uuid": ("/seasons/not-a-uuid/reveal-at", {}, bearer),
+        "deadline": (f"/seasons/{sid}/contribute-closes-at", {"contribute_closes_at": 1}, bearer),
+        "deadline_no_header": (f"/seasons/{sid}/contribute-closes-at", {}, {}),
+        "deadline_not_uuid": ("/seasons/not-a-uuid/contribute-closes-at", [], bearer),
         "visibility": (f"/seasons/{sid}/visibility", {"visibility": "private"}, bearer),
         "visibility_no_header": (f"/seasons/{sid}/visibility", {"visibility": "x"}, {}),
         "visibility_not_uuid": ("/seasons/not-a-uuid/visibility", [], bearer),
@@ -326,6 +329,9 @@ PUT_CALLS = [
     "reveal",
     "reveal_no_header",
     "reveal_not_uuid",
+    "deadline",
+    "deadline_no_header",
+    "deadline_not_uuid",
     "visibility",
     "visibility_no_header",
     "visibility_not_uuid",
@@ -348,8 +354,15 @@ def test_the_two_settings_puts_are_503_with_a_token_and_401_without_when_db_is_u
     migrated: str,
 ) -> None:
     result = _run_child(UNREADY_ENVS["unreachable-database"])
-    for name in ("reveal", "reveal_not_uuid", "visibility", "visibility_not_uuid"):
+    for name in (
+        "reveal",
+        "reveal_not_uuid",
+        "deadline",
+        "deadline_not_uuid",
+        "visibility",
+        "visibility_not_uuid",
+    ):
         assert result[name]["status"] == 503, (name, result[name])
-    for name in ("reveal_no_header", "visibility_no_header"):
+    for name in ("reveal_no_header", "deadline_no_header", "visibility_no_header"):
         assert result[name]["status"] == 401, (name, result[name])
         assert json.loads(result[name]["text"]) == {"error": "unauthorized"}, name

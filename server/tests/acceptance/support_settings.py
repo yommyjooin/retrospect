@@ -18,12 +18,12 @@ from tests.acceptance.support import (
     PAST_INTERVALS,
     assert_season_detail,
     distinct_hex,
+    expected_closes_at,
     instant,
 )
 from tests.acceptance.support_answers import AFTER, AnswerApi, Person
 
 __all__ = [
-    "CLOSES",
     "COMPUTED_KEYS",
     "HOUR",
     "PAST",
@@ -40,7 +40,6 @@ __all__ = [
 
 HOUR = timedelta(hours=1)
 YEAR = timedelta(days=365)
-CLOSES = timedelta(seconds=259_200)
 PAST = timedelta(seconds=1_209_600)
 COMPUTED_KEYS = frozenset({"reveal_at", "contribute_closes_at", "past_season_at"})
 
@@ -62,7 +61,7 @@ def season_ok(r: httpx.Response) -> dict[str, Any]:
     assert set(body) == {"season"}, body
     season = assert_season_detail(body["season"])
     reveal = instant(season["reveal_at"])
-    assert instant(season["contribute_closes_at"]) == reveal - CLOSES
+    assert instant(season["contribute_closes_at"]) == expected_closes_at(season["id"], reveal)
     assert instant(season["past_season_at"]) == reveal + PAST_INTERVALS.get(season["id"], PAST)
     return season
 

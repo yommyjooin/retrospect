@@ -311,36 +311,59 @@ async def test_a_fixed_season_is_revealed_even_before_its_reveal_at(
     assert_error(c.post(w.a.token, w.code, {"text": "고정된 시즌"}), 409, "season_revealed")
 
 
-def test_postponing_reveal_by_a_day_moves_the_deadline_with_it(
+def test_postponing_reveal_does_not_move_the_deadline_the_owner_set(
     c: Contrib, aapi: AnswerApi, w: CW, clock: FakeClock
 ) -> None:
     new_reveal = w.reveal_at + DAY
     r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": new_reveal.isoformat()})
     assert r.status_code == 200, r.text
-    clock.set(w.closes_at)  # 예전 마감
-    c.add(w.a, w.code, "예전 마감에 보탠다")
-    clock.set(new_reveal - timedelta(seconds=259_200) - US)
-    c.add(w.a, w.code, "새 마감 직전")
-    clock.set(new_reveal - timedelta(seconds=259_200))
-    assert_error(c.post(w.a.token, w.code, {"text": "새 마감 정각"}), 409, "contribute_closed")
+    clock.set(w.closes_at - US)
+    c.add(w.a, w.code, "정한 마감 직전")
+    for when in (w.closes_at, w.reveal_at, new_reveal - US):
+        clock.set(when)
+        assert_error(c.post(w.a.token, w.code, {"text": "마감 뒤"}), 409, "contribute_closed")
 
 
-def test_bringing_reveal_forward_past_the_deadline_closes_contributing_at_once(
+def test_postponing_reveal_keeps_an_unset_season_open_until_the_new_reveal(
+    c: Contrib, aapi: AnswerApi, clock: FakeClock
+) -> None:
+    w = make_cw(aapi, closes_before=None)
+    new_reveal = w.reveal_at + DAY
+    r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": new_reveal.isoformat()})
+    assert r.status_code == 200, r.text
+    clock.set(w.reveal_at)  # 예전 공개일
+    c.add(w.a, w.code, "예전 공개일에 보탠다")
+    clock.set(new_reveal - US)
+    c.add(w.a, w.code, "새 공개 직전")
+    clock.set(new_reveal)
+    assert_error(c.post(w.a.token, w.code, {"text": "새 공개 정각"}), 409, "season_revealed")
+
+
+def test_bringing_reveal_forward_past_the_deadline_keeps_contributing_until_the_new_reveal(
     c: Contrib, aapi: AnswerApi, w: CW, clock: FakeClock
 ) -> None:
-    c.add(w.a, w.code, "당기기 전")
-    r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": (clock() + 2 * DAY).isoformat()})
+    new_reveal = clock() + 2 * DAY
+    assert new_reveal < w.closes_at
+    r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": new_reveal.isoformat()})
     assert r.status_code == 200, r.text
-    assert_error(c.post(w.a.token, w.code, {"text": "당긴 뒤"}), 409, "contribute_closed")
+    clock.set(new_reveal - US)
+    c.add(w.a, w.code, "당긴 공개 직전")
+    clock.set(new_reveal)
+    assert_error(c.post(w.a.token, w.code, {"text": "당긴 공개 정각"}), 409, "season_revealed")
 
 
-def test_a_season_made_less_than_72_hours_before_reveal_is_closed_from_the_start(
-    c: Contrib, aapi: AnswerApi
+@pytest.mark.parametrize(
+    "reveal_in",
+    [timedelta(hours=1), timedelta(hours=72) - US, timedelta(hours=72)],
+    ids=["1h", "72h-minus-1us", "72h"],
+)
+def test_an_unset_season_72_hours_or_less_before_reveal_still_takes_contributions(
+    c: Contrib, aapi: AnswerApi, clock: FakeClock, reveal_in: timedelta
 ) -> None:
-    w = make_cw(aapi, reveal_in=timedelta(hours=72) - US)
-    assert_error(c.post(w.a.token, w.code, {"text": "처음부터 마감"}), 409, "contribute_closed")
-    w2 = make_cw(aapi, reveal_in=timedelta(hours=72) + timedelta(seconds=10))
-    c.add(w2.a, w2.code, "아직 마감 전")
+    w = make_cw(aapi, reveal_in=reveal_in, closes_before=None)
+    c.add(w.a, w.code, "72시간 안에 보탠다")
+    clock.set(w.reveal_at - US)
+    c.add(w.a, w.code, "공개 직전에 보탠다")
 
 
 def test_a_closed_season_is_season_closed_and_reopening_allows_it_again(

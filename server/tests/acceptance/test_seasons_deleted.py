@@ -189,11 +189,15 @@ def put_settings(aapi: AnswerApi, token: str, season_id: str, which: str) -> Any
     if which == "reveal-at":
         when = aapi.clock() + timedelta(days=5)
         return aapi.put_reveal_at(token, season_id, {"reveal_at": when.isoformat()})
+    if which == "contribute-closes-at":  # #737
+        soon = aapi.clock() + timedelta(hours=1)
+        body = {"contribute_closes_at": soon.isoformat()}
+        return aapi.put_contribute_closes_at(token, season_id, body)
     value = which.removeprefix("visibility-")
     return aapi.put_visibility(token, season_id, {"visibility": value})
 
 
-SETTINGS_PUTS = ["reveal-at", "visibility-private", "visibility-link"]
+SETTINGS_PUTS = ["reveal-at", "contribute-closes-at", "visibility-private", "visibility-link"]
 
 
 @pytest.mark.parametrize("which", SETTINGS_PUTS)

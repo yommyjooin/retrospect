@@ -100,8 +100,11 @@ SUMMARY_QUESTION_KEYS = frozenset(
     {"question_id", "has_mine", "added_by_nickname", "added_by_me", "locked"}
 )
 PARTICIPANT_KEYS = frozenset({"nickname", "icon", "is_me"})  # `icon`은 #76 2a
-# 시즌 요약 `viewer`: 키는 정확히 이 넷이다(`reveal_seen`은 #76 3덩어리, `can_contribute`는 #737).
-VIEWER_KEYS = frozenset({"is_owner", "is_participant", "reveal_seen", "can_contribute"})
+# 시즌 요약 `viewer`: 키는 정확히 이 다섯이다(`reveal_seen`은 #76 3덩어리, `can_contribute`와
+# `contribute_closes_at`은 #737). `contribute_closes_at`만 시각 문자열 또는 `null`이다.
+# 나머지는 bool이다.
+VIEWER_FLAGS = frozenset({"is_owner", "is_participant", "reveal_seen", "can_contribute"})
+VIEWER_KEYS = VIEWER_FLAGS | {"contribute_closes_at"}
 
 
 def assert_season_summary(summary: object) -> dict[str, Any] | None:
@@ -450,13 +453,18 @@ class AnswerApi(SeasonApi):
         assert set(body) == SUMMARY_RESPONSE_KEYS, sorted(body)
         assert_invite_season(body["season"])
         assert set(body["viewer"]) == VIEWER_KEYS, body["viewer"]
-        for key in VIEWER_KEYS:
+        for key in VIEWER_FLAGS:
             assert type(body["viewer"][key]) is bool, body["viewer"]
         if body["viewer"]["can_contribute"]:
             # #737: 보탤 수 있는 계정은 시즌 주인이 아닌 참여자다(그래서 요약을 받는다).
             assert body["viewer"]["is_participant"] is True, body["viewer"]
             assert body["viewer"]["is_owner"] is False, body["viewer"]
             assert body["summary"] is not None, body
+            # 마감은 공개일보다 늦지 않다. 보탤 수 없으면 `null`이다.
+            closes = instant(body["viewer"]["contribute_closes_at"])
+            assert closes <= instant(body["season"]["reveal_at"]), body
+        else:
+            assert body["viewer"]["contribute_closes_at"] is None, body["viewer"]
         assert_season_summary(body["summary"])
         if body["summary"] is not None:
             # 계약: `len(participants)`는 `season.people_count`와 같다.
