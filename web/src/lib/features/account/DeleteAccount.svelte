@@ -501,7 +501,7 @@
 		justify-content: space-between;
 		gap: 8px;
 		width: 100%;
-		min-height: 44px;
+		min-height: 48px;
 		padding: 0;
 		border: 0;
 		background: none;
