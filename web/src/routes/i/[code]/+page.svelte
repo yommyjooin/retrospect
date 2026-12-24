@@ -1778,6 +1778,18 @@
 	/** 로그인 시트를 닫았다(×·Esc·뒤로). 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506) */
 	function closeLogin() {
 		kakaoFailed = false;
+		// 로그인은 됐는데 닉네임 짓기에서 시트를 닫는다(#757): 앞 계정의 글이면 이 계정에게 남기지 않고 보내지도 않는다.
+		// 닉네임 짓기를 마치면 지금처럼 afterLogin이 본다. 로그인 전부터 쓴 글(주인 없음)은 글쓰기에 남는다
+		const a = pending;
+		if (auth.status === 'in' && a?.kind === 'leave' && writer && season) {
+			const at = { code: season.code, questionId: writer.question.id };
+			void (async () => {
+				const other = await (await drafts()).droppedByLogin(at).catch(() => false);
+				if (other && pending === a) await leaveOtherAccount();
+				else history.back();
+			})();
+			return;
+		}
 		history.back();
 	}
 

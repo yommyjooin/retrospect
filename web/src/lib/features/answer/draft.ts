@@ -68,6 +68,8 @@ export function createDraftStore(deps: {
 	/** 기기 저장에서 불러온 글의 주인(#757). 이어 쓸 때 계정이 없어도(401 뒤) 그 글의 주인을 잇는다. 글을 지우면 잊는다 */
 	const storedOwners = new Map<DraftKey, string>();
 
+	const isBlank = (body: string): boolean => body.trim() === '';
+
 	/**
 	 * 이 글의 주인. 계정이 있으면 그 계정이다. 계정이 없으면(401 뒤) 앞 주인을 잇는다. 글이 비었으면 이어 갈 글이 없으니 주인도 없다(PM 12-25)
 	 */
@@ -76,11 +78,13 @@ export function createDraftStore(deps: {
 			storedOwners.delete(key);
 			return e.ownerUserId;
 		}
-		if (e.body.trim() === '') {
+		// 이어 갈 글(앞 값)이 비었거나 지금 글이 비었으면 주인을 잇지 않는다: 새로 쓰는 글이다
+		const prev = memory.get(key);
+		if (isBlank(e.body) || (prev !== undefined && isBlank(prev.body))) {
 			storedOwners.delete(key);
 			return null;
 		}
-		return memory.get(key)?.ownerUserId ?? storedOwners.get(key) ?? null;
+		return prev?.ownerUserId ?? storedOwners.get(key) ?? null;
 	}
 
 	async function save(key: DraftKey): Promise<void> {
@@ -152,7 +156,8 @@ export function createDraftStore(deps: {
 			if (mem) return mem;
 			try {
 				const d = await storage.get(key);
-				if (d?.ownerUserId) storedOwners.set(key, d.ownerUserId);
+				// 빈 글의 주인은 잇지 않는다: 이어 갈 글이 아니다
+				if (d?.ownerUserId && !isBlank(d.body)) storedOwners.set(key, d.ownerUserId);
 				return d;
 			} catch {
 				return null;
@@ -193,12 +198,14 @@ export function createDraftStore(deps: {
 		},
 		async onLogin(userId) {
 			const foreignOwner = (owner: string | null | undefined) => typeof owner === 'string' && owner !== userId;
+			// 빈 글은 다른 계정의 글로 치지 않는다(지울 글이 없다)
+			const foreignDraft = (d: Draft) => !isBlank(d.body) && foreignOwner(d.ownerUserId);
 			const now = new Set<DraftKey>();
 			dropped = now;
 			// 메모리에서 아는 것은 기기 저장을 기다리지 않고 바로 정한다(남기기가 저장소에 묶이지 않는다)
 			const known: DraftKey[] = [];
 			for (const [k, d] of [...memory]) {
-				if (foreignOwner(d.ownerUserId)) {
+				if (foreignDraft(d)) {
 					forget(k);
 					now.add(k);
 					known.push(k);
@@ -216,7 +223,7 @@ export function createDraftStore(deps: {
 				try {
 					const keys: DraftKey[] = [];
 					for (const [k, d] of await storedDrafts()) {
-						if (d !== null && foreignOwner(d.ownerUserId)) {
+						if (d !== null && foreignDraft(d)) {
 							now.add(k);
 							keys.push(k);
 						}

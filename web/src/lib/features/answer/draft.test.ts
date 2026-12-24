@@ -272,3 +272,34 @@ describe('글이 비면 주인도 잊는다(#757, PM 12-25)', () => {
 		expect((await store.load(at))?.ownerUserId).toBe('B');
 	});
 });
+
+describe('저장된 빈 글(#757)', () => {
+	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
+
+	it('주인이 있는 빈 글이 저장돼 있어도 새로고침 뒤 새로 쓴 글은 주인이 없다', async () => {
+		const fake = fakeStorage();
+		const first = createDraftStore({ storage: fake.storage, lifecycle });
+		first.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		first.edit({ ...at, body: '', ownerUserId: 'A', baseAnswerId: null });
+		await first.flush();
+		const store = createDraftStore({ storage: fake.storage, lifecycle });
+		await store.load(at);
+		store.edit({ ...at, body: '로그인 전에 새로 쓴 글', ownerUserId: null, baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBeNull();
+		await store.onLogin('B');
+		expect(await store.droppedByLogin(at)).toBe(false);
+	});
+
+	it('빈 글은 다른 계정의 글로 치지 않는다(메모리·기기 저장 모두)', async () => {
+		const fake = fakeStorage();
+		const first = createDraftStore({ storage: fake.storage, lifecycle });
+		first.edit({ ...at, body: '  ', ownerUserId: 'A', baseAnswerId: null });
+		first.edit({ ...at, questionId: 'q2', body: '', ownerUserId: 'A', baseAnswerId: null });
+		await first.flush();
+		await first.onLogin('B');
+		expect(await first.droppedByLogin(at)).toBe(false);
+		const fresh = createDraftStore({ storage: fake.storage, lifecycle });
+		await fresh.onLogin('B');
+		expect(await fresh.droppedByLogin({ ...at, questionId: 'q2' }, { fromStorage: true })).toBe(false);
+	});
+});
