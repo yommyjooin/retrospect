@@ -1346,7 +1346,8 @@
 			editBase = null;
 			myAnswers = upsertAnswer(myAnswers, res.answer);
 			// 공개 뒤 처음 남기는 사람의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
-			const toSheet = !newcomer && page.state.sheet !== undefined && !firstReveal;
+			// 나만 보기(확인 시트) 성공은 이번에 바꾸지 않는다: 지금 그대로 마당(❓Q3-737c)
+			const toSheet = !newcomer && action.kind !== 'make_private' && page.state.sheet !== undefined && !firstReveal;
 			if (toSheet) {
 				restoreQ = leftQuestionId;
 				backToSheet();
