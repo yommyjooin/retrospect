@@ -86,6 +86,12 @@
 | 7 | `coming_back_after_giving_up_finds_the_list_folded` |
 | 자리 | `the_list_sits_after_the_seasons_left_without_an_owner` |
 
+### 누르는 곳 (`touch-targets.e2e.ts`)
+
+| 문장 | 시험 |
+|---|---|
+| system.md "누르는 영역은 모든 단계에서 48×48px 이상이다" | `deadline_row_of_{season_manage,create_step_4}_…`, `rows_and_buttons_of_the_question_list_…`, `kept_list_button_of_account_delete_…` |
+
 ## 보지 않는 것
 
 - 시즌 주인 화면의 새 질문 목록 모양(PM 12-24 범위 밖).
