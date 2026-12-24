@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/yommyjooin/retrospect/compare/v0.11.0...v0.12.0) (2026-12-23)
+
+
+### Features
+
+* **web:** [#730](https://github.com/yommyjooin/retrospect/issues/730) 미리 보기 피드백 B — 나 고리·질문 줄 간격·관리 표·도구 알약·연필 16·안내 글 14, 옛 시험·CI 묶음 고침 ([#735](https://github.com/yommyjooin/retrospect/issues/735)) ([8e328c7](https://github.com/yommyjooin/retrospect/commit/8e328c7b85a2342a82e1e8d3353e64c59f5a4ed2))
+
 ## [0.11.0](https://github.com/yommyjooin/retrospect/compare/v0.10.0...v0.11.0) (2026-12-23)
 
 
