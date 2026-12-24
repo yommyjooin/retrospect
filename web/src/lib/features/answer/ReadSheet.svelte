@@ -893,9 +893,10 @@
 	.person .n {
 		color: var(--tx);
 	}
-	/* 접힌 줄 미리보기 줄이 있으면 두 줄 72(system.md 10절, 07 사람 줄 값, #737 F9) */
+	/* 접힌 줄 미리보기 줄이 있으면 두 줄 72(system.md 10절, 07 사람 줄 값, #737 F9).
+	   min-height는 Sheet의 .body 단추 규칙에 져서(62로 나옴) 글 두 줄(50) + 위아래 11로 맞춘다 */
 	.person.two {
-		min-height: 72px;
+		padding: 11px 0;
 	}
 	/* 접힌 사람 줄 미리보기(#714): 첫 답 첫 줄, 한 줄 말줄임. 눈에만 보인다(aria-hidden) */
 	.ppv {
