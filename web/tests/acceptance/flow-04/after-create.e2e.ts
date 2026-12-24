@@ -139,5 +139,5 @@ test('manage_address_of_a_season_that_is_not_mine_does_not_show_manage', async (
 	await page.waitForTimeout(1500);
 	await expect(page.getByRole('heading', { name: '시즌 관리' })).toHaveCount(0);
 	await expect(page.getByRole('button', { name: '시즌 지우기' })).toHaveCount(0);
-	await expect(page.getByRole('button', { name: '시즌 닫기' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: '답 받기 멈추기' })).toHaveCount(0); // 12-24 #737: 앞 판 "시즌 닫기"
 });

@@ -8,6 +8,7 @@ export { loadSeasonAnswers, readingOrder, peopleOrder } from './read';
 export type { ReadAnswer, SeasonAnswers } from './read';
 export { messages as answerMessages } from './messages';
 export { default as QuestionSheet } from './QuestionSheet.svelte';
+export { ZoneFold } from './zone-fold.svelte';
 export { default as PaperWriter } from './PaperWriter.svelte';
 export { default as PrivateSheet } from './PrivateSheet.svelte';
 export { default as DiscardSheet } from './DiscardSheet.svelte';

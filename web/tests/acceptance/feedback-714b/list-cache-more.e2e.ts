@@ -331,7 +331,7 @@ test.describe("after entering by code or closing or reopening the season tab sho
     await toManage(page);
     await closeSeason(page).click();
     await dialog(page)
-      .getByRole("button", { name: "시즌 닫기", exact: true })
+      .getByRole("button", { name: "답 받기 멈추기", exact: true }) // 12-24 #737: 앞 판 "시즌 닫기"
       .click();
     await expect
       .poll(() => api.callsTo("POST /seasons/{id}/close").length)
@@ -363,7 +363,7 @@ test.describe("after entering by code or closing or reopening the season tab sho
     await reopenSeason(page).click();
     // 다시 열기는 확인 시트가 있을 수도 없을 수도 있다(흐름 04 manage.e2e.ts reopen 줄과 같은 읽기)
     const confirm = dialog(page).getByRole("button", {
-      name: "다시 열기",
+      name: "답 다시 받기", // 12-24 #737: 앞 판 "다시 열기"
       exact: true,
     });
     await expect

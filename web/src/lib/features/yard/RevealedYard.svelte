@@ -105,6 +105,8 @@
 	// 이름이 "정지" ↔ "재생"으로 바뀌는 방식이다(aria-pressed 없음). 움직임 줄이기에서는 움직이는 것이 없어 단추도 없다.
 	let stopped = $state(false);
 	const held = $derived(stopped || covered);
+	/** 느린 기기에서 끈 단계 수(LivingYard가 알린다). 1 이상이면 앞 눈 겹을 그리지 않는다(#737 F7a) */
+	let slowDrops = $state(0);
 	let reduced = $state(typeof window === 'undefined' ? true : window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 	$effect(() => {
 		const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -339,7 +341,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
-	<Scene {input} paused={held} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
+	<Scene {input} paused={held} snow={slowDrops >= 1 ? 'back' : 'both'} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
 				<div class="mids" aria-hidden="true">
@@ -459,7 +461,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<LivingYard paused={held} />
+	<LivingYard paused={held} bind:drops={slowDrops} />
 	{#if !reduced}
 		<button type="button" class="stop" aria-label={stopped ? messages.moveResume : messages.moveStop} onclick={() => (stopped = !stopped)}>
 			<PixelIcon glyph={stopped ? 'play' : 'pause'} shadow />

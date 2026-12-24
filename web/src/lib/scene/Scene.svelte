@@ -10,6 +10,7 @@
 	import { untrack, type Snippet } from 'svelte';
 	import { drawScene } from './draw/index';
 	import { drawTreeRing } from './draw/ring';
+	import LivingSnow from './LivingSnow.svelte';
 	import { pickPersonAt, sceneHitBoxes } from './layout/index';
 	import { createFrameLoop } from './motion/frame-loop';
 	import { prefersReducedMotion, twinkleBeat } from './motion/index';
@@ -35,9 +36,11 @@
 		onSize?: (width: number) => void;
 		/** 멈춤: 별 반짝을 세운다(마당 정지 단추, WCAG 2.2.2). 풀면 별 반짝이 이어진다 */
 		paused?: boolean;
+		/** 공개 후 마당의 눈 내림(#737 F7a): 'both' 두 겹, 'back' 뒤 겹만(느린 기기가 앞 겹을 끔), 없으면 없음. 움직임 줄이기에서는 어느 쪽이든 그리지 않는다 */
+		snow?: 'both' | 'back';
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, paused = false }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, paused = false, snow }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -151,6 +154,9 @@
 		style:width={geom ? `${geom.width}px` : '100%'}
 		style:height={geom ? `${geom.height}px` : '100%'}
 	></canvas>
+	{#if snow && geom && !reducedMotion && !passive}
+		<LivingSnow layer="back" {geom} seed={backSeed} {paused} />
+	{/if}
 	{#if ringMode !== null && !passive}
 		<canvas
 			bind:this={ringCanvas}
@@ -159,6 +165,9 @@
 			style:width={geom ? `${geom.width}px` : '100%'}
 			style:height={geom ? `${geom.height}px` : '100%'}
 		></canvas>
+	{/if}
+	{#if snow === 'both' && geom && !reducedMotion && !passive}
+		<LivingSnow layer="front" {geom} seed={backSeed} {paused} />
 	{/if}
 	{#each boxes as b (b.id)}
 		<button

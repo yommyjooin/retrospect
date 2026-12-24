@@ -7,7 +7,8 @@ import { SKY, SKY_RAMP } from '../palette';
 import { paintForeground, paintSkyBand, type Star } from '../sprites/ground';
 import type { Grid } from '../sprites/grid';
 import { backColorsFor, paintWaitingPerson } from '../sprites/people';
-import { CANVAS_H, CANVAS_W, paintYard } from '../sprites/yard';
+import { CANVAS_H, CANVAS_W, paintYard, sceneSkyStars } from '../sprites/yard';
+import { sceneTwinklingStarCount } from '../motion/living-yard';
 import type { PersonState, SceneGeom, SceneInput } from '../types';
 
 export type DrawOptions = {
@@ -42,7 +43,11 @@ const yardGrid = memo((key: string) => {
 	const [open, mx, my] = key.split(':');
 	return paintYard({ open: open === '1', moon: [Number(mx), Number(my)] });
 });
-const bandGrid = memo((rows: number) => paintSkyBand(rows));
+const bandGrid = memo((key: string) => {
+	const [rows, open] = key.split(':');
+	return paintSkyBand(Number(rows), open === '1');
+});
+const SKY_STARS = sceneSkyStars();
 const foreGrid = memo((rows: number) => paintForeground(rows));
 
 /**
@@ -79,6 +84,15 @@ function twinkle(grid: Grid, stars: Star[], beat: number): Grid {
 	return out;
 }
 
+/** 장면 안 하늘 별 가운데 앞 24개의 반짝임. 칸이 아직 그 별 색일 때만 어둡게 한다(트리·달이 덮은 칸은 두지 않는다) */
+function twinkleScene(grid: Grid, beat: number): Grid {
+	const out = grid.clone();
+	SKY_STARS.slice(0, sceneTwinklingStarCount()).forEach((s, i) => {
+		if ((beat + i) % 4 === 0 && grid.get(s.x, s.y) === s.color) out.px(s.x, s.y, SKY_RAMP[2]);
+	});
+	return out;
+}
+
 /**
  * 장면 상자 전체를 그린다: 위 하늘 띠, 캔버스 그림, 아래 눈 바닥.
  * ctx.canvas는 geom.pixelWidth × geom.pixelHeight다. 변환을 기기 픽셀 그대로(단위 행렬)로 두고 그린다.
@@ -99,9 +113,12 @@ export function drawScene(
 	const r0 = Math.min(0, Math.floor(-Y0 / D));
 	const r1 = Math.max(CANVAS_H, Math.ceil((geom.pixelHeight - Y0) / D));
 
-	const yard = sceneCanvasGrid(input, geom, opts.backSeed);
+	const open = input.phase === 'after_reveal';
+	const base = sceneCanvasGrid(input, geom, opts.backSeed);
+	// 공개 후 마당(#737 F7a): 장면 안 하늘 별 46개 가운데 앞 24개가 띠 별과 같이 반짝인다
+	const yard = open && !opts.reducedMotion ? twinkleScene(base, twinkleBeat(opts.time, false)) : base;
 	const bandRows = -r0;
-	const band = bandRows > 0 ? bandGrid(bandRows) : null;
+	const band = bandRows > 0 ? bandGrid(`${bandRows}:${open ? 1 : 0}`) : null;
 	const bandPainted =
 		band && !opts.reducedMotion ? twinkle(band.grid, band.stars, twinkleBeat(opts.time, false)) : band?.grid;
 	const foreRows = r1 - CANVAS_H;

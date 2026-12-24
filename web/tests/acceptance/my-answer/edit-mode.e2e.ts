@@ -20,7 +20,6 @@ import {
   openYard,
   privateSheet,
   questionSheet,
-  tree,
 } from "../flow-02/helpers";
 import {
   installApi as installAfterApi,
@@ -140,7 +139,7 @@ test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
     await expectChanged(page, EDITED);
   });
 
-  test("edited_save_sends_the_body_returns_to_the_yard_with_the_edited_toast_and_clears_the_device_text", async ({
+  test("edited_save_sends_the_body_stays_on_the_question_sheet_with_the_edited_toast_and_clears_the_device_text", async ({
     page,
   }) => {
     const api = await openEdit(page);
@@ -148,7 +147,8 @@ test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
     await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(writer(page)).toHaveCount(0);
-    await expect(tree(page)).toBeVisible();
+    // 12-24 #737 F4: 글쓰기만 닫히고 질문 시트에 머문다(앞 판: 마당)
+    await expect(questionSheet(page), "질문 시트에 머문다").toBeVisible();
     const sent = patches(api);
     expect(sent).toHaveLength(1);
     expect((sent[0]?.body as { body?: unknown }).body).toBe(EDITED);
@@ -342,7 +342,8 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
     expect(answerWrites(api)).toHaveLength(0);
   });
 
-  for (const how of ["keep_button", "esc", "sheet_close", "back"] as const) {
+  // 12-24 #737 F5(PM 판단 Q3-737e A): 나가기 확인 시트에 머리 닫기 ×가 없다. 앞 판 "sheet_close" 줄을 뺐다(../feedback-737/leave-confirm-buttons.e2e.ts)
+  for (const how of ["keep_button", "esc", "back"] as const) {
     test(`confirm_sheet_${how}_stays_in_edit_mode_with_the_text_and_focus_in_the_field`, async ({
       page,
     }) => {
@@ -352,10 +353,6 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
       await expect(discardSheet(page)).toBeVisible();
       if (how === "keep_button") await discardKeep(page).click();
       else if (how === "esc") await page.keyboard.press("Escape");
-      else if (how === "sheet_close")
-        await discardSheet(page)
-          .getByRole("button", { name: "닫기", exact: true })
-          .click();
       else await browserBack(page);
       await expect(discardSheet(page)).toHaveCount(0);
       await page.waitForTimeout(400);

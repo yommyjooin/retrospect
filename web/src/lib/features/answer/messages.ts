@@ -7,6 +7,10 @@ export const messages = {
 	tabPeople: '함께한 사람',
 	/** 질문 시트 첫 줄(12-06 3차) */
 	sheetLead: '하나만 남겨도 괜찮아요.',
+	/** 질문 시트 구역 머리글(#737 F3, 12-03·12-04 "문구는 그대로") */
+	zonePast: '지난날',
+	zonePresent: '오늘',
+	zoneFuture: '다가올 날',
 	write: '쓰기',
 	mine: '내 답',
 	rowWrite: (q: string) => `${q}, 쓰기`,
@@ -47,8 +51,8 @@ export const messages = {
 	discardTitle: '고친 글을 저장하지 않고 나갈까요?',
 	/** 12-17 대표 결정("가 a"): 사라지는 것과 그대로인 것을 한 쌍으로 */
 	discardSub: '지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요.',
-	discardConfirm: '그만 고치기',
-	discardKeep: '계속 고치기',
+	discardConfirm: '나가기',
+	discardKeep: '이어서 하기',
 	/** #458 띠(문구 4·4a): 이미 답이 있어 남기지 못했다. 안내라 오류 색이 아니다 */
 	/** 문구 9(12-17 대표, 4를 덮음) */
 	alreadyBand: '이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요.',
@@ -77,9 +81,9 @@ export const messages = {
 	/** 읽는 중 답이 지워짐(문구 5) */
 	answerGone: '이 답은 이제 없어요',
 	/** 닫힌 시즌 글쓰기 아래 줄(#426) */
-	closedNote: '닫힌 시즌이라 고칠 수 없어요',
+	closedNote: '답 받기를 멈춘 시즌이라 고칠 수 없어요',
 	/** 글쓰기를 연 사이 시즌이 닫혀 서버가 거절했다(409 season_closed, #426) */
-	seasonClosedWhileWriting: '이 시즌은 닫혔어요. 이제 고칠 수 없어요.',
+	seasonClosedWhileWriting: '이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.',
 	leave: '남기기',
 	/** 고칠 때 머리 알약(나만 보는 답 12-06 Q3-11 A, 보이는 답 12-22 #691 Q3-691a B). 새 답을 처음 낼 때만 "남기기" */
 	save: '저장',

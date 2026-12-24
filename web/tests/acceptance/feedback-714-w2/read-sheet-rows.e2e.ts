@@ -111,6 +111,17 @@ async function expectBackInYard(page: Page): Promise<void> {
   await expect(readTree(page)).toBeVisible();
 }
 
+/**
+ * 12-24 #737 F4(Q7-737d A, flows 07 "펼침" 표): 함께한 사람이 남기기·고쳐 저장에 성공하면 글쓰기만 닫히고 읽기 시트에 머문다.
+ * 뒤로 한 번이 시트를 닫아 마당으로 간다. 그 뒤 마당을 보는 앞 판 시험이 이어 쓸 수 있게 마당까지 간다.
+ */
+async function expectOnReadSheetThenBackToYard(page: Page): Promise<void> {
+  await expect(paper(page)).toBeHidden();
+  await expect(readSheet(page), "남긴 뒤 읽기 시트에 머문다(#737 F4)").toBeVisible();
+  await page.evaluate(() => history.back());
+  await expectBackInYard(page);
+}
+
 test.describe("folded question row (17)", () => {
   test("folded_rows_have_no_write_or_my_answer_chip_and_no_my_answer_preview", async ({
     page,
@@ -333,7 +344,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     ).toHaveCount(0);
   });
 
-  test("saving_an_edit_opened_from_my_card_patches_the_body_and_returns_to_the_yard_with_a_toast", async ({
+  test("saving_an_edit_opened_from_my_card_patches_the_body_and_stays_on_the_read_sheet_with_a_toast", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -344,7 +355,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await paper(page).fill(`${BODY.meQ0} 그리고 하나 더`);
     await expectChanged(page, `${BODY.meQ0} 그리고 하나 더`);
     await page.getByRole("button", { name: "저장", exact: true }).click();
-    await expectBackInYard(page);
+    await expectOnReadSheetThenBackToYard(page);
     await expect(
       page.getByRole("status").filter({ hasText: /\S/ }).first(),
     ).toBeVisible();
@@ -425,7 +436,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     ).toBeVisible();
   });
 
-  test("leaving_from_the_write_line_posts_to_that_question_and_returns_to_the_yard_with_a_toast", async ({
+  test("leaving_from_the_write_line_posts_to_that_question_and_stays_on_the_read_sheet_with_a_toast", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -436,7 +447,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveIn(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnReadSheetThenBackToYard(page);
     expect(
       api.callsTo("POST /invites/{code}/answers").map((c) => c.body),
     ).toEqual([{ question_id: q(2).id, body: "공개 뒤에 새로 남기는 답" }]);
@@ -452,7 +463,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     await writeLines(page).click();
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveIn(page).click();
-    await expectBackInYard(page);
+    await expectOnReadSheetThenBackToYard(page);
     await openReadSheet(page);
     await expect(exactFoldRow(page, q(2), true)).toBeVisible();
     await unfold(page, q(2));

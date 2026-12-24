@@ -184,7 +184,8 @@ test.describe('create and manage date rows with weekday (10, 0-16 요일이 붙�
 		await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
 		const revealRow = await manageRow(page, '공개일').innerText();
 		expect(hasDayLabel(revealRow, reveal), revealRow).toBe(true);
-		const transitionRow = await page.getByRole('button', { name: /^지난 시즌으로/ }).innerText();
+		// 12-24 #737 flows 10 "화면 이름" 1: 줄 이름 "답 받는 기간"(앞 판 "지난 시즌으로")
+		const transitionRow = await page.getByRole('button', { name: /^답 받는 기간/ }).innerText();
 		expect(hasDayLabel(transitionRow, transition), transitionRow).toBe(true);
 	});
 
