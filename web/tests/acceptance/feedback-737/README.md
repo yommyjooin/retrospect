@@ -241,3 +241,41 @@
 6. 03 절대 7(공개 후 나만 보기 뒤 남의 본문이 남지 않음): 공개 후 마지막 보이는 답은 나만 보기가 거절된다(03). 이 줄이 생기는 길을 가짜 API로 만들지 못해 쓰지 않았다.
 7. 아지트 11-1·11-2 "머리 아래": 머리 높이 56으로 본다. 남의 아지트 ← 줄 높이는 명세에 없다.
 8. 시트를 닫을 때의 반짝 0번·1번(3-1·3-2·3-7)은 공개 이름이 없어 보지 않는다.
+
+## 인계 (2026-12-24, td-737f, 세션 다시 시작 전)
+
+마지막 시험 커밋: 4f865d59. 그 뒤 바뀐 시험 파일은 없다. 이 절만 더했다.
+
+### e2e: 현재 코드(main 기준 fix/737-feedback-f), `feedback-737` WebKit 390, `--workers=1`
+
+- 로그: `/private/tmp/claude-501/s/721626561564/scratchpad/737/td-main-webkit.log`(scratchpad라 지워질 수 있다).
+- 결과: 82개 실패, 14개 통과(16.5분). "Could not connect"는 0개다.
+- 실패 이유는 대부분 기대한 것이다: 새 단추 이름·새 문구 없음(`element(s) not found` 27, `toHaveCount`/`toBeVisible`/`toContainText`), 남긴 뒤 시트가 닫힘("질문에 답하기 시트가 그대로 보인다" 7, "질문 시트에 머문다"), 구역 단추 없음(`locator.click` 시간 초과 11), 사람 줄 높이 50·52(56 아님), 눈 겹 없음.
+- **확인할 것 1**: F6(`no-discard-while-typing.e2e.ts`) 16개가 "글 칸을 누르면 입력칸에 포커스"에서 멈춘다. WebKit에서 읽기 글 칸(`textarea readonly`)을 탭해도 포커스가 가지 않는다. F6 증상(현재 코드 결함)인지, 탭 흉내(`tapOn`) 문제인지 아직 가르지 않았다. Chromium 390에서 같은 시험을 돌려 비교한다.
+- 14개 통과 목록은 line 출력에 없다. 다시 돌릴 때 `--reporter=list`를 쓴다.
+
+### e2e: 고친 사본(구현 비슷하게 고친 scratch 사본), Chromium 390
+
+- 사본: `/private/tmp/claude-501/s/721626561564/scratchpad/737/td/web`. 고친 것: 나가기·이어서 하기 문구, 나가기 확인 시트 × 없음, 남긴 뒤 시트에 머묾(나만 보기 포함, 새 사람만 마당).
+- 로그: `/private/tmp/claude-501/s/721626561564/scratchpad/737/td-scratch-ok.log`. 1137개 가운데 56번째에서 멈췄다(PM 지시로 중단).
+- 그때까지 실패 1개: `closed-season` `reopened_season_writer_is_editable_again_and_saves`. 원인을 아직 보지 않았다(사본의 "시트에 머묾"과 이 시험의 마당 기대가 부딪히는지 본다).
+
+### 변형(뮤테이션)
+
+- M1–M3는 아직 돌리지 않았다. 스크립트 `/private/tmp/claude-501/s/721626561564/scratchpad/737/mutants.py`(`python3 mutants.py M1 on|off`).
+  - M1: 나만 보기 뒤 마당으로 감 → `stay-on-sheet-after-save.e2e.ts` 3-7, `../flow-02/private.e2e.ts`가 잡아야 한다.
+  - M2: 처음 포커스를 "나가기"에 → `leave-confirm-buttons.e2e.ts` `focus_starts_on_keep_going`.
+  - M3: × 단추를 남김 → `the_sheet_has_keep_going_and_leave_buttons_and_no_close_button`.
+- 사본의 시험은 4f865d59와 같다(rsync 함).
+
+### ci.yml WebKit 목록에 더할 파일 (전체)
+
+`web/tests/acceptance/feedback-737/` 아래: `no-discard-while-typing.e2e.ts`, `leave-confirm-buttons.e2e.ts`, `stay-on-sheet-after-save.e2e.ts`, `people-row-spacing.e2e.ts`, `zone-headings.e2e.ts`, `read-sheet-zone-headings.e2e.ts`, `season-manage-copy.e2e.ts`, `closed-names-outside-manage.e2e.ts`, `living-snow.e2e.ts`. vitest 파일(`mock-owner-questions.test.ts`, `living-yard-737.test.ts`)은 glob이 잡는다.
+
+### 다음 시작점
+
+1. `ps aux | grep "node .*playwright"`로 다른 실행이 없을 때만 돌린다. `PW_PORT=5292`, `--workers=1`.
+2. 확인할 것 1(F6 WebKit 탭 포커스): `npx playwright test tests/acceptance/feedback-737/no-discard-while-typing.e2e.ts --project=chromium-390`.
+3. 사본에서 `stay-on-sheet-after-save`·`leave-confirm-buttons`·`../flow-02/private.e2e.ts`·`../closed-season`만 Chromium 390으로 돌려 통과를 본다(1137개 전체는 돌리지 않는다).
+4. M1–M3를 하나씩 켜고 위 시험이 실패하는지 본다. 끝나면 끈다.
+5. 결과를 PM에게 보고한다(형식: 새 시험 / 바꾼 시험 / 실행 / 변형 / 모호한 점 / 요청 / 커밋 / ci.yml).
