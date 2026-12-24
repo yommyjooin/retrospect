@@ -302,7 +302,7 @@
 }
 ```
 
-- (#76 3덩어리) `viewer.reveal_seen`: 이 시즌과 보는 계정의 `reveal_seen` 행이 있으면 `true`. 지금 볼 수 있는 계정인지와 상관없이 행만 본다(답을 모두 지운 뒤에도 `true`). `viewer`의 키는 정확히 이 셋이다. (#737) 넷째 키 `can_contribute`를 더한다: 아래 "질문 보태기 (#737)".
+- (#76 3덩어리) `viewer.reveal_seen`: 이 시즌과 보는 계정의 `reveal_seen` 행이 있으면 `true`. 지금 볼 수 있는 계정인지와 상관없이 행만 본다(답을 모두 지운 뒤에도 `true`). `viewer`의 키는 정확히 이 셋이다. (#737) 키 `can_contribute`, `contribute_closes_at`을 더한다: 아래 "질문 보태기 (#737)".
 
 - `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두). 그런 계정은 `season.people_count`(함께한 사람 수)만 받는다(눈길 위 실루엣, 12-05 대표 결정 Q0-7).
 - `SeasonSummary` — 키는 정확히 이것뿐이다:
@@ -504,7 +504,9 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 
 seasons 계약 "질문 보태기 (#737)"의 화면이 쓰는 보는 계정별 값. 규칙 원본: flows 5절, `docs/product/requirements/participant-questions.md`(12-24 Q-737-1·2 정함). 변경 등급: 동작 변경(응답 키).
 
-- `viewer`에 `"can_contribute": bool`을 더한다. `viewer`의 키는 정확히 넷이다(`is_owner`, `is_participant`, `reveal_seen`, `can_contribute`).
+- `viewer`에 `"can_contribute": bool`과 `"contribute_closes_at": str | null`을 더한다. `viewer`의 키는 정확히 ~~넷~~ 다섯이다(`is_owner`, `is_participant`, `reveal_seen`, `can_contribute`, `contribute_closes_at`. 12-24 대표 #737 "시즌 만드는 사람이 정하도록").
+  - `contribute_closes_at`: `can_contribute`가 `true`이면 그 시즌의 보태기 마감(seasons 계약, `SeasonDetail.contribute_closes_at`과 같은 시각), `false`이면 `null`. 두 값은 같은 `clock()`과 같은 시즌 값으로 정한다.
+  - 화면은 이 값으로 "…까지" 한 줄을 만든다. 이 값이 같은 응답의 `season.reveal_at`과 같은 시각이면 "공개될 때까지" 꼴이다. 기기에서 마감을 계산하지 않는다.
   - `true`의 조건(모두): 보는 계정이 시즌 주인이 아니다. 보는 계정이 참여자다. 공개 전이다(`is_revealed`가 `False`). 열린 시즌이다. `clock() < contribute_closes_at`(seasons 계약 "보태기 마감").
   - 보이는 공개 전 질문 30개는 이 값에 들지 않는다. 화면이 `season.questions`로 센다(30개 문장을 보이려면 버튼 자리를 알아야 한다).
   - 잠금 없이 읽은 값으로 정해도 된다. 실제 보태기는 seasons 계약의 검사가 다시 판단한다.
@@ -520,14 +522,15 @@ seasons 계약 "질문 보태기 (#737)"의 화면이 쓰는 보는 계정별 �
 - 새지 않는 것(판정 기준):
   1. 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때, 결과 행에 보는 계정이 보탠 사람이 아닌 질문의 답 있음 값(답 행 수, 답 행의 존재를 나타내는 값)이 나오지 않는다. 판정: 공개 전, 보는 계정이 보탠 사람이 아닌 질문 Q에 다른 계정 X(보는 계정이 아님, 이미 다른 질문에 보이는 답이 있는 참여자)의 답 하나를 더한 DB와 더하지 않은 DB에서, 이 요청의 응답과 SELECT 결과 행이 같다(보는 계정이 시즌 주인이면 이 판정에서 뺀다: 주인은 `SeasonDetail.has_answers`로 이미 안다. 공개 뒤 답 목록이 주는 값은 이 판정 밖이다).
   2. 볼 수 있는 계정이 아니면 `summary`가 `null`이고, 결과 행에 보탠 사람의 `nickname`·`nickname_key`가 없다(위 "볼 수 있는 계정이 아니면" 규칙 그대로).
-- 쿼리 수 상한 8(`GET /invites/{code}/summary`)은 그대로다. 새 칸 넷(`can_contribute`, `added_by_nickname`, `added_by_me`, `locked`)을 더해도 늘지 않는다(12-24 대표 "느린쿼리나 성능 떨어지지 않게").
+- 쿼리 수 상한 8(`GET /invites/{code}/summary`)은 그대로다. 새 칸 다섯(`can_contribute`, `contribute_closes_at`, `added_by_nickname`, `added_by_me`, `locked`)을 더해도 늘지 않는다(12-24 대표 "느린쿼리나 성능 떨어지지 않게").
   - `added_by_nickname`·`added_by_me`는 `summary.questions`를 만드는 질문 문장에서 함께 읽는다. 질문마다 따로 읽지 않는다.
   - `locked`는 보는 계정의 보탠 질문들의 답 존재 여부를 문장 하나로 읽는다(`EXISTS` 또는 `question_id`로 묶은 집계). 개수를 만들지 않는다. 기존 질문 문장에 합쳐도 된다.
-  - `can_contribute`는 이미 읽는 값(`is_owner`, `is_participant`, `reveal_at`, `closed_at`, `roster_fixed_at`, `clock()`)으로 계산한다. 새 문장이 없다.
+  - `can_contribute`·`contribute_closes_at`은 이미 읽는 시즌 행의 값(`is_owner`, `is_participant`, `reveal_at`, `contribute_deadline`, `closed_at`, `roster_fixed_at`, `clock()`)으로 계산한다. 새 문장이 없다.
   - N+1 없음(판정): seasons 계약 "질문 보태기 (#737)" "성능"의 시즌 S1·S2에서, 같은 종류의 보는 계정(참여자, 시즌 주인, 볼 수 있는 계정이 아닌 계정)의 이 요청 쿼리 수가 같다. 보는 계정의 보탠 질문이 0개여도 29개여도 같다.
   - 인덱스는 seasons 계약 같은 절의 "검토 필요" 목록(db-reviewer).
 - 경계: 링크 시즌, 주인 O, 참여자 A·B. A가 질문 Q를 보탬. 공개 전에 B가 Q에 답함 → A의 요약에서 Q는 `added_by_me: true`, `locked: true`, `added_by_nickname` = A의 닉네임. B의 요약에서 Q는 `added_by_me: false`, `locked: null`, `added_by_nickname` = A의 닉네임. 로그인 없는 `GET /invites/{code}`에는 Q의 보탠 사람이 없다. A가 계정을 지운 뒤 Q(B의 답 있음)는 `added_by_nickname: null`, `added_by_me: false`.
 - 경계(`can_contribute`): A는 `contribute_closes_at − 1µs`에 `true`, `contribute_closes_at`에 `false`. O는 늘 `false`. 답이 없는 로그인 계정은 `false`(`summary`는 `null`). 닫힌 시즌에서 `false`, 다시 열면(공개 전, 마감 전) `true`.
+- 경계(`viewer.contribute_closes_at`): 마감을 정하지 않은 시즌에서 A는 `season.reveal_at`과 같은 시각을 받는다. 마감 D를 정한 시즌에서 A는 D − 1µs에 D, D에 `null`을 받는다. 주인이 마감을 D'로 미루면 다음 요청부터 `can_contribute: true`, D'다. O, 답이 없는 로그인 계정, 닫힌 시즌, 공개 후는 `null`이다. `GET /invites/{code}`에는 이 값이 없다.
 
 ## seasons 계약에 더하는 것 (질문 종류)
 
