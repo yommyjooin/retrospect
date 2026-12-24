@@ -361,9 +361,8 @@
 	.screen {
 		display: flex;
 		flex-direction: column;
-		height: 100dvh;
-		overflow: hidden;
-		padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
+		/* 문서가 스크롤된다(12-24 #737). 머리와 아래 탭만 제자리에 있다 */
+		min-height: 100dvh;
 		background: var(--bg);
 		color: var(--on-bg);
 		--tx: var(--on-bg);
@@ -371,9 +370,14 @@
 	/* 목록 없음·불러오는 중·실패: 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {
 		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding: 20px var(--pad) 12px;
+		padding: 20px var(--pad) calc(12px + var(--tab-h) + env(safe-area-inset-bottom, 0px));
+	}
+	/* 탭 머리는 문서를 스크롤해도 제자리(12-24 #737) */
+	.screen > :global(.head) {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		background: var(--bg);
 	}
 	.note {
 		min-height: 24px;

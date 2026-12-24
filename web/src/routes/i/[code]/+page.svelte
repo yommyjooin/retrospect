@@ -1362,8 +1362,9 @@
 			editBase = null;
 			myAnswers = upsertAnswer(myAnswers, res.answer);
 			// 공개 뒤 처음 남기는 사람의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
-			// 나만 보기(확인 시트) 성공은 이번에 바꾸지 않는다: 지금 그대로 마당(❓Q3-737c)
-			const toSheet = !newcomer && action.kind !== 'make_private' && page.state.sheet !== undefined && !firstReveal;
+			// 나만 보기(확인 시트) 성공도 연 시트에 머문다(대표 12-24 Q3-737c B). 공개 뒤 나만 보기로 함께한 사람이 아니게 되면 시트는 그대로 두고
+			// 남의 답은 화면에서 거둔다(canRead가 false가 되어 읽기 시트가 남의 답을 그리지 않는다. 서버도 이미 본문을 주지 않는다)
+			const toSheet = !newcomer && page.state.sheet !== undefined && !firstReveal;
 			if (toSheet) {
 				restoreQ = leftQuestionId;
 				backToSheet();
