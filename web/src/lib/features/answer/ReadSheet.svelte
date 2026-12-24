@@ -461,11 +461,13 @@
 			<ul class="people">
 				{#each people as p, n (p.nickname)}
 					{@const isOpen = openPeople.has(p.nickname)}
+					{@const line = isOpen ? null : firstLine(p.nickname)}
 					<li class:mine={p.isMe}>
 						<div class="prow">
 							<button
 								type="button"
 								class="person"
+								class:two={line !== null}
 								aria-label={messages.personLabel(p.nickname, p.isMe)}
 								aria-expanded={isOpen}
 								aria-controls="{uid}-pa-{n}"
@@ -476,10 +478,7 @@
 									<span class="n"
 										><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
 									>
-									{#if !isOpen}
-										{@const line = firstLine(p.nickname)}
-										{#if line !== null}<span class="ppv" aria-hidden="true">{line}</span>{/if}
-									{/if}
+									{#if line !== null}<span class="ppv" aria-hidden="true">{line}</span>{/if}
 								</span>
 								<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
 									<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
@@ -893,6 +892,10 @@
 	}
 	.person .n {
 		color: var(--tx);
+	}
+	/* 접힌 줄 미리보기 줄이 있으면 두 줄 72(system.md 10절, 07 사람 줄 값, #737 F9) */
+	.person.two {
+		min-height: 72px;
 	}
 	/* 접힌 사람 줄 미리보기(#714): 첫 답 첫 줄, 한 줄 말줄임. 눈에만 보인다(aria-hidden) */
 	.ppv {

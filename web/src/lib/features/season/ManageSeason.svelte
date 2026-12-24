@@ -138,6 +138,7 @@
 		| { kind: 'deleteQuestion'; q: OwnedQuestion }
 		| { kind: 'last' }
 		| { kind: 'close'; instead: boolean }
+		| { kind: 'reopen' }
 		| { kind: 'delete' }
 		| null;
 	let sheet = $state<SheetState>(null);
@@ -460,10 +461,12 @@
 		busy = false;
 		nowMs = Date.now();
 		if (res.kind === 'ok') {
+			sheet = null;
 			s = res.season;
 			showNotice(m.reopened);
 		} else if (res.kind === 'unauthorized') onunauthorized();
 		else {
+			sheet = null;
 			showNotice(res.kind === 'refused' ? m.refused : failLine(res));
 			void reload();
 		}
@@ -502,7 +505,7 @@
 		<button type="button" class="row" aria-label={accessibleName} {onclick}>
 			<span class="key">{label}</span>
 			<span class="val">{value}</span>
-			<span class="arr" aria-hidden="true">›</span>
+			<span class="arr" aria-hidden="true"></span>
 		</button>
 	{:else}
 		<div class="row locked">
@@ -567,7 +570,7 @@
 				{:else if rules.bottom === 'close'}
 					<button type="button" class="dl" onclick={() => open({ kind: 'close', instead: false })}>{m.close}</button>
 				{:else if rules.bottom === 'reopen'}
-					<button type="button" class="btn line" onclick={reopen}>{m.reopen}</button>
+					<button type="button" class="btn line" onclick={() => open({ kind: 'reopen' })}>{m.reopen}</button>
 				{/if}
 			</div>
 		</main>
@@ -601,7 +604,7 @@
 						{#snippet card(q: OwnedQuestion)}
 							<button type="button" class="qcard" data-qtext={q.id} onclick={() => open({ kind: 'question', q })}>
 								<span class="qt">{q.text}</span>
-								<span class="arr" aria-hidden="true">›</span>
+								<span class="arr" aria-hidden="true"></span>
 							</button>
 						{/snippet}
 					</ReorderList>
@@ -775,6 +778,15 @@
 			<button type="button" class="btn line" onclick={close}>{m.keepClose}</button>
 		</div>
 	</Sheet>
+{:else if sheet?.kind === 'reopen'}
+	<Sheet size="fit" title={m.reopenTitle} onclose={close}>
+		<div class="sb">
+			<p class="lead">{m.reopenLine}</p>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button type="button" class="btn primary" disabled={busy} onclick={reopen}>{m.reopen}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keepClose}</button>
+		</div>
+	</Sheet>
 {:else if sheet?.kind === 'delete'}
 	<Sheet size="fit" title={m.deleteTitle} onclose={close}>
 		<div class="sb">
@@ -889,6 +901,10 @@
 	.arr {
 		font: var(--t-row);
 		color: var(--sub);
+	}
+	/* › 는 그림 글자라 글 내용(textContent)에 넣지 않는다: 값 줄이 "까지"로 끝나는 글로 남는다(#737) */
+	.arr::after {
+		content: '›';
 	}
 	.people {
 		list-style: none;
