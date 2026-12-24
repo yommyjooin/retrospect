@@ -1,7 +1,6 @@
 """질문 보태기(#737) 구현 세부. 계약 동작(검사 순서, 응답, 동시성, 쿼리 수)은 인수 테스트가 지킨다.
 
 - seasons 안 참여자 판정 SQL(`_is_participant`) = `answers.rules.is_participant`(규칙의 사본).
-- answers의 보태기 마감 사본(`_CONTRIBUTE_CLOSES_BEFORE`) = `seasons.rules.contribute_closes_at`.
 - 계정 삭제 3a의 지울 질문 판정 표(`_contributed_to_delete`).
 - 욕설 거르기(`profanity_problem`): 띄어쓰기로 나뉜 낱말마다 비교 키로 본다.
 - 모델 제약: 보탠 질문은 공개 전 질문뿐(CHECK), 계정을 지우면 NULL(FK `SET NULL`).
@@ -22,7 +21,6 @@ from app.db.models import Answer, Question, Season, User
 from app.features.accounts import profanity_problem
 from app.features.accounts.service import _contributed_to_delete
 from app.features.answers import rules as answer_rules
-from app.features.answers import service as answering
 from app.features.seasons import rules as season_rules
 from app.features.seasons import service as seasoning
 from tests.unit.icons import icon_values
@@ -77,10 +75,6 @@ async def test_participant_sql_is_the_answers_rule(
     async with sm() as s:
         got = await seasoning._is_participant(s, season_id, viewer)
     assert got is answer_rules.is_participant(has_visible_answer=expected)
-
-
-def test_the_answers_copy_of_the_contribute_deadline_is_the_seasons_rule() -> None:
-    assert season_rules.contribute_closes_at(T0) == T0 - answering._CONTRIBUTE_CLOSES_BEFORE
 
 
 # ---------------------------------------------------------------- 계정 삭제 3a 판정 표

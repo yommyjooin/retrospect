@@ -85,7 +85,7 @@ from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
 from app.features.answers import rules
-from app.features.seasons import SeasonView, is_revealed, view_of
+from app.features.seasons import SeasonView, contribute_closes_at, is_revealed, view_of
 from app.invite_codes import format_invite_code
 
 _BODY_MAX: Final = 2000
@@ -220,12 +220,6 @@ def _revealed(reveal_at: datetime, now: datetime, roster_fixed_at: datetime | No
     return is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
 
 
-# 질문 보태기 마감 = `reveal_at` - 72시간(seasons 기능의 `rules.contribute_closes_at`). answers는
-# seasons의 `rules`를 import할 수 없어(패키지는 `is_revealed`만 내보낸다) 같은 값을 둔다.
-# `tests/unit/`이 두 정의가 같은지 묶는다.
-_CONTRIBUTE_CLOSES_BEFORE: Final = timedelta(hours=72)
-
-
 def _can_contribute(
     season: SeasonView,
     now: datetime,
@@ -240,7 +234,7 @@ def _can_contribute(
         and not is_owner
         and not season.closed
         and not _revealed(season.reveal_at, now, roster_fixed_at)
-        and now < season.reveal_at - _CONTRIBUTE_CLOSES_BEFORE
+        and now < contribute_closes_at(season.reveal_at)
     )
 
 
