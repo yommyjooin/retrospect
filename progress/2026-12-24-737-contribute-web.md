@@ -20,3 +20,6 @@
 
 ## 다음 시작점
 `web/src/lib/features/season/DeadlineSheet.svelte`, `web/src/lib/features/season/QuestionList.svelte`
+- **QA(qa-reviewer, 12-24)**: 1차 반려 4건(b36f8a25), 2차 반려 2건(줄 밖 누름이 지나감, 요청 표가 Svelte 프록시라 비교가 늘 어긋나 한 번 뒤 멈춤 → 3de1394c), 최종 통과(3de1394c). 요청 표는 원시값으로 둔다: `$state`에 넣은 객체는 프록시가 되어 `!==`가 늘 참이고, vitest는 이것을 잡지 못한다.
+- **진짜 서버 + 진짜 웹(로컬, 12-24)**: 0021 DB에 0.10.0 서버로 자료를 넣고 0023으로 올린 뒤 옛 시즌·답 그대로, 추가·고치기·지우기·거절·마감 확인, 5xx 0건.
+- **남은 일**: PR #740 CI(전체 e2e, WebKit) → DB 백업 → 마이그레이션 → 서버 → 웹 → 운영에서 추가·보임·지우기 한 번.
