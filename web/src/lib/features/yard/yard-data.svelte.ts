@@ -37,7 +37,8 @@ export type WriteResult<T> =
 export class YardData {
 	#box = $state.raw<Box>(NONE);
 	#seq = 0;
-	#latest: Promise<void> = Promise.resolve();
+	#latest: Promise<boolean> = Promise.resolve(false);
+	#inflight: { readonly ticket: string; readonly promise: Promise<boolean> } | null = null;
 	/** 가장 늦게 나간 `refresh`의 순서 */
 	#lastRefresh = 0;
 	readonly #loaders: YardLoaders;
@@ -98,39 +99,58 @@ export class YardData {
 	}
 
 	/**
-	 * 요약과 내 답을 다시 받는다. keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다.
+	 * 요약과 내 답을 다시 받는다. 돌려주는 값: 이 계정의 요약을 받아 썼다(true). 못 받았거나 버려졌다(false). keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다.
 	 * 더 늦게 나간 요청이 있거나 그사이 로그인 표가 바뀌었으면 응답 전체를 버린다(상태 코드와 상관없이)
 	 */
-	refresh(code: string, opts: { revealed: boolean; keep?: boolean }): Promise<void> {
+	refresh(code: string, opts: { revealed: boolean; keep?: boolean; join?: boolean }): Promise<boolean> {
+		const ticket = loginTicket();
+		// join: 같은 로그인 표로 이미 나간 요청이 있으면 새로 보내지 않고 그 끝을 기다린다(로그인 효과와 로그인 끝의 요청이 하나가 되게)
+		if (opts.join === true && this.#inflight !== null && this.#inflight.ticket === ticket) return this.#inflight.promise;
 		const run = this.#refresh(code, opts);
 		this.#latest = run;
+		const mine = { ticket, promise: run };
+		this.#inflight = mine;
+		const done = () => {
+			if (this.#inflight === mine) this.#inflight = null;
+		};
+		void run.then(done, done);
 		return run;
 	}
 
-	/** 더 늦게 나간 요청 때문에 버려졌으면 그 요청이 끝나기를 기다린다(진입이 지금 계정의 값으로 끝나게). 표가 바뀐 것이면 기다릴 것이 없다 */
-	#joinLatest(ticket: string, seq: number): Promise<void> {
-		return ticket === loginTicket() && this.#lastRefresh !== seq ? this.#latest : Promise.resolve();
+	/** 이 마당의 값이 지금 로그인 표로 받은 것이 아니다(앞 계정 것이거나 아직 못 받았다). `$derived`·`$effect`가 추적한다 */
+	get stale(): boolean {
+		return this.#box.ticket !== loginTicket();
 	}
 
-	async #refresh(code: string, opts: { revealed: boolean; keep?: boolean }): Promise<void> {
+	/** 지금 로그인 표로 나간 `refresh`가 돌고 있다 */
+	get loading(): boolean {
+		return this.#inflight !== null && this.#inflight.ticket === loginTicket();
+	}
+
+	/** 더 늦게 나간 요청 때문에 버려졌으면 그 요청이 끝나기를 기다린다(진입이 지금 계정의 값으로 끝나게). 표가 바뀐 것이면 기다릴 것이 없다 */
+	#joinLatest(ticket: string, seq: number): Promise<boolean> {
+		return ticket === loginTicket() && this.#lastRefresh !== seq ? this.#latest : Promise.resolve(false);
+	}
+
+	async #refresh(code: string, opts: { revealed: boolean; keep?: boolean }): Promise<boolean> {
 		const ticket = loginTicket();
 		const seq = ++this.#seq;
 		this.#lastRefresh = seq;
 		if (ticket === 'anon') {
 			this.#box = empty(ticket);
-			return;
+			return false;
 		}
 		const keep = opts.keep === true;
 		const v = await this.#loaders.loadViewer(code);
 		if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
 		if (v.kind === 'unauthorized') {
 			markLoggedOut();
-			return;
+			return false;
 		}
 		if (v.kind !== 'ok') {
 			// 요약을 못 받아도 마당은 그린다(로그인 전과 같은 모습). 내 답을 모르니 [질문] 칸은 불러오지 못함
 			if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
-			return;
+			return false;
 		}
 		const viewer = v.value;
 		this.#commit(ticket, () => ({ viewer }));
@@ -141,7 +161,7 @@ export class YardData {
 			if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
 			if (all !== null) this.#commit(ticket, () => ({ myAnswers: all.mine, readable: all.all, answersState: 'ready' }));
 			else if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
-			return;
+			return true;
 		}
 		// 함께한 사람이 아니어도(나만 보는 답만 있어도) 로그인했으면 내 답을 받는다(answer_list_scope "mine", #420 P7)
 		if (!viewer.isParticipant) this.#commit(ticket, () => ({ readable: [] }));
@@ -149,6 +169,7 @@ export class YardData {
 		if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
 		if (list !== null) this.#commit(ticket, () => ({ myAnswers: list, answersState: 'ready' }));
 		else if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
+		return true;
 	}
 
 	/**

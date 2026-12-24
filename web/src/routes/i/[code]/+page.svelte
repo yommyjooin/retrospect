@@ -68,6 +68,7 @@
 		recheckSession,
 		type AuthStatus,
 		loginTicket,
+		onLogin,
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
@@ -228,8 +229,8 @@
 
 	// --- 들어오기 ---
 	/** 요약과 내 답을 다시 받는다. keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다. 늦은 응답을 거르는 일은 `data`가 한다 */
-	function refreshViewer(code: string, keep = false): Promise<void> {
-		return data.refresh(code, { revealed, keep });
+	function refreshViewer(code: string, keep = false, join = false): Promise<boolean> {
+		return data.refresh(code, { revealed, keep, join });
 	}
 
 	type MineResolved =
@@ -596,6 +597,33 @@
 		if (!canRead) return;
 		void pushState('', { ...page.state, reveal: true });
 	}
+
+	/**
+	 * 로그인 효과(#754): 로그인했고 마당 값이 지금 계정으로 받은 것이 아니면 요약과 내 답을 받는다. 로그인 시트를 연 채 다른 탭에서 로그인한 때,
+	 * 읽기 시트 로그인, 남기기 실패 뒤, 계정 바뀜이 모두 이 하나다. 연출은 열지 않는다(다음 진입에 연다).
+	 * 혼자 시즌은 `reResolveMine`이 한다. 열고 있는 중(`entering`)은 열기가 받는다
+	 */
+	$effect(() => {
+		const now = loginTicket();
+		if (now === 'anon' || writeHold || !data.stale) return;
+		untrack(() => {
+			if (source !== 'invite' || view !== 'yard' || entering !== null || season === null || data.loading) return;
+			void data.refresh(season.code, { revealed, join: true });
+		});
+	});
+
+	/**
+	 * 다른 탭에서 로그인했다(#754 6·8): 이 탭의 로그인 시트는 닫는다. 이어 보낼 것은 버린다: 저절로 남기지 않는다("남기기"를 다시 누른다).
+	 * 글쓰기와 쓰던 글은 그대로다(주인이 다른 글은 5단계가 지운다)
+	 */
+	$effect(() =>
+		onLogin((_userId, from) => {
+			if (from !== 'other-tab' || page.state.login === undefined) return;
+			pending = null;
+			kakaoFailed = false;
+			history.back();
+		})
+	);
 
 	/** 마당을 여는 중에 로그인이 바뀌었다: 앞 계정의 응답을 기다리지 않고 지금 계정으로 다시 연다(#754) */
 	$effect(() => {
@@ -1312,7 +1340,7 @@
 	);
 
 	// --- 남기기·고쳐 남기기·저장·다시 남기기·나만 보기 ---
-	let pending: AnswerAction | null = null;
+	let pending = $state.raw<AnswerAction | null>(null);
 	/**
 	 * 세션이 끝난 때(또는 끝난 채 누른 때) 고치던 답의 계정(03 #506). 로그인이 끝난 뒤 새로 로그인한 계정과 견준다.
 	 * undefined면 견줄 것이 없다(새 답 남기기). null이면 계정을 모른다: 다른 계정과 같게 다룬다
@@ -1345,7 +1373,7 @@
 			const code = season.code;
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in') {
-				await refreshViewer(code, true);
+				await refreshViewer(code, true, true);
 				return;
 			}
 			if (auth.status === 'unknown') {
@@ -1368,7 +1396,7 @@
 		if (!season) return;
 		const code = season.code;
 		backToYard();
-		await refreshViewer(code, true);
+		await refreshViewer(code, true, true);
 		center = await revealedEntryBubble(code, { canRead, hasAnswer: mine.size > 0 });
 		landAfterLogin(code);
 	}
@@ -1430,7 +1458,7 @@
 		if (auth.status === 'unknown' && auth.checkFailed) {
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in' && season) {
-				await refreshViewer(season.code, true);
+				await refreshViewer(season.code, true, true);
 			} else if (auth.status === 'unknown') {
 				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
 				busy = false;
@@ -1472,7 +1500,13 @@
 	}
 
 	/** 이 마당의 동작이 보낸 요청이 가는 중이다. 그 요청의 401이면 그 동작의 규칙이 먼저라 글쓰기를 닫지 않는다(계약 13) */
-	let actionInFlight = false;
+	let actionInFlight = $state(false);
+
+	/**
+	 * 로그인 효과가 마당 값을 받지 않는 때: 이 마당의 쓰기가 가는 중이거나(끝나면 그 길이 직접 받는다), 로그인 시트가 이어 보낼 것을 쥐고 있다(`afterLogin`).
+	 * 값이라 효과가 `afterLogin`보다 먼저 돌든 늦게 돌든 같다. 끝나면 효과가 다시 판단한다(#754 PM 12-25)
+	 */
+	const writeHold = $derived(actionInFlight || busy || (pending !== null && page.state.login !== undefined));
 	async function send() {
 		actionInFlight = true;
 		try {
@@ -1791,7 +1825,7 @@
 		await store.discard({ code, questionId: qid, edit: true });
 		await store.discard({ code, questionId: qid });
 		backToYard();
-		await refreshViewer(code, true);
+		await refreshViewer(code, true, true);
 		notice(authMessages.loggedIn);
 	}
 
@@ -1833,7 +1867,7 @@
 		}
 		const qid = writer.question.id;
 		const stub = writer.mine;
-		await refreshViewer(season.code, true);
+		await refreshViewer(season.code, true, true);
 		const fresh = myAnswers.find((x) => x.questionId === qid && x.id === stub?.id);
 		if (!fresh) {
 			await leaveOtherAccount();
