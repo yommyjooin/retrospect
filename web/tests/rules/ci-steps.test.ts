@@ -167,6 +167,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 초대장 보내기(#737) 다섯 파일
 		const inviteCard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-card\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(inviteCard?.[1]?.split(' ').sort()).toEqual(['card', 'entries', 'og', 'session', 'share']);
+		// 터치 기기 날짜·시각 줄(#746) 두 파일
+		const dateTouch = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-touch\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(dateTouch?.[1]?.split(' ').sort()).toEqual(['computer', 'rows']);
 		// 시즌 만들기 다듬기(#675) 여섯 파일
 		const createPolish = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/create-polish\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'season-name', 'step3-look', 'summary']);
@@ -454,6 +457,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/closed-season',
 			'tests/acceptance/diary',
 			'tests/acceptance/date-time-desktop',
+			'tests/acceptance/date-time-touch',
 			'tests/acceptance/yard-tour',
 			'tests/acceptance/writer-inert/writer-inert.e2e.ts',
 			'tests/acceptance/read-sheet-login/link.e2e.ts',

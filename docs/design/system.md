@@ -480,7 +480,7 @@ frontend-dev: 공용 머리 부품 하나(예: `TabHead.svelte`)를 만들어 �
 
 - 줄 모양은 한 가지다: `.irow`(높이 56) "날짜 · 12월 25일 금요일 ›", "시각 · 저녁 7시 ›". 기본 시각은 19:00(Asia/Seoul). 시즌 만들기 3단계 공개일, 시즌 관리의 공개일 바꾸기, 지난 시즌 전환일이 모두 같은 부품이다.
 - 줄을 눌렀을 때는 기기에 따라 둘로 갈린다(12-16 대표 결정 #461 "휴대폰은 기본, 컴퓨터만 새 부품", 12-06 11차 "기기 선택기만"을 컴퓨터에서 덮음).
-  - 터치 기기(`(hover: hover) and (pointer: fine)`이 거짓): 기기 선택기(`<input type="date">`, `<input type="time">`, `showPicker()`). 달력 시트를 직접 그리지 않는다. 바뀌지 않는다.
+  - 터치 기기(`(hover: hover) and (pointer: fine)`이 거짓): 기기 선택기(`<input type="date">`, `<input type="time">`). 투명한 칸이 줄 전체를 덮어 손가락이 칸을 바로 누른다. `showPicker()`로 열지 않는다(iOS 사파리가 지원하지 않는다, #746). 초점 고리는 줄 안쪽에 그린다. 달력 시트를 직접 그리지 않는다.
   - 컴퓨터(참): 줄 아래에 직접 그린 달력(날짜 줄)과 시각 목록(시각 줄). `showPicker()`를 부르지 않는다. 판단은 화면이 열릴 때 한 번.
 - 빠른 고르기 칩(아침 9시 / 낮 12시 / 저녁 7시 등)과 "까지 n밤"은 두 부품 모두 없다(12-06 11차). 견본: `design/current/flow-04-season.html` 3-1·C-7·C-10(휴대폰), `design/current/pc-picker-more-1216.html`(컴퓨터).
 - 화면 글자는 한국어 날짜("12월 25일 금요일")다. 범위: 시즌 만들기는 서울 오늘부터 365일까지(`min`·`max`). 범위 밖 날짜·시각은 고를 수 없다.
@@ -728,7 +728,7 @@ KKKKKKK
 | 시즌 만들기 | 입력칸 라벨(`Field`) | `ui/Field.svelte:82-85` | 맞음 |
 | 시즌 만들기 | 구역 머리 `.zh` | `season/CreateSeason.svelte:635-639` | 맞음 |
 | 시즌 만들기 | 요약 목록 이름 `dt` | `season/CreateSeason.svelte:759-763` (`--t-label` `--sub`) | 어긋남(색: `--sub` → `--tx`) |
-| 시즌 만들기 | 시각 줄 이름 `.key` | `season/DateTimeRows.svelte:181-185` (`--t-label` `--sub`) | 어긋남(색, 같은 까닭) |
+| 시즌 만들기 | 시각 줄 이름 `.key` | `season/DateTimeRows.svelte:189-194` (`--t-label` `--sub`) | 어긋남(색, 같은 까닭) |
 | 시즌 만들기 | 구역 위 `ZonePicker` `.label` | `season/ZonePicker.svelte:34-37` | 맞음 |
 | 계정 삭제 | 구역 머리 `.label` | `account/DeleteAccount.svelte:456-459` | 맞음 |
 | 계정 삭제 | 보조 문장 `.lead`·`.note`·`.meta` | `account/DeleteAccount.svelte:435-441` (`--t-body` `--tx-sub`) | 맞음 |

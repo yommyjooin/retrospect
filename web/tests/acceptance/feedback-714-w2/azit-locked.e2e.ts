@@ -44,6 +44,18 @@ async function waitLocked(page: Page): Promise<void> {
   await expect(goBackControl(page)).toBeVisible();
 }
 
+/**
+ * 뒤로 간 곳이 그려져 잠긴 화면이 사라질 때까지. 주소는 화면보다 먼저 바뀐다: 주소만 보고 곧바로 앞으로 가면
+ * 앱이 뒤로 간 곳을 그리기 전이라 잠긴 화면을 떠난 적이 없고, 다시 엶이 아니다(#734).
+ */
+async function leftLockedTo(page: Page, path: string): Promise<void> {
+  await expect.poll(() => decodedPath(page)).toBe(path);
+  await expect(
+    goBackControl(page),
+    "뒤로 간 곳이 그려져 잠긴 화면이 없다",
+  ).toHaveCount(0);
+}
+
 interface Shape {
   texts: string;
   aria: string;
@@ -189,13 +201,13 @@ test.describe("going back from the not-visible azit (11)", () => {
     await expect.poll(() => decodedPath(page)).toBe("/azit/가람");
     await waitLocked(page);
     await goBackControl(page).click();
-    await expect.poll(() => decodedPath(page)).toBe(YARD_PATH);
+    await leftLockedTo(page, YARD_PATH);
     const afterGoBack = decodedPath(page);
     await page.goForward();
     await expect.poll(() => decodedPath(page)).toBe("/azit/가람");
     await waitLocked(page);
     await (await backArrow(page)).click();
-    await expect.poll(() => decodedPath(page)).toBe(afterGoBack);
+    await leftLockedTo(page, afterGoBack);
   });
 
   test("the_screen_reached_from_a_flip_card_shows_no_face_or_bubble_known_from_that_card", async ({
@@ -259,7 +271,7 @@ test.describe("seen before reveal, opened after reveal (14)", () => {
     await (await waitAzitLink(flipScreen(page), "가람")).click();
     await waitLocked(page);
     await page.goBack();
-    await expect.poll(() => decodedPath(page)).toBe(YARD_PATH);
+    await leftLockedTo(page, YARD_PATH);
     open = true;
     const before = asked.length;
     await page.goForward();
