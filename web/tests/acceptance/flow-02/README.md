@@ -112,3 +112,7 @@
 |---|---|
 | `yard.e2e.ts` | `tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers`, `tapping_an_empty_spot_closes_the_back_figure_bubble`, `reveal_chip_stays_below_a_two_line_name` |
 | `sheet.e2e.ts` | `tapping_a_person_row_closes_the_sheet_and_shows_the_nickname_bubble_in_the_yard` |
+
+## #737 질문 보태기 (test-designer 2026-12-24)
+
+`fake-api.ts`를 answers·seasons 계약 "질문 보태기 (#737)" 모양으로 맞췄다: `viewer.can_contribute`·`contribute_closes_at`, 요약 질문의 `added_by_nickname`·`added_by_me`·`locked`, 세 엔드포인트와 거절 차례, `InviteSeason.closed`(#280에서 빠져 있던 키). 그래서 공개 전 참여자의 질문 시트에는 이제 "질문 보태기"가 보인다. `fake-api.test.ts`의 키 목록 두 곳(`viewer`, `InviteSeason`)을 계약대로 늘렸다. 화면 시험은 `../contribute-737/`에 있다.

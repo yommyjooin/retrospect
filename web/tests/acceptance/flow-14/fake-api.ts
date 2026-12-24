@@ -124,7 +124,7 @@ export function toItem(s: SeasonSeed): SeasonItem {
 		visibility: 'link',
 		question_set: 'year_end',
 		reveal_at: s.revealAt,
-		contribute_closes_at: iso(at - 72 * HOUR),
+		contribute_closes_at: iso(at),
 		past_season_at: iso(at + 14 * DAY),
 		created_at: iso(Date.now() - 30 * DAY),
 		invite_code: s.code,

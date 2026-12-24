@@ -43,7 +43,7 @@
 | `POST /me/icon-candidates`, `GET/POST /me/profile` | 후보 8개 / 닉네임 + 아이콘. 닉네임 없는 계정만 `201`, 있으면 `409 profile_exists` |
 | `POST /seasons` | 계약(#172 `visibility`·`question_set`, 질문 항목은 문자열 또는 `{text, answer_phase, zone}`). #295: 문자열·`zone` 없음·`null`은 `"present"`, 구역 값이 아니거나 공개 전 질문의 구역 순위가 줄면 `400 invalid_questions`, 공개일 질문의 `zone`은 무시하고 `null`. 공개 전 질문 1–30개, 공개일 질문 0–3개, 각 글 최대 200자(#296). `201 {season: SeasonDetail}`, 새 코드 `H8PX-2KQN` |
 | `GET /season-options` | 계약 표 그대로(`question_sets` 넷, 세트 질문은 `{text, zone}` 객체 #295, `default_reveal_time: "19:00"`, `time_zone: "Asia/Seoul"`). 로그인 필요 없음 |
-| `GET /seasons`, `GET /seasons/{id}` | 이 계정이 주인인 시즌만. SeasonDetail 키는 정확히 계약대로: `visibility`, `question_set`, `contribute_closes_at`(공개 − 72시간), `past_season_at`(공개 + 전환 간격, 기본 14일), `closed`, `others_answered`, 질문 일곱 키(`zone`, `archived`, `has_answers` 포함, 지운 질문 없음). `people`은 없다. `stage`는 `past_season_at`으로 정한다 |
+| `GET /seasons`, `GET /seasons/{id}` | 이 계정이 주인인 시즌만. SeasonDetail 키는 정확히 계약대로: `visibility`, `question_set`, `contribute_closes_at`(#737: 시즌 주인이 정한 시각과 공개 시각 중 이른 것, 정하지 않으면 공개 시각), `past_season_at`(공개 + 전환 간격, 기본 14일), `closed`, `others_answered`, 질문 일곱 키(`zone`, `archived`, `has_answers` 포함, 지운 질문 없음). `people`은 없다. `stage`는 `past_season_at`으로 정한다 |
 | `GET /invites/{code}` | 링크 시즌이면 `InviteSeason`(질문 다섯 키 `zone` 포함, 보이는 질문만, `closed`, `people_count` = 함께한 사람 수), 혼자 시즌·없는 코드는 `404`. 공개 전에는 공개일 질문의 `text`가 `null`(#137) |
 | `GET /invites/{code}/summary` | `{season, viewer: {is_owner, is_participant, reveal_seen}, summary}`. 시즌 주인이면 혼자 시즌도 열리고 `summary.participants`(닉네임 있는 주인 + 시드 `others`, 닉네임 코드 포인트 순, `is_me`)를 준다. 관리의 함께한 사람은 여기서 온다 |
 | `PUT /seasons/{id}/reveal-at` | `404` → `409 season_revealed` → `409 season_closed` → `400 invalid_body` → `400 invalid_reveal_at`(지금 + 1시간 전, 365일 뒤). 보태기 마감·전환 시각 다시 계산(전환 간격 그대로) |
@@ -253,3 +253,13 @@ flows 0-15 "공유 결과 표(#357)"를 `invite-share.e2e.ts`에 더하고 가�
 | `manage_has_no_handles_when_order_cannot_change_{after-reveal,closed}` | "편집"을 누른 뒤 − 는 있고 ≡ 는 없다 | Q10-675d 기본값 A: 공개 후·닫힌 시즌에도 "편집"이 있고 줄은 [−][글] |
 
 ≡ 동작(들기·놓기·끌기·화살표·알림·요청)의 기대는 바꾸지 않았다.
+
+### #737 (2026-12-24, test-designer): 보태기 마감을 시즌 주인이 정함
+
+seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었다. 화면 시험은 `../contribute-737/`에 있다.
+
+| 바꾼 것 | 이유 |
+|---|---|
+| `fake-api.ts`: `contributeClosesAt(reveal, deadline)`, `SeedSeason.contributeDeadline`, `PUT /seasons/{id}/contribute-closes-at`, `POST /seasons`의 `contribute_closes_at`, 질문의 `added_by_nickname`(보탠 질문의 글 고치기는 `409 question_locked`), 요약의 새 키 | 계약의 새 모양 |
+| `manage-fields.e2e.ts` `owner_can_still_add_after_the_contribute_deadline_before_reveal` | 마감이 지난 상태를 공개 − 72시간 대신 `contributeDeadline`으로 만든다. 기대는 그대로다 |
+| `helpers.ts` `manageRow(p, '질문')` | 새 줄 "질문 보태기"를 함께 잡지 않게 뺀다 |

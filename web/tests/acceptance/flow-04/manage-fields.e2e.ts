@@ -454,9 +454,10 @@ test.describe('adding a question in manage', () => {
 	});
 
 	test('owner_can_still_add_after_the_contribute_deadline_before_reveal', async ({ page }) => {
-		// 공개 48시간 전 = 보태기 마감(공개 − 72시간)이 지남. 시즌 주인의 더하기는 공개 전까지 된다(Q5-11 정함)
+		// 시즌 주인이 정한 보태기 마감(#737)이 어제 지났다. 시즌 주인의 더하기는 공개 전까지 된다(Q5-11 정함)
 		const api = await openManage(page, {
-			revealAt: '2026-12-10T10:00:00+09:00'
+			revealAt: '2026-12-10T10:00:00+09:00',
+			contributeDeadline: '2026-12-07T10:00:00+09:00'
 		});
 		expect(Date.parse(api.season.contribute_closes_at)).toBeLessThan(Date.parse('2026-12-08T10:00:00+09:00'));
 		await openQuestions(page);
