@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { draftKeys } from "../auth-check-failure/helpers";
 import { phoneLogin, settle } from "../auth-late-check/helpers";
 import { skipButton } from "../flow-03-reveal/helpers";
+import { loginSheet, sheetCloseIn } from "../read-sheet-login/helpers";
 import {
   A,
   B,
@@ -15,6 +16,8 @@ import {
   Q,
   SEEN,
   WAYS,
+  YARD,
+  CODE,
   type Yard,
   closeAll,
   endSessionOnServer,
@@ -53,11 +56,18 @@ async function leaveMeets401(t: Yard): Promise<void> {
   expect(t.world.sent(LEAVE)).toBe(1);
 }
 
+/** 로그인 시트만 닫는다. 글쓰기는 글 그대로 남는다 */
+async function closeLoginSheet(t: Yard, body: string): Promise<void> {
+  await sheetCloseIn(loginSheet(t.a)).click();
+  await expect(phoneLogin(t.a)).toHaveCount(0);
+  await expect(paper(t.a)).toHaveValue(body);
+}
+
 /** 다른 계정이 된 마당: 보내지 않았고, 앞 계정의 글이 지워졌고, 글쓰기와 시트가 닫혔다 */
-async function expectNothingLeft(t: Yard): Promise<void> {
+async function expectNothingLeft(t: Yard, sent = 1): Promise<void> {
   await expect(toast(t.a, LOGGED_IN)).toBeVisible();
   await settle(t.a, t.tracker);
-  expect(t.world.sent(LEAVE), "401을 받은 남기기 하나뿐").toBe(1);
+  expect(t.world.sent(LEAVE), "로그인한 뒤 보낸 남기기가 없다").toBe(sent);
   expect(authorsOf(t, BODY)).toEqual([]);
   await expect(paper(t.a)).toHaveCount(0);
   await expect(t.a.getByRole("dialog")).toHaveCount(0);
@@ -218,5 +228,114 @@ for (const way of ["phone", "kakao"] as const) {
     await WAYS[way](t, B);
     await expectNothingLeft(t);
     expect(authorsOf(t, mine)).toEqual([B.nickname]);
+  });
+
+  test(`new_text_written_on_another_question_after_the_401_is_left_as_the_new_account_without_the_old_text__${way}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, {
+      loggedIn: A,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    await openYard(t);
+    await leaveMeets401(t);
+    await closeLoginSheet(t, BODY);
+    await closeAll(t.a);
+    // 이제 이 탭은 로그인 전이다. 새 글은 누구의 것도 아니다
+    await writeAndAskLogin(t.a, 2, OWN);
+    await WAYS[way](t, B);
+    await expect(toast(t.a, LEFT)).toBeVisible();
+    await settle(t.a, t.tracker);
+    expect(authorsOf(t, OWN)).toEqual([B.nickname]);
+    expect(authorsOf(t, BODY)).toEqual([]);
+    await closeAll(t.a);
+    const { questions } = await look(t.a);
+    expect(questions).toContain(`${Q[1]}, 쓰기`);
+    await closeAll(t.a);
+    await openWriter(t.a, 1);
+    await expect(paper(t.a)).toHaveValue("");
+    await expect(t.a.getByText(BODY)).toHaveCount(0);
+    expect(await draftKeys(t.a)).toEqual([]);
+  });
+
+  test(`text_edited_further_in_the_same_writer_after_the_401_is_not_sent_as_another_account__${way}`, async ({
+    context,
+  }) => {
+    const longer = `${BODY} 그리고 이어 썼다`;
+    const t = await openTab(context, {
+      loggedIn: A,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    await openYard(t);
+    await leaveMeets401(t);
+    await closeLoginSheet(t, BODY);
+    await paper(t.a).fill(longer);
+    await leaveButton(t.a).click();
+    await expect(phoneLogin(t.a)).toBeVisible();
+    const before = t.world.sent(LEAVE);
+    await WAYS[way](t, B);
+    await expectNothingLeft(t, before);
+    expect(authorsOf(t, longer)).toEqual([]);
+    await openWriter(t.a, 1);
+    await expect(paper(t.a)).toHaveValue("");
+  });
+}
+
+/** 카카오 돌아갈 곳(sessionStorage kakaoReturn)에 둘 수 있는 칸: 동작, 대상, 시작한 곳, 보냄(04-login.md "떠나기 전 저장") */
+const RETURN_FIELDS = ["v", "action", "from", "code", "questionId", "sent"];
+
+for (const [name, loggedIn] of [
+  ["after_a_401", A],
+  ["before_any_login", null],
+] as const) {
+  test(`kakao_trip_keeps_only_the_place_to_return_in_the_tab_and_no_account_id__${name}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, {
+      loggedIn,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    const kept: Record<string, string>[] = [];
+    await t.a.exposeBinding(
+      "__tabStore757",
+      (_s, all: Record<string, string>) => {
+        kept.push(all);
+      },
+    );
+    // 카카오에서 돌아온 문서가 시작될 때, 앱이 읽고 지우기 전에 본다
+    await t.a.addInitScript(() => {
+      if (location.pathname !== "/auth/kakao") return;
+      (
+        window as unknown as {
+          __tabStore757: (all: Record<string, string>) => void;
+        }
+      ).__tabStore757({ ...sessionStorage });
+    });
+    await openYard(t);
+    if (loggedIn) await leaveMeets401(t);
+    else await writeAndAskLogin(t.a, 1, BODY);
+    await WAYS.kakao(t, A);
+    await expect(toast(t.a, LEFT)).toBeVisible();
+    expect(kept).toHaveLength(1);
+    const tab = kept[0] ?? {};
+    const back = JSON.parse(tab["kakaoReturn"] ?? "{}") as Record<
+      string,
+      unknown
+    >;
+    expect(back).toMatchObject({
+      from: YARD,
+      code: CODE,
+      questionId: t.world.questionId(1),
+    });
+    expect(
+      Object.keys(back).filter((k) => !RETURN_FIELDS.includes(k)),
+      "정한 칸이 아닌 것",
+    ).toEqual([]);
+    const all = JSON.stringify(tab);
+    for (const secret of [A.id, A.nickname, BODY, "01012345678"])
+      expect(all).not.toContain(secret);
   });
 }

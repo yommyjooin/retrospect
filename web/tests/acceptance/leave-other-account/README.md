@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #757), 2026-12-25. 상태: 구현 전. 다른 계정 시험은 실패가 정상이고, 같은 계정·로그인 전 시험은 지금 동작을 지킨다.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #757), 2026-12-25. 둘째 판: 401 뒤에 쓴 글과 카카오 돌아갈 곳을 더함.
 
 # 인수 테스트: 남기기가 401을 받은 뒤 다른 계정으로 로그인 #757
 
@@ -18,9 +18,12 @@
 | 위 × 질문 줄, 글쓰기, 새로고침 뒤: A의 글(다른 질문에 쓰던 글도)이 없다. B가 쓴 글은 B의 답으로 남는다 | 같은 줄("그 밖의 앞 계정 쓰던 글", "화면 어디에도 남지 않는다") | `leave_401_then_another_account_never_finds_the_texts_in_rows_or_writer_even_after_reload__*` |
 | A의 남기기가 401 → A로 다시 로그인: 이어 보낸다. 답은 하나다. "남겼어요" | `03-answer.md` 같은 계정 줄, `04-login.md` "돌아갈 곳" 남기기 줄 | `leave_401_then_login_as_the_same_account_leaves_the_text_once__*` |
 | 로그인 전에 쓴 글은 로그인한 계정(B)의 답이 된다 | `web-client-parts.md` 2-5(`ownerUserId`가 `null`인 글) | `text_written_before_any_login_becomes_the_answer_of_whoever_logs_in__*` |
+| 401 뒤 로그인 시트와 글쓰기를 닫고, 로그인하지 않은 채 다른 질문에 쓴 새 글은 B의 답이 된다. A의 글은 보내지지 않고 B에게 보이지 않는다 | `03-answer.md` "새 답 남기기의 `401`과 계정" 셋째 줄(새 글), 둘째 줄(A의 글) | `new_text_written_on_another_question_after_the_401_is_left_as_the_new_account_without_the_old_text__*` |
+| 401 뒤 같은 글쓰기에서 이어 고친 글은 A의 것이다. B로 로그인하면 보내지 않는다 | 같은 표 둘째 줄, "앞 계정은 쓰던 글에 붙은 계정이다" | `text_edited_further_in_the_same_writer_after_the_401_is_not_sent_as_another_account__*` |
+| 카카오로 떠날 때 이 탭에 두는 것은 돌아갈 곳뿐이다. 계정 id, 닉네임, 번호, 글이 없다 | `04-login.md` "떠나기 전 저장", PM 결정 12-25(계정 id 없음) | `kakao_trip_keeps_only_the_place_to_return_in_the_tab_and_no_account_id__*` |
 
 ## 알아 둘 것
 
-- 다른 계정 줄은 고치기의 표에 있다. 새 답 남기기는 Q3-170b와 `web-client-parts.md` 2-5에서 같은 결과가 된다: 앞 계정이 붙은 글을 로그인 성공 때 지우므로 보낼 글이 없다.
-- `…__after_reveal_unseen`은 B가 로그인한 때에는 공개일 연출을 열지 않고 새로고침 때 여는 것도 본다. 이 문장의 근거는 #754 명세(`login-change-754.md` "일어난 일" 12)에만 있다.
-- 카카오로 B가 되고 연출을 아직 안 본 경우의 연출은 여기서 보지 않는다. 시험은 연출을 이미 본 B를 쓴다.
+- 새 답 남기기의 규칙은 `03-answer.md` "새 답 남기기의 `401`과 계정" 표에 있다(PM 결정 12-25).
+- `…__after_reveal_unseen`은 B가 로그인한 때에는 공개일 연출을 열지 않고 새로고침 때 여는 것도 본다. 근거는 같은 표 둘째 줄이다.
+- 카카오로 B가 되고 연출을 아직 안 본 경우도 같은 줄이 정하지만 여기서 보지 않는다. 카카오 시험은 연출을 이미 본 B를 쓴다.
