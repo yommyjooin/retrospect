@@ -8,7 +8,7 @@ describe('resetListDraft (앞 계정·앞 시즌의 글을 비운다)', () => {
 		d.addText = '앞 사람이 쓴 글';
 		d.openId = 'q1';
 		d.draftText = '고친 글';
-		d.busy = true;
+		d.sending = {};
 		resetListDraft(d);
 		expect(d).toEqual(createListDraft());
 	});

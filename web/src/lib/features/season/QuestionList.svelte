@@ -50,7 +50,7 @@
 	/** 목록 맨 위에 서는 한 줄(요청이 거절돼 줄이 바뀐 경우) */
 	let note = $state<string | null>(null);
 	/** 보내는 중(요청은 한 번에 하나): 목록을 닫았다 다시 열어도 이어지도록 부르는 쪽의 `draft`가 들고 있는다 */
-	const busy = $derived(d.busy);
+	const busy = $derived(d.sending !== null);
 	let revealedId = $state<string | null>(null);
 	let confirm = $state<{ id: string; error: string | null } | null>(null);
 	let lastSheet = $state(false);
@@ -147,11 +147,14 @@
 		if (busy || zone === null) return;
 		const text = d.addText.trim();
 		if (text === '') return fail(`add:${zone}`, 'invalid_text');
-		d.busy = true;
+		const ticket = {};
+		d.sending = ticket;
 		fieldError = null;
 		note = null;
 		const res = await onadd(zone, text);
-		d.busy = false;
+		// 로그아웃·계정·시즌이 바뀌어 비워졌거나 다른 요청이 이어받았으면 이 응답은 버린다
+		if (d.sending !== ticket) return;
+		d.sending = null;
 		if (!res.ok) return fail(`add:${zone}`, res.kind);
 		// 늦은 응답: 그 사이 같은 칸에 다른 글을 쓰고 있으면 그 글은 둔다(보낸 글과 지금 글이 같을 때만 비운다)
 		if (d.addZone === zone && d.addText.trim() === text) clearEdit();
@@ -174,11 +177,13 @@
 			return;
 		}
 		const sentZone = d.draftZone;
-		d.busy = true;
+		const ticket = {};
+		d.sending = ticket;
 		fieldError = null;
 		note = null;
 		const res = await onsave(r.id, patch);
-		d.busy = false;
+		if (d.sending !== ticket) return;
+		d.sending = null;
 		if (!res.ok) {
 			if (res.kind !== 'gone') return fail(r.id, res.kind);
 			// 그 질문이 없어졌다(주인이 보관·지움): 줄이 사라졌으므로 목록 위 한 줄로 알린다
@@ -213,10 +218,12 @@
 		const c = confirm;
 		if (busy || c === null) return;
 		const near = neighborOf(c.id);
-		d.busy = true;
+		const ticket = {};
+		d.sending = ticket;
 		note = null;
 		const res = await ondelete(c.id);
-		d.busy = false;
+		if (d.sending !== ticket) return;
+		d.sending = null;
 		if (res.ok) {
 			confirm = null;
 			// 지운 줄이 열린 줄일 때만 접는다: 더하기 칸에 쓴 글과 다른 줄의 열림은 둔다
@@ -242,11 +249,22 @@
 	}
 
 	/** 밀려 드러난 줄 밖을 누르면 줄이 제자리로 돌아온다(그 줄 안의 누름은 줄 몫) */
+	let swallowOutside = false;
 	function outsideTap(e: PointerEvent) {
+		// 앞 누름이 닫은 줄의 click이 오지 않았어도(스크롤·취소) 다음 누름을 삼키지 않는다
+		swallowOutside = false;
 		if (revealedId === null) return;
 		const sw = e.target instanceof Element ? e.target.closest('.swipe') : null;
 		if (sw?.querySelector(`[data-qid="${revealedId}"]`)) return;
 		revealedId = null;
+		swallowOutside = true;
+	}
+	/** 줄을 닫은 누름의 click은 아래 단추로 지나가지 않는다 */
+	function outsideClick(e: MouseEvent) {
+		if (!swallowOutside) return;
+		swallowOutside = false;
+		e.preventDefault();
+		e.stopPropagation();
 	}
 
 	function onRowKey(e: KeyboardEvent) {
@@ -372,7 +390,7 @@
 	</div>
 	<p class="sr-only" role="status">{announce}</p>
 </div>
-<svelte:window onpointerdown={outsideTap} />
+<svelte:window onpointerdown={outsideTap} onclickcapture={outsideClick} />
 
 {#if confirm}
 	<Sheet size="fit" title={m.confirmTitle} onclose={() => (confirm = null)}>
