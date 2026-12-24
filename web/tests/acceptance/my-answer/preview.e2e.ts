@@ -15,7 +15,12 @@ import {
   type AnswerItem,
   type MineSeed,
 } from "../flow-02/fake-api";
-import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
+import {
+  expectOnSheet,
+  openSheet,
+  openYard,
+  questionSheet,
+} from "../flow-02/helpers";
 import { SAVED_ICON } from "../flow-01/fake-api";
 import {
   installApi as installAfterApi,
@@ -211,7 +216,7 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
     await appendText(page, " 그리고 털모자");
     await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
-    await openSheet(page);
+    await expectOnSheet(page);
     await expect(
       previewOf(questionSheet(page), `${MY_Q0} 그리고 털모자`),
     ).toBeVisible();
@@ -231,7 +236,7 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
     await privateMineRow(page, q(0)).click();
     await leaveAgainIn(page).click();
     await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
-    await openSheet(page);
+    await expectOnSheet(page);
     await expect(mineRow(page, q(0))).toBeVisible();
     await expect(previewOf(questionSheet(page), MY_Q0)).toBeVisible();
     expect(await questionSheet(page).innerText()).not.toContain(PRIVATE_MARK);
