@@ -34,7 +34,7 @@
 | `DELETE /invites/{code}/questions/{id}` | ①② ③잠금 ④질문 행 읽기 ⑤답 있음 ⑥`DELETE` ⑦남은 행 자리 다시 매기기(`unnest` UPDATE) | 7 |
 | `GET /invites/{code}/summary` | 지금과 같다(질문 읽기 + `_viewer_facts` 한 문장). 새 키는 `_viewer_facts` UNION에 가지(`kind='qadd'`) 하나를 더해 얻는다. `can_contribute`는 이미 읽은 값(주인 여부, 참여자, `reveal_at`, `closed_at`, `clock()`)으로 계산한다 | 지금 수 그대로 (상한 8) |
 | `GET /seasons/{id}`, `GET /seasons` | `_question_rows(flags=True)`의 선택 목록에 `added_by_nickname` 스칼라 하위 질의를 더한다 | 지금 수 그대로 |
-| 계정 삭제 | 아래 3절. 상수 개수 문장만 더한다 | 계약에 상한 없음 |
+| 계정 삭제 | 아래 3절. 최대 4문장 | 계약 상한 5 |
 
 - 순서: 계약 검사 순서를 그대로 지킨다. 본문 검사(JSON, 키 묶음)는 DB 없이 하므로 ③ 앞에서 계산해 두되 오류는 `404`가 이긴 뒤에 낸다. 글 규칙, 욕설 거르기, 비교 키는 메모리 안 계산이라 잠금 전에 미리 계산하고 응답 순서만 지킨다(잠금 시간 최소화).
 - 같은 글: 비교 키는 파이썬 함수(`rules.question_text_key`)라 ⑤에서 읽은 보이는 질문 글에 서버가 적용한다. SQL은 질문 행 읽기 하나뿐이다(질문 200행 x 최대 200자 = 약 40KB가 상한, 보통 2KB 이하).
