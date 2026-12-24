@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마당 장면 꾸밈 시안 (#737 7a·7b)</title>
+<style>
+/* 7a 바꿀 값 미리보기. 칸 하나 = 5px(스크린샷 59의 점 크기로 어림한 값, 실제 D는 화면 크기로 정해진다). 외부 요청 없음. */
+:root{
+  --bg:#1E1B2E; --paper:#FFFDF6; --ink:#141414; --on:#F4EFE6; --sub:#D5CEE0; --gold:#F5C842;
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9",monospace; --f-title:"Black Han Sans","Gothic A1",sans-serif;
+  --cell:5px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--on);font:16px/1.6 var(--f-body);padding:24px 16px 56px}
+.head{max-width:1240px;margin:0 auto 20px}
+h1{font:26px/1.3 var(--f-title);text-shadow:2px 2px 0 #000}
+.head p{max-width:820px;margin-top:6px;color:var(--sub)}
+h2{font:700 18px/1.4 var(--f-body);margin:32px auto 12px;max-width:1240px}
+.board{display:flex;flex-wrap:wrap;gap:32px 28px;justify-content:center;max-width:1240px;margin:0 auto}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:15px/1.4 var(--f-pixel);color:#fff}
+.cap{font-size:14px;line-height:1.55;color:var(--sub)}
+.ctl{display:flex;gap:8px}
+.btn{min-height:48px;min-width:96px;padding:0 16px;border:2px solid #000;border-radius:12px;background:var(--gold);color:var(--ink);font:700 16px/1 var(--f-body);box-shadow:0 4px 0 #000;cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+
+/* ---- 장면 상자 */
+.stage{position:relative;width:390px;height:640px;overflow:hidden;background:#0C1230;box-shadow:0 0 0 2px #000,0 14px 34px rgba(0,0,0,.45);isolation:isolate}
+.stage canvas{position:absolute;inset:0;image-rendering:pixelated}
+.star{position:absolute;width:var(--cell);height:var(--cell);background:#FFF6D8;opacity:1}
+.star.dim{background:#B9C0F0}
+/* 반짝임: 박자 700ms. 별마다 박자 어긋남(delay). 4박자 가운데 1박자만 어두워진다 = 지금 코드와 같은 비율 */
+.tw{animation:tw 2800ms steps(1,end) infinite}
+@keyframes tw{0%{opacity:.25}25%,100%{opacity:1}}
+/* ---- 눈 내림(바꾼 뒤): 한 걸음 = 1칸. steps(행 수). transform만 움직인다 */
+.snow{position:absolute;left:0;top:0;width:100%;height:calc(var(--rows) * var(--cell) * 2);pointer-events:none;will-change:transform;animation:fall var(--dur) steps(var(--rows)) infinite}
+.snow.sway{animation:fall var(--dur) steps(var(--rows)) infinite}
+.sway-wrap{position:absolute;inset:0;animation:sway 4s steps(2,jump-none) infinite alternate;pointer-events:none}
+.snow i{position:absolute;display:block;background:#fff}
+@keyframes fall{from{transform:translateY(calc(var(--rows) * var(--cell) * -1))}to{transform:translateY(0)}}
+@keyframes sway{from{transform:translateX(0)}to{transform:translateX(var(--cell))}}
+.paused *{animation-play-state:paused!important}
+.rm .snow,.rm .sway-wrap{display:none}
+.rm *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.snow,.sway-wrap{display:none}.stage *{animation:none!important}}
+
+/* ---- 칸 그림 */
+.spr{position:absolute;image-rendering:pixelated}
+.hopper{animation:hopx var(--run) steps(var(--n)) var(--delay) 1 both}
+@keyframes hopx{from{transform:translateX(0)}to{transform:translateX(var(--dist))}}
+.bob{animation:bob .5s steps(2,jump-none) var(--delay) 8 both}
+@keyframes bob{from{margin-top:0}to{margin-top:calc(var(--cell) * -3)}}
+.ball{position:absolute;width:10px;height:10px;background:#fff;box-shadow:0 0 0 2px #7F8CC8;animation:ball 1.2s steps(6) var(--delay) 1 both;opacity:0}
+@keyframes ball{0%{opacity:1;transform:translate(0,0)}50%{opacity:1;transform:translate(56px,-24px)}100%{opacity:1;transform:translate(112px,6px)}}
+.clk{position:absolute;right:10px;top:10px;padding:4px 10px;border-radius:12px;background:#000A;color:#fff;font:13px/1.4 var(--f-pixel);z-index:5}
+
+/* ---- 시각표 */
+.tl{width:390px;background:#2A2540;border:2px solid #000;border-radius:12px;padding:12px 14px}
+.tl .row{display:grid;grid-template-columns:60px 1fr;gap:8px;align-items:center;margin:8px 0;font-size:14px}
+.tl .bar{position:relative;height:28px;background:#1A1630;border-radius:6px}
+.tl .m{position:absolute;top:4px;width:10px;height:20px}
+.tl .ax{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;padding-left:68px}
+.r{background:#E8A96E}.k{background:#7FB0FF}.s{background:#FFF3C2;height:12px!important;top:8px!important}
+
+/* ---- 7b 시트 */
+.sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;max-width:1240px;margin:0 auto}
+.card{background:#2A2540;border:2px solid #000;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card h3{font:700 17px/1.3 var(--f-body)}
+.lane{position:relative;height:96px;overflow:hidden;background:#E3E4F6;border-radius:8px;border:2px solid #000}
+.lane.dark{background:#1A1634}
+.lane canvas{position:absolute;image-rendering:pixelated}
+.sheet .cap b{color:#fff}
+table{border-collapse:collapse;width:100%;max-width:1240px;margin:0 auto;font-size:14px;background:#2A2540}
+th,td{border:1px solid #4A4466;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#352E52}
+</style>
+</head>
+<body>
+<div class="head">
+  <h1>마당 장면 꾸밈 (#737 7a·7b)</h1>
+  <p>대표 12-24: "별 반짝이는걸 더 여러개, 눈 오는 것도, 눈싸움/토끼 더 빨리, 다른 동물들도." 아래 왼쪽은 지금 값, 오른쪽은 바꾼 값이다. 값 표는 <code>scene-1224.md</code>. 장면 그림은 자리 표시용 단순 그림이다(최종 장면 아님). 별·눈은 보기 쉽게 어림한 모양이다.</p>
+</div>
+
+<h2>A. 지금과 바꾼 뒤 (390 폭)</h2>
+<div class="board">
+  <div class="shot">
+    <h3>지금</h3>
+    <div class="stage" id="s-now" aria-label="지금 마당: 별 반짝임 몇 개, 눈 내림 없음"></div>
+    <p class="cap">별 반짝임은 하늘 띠(캔버스 위 여분 줄)에만 있고 띠 별은 약 1칸에 1개꼴로 적다. 눈 내림 없음. 토끼·눈싸움은 이 화면(공개 전)에 없다.</p>
+  </div>
+  <div class="shot">
+    <h3>바꾼 뒤</h3>
+    <div class="stage" id="s-new" aria-label="바꾼 뒤 마당: 별 많음, 눈 내림 두 겹, 토끼 1.5초, 눈싸움 7초"></div>
+    <div class="ctl">
+      <button class="btn" id="pz" type="button" aria-pressed="false">정지</button>
+      <button class="btn" id="rp" type="button">처음부터</button>
+      <button class="btn" id="rm" type="button" aria-pressed="false">움직임 줄이기 보기</button>
+    </div>
+    <p class="cap">정지 단추(이미 정해진 "정지/재생")는 눈 내림도 함께 멈춘다. 움직임 줄이기에서는 눈·반짝임·동물 움직임이 없다.</p>
+  </div>
+  <div class="tl" aria-label="처음 60초 동안 땅 사건 시각표">
+    <div class="row"><span>지금</span><div class="bar" id="t-now"></div></div>
+    <div class="row"><span>바꾼 뒤</span><div class="bar" id="t-new"></div></div>
+    <div class="ax"><span>0</span><span>20초</span><span>40초</span><span>60초</span></div>
+    <p class="cap" style="margin-top:8px">씨앗 하나의 계산 예(막대=사건 시작). 주황=토끼, 파랑=눈싸움, 노랑=별똥별. 금지 구역·쉼은 계산에 넣지 않았다. 표는 scene-1224.md.</p>
+  </div>
+</div>
+
+<h2>B. 7b 새 동물 4종 (칸 그림, 칸 = 3px 줄 = UNIT)</h2>
+<div class="sheet" id="sheet"></div>
+
+<script>
+const C = 5;                 // 칸(px)
+const COLS = 78, ROWS = 128; // 390 x 640
+const rnd = (seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+// ---------- 장면 바탕(자리 표시)
+function ground(cv){
+  cv.width = COLS; cv.height = ROWS; cv.style.width = '390px'; cv.style.height = '640px';
+  const g = cv.getContext('2d');
+  const ramp = ['#0C1230','#121846','#1A1F58','#232766','#2C2E74','#363584'];
+  for (let y = 0; y < 84; y++){ g.fillStyle = ramp[Math.min(5, Math.floor(y / 14))]; g.fillRect(0, y, COLS, 1); }
+  // 뒷산
+  g.fillStyle = '#2B2A63';
+  for (let x = 0; x < COLS; x++){ const h = 6 + Math.round(5 * Math.sin(x / 7) + 3 * Math.sin(x / 3.3)); g.fillRect(x, 84 - h, 1, h); }
+  g.fillStyle = '#1A1A44';
+  for (let x = 0; x < COLS; x++){ const h = 3 + Math.round(3 * Math.sin(x / 5 + 2)); g.fillRect(x, 84 - h, 1, h); }
+  // 눈밭
+  g.fillStyle = '#E4E6F8'; g.fillRect(0, 84, COLS, ROWS - 84);
+  g.fillStyle = '#C9CFEA'; for (let i = 0; i < 60; i++){ g.fillRect(Math.floor(rnd()() * COLS), 86 + Math.floor(rnd()() * 40), 1, 1); }
+  // 트리
+  const cx = 39;
+  for (let y = 0; y < 52; y++){
+    const w = 2 + Math.floor(y * 0.46);
+    for (let x = -w; x <= w; x++){ g.fillStyle = ((x + y) % 7 === 0) ? '#F5C842' : (x < 0 ? '#5CA66A' : '#2F7A48'); g.fillRect(cx + x, 36 + y, 1, 1); }
+  }
+  g.fillStyle = '#6B3F22'; g.fillRect(cx - 2, 88, 5, 6);
+  g.fillStyle = '#FFD34D'; g.fillRect(cx - 1, 31, 3, 5); g.fillRect(cx - 2, 33, 5, 1);
+  // 달
+  g.fillStyle = '#FFF3C2'; g.fillRect(62, 12, 7, 7); g.fillStyle = '#0C1230'; g.fillRect(65, 11, 6, 6);
+}
+
+// ---------- 별
+function stars(stage, { band, bandTwinkle, inner, innerTwinkle, seed }){
+  const r = rnd(seed);
+  const make = (rowMin, rowMax, n, twinkle) => {
+    for (let q = 0; q < n; q++){
+      const s = document.createElement('i'); s.className = 'star' + (r() > .7 ? '' : ' dim');
+      s.style.left = Math.floor(r() * COLS) * C + 'px'; s.style.top = Math.floor(rowMin + r() * (rowMax - rowMin)) * C + 'px';
+      if (twinkle){ s.classList.add('tw'); s.style.animationDelay = -Math.floor(r() * 4) * 700 + 'ms'; }
+      stage.appendChild(s);
+    }
+  };
+  make(0, 32, band, bandTwinkle);   // 하늘 띠(여분 줄)
+  make(32, 80, inner, innerTwinkle); // 장면 안 하늘
+}
+
+// ---------- 눈 내림
+function snow(stage, { n, size, color, dur, alpha, seed, sway }){
+  const r = rnd(seed);
+  const wrap = document.createElement('div'); wrap.className = sway ? 'sway-wrap' : '';
+  const el = document.createElement('div'); el.className = 'snow'; el.style.setProperty('--rows', ROWS); el.style.setProperty('--dur', dur + 's');
+  for (let t = 0; t < 2; t++){
+    const r2 = rnd(seed);
+    for (let q = 0; q < n; q++){
+      const f = document.createElement('i'); const sz = size[Math.floor(r2() * size.length)] * C;
+      f.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.floor(r2() * COLS) * C}px;top:${(Math.floor(r2() * ROWS) + t * ROWS) * C}px;background:${color};opacity:${alpha}`;
+      el.appendChild(f);
+    }
+  }
+  if (sway){ wrap.appendChild(el); stage.appendChild(wrap); } else stage.appendChild(el);
+}
+
+// ---------- 칸 그림
+const PAL = { w:'#F7F4EE', g:'#C9CFEA', p:'#F3A6B8', k:'#1B1530', s:'#F3CBA0', b:'#2E2A5C', R:'#B8916A', G:'#7A5A3C', h:'#D13A3A', c:'#D13A3A', H:'#3A74D1', C:'#3A74D1',
+  o:'#E0782A', d:'#A8501B', t:'#C9A27A', y:'#F5A623', e:'#C98F5A', a:'#7B5A3A' };
+const ART = {
+  rabbitHop:['......w.w','......wpw','....wwwww','....wwkwp','.wwwwwwww','wwwwwww.w','g.......g'],
+  rabbitSit:['.....w.w.','.....wpw.','....wwwww','....wwkwp','.wwwwwwww','wwwwwwwww','.gwwwwwg.'],
+  kid:['...ww...','..hhhh..','.hhhhhh.','.ssssss.','.sksskss','..ssss..','.cccccc.','cccccccc','c.cccc.c','..bb.bb.','.bbb.bbb'],
+  fox:['.......o.o.','......ooooo','w.....okowk','ww.ooooooo.','.woooooooo.','..ooooooo..','..k.k..k.k.'],
+  sparrow:['..aaa..','.aakaay','aaaaaa.','taaaaa.','.wwaa..','..k.k..'],
+  penguin:['..kkk..','.kwkwk.','..kyk..','.kkwkk.','kkwwwkk','kkwwwkk','kkwwwkk','.kkwkk.','..y.y..'],
+  deer:['.....w.w..','......ww..','......eee.','.eeeeeeeek','eeeeeeee..','.eeeeeee..','.e.e..e.e.','.e.e..e.e.']
+};
+function art(name, cell, map){
+  const rows = ART[name], cv = document.createElement('canvas');
+  cv.width = rows[0].length * cell; cv.height = rows.length * cell;
+  const g = cv.getContext('2d');
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.'){ g.fillStyle = (map && map[ch]) || PAL[ch]; g.fillRect(x * cell, y * cell, cell, cell); } }));
+  cv.className = 'spr'; return cv;
+}
+const place = (stage, cv, x, y, cls, vars) => { cv.style.left = x + 'px'; cv.style.top = y + 'px'; if (cls) cv.className += ' ' + cls; for (const k in vars) cv.style.setProperty(k, vars[k]); stage.appendChild(cv); return cv; };
+
+// ---------- 지금
+const now = document.getElementById('s-now');
+const cn = document.createElement('canvas'); ground(cn); now.appendChild(cn);
+stars(now, { band: 20, bandTwinkle: true, inner: 30, innerTwinkle: false, seed: 5 });
+
+// ---------- 바꾼 뒤
+const nw = document.getElementById('s-new');
+function build(){
+  nw.innerHTML = '';
+  const c = document.createElement('canvas'); ground(c); nw.appendChild(c);
+  stars(nw, { band: 50, bandTwinkle: true, inner: 30, innerTwinkle: true, seed: 5 });
+  snow(nw, { n: 26, size: [1], color: '#C9D3FF', dur: 24, alpha: .75, seed: 11, sway: true });   // 뒤 겹
+  // 토끼: 1.5초에 시작, 사건 3.4초
+  const R = art('rabbitHop', 5, { w: '#B8916A', g: '#7A5A3C' });
+  const rw = document.createElement('div'); rw.className = 'spr hopper'; rw.style.cssText = 'left:40px;top:480px;--run:3.4s;--n:28;--delay:1.5s;--dist:190px';
+  const rb2 = R; rb2.className = 'spr bob'; rb2.style.cssText = '--delay:1.5s;--cell:5px;position:relative;left:0;top:0;animation-duration:.425s;animation-iteration-count:8';
+  rw.appendChild(rb2); nw.appendChild(rw);
+  // 눈싸움: 7초에 시작
+  const ka = art('kid', 5, { h:'#D13A3A', c:'#D13A3A' }), kb = art('kid', 5, { h:'#3A74D1', c:'#3A74D1' });
+  place(nw, ka, 70, 548, 'kid', {}); place(nw, kb, 250, 548, 'kid', {});
+  const ball = document.createElement('i'); ball.className = 'ball'; ball.style.cssText = 'left:112px;top:560px;--delay:7s'; nw.appendChild(ball);
+  [ka, kb].forEach(k => { k.style.opacity = 0; k.style.animation = 'appear 0s linear 7s forwards'; });
+  snow(nw, { n: 12, size: [1, 1, 1, 2], color: '#FFFFFF', dur: 11, alpha: 1, seed: 21, sway: true }); // 앞 겹
+  const clk = document.createElement('div'); clk.className = 'clk'; clk.id = 'clk'; clk.textContent = '0초'; nw.appendChild(clk);
+  t0 = performance.now(); tick();
+}
+const st = document.createElement('style'); st.textContent = '@keyframes appear{to{opacity:1}}'; document.head.appendChild(st);
+let t0 = 0, raf = 0;
+function tick(){ cancelAnimationFrame(raf); const c = document.getElementById('clk'); const f = () => { if (c) c.textContent = Math.floor((performance.now() - t0) / 1000) + '초'; raf = requestAnimationFrame(f); }; f(); }
+build();
+const pz = document.getElementById('pz');
+pz.onclick = () => { const on = nw.classList.toggle('paused'); pz.textContent = on ? '재생' : '정지'; pz.setAttribute('aria-pressed', on); };
+document.getElementById('rp').onclick = () => { nw.classList.remove('paused'); pz.textContent = '정지'; build(); };
+const rmb = document.getElementById('rm');
+rmb.onclick = () => { const on = nw.classList.toggle('rm'); rmb.setAttribute('aria-pressed', on); rmb.textContent = on ? '움직임 줄이기 끄기' : '움직임 줄이기 보기'; };
+
+// ---------- 시각표(scene-1224.md 계산 예)
+const T = (id, ev) => { const el = document.getElementById(id); ev.forEach(([t, k]) => { const m = document.createElement('i'); m.className = 'm ' + k; m.style.left = (t / 60 * 100) + '%'; el.appendChild(m); }); };
+T('t-now', [[9.2,'r'],[22.4,'k'],[33.1,'s'],[44.0,'r'],[57.2,'k']]);
+T('t-new', [[1.5,'r'],[7.4,'k'],[13.1,'r'],[19.0,'s'],[24.6,'k'],[30.3,'r'],[36.2,'k'],[42.0,'s'],[48.3,'r'],[54.1,'k']]);
+
+// ---------- 7b 시트
+const CARDS = [
+  { name:'여우', art:'fox', cell:5, dark:false, run:'3.6s', n:30, dist:230, y:34, bob:false,
+    cap:'<b>자리</b> 눈밭 띠(토끼와 같은 땅 띠). <b>움직임</b> 한쪽에서 걸어 들어와 가운데서 2칸 멈춰 코를 숙이고 다시 간다. 한 걸음 = 칸 하나, 8fps. <b>크기</b> 11x7칸. 발자국 2개씩.', tag:'땅 · 4–5초' },
+  { name:'참새', art:'sparrow', cell:5, dark:false, run:'3.0s', n:24, dist:200, y:46, bob:true,
+    cap:'<b>자리</b> 눈밭 띠 위쪽(트리 쪽이 아니라 가장자리). <b>움직임</b> 콩콩 뛰며 지나다 한 번 멈춘 뒤 위로 날아 하늘 띠로 나간다. <b>크기</b> 7x6칸(가장 작다). 발자국 작은 점 2개.', tag:'땅→하늘 · 3–4초' },
+  { name:'펭귄', art:'penguin', cell:5, dark:false, run:'4.0s', n:32, dist:210, y:24, bob:false,
+    cap:'<b>자리</b> 눈밭 띠. <b>움직임</b> 뒤뚱뒤뚱 두 칸 걷다 배로 미끄러져 눈 자국 한 줄을 남긴다. 겨울 장면에 맞고 낮은 대비의 눈밭에서도 검정이라 또렷하다. <b>크기</b> 7x9칸.', tag:'땅 · 4–5초' },
+  { name:'사슴', art:'deer', cell:3, dark:true, run:'6s', n:30, dist:230, y:38, bob:false,
+    cap:'<b>자리</b> 뒷산 능선 위(트리 뒤, 가장 멀다). 작게(3px 칸) 천천히 지나간다. 땅 사건이 아니라 하늘 사건처럼 따로 센다: 땅 그림 한 번에 하나 규칙과 겹치지 않는다. <b>크기</b> 10x8칸. 발자국 없음.', tag:'먼 배경 · 5–6초' }
+];
+const sheet = document.getElementById('sheet');
+CARDS.forEach(c => {
+  const d = document.createElement('div'); d.className = 'card';
+  d.innerHTML = `<h3>${c.name} <span class="cap" style="font-weight:400">${c.tag}</span></h3><div class="lane ${c.dark ? 'dark' : ''}"></div><p class="cap">${c.cap}</p>`;
+  const lane = d.querySelector('.lane');
+  const cv = art(c.art, c.cell);
+  const w = document.createElement('div'); w.className = 'spr hopper'; w.style.cssText = `left:20px;top:${c.y}px;--run:${c.run};--n:${c.n};--delay:0s;--dist:${c.dist}px;animation-iteration-count:infinite`;
+  cv.style.position = 'relative'; if (c.bob) { cv.className += ' bob'; cv.style.cssText += ';--delay:0s;--cell:5px;animation-iteration-count:infinite'; }
+  w.appendChild(cv); lane.appendChild(w); sheet.appendChild(d);
+});
+</script>
+</body>
+</html>
