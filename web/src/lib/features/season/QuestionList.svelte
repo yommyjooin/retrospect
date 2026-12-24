@@ -17,7 +17,7 @@
 	import { contributeMessages as m } from './contribute-messages';
 	import type { ZoneWire } from './manage-wire';
 	import { zoneNames } from './owner-messages';
-	import type { ListDraft, ListRow } from './question-list';
+	import { nextTicket, type ListDraft, type ListRow } from './question-list';
 	import { ZONES } from './question-sets';
 	import SwipeRow from './SwipeRow.svelte';
 	import ZonePicker from './ZonePicker.svelte';
@@ -147,7 +147,7 @@
 		if (busy || zone === null) return;
 		const text = d.addText.trim();
 		if (text === '') return fail(`add:${zone}`, 'invalid_text');
-		const ticket = {};
+		const ticket = nextTicket();
 		d.sending = ticket;
 		fieldError = null;
 		note = null;
@@ -177,7 +177,7 @@
 			return;
 		}
 		const sentZone = d.draftZone;
-		const ticket = {};
+		const ticket = nextTicket();
 		d.sending = ticket;
 		fieldError = null;
 		note = null;
@@ -218,7 +218,7 @@
 		const c = confirm;
 		if (busy || c === null) return;
 		const near = neighborOf(c.id);
-		const ticket = {};
+		const ticket = nextTicket();
 		d.sending = ticket;
 		note = null;
 		const res = await ondelete(c.id);
@@ -263,6 +263,8 @@
 	function outsideClick(e: MouseEvent) {
 		if (!swallowOutside) return;
 		swallowOutside = false;
+		// 키보드·화면 읽기 프로그램의 click(detail 0)은 누름이 아니다: 막지 않는다
+		if (e.detail === 0) return;
 		e.preventDefault();
 		e.stopPropagation();
 	}
@@ -390,7 +392,7 @@
 	</div>
 	<p class="sr-only" role="status">{announce}</p>
 </div>
-<svelte:window onpointerdown={outsideTap} onclickcapture={outsideClick} />
+<svelte:window onpointerdown={outsideTap} onpointercancel={() => (swallowOutside = false)} onkeydown={() => (swallowOutside = false)} onclickcapture={outsideClick} />
 
 {#if confirm}
 	<Sheet size="fit" title={m.confirmTitle} onclose={() => (confirm = null)}>

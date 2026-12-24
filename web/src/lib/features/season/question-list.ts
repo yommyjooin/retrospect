@@ -40,13 +40,17 @@ export interface ListDraft {
 	draftZone: ZoneWire;
 	addZone: ZoneWire | null;
 	addText: string;
-	/** 보내는 요청의 표(한 번에 하나). 응답이 왔을 때 지금 표가 그것일 때만 응답을 받아들인다. null이면 보내는 중이 아니다 */
-	sending: object | null;
+	/** 보내는 요청의 표 번호(한 번에 하나, 원시값: `$state` 프록시와 `!==`로 비교하려고). 응답이 왔을 때 지금 표가 그것일 때만 응답을 받아들인다. null이면 보내는 중이 아니다 */
+	sending: number | null;
 }
 
 export const createListDraft = (): ListDraft => ({ openId: null, draftText: '', draftZone: 'present', addZone: null, addText: '', sending: null });
 
 /** 앞 사람의 글이 남지 않게 비운다(로그아웃·계정 바뀜·다른 시즌) */
+let ticketSeq = 0;
+/** 새 요청 표 번호 */
+export const nextTicket = (): number => ++ticketSeq;
+
 export function resetListDraft(d: ListDraft): void {
 	Object.assign(d, createListDraft());
 }
