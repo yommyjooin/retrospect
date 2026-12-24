@@ -112,6 +112,9 @@ export const replaceSheet = (p: Page) =>
 /** 질문 시트의 구역 머리글(제목 역할, 이름이 정확히 구역 글자) */
 export const zoneHeading = (p: Page, z: Zone) =>
   questionSheet(p).getByRole("heading", { name: ZONE_LABEL[z], exact: true });
+/** 머리글 안 접기·펴기 단추(02 "접기와 펴기", APG Accordion: heading 안 button, aria-expanded) */
+export const zoneButton = (p: Page, z: Zone) =>
+  zoneHeading(p, z).getByRole("button", { name: ZONE_LABEL[z], exact: true });
 
 /** 질문 시트의 질문 줄(쓰기 또는 내 답) */
 export const questionRow = (p: Page, x: Question) =>

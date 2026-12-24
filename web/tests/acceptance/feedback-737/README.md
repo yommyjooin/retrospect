@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #737 F 묶음, 웹만), 2026-12-24. 명세 커밋 b3aff452·1ff3c7f1·73f34b77. 상태: 구현 전(실패가 정상).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #737 F 묶음, 웹만), 2026-12-24. 명세 커밋 b3aff452·1ff3c7f1·73f34b77·93d5ce37·e31a11d6·3271039e. 상태: 구현 전(실패가 정상).
 
 # 인수 테스트: #737 F 묶음 (대표 12-24 피드백)
 
@@ -12,17 +12,19 @@
 - `docs/design/flows/10-season-manage.md` "화면 이름 (12-24 #730)" 1–31, 10-C 화면 순서 2.
 - `docs/content/737f-season-manage-copy.md` A절(관리 문구, 다르면 이 파일이 이긴다), B절 안 1(나가기 단추).
 - `docs/product/requirements/my-answer-read-edit.md` "남긴 뒤 가는 곳", "나가기 확인 시트".
-- PM 판단(12-24, 대표 결정 아님): Q3-737a A, Q3-737b A, Q3-737c 정하기 전 A, Q7-737d A, Q3-737e A, Q10-737f B.
+- PM 판단(12-24, 대표 결정 아님): Q3-737a A, Q3-737b A, Q7-737d A, Q3-737e A.
+- 대표 결정(12-24, 3271039e): Q3-737c B(나만 보기도 시트에 머묾), 관리 밖 이름도 이번에(10-1–10-5), 구역 머리글 접기·펴기(02 "접기와 펴기"), Q7-737g(공개 후 읽기 시트 머리글, 07 7-1–7-7), 아지트 문서 스크롤(11 "방 화면 공통 배치" 11-1–11-7), 모의 질문은 다듬은 문장(2-M1–2-M3).
+- `docs/design/flows/07-after-reveal.md` "마당 값 (12-24 #737 F7a)"(시험 문장 2·7–16, e31a11d6).
 
-범위 밖: F7a(마당 값, 명세 없음), 시트를 닫을 때의 반짝(Q3-737a, 공개 이름 없음), 다이어리에서 연 글쓰기(바뀌지 않음).
+범위 밖: 시트를 닫을 때의 반짝(Q3-737a, 공개 이름 없음), 다이어리에서 연 글쓰기(바뀌지 않음).
 
 ## 실행
 
-| 명령(`web/`)                                                                                        | 하는 일                       |
-| --------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `PW_PORT=5292 npx playwright test tests/acceptance/feedback-737 --project=webkit-390 --workers=1`   | 이 폴더 e2e(WebKit 390, 터치) |
-| `PW_PORT=5292 npx playwright test tests/acceptance/feedback-737 --project=chromium-390 --workers=1` | 같은 것을 Chromium 390        |
-| `npx vitest run tests/acceptance/feedback-737`                                                      | 모의 API 단위 시험            |
+| 명령(`web/`)                                                                                           | 하는 일                                |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `PW_PORT=5292 npx playwright test tests/acceptance/feedback-737 --project=webkit-390 --workers=1`      | 이 폴더 e2e(WebKit 390, 터치)          |
+| `PW_PORT=5292 npx playwright test tests/acceptance/feedback-737 --project=chromium-390 --workers=1`    | 같은 것을 Chromium 390                 |
+| `npx vitest run tests/acceptance/feedback-737 tests/acceptance/feedback-714-scene/living-yard.test.ts` | 모의 API, 살아 있는 마당 값(순수 함수) |
 
 ## 테스트 방식과 가정
 
@@ -40,15 +42,20 @@
 
 ## 구현이 맞춰야 할 공개 이름
 
-| 화면                  | 요소            | 셀렉터                                                                                          | 근거                |
-| --------------------- | --------------- | ----------------------------------------------------------------------------------------------- | ------------------- |
-| 나가기 확인 시트      | 시트            | dialog/alertdialog, 이름 "고친 글을 저장하지 않고 나갈까요?"(그대로)                            | 03                  |
-| 나가기 확인 시트      | 단추            | "이어서 하기"(처음 포커스), "나가기". 이름 "닫기"인 단추 없음. 단추는 둘뿐                      | F5                  |
-| 바꿔 남기기 확인 시트 | 단추            | "저장", "이어서 하기"(처음 포커스)                                                              | F5                  |
-| 질문 시트 [질문]      | 구역 머리글     | `role=heading`, 이름 "지난날"/"오늘"/"다가올 날"(아이콘은 aria-hidden)                          | F3                  |
-| 질문 시트 [질문]      | 구역 묶음       | `role=list`(또는 group·region), 이름 = 그 머리글(aria-labelledby)                               | F3 접근성 줄        |
-| 시즌 관리             | 답 받는 기간 줄 | 단추, 이름이 "답 받는 기간"으로 시작. 보이는 글: 이름 줄 + 값 줄("…까지")                       | 10 화면 이름 1·2    |
-| 시즌 관리             | 확인 창         | dialog/alertdialog 이름 "답 받기를 멈출까요?", "답을 다시 받을까요?", "언제까지 답을 받을까요?" | 10 화면 이름 3·9·17 |
+| 화면                                  | 요소               | 셀렉터                                                                                                                                                                                            | 근거                       |
+| ------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 나가기 확인 시트                      | 시트               | dialog/alertdialog, 이름 "고친 글을 저장하지 않고 나갈까요?"(그대로)                                                                                                                              | 03                         |
+| 나가기 확인 시트                      | 단추               | "이어서 하기"(처음 포커스), "나가기". 이름 "닫기"인 단추 없음. 단추는 둘뿐                                                                                                                        | F5                         |
+| 바꿔 남기기 확인 시트                 | 단추               | "저장", "이어서 하기"(처음 포커스)                                                                                                                                                                | F5                         |
+| 질문 시트 [질문]                      | 구역 머리글        | `role=heading`, 이름 "지난날"/"오늘"/"다가올 날"(아이콘은 aria-hidden)                                                                                                                            | F3                         |
+| 질문 시트 [질문]                      | 구역 묶음          | `role=list`(또는 group·region), 이름 = 그 머리글(aria-labelledby)                                                                                                                                 | F3 접근성 줄               |
+| 시즌 관리                             | 답 받는 기간 줄    | 단추, 이름이 "답 받는 기간"으로 시작. 보이는 글: 이름 줄 + 값 줄("…까지")                                                                                                                         | 10 화면 이름 1·2           |
+| 시즌 관리                             | 확인 창            | dialog/alertdialog 이름 "답 받기를 멈출까요?", "답을 다시 받을까요?", "언제까지 답을 받을까요?"                                                                                                   | 10 화면 이름 3·9·17        |
+| 질문 시트·읽기 시트                   | 구역 단추          | 머리글(`heading`) 안 `button` 1개, 이름 = 구역 이름, `aria-expanded`, `aria-controls` = 그 구역 줄 목록 id. 접힌 목록은 `hidden`. 높이 48 이상                                                    | 02 "접기와 펴기"           |
+| 공개 후 읽기 시트                     | "공개일 질문" 묶음 | `heading` 이름 "공개일 질문" + 단추. 구역 아이콘 없음                                                                                                                                             | 07 Q7-737g                 |
+| 공개 후 마당                          | 눈 겹              | `[data-living-snow="back"]`, `[data-living-snow="front"]` 두 요소. `aria-hidden` 안, `pointer-events: none`, 글자 없음. CSS(Web Animations) 애니메이션이라 `getAnimations()`로 재생 상태가 보인다 | TD, 07 F7a 눈 내림         |
+| `src/lib/scene/motion/living-yard.ts` | 새 export          | `livingGapMs`, `livingSlotIsRest`, `bandStarCount`, `sceneTwinklingStarCount`, `livingSnow`, `livingLayersAfterDrops`. 모양은 `living-contract.ts`                                                | TD, 07 F7a 시험 9·13·14·16 |
+| 아지트 방 화면                        | 목록 영역          | `role=list`, `tabindex` 없음, 안쪽 스크롤 없음(문서가 스크롤)                                                                                                                                     | 11 "방 화면 공통 배치"     |
 
 ## 명세 문장 → 테스트
 
@@ -134,27 +141,70 @@
 
 ### F3 구역 머리글 (`zone-headings.e2e.ts`)
 
-| 시험할 문장 / 표 줄            | 테스트                                                                              |
-| ------------------------------ | ----------------------------------------------------------------------------------- |
-| 1 머리글 셋 차례, 5·3·3        | `three_headings_in_past_present_future_order_with_five_three_three_rows_under_them` |
-| 2 아이콘 1개·이름 없음·heading | `each_heading_is_a_heading_with_one_unnamed_18px_icon_and_no_number`                |
-| 3 빈 구역 머리글 없음          | `a_zone_whose_questions_are_all_archived_has_no_heading`                            |
-| 4 찬 구역이 하나뿐             | `a_season_with_only_one_present_question_shows_one_present_heading_and_one_row`     |
-| 5 [함께한 사람] 구역 글자 없음 | `the_people_tab_has_no_zone_words`                                                  |
-| 6 공개일 질문 없음             | `the_reveal_day_question_is_not_in_the_before_reveal_list`                          |
-| 7 머리글 눌러도 아무 일 없음   | `pressing_a_heading_does_nothing`                                                   |
-| 자리(첫 줄 다음)               | `the_first_heading_comes_after_the_one_line_note`                                   |
-| 순서(구역 → position)          | `zone_order_wins_over_position_and_position_orders_rows_inside_a_zone`              |
-| 접근성(묶음 이름 = 머리글)     | `each_zone_row_list_is_named_by_its_heading`                                        |
-| 절대: 색 칩                    | `headings_have_no_colored_chip_background`                                          |
+| 시험할 문장 / 표 줄                                               | 테스트                                                                                                                                                                        |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 머리글 셋 차례, 5·3·3                                           | `three_headings_in_past_present_future_order_with_five_three_three_rows_under_them`                                                                                           |
+| 2 아이콘 1개·이름 없음·heading                                    | `each_heading_is_a_heading_with_one_unnamed_18px_icon_and_no_number`                                                                                                          |
+| 3 빈 구역 머리글 없음                                             | `a_zone_whose_questions_are_all_archived_has_no_heading`                                                                                                                      |
+| 4 찬 구역이 하나뿐                                                | `a_season_with_only_one_present_question_shows_one_present_heading_and_one_row`                                                                                               |
+| 5 [함께한 사람] 구역 글자 없음                                    | `the_people_tab_has_no_zone_words`                                                                                                                                            |
+| 6 공개일 질문 없음                                                | `the_reveal_day_question_is_not_in_the_before_reveal_list`                                                                                                                    |
+| 7 처음 모두 펼침, 줄 11개                                         | `at_first_all_three_zone_buttons_are_expanded_and_all_eleven_rows_show`                                                                                                       |
+| 8 누르면 그 구역만 접힘·초점 그대로·글쓰기 없음, 다시 누르면 펼침 | `pressing_past_collapses_only_its_rows_keeps_focus_and_opens_no_writer_then_pressing_again_expands`, `pressing_a_heading_never_opens_the_writer`                              |
+| 9 Enter·Space, 접힌 줄로 Tab 안 감                                | `keyboard_enter_collapses_space_expands_and_tab_skips_collapsed_rows`                                                                                                         |
+| 10 시트 닫고 열기·[함께한 사람]·글쓰기 뒤에도 접힘                | `a_collapsed_zone_stays_collapsed_after_closing_and_reopening_the_sheet_and_visiting_the_people_tab`, `a_collapsed_zone_stays_collapsed_after_opening_and_closing_the_writer` |
+| 11 새로고침 → 모두 펼침, 기기 저장 없음                           | `after_a_reload_every_zone_is_expanded_and_the_collapse_is_not_stored_on_the_device`                                                                                          |
+| 12 마당 장면에 구역 글자 없음                                     | `the_yard_scene_before_reveal_has_no_zone_words`                                                                                                                              |
+| 13 접힌 구역에 답이 생겨도 숫자 없음                              | `heading_and_button_names_have_no_number_even_after_an_answer_arrives_in_a_collapsed_zone`                                                                                    |
+| 접기 표: 자리·시트 높이 그대로, 48px                              | `collapsing_keeps_the_heading_in_place_and_the_sheet_height_the_same`, `each_heading_button_is_at_least_48px_high`                                                            |
+| 자리(첫 줄 다음)                                                  | `the_first_heading_comes_after_the_one_line_note`                                                                                                                             |
+| 순서(구역 → position)                                             | `zone_order_wins_over_position_and_position_orders_rows_inside_a_zone`                                                                                                        |
+| 접근성(묶음 이름 = 머리글)                                        | `each_zone_row_list_is_named_by_its_heading`                                                                                                                                  |
+| 절대: 색 칩                                                       | `headings_have_no_colored_chip_background`                                                                                                                                    |
+
+### 공개 후 읽기 시트 머리글 (`read-sheet-zone-headings.e2e.ts`, 07 7-1–7-7)
+
+흐름 03 가짜 API 질문(같은 id)에 구역을 붙이고 "오늘" 질문 둘을 더한다. 7-1 `four_headings_…_with_the_reveal_card_under_the_last`, 7-2 `each_heading_holds_one_expanded_button_and_collapsing_today_hides_its_three_rows_keeping_focus`, 7-3 `collapsing_and_expanding_past_keeps_its_unfolded_question_row_unfolded`, 7-4 `a_collapsed_today_stays_collapsed_after_closing_and_reopening_the_read_sheet_and_a_reload_expands_all`, 7-5 `a_season_without_a_reveal_day_question_has_no_reveal_day_heading`, 7-6 `an_outsiders_read_sheet_has_the_same_four_headings`, 7-7 `the_after_reveal_yard_scene_has_no_zone_words`, 표 "[함께한 사람] 칸" `the_people_tab_of_the_read_sheet_has_no_zone_headings`.
+
+### 나만 보기도 시트에 머묾 (F4 3-7)
+
+`stay-on-sheet-after-save.e2e.ts` `making_my_answer_private_stays_on_the_sheet_with_the_private_preview_and_focus_on_my_answer`. 공개 후는 바꾼 `../flow-03/write.e2e.ts` `confirming_only_me_patches_is_private_and_stays_on_the_read_sheet_with_my_ornament_kept`. 3-8(`season_closed` → 마당)은 `../closed-season/`가 그대로 본다. 절대 7은 쓰지 않았다(모호한 점 6).
+
+### 관리 밖 이름 (10-1–10-5)
+
+10-4 `closed-names-outside-manage.e2e.ts` `new_answer_refused_with_season_closed_toasts_the_new_stop_receiving_sentence`. 10-1·10-2·10-3·10-5와 다이어리 거절 토스트는 있는 시험의 기대값을 바꿨다(아래 표).
+
+### 아지트 문서 스크롤 (11-1–11-7, C-737l)
+
+있는 `../azit-layout/` 시험을 고쳤다. `visit.e2e.ts`: 11-1 `one_big_card_is_fully_visible_between_the_head_and_the_tabs_at_the_bottom_of_the_document`, 11-2 `nine_seasons_start_like_before_and_the_last_card_ends_above_the_tabs_at_the_bottom`, 11-3 `scrolling_the_document_to_the_end_keeps_only_the_head_and_tabs_in_place_and_moves_the_room_up`, 11-4 `list_has_no_shading_with_the_document_at_the_{top,middle,bottom}`·안쪽 스크롤 없음·tabindex 없음. `mine.e2e.ts`: 같은 묶음(11-5), 11-6 `tapping_the_azit_tab_again_brings_the_document_back_to_the_top_with_the_room_showing`. `room-height.e2e.ts`: 11-7 `{my_keepsakes,someone_elses_seasons}_keep_the_room_{300,280}_…`. `wide.e2e.ts`: 1280 두 시험.
+
+### F7a 살아 있는 마당 값 (`living-yard-737.test.ts`, `living-snow.e2e.ts`)
+
+씨앗과 난수 r은 시험이 넣는다. 범위 문장은 씨앗 1–500에서 모두 본다. 통계로 보지 않는다.
+
+| 07 시험 문장                                 | 테스트                                                                                                                                                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2 간격 5–8초, 연달아 없음                    | `every_seed_from_1_to_500_has_slot_gaps_from_5_to_8_seconds_and_no_event_twice_in_a_row`                                                                                                                                                   |
+| 7 처음 출연진에 토끼·눈싸움                  | `every_seed_from_1_to_500_starts_with_both_rabbit_and_snowball_kids_in_the_cast`                                                                                                                                                           |
+| 8 첫 칸 1.5초 토끼, 둘째 눈싸움              | `every_seed_from_1_to_500_has_the_rabbit_at_1_5_seconds_and_snowball_kids_next`                                                                                                                                                            |
+| 9 띠 별 수, 반짝 별 24                       | `band_star_count_is_round_130_times_rows_times_0_02`, `twenty_four_scene_stars_twinkle`                                                                                                                                                    |
+| 10 눈 두 겹, aria-hidden, 누름 없음          | `the_after_reveal_yard_has_two_snow_layers_hidden_from_screen_readers_that_take_no_press`, `pressing_the_tree_through_the_snow_opens_the_read_sheet`                                                                                       |
+| 11 움직임 줄이기 눈 없음, 정지·재생          | `with_reduced_motion_there_is_no_snow`, `stop_freezes_the_snow_and_play_runs_it_again`                                                                                                                                                     |
+| 12 공개 전 마당 그대로                       | `the_yard_before_reveal_has_no_snow_layers`                                                                                                                                                                                                |
+| 13 쉼 r 경계(0.09 쉼, 0.1 사건), 간격 경계   | `a_slot_is_a_rest_when_r_is_below_0_1_and_an_event_at_0_1`, `the_first_two_slots_are_never_rests`, `the_gap_is_5000_at_r_0_and_below_8000_as_r_nears_1`                                                                                    |
+| 14 눈송이 26·12, 바퀴 24·11초, 층, 같은 씨앗 | `the_back_layer_has_26_flakes_looping_in_24s_behind_the_tree`, `the_front_layer_has_12_flakes_looping_in_11s_in_front_of_the_tree_with_one_in_four_two_cells`, `the_same_seed_gives_the_same_flake_places_and_flakes_stay_inside_the_yard` |
+| 15 정지 토끼 + 발자국 2–3                    | `every_seed_from_1_to_500_has_a_still_rabbit_and_two_or_three_footprints`                                                                                                                                                                  |
+| 16 느린 기기 끄는 차례                       | `slow_devices_drop_front_snow_then_sky_then_ground_and_keep_back_snow`                                                                                                                                                                     |
+| 상황 표 "큰 시트가 덮음"                     | `the_snow_stops_while_the_read_sheet_covers_the_yard`                                                                                                                                                                                      |
 
 ### 모의 예시 시즌 질문 (`mock-owner-questions.test.ts`)
 
 | 명세 문장                                 | 테스트                                                                                               |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| 11개, 대표 순서                           | `example_season_has_eleven_before_reveal_questions_in_the_owner_order`                               |
+| 2-M1 11개, 대표 순서, 다듬은 문장 그대로  | `example_season_has_eleven_before_reveal_questions_in_the_owner_order`                               |
+| 2-M2 원문에만 있는 낱말 없음              | `example_season_texts_have_none_of_the_original_only_words`                                          |
 | 구역 1–5 지난날, 6–8 오늘, 9–11 다가올 날 | `example_season_zones_are_past_one_to_five_present_six_to_eight_future_nine_to_eleven`               |
-| 공개일 질문 12번째, 구역 없음             | `example_season_keeps_one_reveal_day_question_as_the_twelfth_with_no_zone_and_no_text_before_reveal` |
+| 2-M3 공개일 질문 12번째, 구역 없음        | `example_season_keeps_one_reveal_day_question_as_the_twelfth_with_no_zone_and_no_text_before_reveal` |
 | 앞 판 예시 질문 빠짐                      | `example_season_has_none_of_the_old_three_sample_questions`                                          |
 
 ### 시즌 관리 문구 (`season-manage-copy.e2e.ts`)
@@ -165,20 +215,29 @@
 
 ## 바꾼 있는 시험 (acceptance-change)
 
-| 파일                                                                                    | 바꾼 것                                                                                                                         | 이유                               |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `../my-answer/helpers.ts`                                                               | `DISCARD_CONFIRM` "나가기", `DISCARD_KEEP`·`REPLACE_KEEP` "이어서 하기", `CLOSED_LINE` "답 받기를 멈춘 시즌이라 고칠 수 없어요" | F5, 10 화면 이름 25                |
-| `../my-answer/edit-mode.e2e.ts`                                                         | 나가기 확인 시트 "sheet_close"(머리 ×) 줄 뺌                                                                                    | F5 Q3-737e A                       |
-| `../flow-04/helpers.ts`, `manage.e2e.ts`, `after-create.e2e.ts`, `manage-fields.e2e.ts` | "답 받기 멈추기", "답 다시 받기", 확인 취소 "그대로", 줄 "답 받는 기간"                                                         | 10 화면 이름 1·8·12·13·16          |
-| `../feedback-730/manage-table-rows.e2e.ts`, `../date-rule/other-screens.e2e.ts`         | 줄 이름 "답 받는 기간"                                                                                                          | 10 화면 이름 1                     |
-| `../feedback-714b/list-cache-more.e2e.ts`, `../azit-visit/yard-link.e2e.ts`             | 관리 단추 새 이름, "나가기"                                                                                                     | 10 화면 이름, F5                   |
-| `../diary/helpers.ts`, `../season-view/diary.e2e.ts`                                    | 꼬리표 "답 받기 멈춤", 거절 "이 시즌은 답 받기를 멈췄어요."                                                                     | 10 화면 이름 22·27                 |
-| `../flow-14/helpers.ts`, `src/lib/features/season/list.test.ts`                         | 칩·읽는 이름 "답 받기 멈춤"                                                                                                     | 10 화면 이름 23·24                 |
-| `../invite-after-reveal/helpers.ts`                                                     | 초대 말풍선 "이 시즌은 답 받기를 멈췄어요."                                                                                     | 10 화면 이름 28                    |
-| F4로 바뀐 있는 시험                                                                     | 남긴 뒤 "마당" → "연 시트에 머묾"                                                                                               | 03 "남긴 뒤 가는 곳" (보고의 목록) |
+| 파일                                                                                                                                                                                 | 바꾼 것                                                                                                                         | 이유                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `../my-answer/helpers.ts`                                                                                                                                                            | `DISCARD_CONFIRM` "나가기", `DISCARD_KEEP`·`REPLACE_KEEP` "이어서 하기", `CLOSED_LINE` "답 받기를 멈춘 시즌이라 고칠 수 없어요" | F5, 10 화면 이름 25             |
+| `../my-answer/edit-mode.e2e.ts`                                                                                                                                                      | 나가기 확인 시트 "sheet_close"(머리 ×) 줄 뺌                                                                                    | F5 Q3-737e A                    |
+| `../flow-04/helpers.ts`, `manage.e2e.ts`, `after-create.e2e.ts`, `manage-fields.e2e.ts`                                                                                              | "답 받기 멈추기", "답 다시 받기", 확인 취소 "그대로", 줄 "답 받는 기간"                                                         | 10 화면 이름 1·8·12·13·16       |
+| `../feedback-730/manage-table-rows.e2e.ts`, `../date-rule/other-screens.e2e.ts`                                                                                                      | 줄 이름 "답 받는 기간"                                                                                                          | 10 화면 이름 1                  |
+| `../feedback-714b/list-cache-more.e2e.ts`, `../azit-visit/yard-link.e2e.ts`                                                                                                          | 관리 단추 새 이름, "나가기"                                                                                                     | 10 화면 이름, F5                |
+| `../diary/helpers.ts`, `../season-view/diary.e2e.ts`                                                                                                                                 | 꼬리표 "답 받기 멈춤", 거절 "이 시즌은 답 받기를 멈췄어요."                                                                     | 10 화면 이름 22·27              |
+| `../flow-14/helpers.ts`, `src/lib/features/season/list.test.ts`                                                                                                                      | 칩·읽는 이름 "답 받기 멈춤"                                                                                                     | 10 화면 이름 23·24              |
+| `../invite-after-reveal/helpers.ts`                                                                                                                                                  | 초대 말풍선 "이 시즌은 답 받기를 멈췄어요."                                                                                     | 10 화면 이름 28                 |
+| `../flow-02/helpers.ts`(`expectOnSheetThenBackToYard` 더함), `write.e2e.ts`, `private.e2e.ts`, `private-only.e2e.ts`, `last-visible.e2e.ts`, `../closed-season/before-reveal.e2e.ts` | 남김·다시 남기기·나만 보기 성공 뒤 "마당" → "질문 시트에 머묾, 뒤로 한 번에 마당"                                               | 03 "남긴 뒤 가는 곳", Q3-737c B |
+| `../flow-03/write.e2e.ts`, `../feedback-714-w2/read-sheet-rows.e2e.ts`                                                                                                               | 같은 것(읽기 시트). 이름 `returns_to_the_yard` → `stays_on_the_read_sheet`                                                      | 03, 07 "펼침"                   |
+| `../my-answer/edit-mode.e2e.ts`, `replace-confirm.e2e.ts`                                                                                                                            | 저장·바꿔 남기기 성공 뒤 트리 → 질문 시트. 이름 바꿈                                                                            | 03                              |
+| `../azit-layout/helpers.ts`, `mine.e2e.ts`, `visit.e2e.ts`, `room-height.e2e.ts`, `wide.e2e.ts`                                                                                      | 목록만 스크롤·tabindex 0·그림자 → 문서 스크롤·tabindex 없음·그림자 없음                                                         | 11 (C-737l)                     |
+| `../feedback-714-scene/living-yard.test.ts`                                                                                                                                          | 칸 8–14초 → 5–8초, 첫 칸 1.5초, 처음 출연진에 땅 둘, 정지 그림 = 토끼                                                           | 07 F7a (C-737k)                 |
 
 ## 모호한 점
 
-1. 대표 질문 11개 글: flows 02 표는 "대표 원문", 문구 파일 C절은 다듬은 안(4번 안 A·B는 대표 선택 대기)이다. 모의 단위 시험은 원문과 다듬은 안 둘 다 받는다.
+1. (풀림, 3271039e) 모의 질문은 다듬은 문장이다.
 2. 사람 줄 높이 56에 구분선 1px이 드는지: 02는 "줄 높이 56"과 "얼굴과 구분선 사이 6 이상"을 함께 쓴다. 56 안에 1px 선이 들면 얼굴 44를 가운데 두면 5.5가 된다. 시험은 줄 상자 55.5–57.5, 간격은 테두리 뺀 6 − 0.5(반올림)로 본다.
 3. F6 "history.length가 늘지 않음"(PM 브리핑): 명세는 "기록을 어떻게 쌓을지는 frontend-dev"다. 시험은 첫 바뀜에 +1까지 받고, 그 뒤 되풀이에서는 늘지 않음을 본다.
+4. 구역 머리글 "아이콘 1개"(02 시험 2)와 "펼침 표시 픽셀 아이콘"(접기 표)이 함께 있다. 시험은 머리글 안 aria-hidden 그림을 1–2개 받고, 가장 왼쪽 것이 18px인지 본다. "공개일 질문"은 글자 왼쪽 그림 0개를 본다.
+5. 눈 겹 공개 이름 `[data-living-snow]`와 F7a 순수 함수 이름은 명세에 없어 test-designer가 정했다. "정지"의 눈 멈춤은 `getAnimations()` 재생 상태로 본다(CSS 애니메이션 가정). 눈 겹이 트리 뒤·앞인지는 화면에서 재지 않고 `livingSnow().depth`로만 본다.
+6. 03 절대 7(공개 후 나만 보기 뒤 남의 본문이 남지 않음): 공개 후 마지막 보이는 답은 나만 보기가 거절된다(03). 이 줄이 생기는 길을 가짜 API로 만들지 못해 쓰지 않았다.
+7. 아지트 11-1·11-2 "머리 아래": 머리 높이 56으로 본다. 남의 아지트 ← 줄 높이는 명세에 없다.
+8. 시트를 닫을 때의 반짝 0번·1번(3-1·3-2·3-7)은 공개 이름이 없어 보지 않는다.

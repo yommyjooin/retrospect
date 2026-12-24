@@ -1,5 +1,6 @@
 // #714 16: 살아 있는 마당 1단계의 씨앗·출연진·순서표·그림 수·금지 구역(순수 함수).
 // 명세: docs/design/flows/07-after-reveal.md "살아 있는 마당 (12-22 #714)" 규칙(1단계)·시험 문장 1–4·6,
+// 12-24 #737 F7a "마당 값"(e31a11d6): 칸 5–8초, 첫 칸 1.5초 토끼, 처음 출연진에 땅 둘, 정지 토끼. 새 값의 다른 시험은 ../feedback-737/living-yard-737.test.ts.
 // 시안 design/explorations/1222-714/azit-714-r2.md R2("고르는 규칙", "자리", "성능 예산").
 // 공개 모양은 contract.ts(README "구현이 맞춰야 할 공개 이름"). 구현 코드를 보지 않았다.
 import fc from "fast-check";
@@ -27,9 +28,11 @@ afterEach(() => {
 const GROUND: readonly LivingKind[] = ["rabbit", "snowball_kids"];
 const SKY: readonly LivingKind[] = ["shooting_star"];
 const STAGE1: readonly LivingKind[] = [...GROUND, ...SKY];
-/** 사건 칸 간격 8–14초 */
-const SLOT_MIN = 8_000;
-const SLOT_MAX = 14_000;
+/** 사건 칸 간격 5–8초(12-24 #737 F7a, 앞 값 8–14초. C-737k acceptance-change) */
+const SLOT_MIN = 5_000;
+const SLOT_MAX = 8_000;
+/** 첫 칸은 마당이 보이고 1.5초 뒤(12-24 #737 F7a, 앞 판: 첫 칸 시작 명세 없음, 14초 안으로 봄) */
+const FIRST_SLOT = 1_500;
 /** 4분이 지나면 출연진 하나를 바꾼다 */
 const SWAP_AT = 240_000;
 /** 동시에 움직이는 것 3개 이하(땅 하나의 그림 둘 이하 + 하늘 하나), 발자국 24개 이하 */
@@ -171,16 +174,15 @@ describe("seed (flows 07 시험 문장 1, 씨앗 줄)", () => {
 // ---------------------------------------------------------------- 출연진
 
 describe("cast (flows 07 출연진·오래 머묾 줄)", () => {
-  it("the_cast_is_chosen_from_stage_one_candidates_and_has_a_ground_member", () => {
+  it("the_cast_is_chosen_from_stage_one_candidates_and_has_both_ground_members", () => {
     fc.assert(
       fc.property(inputArb, (input) => {
         const cast = make(input).castAt(0);
         expect(cast.length).toBeGreaterThan(0);
         expect(new Set(cast).size, "같은 후보가 두 번 없다").toBe(cast.length);
         for (const k of cast) expect(STAGE1).toContain(k);
-        expect(cast.some((k) => GROUND.includes(k)), "땅 후보 하나 이상").toBe(
-          true,
-        );
+        // 12-24 #737 F7a: 처음 출연진에 땅 후보 둘(토끼, 눈싸움)이 늘 든다(앞 판: 땅 후보 하나 이상)
+        for (const g of GROUND) expect(cast, `처음 출연진에 ${g}`).toContain(g);
       }),
       { numRuns: 100 },
     );
@@ -211,15 +213,20 @@ describe("cast (flows 07 출연진·오래 머묾 줄)", () => {
       expect(after.length, `seed ${seed}`).toBe(before.length);
       const gone = before.filter((k) => !after.includes(k));
       const added = after.filter((k) => !before.includes(k));
-      expect([gone.length, added.length], `seed ${seed}: 하나만 바뀐다`).toEqual(
-        [1, 1],
-      );
+      expect(
+        [gone.length, added.length],
+        `seed ${seed}: 하나만 바뀐다`,
+      ).toEqual([1, 1]);
       for (const k of after) expect(STAGE1).toContain(k);
-      expect(after.some((k) => GROUND.includes(k)), "땅 후보 하나 이상").toBe(
-        true,
-      );
+      expect(
+        after.some((k) => GROUND.includes(k)),
+        "땅 후보 하나 이상",
+      ).toBe(true);
     }
-    expect(checked, "바꿀 수 있는 출연진(셋보다 적음)인 씨앗이 있다").toBeGreaterThan(0);
+    expect(
+      checked,
+      "바꿀 수 있는 출연진(셋보다 적음)인 씨앗이 있다",
+    ).toBeGreaterThan(0);
   });
 
   it("every_slot_event_belongs_to_the_cast_of_its_time", () => {
@@ -237,7 +244,7 @@ describe("cast (flows 07 출연진·오래 머묾 줄)", () => {
 // ---------------------------------------------------------------- 2. 사건 차례
 
 describe("slot order (flows 07 시험 문장 2, 사건 차례 줄)", () => {
-  it("slot_starts_are_8_to_14_seconds_apart_and_the_first_starts_within_14_seconds", () => {
+  it("slot_starts_are_5_to_8_seconds_apart_and_the_first_starts_at_1_5_seconds", () => {
     fc.assert(
       fc.property(inputArb, (input) => {
         const slots = make(input).slots(HORIZON);
@@ -245,8 +252,7 @@ describe("slot order (flows 07 시험 문장 2, 사건 차례 줄)", () => {
           Math.floor(HORIZON / SLOT_MAX),
         );
         const first = slots[0];
-        expect(first?.start ?? -1).toBeGreaterThanOrEqual(0);
-        expect(first?.start ?? Infinity).toBeLessThanOrEqual(SLOT_MAX);
+        expect(first?.start, "첫 칸은 1.5초(F7a)").toBe(FIRST_SLOT);
         for (let i = 1; i < slots.length; i += 1) {
           const gap = (slots[i]?.start ?? 0) - (slots[i - 1]?.start ?? 0);
           expect(gap, `칸 ${i - 1} → ${i}`).toBeGreaterThanOrEqual(SLOT_MIN);
@@ -287,7 +293,10 @@ describe("slot order (flows 07 시험 문장 2, 사건 차례 줄)", () => {
         ).toBe(1);
       }
     }
-    expect(checked, "출연진이 하나뿐인 씨앗 수(0이면 볼 것이 없음)").toBeGreaterThanOrEqual(0);
+    expect(
+      checked,
+      "출연진이 하나뿐인 씨앗 수(0이면 볼 것이 없음)",
+    ).toBeGreaterThanOrEqual(0);
   });
 
   it("a_yard_has_events_not_only_rests", () => {
@@ -437,13 +446,14 @@ describe("blocked zones (flows 07 시험 문장 4, 금지 구역 줄)", () => {
 // ---------------------------------------------------------------- 6. 움직임 줄이기
 
 describe("reduced motion (flows 07 시험 문장 6, 움직임 줄이기 줄)", () => {
-  it("the_still_picture_has_one_cast_member_and_two_or_three_footprints", () => {
+  it("the_still_picture_is_a_rabbit_and_two_or_three_footprints", () => {
+    // 12-24 #737 F7a(시험 15): 정지 토끼 한 마리 + 발자국 두세 개(앞 판: 출연진 중 하나의 정지 그림)
     fc.assert(
       fc.property(seedArb, (seed) => {
         const y = make(plain(seed));
         const s = y.still();
         expect(s.figure, "정지 그림 하나").not.toBeNull();
-        expect(y.castAt(0)).toContain(s.figure?.kind);
+        expect(s.figure?.kind, "정지 토끼").toBe("rabbit");
         expect(s.footprints.length).toBeGreaterThanOrEqual(2);
         expect(s.footprints.length).toBeLessThanOrEqual(3);
       }),

@@ -11,7 +11,6 @@ import {
 	PRIVATE_DESC_AFTER,
 	PRIVATE_DESC_BEFORE,
 	closeWithoutEditing,
-	expectBackInYard,
 	expectOnSheetThenBackToYard,
 	leaveAgainLink,
 	leaveButton,
@@ -83,7 +82,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		});
 	}
 
-	test('choosing_private_sends_is_private_true_and_returns_to_the_yard_with_now_only_me', async ({ page }) => {
+	test('choosing_private_sends_is_private_true_and_stays_on_the_sheet_with_now_only_me', async ({ page }) => {
 		const api = await installApi(page, {
 			mine: TWO_VISIBLE,
 			others: ['몽글']
@@ -92,7 +91,8 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		await expectBackInYard(page);
+		// 12-24 대표 Q3-737c B: 나만 보기도 질문 시트에 머문다(앞 판: 마당)
+		await expectOnSheetThenBackToYard(page);
 		await expect(privateSheet(page)).toHaveCount(0);
 		const patches = api.callsTo('PATCH /answers/{answer_id}');
 		expect(patches).toHaveLength(1);

@@ -3,7 +3,7 @@
 // 명세: docs/design/flows/03-answer.md 화면 순서 9, "남긴 뒤 가는 곳 (12-24 #737 F4)"(상태 이름, 남김 성공 뒤 표, 기록, 줄 바꾸기,
 // 경계, 절대 일어나지 않는다), 02-yard-before.md 화면 순서·분기표 "내가 막 남겨 함께한 사람이 됨"·"내 답 미리보기 × 경계",
 // 07-after-reveal.md "펼침" 표(내 답 있음·없음 × 열린 시즌), requirements/my-answer-read-edit.md "남긴 뒤 가는 곳".
-// PM 판단(12-24): Q7-737d A(공개 후 읽기 시트도 같은 규칙), Q3-737b A(연출 그대로), Q3-737c 정하기 전 A(나만 보기는 마당 그대로).
+// PM 판단(12-24): Q7-737d A(공개 후 읽기 시트도 같은 규칙), Q3-737b A(연출 그대로). 대표 12-24 Q3-737c B(나만 보기도 시트에 머묾, 3-7).
 // 대표 원문(12-24 #737 4): "답하나 남기거나 고쳐서 저장하면 바로 마당으로 가지는데, 그렇게 하지 말고 질문에 답하기가 계속 보여야해."
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
@@ -394,11 +394,11 @@ test.describe("before reveal: question sheet stays after a successful leave (F4)
     await expect(paper(page)).toHaveCount(0);
   });
 
-  test("making_my_answer_private_still_goes_to_the_yard_with_its_toast", async ({
+  test("making_my_answer_private_stays_on_the_sheet_with_the_private_preview_and_focus_on_my_answer", async ({
     page,
   }) => {
-    // Q3-737c 정하기 전 A: 나만 보기 성공은 지금 그대로 마당 + "이제 나만 봐요"
-    await installBeforeApi(page, {
+    // 3-7(12-24 대표 Q3-737c B "나만보기 해도 질문 답하기 시트에 남기"): 나만 보기 확인 시트 "나만 보기" 성공도 연 시트에 머문다
+    const api = await installBeforeApi(page, {
       mine: [
         { question: 0, body: OLD_BODY },
         { question: 1, body: "보이는 다른 답" },
@@ -413,6 +413,22 @@ test.describe("before reveal: question sheet stays after a successful leave (F4)
       .getByRole("button", { name: "나만 보기", exact: true })
       .click();
     await expect(toastExactly(page, "이제 나만 봐요")).toBeVisible();
+    await expect(privateConfirmSheet(page)).toHaveCount(0);
+    await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+    await expect(questionSheet(page), "질문 시트에 머문다").toBeVisible();
+    await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
+    const row = privateMineRow(page, q(0));
+    await expect(row, '그 줄은 "내 답", 나만 보는 답').toBeVisible();
+    await expect(
+      row.getByText(/나만 보는 답/).first(),
+      '미리보기 앞 "나만 보는 답"',
+    ).toBeVisible();
+    await expect
+      .poll(() => focusIsIn(row), { message: '초점은 그 질문 줄 "내 답" 칩' })
+      .toBe(true);
+    expect(patches(api).map((c) => c.body)).toEqual([{ is_private: true }]);
+    // 기록: 뒤로 한 번 = 시트가 닫히고 마당(3-9와 같은 규칙)
+    await page.evaluate(() => history.back());
     await expect(questionSheet(page)).toHaveCount(0);
     await expect(tree(page)).toBeVisible();
   });

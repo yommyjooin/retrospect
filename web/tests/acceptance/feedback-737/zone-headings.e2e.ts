@@ -1,10 +1,14 @@
 // #737 F3: 공개 전 질문 시트 [질문]은 질문 줄을 구역별로 묶는다. 찬 구역마다 머리글(픽셀 아이콘 + 글자) 하나.
-// 명세: docs/design/flows/02-yard-before.md "질문 시트의 구역 머리글 (12-24 #737 F3)"(상태 이름, 규칙 표, 시험할 문장 1–7, 절대 일어나지 않는다),
+// 명세: docs/design/flows/02-yard-before.md "질문 시트의 구역 머리글 (12-24 #737 F3)"(상태 이름, 규칙 표, "접기와 펴기", 시험할 문장 1–13, 절대 일어나지 않는다),
+// 12-24 대표(#737 댓글) "답하기에는 소제목, 마당에는 표시 안함. 그리고 소제목 누르면 접히도록 해줘"(3271039e).
 // 질문 시트 표 "순서"(구역 순서 다음 구역 안 position), 계약 seasons InviteSeason.questions[].zone.
 // 대표(12-03·12-04): "질문 시트의 구역 머리글: 3번(작은 픽셀 아이콘 + 글자, 색 없음 — 지난날 모래시계 / 오늘 해 / 다가올 날 별)".
 // 시즌은 모의 예시 시즌과 같은 대표 질문 11개(02 "모의 API 예시 시즌의 질문")를 흐름 02 가짜 API에 넣는다.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { installApi as installBeforeApi } from "../flow-02/fake-api";
+import {
+  installApi as installBeforeApi,
+  type FakeApi,
+} from "../flow-02/fake-api";
 import {
   openSheet,
   openYard,
@@ -12,6 +16,7 @@ import {
   peopleTab,
   questionSheet,
   questionsTab,
+  tree,
 } from "../flow-02/helpers";
 import {
   OWNER_QUESTIONS,
@@ -24,6 +29,7 @@ import {
   questionRow,
   seedMine,
   useQuestions,
+  zoneButton,
   zoneHeading,
   type Zone,
   type ZonedQuestion,
@@ -35,7 +41,7 @@ async function openWith(
   page: Page,
   questions: ZonedQuestion[],
   o: { participant?: boolean } = {},
-): Promise<void> {
+): Promise<FakeApi> {
   const api = await installBeforeApi(page, { others: ["가람", "눈오리"] });
   useQuestions(api, questions);
   if (o.participant) {
@@ -45,12 +51,44 @@ async function openWith(
   await openYard(page);
   await openSheet(page);
   await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
+  return api;
 }
 
 const beforeOnly = (qs: ZonedQuestion[]) =>
   qs.filter((x) => x.answer_phase === "before_reveal");
 const ofZone = (qs: ZonedQuestion[], z: Zone) =>
   beforeOnly(qs).filter((x) => x.zone === z);
+/** 질문 시트 머리의 닫기 */
+const closeButton = (p: Page) =>
+  questionSheet(p).getByRole("button", { name: "닫기", exact: true });
+
+/** 보이는 질문 줄 모두(쓰기·내 답) */
+const allRows = (p: Page) =>
+  questionSheet(p).getByRole("button", {
+    name: /, (쓰기|내 답 보기|나만 보는 내 답 보기)$/,
+  });
+
+/** 초점이 이 요소이거나 그 안에 있다 */
+const focusInside = (l: Locator) =>
+  l.evaluate(
+    (el) =>
+      el === document.activeElement || el.contains(document.activeElement),
+  );
+
+/** localStorage·sessionStorage의 모든 키와 값 */
+const storageSnapshot = (page: Page) =>
+  page.evaluate(() => {
+    const dump = (st: Storage) => {
+      const o: Record<string, string> = {};
+      for (let i = 0; i < st.length; i += 1) {
+        const k = st.key(i);
+        if (k !== null) o[k] = st.getItem(k) ?? "";
+      }
+      return o;
+    };
+    return { local: dump(localStorage), session: dump(sessionStorage) };
+  });
+
 const anyZoneHeading = (p: Page) =>
   questionSheet(p).getByRole("heading", {
     name: new RegExp(`^(${Object.values(ZONE_LABEL).join("|")})$`),
@@ -188,16 +226,26 @@ test.describe("zone headings in the question sheet (F3)", () => {
         }
         return out;
       });
-      expect(icons.length, `${ZONE_LABEL[z]}: 아이콘 1개`).toBe(1);
+      // 구역 아이콘 1개 + (있으면) 오른쪽 끝 펼침 표시 1개. 가장 왼쪽 것이 구역 아이콘이다(README 모호한 점)
+      icons.sort((a, b) => a.x - b.x);
+      expect(
+        icons.length,
+        `${ZONE_LABEL[z]}: 구역 아이콘 1개(+ 펼침 표시 0–1개)`,
+      ).toBeGreaterThanOrEqual(1);
+      expect(icons.length).toBeLessThanOrEqual(2);
       for (const ic of icons) {
         expect(ic.hidden, "아이콘은 화면 읽기 이름이 없다(aria-hidden)").toBe(
           true,
         );
-        expect(
-          Math.abs(ic.w - 18),
-          `아이콘 18px(지금 ${ic.w})`,
-        ).toBeLessThanOrEqual(1);
       }
+      const zoneIcon = icons[0];
+      expect(
+        Math.abs((zoneIcon?.w ?? 0) - 18),
+        `구역 아이콘 18px(지금 ${zoneIcon?.w})`,
+      ).toBeLessThanOrEqual(1);
+      // 머리글은 heading이고, 그 안에 이름이 구역 이름인 단추가 1개
+      await expect(h.getByRole("button")).toHaveCount(1);
+      await expect(zoneButton(page, z)).toHaveCount(1);
     }
   });
 
@@ -337,22 +385,241 @@ test.describe("zone headings in the question sheet (F3)", () => {
   });
 
   // 시험할 문장 7
-  test("pressing_a_heading_does_nothing", async ({ page }) => {
+  test("at_first_all_three_zone_buttons_are_expanded_and_all_eleven_rows_show", async ({
+    page,
+  }) => {
     await openWith(page, ownerQuestions());
     for (const z of ZONES) {
-      const h = zoneHeading(page, z);
-      await h.scrollIntoViewIfNeeded();
-      await h.click();
+      await expect(zoneButton(page, z)).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      const controls = await zoneButton(page, z).getAttribute("aria-controls");
+      expect(controls, `${ZONE_LABEL[z]}: aria-controls`).toBeTruthy();
       await expect(
-        paper(page),
-        `"${ZONE_LABEL[z]}"를 눌러도 글쓰기가 열리지 않는다`,
-      ).toHaveCount(0);
-      await expect(questionSheet(page)).toBeVisible();
-      await expect(h.getByRole("button")).toHaveCount(0);
-      expect(
-        await h.getAttribute("aria-expanded"),
-        "접기·펼치기 없음",
-      ).toBeNull();
+        page.locator(`[id="${controls ?? ""}"]`),
+        "aria-controls가 가리키는 목록이 있다",
+      ).toHaveCount(1);
+    }
+    await expect(allRows(page)).toHaveCount(OWNER_QUESTIONS.length);
+  });
+
+  // 시험할 문장 8
+  test("pressing_past_collapses_only_its_rows_keeps_focus_and_opens_no_writer_then_pressing_again_expands", async ({
+    page,
+  }) => {
+    const qs = ownerQuestions();
+    await openWith(page, qs);
+    const b = zoneButton(page, "past");
+    await b.click();
+    await expect(b).toHaveAttribute("aria-expanded", "false");
+    for (const x of ofZone(qs, "past"))
+      await expect(questionRow(page, x), x.text).toHaveCount(0);
+    for (const x of [...ofZone(qs, "present"), ...ofZone(qs, "future")])
+      await expect(questionRow(page, x), x.text).toBeVisible();
+    await expect(allRows(page)).toHaveCount(6);
+    await expect(b, "초점은 그 단추에 남는다").toBeFocused();
+    await expect(paper(page), "글쓰기가 열리지 않는다").toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
+    await b.click();
+    await expect(b).toHaveAttribute("aria-expanded", "true");
+    for (const x of ofZone(qs, "past"))
+      await expect(questionRow(page, x), x.text).toBeVisible();
+    await expect(b).toBeFocused();
+  });
+
+  test("pressing_a_heading_never_opens_the_writer", async ({ page }) => {
+    // 절대: 머리글을 누르면 글쓰기가 열린다
+    await openWith(page, ownerQuestions());
+    for (const z of ZONES) {
+      await zoneButton(page, z).click();
+      await expect(paper(page), ZONE_LABEL[z]).toHaveCount(0);
+      await zoneButton(page, z).click();
+      await expect(paper(page), ZONE_LABEL[z]).toHaveCount(0);
+    }
+  });
+
+  test("collapsing_keeps_the_heading_in_place_and_the_sheet_height_the_same", async ({
+    page,
+  }) => {
+    // "누른 뒤 자리": 누른 머리글이 화면에서 같은 자리, 시트 높이는 바뀌지 않는다
+    await openWith(page, ownerQuestions());
+    const b = zoneButton(page, "present");
+    await b.scrollIntoViewIfNeeded();
+    const before = await b.boundingBox();
+    const sheetBefore = await questionSheet(page).boundingBox();
+    await b.click();
+    await expect(b).toHaveAttribute("aria-expanded", "false");
+    await expect
+      .poll(async () => {
+        const a = await b.boundingBox();
+        return Math.abs((a?.y ?? -999) - (before?.y ?? 0));
+      })
+      .toBeLessThanOrEqual(1);
+    const sheetAfter = await questionSheet(page).boundingBox();
+    expect(
+      Math.abs((sheetAfter?.height ?? -1) - (sheetBefore?.height ?? 0)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("each_heading_button_is_at_least_48px_high", async ({ page }) => {
+    // "누르는 곳": 머리글 줄 전체, 높이 48 이상
+    await openWith(page, ownerQuestions());
+    for (const z of ZONES) {
+      const box = await zoneButton(page, z).boundingBox();
+      expect(box?.height ?? 0, ZONE_LABEL[z]).toBeGreaterThanOrEqual(47.5);
+    }
+  });
+
+  // 시험할 문장 9
+  test("keyboard_enter_collapses_space_expands_and_tab_skips_collapsed_rows", async ({
+    page,
+  }) => {
+    const qs = ownerQuestions();
+    await openWith(page, qs);
+    const b = zoneButton(page, "present");
+    await b.focus();
+    await page.keyboard.press("Enter");
+    await expect(b).toHaveAttribute("aria-expanded", "false");
+    await expect(b).toBeFocused();
+    // 접힌 구역의 질문 줄로 Tab이 가지 않는다: 다음 Tab은 "다가올 날" 단추(오늘 줄을 건너뜀)
+    await page.keyboard.press("Tab");
+    await expect(
+      zoneButton(page, "future"),
+      "Tab은 접힌 오늘 줄을 건너뛴다",
+    ).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(b).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(b).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Tab");
+    const firstPresent = ofZone(qs, "present")[0];
+    if (!firstPresent) throw new Error("오늘 질문 없음");
+    await expect
+      .poll(() => focusInside(questionRow(page, firstPresent)), {
+        message: "편 뒤 Tab은 오늘 첫 줄로",
+      })
+      .toBe(true);
+  });
+
+  // 시험할 문장 10
+  test("a_collapsed_zone_stays_collapsed_after_closing_and_reopening_the_sheet_and_visiting_the_people_tab", async ({
+    page,
+  }) => {
+    await openWith(page, ownerQuestions(), { participant: true });
+    await zoneButton(page, "past").click();
+    await expect(zoneButton(page, "past")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await closeButton(page).click();
+    await expect(questionSheet(page)).toHaveCount(0);
+    await openSheet(page);
+    await expect(
+      zoneButton(page, "past"),
+      "시트를 닫았다 열어도 접힌 채",
+    ).toHaveAttribute("aria-expanded", "false");
+    await expect(zoneButton(page, "present")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await peopleTab(page).click();
+    await expect(peopleTab(page)).toHaveAttribute("aria-selected", "true");
+    await questionsTab(page).click();
+    await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(
+      zoneButton(page, "past"),
+      "[함께한 사람]에 다녀와도 접힌 채",
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("a_collapsed_zone_stays_collapsed_after_opening_and_closing_the_writer", async ({
+    page,
+  }) => {
+    const qs = ownerQuestions();
+    await openWith(page, qs);
+    await zoneButton(page, "past").click();
+    const x = ofZone(qs, "present")[0];
+    if (!x) throw new Error("오늘 질문 없음");
+    await questionRow(page, x).click();
+    await expect(paper(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(paper(page)).toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
+    await expect(zoneButton(page, "past")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  // 시험할 문장 11
+  test("after_a_reload_every_zone_is_expanded_and_the_collapse_is_not_stored_on_the_device", async ({
+    page,
+  }) => {
+    await openWith(page, ownerQuestions());
+    const before = await storageSnapshot(page);
+    await zoneButton(page, "past").click();
+    await expect(zoneButton(page, "past")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    const after = await storageSnapshot(page);
+    expect(
+      after,
+      "접힘 값을 localStorage·sessionStorage에 적지 않는다",
+    ).toEqual(before);
+    await page.reload();
+    await expect(tree(page)).toBeVisible();
+    if ((await questionSheet(page).count()) === 0) await openSheet(page);
+    for (const z of ZONES)
+      await expect(zoneButton(page, z), ZONE_LABEL[z]).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+  });
+
+  // 시험할 문장 12
+  test("the_yard_scene_before_reveal_has_no_zone_words", async ({ page }) => {
+    await openWith(page, ownerQuestions());
+    await closeButton(page).click();
+    await expect(questionSheet(page)).toHaveCount(0);
+    await expect(tree(page)).toBeVisible();
+    const text = await page.locator("body").innerText();
+    for (const z of ZONES)
+      expect(text, `마당에 "${ZONE_LABEL[z]}" 없음`).not.toContain(
+        ZONE_LABEL[z],
+      );
+    await expect(
+      page.getByRole("heading", {
+        name: new RegExp(`^(${Object.values(ZONE_LABEL).join("|")})$`),
+      }),
+    ).toHaveCount(0);
+  });
+
+  // 시험할 문장 13
+  test("heading_and_button_names_have_no_number_even_after_an_answer_arrives_in_a_collapsed_zone", async ({
+    page,
+  }) => {
+    const qs = ownerQuestions();
+    const api = await openWith(page, qs);
+    await zoneButton(page, "past").click();
+    const x = ofZone(qs, "past")[1];
+    if (!x) throw new Error("지난날 질문 없음");
+    // 다른 기기에서 남김: 서버에만 생기고, 시트를 닫았다 열어 다시 받는다
+    seedMine(api, x, "다른 기기에서 남긴 답");
+    await closeButton(page).click();
+    await openSheet(page);
+    await expect(zoneButton(page, "past")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    for (const z of ZONES) {
+      const name = await zoneButton(page, z).evaluate(
+        (el) => (el as HTMLElement).innerText,
+      );
+      expect(name, `${ZONE_LABEL[z]} 단추 글자에 숫자 없음`).not.toMatch(/\d/);
+      await expect(zoneButton(page, z)).toHaveAccessibleName(ZONE_LABEL[z]);
+      await expect(zoneHeading(page, z)).toHaveAccessibleName(ZONE_LABEL[z]);
     }
   });
 

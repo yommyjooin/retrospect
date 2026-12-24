@@ -9,7 +9,6 @@ import { myAnswerTextBox } from '../flow-01/helpers';
 import { textOf } from '../my-answer/helpers';
 import { installApi, nonContractPatchKeys, q, type FakeApi } from './fake-api';
 import {
-	expectBackInYard,
 	expectOnSheetThenBackToYard,
 	myAnswerRow,
 	editRow,
@@ -107,7 +106,7 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page); // 12-24 Q3-737c B: 나만 보기도 시트에 머문다
 		expect(api.mine.map((a) => a.is_private)).toEqual([true, false]);
 		// 남은 하나(질문 1)가 마지막 보이는 답
 		await openSheet(page);

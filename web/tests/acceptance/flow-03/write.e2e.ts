@@ -272,7 +272,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     expect(patchesOf(api)).toHaveLength(0);
   });
 
-  test("confirming_only_me_patches_is_private_and_returns_to_the_yard_with_my_ornament_kept", async ({
+  test("confirming_only_me_patches_is_private_and_stays_on_the_read_sheet_with_my_ornament_kept", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -284,7 +284,8 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
       .getByRole("button", { name: "나만 보기", exact: true })
       .click();
     await expect(toast(page, "이제 나만 봐요")).toBeVisible();
-    await expectBackInYard(page);
+    // 12-24 대표 Q3-737c B: 나만 보기도 연 시트에 머문다(앞 판: 마당)
+    await expectOnReadSheetThenBackToYard(page);
     const patches = patchesOf(api);
     expect(patches).toHaveLength(1);
     expect(patches[0]?.["is_private"]).toBe(true);

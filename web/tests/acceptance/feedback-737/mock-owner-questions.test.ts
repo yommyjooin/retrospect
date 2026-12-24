@@ -2,13 +2,13 @@
 // 명세: docs/design/flows/02-yard-before.md "모의 API 예시 시즌의 질문 (12-24 #737)"(표 순서 1–11, 구역, 공개일 질문 12번째),
 // 계약 seasons InviteSeason.questions[](position, answer_phase, zone, 공개 전 공개일 질문 text null).
 // 대표 원문(12-24 #737): "내가 넣은 이 질문들로 샘플 데이터를 변경해줘."
-// 질문 글은 대표 원문 또는 content-writer 다듬은 안(docs/content/737f-season-manage-copy.md C절)을 받는다(README 모호한 점 1).
+// 질문 글은 표 "모의 문장" 칸(12-24 대표 "추천대로", content-writer 다듬은 안, 4번 안 A)과 한 글자도 다르지 않다(시험 2-M1–2-M3).
 // 모의 내부 함수에 기대지 않고 handlers의 응답만 본다(../flow-04/mock-reveal-question.test.ts와 같은 방식).
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApiClient } from "#lib/api/index.js";
 import { handlers } from "../../../src/mocks/handlers";
-import { OWNER_QUESTIONS } from "./owner-questions";
+import { ORIGINAL_ONLY, OWNER_QUESTIONS } from "./owner-questions";
 
 const server = setupServer(...handlers);
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
@@ -45,15 +45,25 @@ async function inviteQuestions(): Promise<Q[]> {
 
 describe("mock example season questions are the owner eleven (#737)", () => {
   it("example_season_has_eleven_before_reveal_questions_in_the_owner_order", async () => {
+    // 2-M1: 11개, 글자는 "모의 문장" 칸과 한 글자도 다르지 않다(띄어쓰기 포함), 순서 1–11
     const before = (await inviteQuestions()).filter(
       (x) => x.answer_phase === "before_reveal",
     );
-    expect(before).toHaveLength(11);
-    before.forEach((x, i) => {
-      const want = OWNER_QUESTIONS[i];
-      if (!want) throw new Error(`표에 ${i + 1}번이 없다`);
-      expect([want.text, ...want.alt], `${i + 1}번 질문 글`).toContain(x.text);
+    expect(before.map((x) => x.text)).toEqual(
+      OWNER_QUESTIONS.map((x) => x.text),
+    );
+  });
+
+  it("example_season_texts_have_none_of_the_original_only_words", async () => {
+    // 2-M2: 4번 "상대방", 5번 "함께 했던", 7번 "해주고", 9번 끝 "있을까?", 11번 "한가지"·"해봤으면" 0개
+    const before = (await inviteQuestions()).filter(
+      (x) => x.answer_phase === "before_reveal",
+    );
+    const found = ORIGINAL_ONLY.filter(([n, w]) => {
+      const t = before[n - 1]?.text ?? "";
+      return w === "있을까?" ? t.endsWith(w) : t.includes(w);
     });
+    expect(found).toEqual([]);
   });
 
   it("example_season_zones_are_past_one_to_five_present_six_to_eight_future_nine_to_eleven", async () => {
@@ -98,7 +108,7 @@ describe("mock example season questions are the owner eleven (#737)", () => {
   it("example_season_has_none_of_the_old_three_sample_questions", async () => {
     // 앞 판 예시 질문 셋은 빠진다(대표 원문 "이 질문들로 변경")
     const texts = (await inviteQuestions()).map((x) => x.text ?? "");
-    const owner = new Set(OWNER_QUESTIONS.flatMap((x) => [x.text, ...x.alt]));
+    const owner = new Set(OWNER_QUESTIONS.map((x) => x.text));
     expect(texts.filter((t) => t !== "" && !owner.has(t))).toEqual([]);
   });
 });
