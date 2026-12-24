@@ -477,14 +477,15 @@ async def test_summary_query_count_does_not_grow_with_contributed_questions(
             r = aapi.summary(w.a.token, w.code)
         assert r.status_code == 200, r.text
         counts.append(len(captured))
-    assert counts[0] == counts[1], counts
+    assert len(set(counts)) == 1, counts
 
 
 async def test_summary_query_count_is_the_same_for_the_contributor_with_many_own_questions(
     c: Contrib, aapi: AnswerApi, clock: FakeClock
 ) -> None:
+    # answers 계약: 보는 계정의 보탠 질문이 0개여도 29개여도 같다.
     counts = []
-    for n in (1, 12):
+    for n in (0, 1, 29):
         w = make_cw(aapi, [("주인 질문", "present")])
         for i in range(n):
             q = c.add(w.a, w.code, f"내가 보탠 질문 {i}")
@@ -498,7 +499,7 @@ async def test_summary_query_count_is_the_same_for_the_contributor_with_many_own
         items = summary_items(aapi, w.a, w.code)
         locked = [q["locked"] for q in items.values() if q["added_by_me"]]
         assert locked == [i % 2 == 0 for i in range(n)]
-    assert counts[0] == counts[1], counts
+    assert len(set(counts)) == 1, counts
 
 
 def test_the_contributed_question_order_follows_position(

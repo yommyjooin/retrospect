@@ -5,7 +5,7 @@
   보탠 질문 29개, 보탠 사람 29명) + 보관한 질문 10개 + 공개일 질문 3개 + 답 1000개. 같은 엔드포인트·
   같은 종류의 보는 계정의 쿼리 수가 S1과 S2에서 같다. 두 시즌 모두 상한 이하다.
 - `GET /invites/{code}/summary` 상한 8. `GET /seasons/{season_id}`·`GET /invites/{code}`는 #737 전과
-  같은 수(여기서는 S1과 S2가 같은지만 본다. 상한은 `test_query_counts.py`가 본다).
+  같은 수다. 그 수는 #737 전 코드(origin/main cc676fc5)에서 잰 값으로 고정한다(`BEFORE_737`).
 
 S1에 참여자가 있으려면 답이 하나 있어야 한다. 계약은 S1의 답을 0개로 적었지만 "참여자" 종류의
 보는 계정을 비교하려고 S1에는 그 참여자의 답 하나를 둔다(보고의 모호한 점).
@@ -29,6 +29,9 @@ from tests.acceptance.support_contribute import DAY, set_state, unique_nick
 from tests.acceptance.support_lists import count_queries, insert_answers, insert_users
 
 CAP_SUMMARY = 8
+# "#737 전과 같은 수": origin/main cc676fc5(0.12.0, 마이그레이션 0021까지)에서 잰 값. S1·S2 크기의
+# 시즌, 보는 계정 종류(주인·참여자·답 없는 계정·로그인 없음)와 상관없이 같았다.
+BEFORE_737 = {"season-detail-owner": 4, "invite": 3}
 AT = datetime(2031, 1, 1, tzinfo=UTC)
 
 
@@ -148,6 +151,12 @@ def _requests(aapi: AnswerApi, w: World) -> dict[str, Callable[[], httpx.Respons
         "invite-participant": lambda: aapi.invite(
             w.code, headers={"Authorization": f"Bearer {w.participant.token}"}
         ),
+        "invite-owner": lambda: aapi.invite(
+            w.code, headers={"Authorization": f"Bearer {w.owner.token}"}
+        ),
+        "invite-stranger": lambda: aapi.invite(
+            w.code, headers={"Authorization": f"Bearer {w.stranger.token}"}
+        ),
     }
 
 
@@ -160,6 +169,10 @@ async def test_s1_and_s2_take_the_same_number_of_queries(aapi: AnswerApi, auth_d
     assert not diff, diff
     for k in ("summary-participant", "summary-owner", "summary-stranger"):
         assert one[k][0] <= CAP_SUMMARY and two[k][0] <= CAP_SUMMARY, (k, one[k][0], two[k][0])
+    for world in (one, two):
+        assert world["season-detail-owner"][0] == BEFORE_737["season-detail-owner"]
+        for k in ("invite-anonymous", "invite-participant", "invite-owner", "invite-stranger"):
+            assert world[k][0] == BEFORE_737["invite"], (k, world[k][0])
     # S2는 정말 큰 시즌이다(준비가 맞는지).
     items = two["summary-participant"][1].json()["summary"]["questions"]
     assert sum(1 for q in items if q["question_id"] in _before_ids(two)) == 30
