@@ -33,10 +33,6 @@ export const messages = {
 	backToAzitSeason: (nickname: string) => `${nickname}의 아지트 시즌으로`,
 	/** 38: 마당 머리 공유(초대) 버튼 aria-label */
 	invite: '초대장 보내기',
-	/** 공유 창이 없어 주소를 복사했을 때(flow-04-season.md 5-2와 같은 문구) */
-	copied: '링크를 복사했어요',
-	/** 공유 창도 복사도 안 됐을 때(주인 아닌 머리, #357, docs/content/share-failed-copy.md) */
-	shareFailed: '공유하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
 	// --- 공개 후(흐름 03 ①, #201, design/current/flow-03-reveal.md "문구") ---
 	/** 공개 후 칩(12-02) */
 	revealedChip: '공개 완료',

@@ -108,11 +108,14 @@ export async function loadCardFonts(plan: CardPlan, input: CardInput): Promise<v
 		fonts.load(fontStamp, `${plan.stamp[0]}${plan.stamp[1]}`)
 	];
 	const loading = Promise.allSettled(jobs);
-	const limit = AbortSignal.timeout(FONT_WAIT_MS);
+	// 상한은 명세가 정한 시간 상한이다(상태 짐작용이 아니다). 끝나면 타이머를 지운다
+	const limit = new AbortController();
+	const timer = setTimeout(() => limit.abort(), FONT_WAIT_MS);
 	await new Promise<void>((resolve) => {
-		limit.addEventListener('abort', () => resolve(), { once: true });
+		limit.signal.addEventListener('abort', () => resolve(), { once: true });
 		void loading.then(() => resolve());
 	});
+	clearTimeout(timer);
 }
 
 function paintArt(ctx: CanvasRenderingContext2D, art: CardArt, x: number, y: number, cell: number): void {
