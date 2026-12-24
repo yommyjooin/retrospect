@@ -15,14 +15,15 @@ import { bottom, centerY, right } from './measure-b';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR', viewport: W390 });
 
-const LABELS = ['시즌 이름', '질문', '공개일', '공개일 질문', '지난 시즌으로', '누가'] as const;
+// 12-24 #737 flows 10 "화면 이름" 1: 앞 판 줄 이름 "지난 시즌으로"
+const LABELS = ['시즌 이름', '질문', '공개일', '공개일 질문', '답 받는 기간', '누가'] as const;
 type Label = (typeof LABELS)[number];
 
 const REVEALED_AT = '2026-12-01T19:00:00+09:00';
 
 /** 바꿀 수 있는 줄의 단추 */
 const editable = (p: Page, label: Label): Locator =>
-	label === '지난 시즌으로' ? p.getByRole('button', { name: /^지난 시즌으로/ }) : manageRow(p, label);
+	label === '답 받는 기간' ? p.getByRole('button', { name: /^답 받는 기간/ }) : manageRow(p, label);
 
 interface RowMeasure {
 	row: Box;
@@ -191,7 +192,7 @@ test.describe('season manage info rows: name above, value below (#730 8B)', () =
 			await openManage(page, seed);
 			for (const [label, at] of [
 				['공개일', reveal],
-				['지난 시즌으로', past]
+				['답 받는 기간', past]
 			] as const) {
 				const m = await measureRow(page, label);
 				const want = dayLabel(at, NOW, { weekday: true });

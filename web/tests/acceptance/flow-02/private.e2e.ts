@@ -12,6 +12,7 @@ import {
 	PRIVATE_DESC_BEFORE,
 	closeWithoutEditing,
 	expectBackInYard,
+	expectOnSheetThenBackToYard,
 	leaveAgainLink,
 	leaveButton,
 	meButton,
@@ -196,7 +197,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await replaceText(page, NEW);
 		await saveButton(page).click();
 		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		const patches = api.callsTo('PATCH /answers/{answer_id}');
 		expect(patches).toHaveLength(1);
 		expect(patches[0]?.path).toBe(`/answers/${id}`);
@@ -243,7 +244,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await replaceText(page, NEW);
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		const patches = patchBodies(api);
 		expect(patches).toHaveLength(1);
 		expect(patches[0]).toMatchObject({ body: NEW, is_private: false });

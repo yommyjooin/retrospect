@@ -503,8 +503,8 @@ test.describe('closing and deleting the season', () => {
 		api.on('DELETE /seasons/{id}', () => ({ status: 409, body: { error: 'others_answered' } }));
 		await deleteSeason(page).click();
 		await dialog(page).getByRole('button', { name: '지우기', exact: true }).click();
-		// 닫기 확인 시트(C-19): 주 버튼 "시즌 닫기"
-		const closeConfirm = dialog(page).getByRole('button', { name: '시즌 닫기', exact: true });
+		// 닫기 확인 시트(C-19): 주 버튼 "답 받기 멈추기"(12-24 #737 flows 10 "화면 이름" 12, 앞 판 "시즌 닫기")
+		const closeConfirm = dialog(page).getByRole('button', { name: '답 받기 멈추기', exact: true });
 		await expect(closeConfirm).toBeVisible();
 		expect(api.callsTo('POST /seasons/{id}/close')).toHaveLength(0);
 		await closeConfirm.click();
@@ -518,14 +518,14 @@ test.describe('closing and deleting the season', () => {
 		const api = await openManage(page, { others: ['귤껍질'] });
 		await closeSeason(page).click();
 		const confirm = dialog(page);
-		await expect(confirm.getByRole('button', { name: '시즌 닫기', exact: true })).toBeVisible();
-		await expect(confirm.getByRole('button', { name: '그대로 두기', exact: true })).toBeVisible();
+		await expect(confirm.getByRole('button', { name: '답 받기 멈추기', exact: true })).toBeVisible();
+		await expect(confirm.getByRole('button', { name: '그대로', exact: true })).toBeVisible();
 		// 닫기 확인에는 되돌릴 수 없는 "지우기"가 없다
 		await expect(confirm.getByRole('button', { name: '지우기', exact: true })).toHaveCount(0);
-		await confirm.getByRole('button', { name: '그대로 두기', exact: true }).click();
+		await confirm.getByRole('button', { name: '그대로', exact: true }).click();
 		expect(api.callsTo('POST /seasons/{id}/close')).toHaveLength(0);
 		await closeSeason(page).click();
-		await dialog(page).getByRole('button', { name: '시즌 닫기', exact: true }).click();
+		await dialog(page).getByRole('button', { name: '답 받기 멈추기', exact: true }).click();
 		await expect.poll(() => api.callsTo('POST /seasons/{id}/close').length).toBe(1);
 		await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${api.season.invite_code}`);
 	});
@@ -533,7 +533,8 @@ test.describe('closing and deleting the season', () => {
 	test('reopen_sends_reopen_before_reveal', async ({ page }) => {
 		const api = await openManage(page, { closed: true, others: ['귤껍질'] });
 		await reopenSeason(page).click();
-		const confirm = dialog(page).getByRole('button', { name: '다시 열기', exact: true });
+		// 12-24 #737 flows 10 "화면 이름" 16·17: 확인 단추 "답 다시 받기"(앞 판 "다시 열기")
+		const confirm = dialog(page).getByRole('button', { name: '답 다시 받기', exact: true });
 		if (await confirm.isVisible().catch(() => false)) await confirm.click();
 		await expect.poll(() => api.callsTo('POST /seasons/{id}/reopen').length).toBe(1);
 	});

@@ -366,7 +366,8 @@ test.describe("diary season head tag", () => {
   // 좁은 폭에서 "마당 보기"가 아랫줄로 내려가는 것은 #619가 맡는다(design/current/diary-1216.md 241). 여기서는 "한 줄"을 보지 않고
   // 순서(공개일 → 꼬리표 → 마당 보기)와 "마당 보기"의 오른쪽 끝이 공개일 줄 칸의 오른쪽 끝인지만 본다(12-20 PM).
   for (const [id, season, tag, hasYard] of [
-    ["closed", { closed: true }, "닫힘", true],
+    // 12-24 #737 flows 10 "화면 이름" 22: 앞 판 "닫힘"
+    ["closed", { closed: true }, "답 받기 멈춤", true],
     ["deleted", { deleted: true }, "지운 시즌", false],
   ] as const) {
     test(`the_${id}_tag_follows_the_reveal_day_${hasYard ? "and_comes_before_the_yard_link_at_the_right_end" : "and_ends_the_line_without_a_yard_link"}`, async ({

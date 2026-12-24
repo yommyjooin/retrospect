@@ -10,6 +10,7 @@ import { textOf } from '../my-answer/helpers';
 import { installApi, nonContractPatchKeys, q, type FakeApi } from './fake-api';
 import {
 	expectBackInYard,
+	expectOnSheetThenBackToYard,
 	myAnswerRow,
 	editRow,
 	openSheet,
@@ -84,7 +85,7 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		// 고쳐 남기기는 된다(flows 03 81줄). 12-22 #691: 머리 알약은 "저장"
 		await saveButton(page).click();
 		await expect(toast(page, '고쳐 남겼어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		expect(api.mine[0]).toMatchObject({ body: NEW, is_private: false });
 		const last = patches(api).at(-1) ?? {};
 		expect(last['body']).toBe(NEW);

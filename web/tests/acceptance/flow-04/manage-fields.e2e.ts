@@ -164,8 +164,8 @@ test.describe('renaming the season', () => {
 
 // --- 지난 시즌으로 넘어가는 날 (시안 C-10, flows 9 Q9-1, 10-B "지난 시즌 전환일", 6 Q6-7·Q6-10) ---
 
-/** 관리의 전환일 줄: 이름이 "지난 시즌으로"로 시작하는 버튼(시안 C-1 줄 이름, 9절 "지난 시즌으로 넘어가는 날") */
-const transitionRow = (p: Page) => p.getByRole('button', { name: /^지난 시즌으로/ });
+/** 관리의 전환일 줄: 이름이 "답 받는 기간"으로 시작하는 버튼(12-24 #737 flows 10 "화면 이름" 1, 앞 판 "지난 시즌으로") */
+const transitionRow = (p: Page) => p.getByRole('button', { name: /^답 받는 기간/ });
 /** 전환 시각 바꾸기 요청들(계약 #330 PUT /seasons/{id}/past-season-at) */
 const pastSeasonPuts = (api: FakeApi) => api.callsTo('PUT /seasons/{id}/past-season-at');
 const pastSeasonBodies = (api: FakeApi) => pastSeasonPuts(api).map((c) => (c.body ?? {}) as Record<string, unknown>);
