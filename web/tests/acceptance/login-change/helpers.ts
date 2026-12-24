@@ -614,7 +614,11 @@ export async function look(
       );
   const head = await names(p.getByRole("banner"));
   const sheet = await openSheet(p);
-  const questions = await names(sheet.getByRole("tabpanel", { name: "질문" }));
+  // 시트는 마지막에 본 칸으로 열린다. 비어 있는 목록끼리 같다고 하지 않게 줄이 보일 때까지 기다린다
+  await sheet.getByRole("tab", { name: "질문", exact: true }).click();
+  const rows = sheet.getByRole("tabpanel", { name: "질문" });
+  await expect(rows.getByRole("button").first()).toBeVisible();
+  const questions = await names(rows);
   const panel = await people(sheet);
   return { head, questions, people: await panel.innerText() };
 }
