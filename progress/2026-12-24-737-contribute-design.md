@@ -37,7 +37,7 @@
 | 계정 삭제 | 아래 3절. 최대 4문장 | 계약 상한 5 |
 
 - 순서: 계약 검사 순서를 그대로 지킨다. 본문 검사(JSON, 키 묶음)는 DB 없이 하므로 ③ 앞에서 계산해 두되 오류는 `404`가 이긴 뒤에 낸다. 글 규칙, 욕설 거르기, 비교 키는 메모리 안 계산이라 잠금 전에 미리 계산하고 응답 순서만 지킨다(잠금 시간 최소화).
-- 같은 글: 비교 키는 파이썬 함수(`rules.question_text_key`)라 ⑤에서 읽은 보이는 질문 글에 서버가 적용한다. SQL은 질문 행 읽기 하나뿐이다(질문 200행 x 최대 200자 = 약 40KB가 상한, 보통 2KB 이하).
+- 같은 글: 비교 키는 파이썬 함수(`rules.question_text_key`)라 ⑤에서 읽은 보이는 공개 전 질문 글(공개일 질문은 비교하지 않음)에 서버가 적용한다. SQL은 질문 행 읽기 하나뿐이다(질문 200행 x 최대 200자 = 약 40KB가 상한, 보통 2KB 이하).
 - 30개 상한과 200행 상한: ⑤의 행으로 파이썬에서 센다(보이는 공개 전 개수, `max(position)`). 잠근 뒤 읽으므로 동시 보태기가 정확히 한 건만 통과한다. 별도 집계 문장은 필요 없다(계약 상한 안).
 - 자리 계산은 `add_question`이 쓰는 `_inserted_at_zone_end`, `_numbered`, `_renumber`를 그대로 쓴다. UNIQUE `(season_id, position)`은 `DEFERRABLE INITIALLY IMMEDIATE`라 한 문장 UPDATE가 겹쳐도 된다.
 - 참여자 판정: seasons는 answers를 import할 수 없다(방향 `answers → seasons`). 같은 판정(`rules.is_participant`)의 SQL 사본을 seasons에 `_` 이름으로 두고, 단위 테스트가 DB로 `answers.rules.is_participant`와 같은지 묶는다(backend.md 0절 "규칙의 사본").
@@ -112,15 +112,15 @@ WHERE q.season_id = :sid AND q.added_by_user_id IS NOT NULL AND (<viewable>)
 ## 5. 새 공개 이름
 
 계약에 있는 것만 만든다: `Question.added_by_user_id`, `contribute_question`, `change_contributed_question`, `delete_contributed_question`(seasons), `profanity_problem`(accounts). 나머지는 모두 `_` 이름이다.
-**계약에 없는 것 하나**: `SeasonDeps`에 `profanity_problem` 필드를 더한다(주입용). PM이 이 필드를 계약 "공개 이름"에 올려 달라. 오류 코드 `not_contributor`, `contribute_closed`, `question_text_blocked`는 계약에 있다.
+`SeasonDeps.profanity_problem` 필드는 PM이 계약에 올렸다. 오류 코드 `not_contributor`, `contribute_closed`, `question_text_blocked`는 계약에 있다.
 
-## 6. 계약과 부딪치는 점 (PM 판단 필요)
+## 6. 계약과 부딪친 점 (PM 결정, 계약 커밋 67c61b1e)
 
-1. **import 경계**: 위 4절. 계약 문장대로 하면 `lint-imports` 위반이다. 주입 안을 쓰겠다.
-2. **같은 글 비교와 숨은 공개일 질문(보안)**: 비교 대상이 "보이는 질문 중"이라 공개 뒤 질문(`after_reveal`)도 든다(주인 경로 그대로). 공개 전에 참여자가 후보 글을 보태 보고 `409 duplicate_question`이 나오면 숨긴 공개일 질문의 글을 알아낸다(#137은 그 글을 비주인에게 숨긴다). 요청 수 제한도 없다(Q-737-5 A). 권고: 보태기·보탠 사람의 고치기는 `before_reveal` 질문하고만 비교한다. 계약 문장 수정이 필요하다.
-3. **계정 삭제 3a의 모호함**: 한 시즌에서 보이는 공개 전 질문이 모두 삭제 계정이 보탠 것이고 답이 없으면(예: Q1, Q2 둘 다) 둘 다 "지운다"에 걸리면 0개가 된다. 계약 2의 "그것 하나뿐" 문장은 둘일 때 말이 없다. 구현 안: 지우고 나면 0개가 되는 시즌에서는 후보 중 `position`이 가장 큰 하나를 남긴다. 계약에 한 줄 필요하다.
-4. 시즌 지우기 줄(seasons 62줄)은 보탠 질문이 있으면 늘 `others_answered`라고 한다. 보탠 사람이 자기 답을 모두 못 지우는 규칙(`hide_problem`)에 기댄다. 새 코드를 더하지 않는다. 단, 보탠 사람이 계정을 지우면(보탠 질문에 남의 답이 있어 질문이 남은 경우) 그 시즌은 정상 규칙을 따른다.
-5. 계약 "보태기의 검사" 상한(참여자 EXISTS 1, 글 읽기 1, 집계 1, 자리 2 이하)보다 문장이 적다: 글 읽기와 집계를 한 문장(질문 행)으로 합쳤다. 계약 위반이 아니다.
+1. import 경계: accounts 공개 이름 `profanity_problem(raw: str) -> bool`. `app.main`이 `SeasonDeps.profanity_problem: Callable[[str], bool]`로 넣는다. 참여자 판정은 seasons 안 SQL이고, 단위 테스트가 `answers.rules.is_participant`와 같은지 묶는다. (결정됨)
+2. 같은 글 비교는 보이는 공개 전 질문하고만 한다(보태기와 보탠 사람의 고치기 모두). 숨긴 공개일 질문의 글이 새지 않는다. 시즌 주인 경로는 그대로다. (결정됨)
+3. 3a: 한 시즌에서 지울 후보가 보이는 공개 전 질문을 모두 차지하면 `position`이 가장 큰 후보 하나를 남긴다. (결정됨)
+4. 시즌 지우기 줄(seasons 62줄)은 보탠 질문이 있으면 늘 `others_answered`라는 말에 기댄다. 새 코드를 더하지 않는다.
+5. 계약 "보태기의 검사" 상한보다 문장이 적다(글 읽기와 집계를 질문 행 읽기 한 문장으로 합침). 위반이 아니다.
 
 ## 7. EXPLAIN을 붙일 쿼리 (테스트 DB, 위 가정 규모, `EXPLAIN (ANALYZE, BUFFERS)`)
 
