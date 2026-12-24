@@ -9,9 +9,9 @@ PATCH
 - 검사 순서: 1 `401` → 2 초대 코드 `404` → 3 질문 `404`(UUID 아님, 없음, 이 시즌 질문 아님, 보관한
   질문, 지운 질문, 보탠 사람이 보는 계정이 아님. 구분할 수 없다) → 4 `400 invalid_body` → 5
   `409 season_revealed` → 6 `409 season_closed` → 7 `409 contribute_closed` → 8 답 있음
-  `409 question_locked`(키 묶음과 상관없이) → 9 `400 invalid_question_text` → 10 `400 invalid_zone`
-  → 11 `400 question_text_blocked` → 12 `409 duplicate_question`(이 질문 말고 보이는 공개 전
-  질문만. 공개일 질문과는 비교하지 않음).
+  `409 question_locked`(키 묶음과 상관없이) → 9 `400 invalid_question_text`
+  → 10 `400 invalid_zone`(`null` 포함) → 11 `400 question_text_blocked`
+  → 12 `409 duplicate_question`(이 질문 말고 보이는 공개 전 질문만. 공개일 질문과는 비교하지 않음).
 - 성공 `204`. 글이 바뀌고, 새 구역이 다르면 그 구역 끝 자리로. 같으면 자리 그대로. 같은 값도 `204`.
   `answer_phase`, `state`, `added_by_user_id`는 그대로. 참여자 판정을 다시 하지 않는다.
 
@@ -212,10 +212,28 @@ def test_a_body_that_is_not_a_json_object_is_invalid_body(
         ({"text": None}, "invalid_question_text"),
         ({"zone": "today"}, "invalid_zone"),
         ({"zone": 1}, "invalid_zone"),
+        # 고치기의 null은 "기본 구역"이 아니다(보태기의 null → present와 다르다, 7727e4f3).
+        ({"zone": None}, "invalid_zone"),
+        ({"text": "고친 글", "zone": None}, "invalid_zone"),
+        ({"zone": ""}, "invalid_zone"),
+        ({"zone": "Past"}, "invalid_zone"),
         ({"text": "시발"}, "question_text_blocked"),
         ({"text": "rape", "zone": "past"}, "question_text_blocked"),
     ],
-    ids=["201", "spaces", "int", "null-text", "today", "int-zone", "profanity", "rape"],
+    ids=[
+        "201",
+        "spaces",
+        "int",
+        "null-text",
+        "today",
+        "int-zone",
+        "null-zone",
+        "text-and-null-zone",
+        "empty-zone",
+        "capitalized-zone",
+        "profanity",
+        "rape",
+    ],
 )
 async def test_bad_text_or_zone_is_refused_and_nothing_changes(
     c: Contrib, w: CW, mine: str, auth_db: Any, body: dict[str, Any], code: str

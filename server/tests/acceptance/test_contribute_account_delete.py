@@ -10,8 +10,9 @@
 - 삭제 뒤 어느 행의 `added_by_user_id`에도 삭제한 계정의 id가 없다. 답이 없던 보탠 질문의 글은
   2의 경우 말고는 어느 표에도 없다.
 - `GET /me/delete/preview`에 새 키를 더하지 않는다.
-- 성능: 이 단계의 SQL 문장 수는 대상 질문 수·시즌 수와 상관없다. 판정: 보탠 질문 1개(시즌 1개)인
-  계정과 보탠 질문 40개(시즌 20개)인 계정의 삭제 요청 쿼리 수가 같다.
+- 성능: 이 단계의 SQL 문장 수는 대상 질문 수·시즌 수가 늘어도 늘지 않고 5개 이하다(할 일 없는
+  문장은 건너뛰어도 된다). 판정: 보탠 질문 1개(시즌 1개)인 계정과 40개(시즌 20개)인 계정의 삭제
+  요청 쿼리 수가 같고, 보탠 질문 0개인 계정보다 5개 넘게 많지 않다.
 - 동시성: 삭제와 다른 계정의 답 작성이 같은 보탠 질문에 동시에 오면, 답 작성이 먼저면 질문이 남고,
   삭제가 먼저면 답 작성은 `400 invalid_question`. `503`이 아니다.
 
@@ -320,6 +321,7 @@ async def test_account_delete_query_count_does_not_grow_with_contributed_questio
     dapi: DeleteApi, auth_db: Any
 ) -> None:
     # 시즌 만들기는 계정마다 하루 20개라 주인을 나눈다.
+    nothing = dapi.person("삭제셈없음")
     small = dapi.person("삭제셈작음")
     large = dapi.person("삭제셈큼")
     one_owner = dapi.person("삭제셈주인하나")
@@ -327,11 +329,15 @@ async def test_account_delete_query_count_does_not_grow_with_contributed_questio
     big_owner = dapi.person("삭제셈주인스물")
     big = await _contributed_in_seasons(dapi, auth_db, large, big_owner, seasons=20, per_season=2)
     assert len(big) == 40
+    n_nothing = _delete_counted(dapi, nothing)
     n_small = _delete_counted(dapi, small)
     n_large = _delete_counted(dapi, large)
-    assert len(n_small) == len(n_large), "\n".join(
-        ["-- 보탠 질문 1개:", *n_small, "-- 보탠 질문 40개:", *n_large]
-    )
+    shown = "\n".join(["-- 보탠 질문 0개:", *n_nothing, "-- 1개:", *n_small, "-- 40개:", *n_large])
+    # 늘지 않는다(1개와 40개가 같다).
+    assert len(n_small) == len(n_large), shown
+    # 이 단계는 5문장 이하다. 보탠 질문이 없는 계정은 이 단계의 문장을 건너뛰어도 된다
+    # (7727e4f3). 그래서 0개 계정과의 차이가 이 단계 문장 수의 아래 한계다.
+    assert 0 <= len(n_large) - len(n_nothing) <= 5, shown
     async with auth_db.connect() as conn:
         left = (
             await conn.execute(
