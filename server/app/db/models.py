@@ -305,11 +305,28 @@ class Question(Base):
             ),
             name="zone_by_phase",
         ),
+        # #737, 0022: 보탠 질문은 공개 전 질문뿐이다.
+        CheckConstraint(
+            "added_by_user_id IS NULL OR answer_phase = 'before_reveal'",
+            name="added_by_before_reveal",
+        ),
+        # #737, 0022: 부분 인덱스. 질문의 대부분은 NULL이다. 계정 삭제(FK `SET NULL`과 보탠 질문
+        # 정리)가 이 계정의 보탠 질문을 찾는다.
+        Index(
+            "ix_questions_added_by_user_id",
+            "added_by_user_id",
+            postgresql_where=text("added_by_user_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
     season_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False
+    )
+    # #737, 0022: 이 질문을 보탠 참여자. 시즌 주인의 질문과 이미 있던 질문은 NULL. 계정을 지우면
+    # NULL이 된다(답 있는 보탠 질문은 남는다).
+    added_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
