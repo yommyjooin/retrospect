@@ -18,21 +18,21 @@ import {
 } from '../flow-04/helpers';
 import { backButton } from '../create-polish/helpers';
 import { calendar, dateRow, dayButton } from '../date-time-desktop/helpers';
-import { DESKTOP, alertIn, button, expectNoSideScroll, pressTwice } from './helpers';
+import { DESKTOP, alertIn, button, expectNoOldWording, expectNoSideScroll, pressTwice } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 // 시계는 서울 2026-12-08 10:00, 기본 공개는 12-25(금) 저녁 7시
 const UNTIL_REVEAL = '공개될 때까지';
 const RANGE_LINE = '지금보다 늦고 공개일보다 늦지 않은 때로 골라 주세요.';
-const CHANGED = '질문을 보탤 수 있는 때를 바꿨어요';
+const CHANGED = '질문을 추가할 수 있는 때를 바꿨어요';
 const D = '2026-12-24T19:00:00+09:00';
 const D_VALUE = /12월 24일 목요일\s*·\s*저녁 7시까지/;
 const PUT = 'PUT /seasons/{id}/contribute-closes-at';
 
-/** 고칠 수 있는 "질문 보태기" 줄(이름이 줄 이름으로 시작하는 단추) */
-const row = (p: Page) => p.getByRole('button', { name: /^\s*질문 보태기/ });
-const sheet = (p: Page) => p.getByRole('dialog', { name: '질문 보태기', exact: true });
+/** 고칠 수 있는 "질문 추가하기" 줄(이름이 줄 이름으로 시작하는 단추) */
+const row = (p: Page) => p.getByRole('button', { name: /^\s*질문 추가하기/ });
+const sheet = (p: Page) => p.getByRole('dialog', { name: '질문 추가하기', exact: true });
 const untilReveal = (s: Locator) => s.getByRole('radio', { name: /^공개될 때까지/ });
 const pickDate = (s: Locator) => s.getByRole('radio', { name: /^날짜 정하기/ });
 
@@ -117,6 +117,19 @@ test.describe('step 4 of creating a season', () => {
 	});
 });
 
+test('create_step_4_and_its_sheet_never_use_the_old_wording', async ({ page }) => {
+	await installApi(page, { loggedIn: true });
+	await toStep4(page);
+	await expect(row(page)).toBeVisible();
+	await expectNoOldWording(page, '만들기 4단계');
+	const s = await openRowSheet(page);
+	await pickDate(s).click();
+	await setDateTime(s, '2026-12-26', '19:00');
+	await button(s, '저장').click();
+	await expect(s.getByText(RANGE_LINE, { exact: true })).toBeVisible();
+	await expectNoOldWording(page, '만들기 4단계 시트');
+});
+
 test.describe('season manage', () => {
 	const openManage = async (page: Page, seed: SeedSeason): Promise<FakeApi> => {
 		const api = await installApi(page, { loggedIn: true, seasons: [seed] });
@@ -131,6 +144,19 @@ test.describe('season manage', () => {
 		const y = async (l: Locator) => (await l.boundingBox())?.y ?? NaN;
 		expect(await y(row(page))).toBeGreaterThan(await y(manageRow(page, '공개일')));
 		expect(await y(row(page))).toBeLessThan(await y(manageRow(page, '공개일 질문')));
+	});
+
+	test('manage_row_sheet_and_toast_never_use_the_old_wording', async ({ page }) => {
+		await openManage(page, { contributeDeadline: D });
+		await expect(row(page)).toBeVisible();
+		await expectNoOldWording(page, '시즌 관리');
+		const s = await openRowSheet(page);
+		await expect(s.getByText('함께하는 사람이 질문을 추가할 수 있는 때예요.', { exact: true })).toBeVisible();
+		await expectNoOldWording(page, '시즌 관리 시트');
+		await untilReveal(s).click();
+		await button(s, '저장').click();
+		await expect(page.getByRole('status').filter({ hasText: CHANGED })).toBeVisible();
+		await expectNoOldWording(page, '시즌 관리 토스트');
 	});
 
 	test('until_reveal_replaces_a_chosen_deadline_with_one_null_request', async ({ page }) => {
@@ -177,7 +203,7 @@ test.describe('season manage', () => {
 	for (const { id, seed } of locked) {
 		test(`${id}_season_shows_only_the_value_not_a_button`, async ({ page }) => {
 			await openManage(page, seed);
-			await expect(page.getByText('질문 보태기', { exact: true })).toBeVisible();
+			await expect(page.getByText('질문 추가하기', { exact: true })).toBeVisible();
 			await expect(page.getByText(UNTIL_REVEAL, { exact: true })).toBeVisible();
 			await expect(row(page)).toHaveCount(0);
 		});
@@ -186,7 +212,7 @@ test.describe('season manage', () => {
 	test('only_me_season_has_no_row_and_changing_to_link_brings_it', async ({ page }) => {
 		await openManage(page, { visibility: 'private' });
 		await expect(manageRow(page, '누가')).toBeVisible();
-		await expect(page.getByText('질문 보태기', { exact: true })).toHaveCount(0);
+		await expect(page.getByText('질문 추가하기', { exact: true })).toHaveCount(0);
 		await manageRow(page, '누가').click();
 		const who = page.getByRole('dialog');
 		await who.getByRole('radio', { name: /^링크가 있는 사람/ }).click();
@@ -234,7 +260,7 @@ test.describe('season manage', () => {
 		await page.keyboard.press('Escape');
 		await expect(s).toHaveCount(0);
 		await expect(row(page)).toHaveCount(0);
-		await expect(page.getByText('질문 보태기', { exact: true })).toBeVisible();
+		await expect(page.getByText('질문 추가하기', { exact: true })).toBeVisible();
 	});
 
 	test('a_failed_save_keeps_the_sheet_and_the_chosen_card', async ({ page }) => {
@@ -294,7 +320,7 @@ test.describe('season manage', () => {
 
 	test('owner_editing_the_text_of_a_contributed_question_is_refused_without_breaking_the_screen', async ({ page }) => {
 		// 시즌 주인 화면은 지금 그대로다(범위 밖). 서버의 409 question_locked에서 화면이 무너지지 않는지만 본다
-		const added = q('귤껍질이 보탠 질문은?', 'present', { added_by_nickname: '귤껍질' });
+		const added = q('귤껍질의 새 질문은?', 'present', { added_by_nickname: '귤껍질' });
 		const api = await openManage(page, { others: ['귤껍질'], questions: [q('주인 질문은?', 'past'), added] });
 		await manageRow(page, '질문').click();
 		await questionCard(page, added.text).click();

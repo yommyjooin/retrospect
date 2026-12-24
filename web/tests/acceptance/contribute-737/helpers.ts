@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { installApi, type FakeApi, type FakeApiOptions, type Zone, type ZonedQuestion } from '../flow-02/fake-api';
 import { BEFORE_REVEAL_NOW, pinDeviceClock } from '../flow-01/helpers';
-import { escapeRe, openSheet, openYard, questionSheet } from '../flow-02/helpers';
+import { allTextAndLabels, escapeRe, openSheet, openYard, questionSheet } from '../flow-02/helpers';
 import { seedMine } from '../feedback-737/helpers';
 
 export { escapeRe, questionSheet };
@@ -13,22 +13,22 @@ export { escapeRe, questionSheet };
 export const DESKTOP = { viewport: { width: 1280, height: 800 }, hasTouch: false } as const;
 
 // ----- 문구(docs/content/737-participant-and-delete-copy.md) -----
-export const UNTIL_REVEAL_LINE = '공개될 때까지 보탤 수 있어요';
-export const GUIDE_LINE = '구역 끝에서 더하고, 내가 보탠 질문은 눌러 고치거나 밀어 지울 수 있어요.';
+export const UNTIL_REVEAL_LINE = '공개될 때까지 추가할 수 있어요';
+export const GUIDE_LINE = '구역 끝에서 추가하고, 내가 추가한 질문은 눌러 고치거나 밀어 지울 수 있어요.';
 export const LOCKED_LINE = '답이 있어 고칠 수 없어요';
-export const CLOSED_LINE = '지금은 질문을 보탤 수 없어요.';
+export const CLOSED_LINE = '지금은 질문을 추가할 수 없어요.';
 export const NOW_ANSWERED_LINE = '답이 생겨서 고치거나 지울 수 없어요';
 export const THIRTY_LINE = '질문은 30개까지 둘 수 있어요.';
 export const LAST_TITLE = '마지막 질문은 지울 수 없어요';
 export const LAST_BODY = '질문이 하나도 없는 시즌은 둘 수 없어서, 이 질문은 그대로 남아요.';
-export const ADDED_STATUS = '질문을 보탰어요';
+export const ADDED_STATUS = '질문을 추가했어요';
 export const DELETE_TITLE = '이 질문을 지울까요?';
 
 // ----- 시즌: 기기·서버 시계는 서울 2026-12-20 12:00, 공개는 12-25 저녁 7시 -----
 export const REVEAL_AT = '2026-12-25T19:00:00+09:00';
 /** 공개보다 5일 이른 마감(공개 − 72시간 = 12-22가 아니다) */
 export const DEADLINE = '2026-12-20T19:00:00+09:00';
-export const DEADLINE_LINE = '12월 20일 저녁 7시까지 보탤 수 있어요';
+export const DEADLINE_LINE = '12월 20일 저녁 7시까지 추가할 수 있어요';
 export const PASSED = '2026-12-20T11:59:59+09:00';
 
 const zq = (text: string, zone: Zone): ZonedQuestion => ({
@@ -101,7 +101,7 @@ export async function install(page: Page, o: WorldOptions = {}): Promise<World> 
 
 // ----- 질문 시트 -----
 export const contributeButton = (p: Page) =>
-	questionSheet(p).getByRole('button', { name: '질문 보태기', exact: true });
+	questionSheet(p).getByRole('button', { name: '질문 추가하기', exact: true });
 
 export async function openQuestionSheet(page: Page): Promise<void> {
 	await openYard(page);
@@ -122,7 +122,7 @@ export const list = (p: Page) =>
 		.filter({ hasText: '다가올 날' })
 		.last();
 
-/** 질문 목록을 연다(질문 시트의 "질문 보태기") */
+/** 질문 목록을 연다(질문 시트의 "질문 추가하기") */
 export async function openList(page: Page): Promise<void> {
 	await openQuestionSheet(page);
 	await contributeButton(page).click();
@@ -137,8 +137,8 @@ export const myRow = (p: Page, text: string) =>
 /** 이 질문 글이 이름에 든 단추(어떤 꼴이든) */
 export const anyRowButton = (p: Page, text: string) =>
 	list(p).getByRole('button', { name: new RegExp(escapeRe(text)) });
-/** 구역마다 끝의 "＋ 질문 더하기" 줄. 차례는 지난날·오늘·다가올 날 */
-export const addRows = (p: Page) => list(p).getByRole('button', { name: /질문 더하기/ });
+/** 구역마다 끝의 "질문 추가하기" 줄. 차례는 지난날·오늘·다가올 날 */
+export const addRows = (p: Page) => list(p).getByRole('button', { name: /질문 추가하기/ });
 export const ZONE_ORDER = { past: 0, present: 1, future: 2 } as const;
 /** 열린 칸(더하기 칸 또는 열린 줄의 글 칸). 한 화면에 하나다 */
 export const field = (p: Page) => list(p).getByRole('textbox');
@@ -198,6 +198,11 @@ export async function pressTwice(page: Page, target: Locator, how: 'tap' | 'mous
 	}
 	await page.touchscreen.tap(x, y);
 	await page.touchscreen.tap(x, y);
+}
+
+/** 화면에 쓰지 않는 말(대표 12-24, 문구 문서 "낱말"). 문서와 계약의 일 이름 "질문 보태기"는 그대로다 */
+export async function expectNoOldWording(page: Page, where: string): Promise<void> {
+	expect(await allTextAndLabels(page), where).not.toMatch(/보태기|보탠|보탤|보탰/);
 }
 
 export async function expectNoSideScroll(page: Page): Promise<void> {

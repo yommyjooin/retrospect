@@ -90,13 +90,13 @@ export const manageButton = (p: Page) => p.getByRole('button', { name: '관리',
 export const shareButton = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
 
 // --- 시즌 관리 ---
-/** 관리의 고칠 수 있는 줄: 이름이 그 줄 이름으로 시작하는 버튼. "공개일"은 "공개일 질문"과, "질문"은 "질문 보태기"(#737)와 가른다 */
+/** 관리의 고칠 수 있는 줄: 이름이 그 줄 이름으로 시작하는 버튼. "공개일"은 "공개일 질문"과, "질문"은 "질문 추가하기"(#737)와 가른다 */
 export const manageRow = (p: Page, label: '시즌 이름' | '질문' | '공개일' | '공개일 질문' | '누가') => {
 	const re =
 		label === '공개일'
 			? /^공개일(?!\s*질문)/
 			: label === '질문'
-				? /^질문(?!\s*(다듬기|더하기|보태기))/
+				? /^질문(?!\s*(다듬기|더하기|추가하기))/
 				: new RegExp(`^${escapeRe(label)}`);
 	return p.getByRole('button', { name: re });
 };

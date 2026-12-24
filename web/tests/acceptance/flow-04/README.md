@@ -262,4 +262,4 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 |---|---|
 | `fake-api.ts`: `contributeClosesAt(reveal, deadline)`, `SeedSeason.contributeDeadline`, `PUT /seasons/{id}/contribute-closes-at`, `POST /seasons`의 `contribute_closes_at`, 질문의 `added_by_nickname`(보탠 질문의 글 고치기는 `409 question_locked`), 요약의 새 키 | 계약의 새 모양 |
 | `manage-fields.e2e.ts` `owner_can_still_add_after_the_contribute_deadline_before_reveal` | 마감이 지난 상태를 공개 − 72시간 대신 `contributeDeadline`으로 만든다. 기대는 그대로다 |
-| `helpers.ts` `manageRow(p, '질문')` | 새 줄 "질문 보태기"를 함께 잡지 않게 뺀다 |
+| `helpers.ts` `manageRow(p, '질문')` | 새 줄 "질문 추가하기"를 함께 잡지 않게 뺀다 |

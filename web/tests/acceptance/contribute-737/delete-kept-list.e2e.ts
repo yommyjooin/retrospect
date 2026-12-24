@@ -2,12 +2,12 @@
 // 명세: flows 12 "지워지지 않는 것 (접힌 목록, 12-24 #737)" 시험 1–7, 문구 737-participant-and-delete-copy.md (2). 초대장 항목은 아직 없다(PM 12-24).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type DeletePreview, type FakeApi } from '../flow-04/fake-api';
-import { DESKTOP, expectNoSideScroll } from './helpers';
+import { DESKTOP, expectNoOldWording, expectNoSideScroll } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-const DELETED_ROW = '내가 보탠 질문 중 답이 없는 것';
-const KEPT_QUESTION = '내가 보탠 질문 중 답이 달린 것과, 시즌에 남은 하나뿐인 질문은 닉네임 없이 시즌에 남아요.';
+const DELETED_ROW = '내가 추가한 질문 중 답이 없는 것';
+const KEPT_QUESTION = '내가 추가한 질문 중 답이 달린 것과, 시즌에 남은 하나뿐인 질문은 닉네임 없이 시즌에 남아요.';
 const KEPT_SEASON = '남의 답이 있는 내 시즌은 이름과 질문, 남의 답이 남아요. 위의 "주인 없이 남는 시즌"이에요.';
 const KEPT_IMAGES =
 	'이미 내려받거나 보낸 단체 사진과 공유 이미지는 그대로 남아요. 이미 나간 것이라 지울 수 없어요.';
@@ -116,6 +116,13 @@ test('coming_back_after_giving_up_finds_the_list_folded', async ({ page }) => {
 	await link.click();
 	await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
 	await expect(await region(page)).toBeHidden();
+});
+
+test('delete_preview_never_uses_the_old_wording', async ({ page }) => {
+	await openPreview(page, WITH_KEPT);
+	await toggle(page).click();
+	await expect(page.getByText(KEPT_QUESTION, { exact: true })).toBeVisible();
+	await expectNoOldWording(page, '계정 삭제 미리 보기');
 });
 
 test.describe('computer', () => {

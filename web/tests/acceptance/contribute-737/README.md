@@ -5,19 +5,21 @@
 명세: `docs/design/flows/10-season-manage.md` "질문 보태기 마감 정하기"·"참여자 보기", `05-questions.md` 참여자 줄, `02-yard-before.md` "목록 맨 아래", `12-more.md` "지워지지 않는 것". 문구: `docs/content/737-participant-and-delete-copy.md`. 계약: `seasons.md`·`answers.md` "질문 보태기 (#737)".
 가짜 API: 참여자는 `../flow-02/fake-api.ts`, 시즌 주인과 계정 삭제는 `../flow-04/fake-api.ts`. `fake-contract.test.ts`가 두 가짜를 계약과 견준다.
 
+화면 말은 "질문 추가하기"다(대표 12-24). flows에 남은 "질문 보태기"류와 다르면 문구 문서가 이긴다. "질문 보태기"는 문서와 계약의 일 이름이다. 칸의 단추는 시즌 주인 화면과 같은 "더하기"다(문구 11번 "나머지는 같다").
+
 ## 구현이 맞춰야 할 공개 이름
 
 | 자리 | 이름 |
 |---|---|
-| 질문 시트 맨 아래 | `button` "질문 보태기" |
+| 질문 시트 맨 아래 | `button` "질문 추가하기" |
 | 참여자 화면 | `heading` "질문 목록", `button` "질문 시트로 돌아가기" |
 | 닫힌 내 줄 | `button` "{질문 글}, 열기"(10 "밀기의 대안") |
-| 구역 끝 더하기 줄 | `button`, 이름에 "질문 더하기", 차례는 지난날·오늘·다가올 날 |
+| 구역 끝 더하기 줄 | `button`, 이름에 "질문 추가하기", 차례는 지난날·오늘·다가올 날 |
 | 칸 | `textbox` 하나, `button` "더하기"·"취소" / 열린 줄 "저장"·"접기"·"지우기", 구역은 `radio` "지난날"·"오늘"·"다가올 날" |
 | 지우기 확인 | `dialog` "이 질문을 지울까요?", `button` "지우기"·"그대로 두기" |
 | 마지막 질문 안내 | `dialog` "마지막 질문은 지울 수 없어요", `button` "닫기" |
 | 오류 한 줄 / 더한 뒤 알림 | `role="alert"` / `role="status"` |
-| 시즌 주인 줄과 시트 | `button` 이름이 "질문 보태기"로 시작하고 값이 든다, `dialog` "질문 보태기", `radio` "공개될 때까지"·"날짜 정하기", `button` "저장" |
+| 시즌 주인 줄과 시트 | `button` 이름이 "질문 추가하기"로 시작하고 값이 든다, `dialog` "질문 추가하기", `radio` "공개될 때까지"·"날짜 정하기", `button` "저장" |
 | 계정 삭제 | `heading` 안 `button` "지워지지 않는 것", `aria-controls` 영역 안 `listitem` |
 
 ## 문장 ↔ 시험
@@ -46,6 +48,7 @@
 | 마지막 질문 | participant-change | `last_question_refusal_…` |
 | 이중 누름은 요청 한 번 | participant-change | `{add,save,delete}_twice_by_{tap,mouse}_sends_one_request` |
 | 390과 1280 | participant-list | `question_list_fits_and_works_at_width_{390,1280}` |
+| 화면에 "보태기·보탠·보탤·보탰"이 없다 | -change, deadline, delete-kept-list | `participant_screens_never_use_…`, `create_step_4_and_its_sheet_never_use_…`, `manage_row_sheet_and_toast_never_use_…`, `delete_preview_never_uses_the_old_wording` |
 
 ### 질문 보태기 마감 정하기 (10 시험 1–9, `deadline.e2e.ts`)
 

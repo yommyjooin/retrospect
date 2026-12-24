@@ -29,6 +29,7 @@ import {
 	backToSheet,
 	button,
 	contributeButton,
+	expectNoOldWording,
 	field,
 	install,
 	list,
@@ -64,7 +65,7 @@ test.describe('adding', () => {
 		expect(api.callsTo(POST).map((c) => c.body)).toEqual([{ text: NEW, zone: 'present' }]);
 		expect(await top(page, NEW)).toBeGreaterThan(await top(page, MINE));
 		expect(await top(page, NEW)).toBeLessThan(await top(page, OWNER_FUTURE));
-		// ←로 돌아가면 질문 시트 목록에도 있고 포커스는 "질문 보태기"
+		// ←로 돌아가면 질문 시트 목록에도 있고 포커스는 "질문 추가하기"
 		await backToSheet(page).click();
 		await expect(listHeading(page)).toHaveCount(0);
 		await expect(questionSheet(page).getByText(NEW, { exact: true })).toBeVisible();
@@ -118,6 +119,28 @@ test.describe('adding', () => {
 	});
 });
 
+test('participant_screens_never_use_the_old_wording_while_adding_and_after_a_refusal', async ({ page }) => {
+	const { api } = await install(page);
+	await openList(page);
+	await expectNoOldWording(page, '질문 목록');
+	await openAdd(page, 'present');
+	await field(page).fill(NEW);
+	await button(list(page), '더하기').click();
+	await expect(page.getByRole('status').filter({ hasText: ADDED_STATUS })).toHaveCount(1);
+	await expectNoOldWording(page, '추가한 뒤');
+	await backToSheet(page).click();
+	await expect(contributeButton(page)).toBeVisible();
+	await expectNoOldWording(page, '질문 시트');
+	await contributeButton(page).click();
+	await expect(listHeading(page)).toBeVisible();
+	await openAdd(page, 'present');
+	await field(page).fill('거절되는 질문은?');
+	api.contributeDeadline = PASSED;
+	await button(list(page), '더하기').click();
+	await expect(alertIn(list(page))).toHaveText(CLOSED_LINE);
+	await expectNoOldWording(page, '거절 뒤');
+});
+
 test.describe('refusals keep what was typed', () => {
 	const closings = [
 		{ id: 'contribute_closed', close: (a: { contributeDeadline: string | null }) => (a.contributeDeadline = PASSED) },
@@ -134,7 +157,7 @@ test.describe('refusals keep what was typed', () => {
 			await expect(alertIn(list(page))).toHaveText(CLOSED_LINE);
 			await expect(field(page)).toHaveValue(NEW);
 			await expect(addRows(page)).toHaveCount(0);
-			await expect(list(page).getByText(/까지 보탤 수 있어요/)).toHaveCount(0);
+			await expect(list(page).getByText(/까지 추가할 수 있어요/)).toHaveCount(0);
 			await expect(list(page).getByText(GUIDE_LINE, { exact: true })).toHaveCount(0);
 			// 내 줄도 단추가 아니다. 잠김 한 줄도 없다
 			await expect(rowText(page, MINE)).toBeVisible();

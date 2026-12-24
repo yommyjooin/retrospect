@@ -70,7 +70,7 @@ test.describe('who sees the contribute button', () => {
 			await openQuestionSheet(page);
 			await expect.poll(() => api.callsTo(SUMMARY).length).toBeGreaterThan(0);
 			await expect(contributeButton(page)).toHaveCount(0);
-			await expect(questionSheet(page).getByText(/보탤 수|보태기/)).toHaveCount(0);
+			await expect(questionSheet(page).getByText(/추가할 수|추가하기|보태기/)).toHaveCount(0);
 		});
 	}
 
@@ -104,7 +104,7 @@ test.describe('line at the top', () => {
 	test('deadline_with_minutes_shows_the_minutes', async ({ page }) => {
 		await install(page, { contributeDeadline: '2026-12-22T19:28:00+09:00' });
 		await openList(page);
-		await expect(list(page).getByText('12월 22일 저녁 7시 28분까지 보탤 수 있어요', { exact: true })).toBeVisible();
+		await expect(list(page).getByText('12월 22일 저녁 7시 28분까지 추가할 수 있어요', { exact: true })).toBeVisible();
 	});
 
 	test.describe('device outside Seoul', () => {
@@ -206,7 +206,7 @@ test.describe('thirty questions', () => {
 		await expect(addRows(page)).toHaveCount(0);
 		await expect(list(page).getByText(THIRTY_LINE, { exact: true })).toHaveCount(1);
 		await expect(list(page).getByText(/하나를 빼면/)).toHaveCount(0);
-		// ←: "질문 보태기" 단추가 없어졌으므로 질문 시트에는 문장이 있다
+		// ←: "질문 추가하기" 단추가 없어졌으므로 질문 시트에는 문장이 있다
 		await backToSheet(page).click();
 		await expect(listHeading(page)).toHaveCount(0);
 		await expect(contributeButton(page)).toHaveCount(0);
