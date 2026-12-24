@@ -64,6 +64,8 @@ export function createDraftStore(deps: {
 	/** 마지막 로그인 때 다른 계정의 글이라 지운 자리(#757). 메모리에만 둔다 */
 	let dropped = new Set<DraftKey>();
 	let loginSettled: Promise<void> = Promise.resolve();
+	/** 기기 저장에서 불러온 글의 주인(#757). 이어 쓸 때 계정이 없어도(401 뒤) 그 글의 주인을 잇는다. 글을 지우면 잊는다 */
+	const storedOwners = new Map<DraftKey, string>();
 
 	async function save(key: DraftKey): Promise<void> {
 		const t = timers.get(key);
@@ -83,6 +85,7 @@ export function createDraftStore(deps: {
 	}
 
 	function forget(key: DraftKey): void {
+		storedOwners.delete(key);
 		const t = timers.get(key);
 		if (t !== undefined) clearTimeout(t);
 		timers.delete(key);
@@ -115,7 +118,7 @@ export function createDraftStore(deps: {
 				body: e.body,
 				updatedAt: new Date().toISOString(),
 				// 세션이 끝난 뒤(401)에도 이 탭에서 이어 쓴 글은 처음 쓴 계정의 글이다. 로그인 전부터 쓴 글(주인 없음)은 그대로 주인이 없다
-				ownerUserId: e.ownerUserId ?? memory.get(key)?.ownerUserId ?? null,
+				ownerUserId: e.ownerUserId ?? memory.get(key)?.ownerUserId ?? storedOwners.get(key) ?? null,
 				baseAnswerId: e.baseAnswerId,
 				...(e.loaded ? { loaded: true } : {})
 			});
@@ -132,7 +135,9 @@ export function createDraftStore(deps: {
 			const mem = memory.get(key);
 			if (mem) return mem;
 			try {
-				return await storage.get(key);
+				const d = await storage.get(key);
+				if (d?.ownerUserId) storedOwners.set(key, d.ownerUserId);
+				return d;
 			} catch {
 				return null;
 			}
@@ -145,6 +150,7 @@ export function createDraftStore(deps: {
 		},
 		async clearAll() {
 			dropped = new Set();
+			storedOwners.clear();
 			for (const k of [...memory.keys()]) forget(k);
 			const keys = (await storage.keys('draft:')) as DraftKey[];
 			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);
@@ -182,6 +188,7 @@ export function createDraftStore(deps: {
 				for (const [k, d] of await storedDrafts()) {
 					if (!foreign(d)) continue;
 					now.add(k);
+					storedOwners.delete(k);
 					await removeQuietly(k);
 				}
 			})();

@@ -136,3 +136,54 @@ describe('로그인 때 다른 계정의 글(#757)', () => {
 		expect(await store.droppedByLogin(at)).toBe(true);
 	});
 });
+
+describe('새로고침 뒤 이어 쓴 글의 주인(#757)', () => {
+	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
+
+	async function stored(owner: string | null) {
+		const fake = fakeStorage();
+		const first = createDraftStore({ storage: fake.storage, lifecycle });
+		first.edit({ ...at, body: 'A의 글', ownerUserId: owner, baseAnswerId: null });
+		await first.flush();
+		first.dispose();
+		// 새로고침: 메모리가 비고 기기 저장만 남는다
+		return { fake, store: createDraftStore({ storage: fake.storage, lifecycle }) };
+	}
+
+	it('불러온 글을 계정 없이 이어 써도 저장된 글의 주인을 잇는다', async () => {
+		const { store } = await stored('A');
+		await store.load(at);
+		store.edit({ ...at, body: '이어 씀', ownerUserId: null, baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBe('A');
+		await store.onLogin('B');
+		expect(await store.droppedByLogin(at)).toBe(true);
+	});
+
+	it('로그인한 계정이 쓰면 그 계정이 주인이다', async () => {
+		const { store } = await stored('A');
+		await store.load(at);
+		store.edit({ ...at, body: '이어 씀', ownerUserId: 'B', baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBe('B');
+	});
+
+	it('글을 지우면 주인도 잊는다. 주인 없던 글은 계속 주인이 없다', async () => {
+		const { store } = await stored('A');
+		await store.load(at);
+		await store.discard(at);
+		store.edit({ ...at, body: '새 글', ownerUserId: null, baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBeNull();
+		const none = await stored(null);
+		await none.store.load(at);
+		none.store.edit({ ...at, body: '이어 씀', ownerUserId: null, baseAnswerId: null });
+		expect((await none.store.load(at))?.ownerUserId).toBeNull();
+	});
+
+	it('기기 저장을 읽지 못하면 지금과 같다(주인 없음)', async () => {
+		const { storage } = fakeStorage();
+		const broken: typeof storage = { ...storage, get: () => Promise.reject(new Error('read')) };
+		const store = createDraftStore({ storage: broken, lifecycle });
+		expect(await store.load(at)).toBeNull();
+		store.edit({ ...at, body: '쓴 글', ownerUserId: null, baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBeNull();
+	});
+});
