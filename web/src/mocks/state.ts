@@ -102,6 +102,13 @@ export const state = {
 	nicknameFailedOnce: false,
 	/** 수락된(200) 닉네임 제안 요청 시각(ms). 아이콘 후보와 따로 센다 (#283) */
 	suggestionAcceptedAt: [] as number[],
+	/**
+	 * 보탠 질문(#737): 질문 id → 보탠 사람. 처음 하나는 다른 참여자(몽글)가 보탠 질문이다(보탠 사람 줄을 손으로 볼 때).
+	 * mine이면 내가 보탠 질문이다. 질문 목록은 QUESTIONS 하나이므로 보태면 그 배열에 더한다(새로 읽으면 처음으로)
+	 */
+	contributed: {} as Record<string, { nickname: string; mine: boolean }>,
+	/** 시즌 주인이 정한 보태기 마감(ISO). null이면 공개 때까지. 모의 예시 시즌의 값(참여자 보기 맨 위 줄, #737) */
+	contributeDeadline: null as string | null,
 	/** 참여자에게 마지막으로 시즌 요약을 준 시각(ms). null이면 아직 처음(새 답 반짝임 흉내, #190) */
 	lastSummaryAt: null as number | null,
 	/** 연출 본 기록: 정규화한 초대 코드 → reveal_seen_at(계약 answers POST /invites/{code}/reveal-seen, #190) */
@@ -113,6 +120,9 @@ export const state = {
 	/** __Host-kakao_state 쿠키 흉내: 마지막 start의 state와 목적. 카카오 엔드포인트 응답마다 지운다 */
 	kakaoState: null as { state: string; purpose: 'login' | 'account_delete' } | null
 };
+
+// 예시 시즌의 보탠 질문 하나(다가올 날 끝): 다른 참여자가 보탠 줄을 손으로 볼 때
+state.contributed[QUESTIONS[10]!.id] = { nickname: '몽글', mine: false };
 
 const CARRY_KEY = 'mock:kakao';
 /** 가짜 카카오 화면 주소(routes/dev/kakao) */

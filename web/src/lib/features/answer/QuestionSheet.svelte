@@ -55,6 +55,11 @@
 		fold?: ZoneFold;
 		/** 시트 안 스크롤 자리. 글쓰기를 열면 시트가 내려가므로 마당 화면이 들고 있다가 남기고 돌아왔을 때 되돌린다(#737 F4) */
 		scrollTop?: number;
+		/** 질문 보태기 열림(서버 `viewer.can_contribute`, #737). true일 때만 [질문] 맨 아래 "질문 보태기" 단추(30개가 차면 문장) */
+		canContribute?: boolean;
+		oncontribute?: () => void;
+		/** 질문 목록(참여자 보기)에서 ←로 돌아왔다: 스크롤 자리를 되돌리고 "질문 보태기"(없으면 마지막 줄)에 초점. 열 때만 읽는다 */
+		restoreContribute?: boolean;
 	};
 
 	let {
@@ -75,7 +80,10 @@
 		closed = false,
 		restore = null,
 		fold = new ZoneFold(),
-		scrollTop = $bindable(0)
+		scrollTop = $bindable(0),
+		canContribute = false,
+		oncontribute,
+		restoreContribute = false
 	}: Props = $props();
 
 	function rowLabel(q: SeasonQuestion): string {
@@ -161,6 +169,26 @@
 		});
 	});
 
+	/** 30개가 찼다(보이는 공개 전 질문): 버튼 자리에 문장만 */
+	const full = $derived(shown.length >= 30);
+
+	// 질문 목록에서 돌아왔다: 스크롤 자리를 되돌리고 "질문 보태기"에 초점(없어졌으면 마지막 줄)
+	let restoredContribute = false;
+	$effect(() => {
+		if (!settled || restoredContribute || !restoreContribute || !list) return;
+		restoredContribute = true;
+		const top = untrack(() => scrollTop);
+		void tick().then(() => {
+			const el = scroller();
+			if (el) el.scrollTop = top;
+			const target =
+				list?.querySelector<HTMLElement>('[data-contribute]') ??
+				[...(list?.querySelectorAll<HTMLElement>('.row') ?? [])].at(-1) ??
+				null;
+			target?.focus({ preventScroll: true });
+		});
+	});
+
 	function onTabKey(e: KeyboardEvent) {
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 		e.preventDefault();
@@ -239,6 +267,13 @@
 					{/each}
 						</ul>
 					{/each}
+					{#if canContribute && !closed}
+						{#if full}
+							<p class="thirty">{messages.contributeFull}</p>
+						{:else}
+							<button type="button" class="btn line contribute" data-contribute onclick={oncontribute}>{messages.contribute}</button>
+						{/if}
+					{/if}
 				</div>
 			{/if}
 		{:else if people.length > 0}
@@ -402,6 +437,14 @@
 	}
 	.invite {
 		margin: 20px 0 24px;
+	}
+	.contribute {
+		margin: 20px 0 0;
+	}
+	.thirty {
+		margin: 20px 0 0;
+		font: var(--t-body);
+		color: var(--tx-sub);
 	}
 	.lead + .invite {
 		margin-top: 4px;

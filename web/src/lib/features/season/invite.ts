@@ -15,6 +15,7 @@ import {
 import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { dayLabel } from '#lib/ui/day.js';
+import { readContributeViewer, readQuestionMeta, type ContributeViewer, type QuestionMeta } from './contribute';
 import type { LoadFailure } from '#lib/ui/messages.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
@@ -67,6 +68,10 @@ export interface SeasonViewer {
 	readonly hasNewAnswers: boolean;
 	/** 이 시즌의 공개일 연출을 본 기록이 있음(계약 answers 시즌 요약 viewer.reveal_seen, #190). 흐름 03이 연출을 한 번만 열 때 쓴다 */
 	readonly revealSeen: boolean;
+	/** 질문 보태기 값(계약 answers "질문 보태기 (#737)"). 열림 여부와 마감 시각은 서버 값이다. 새 키가 없는 옛 응답은 보탤 수 없음 */
+	readonly contribute: ContributeViewer;
+	/** 질문 id → 보탠 사람·내 보탠 질문·잠김(요약 질문 줄). 새 키가 없으면 모두 보탠 질문이 아님 */
+	readonly questionMeta: ReadonlyMap<string, QuestionMeta>;
 }
 
 export type { LoadFailure };
@@ -183,7 +188,9 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
 			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : []),
 			hasNewAnswers: summaryHasNewAnswers(s),
-			revealSeen: res.data.viewer.reveal_seen
+			revealSeen: res.data.viewer.reveal_seen,
+			contribute: readContributeViewer(res.data.viewer),
+			questionMeta: new Map((s?.questions ?? []).map((q): [string, QuestionMeta] => [q.question_id, readQuestionMeta(q)]))
 		}
 	};
 }

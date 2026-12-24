@@ -93,6 +93,15 @@
 		normalizeInviteCode,
 		revealDay,
 		seasonMessages,
+		changeContributed,
+		contributeMessages,
+		contributeQuestion,
+		deadlineLine,
+		deleteContributed,
+		participantRows,
+		QuestionList,
+		type ContributeResult,
+		type ZoneWire,
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
@@ -628,9 +637,10 @@
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
 	let readTab = $state<'questions' | 'people'>('questions');
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer);
+	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.contribute);
 
 	function openSheet() {
+		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'questions'; // 새로 열면 늘 [질문] 칸. 사람별에서 돌아오는 길은 이 함수를 안 지난다
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
@@ -638,6 +648,7 @@
 
 	/** 31명 이상 팻말: 읽기 시트를 [함께한 사람] 칸으로 연다(#282) */
 	function openPeople() {
+		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'people';
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
@@ -649,6 +660,42 @@
 			void replaceState('', { ...page.state, sheet: { id: SHEET_ID, size: sheetSize } });
 		}
 	});
+
+	// --- 질문 보태기(참여자 질문 목록, #737) ---
+	/** 질문 목록에서 ←로 돌아왔다: 질문 시트가 스크롤 자리와 "질문 보태기" 초점을 되돌린다 */
+	let restoreContribute = $state(false);
+	/** 질문 목록이 열려 있다. 공개 뒤에는 열지 않는다(공개 후 시트가 이 목록을 대신한다) */
+	const contributeOpen = $derived(page.state.contribute === true && !revealed && season !== null && viewer !== null);
+	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
+	const contributeLine = $derived.by(() => {
+		const line = season && viewer ? deadlineLine(viewer.contribute.closesAt, season.revealAt, Date.now()) : null;
+		return line ? contributeMessages.closesLine(line) : null;
+	});
+
+	function openContribute() {
+		restoreContribute = true;
+		void pushState('', { sheet: page.state.sheet, contribute: true });
+	}
+
+	/** 요청 뒤 질문 글(초대 응답)과 요약(보태기 값)을 서버 값으로 다시 받는다. 열림 여부는 이 값만 따른다 */
+	async function refreshContribute(): Promise<void> {
+		const code = season?.code;
+		if (!code) return;
+		const [inv, sum] = await Promise.all([loadInvite(code), loadViewer(code)]);
+		if (season?.code !== code) return;
+		if (inv.kind === 'ok') season = { ...season, questions: inv.value.questions };
+		if (sum.kind === 'ok' && viewer !== null) viewer = { ...viewer, contribute: sum.value.contribute, questionMeta: sum.value.questionMeta };
+		else if (sum.kind === 'unauthorized') markLoggedOut();
+	}
+
+	/** 요청 하나를 보내고, 성공이거나 서버 상태가 바뀌었을 수 있는 거절이면 목록을 다시 받은 뒤 결과를 돌려준다 */
+	async function contributeThen(run: (code: string) => Promise<ContributeResult>): Promise<ContributeResult> {
+		const code = season?.code;
+		if (!code) return { ok: false, kind: 'failed' };
+		const res = await run(code);
+		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
+		return res;
+	}
 
 	// --- 종이 글쓰기 ---
 	/** 글쓰기 모양: new 새 답 쓰기 / read 내 답 읽기 / edit 내 답 고치기(#479) */
@@ -1846,6 +1893,20 @@
 			restore={restoreQ}
 			fold={zoneFold}
 			bind:scrollTop={questionScroll}
+			canContribute={viewer?.contribute.canContribute === true}
+			oncontribute={openContribute}
+			{restoreContribute}
+		/>
+	{/if}
+	{#if contributeOpen && season && viewer}
+		<QuestionList
+			rows={contributeRows}
+			open={viewer.contribute.canContribute}
+			topLine={contributeLine}
+			onback={() => history.back()}
+			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone))}
+			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch))}
+			ondelete={(id: string) => contributeThen((code) => deleteContributed(code, id))}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}

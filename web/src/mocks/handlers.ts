@@ -11,6 +11,7 @@ import { authHandlers } from './auth';
 import { authMethodsHandlers } from './auth-methods';
 import { azitHandlers } from './azit';
 import { commentHandlers } from './comments';
+import { contributeHandlers } from './contribute';
 import { profileHandlers } from './profile';
 import { reportHandlers } from './reports';
 import { seasonHandlers } from './seasons';
@@ -24,6 +25,7 @@ export const handlers = [
 	...authMethodsHandlers,
 	...profileHandlers,
 	...seasonHandlers,
+	...contributeHandlers,
 	...answerHandlers,
 	...commentHandlers,
 	...azitHandlers,
