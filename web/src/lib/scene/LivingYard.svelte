@@ -6,7 +6,7 @@
 	  둘레 6px를 더한다(얼굴 공 둘레 포함). 마운트 때 한 번이 아니라 배치가 바뀔 때마다(관찰자) 다시 읽고, 구역이 달라졌으면 같은 씨앗으로 계획을 다시 짠다.
 	- 시계: `requestAnimationFrame`이 부르는 `createFrameLoop`의 dt를 쌓은 값. `paused`(멈춤 단추·시트가 덮음)이면 루프를 세우고 그림을 그대로 둔다.
 	- 움직임 줄이기: 루프 없음. 계획의 `still()`(출연진 하나 + 발자국 두세 개)을 한 번 칠한다.
-	- 성능 예산(시안): 평균 프레임이 24ms를 넘으면 하늘 사건부터, 다음에 땅 사건을 끈다. 끄면 이 방문에서는 다시 켜지 않는다.
+	- 성능 예산(시안): 평균 프레임이 24ms를 넘으면 앞 눈 겹, 하늘 사건, 땅 사건 차례로 끈다. 끄면 이 방문에서는 다시 켜지 않는다.
 	- 누름을 받지 않고(pointer-events: none) 화면 읽기에서 숨는다(aria-hidden). 글자가 없다.
 -->
 <script lang="ts">
@@ -15,6 +15,7 @@
 	import { createFrameLoop } from './motion/frame-loop';
 	import {
 		createLivingYard,
+		livingLayersAfterDrops,
 		livingStrips,
 		STEP_MS,
 		type LivingBox,
@@ -27,14 +28,16 @@
 	type Props = {
 		/** 멈춤: 멈춤 단추를 눌렀거나 시트가 덮고 있다. 그림은 그대로 두고 시계를 세운다 */
 		paused?: boolean;
+		/** 느려서 끈 단계 수(0부터). 끄는 차례: 앞 눈 겹 → 하늘 사건 → 땅 사건. 앞 눈 겹은 마당이 이 값으로 끈다(#737 F7a) */
+		drops?: number;
 	};
-	let { paused = false }: Props = $props();
+	let { paused = false, drops = $bindable(0) }: Props = $props();
 
 	/** 금지 구역 둘레(CSS px). 얼굴 공 둘레 6px(시안 R1 "바깥 반지름 +6px")와 같다 */
 	const ZONE_PAD = 6;
 	const ZONE_SELECTOR =
 		'[data-living-block], button, a[href], [role="button"], [role="status"], header, [role="banner"], nav, [role="navigation"]';
-	/** 평균 프레임이 이 값(ms)을 넘으면 하늘 → 땅 순서로 끈다 */
+	/** 평균 프레임이 이 값(ms)을 넘으면 앞 눈 겹 → 하늘 → 땅 순서로 끈다 */
 	const SLOW_MS = 24;
 	const SLOW_WINDOW = 60;
 	/** 처음 이만큼의 프레임은 세지 않는다(열 때의 렌더·레이아웃이 평균을 올린다) */
@@ -137,7 +140,7 @@
 		repaintAll({ moving: s.figure ? [s.figure] : [], footprints: s.footprints });
 	}
 
-	/** 느린 기기: 평균 프레임이 24ms를 넘으면 하늘 사건부터, 다음에 땅 사건을 끈다. 한 번 끄면 이 방문에서는 다시 켜지 않는다 */
+	/** 느린 기기: 평균 프레임이 24ms를 넘으면 앞 눈 겹, 하늘 사건, 땅 사건 차례로 끈다. 한 번 끄면 이 방문에서는 다시 켜지 않는다 */
 	function watchSpeed(dt: number) {
 		if (dt <= 0) return;
 		frames += 1;
@@ -145,9 +148,11 @@
 		slowSum += dt;
 		slowCount += 1;
 		if (slowCount < SLOW_WINDOW) return;
-		if (slowSum / slowCount > SLOW_MS) {
-			if (!off.sky) off.sky = true;
-			else off.ground = true;
+		if (slowSum / slowCount > SLOW_MS && drops < 3) {
+			drops += 1;
+			const left = livingLayersAfterDrops(drops);
+			off.sky = !left.includes('sky');
+			off.ground = !left.includes('ground');
 			frameKey = '';
 		}
 		slowSum = 0;
