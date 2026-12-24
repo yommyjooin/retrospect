@@ -85,9 +85,9 @@ async function expectNoOldNames(page: Page): Promise<void> {
     expect(text, `관리 화면에 "${old}" 없음`).not.toContain(old);
 }
 
-/** 1월 8일 꼴 날짜(요일·시각이 붙어도 된다) 뒤에 "까지"로 끝나는 값 */
+/** 1월 8일 꼴 날짜(시각이 붙어도 된다) 뒤에 "까지"로 끝나는 값. 요일은 없다(12-24 #737 PM 결정) */
 const untilValue = (m: number, d: number) =>
-  new RegExp(`${m}월\\s*${d}일[^\\n]*까지\\s*$`);
+  new RegExp(`${m}월\\s*${d}일(?![^\\n]*요일)[^\\n]*까지\\s*$`);
 
 test.describe("answer receiving period row (#737 copy 1-7)", () => {
   test("the_row_is_named_answer_receiving_period_and_its_value_ends_with_until", async ({
@@ -168,6 +168,21 @@ test.describe("answer receiving period row (#737 copy 1-7)", () => {
     ).toBeVisible();
     await expect(page.getByText(untilValue(12, 4)).first()).toBeVisible();
   });
+});
+
+test("the_period_value_is_exactly_year_date_time_and_until_without_a_weekday", async ({
+  page,
+}) => {
+  // 12-24 #737 PM 결정: 요일을 빼 390에서 한 줄에 든다(한 줄은 ../feedback-730/manage-table-rows.e2e.ts)
+  await openManage(page, {
+    revealAt: "2027-11-28T19:53:00+09:00",
+    pastSeasonAt: "2027-12-25T19:53:00+09:00",
+  });
+  const text = (await transitionRow(page).innerText())
+    .replace(/›/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  expect(text).toBe(`${COPY[1]} 2027년 12월 25일 저녁 7시 53분까지`);
 });
 
 test.describe("stop receiving answers (#737 copy 8-15)", () => {
