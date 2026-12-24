@@ -763,8 +763,12 @@
 	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
 	const solo = $derived(owner?.visibility === 'private');
 
-	const writerState = (questionId: string, view: WriterView) =>
-		view === 'new' ? { questionId } : { questionId, view };
+	/** `depth`: 이 글쓰기가 쌓은 기록 칸 수가 기본(새·읽기 1, 고치기 2)과 다를 때만 적는다. 새로고침이 고치기 기록을 읽기로 바꿔도 칸 수는 그대로 안다(#737 QA) */
+	const writerState = (questionId: string, view: WriterView, depth?: 1 | 2) => ({
+		questionId,
+		...(view === 'new' ? {} : { view }),
+		...(depth !== undefined ? { depth } : {})
+	});
 
 	/**
 	 * 기록 하나를 쌓거나(replace면 바꿔) 새로고침해도 이 상태로 다시 열리게 한다(persistState, 03 "새로고침").
@@ -1118,8 +1122,10 @@
 	 */
 	let closingWriter = false;
 	// 닫기가 끝났다(글쓰기 기록이 없어졌다): 다음 글쓰기는 다시 닫을 수 있다
+	// 글쓰기 기록이 바뀌면(기록 이동이 끝나 page.state가 새로 들어오면) 막음을 푼다. 시간으로 풀지 않는다
 	$effect(() => {
-		if (page.state.writer === undefined) closingWriter = false;
+		void page.state.writer;
+		untrack(() => (closingWriter = false));
 	});
 	function closeWriter() {
 		// 닫는 중에 × 를 또 누르면(두 번 누름) 기록을 한 번 더 돌아 마당 밖으로 나간다: 닫힘이 끝날 때까지 한 번만(#737 QA 7)
@@ -1134,7 +1140,7 @@
 	}
 
 	/** 글쓰기가 쌓은 기록 칸 수: 고치기 기록이 있으면 읽기 기록 위에 하나 더(#737 F6) */
-	const writerDepth = () => (page.state.writer?.view === 'edit' ? 2 : 1);
+	const writerDepth = () => page.state.writer?.depth ?? (page.state.writer?.view === 'edit' ? 2 : 1);
 
 	/** 확인 시트 "나가기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
 	function stopEditing() {
@@ -1163,7 +1169,7 @@
 		const init = await prepareWriter(qid, 'read');
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
-		void keepState({ ...page.state, writer: writerState(qid, 'read') }, true);
+		void keepState({ ...page.state, writer: writerState(qid, 'read', page.state.writer?.depth) }, true);
 		applyWriter(init);
 	}
 
@@ -1206,7 +1212,7 @@
 				applyWriter({ ...init, view: 'read' });
 				return;
 			}
-			if (init.view !== (cur.view ?? 'new')) void keepState({ ...page.state, writer: writerState(qid, init.view) }, true);
+			if (init.view !== (cur.view ?? 'new')) void keepState({ ...page.state, writer: writerState(qid, init.view, cur.depth ?? (cur.view === 'edit' ? 2 : undefined)) }, true);
 			applyWriter(init);
 		});
 	});
@@ -1489,7 +1495,10 @@
 			if (res.kind === 'login') {
 				markLoggedOut();
 				await (await drafts()).flush();
-			} else if (res.kind === 'failed') await refreshViewer(code, true);
+			} else if (res.kind === 'failed') {
+				notice(sentView === 'edit' ? answerMessages.failedSave : answerMessages.failed);
+				await refreshViewer(code, true);
+			}
 			return;
 		}
 		if (res.kind === 'failed' && res.error === 'season_closed') {

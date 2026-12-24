@@ -19,7 +19,7 @@ declare global {
 		 */
 		interface PageState {
 			sheet?: { id: string; size: 'base' | 'full' };
-			writer?: { questionId: string; view?: 'read' | 'edit' };
+			writer?: { questionId: string; view?: 'read' | 'edit'; depth?: 1 | 2 };
 			login?: { start: 'intro' | 'phone' | 'nickname'; purpose?: 'create' | 'login' };
 			code?: true | 'link-error';
 			confirm?: 'private' | 'discard' | 'replace' | 'deleteTemp' | 'deleteAnswer';
