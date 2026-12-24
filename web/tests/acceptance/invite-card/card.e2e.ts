@@ -482,7 +482,8 @@ test.describe('sheet parts (screen order, accessibility)', () => {
 			const b = sheet.getByRole('button', { name, exact: true });
 			await expect(b).toBeVisible();
 			const box = await b.boundingBox();
-			expect(box?.height ?? 0, `${name} 높이`).toBeGreaterThanOrEqual(48);
+			// 시트가 움직이는 동안 잰 값은 47.9999처럼 나온다: 반올림 여유만 둔다
+			expect(box?.height ?? 0, `${name} 높이`).toBeGreaterThanOrEqual(48 - SLACK);
 		}
 		// 링크 주소 글자와 코드 글자가 보이고 길게 눌러 고를 수 있다(user-select: none이 아니다)
 		const result = await sheet.evaluate((root) => {

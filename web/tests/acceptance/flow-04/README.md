@@ -93,7 +93,7 @@
 | 하루 20개 | 시트 | `dialog`에 "{N}시간쯤"(N = ⌈Retry-After ÷ 3600⌉), 시각 없음 | 시안 4-4·PM 확인 8 |
 | 만든 뒤 | 주소 | `/i/{새 코드}` | 이슈 #171 3 |
 | 초대 시트 | 시트 | `dialog` 이름 "초대장 보내기"(#737, 앞 이름 "초대 링크 보내기"), 코드 글이 보임, "복사"가 든 버튼 둘(링크 → `…/i/XXXX-XXXX`, 코드 → `XXXX-XXXX`), 복사 뒤 "복사"가 든 `role=status` | 정함 0-15 이름, 11차 코드 보임 |
-| 초대 시트(#291, #737) | 주 단추 | 시트 안 버튼 "초대장 보내기"(정확히, #737 카드 준비됨. 카드 실패·닫힌 시즌은 "공유하기"이고 `../invite-card/`가 본다), 시트의 맨 아래(코드 줄 아래, 다른 버튼보다 아래). "카카오" 글·버튼 없음. 누르면 `navigator.share({url: …/i/XXXX-XXXX})` 한 번. 공유 창이 없으면 `navigator.clipboard.writeText(주소)` + 링크 "복사"와 같은 토스트, 복사 실패면 링크 "복사" 실패와 같은 문구(`role=status` 또는 `alert`). `AbortError`면 토스트·알림·복사 없음 | 정함 0-15 "초대 시트 구성"(12-11 #291), 시안 5-1 |
+| 초대 시트(#291, #737) | 주 단추 | 시트 안 버튼 "초대장 보내기"(정확히, #737 카드 준비됨. 카드 실패·닫힌 시즌은 "공유하기"이고 `../invite-card/`가 본다), 카드 아래, "링크 복사"·"코드 복사" 위(#737 시안 A-1, 앞 판 #291은 맨 아래). "카카오" 글·버튼 없음. 누르면 `navigator.share({url: …/i/XXXX-XXXX})` 한 번. 공유 창이 없으면 `navigator.clipboard.writeText(주소)` + 링크 "복사"와 같은 토스트, 복사 실패면 링크 "복사" 실패와 같은 문구(`role=status` 또는 `alert`). `AbortError`면 토스트·알림·복사 없음 | 정함 0-15 "초대 시트 구성"(12-11 #291), 시안 5-1 |
 | 마당 머리(주인) | 관리 / 공유 | 버튼 "관리"(정확히) / 버튼 "초대장 보내기"(정확히, #737). 같은 줄, 관리가 오른쪽. 혼자 시즌은 공유 없음. 주인이 아니면 관리 없음 | 정함 12-04 Q10-5, 0-14, 흐름 02 |
 | 마당 머리(주인) | ←(#233) | 버튼이나 링크 "시즌 목록으로"(정확히). 이름은 `aria-label` | season-head-icons.md 4절, C-198c |
 | 머리 아이콘(#233) | 그림 | 아이콘만 있는 버튼(48×48) 안 svg 하나: `viewBox="0 0 7 7"`, 21×21, 칸 그림이 5절 원본(←·공유·×), `shape-rendering` crispEdges, fill = `currentColor`, 선 없음, `aria-hidden="true"`. 장면 위: 흰색 + svg~버튼 사이 `drop-shadow(2px 2px 0 var(--ink))` 하나. 종이 위: `--ink`, 그림자 없음. 관리·질문 다듬기·만들기 머리는 화면 위 56px 안의 아이콘만 있는 버튼으로 찾는다(이름 글은 보지 않음) | C-198a, D-198a A, D-198b 가 |
@@ -130,7 +130,7 @@
 | `create-errors.e2e.ts` | 503·끊김 → 실패 시트, 자동 재시도 없음, 다시 → 같은 본문 → `/i/{새 코드}` / 닫아도 4단계에 남음 / 429(7200·86400·3601) → "{N}시간쯤", 시각 없음 |
 | `after-create.e2e.ts` | 링크 시즌 → 초대 시트(코드 보임, 숫자 없음), 링크·코드 복사, 나만 → 시트·공유 없음(GET /seasons로 찾음), 주인 머리 공유·관리 자리, 공유 → 같은 시트, 관리 → `/manage`, 혼자 시즌 공유 없음, 주인 아니면 관리 없음, 마당 인원 수 없음, 남의 시즌 관리 주소 |
 | `invite-share.e2e.ts`(#291) | `invite_sheet_has_no_kakaotalk_button_or_text`: 카카오 버튼·링크·글 없음 |
-| `invite-share.e2e.ts`(#291) | `share_button_is_the_last_thing_in_the_sheet_below_the_code_row_and_visible_at_390_and_360`: 코드 < 초대장 보내기(y), 그 아래 버튼 없음(#737: 링크 복사와 코드의 위아래는 시안 A-1로 바뀔 수 있어 보지 않는다), 390·360 폭 화면 안 |
+| `invite-share.e2e.ts`(#291 → #737) | `main_button_is_below_the_card_and_above_both_copy_buttons_and_visible_at_390_and_360`: 카드 < 초대장 보내기 < 링크 복사·코드 복사(y, 시안 1224 10절 A-1 "링크·코드 복사는 아래 보조"), 390·360 폭 화면 안에 다 보임. 앞 판(#291)은 "공유하기"가 맨 아래였다 |
 | `invite-share.e2e.ts`(#291) | `share_opens_the_device_share_sheet_once_with_the_invite_address_and_no_copy_or_toast`: 만든 직후 시트, `share` 한 번·url `/i/{코드}`·글에 숫자 없음, 복사·토스트·페이지 오류 없음 |
 | `invite-share.e2e.ts`(#291) | `closing_the_device_share_sheet_shows_nothing_copies_nothing_and_keeps_the_invite_sheet`: `AbortError` → 토스트·알림·복사·페이지 오류 없음, 시트 그대로 |
 | `invite-share.e2e.ts`(#291) | `share_from_the_owner_yard_head_sheet_also_opens_the_device_share_sheet_with_the_invite_address`: 머리 공유 버튼 → 시트만 열림(`share` 0번) → 공유하기 → `share` 한 번 |

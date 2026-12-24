@@ -2,6 +2,7 @@
 // 앞 계정의 닉네임이 다음 카드에 남지 않는다. 늦게 온 앞 계정 응답도 카드에 들어가지 않는다.
 // 명세: docs/design/flows/invite-card-737.md "경계" 표 "다른 탭에서 로그아웃"(다음에 열면 보내는 사람 없음 카드),
 // "공통 상태" 보내는 사람 있음·없음, docs/architecture/web-client-auth.md 세션 세대(2-2, 2-4).
+// 로그아웃 뒤 탭 A를 다시 불러오지 않는다: 다시 불러오면 메모리에 남은 앞 계정 값이 지워져 시험이 아무것도 보지 못한다.
 // 두 탭은 한 브라우저(context)가 가짜 서버 하나를 나눠 쓴다(../auth-late-check/helpers.ts).
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { NOW } from '../flow-04/fake-api';
@@ -27,7 +28,7 @@ import {
 	foreignSeason,
 	inviteSheet,
 	openFromHead,
-	openFromPeople,
+	openFromPeopleHere,
 	openYard
 } from './helpers';
 
@@ -66,7 +67,7 @@ test.describe('sender after logout and account change', () => {
 		// 로그아웃을 따라 머리 공유 버튼이 사라진다(로그인 전에는 없다, 0-15)
 		await expect(entryButtons(a)).toHaveCount(0);
 		await clearDrawn(a);
-		sheet = await openFromPeople(a);
+		sheet = await openFromPeopleHere(a);
 		await expect(await cardReady(sheet)).toHaveAttribute('alt', altWithoutSender(TITLE, REVEAL_DAY));
 		// 두 번째 카드에 그린 글에 앞 계정 닉네임이 없다
 		const second = joinedDrawn((await recorded(a)).texts);
@@ -84,7 +85,7 @@ test.describe('sender after logout and account change', () => {
 		expect((await held.arrived).status).toBe(200);
 		await logoutFromMore(b);
 		await releaseAndSettle(a, held, '/me/profile', tracker);
-		const sheet = await openFromPeople(a);
+		const sheet = await openFromPeopleHere(a);
 		await expect(await cardReady(sheet)).toHaveAttribute('alt', altWithoutSender(TITLE, REVEAL_DAY));
 		const drawn = joinedDrawn((await recorded(a)).texts);
 		expect(drawn).not.toContain(OWNER_NICKNAME);

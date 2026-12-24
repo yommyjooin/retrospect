@@ -15,6 +15,7 @@ import {
 	deviceShareCalls,
 	distinct,
 	fakeShareDevice,
+	freshNotices,
 	mostAtOnce,
 	settleShare,
 	visibleNotices,
@@ -265,5 +266,6 @@ test.describe('non-owner invite sheet: pressing again while the share sheet is o
 		await expect(send).toBeEnabled();
 		await send.click();
 		await expect.poll(async () => (await deviceShareCalls(page)).length).toBe(2);
+		expect(await freshNotices(page, [], IGNORE)).toEqual([]);
 	});
 });

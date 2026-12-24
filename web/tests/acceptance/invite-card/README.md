@@ -1,4 +1,7 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #737 10번), 2026-12-24. 상태: 구현 전(실패가 정상).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #737 10번), 2026-12-24. 상태: 구현 뒤(4891cb83·4df1c0fe·1c06e77a).
+>
+> 마지막 실행 2026-12-24 chromium-390: 바뀐 있는 시험과 이 폴더를 합쳐 312 통과, 4 실패. 실패 넷은 원인이 하나다: 로그인 전 [함께한 사람]에 "초대장 보내기"가 없다(명세 "권한"·T13과 다름, 구현 결함). 폐기용 사본에서 그 단추를 보이게 하면 이 폴더와 `../flow-04/invite-share.e2e.ts` 79개가 모두 통과했다.
+> 그 실행 뒤에 `session.e2e.ts`의 두 시험을 "다시 불러오지 않고 시트를 연다"로 고쳤다. `card.e2e.ts`의 48px 재기에는 반올림 여유 0.5px를 두었다(한 번 47.9999로 흔들렸다). 고친 판은 아직 돌리지 않았다. WebKit은 돌리지 않았다.
 
 # 인수 테스트: 초대장 보내기 (#737)
 
@@ -12,7 +15,7 @@
 | ------------------------------------------------------------------------------------- | ------------- |
 | `npx playwright test tests/acceptance/invite-card --project=chromium-390 --workers=1` | 이 폴더의 e2e |
 
-- CI: `web-e2e` 작업의 `playwright test --list` 검사 목록(ci.yml, `tests/rules/ci-steps.test.ts`)에 `invite-card/card.e2e.ts`, `invite-card/share.e2e.ts`, `invite-card/entries.e2e.ts`, `invite-card/og.e2e.ts`를 넣어야 한다(구현 쪽 몫).
+- CI: `web-e2e` 작업의 `playwright test --list` 검사 목록(ci.yml, `tests/rules/ci-steps.test.ts`)에 `invite-card/card.e2e.ts`, `invite-card/share.e2e.ts`, `invite-card/entries.e2e.ts`, `invite-card/og.e2e.ts`, `invite-card/session.e2e.ts`를 넣어야 한다(ci.yml은 PM이 고친다).
 
 ## 테스트 방식
 
@@ -49,7 +52,7 @@
 | T16  | `card.e2e.ts` `fonts_that_never_load_are_given_up_after_three_seconds_and_the_card_is_ready`                                                                                                                                                                    |
 | T17  | `card.e2e.ts` `closing_the_sheet_revokes_the_preview_object_url`                                                                                                                                                                                                |
 | T18  | `entries.e2e.ts` `non_owner_head_button_opens_the_sheet_with_a_card_and_does_not_call_share__{not-joined,before-nickname}`, `../flow-02/head-share.e2e.ts` `head_button_opens_the_invite_sheet_without_calling_share__{participant,not-joined,before-nickname}` |
-| T19  | `entries.e2e.ts` `only_me_season_owner_yard_has_no_invite_card_entry`, `past_season_screen_has_no_invite_card_entry` (옛 이름 "초대 링크 보내기"도 없어야 한다. `../flow-02/solo-note.e2e.ts`도 새 이름으로 본다)                                               |
+| T19  | `entries.e2e.ts` `only_me_season_owner_yard_has_no_invite_card_entry`(옛 이름 "초대 링크 보내기"도 없어야 한다. `../flow-02/solo-note.e2e.ts`도 새 이름으로 본다). 지난 시즌 화면은 "빠진 줄" |
 | T20  | `og.e2e.ts` `invite_address_html_has_og_title_description_image_and_site_name`, `og_image_is_a_versioned_png_that_answers_200_with_its_declared_size`                                                                                                           |
 | N1   | `card.e2e.ts` `owner_card_draws_no_question_answer_body_people_count_or_other_nicknames`, `participant_card_never_draws_the_owner_nickname_or_other_people`                                                                                                     |
 | N2   | `card.e2e.ts` `opening_and_closing_the_sheet_sends_no_api_request`                                                                                                                                                                                              |
@@ -73,7 +76,8 @@
 | [함께한 사람] 맨 아래 × 시즌 주인                      | `entries` `owner_people_tab_bottom_button_opens_the_sheet_with_a_card`                                                                                                 |
 | 관리 초대 줄                                           | `entries` `manage_invite_row_opens_the_sheet_with_a_card`                                                                                                              |
 | 혼자 → 링크로 바꾼 뒤                                  | `entries` `switching_only_me_to_link_opens_the_sheet_with_a_card`                                                                                                      |
-| 입구 없음(혼자, 지난 시즌 화면)                        | T19 테스트                                                                                                                                                             |
+| 입구 없음(혼자) | T19 테스트 |
+| 입구 없음(지난 시즌 화면) | 없음(아래 "빠진 줄") |
 | 로그인 전 머리 공유 버튼 없음                          | `logged_out_people_tab_…`(시트가 닫힌 마당에 이름 "초대장 보내기" 버튼 0개)                                                                                            |
 | 닫힌 시즌에도 입구 이름 "초대장 보내기"                | T12 테스트                                                                                                                                                             |
 
@@ -85,7 +89,8 @@
 | 링크 × 열린 × 공개 후     | T14, `entries` `after_reveal_the_entry_still_opens_the_sheet_with_a_card` |
 | 닫힌 시즌                 | T12                                                                       |
 | 주인 없는 시즌            | 없음(아래 "빠진 줄")                                                      |
-| 혼자 시즌, 지난 시즌 화면 | T19                                                                       |
+| 혼자 시즌 | T19 |
+| 지난 시즌 화면 | 없음(아래 "빠진 줄") |
 | 지운 시즌                 | 없음(아래 "빠진 줄")                                                      |
 
 "카드 만들기"
@@ -138,13 +143,21 @@
 | 시즌 이름 40자, 닉네임 20자 | T15                                           |
 | 시트를 닫고 바로 다시 엶    | `the_card_is_made_once_…`(새 주소, 만든 수 2) |
 | 혼자 → 링크로 바꾼 직후     | `switching_only_me_to_link_…`                 |
-| 그 밖의 경계 줄             | 없음(아래)                                    |
+| 다른 탭에서 로그아웃 → 다음 카드는 보내는 사람 없음 | `session.e2e.ts` `after_another_tab_logs_out_the_next_card_has_no_sender_line`, `a_late_profile_response_from_before_logout_does_not_put_the_old_nickname_on_the_card`, `after_logging_in_as_another_account_the_card_shows_the_new_nickname_only`(`web-client-auth.md` 세션 세대) |
+| 그 밖의 경계 줄 | 없음(아래) |
 
 ## 빠진 줄과 이유
 
+- T19 지난 시즌 화면: 그 화면은 [1/8 전]이라 아직 없다(`09-past-season.md`). 지금 지난 시즌 주소는 공개 후 마당을 보인다. 지난 시즌 화면을 만드는 작업이 이 줄의 시험을 쓴다.
 - 주인 없는 시즌: 가짜 API(`flow-04`)에 주인 없는 시즌(`owner_nickname` null) 선택이 없다. 화면이 쓰는 값이 같아(보내는 사람 = 나) 남의 시즌 시험과 같은 길이다.
 - 지운 시즌: 링크가 열리지 않는다(10-C). 지운 시즌 시험은 흐름 04가 이미 본다.
 - 얼굴 그리기만 실패: 구현을 보지 않고는 얼굴 그리기만 실패시킬 경계가 없다.
 - T13 "얼굴을 그리지 않는다": 얼굴 그림을 구현과 상관없이 가릴 수 없다. 대신 보내는 사람 있음의 얼굴이 `GET /me/profile` 아이콘을 따른다(`the_sender_face_comes_from_my_profile_icon`)와 보내는 사람 없음의 글·`alt`를 본다.
 - 카드 만들기 7 "앞 만들기가 끝나지 않았으면 그 결과는 버린다": 앞·뒤 결과가 같은 그림이라 화면에서 가를 수 없다.
-- 경계 "시트를 연 채 공개 시각이 지남·다른 기기에서 값이 바뀜·시즌을 닫음·다른 탭 로그아웃", "이미 보낸 초대장", "받는 사람이 링크를 엶", "앱 안 브라우저": 카드는 연 때의 값 그대로라는 줄이다. 공유 창이 없는 앱 안 브라우저는 T8과 같은 길이다. 나머지는 화면 밖(이미 보낸 그림) 또는 기존 흐름(초대 말풍선)이다.
+- 경계 "시트를 연 채 공개 시각이 지남·다른 기기에서 값이 바뀜·시즌을 닫음", "이미 보낸 초대장", "받는 사람이 링크를 엶", "앱 안 브라우저": 카드는 연 때의 값 그대로라는 줄이다. 공유 창이 없는 앱 안 브라우저는 T8과 같은 길이다. 나머지는 화면 밖(이미 보낸 그림) 또는 기존 흐름(초대 말풍선)이다.
+
+## 모호한 점
+
+- 주 단추 자리: `invite-card-737.md` "0-15에서 바뀌는 것"은 "3(맨 아래)"의 이름만 바꾼다고 읽힌다. 시안 1224 10절 A-1(대표 12-24 "추천대로")은 "링크·코드 복사는 아래 보조"다. `../flow-04/invite-share.e2e.ts`는 시안을 따른다(카드 → 주 단추 → 복사 둘). 닫힌 시즌·카드 실패의 "지금 시트 그대로"가 옛 순서(맨 아래)까지 뜻하는지도 명세에 없다. 시험하지 않는다.
+- 시즌 관리의 초대 줄 이름: 명세는 "초대 링크·코드 보내기"(10-B)로만 적고 바꾸는지 말하지 않는다. "초대 링크 보내기"와 "초대장 보내기"를 둘 다 받는다.
+- 닫힌 시즌의 시트 제목: 명세에 없다. 제목을 보지 않고 초대 코드로 시트를 찾는다.

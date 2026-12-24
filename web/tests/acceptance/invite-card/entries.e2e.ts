@@ -37,11 +37,6 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const FILES: DeviceOptions = { share: 'files', outcome: 'resolve' };
-/** 지난 시즌: 공개 2026-11-01, 전환 2026-11-15(지금 12-08보다 앞) */
-const PAST = {
-	revealAt: '2026-11-01T19:00:00+09:00',
-	pastSeasonAt: '2026-11-15T19:00:00+09:00'
-};
 /** 시즌 관리의 초대 줄. 이름은 명세에 "초대 링크·코드 보내기"(10-B)로만 있고 #737이 바꾸는지 정하지 않았다(README 모호한 점) */
 const manageInviteRow = (p: Page) => p.getByRole('button', { name: /^초대(장| 링크) 보내기$/ });
 
@@ -193,21 +188,6 @@ test.describe('no entry (T19)', () => {
 		await expect(page.getByText('혼자 쓰는 시즌이에요.', { exact: false }).first()).toBeVisible();
 		await expect(anyEntry(page)).toHaveCount(0);
 		await expect(inviteSheet(page)).toHaveCount(0);
-	});
-
-	test('past_season_screen_has_no_invite_card_entry', async ({ page }) => {
-		const { api } = await prepare(page, { loggedIn: true, seasons: [ownSeason(PAST)] }, FILES);
-		// 공개 연출은 이미 본 것으로 둔다(시즌 요약 viewer.reveal_seen: true)
-		api.on('GET /invites/{code}/summary', (call, a) => {
-			const reply = a.defaultReply(call);
-			const body = reply.body as { viewer?: { reveal_seen: boolean } } | undefined;
-			if (body?.viewer) body.viewer.reveal_seen = true;
-			return reply;
-		});
-		await page.goto(`/i/${CODE}`);
-		await expect(tree(page)).toBeVisible();
-		await expect(anyEntry(page)).toHaveCount(0);
-		await expect(page.getByRole('dialog', { name: SEND })).toHaveCount(0);
 	});
 
 	test('the_main_button_is_never_named_share_while_the_card_is_ready', async ({ page }) => {

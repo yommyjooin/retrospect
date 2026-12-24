@@ -118,6 +118,12 @@ export async function openFromHead(page: Page, code = CODE): Promise<Locator> {
 /** 트리 → [함께한 사람] → 맨 아래 "초대장 보내기" */
 export async function openFromPeople(page: Page, code = CODE): Promise<Locator> {
 	await openYard(page, code);
+	return openFromPeopleHere(page);
+}
+
+/** 이미 열린 마당에서(다시 불러오지 않고) 트리 → [함께한 사람] → 맨 아래 "초대장 보내기" */
+export async function openFromPeopleHere(page: Page): Promise<Locator> {
+	await expect(tree(page)).toBeVisible();
 	await tree(page).click({ force: true });
 	await expect(peopleSheet(page)).toBeVisible();
 	await peopleSheet(page).getByRole('tab', { name: '함께한 사람', exact: true }).click();

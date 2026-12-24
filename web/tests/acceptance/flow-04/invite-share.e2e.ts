@@ -1,10 +1,10 @@
-// 초대 시트의 "공유하기"(#291): 카카오톡 버튼 없음, 위에서 아래로 링크 상자+복사 → 초대 코드+복사 → 맨 아래 "공유하기".
+// 초대 시트의 주 단추(#291 "공유하기" → #737 "초대장 보내기"): 카카오톡 버튼 없음, 위에서 아래로 카드 → 주 단추 → 링크·코드 복사(#737 시안 A-1).
 // "공유하기"는 기기 공유 창(navigator.share)을 연다. 공유 창이 없으면 주소를 복사하고 링크 복사와 같은 토스트,
 // 사용자가 닫으면(AbortError) 아무것도 띄우지 않는다, 복사가 실패하면 지금의 복사 실패 문구.
 // 명세: flows 0-15 "초대 시트 구성" 표·"공유하기를 누른 뒤" 분기표(12-11 #291), 10 단계 표 "만든 뒤 × 링크 시즌",
 // 16-C "초대 시트의 카카오톡 공유", 시안 flow-04-season 5-1, `docs/architecture/web-client.md` 플랫폼 `share`.
 // navigator.share·클립보드는 브라우저 API 경계에서 가짜로 갈아 끼운다(installApi의 복사 기록 뒤에 심는다).
-// #737(invite-card-737.md "0-15에서 바뀌는 것"): 시트 맨 위에 초대장 카드, 맨 아래 단추는 카드 준비됨이면 "초대장 보내기".
+// #737(invite-card-737.md "0-15에서 바뀌는 것"): 시트 맨 위에 초대장 카드, 그 아래 주 단추는 카드 준비됨이면 "초대장 보내기".
 // 이 파일은 카드 준비됨 × 링크 공유(canShare가 파일에 false) 줄, 곧 "공유" 표의 "준비됨 | 링크 공유 | (0-15 표의 모든 줄)"을 본다.
 // 파일 공유·카드 실패·닫힌 시즌은 ../invite-card/가 본다.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -26,7 +26,7 @@ import {
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-/** 시트 맨 아래 버튼(시안 5-1 `data-act="share"`). #737: 카드 준비됨이면 "초대장 보내기"(앞 글 "공유하기") */
+/** 시트의 주 단추(시안 5-1 `data-act="share"`). #737: 카드 준비됨이면 "초대장 보내기"(앞 글 "공유하기") */
 const shareInSheet = (sheet: Locator) => sheet.getByRole('button', { name: '초대장 보내기', exact: true });
 /** 카드 준비됨: 시트의 초대장 미리보기 그림 */
 const cardReady = async (sheet: Locator) => {
@@ -177,36 +177,26 @@ test.describe('invite sheet layout', () => {
 		await expect(shareInSheet(sheet)).toBeVisible();
 	});
 
-	test('share_button_is_the_last_thing_in_the_sheet_below_the_code_row_and_visible_at_390_and_360', async ({
-		page
-	}) => {
+	test('main_button_is_below_the_card_and_above_both_copy_buttons_and_visible_at_390_and_360', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		const sheet = await sheetRightAfterCreate(page);
 		for (const width of [390, 360]) {
 			await page.setViewportSize({ width, height: width === 360 ? 740 : 844 });
 			const share = shareInSheet(sheet);
 			await expect(share).toBeVisible();
-			await expect(share).toBeInViewport();
-			// 배치가 끝나기 전에 재면 흔들린다(#246): 참이 될 때까지 다시 잰다
+			await expect(share).toBeInViewport({ ratio: 1 });
+			// 위 → 아래: 카드 → 주 단추 → 보조 단추 "링크 복사"·"코드 복사"(#737 시안 A-1 "링크·코드 복사는 아래 보조", 화면 순서 3–5.
+			// 앞 판 #291은 "공유하기"가 맨 아래). 배치가 끝나기 전에 재면 흔들린다(#246): 참이 될 때까지 다시 잰다
 			await expect
 				.poll(async () => {
-					const shareBox = await share.boundingBox();
-					const codeBox = await sheet.getByText(NEW_CODE, { exact: true }).first().boundingBox();
-					const linkBox = await linkCopyIn(sheet).boundingBox();
-					if (!shareBox || !codeBox || !linkBox) return 'no box';
-					// 위 → 아래: 코드 < 초대장 보내기. #737: 링크 상자와 코드 줄의 버튼 모양은 시안 A-1(보조 단추 둘)로 바뀔 수 있어
-					// 링크 복사와 코드의 위아래는 보지 않는다("0-15에서 바뀌는 것")
-					if (!(shareBox.y >= codeBox.y + codeBox.height - 1)) return `share ${shareBox.y} not below code`;
-					// 맨 아래: 시트 안 다른 버튼은 모두 공유하기보다 위에 있다
-					const buttons = sheet.getByRole('button');
-					const n = await buttons.count();
-					for (let i = 0; i < n; i += 1) {
-						const b = buttons.nth(i);
-						if ((await b.innerText()).trim() === '초대장 보내기') continue;
-						if (!(await b.isVisible())) continue;
-						const box = await b.boundingBox();
-						if (box && box.y > shareBox.y) return `button ${i} below share`;
-					}
+					const card = await sheet.getByRole('img', { name: /초대장/ }).boundingBox();
+					const main = await share.boundingBox();
+					const link = await sheet.getByRole('button', { name: '링크 복사', exact: true }).boundingBox();
+					const code = await sheet.getByRole('button', { name: '코드 복사', exact: true }).boundingBox();
+					if (!card || !main || !link || !code) return 'no box';
+					if (main.y < card.y + card.height - 1) return `main ${main.y} not below card`;
+					if (link.y < main.y + main.height - 1) return `link copy ${link.y} not below main`;
+					if (code.y < main.y + main.height - 1) return `code copy ${code.y} not below main`;
 					return 'ok';
 				})
 				.toBe('ok');
