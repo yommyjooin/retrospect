@@ -507,6 +507,10 @@ jobs:
           for f in create manage touch; do
             grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 터치 기기 날짜·시각 줄(#746): 진짜 칸이 줄을 덮는지
+          for f in computer rows; do
+            grep -q "acceptance/date-time-touch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 시즌 만들기 다듬기(#675): 질문 다듬기 편집 모드, 시즌 이름 칸, 요약, 고른 카드, 3단계 모양
           for f in chosen-card edit-create edit-manage season-name step3-look summary; do
             grep -q "acceptance/create-polish/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -620,6 +624,7 @@ jobs:
           tests/acceptance/closed-season
           tests/acceptance/diary
           tests/acceptance/date-time-desktop
+          tests/acceptance/date-time-touch
           tests/acceptance/yard-tour
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts

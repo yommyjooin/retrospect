@@ -29,7 +29,7 @@
 - 시계: `installApi`가 `page.clock.install({ time: NOW })`로 브라우저 시계를 서울 2026-12-08(화) 10:00에 둔다(시간은 흐른다). 가짜 API의 "지금"도 NOW + 흐른 실제 시간이다. 그래서 3단계 기본 공개일은 2026-12-25(금) 19:00 +09:00(`DEFAULT_REVEAL_AT`).
 - 시간대 `Asia/Seoul`, 언어 `ko-KR`.
 - 복사: 페이지보다 먼저 `navigator.clipboard.writeText`를 감싸고 `copy` 이벤트를 듣는다(`copiedTexts`). 어느 쪽으로 복사해도 잡힌다.
-- 기기 날짜·시각 선택기: 화면에 `input[type=date]`·`input[type=time]`이 하나씩 있다고 본다(system.md 8-3, 시안 3-1 "숨은 input + showPicker"). 테스트는 값을 넣고 `input`·`change`를 보낸다(`setDateTime`).
+- 기기 날짜·시각 선택기: 화면에 `input[type=date]`·`input[type=time]`이 하나씩 있다고 본다(system.md 8-3, 시안 3-1. 터치 기기에서 칸이 줄을 덮는지는 `../date-time-touch/`가 본다, #746). 테스트는 값을 넣고 `input`·`change`를 보낸다(`setDateTime`).
 
 ## 가짜 API 모양
 
