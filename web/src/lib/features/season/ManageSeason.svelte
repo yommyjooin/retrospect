@@ -194,7 +194,7 @@
 		}
 		if (res.kind === 'refused') {
 			error = refused(res.code);
-			if (['season_revealed', 'season_closed', 'season_past', 'others_answered'].includes(res.code)) void reload();
+			if (['season_revealed', 'season_closed', 'season_past', 'others_answered', 'question_locked'].includes(res.code)) void reload();
 			return false;
 		}
 		error = failLine(res);
