@@ -853,6 +853,10 @@
 		font: inherit;
 		cursor: pointer;
 	}
+	/* 테두리 면이 있는 줄은 버튼 규칙이다: 누르면 2px 내려앉고 그림자는 없다(system.md 3절) */
+	.crow .row:active {
+		transform: translateY(2px);
+	}
 	.crow .key {
 		grid-area: k;
 		font: var(--t-label);
