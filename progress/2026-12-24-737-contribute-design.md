@@ -16,8 +16,8 @@
 - 인덱스가 쓰이는 곳은 둘이다. (a) 계정 행을 지울 때 FK `SET NULL`이 `UPDATE questions ... WHERE added_by_user_id = $1`을 낸다. 인덱스가 없으면 질문 30만 행 전체 읽기다. (b) 계정 삭제 3a가 그 계정의 보탠 질문을 찾는다.
 - 부분 인덱스로 하는 이유: 질문의 90% 이상은 `NULL`이다. 전체 인덱스는 거의 쓸모없는 항목을 담는다. `=` 조건은 `IS NOT NULL`을 함의하므로 FK 문장(바인드 값)도 이 인덱스를 쓸 수 있어야 한다. `plan_cache_mode=force_generic_plan`으로 EXPLAIN해 확인한다. 안 쓰이면 전체 인덱스로 바꾼다. db-reviewer가 정해 달라.
 - 시즌별로 보탠 질문을 찾는 쿼리(요약)는 `uq_questions_season_id_position`으로 시즌 질문 200행 이하를 읽는다. 인덱스를 더 두지 않는다.
-- 마이그레이션 단계(0016과 같은 방식, 한 트랜잭션): `SET LOCAL lock_timeout='2s'` → `questions`와 `users`를 잠금(순서 고정) → `ADD COLUMN`(상수 `NULL`, 표를 다시 쓰지 않음) → FK `NOT VALID` → CHECK `NOT VALID` → `VALIDATE CONSTRAINT` 둘(모든 행이 `NULL`) → `CREATE INDEX`. 운영 데이터가 커지면 인덱스와 VALIDATE를 `autocommit_block`+`CONCURRENTLY`로 나눈다. 지금 첫 배포 전이므로 한 트랜잭션이 더 단순하다. 질문 30만 행이어도 한 번 읽기다.
-- downgrade: 첫머리에서 같은 잠금을 잡고 `SELECT count(*) FROM questions WHERE added_by_user_id IS NOT NULL`이 0이 아니면 `RuntimeError`(개수만 담음). 아무것도 바꾸지 않는다. 0이면 인덱스, CHECK, FK, 열 순으로 지운다. `--sql` 모드는 0016처럼 거부.
+- 마이그레이션 단계(db-reviewer 12-24 반영, 한 트랜잭션): `SET LOCAL lock_timeout='2s'` → `LOCK TABLE questions IN ACCESS EXCLUSIVE MODE` → `LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`(questions 먼저: 계정 삭제가 questions → users 순이라 교착을 피한다. users는 AE로 잡지 않는다) → `ADD COLUMN`(상수 `NULL`, 표를 다시 쓰지 않음) → FK `NOT VALID` → CHECK `NOT VALID` → `VALIDATE CONSTRAINT` 둘 → `CREATE INDEX`. 운영 데이터가 있다(배포가 12-21·12-22에 돌았다). 30만 행에서 올리기 약 65ms를 쟀으므로 `CONCURRENTLY`는 쓰지 않는다.
+- downgrade: 첫머리에서 같은 잠금(같은 순서)을 잡고 `SELECT count(*) FROM questions WHERE added_by_user_id IS NOT NULL`이 0이 아니면 `RuntimeError`(개수만 담음). 아무것도 바꾸지 않는다. 0이면 인덱스, CHECK, FK, 열 순으로 지운다. `--sql` 모드는 0016처럼 거부.
 - 배포 순서: 0022 먼저, 새 코드는 나중(옛 코드는 새 열을 모른다).
 - 모델은 `app/db/models.py`에 같은 이름으로 쓴다(`alembic check` 차이 없음).
 
@@ -95,10 +95,10 @@ WHERE q.season_id = :sid AND q.added_by_user_id IS NOT NULL AND (<viewable>)
 
 | # | 문장 | 비고 |
 |---|---|---|
-| 1 | 시즌 행 잠금: `SELECT id FROM seasons WHERE id IN (SELECT unnest(:owned) UNION SELECT season_id FROM questions WHERE added_by_user_id = :u) ORDER BY id FOR UPDATE` | `:owned`는 지금 `_lock_seasons`가 이미 읽은 주인 시즌 id. 새 문장 없이 보탠 시즌 찾기와 잠금을 한 문장에 합침. 성공 1(내 답 지우기) 앞에 둔다 |
-| 2 | 성공 1(내 답 지움) 뒤 판정 읽기: `WITH mine AS (보탠 질문 id, season_id, state, answer_phase), vis AS (대상 시즌별 보이는 공개 전 질문 수, GROUP BY) SELECT m.*, EXISTS(답) AS has_answers, v.n FROM mine m LEFT JOIN vis v` | 답 있음은 남의 답만 남아 있다. 개수 없음. 파이썬이 남길 것과 지울 것을 가른다 |
+| 1 | 시즌 행 잠금: `SELECT id FROM seasons WHERE id = ANY(array(SELECT unnest(:owned) UNION SELECT season_id FROM questions WHERE added_by_user_id = :u)) ORDER BY id FOR UPDATE` (`IN (하위 질의)` 모양은 보탠 질문이 많은 계정에서 Seq Scan이 나와 `ANY(array(...))`로 쓴다) | `:owned`는 지금 `_lock_seasons`가 이미 읽은 주인 시즌 id. 새 문장 없이 보탠 시즌 찾기와 잠금을 한 문장에 합침. 성공 1(내 답 지우기) 앞에 둔다 |
+| 2 | 성공 1(내 답 지움) 뒤 판정 읽기: `WITH mine AS (보탠 질문 id, season_id, state, answer_phase), vis AS (`season_id = ANY(array(SELECT DISTINCT season_id FROM mine))`인 시즌별 보이는 공개 전 질문 수, GROUP BY) SELECT m.*, EXISTS(답) AS has_answers, v.n FROM mine m LEFT JOIN vis v` | 답 있음은 남의 답만 남아 있다. 개수 없음. 파이썬이 남길 것과 지울 것을 가른다 |
 | 3 | `DELETE FROM questions WHERE id = ANY(:ids)` | 지울 것이 없으면 보내지 않음 |
-| 4 | 영향받은 시즌 전체를 `row_number() OVER (PARTITION BY season_id ORDER BY position)`로 한 문장에 다시 매김 | 지울 것이 없으면 보내지 않음 |
+| 4 | 영향받은 시즌 전체를 `row_number() OVER (PARTITION BY season_id ORDER BY position)`로 한 문장에 다시 매김. 바깥 `questions q`에도 `AND q.season_id = ANY(:sids)`를 둔다 | 지울 것이 없으면 보내지 않음 |
 
 3a 단계는 최대 4문장(계약 상한 5)이고 대상 질문 수·시즌 수와 상관없다. 보탠 질문이 없는 계정은 1(잠금)과 2만 보낸다(1은 주인 시즌이 없으면 보내지 않는다). 시즌 행 잠금은 `FOR UPDATE`다.
 계정 행을 지울 때 FK가 남은 보탠 질문의 `added_by_user_id`를 `NULL`로 만든다(부분 인덱스 사용 확인 필요).
