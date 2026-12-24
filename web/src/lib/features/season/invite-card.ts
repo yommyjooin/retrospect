@@ -1,8 +1,9 @@
 // 초대장 카드(#737, docs/design/flows/invite-card-737.md): 엽서 모양 이미지 1200×900 PNG를 캔버스로 그린다.
 // 값은 화면이 이미 가진 것(시즌 이름·공개일·닫힘, 보는 사람의 닉네임·얼굴)뿐이다. 서버를 부르지 않는다.
 // 질문·답·사람 수·남의 닉네임을 그리지 않는다(공개 전 답 비공개 원칙). 그림은 앱 안 그림만 쓴다(다른 출처 그림이 캔버스를 더럽히지 않게, CSP도 그대로).
-import { cardFace, cardTree, type CardArt } from '#lib/scene/index.js';
+import { cardFace, type CardArt } from '#lib/scene/index.js';
 import { dayLabel } from '#lib/ui/day.js';
+import { christmasCard, type CardTheme } from './invite-card-theme';
 
 export const CARD_W = 1200;
 export const CARD_H = 900;
@@ -39,7 +40,7 @@ export interface CardPlan {
 
 const SEOUL_OFFSET_MS = 9 * 3_600_000;
 
-export function cardPlan(input: CardInput): CardPlan {
+export function cardPlan(input: CardInput, theme: CardTheme = christmasCard): CardPlan {
 	const now = input.now ?? Date.now();
 	const reveal = Date.parse(input.revealAt);
 	const showDate = reveal > now;
@@ -51,7 +52,7 @@ export function cardPlan(input: CardInput): CardPlan {
 		showDate,
 		dateLabel,
 		dateLine: `${dateLabel}에 함께 열어요`,
-		stamp: [`${d.getUTCMonth() + 1}월`, `${d.getUTCFullYear()}`],
+		stamp: theme.postmark(d.getUTCMonth() + 1, d.getUTCFullYear()),
 		alt: showDate ? `${who}. ${input.title}. ${dateLabel} 공개.` : `${who}. ${input.title}.`
 	};
 }
@@ -126,17 +127,22 @@ function paintArt(ctx: CanvasRenderingContext2D, art: CardArt, x: number, y: num
 }
 
 /** 카드를 그린다. 캔버스는 CARD_W×CARD_H */
-export function drawInviteCard(ctx: CanvasRenderingContext2D, input: CardInput, plan: CardPlan): void {
+export function drawInviteCard(
+	ctx: CanvasRenderingContext2D,
+	input: CardInput,
+	plan: CardPlan,
+	theme: CardTheme = christmasCard
+): void {
 	ctx.textBaseline = 'alphabetic';
 	ctx.textAlign = 'left';
 
 	// 엽서 바탕, 바깥 선, 안쪽 점선
-	ctx.fillStyle = '#FFF8E6';
+	ctx.fillStyle = theme.paper;
 	ctx.fillRect(0, 0, CARD_W, CARD_H);
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 8;
 	ctx.strokeRect(4, 4, CARD_W - 8, CARD_H - 8);
-	ctx.strokeStyle = '#C9B98F';
+	ctx.strokeStyle = theme.rule;
 	ctx.lineWidth = 5;
 	ctx.setLineDash([16, 12]);
 	ctx.strokeRect(22, 22, CARD_W - 44, CARD_H - 44);
@@ -148,14 +154,15 @@ export function drawInviteCard(ctx: CanvasRenderingContext2D, input: CardInput, 
 	ctx.fillText('초대장', 60, 92);
 
 	// 우표(트리)와 소인
-	const tree = cardTree();
+	const tree = theme.stampArt();
+	const big = theme.bigArt();
 	const box = { x: 950, y: 50, w: 190, h: 230 };
-	ctx.fillStyle = '#FFFFFF';
+	ctx.fillStyle = theme.stampPaper;
 	ctx.fillRect(box.x, box.y, box.w, box.h);
 	ctx.strokeStyle = INK;
 	ctx.lineWidth = 6;
 	ctx.strokeRect(box.x, box.y, box.w, box.h);
-	ctx.strokeStyle = '#C9B98F';
+	ctx.strokeStyle = theme.rule;
 	ctx.lineWidth = 4;
 	ctx.setLineDash([4, 8]);
 	ctx.strokeRect(box.x - 10, box.y - 10, box.w + 20, box.h + 20);
@@ -172,8 +179,8 @@ export function drawInviteCard(ctx: CanvasRenderingContext2D, input: CardInput, 
 	ctx.translate(790, 160);
 	ctx.rotate((-12 * Math.PI) / 180);
 	ctx.globalAlpha = 0.8;
-	ctx.strokeStyle = '#7A3B3B';
-	ctx.fillStyle = '#7A3B3B';
+	ctx.strokeStyle = theme.postmarkInk;
+	ctx.fillStyle = theme.postmarkInk;
 	ctx.lineWidth = 5;
 	ctx.beginPath();
 	ctx.arc(0, 0, 68, 0, Math.PI * 2);
@@ -187,7 +194,7 @@ export function drawInviteCard(ctx: CanvasRenderingContext2D, input: CardInput, 
 
 	// 큰 트리
 	const cell = 5;
-	paintArt(ctx, tree, 50, CARD_H - 50 - tree.h * cell, cell);
+	paintArt(ctx, big, 50, CARD_H - 50 - big.h * cell, cell);
 
 	// 글: 큰 문장, 시즌 이름, 날짜 줄
 	const textX = 340;
@@ -221,7 +228,7 @@ export function drawInviteCard(ctx: CanvasRenderingContext2D, input: CardInput, 
 		const faceH = 14 * faceCell;
 		const top = CARD_H - 70 - faceH;
 		try {
-			paintArt(ctx, cardFace(input.sender.icon), textX, top, faceCell);
+			paintArt(ctx, cardFace(input.sender.icon, theme.scarf), textX, top, faceCell);
 		} catch {
 			// 얼굴만 못 그리면 얼굴 없이 글만(카드 실패가 아니다)
 		}
@@ -235,8 +242,8 @@ export function drawInviteCard(ctx: CanvasRenderingContext2D, input: CardInput, 
 }
 
 /** 카드 PNG 파일을 만든다. 만들 수 없으면(닫힌 시즌 포함) null. 서버를 부르지 않는다 */
-export async function makeInviteCard(input: CardInput): Promise<File | null> {
-	const plan = cardPlan(input);
+export async function makeInviteCard(input: CardInput, theme: CardTheme = christmasCard): Promise<File | null> {
+	const plan = cardPlan(input, theme);
 	if (!plan.hasCard) return null;
 	try {
 		await loadCardFonts(plan, input);
@@ -245,7 +252,7 @@ export async function makeInviteCard(input: CardInput): Promise<File | null> {
 		canvas.height = CARD_H;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return null;
-		drawInviteCard(ctx, input, plan);
+		drawInviteCard(ctx, input, plan, theme);
 		const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
 		return blob ? new File([blob], CARD_FILE, { type: 'image/png' }) : null;
 	} catch {

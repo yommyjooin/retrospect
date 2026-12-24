@@ -34,8 +34,8 @@ export function cardTree(): CardArt {
 }
 
 /** 사람 얼굴(테두리 포함 14×14칸) */
-export function cardFace(icon: unknown): CardArt {
-	const grid = renderPerson(toPersonIcon(icon), 'face', { scarf: true });
+export function cardFace(icon: unknown, scarf = true): CardArt {
+	const grid = renderPerson(toPersonIcon(icon), 'face', { scarf });
 	const cells: [number, number, string][] = [];
 	for (let y = 0; y < grid.h; y++) {
 		for (let x = 0; x < grid.w; x++) {
