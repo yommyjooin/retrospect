@@ -575,13 +575,20 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
 - 근거: Context7 Cloudflare 문서 "Direct Upload": `wrangler pages project create`(빈 직접 올리기 프로젝트), `wrangler pages deploy <OUTPUT_DIRECTORY>`(production 올리기), `--branch=<이름>`(production이 아닌 브랜치는 미리 보기 환경으로 간다). 출력 폴더 이름 `build`는 `web/vite.config.ts`의 `pages: 'build'`다.
 - 이름 `$WEB_PROJECT`는 `retrospect-web`이다(대표 결정 12-12, #339). 올리면 `https://<이름>.pages.dev` 주소가 생긴다.
 - 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retrospect.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retrospect.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
-- 확인:
-  ```bash
-  curl -sI https://retrospect.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
-  curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 SPA 동작)
-  curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
-  ```
-  - `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, QA 확인 12-12). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
+- 확인(올린 직후, 순서를 지킨다. #713):
+  1. `wrangler pages deploy`가 출력한 **배포별 주소**(`https://<해시>.<프로젝트>.pages.dev`)로 모든 JS·CSS를 확인한다. 이 주소는 운영 도메인 영역의 캐시를 거치지 않아 확인 요청이 캐시를 채우지 않는다.
+     ```bash
+     node scripts/verify-deploy.mjs https://<해시>.<프로젝트>.pages.dev     # web/에서. 틀린 것 0개여야 한다
+     ```
+  2. 통과한 뒤에 운영 주소를 같은 명령으로 확인한다: `node scripts/verify-deploy.mjs https://retrospect.dogu.im`. 스크립트는 먼저 `/_app/version.json`(캐시되지 않는 파일)이 이 빌드 것인지 보고, 아니면 파일을 요청하지 않고 멈춘다. 옛 배포가 아직 답하는 때 파일을 요청하면 틀린 답이 영역 캐시에 들어갈 수 있어서다. 멈추면 잠시 뒤 다시 한다. 이 빌드에 없는 파일 이름은 운영에 요청하지 않는다.
+  3. 화면 확인:
+     ```bash
+     curl -sI https://retrospect.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
+     curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html)
+     curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
+     ```
+  - `build/_app/404.html`이 있어 `/_app/` 아래 없는 파일은 404이고(다른 경로는 200 `index.html`), 틀린 HTML이 1년 캐시되지 않는다(`web-client.md` 1-3). 확인에서 `text/html`이나 404가 나온 JS가 있으면 운영 영역 캐시에서 그 주소만 지운다(대시보드 캐싱 > 구성 > 사용자 지정 제거 > URL). 전체 지우기는 필요 없다.
+  - 루트 `404.html`을 두면 SPA 폴백이 꺼져 위 두 번째·세 번째가 404가 된다. 두지 않는다.
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
 - 웹을 고쳐 다시 올릴 때는 `VITE_API_BASE_URL=https://api.retrospect.dogu.im npm run build`와 마지막 `wrangler pages deploy` 줄만 다시 한다.
 - 방문 분석(Cloudflare Web Analytics, #671)을 켜려면 빌드 줄에 `VITE_CWA_TOKEN=<사이트 토큰>`을 더한다. 값이 없으면 비콘 없이 빌드된다. 대시보드 할 일과 확인은 `docs/ops/analytics.md`.
