@@ -486,7 +486,7 @@ test.describe("season became unopenable while the diary season page was open (Q1
 // --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17): 내가 주인인 시즌의 마당에서 "관리", 관리에서 시즌 닫기, 초대 시트 ---
 // flows 11 "마당 ← (12-17 #544)" 셋째 줄 "질문 시트, 읽기 시트, 넘겨보기, 초대 시트, '관리' 등을 열고 닫은 뒤 → 들어온 곳".
 // 관리 화면 공개 이름은 flow-04 README: 마당 머리 버튼 "관리", 관리 heading "시즌 관리", 맨 아래 "시즌 닫기" → 확인 시트 "시즌 닫기",
-// 관리 ←는 화면 위·왼쪽의 아이콘 버튼(이름 보지 않음, flow-04와 같다). 초대 시트는 dialog "초대 링크 보내기"(flow-04 helpers).
+// 관리 ←는 화면 위·왼쪽의 아이콘 버튼(이름 보지 않음, flow-04와 같다). 초대 시트는 dialog "초대장 보내기"(flow-04 helpers, #737).
 
 /** 내가 주인인 공개 전 링크 시즌(가짜 owned: 관리 화면 요청까지 흉내 낸다) */
 const OWNED: SeedSeason = { ...yearEnd(), code: "7K3M-Q9TD", owned: true };
@@ -570,10 +570,10 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
     const seasonPath = seasonPathOf(api, T_YEAR_END);
     await goToYard(page, T_YEAR_END);
     await page
-      .getByRole("button", { name: "초대 링크 보내기", exact: true })
+      .getByRole("button", { name: "초대장 보내기", exact: true })
       .first()
       .click();
-    const sheet = page.getByRole("dialog", { name: "초대 링크 보내기" });
+    const sheet = page.getByRole("dialog", { name: "초대장 보내기" });
     await expect(sheet).toBeVisible();
     await closeSheet(page, sheet);
     await expect(anyTree(page)).toBeVisible();

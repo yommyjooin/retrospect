@@ -412,7 +412,7 @@ export const SCREENS: Screen[] = [
   },
   {
     id: "invite_sheet",
-    what: "초대 링크 보내기 시트",
+    what: "초대장 보내기 시트",
     open: async (page) => {
       await ownerYard(page);
       await shareButton(page).click();

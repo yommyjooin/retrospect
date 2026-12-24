@@ -4,6 +4,9 @@
 // 명세: flows 0-15 "초대 시트 구성" 표·"공유하기를 누른 뒤" 분기표(12-11 #291), 10 단계 표 "만든 뒤 × 링크 시즌",
 // 16-C "초대 시트의 카카오톡 공유", 시안 flow-04-season 5-1, `docs/architecture/web-client.md` 플랫폼 `share`.
 // navigator.share·클립보드는 브라우저 API 경계에서 가짜로 갈아 끼운다(installApi의 복사 기록 뒤에 심는다).
+// #737(invite-card-737.md "0-15에서 바뀌는 것"): 시트 맨 위에 초대장 카드, 맨 아래 단추는 카드 준비됨이면 "초대장 보내기".
+// 이 파일은 카드 준비됨 × 링크 공유(canShare가 파일에 false) 줄, 곧 "공유" 표의 "준비됨 | 링크 공유 | (0-15 표의 모든 줄)"을 본다.
+// 파일 공유·카드 실패·닫힌 시즌은 ../invite-card/가 본다.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NEW_CODE, copiedTexts, installApi, type FakeApi } from './fake-api';
 import { createButton, inviteSheet, manageButton, shareButton, toStep4 } from './helpers';
@@ -23,8 +26,12 @@ import {
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-/** 시트 맨 아래 버튼(시안 5-1 `data-act="share"`의 글 "공유하기") */
-const shareInSheet = (sheet: Locator) => sheet.getByRole('button', { name: '공유하기', exact: true });
+/** 시트 맨 아래 버튼(시안 5-1 `data-act="share"`). #737: 카드 준비됨이면 "초대장 보내기"(앞 글 "공유하기") */
+const shareInSheet = (sheet: Locator) => sheet.getByRole('button', { name: '초대장 보내기', exact: true });
+/** 카드 준비됨: 시트의 초대장 미리보기 그림 */
+const cardReady = async (sheet: Locator) => {
+	await expect(sheet.getByRole('img', { name: /초대장/ })).toBeVisible();
+};
 /** 초대 주소: /i/{코드}(web-client.md 1-2). 앞은 웹 출처 */
 const inviteUrlRe = (code: string) => new RegExp(`^https?://[^\\s/]+/i/${code}$`);
 const NUMBER_COUNT = /\d+\s*(명|개)/;
@@ -73,8 +80,9 @@ async function fakeDevice(page: Page, share: ShareMode, clipboard: ClipboardMode
 					configurable: true,
 					writable: true
 				});
+				// #737: 파일(초대장)은 공유하지 못하는 기기(링크 공유). 0-15 표 그대로 {text, url}을 받는다
 				Object.defineProperty(navigator, 'canShare', {
-					value: () => true,
+					value: (d: { files?: unknown[] } | null) => !(Array.isArray(d?.files) && d.files.length > 0),
 					configurable: true,
 					writable: true
 				});
@@ -105,7 +113,7 @@ async function notices(page: Page): Promise<string[]> {
 		const el = all.nth(i);
 		if (!(await el.isVisible())) continue;
 		const t = (await el.innerText()).trim();
-		if (t) out.push(t);
+		if (t && !t.includes('초대장을 만드는 중')) out.push(t);
 	}
 	return out;
 }
@@ -141,6 +149,7 @@ async function sheetRightAfterCreate(page: Page): Promise<Locator> {
 	await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${NEW_CODE}`);
 	const sheet = inviteSheet(page);
 	await expect(sheet).toBeVisible();
+	await cardReady(sheet);
 	return sheet;
 }
 
@@ -151,6 +160,7 @@ async function sheetFromYardHead(page: Page, api: FakeApi): Promise<Locator> {
 	await shareButton(page).click();
 	const sheet = inviteSheet(page);
 	await expect(sheet).toBeVisible();
+	await cardReady(sheet);
 	return sheet;
 }
 
@@ -184,15 +194,15 @@ test.describe('invite sheet layout', () => {
 					const codeBox = await sheet.getByText(NEW_CODE, { exact: true }).first().boundingBox();
 					const linkBox = await linkCopyIn(sheet).boundingBox();
 					if (!shareBox || !codeBox || !linkBox) return 'no box';
-					// 위 → 아래: 링크 복사 < 코드 < 공유하기
-					if (!(linkBox.y < codeBox.y)) return `link ${linkBox.y} not above code ${codeBox.y}`;
+					// 위 → 아래: 코드 < 초대장 보내기. #737: 링크 상자와 코드 줄의 버튼 모양은 시안 A-1(보조 단추 둘)로 바뀔 수 있어
+					// 링크 복사와 코드의 위아래는 보지 않는다("0-15에서 바뀌는 것")
 					if (!(shareBox.y >= codeBox.y + codeBox.height - 1)) return `share ${shareBox.y} not below code`;
 					// 맨 아래: 시트 안 다른 버튼은 모두 공유하기보다 위에 있다
 					const buttons = sheet.getByRole('button');
 					const n = await buttons.count();
 					for (let i = 0; i < n; i += 1) {
 						const b = buttons.nth(i);
-						if ((await b.innerText()).trim() === '공유하기') continue;
+						if ((await b.innerText()).trim() === '초대장 보내기') continue;
 						if (!(await b.isVisible())) continue;
 						const box = await b.boundingBox();
 						if (box && box.y > shareBox.y) return `button ${i} below share`;
@@ -262,7 +272,7 @@ test.describe('share with the device share sheet', () => {
 		await fakeDevice(page, 'resolve');
 		await page.goto(`/i/${api.season.invite_code}/manage`);
 		await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
-		await page.getByRole('button', { name: '초대 링크 보내기', exact: true }).click();
+		await page.getByRole('button', { name: /^초대(장| 링크) 보내기$/ }).click();
 		const sheet = inviteSheet(page);
 		await expect(sheet).toBeVisible();
 		await page.waitForTimeout(400);

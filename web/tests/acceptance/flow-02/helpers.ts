@@ -51,8 +51,8 @@ export const privateRow = (p: Page, x: Question) =>
 
 /** 마당 머리 ←(flows 2 "마당 구성") */
 export const backButton = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
-/** 초대 링크 보내기: 마당 머리 공유 버튼(aria-label)과 [함께한 사람] 맨 아래 버튼이 같은 이름이다 */
-export const inviteButtons = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+/** 초대장 보내기(#737, 앞 이름 "초대 링크 보내기"): 마당 머리 공유 버튼(aria-label)과 [함께한 사람] 맨 아래 버튼이 같은 이름이다 */
+export const inviteButtons = (p: Page) => p.getByRole('button', { name: '초대장 보내기', exact: true });
 /** 고치기 글쓰기의 닫기(4-1). #479 뒤 내 답 읽기로 돌아간다(문구 7a, 앞 판 "고치지 않고 닫기") */
 export const closeWithoutEditing = (p: Page) =>
 	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });

@@ -86,7 +86,7 @@ test.describe('people tab (2-3, 2-4, 2-5)', () => {
 		).toBeVisible();
 		await expect(
 			questionSheet(page).getByRole('button', {
-				name: '초대 링크 보내기',
+				name: '초대장 보내기',
 				exact: true
 			})
 		).toBeVisible();
@@ -134,7 +134,7 @@ test.describe('people tab (2-3, 2-4, 2-5)', () => {
 		await openSheet(page);
 		await peopleTab(page).click();
 		const invite = questionSheet(page).getByRole('button', {
-			name: '초대 링크 보내기',
+			name: '초대장 보내기',
 			exact: true
 		});
 		await expect(invite).toBeVisible();

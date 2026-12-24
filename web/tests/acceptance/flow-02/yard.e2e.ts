@@ -95,7 +95,7 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 		});
 		await openYard(page);
 		await expect(backButton(page)).toBeVisible();
-		// 시트가 닫힌 마당에서 "초대 링크 보내기"는 머리 공유 버튼 하나(aria-label, 12-06 2차 C)
+		// 시트가 닫힌 마당에서 "초대장 보내기"(#737, 앞 이름 "초대 링크 보내기")는 머리 공유 버튼 하나(aria-label, 12-06 2차 C)
 		await expect(inviteButtons(page)).toHaveCount(1);
 		await expect(inviteButtons(page)).toBeVisible();
 		// 아이콘에 숫자(초대한 수·들어온 수)를 붙이지 않는다(시안 "원칙 점검")

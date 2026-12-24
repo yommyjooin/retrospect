@@ -1,5 +1,6 @@
 // 공유 결과 표(#357)를 재는 가짜 기기: navigator.share·클립보드 API·복사 대체(document.execCommand('copy'))를
-// 브라우저 API 경계에서 갈아 끼운다. 초대 시트 "공유하기"(invite-share.e2e.ts)와 주인 아닌 마당 머리(../flow-02/head-share.e2e.ts)가 같이 쓴다.
+// 브라우저 API 경계에서 갈아 끼운다. 초대 시트 주 단추(invite-share.e2e.ts)와 주인 아닌 마당 머리 → 초대 시트(../flow-02/head-share.e2e.ts)가 같이 쓴다.
+// #737: canShare는 파일(초대장)이 든 데이터에 false다(링크 공유). 파일 공유는 ../invite-card/card-device.ts가 본다.
 // 명세: docs/design/flows/00-common-states.md 0-15 "공유 결과 표(#357)", docs/architecture/web-client.md 플랫폼 `share`.
 // 실제 브라우저의 클립보드·사용자 몸짓 규칙에 기대지 않도록 복사도 모두 가짜로 둔다. installApi 뒤에 부른다(나중에 돈다).
 import { expect, type Page } from '@playwright/test';
@@ -88,7 +89,8 @@ export async function fakeShareDevice(
 					return Promise.resolve();
 				};
 				Object.defineProperty(navigator, 'share', { value: fn, configurable: true, writable: true });
-				Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true, writable: true });
+				const canShare = (d: { files?: unknown[] } | null) => !(Array.isArray(d?.files) && d.files.length > 0);
+				Object.defineProperty(navigator, 'canShare', { value: canShare, configurable: true, writable: true });
 			}
 
 			const denied = () => Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
@@ -170,7 +172,8 @@ export async function visibleNotices(page: Page, ignore?: RegExp): Promise<strin
 		const el = all.nth(i);
 		if (!(await el.isVisible().catch(() => false))) continue;
 		const t = (await el.innerText().catch(() => '')).trim();
-		if (t && !(ignore && ignore.test(t))) out.push(t);
+		// #737: 카드 자리의 "초대장을 만드는 중"(role=status)은 토스트가 아니다
+		if (t && !t.includes('초대장을 만드는 중') && !(ignore && ignore.test(t))) out.push(t);
 	}
 	return out;
 }

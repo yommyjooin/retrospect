@@ -84,10 +84,11 @@ export const statusWith = (p: Page, text: string | RegExp) => p.getByRole('statu
 export const anyStatusText = (p: Page) => p.getByRole('status').filter({ hasText: /\S/ });
 
 // --- 만든 뒤 ---
-export const inviteSheet = (p: Page) => p.getByRole('dialog', { name: '초대 링크 보내기' });
+/** 초대 시트. 제목은 "초대장 보내기"(#737 invite-card-737.md 화면 순서 1, 앞 이름 "초대 링크 보내기") */
+export const inviteSheet = (p: Page) => p.getByRole('dialog', { name: '초대장 보내기' });
 export const manageButton = (p: Page) => p.getByRole('button', { name: '관리', exact: true });
-/** 시즌 주인 머리의 공유(아이콘) 버튼. 이름은 흐름 02의 "초대 링크 보내기"(시안 "머리 버튼") */
-export const shareButton = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+/** 시즌 주인 머리의 공유(아이콘) 버튼. 이름은 "초대장 보내기"(#737 입구 이름, 문구 (5). 앞 이름 "초대 링크 보내기") */
+export const shareButton = (p: Page) => p.getByRole('button', { name: '초대장 보내기', exact: true });
 
 // --- 시즌 관리 ---
 /** 관리의 고칠 수 있는 줄: 이름이 그 줄 이름으로 시작하는 버튼. "공개일"은 "공개일 질문"과 가른다 */

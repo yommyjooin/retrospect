@@ -1,0 +1,113 @@
+// 초대장의 보내는 사람은 계정별 값이다(GET /me/profile의 nickname·icon). 로그아웃·다른 탭 로그아웃·다른 계정 로그인 뒤
+// 앞 계정의 닉네임이 다음 카드에 남지 않는다. 늦게 온 앞 계정 응답도 카드에 들어가지 않는다.
+// 명세: docs/design/flows/invite-card-737.md "경계" 표 "다른 탭에서 로그아웃"(다음에 열면 보내는 사람 없음 카드),
+// "공통 상태" 보내는 사람 있음·없음, docs/architecture/web-client-auth.md 세션 세대(2-2, 2-4).
+// 두 탭은 한 브라우저(context)가 가짜 서버 하나를 나눠 쓴다(../auth-late-check/helpers.ts).
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { NOW } from '../flow-04/fake-api';
+import {
+	holdNext,
+	installSharedApi,
+	loginByPhone,
+	logoutFromMore,
+	releaseAndSettle,
+	tab,
+	trackApi
+} from '../auth-late-check/helpers';
+import { clearDrawn, fakeDevice, joinedDrawn, recorded } from './card-device';
+import {
+	OWNER_NICKNAME,
+	REVEAL_DAY,
+	TITLE,
+	altWithSender,
+	altWithoutSender,
+	cardReady,
+	closeSheet,
+	entryButtons,
+	foreignSeason,
+	inviteSheet,
+	openFromHead,
+	openFromPeople,
+	openYard
+} from './helpers';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+const NEXT_NICKNAME = '새벽별';
+
+/** 탭 A(초대 마당, 가짜 기기)와 탭 B(더보기). 둘 다 시계를 NOW에 둔다 */
+async function twoTabs(context: BrowserContext, loggedIn = true) {
+	const api = await installSharedApi(context, {
+		loggedIn,
+		seasons: [foreignSeason()]
+	});
+	const a = await context.newPage();
+	await a.clock.install({ time: NOW });
+	await fakeDevice(a, { share: 'files' });
+	const b = await context.newPage();
+	await b.clock.install({ time: NOW });
+	return { api, a, b };
+}
+
+async function openMore(b: Page): Promise<void> {
+	await b.goto('/more');
+	await expect(tab(b, '시즌')).toBeVisible();
+}
+
+test.describe('sender after logout and account change', () => {
+	test('after_another_tab_logs_out_the_next_card_has_no_sender_line', async ({ context }) => {
+		const { a, b } = await twoTabs(context);
+		let sheet = await openFromHead(a);
+		await expect(await cardReady(sheet)).toHaveAttribute('alt', altWithSender(OWNER_NICKNAME, TITLE, REVEAL_DAY));
+		await closeSheet(a, sheet);
+		await openMore(b);
+		await logoutFromMore(b);
+		await a.bringToFront();
+		// 로그아웃을 따라 머리 공유 버튼이 사라진다(로그인 전에는 없다, 0-15)
+		await expect(entryButtons(a)).toHaveCount(0);
+		await clearDrawn(a);
+		sheet = await openFromPeople(a);
+		await expect(await cardReady(sheet)).toHaveAttribute('alt', altWithoutSender(TITLE, REVEAL_DAY));
+		// 두 번째 카드에 그린 글에 앞 계정 닉네임이 없다
+		const second = joinedDrawn((await recorded(a)).texts);
+		expect(second).not.toBe('');
+		expect(second).not.toContain(OWNER_NICKNAME);
+		expect(second).not.toContain('초대했어요');
+	});
+
+	test('a_late_profile_response_from_before_logout_does_not_put_the_old_nickname_on_the_card', async ({ context }) => {
+		const { api, a, b } = await twoTabs(context);
+		await openMore(b);
+		const tracker = trackApi(a);
+		const held = holdNext(api, 'GET /me/profile', { page: a });
+		await a.goto(`/i/${api.foreign[0]?.invite_code ?? ''}`);
+		expect((await held.arrived).status).toBe(200);
+		await logoutFromMore(b);
+		await releaseAndSettle(a, held, '/me/profile', tracker);
+		const sheet = await openFromPeople(a);
+		await expect(await cardReady(sheet)).toHaveAttribute('alt', altWithoutSender(TITLE, REVEAL_DAY));
+		const drawn = joinedDrawn((await recorded(a)).texts);
+		expect(drawn).not.toContain(OWNER_NICKNAME);
+		expect(drawn).not.toContain('초대했어요');
+	});
+
+	test('after_logging_in_as_another_account_the_card_shows_the_new_nickname_only', async ({ context }) => {
+		const { api, a, b } = await twoTabs(context);
+		await openFromHead(a);
+		await cardReady(inviteSheet(a));
+		await closeSheet(a, inviteSheet(a));
+		await openMore(b);
+		await logoutFromMore(b);
+		// 다른 계정으로 로그인(가짜 서버의 계정 닉네임이 바뀐다)
+		api.nickname = NEXT_NICKNAME;
+		await loginByPhone(b);
+		await a.bringToFront();
+		await a.reload();
+		await openYard(a);
+		const sheet = await openFromHead(a);
+		await expect(await cardReady(sheet)).toHaveAttribute('alt', altWithSender(NEXT_NICKNAME, TITLE, REVEAL_DAY));
+		const texts = (await recorded(a)).texts;
+		expect(joinedDrawn(texts)).toContain(NEXT_NICKNAME);
+		expect(joinedDrawn(texts)).not.toContain(OWNER_NICKNAME);
+	});
+});

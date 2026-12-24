@@ -216,7 +216,7 @@ test.describe("questions only sheet for a person who has not joined (3-7, 3-8)",
     ).toBeVisible();
     await expect(
       readSheet(page).getByRole("button", {
-        name: "초대 링크 보내기",
+        name: "초대장 보내기",
         exact: true,
       }),
     ).toBeVisible();

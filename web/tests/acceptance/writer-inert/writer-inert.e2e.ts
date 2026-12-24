@@ -104,7 +104,7 @@ async function expectReadable(
 const yardBehind: Behind[] = [
   { name: "시즌 목록으로", at: (p) => backButton(p) },
   { name: "트리: 질문 보기", at: (p) => tree(p) },
-  { name: "초대 링크 보내기", at: (p) => inviteButtons(p).first() },
+  { name: "초대장 보내기", at: (p) => inviteButtons(p).first() },
 ];
 /**
  * 질문 시트의 요소. 글쓰기가 열린 동안 시트가 DOM에 남는지는 명세가 정하지 않는다(README 모호한 점).
