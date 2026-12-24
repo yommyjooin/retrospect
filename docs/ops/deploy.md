@@ -589,10 +589,11 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
      curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
      ```
   - **보호가 시작되는 때(한계)**: `_app/404.html`이 지키는 것은 새 파일을 모르는 **옛 배포**가 새 파일 요청에 HTML 200을 주는 일이다. 그래서 이 파일이 든 배포가 운영에 올라간 **다음 배포부터** 보호된다. 2026-12-24 21:40에 0.13.0(986c4ac3) 빌드에 이 파일만 더해 운영에 올렸다(배포 62bc4157, 대표 승인). 그래서 다음 버전부터 보호된다. 이 파일이 없는 배포로 되돌렸다면 보호도 사라지니 아래 순서를 다시 밟는다:
-    1. 운영과 같은 커밋(986c4ac3)을 같은 환경 변수(`VITE_API_BASE_URL` 등)로 빌드하고 `_app/404.html`만 더해 먼저 올린다.
-    2. 올리기 전에 이 빌드의 `build/_app/immutable` 파일 이름과 `build/index.html`이 지금 운영과 같은지 본다. 다르면 올리지 않는다(환경 변수를 다시 맞춘다).
-    3. 배포별 주소에서 `--expect-404`로 없는 이름이 404, `/i/ABCD-EFGH`가 200인지 본다. 운영 도메인에는 없는 이름을 요청하지 않는다.
-    4. 그 뒤에 새 버전을 올린다. 이 순서면 새 버전의 옛 배포 쪽이 `_app/404.html`을 가진다.
+    1. 그때 운영에 있는 버전의 커밋을 운영과 같은 환경 변수(`VITE_API_BASE_URL` 등)로 빌드하고, `build/_app/404.html`만 더한다. 아직 올리지 않는다.
+    2. `node scripts/verify-deploy.mjs https://retrospect.dogu.im`을 돌린다. 운영과 다른 빌드면 파일을 요청하지 않고 멈춘다. 멈추면 올리지 않고 환경 변수를 다시 맞춘다.
+    3. 올린 뒤 배포별 주소에서 `--expect-404`로 없는 이름이 404, `/i/ABCD-EFGH`가 200인지 본다. 운영 도메인에는 없는 이름을 요청하지 않는다.
+    4. 그 뒤에 새 버전을 올린다.
+  - **빌드와 올리기 사이에 `npm test`·`npx vitest`를 돌리지 않는다.** `web/tests/rules/build-output.test.ts`가 `build/`를 가짜 API 주소로 다시 빌드한다. 그대로 올리면 앱이 API에 닿지 못하고, `verify-deploy.mjs`는 같은 `build/`와 비교하므로 잡지 못한다.
   - 틀린 JS가 나왔을 때(복구): 운영 영역 캐시에서 그 주소만 지운다(대시보드 캐싱 > 구성 > 사용자 지정 제거 > URL). 전체 지우기는 필요 없다. 영역 캐시를 지워도 이미 받은 방문자의 브라우저에는 1년 캐시된 HTML이 남을 수 있다(추론, 확인 안 함). 그때는 파일 이름이 바뀐 새 빌드를 올려야 그 방문자가 새 주소를 요청한다.
   - 루트 `404.html`을 두면 SPA 폴백이 꺼져 위 두 번째·세 번째가 404가 된다. 두지 않는다.
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
