@@ -81,12 +81,11 @@
 	import Offline from '#lib/ui/Offline.svelte';
 	import { SKY } from '#lib/scene/index.js';
 	import {
-		findOwnedSeason,
+		findMySeason,
 		InviteSheet,
 		isRevealedAt,
 		OwnerHead,
 		ownerYard,
-		type SeasonVisibility,
 		LinkError,
 		loadInvite,
 		loadViewer,
@@ -106,6 +105,8 @@
 		type ContributeResult,
 		type ZoneWire,
 		type InviteSeason,
+		type SeasonViewer,
+		type ViewerResult,
 		type LoadFailure,
 		type SeasonQuestion
 	} from '#lib/features/season/index.js';
@@ -194,9 +195,14 @@
 	/** 공개 후 처음 남긴 직후 연출이 열렸다: 연출을 닫을 때 도착 장면을 띄운다(③, 연출을 가리지 않는다) */
 	let arrivalAfterReveal = false;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
-	/** 혼자 시즌이면 내 시즌에서 찾은 보임(링크일 수도 있다). 링크 시즌이면 null */
-	let soloVisibility = $state<SeasonVisibility | null>(null);
-	const owner = $derived(viewer?.isOwner ? { visibility: soloVisibility ?? ('link' as const) } : null);
+	/**
+	 * 이 마당을 어디서 얻었나(#754). 'invite': 초대 조회가 줬다. 'mine-private'·'mine-link': 초대 조회가 404라 내 시즌 목록에서 찾았다(혼자 시즌, 또는 목록 사이에 링크로 바뀐 시즌).
+	 * 'mine-*'는 로그인이 바뀌면 같은 자리에서 다시 찾는다(`reResolveMine`). 링크 시즌은 다시 찾지 않는다
+	 */
+	let source = $state<'invite' | 'mine-private' | 'mine-link'>('invite');
+	/** 이 마당이 혼자 시즌인가. owner는 로그아웃 모습에서 null이 되므로, 초대장 입구는 이 값을 본다(#737) */
+	const soloYard = $derived(source === 'mine-private');
+	const owner = $derived(viewer?.isOwner ? { visibility: source === 'mine-private' ? ('private' as const) : ('link' as const) } : null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -226,9 +232,98 @@
 		return data.refresh(code, { revealed, keep });
 	}
 
-	let soloCode: string | null = null;
-	/** 이 마당이 혼자 시즌인가. soloCode는 $state가 아니고 owner는 로그아웃 모습에서 null이 되므로, 초대장 입구는 이 값을 본다(#737) */
-	let soloYard = $state(false);
+	type MineResolved =
+		| { kind: 'stale' }
+		| { kind: 'link_error' }
+		| { kind: 'failed'; reason: 'no_response' | 'server' }
+		| { kind: 'ok'; ticket: string; source: 'mine-private' | 'mine-link'; season: InviteSeason; base: SeasonViewer; summary: ViewerResult };
+
+	/**
+	 * 초대 조회가 404일 때 마당을 정한다(`login-change-754.md` "초대 조회가 404일 때" 표): 내 시즌 목록에서 찾고 시즌 요약을 받는다.
+	 * 화면 상태(글쓰기·시트·쓰던 글)는 건드리지 않는다. 받는 중에 `live()`가 거짓이 되거나 로그인이 바뀌면 stale이다
+	 */
+	async function resolveMine(code: string, live: () => boolean): Promise<MineResolved> {
+		const ticket = data.ticket();
+		if (ticket === 'anon') return { kind: 'link_error' };
+		const found = await findMySeason(code);
+		if (!live() || ticket !== data.ticket()) return { kind: 'stale' };
+		if (found.kind === 'failed') return { kind: 'failed', reason: found.reason };
+		if (found.kind !== 'ok' && found.kind !== 'joined') return { kind: 'link_error' };
+		const summary = await loadViewer(code);
+		if (!live() || ticket !== data.ticket()) return { kind: 'stale' };
+		if (summary.kind === 'unauthorized') {
+			markLoggedOut();
+			return { kind: 'link_error' };
+		}
+		if (found.kind === 'joined') {
+			// 목록에 답한 시즌으로 있다: 시즌 요약이 200이면 링크 시즌이고 404면 링크 오류 화면이다. 질문 글은 초대 조회가 없어 모른다
+			if (summary.kind === 'not_found') return { kind: 'link_error' };
+			if (summary.kind !== 'ok') return { kind: 'failed', reason: 'no_response' };
+			const j = found.season;
+			const joined: InviteSeason = { code: j.code, title: j.title, revealAt: j.revealAt, questions: [], peopleCount: 0, closed: j.closed, ownerNickname: null };
+			return { kind: 'ok', ticket, source: 'mine-link', season: joined, base: summary.value, summary };
+		}
+		const participants = summary.kind === 'ok' && summary.value.isOwner ? summary.value.participants : [];
+		const y = ownerYard(found.season, participants);
+		return { kind: 'ok', ticket, source: found.season.visibility === 'private' ? 'mine-private' : 'mine-link', season: y.season, base: y.viewer, summary };
+	}
+
+	/** 로그인 표가 마지막으로 마당을 정한 때의 표(혼자 시즌) */
+	let soloTicket = '';
+	/**
+	 * 혼자 시즌 마당에서 로그인이 바뀌었다(#754 명세 14~18): 글쓰기·시트·쓰던 글은 두고 마당만 지금 계정으로 다시 정한다.
+	 * 찾지 못하면 링크 오류 화면이다. 글쓰기·로그인 시트가 열려 있으면 그것을 닫은 뒤에 보인다(`gone`)
+	 */
+	let mineRun = 0;
+	async function reResolveMine(code: string): Promise<void> {
+		const run = ++mineRun;
+		const m = await resolveMine(code, () => run === mineRun && source !== 'invite' && season?.code === code);
+		if (m.kind === 'stale') return;
+		if (m.kind === 'ok') {
+			gone = null;
+			season = m.season;
+			source = m.source;
+			soloTicket = m.ticket;
+			await data.applySolo(m.season.code, m.ticket, m.summary, m.base, revealed);
+			return;
+		}
+		if (m.kind === 'failed') failure = m.reason;
+		gone = { view: m.kind === 'failed' ? 'load_failed' : 'link_error', ticket: data.ticket() };
+	}
+
+	/** 마당을 더 보일 수 없다: 열려 있는 글쓰기·로그인 시트가 없으면 바로, 있으면 닫힌 뒤(row 10) 이 화면으로 간다 */
+	let gone = $state<{ view: 'link_error' | 'load_failed'; ticket: string } | null>(null);
+	$effect(() => {
+		if (gone === null || writerOpen || page.state.login !== undefined) return;
+		// 정한 때와 로그인이 달라졌으면 그 판단은 낡았다: 지금 계정으로 다시 정하는 중이다
+		if (gone.ticket !== loginTicket()) return;
+		view = gone.view;
+		gone = null;
+	});
+
+	$effect(() => {
+		const now = loginTicket();
+		untrack(() => {
+			if (source === 'invite' || entering !== null || view !== 'yard' || season === null || soloTicket === now) return;
+			soloTicket = now;
+			void reResolveMine(season.code);
+		});
+	});
+
+	/** 링크 오류 화면에서 로그인이 바뀌었다: 마당으로 바뀌는 것은 진입이다(명세 13) */
+	let errorTicket: string | null = null;
+	$effect(() => {
+		const v = view;
+		const now = loginTicket();
+		untrack(() => {
+			if (v !== 'link_error') errorTicket = null;
+			else if (errorTicket === null) errorTicket = now;
+			else if (errorTicket !== now) {
+				errorTicket = null;
+				void enter(page.params.code ?? '');
+			}
+		});
+	});
 
 	/**
 	 * 마당을 여는 일의 번호. 새로 열면 올라가고, 앞 번호의 일은 다음 await 뒤에 멈춘다.
@@ -254,55 +349,44 @@
 		if (run !== enterRun) return;
 		// 세션 확인이 끝나 로그인을 알았다: 이 열기가 기준으로 삼는 표를 갱신한다
 		entering = { raw, ticket: data.ticket() };
-		soloCode = null;
-		soloYard = false;
-		soloVisibility = null;
+		source = 'invite';
+		gone = null;
 		if (res.kind === 'not_found') {
-			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
-			const ticket = data.ticket();
-			const own = ticket !== 'anon' ? await findOwnedSeason(code) : null;
-			// 불러오는 중에 로그인이 바뀌었다: 앞 계정의 응답은 쓰지 않고 처음부터 다시 연다(#754 "열던 중 계정이 바뀜")
-			if (run !== enterRun) return;
-			if (ticket !== data.ticket()) return enter(raw);
+			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다. 로그인을 안 했으면 목록을 부르지 않는다
 			revealed = false;
-			if (own?.kind !== 'ok') {
-				view = 'link_error';
+			const m = await resolveMine(code, () => run === enterRun);
+			if (run !== enterRun) return;
+			// 불러오는 중에 로그인이 바뀌었다: 앞 계정의 응답은 쓰지 않고 처음부터 다시 연다(#754 "열던 중 계정이 바뀜")
+			if (m.kind === 'stale') return enter(raw);
+			if (m.kind !== 'ok') {
+				entering = null;
+				if (m.kind === 'failed') failure = m.reason;
+				view = m.kind === 'failed' ? 'load_failed' : 'link_error';
 				return;
 			}
+			const ys = m.season;
 			// 혼자 시즌도 공개 뒤에는 링크 시즌과 같은 공개 후 마당·읽기 시트·넘겨보기다(flows 0-3 "그 밖", 12-17 #481 Q7-481c B)
-			revealed = isRevealedAt(own.season.revealAt);
-			resetFold(own.season.code, revealed);
-			const summary = await loadViewer(own.season.code);
+			revealed = isRevealedAt(ys.revealAt);
+			resetFold(ys.code, revealed);
+			season = ys;
+			source = m.source;
+			soloTicket = m.ticket;
+			await data.applySolo(ys.code, m.ticket, m.summary, m.base, revealed);
 			if (run !== enterRun) return;
-			if (ticket !== data.ticket()) return enter(raw);
-			if (summary.kind === 'unauthorized') {
-				markLoggedOut();
-				view = 'link_error';
-				return;
-			}
-			const participants = summary.kind === 'ok' && summary.value.isOwner ? summary.value.participants : [];
-			const y = ownerYard(own.season, participants);
-			season = y.season;
-			// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답"이다(#424)
-			soloCode = own.season.code;
-			soloYard = own.season.visibility === 'private';
-			soloVisibility = own.season.visibility;
-			await data.applySolo(own.season.code, ticket, summary, y.viewer, revealed);
-			if (run !== enterRun) return;
-			if (ticket !== data.ticket()) return enter(raw);
+			if (m.ticket !== data.ticket()) return enter(raw);
 			entering = null;
-			entered = y.season.code;
+			entered = ys.code;
 			firstReveal = false;
 			if (revealed) {
 				bubble = null;
-				center = await revealedEntryBubble(y.season.code, { canRead, hasAnswer: mine.size > 0 });
+				center = await revealedEntryBubble(ys.code, { canRead, hasAnswer: mine.size > 0 });
 				revealAfterLeave = false;
-				if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(y.season.code);
+				if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(ys.code);
 				view = 'yard';
 				return;
 			}
 			center = null;
-			setEntryBubble(await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0, closed: y.season.closed }));
+			setEntryBubble(await entryBubble(ys.code, { isParticipant: true, hasAnswer: mine.size > 0, closed: ys.closed }));
 			view = 'yard';
 			return;
 		}
@@ -590,13 +674,13 @@
 	function retryAnswers() {
 		if (!season) return;
 		data.setLoading();
-		if (soloCode !== null && season.code === soloCode && owner !== null && viewer !== null) {
-			const code = soloCode;
+		if (source !== 'invite' && viewer !== null) {
+			const code = season.code;
 			const base = viewer;
 			const ticket = data.ticket();
 			void loadViewer(code).then((r) => {
 				// 다시 시도 사이에 다른 시즌으로 옮겼거나 로그인이 바뀌었으면 이 응답은 버린다(#447, #754)
-				if (soloCode !== code || ticket !== data.ticket()) return;
+				if (source === 'invite' || season?.code !== code || ticket !== data.ticket()) return;
 				if (r.kind === 'unauthorized') {
 					// 처음 불러올 때 401과 같다(enter): 로그아웃 처리 뒤 링크 오류 화면. 불러오는 중에 남지 않는다
 					markLoggedOut();
