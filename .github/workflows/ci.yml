@@ -647,6 +647,8 @@ jobs:
           tests/acceptance/yard-loading/tree-focus.e2e.ts
           tests/acceptance/feedback-737
           tests/acceptance/contribute-737
+          tests/acceptance/invite-card/card.e2e.ts
+          tests/acceptance/invite-card/share.e2e.ts
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
