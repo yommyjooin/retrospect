@@ -646,6 +646,7 @@ jobs:
           tests/acceptance/create-polish/season-name.e2e.ts
           tests/acceptance/yard-loading/tree-focus.e2e.ts
           tests/acceptance/feedback-737
+          tests/acceptance/contribute-737
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
