@@ -497,13 +497,43 @@
 		void markRevealSeen(code);
 	}
 
+	/** 마당 위에 쌓인 기록(시트·넘겨보기·글쓰기·로그인·확인·연출)의 수. 0이면 마당만 보인다 */
+	const stackDepth = (s: App.PageState): number =>
+		[s.sheet, s.flip, s.writer, s.login, s.confirm, s.reveal].filter((x) => x !== undefined).length;
+
+	/**
+	 * 쌓인 기록이 모두 돌아가 마당만 보일 때까지 기다린다(#754). 신호는 기록의 변화다(시계로 짐작하지 않는다).
+	 * 기다리는 사이 사람이 더 깊은 곳으로 들어가면(시트를 다시 열기 등) 거짓으로 끝나 연출을 열지 않는다: 사람이 연 화면 위에 연출을 얹지 않는다.
+	 * 이 화면이 닫혀도 거짓으로 끝난다
+	 */
+	let idleWaiters: { low: number; done: (idle: boolean) => void }[] = [];
+	function yardIdle(): Promise<boolean> {
+		const depth = stackDepth(page.state);
+		if (depth === 0) return Promise.resolve(true);
+		return new Promise((done) => idleWaiters.push({ low: depth, done }));
+	}
+	$effect(() => {
+		const depth = stackDepth(page.state);
+		untrack(() => {
+			idleWaiters = idleWaiters.filter((w) => {
+				if (depth === 0) w.done(true);
+				else if (depth > w.low) w.done(false);
+				else {
+					w.low = depth;
+					return true;
+				}
+				return false;
+			});
+		});
+	});
+	$effect(() => () => {
+		for (const w of idleWaiters) w.done(false);
+		idleWaiters = [];
+	});
+
 	/** 처음 남긴 직후 연출(#411): 다시 보기와 같게 기록 하나로 연다. 쌓은 기록이 다 돌아간 뒤에 쌓는다. 본 기록은 연 순간 한 번 */
 	async function openRevealAfterLeave(code: string, newcomer = false) {
-		for (let i = 0; i < 50; i++) {
-			const s = page.state;
-			if (!s.sheet && !s.flip && !s.writer && !s.login && !s.confirm && !s.reveal) break;
-			await new Promise((r) => setTimeout(r, 20));
-		}
+		if (!(await yardIdle()) || season?.code !== code) return;
 		firstRevealLive = true;
 		revealWithoutMe = newcomer;
 		void pushState('', { reveal: true });
