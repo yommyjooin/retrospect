@@ -1,7 +1,9 @@
 """계약: `docs/architecture/contracts/answers.md` "질문 보태기 (#737)"
 (`GET /invites/{code}/summary`).
 
-- `viewer`의 키는 정확히 넷(`is_owner`, `is_participant`, `reveal_seen`, `can_contribute`).
+- `viewer`의 키는 정확히 다섯(`is_owner`, `is_participant`, `reveal_seen`, `can_contribute`,
+  `contribute_closes_at`). `contribute_closes_at`은 `can_contribute`가 `true`일 때만 마감 시각이고
+  아니면 `null`이다.
   `can_contribute`가 `true`인 조건(모두): 시즌 주인이 아님, 참여자, 공개 전, 열린 시즌,
   `clock() < contribute_closes_at`. 보이는 공개 전 질문 30개는 이 값에 들지 않는다.
 - `summary.questions` 항목은 정확히 다섯 키(`question_id`, `has_mine`, `added_by_nickname`,
@@ -26,13 +28,13 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 
 # isort: split
-from tests.acceptance.support import FakeClock
+from tests.acceptance.support import FakeClock, instant
 from tests.acceptance.support_answers import (
     AnswerApi,
     Captured,
@@ -44,6 +46,7 @@ from tests.acceptance.support_answers import (
     rerun_selects_per_statement,
 )
 from tests.acceptance.support_contribute import (
+    CLOSE_BEFORE,
     CW,
     DAY,
     US,
@@ -70,20 +73,21 @@ def w(aapi: AnswerApi) -> CW:
     return make_cw(aapi)
 
 
-def viewer(api: AnswerApi, p: Any, code: str) -> dict[str, bool]:
+def viewer(api: AnswerApi, p: Any, code: str) -> dict[str, Any]:
     return dict(api.summary_ok(p, code)["viewer"])
 
 
 # ---------------------------------------------------------------- 모양
 
 
-def test_the_viewer_has_exactly_four_keys(aapi: AnswerApi, w: CW) -> None:
+def test_the_viewer_has_exactly_five_keys(aapi: AnswerApi, w: CW) -> None:
     for p in (w.owner, w.a, w.loner):
         assert set(viewer(aapi, p, w.code)) == {
             "is_owner",
             "is_participant",
             "reveal_seen",
             "can_contribute",
+            "contribute_closes_at",
         }
 
 
@@ -249,12 +253,80 @@ def test_thirty_visible_questions_do_not_change_can_contribute(aapi: AnswerApi) 
     assert viewer(aapi, w.a, w.code)["can_contribute"] is True
 
 
-def test_moving_reveal_moves_can_contribute(aapi: AnswerApi, w: CW, clock: FakeClock) -> None:
+def closes(api: AnswerApi, p: Any, code: str) -> datetime | None:
+    value = viewer(api, p, code)["contribute_closes_at"]
+    return None if value is None else instant(value)
+
+
+def test_moving_the_deadline_moves_can_contribute_and_the_shown_deadline(
+    aapi: AnswerApi, w: CW, clock: FakeClock
+) -> None:
     clock.set(w.closes_at)
-    assert viewer(aapi, w.a, w.code)["can_contribute"] is False
+    assert (viewer(aapi, w.a, w.code)["can_contribute"], closes(aapi, w.a, w.code)) == (False, None)
+    new = w.closes_at + DAY
+    r = aapi.put_contribute_closes_at(
+        w.owner.token, w.id, {"contribute_closes_at": new.isoformat()}
+    )
+    assert r.status_code == 200, r.text
+    assert (viewer(aapi, w.a, w.code)["can_contribute"], closes(aapi, w.a, w.code)) == (True, new)
+
+
+def test_moving_reveal_later_does_not_move_a_passed_deadline(
+    aapi: AnswerApi, w: CW, clock: FakeClock
+) -> None:
+    clock.set(w.closes_at)
     r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": (w.reveal_at + DAY).isoformat()})
     assert r.status_code == 200, r.text
-    assert viewer(aapi, w.a, w.code)["can_contribute"] is True
+    assert (viewer(aapi, w.a, w.code)["can_contribute"], closes(aapi, w.a, w.code)) == (False, None)
+
+
+def test_a_participant_gets_the_deadline_until_one_microsecond_before_it(
+    aapi: AnswerApi, w: CW, clock: FakeClock
+) -> None:
+    assert closes(aapi, w.a, w.code) == w.deadline
+    assert w.deadline is not None and w.deadline < w.reveal_at
+    clock.set(w.deadline - US)
+    assert closes(aapi, w.a, w.code) == w.deadline
+    for when in (w.deadline, w.reveal_at - US, w.reveal_at, w.reveal_at + DAY):
+        clock.set(when)
+        assert closes(aapi, w.a, w.code) is None, when
+
+
+def test_in_an_unset_season_a_participant_gets_reveal_at_as_the_deadline(
+    aapi: AnswerApi, clock: FakeClock
+) -> None:
+    w = make_cw(aapi, closes_before=None)
+    for when in (clock(), w.reveal_at - US):
+        clock.set(when)
+        body = aapi.summary_ok(w.a, w.code)
+        assert body["viewer"]["can_contribute"] is True
+        assert instant(body["viewer"]["contribute_closes_at"]) == w.reveal_at
+        assert instant(body["season"]["reveal_at"]) == w.reveal_at
+    clock.set(w.reveal_at)
+    assert (viewer(aapi, w.a, w.code)["can_contribute"], closes(aapi, w.a, w.code)) == (False, None)
+
+
+@pytest.mark.parametrize("before", [CLOSE_BEFORE, None], ids=["set", "unset"])
+def test_whoever_cannot_contribute_gets_a_null_deadline(
+    aapi: AnswerApi, before: timedelta | None
+) -> None:
+    w = make_cw(aapi, closes_before=before)
+    aapi.answer(w.owner, w.code, w.q("다가올 질문"), "주인도 답한다")
+    assert closes(aapi, w.owner, w.code) is None
+    assert closes(aapi, w.loner, w.code) is None
+    m = Manage(aapi)
+    detail_ok(m.close(w.owner.token, w.id))
+    assert closes(aapi, w.a, w.code) is None
+    detail_ok(m.reopen(w.owner.token, w.id))
+    assert closes(aapi, w.a, w.code) == w.closes_at
+
+
+def test_the_invite_has_no_contribute_deadline(aapi: AnswerApi, w: CW) -> None:
+    # `InviteSeason` 키 집합은 `assert_invite_season`이 본다. 여기서는 본문 어디에도 없음을 본다.
+    assert w.deadline is not None
+    text_ = aapi.invite(w.code).text
+    assert "contribute" not in text_
+    assert w.deadline.strftime("%Y-%m-%dT%H:%M") not in text_
 
 
 async def test_a_fixed_season_cannot_be_contributed_to(

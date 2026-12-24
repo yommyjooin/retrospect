@@ -115,7 +115,7 @@ async def test_concurrent_reveal_at_changes_end_with_one_of_the_accepted_values(
         r = sapi.get_season(w.owner.token, w.id)
         got = instant(r.json()["season"]["reveal_at"])
         assert got == row["reveal_at"]
-        assert instant(r.json()["season"]["contribute_closes_at"]) == got - timedelta(hours=72)
+        assert instant(r.json()["season"]["contribute_closes_at"]) == got  # 정하지 않은 마감(#737)
 
 
 # ---------------------------------------------------------------- 바꾸기와 답 작성

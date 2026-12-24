@@ -473,6 +473,7 @@ ENDPOINTS: list[tuple[str, str]] = [
     ("PATCH", f"/seasons/{SOME_UUID}"),
     ("DELETE", f"/seasons/{SOME_UUID}"),
     ("PUT", f"/seasons/{SOME_UUID}/reveal-at"),
+    ("PUT", f"/seasons/{SOME_UUID}/contribute-closes-at"),
     ("POST", "/invites/ABCD-EFGH/answers"),
     ("PATCH", f"/answers/{SOME_UUID}"),
     ("POST", f"/answers/{SOME_UUID}/comments"),

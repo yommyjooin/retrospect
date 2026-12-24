@@ -261,13 +261,12 @@ async def test_ignored_keys_do_not_affect_the_stored_season(
         created_at=(clock.now - timedelta(days=3)).isoformat(),
         answer_count=99,
         questions=["하나"],
-        contribute_closes_at=(clock.now + timedelta(days=1)).isoformat(),
         past_season_at=(clock.now + timedelta(days=2)).isoformat(),
     )
     season = assert_created(api.create_season(token, body))
     assert season["visibility"] == "link"
     assert season["question_set"] == "custom"
-    assert instant(season["contribute_closes_at"]) == reveal - timedelta(seconds=259_200)
+    assert instant(season["contribute_closes_at"]) == reveal  # 정하지 않음(#737)
     assert instant(season["past_season_at"]) == reveal + timedelta(seconds=1_209_600)
     assert season["object_type"] == "tree"
     assert season["invite_code"] == "K7MQ-XP2R"

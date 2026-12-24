@@ -35,7 +35,7 @@ __all__ = [
     "AEAD_KEYSET_AAD",
     "ANSWER_PHASES",
     "AUTH_T0",
-    "CONTRIBUTE_CLOSES_BEFORE",
+    "CONTRIBUTE_DEADLINES",
     "DETAIL_QUESTION_KEYS",
     "DISPLAY_INVITE_CODE",
     "INVITE_ALPHABET",
@@ -866,9 +866,15 @@ class SeasonApi(Auth):
     def create_season(
         self, token: str | None, body: object, *, authorization: str | None = None
     ) -> httpx.Response:
-        return self._keep(
+        r = self._keep(
             self.client.post("/seasons", json=body, headers=_auth_headers(token, authorization))
         )
+        if r.status_code == 201 and isinstance(body, dict):
+            made = r.json()["season"]
+            _remember_deadline(
+                made["id"], body.get("contribute_closes_at"), instant(made["reveal_at"])
+            )
+        return r
 
     def create_raw(
         self, token: str | None, content: bytes, *, authorization: str | None = None
@@ -953,6 +959,35 @@ class SeasonApi(Auth):
         headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
         return self._keep(
             self.client.put(f"/seasons/{season_id}/reveal-at", content=content, headers=headers)
+        )
+
+    def put_contribute_closes_at(
+        self, token: str | None, season_id: str, body: object, *, authorization: str | None = None
+    ) -> httpx.Response:
+        """`PUT /seasons/{season_id}/contribute-closes-at` (#737)."""
+        r = self._keep(
+            self.client.put(
+                f"/seasons/{season_id}/contribute-closes-at",
+                json=body,
+                headers=_auth_headers(token, authorization),
+            )
+        )
+        if r.status_code == 200 and isinstance(body, dict):
+            _remember_deadline(
+                season_id,
+                body["contribute_closes_at"],
+                instant(r.json()["season"]["reveal_at"]),
+            )
+        return r
+
+    def put_contribute_closes_at_raw(
+        self, token: str | None, season_id: str, content: bytes, *, authorization: str | None = None
+    ) -> httpx.Response:
+        headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
+        return self._keep(
+            self.client.put(
+                f"/seasons/{season_id}/contribute-closes-at", content=content, headers=headers
+            )
         )
 
     def put_visibility(
@@ -1075,10 +1110,8 @@ SEASON_DETAIL_KEYS = frozenset(
 )
 # 계약 seasons `SeasonDetail.question_set`(#172): 저장할 수 있는 값 네 가지.
 QUESTION_SETS = ("year_end", "n_day_challenge", "relationship", "custom")
-# 계약 seasons "경계와 오류"(#172): 질문 보태기 마감 = reveal_at - 259,200초,
-# 지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 만든 직후 1,209,600초).
-# 마이크로초까지 같은 시각이다.
-CONTRIBUTE_CLOSES_BEFORE = timedelta(seconds=259_200)
+# 계약 seasons "경계와 오류"(#172): 지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 만든 직후
+# 1,209,600초). 마이크로초까지 같은 시각이다. 보태기 마감은 아래 `expected_closes_at`(#737).
 PAST_SEASON_AFTER = timedelta(seconds=1_209_600)
 # 계약 seasons "초대 화면 시즌 (`InviteSeason`)": 키는 정확히 이것뿐이다. `owner_nickname`은 #99.
 INVITE_SEASON_KEYS = frozenset(
@@ -1111,6 +1144,12 @@ ZONE_RANK = {"past": 0, "present": 1, "future": 2}
 # `PUT /seasons/{id}/past-season-at`으로 간격을 바꾼 테스트는 여기에 시즌 id → 간격을 적는다.
 # 적지 않은 시즌은 기본 14일이다. `assert_season_detail`이 `past_season_at`을 이 값으로 확인한다.
 PAST_INTERVALS: dict[str, timedelta] = {}
+# 계약 seasons "보태기 마감 정하기 (#737)": 시즌 주인이 정한 마감(시즌 id → 시각). 여기에 없는
+# 시즌은 정하지 않은 시즌이다(공개 때까지). `SeasonApi.create_season`과 `put_contribute_closes_at`이
+# 성공할 때 보낸 값으로 적는다. 응답의 `contribute_closes_at`으로 적지 않는다(틀린 응답을 기대값으로
+# 삼지 않게). 여러 요청을 동시에 보내는 테스트는 적은 순서가 잠금 순서와 다를 수 있으니
+# `assert_season_detail`을 쓰지 않고 직접 판정한다.
+CONTRIBUTE_DEADLINES: dict[str, datetime] = {}
 
 
 def instant(value: object) -> datetime:
@@ -1119,6 +1158,20 @@ def instant(value: object) -> datetime:
     parsed = datetime.fromisoformat(value)
     assert parsed.utcoffset() is not None, f"UTC 오프셋이 없다: {value}"
     return parsed
+
+
+def expected_closes_at(season_id: str, reveal_at: datetime) -> datetime:
+    """계약의 보태기 마감: 정하지 않았으면 `reveal_at`, 정했으면 정한 시각과 이른 것."""
+    deadline = CONTRIBUTE_DEADLINES.get(season_id)
+    return reveal_at if deadline is None else min(deadline, reveal_at)
+
+
+def _remember_deadline(season_id: str, sent: object, reveal_at: datetime) -> None:
+    """성공한 요청이 보낸 마감을 적는다. `null`과 `reveal_at`과 같은 시각은 "공개 때까지"다."""
+    if sent is None or instant(sent) == reveal_at:
+        CONTRIBUTE_DEADLINES.pop(season_id, None)
+    else:
+        CONTRIBUTE_DEADLINES[season_id] = instant(sent)
 
 
 def assert_questions_shape(
@@ -1174,8 +1227,9 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     assert season["visibility"] in ("private", "link", "public"), season["visibility"]
     assert season["question_set"] in QUESTION_SETS, season["question_set"]
     reveal = instant(season["reveal_at"])
-    # #172: 두 계산 시각은 응답 시점의 reveal_at에서 계산한다(마이크로초까지 같은 시각).
-    assert instant(season["contribute_closes_at"]) == reveal - CONTRIBUTE_CLOSES_BEFORE, season
+    # #737: 보태기 마감 = 정한 시각과 reveal_at 중 이른 것, 정하지 않았으면 reveal_at.
+    closes = expected_closes_at(season["id"], reveal)
+    assert instant(season["contribute_closes_at"]) == closes, (closes, season)
     # #330: past_season_at = reveal_at + 그 시즌의 전환 간격(바꾸지 않은 시즌은 14일).
     interval = PAST_INTERVALS.get(season["id"], PAST_SEASON_AFTER)
     assert instant(season["past_season_at"]) == reveal + interval, (interval, season)

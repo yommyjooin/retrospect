@@ -62,8 +62,9 @@ __all__ = [
 
 US = timedelta(microseconds=1)
 DAY = timedelta(days=1)
-# seasons 계약 "보태기 마감": `reveal_at` - 259,200초.
-CLOSE_BEFORE = timedelta(seconds=259_200)
+# `make_cw`가 정하는 보태기 마감: 공개 3일 전. 계약의 값이 아니다(마감은 시즌 주인이 정한다).
+# 마감과 공개 사이가 떨어져 있어야 `contribute_closed`와 `season_revealed`를 가를 수 있다.
+CLOSE_BEFORE = timedelta(days=3)
 MISSING = object()
 
 
@@ -196,7 +197,9 @@ class CW:
     - `a`, `b`: 참여자. `a`는 `ids["오늘 질문"]`, `b`는 `ids["지난 질문"]`에 보이는 답이 하나씩.
     - `loner`: 로그인하고 닉네임이 있지만 이 시즌에 답이 없다.
     - 질문: `spec` 순서(기본: 구역 past·present·future 하나씩 + 공개일 질문 하나).
-    - 공개일은 만든 시각 + `reveal_in`(기본 10일). 보태기 마감은 그 3일 전이다.
+    - 공개일은 만든 시각 + `reveal_in`(기본 10일).
+    - `deadline`: 시즌 주인이 만들 때 정한 보태기 마감(기본: 공개 `CLOSE_BEFORE` 전).
+      `None`이면 정하지 않은 시즌이다(공개 때까지. #737 앞에 만든 시즌이 모두 이렇다).
     """
 
     api: AnswerApi
@@ -206,6 +209,7 @@ class CW:
     loner: Person
     season: dict[str, Any]
     ids: dict[str, str]
+    deadline: datetime | None
 
     @property
     def id(self) -> str:
@@ -221,7 +225,8 @@ class CW:
 
     @property
     def closes_at(self) -> datetime:
-        return self.reveal_at - CLOSE_BEFORE
+        """만든 직후의 보태기 마감(계약: 정한 시각과 공개일 중 이른 것)."""
+        return self.reveal_at if self.deadline is None else min(self.deadline, self.reveal_at)
 
     def q(self, label: str) -> str:
         return self.ids[label]
@@ -234,7 +239,9 @@ def make_cw(
     reveal_in: timedelta = timedelta(days=10),
     visibility: str | None = None,
     owner: Person | None = None,
+    closes_before: timedelta | None = CLOSE_BEFORE,
 ) -> CW:
+    """`closes_before`: 공개보다 얼마 앞을 보태기 마감으로 정할지. `None`이면 정하지 않는다."""
     spec = spec if spec is not None else DEFAULT_SPEC
     owner = owner or api.person(unique_nick("주인"))
     a = api.person(unique_nick("가람"))
@@ -249,10 +256,14 @@ def make_cw(
     extra: dict[str, Any] = {}
     if visibility is not None:
         extra["visibility"] = visibility
-    season = api.new_season(owner, questions, reveal_at=api.clock() + reveal_in, **extra)
+    reveal = api.clock() + reveal_in
+    deadline = None if closes_before is None else reveal - closes_before
+    if deadline is not None:
+        extra["contribute_closes_at"] = deadline.isoformat()
+    season = api.new_season(owner, questions, reveal_at=reveal, **extra)
     ids = {q["text"]: q["id"] for q in season["questions"]}
     befores = [label for label, zone in spec if zone is not None]
-    w = CW(api, owner, a, b, loner, season, ids)
+    w = CW(api, owner, a, b, loner, season, ids, deadline)
     if visibility != "private":
         api.answer(a, w.code, ids[befores[min(1, len(befores) - 1)]], "가람의 답")
         api.answer(b, w.code, ids[befores[0]], "나래의 답")

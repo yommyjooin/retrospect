@@ -40,6 +40,7 @@ from tests.acceptance.support_answers import AnswerApi
 from tests.acceptance.support_contribute import (
     CW,
     DAY,
+    US,
     Contrib,
     assert_error,
     assert_positions,
@@ -101,18 +102,38 @@ async def test_the_deadline_is_judged_with_the_clock_read_after_locking(
     assert_error(await call, 409, "contribute_closed")
 
 
-async def test_the_deadline_uses_the_reveal_at_read_after_locking(
-    c: Contrib, w: CW, clock: FakeClock, auth_db: Any
+@pytest.mark.parametrize(
+    ("column", "error"),
+    [("contribute_deadline", "contribute_closed"), ("reveal_at", "season_revealed")],
+    ids=["deadline", "reveal-at"],
+)
+async def test_the_deadline_uses_the_season_times_read_after_locking(
+    c: Contrib, w: CW, clock: FakeClock, auth_db: Any, column: str, error: str
 ) -> None:
     async with hold_season_row(auth_db, w.id) as conn:
-        call = in_thread(lambda: c.post(w.a.token, w.code, {"text": "잠금 뒤 공개일"}))
+        call = in_thread(lambda: c.post(w.a.token, w.code, {"text": "잠금 뒤 시각"}))
         assert await wait_for_lock(auth_db, call), "보태기가 시즌 잠금을 기다리지 않았다"
         await conn.execute(
-            text("UPDATE seasons SET reveal_at = :r WHERE id = :id"),
-            {"r": clock() + 2 * DAY, "id": uuid.UUID(w.id)},
+            text(f"UPDATE seasons SET {column} = :t WHERE id = :id"),  # noqa: S608
+            {"t": clock(), "id": uuid.UUID(w.id)},
         )
-    assert_error(await call, 409, "contribute_closed")
-    assert not any(r["text"] == "잠금 뒤 공개일" for r in await question_rows(auth_db, w.id))
+    assert_error(await call, 409, error)
+    assert not any(r["text"] == "잠금 뒤 시각" for r in await question_rows(auth_db, w.id))
+
+
+async def test_a_deadline_postponed_while_a_contribution_waits_lets_it_in(
+    c: Contrib, w: CW, clock: FakeClock, auth_db: Any
+) -> None:
+    clock.set(w.closes_at)
+    async with hold_season_row(auth_db, w.id) as conn:
+        call = in_thread(lambda: c.post(w.a.token, w.code, {"text": "잠금 중 미룬 마감"}))
+        assert await wait_for_lock(auth_db, call), "보태기가 시즌 잠금을 기다리지 않았다"
+        await conn.execute(
+            text("UPDATE seasons SET contribute_deadline = NULL WHERE id = :id"),
+            {"id": uuid.UUID(w.id)},
+        )
+    r = await call
+    assert r.status_code == 201, r.text
 
 
 async def test_closed_is_judged_after_locking(
@@ -323,7 +344,8 @@ async def test_a_contribution_racing_an_earlier_reveal_is_ordered_by_the_season_
     for i in range(ROUNDS):
         clock.set(AUTH_T0)
         w = make_cw(aapi)
-        new_reveal = clock() + 2 * DAY  # 새 마감은 이미 지났다
+        new_reveal = clock() + 2 * DAY  # 정한 마감보다 이르다: 새 마감은 새 공개일이다
+        assert new_reveal < w.closes_at
         rs = run_concurrently(
             [
                 partial(c.post, w.a.token, w.code, {"text": f"공개일 경쟁 {i}"}),
@@ -334,11 +356,35 @@ async def test_a_contribution_racing_an_earlier_reveal_is_ordered_by_the_season_
         )
         cr, rr = rs
         assert rr.status_code == 200, statuses(rs)
-        assert cr.status_code in (201, 409), statuses(rs)
-        if cr.status_code == 409:
-            assert cr.json() == {"error": "contribute_closed"}
-        # 공개일을 당긴 뒤에는 늘 마감이다.
-        assert_error(c.post(w.b.token, w.code, {"text": f"당긴 뒤 {i}"}), 409, "contribute_closed")
+        # 지금은 옛 마감 앞이고 새 공개일 앞이다: 어느 순서든 보태진다.
+        assert cr.status_code == 201, statuses(rs)
+        clock.set(new_reveal - US)
+        c.add(w.b, w.code, f"당긴 공개 직전 {i}")
+        clock.set(new_reveal)
+        assert_error(c.post(w.b.token, w.code, {"text": f"당긴 뒤 {i}"}), 409, "season_revealed")
+
+
+async def test_a_contribution_racing_a_postponed_deadline_is_ordered_by_the_season_lock(
+    c: Contrib, aapi: AnswerApi, clock: FakeClock, auth_db: Any
+) -> None:
+    for i in range(ROUNDS):
+        clock.set(AUTH_T0)
+        w = make_cw(aapi)
+        clock.set(w.closes_at)  # 정한 마감이 막 지났다
+        label = f"마감 경쟁 {i}"
+        body = {"contribute_closes_at": (w.closes_at + DAY).isoformat()}
+        cr, dr = rs = run_concurrently(
+            [
+                partial(c.post, w.a.token, w.code, {"text": label}),
+                partial(aapi.put_contribute_closes_at, w.owner.token, w.id, body),
+            ]
+        )
+        assert dr.status_code == 200, statuses(rs)
+        if cr.status_code != 201:
+            assert_error(cr, 409, "contribute_closed")
+        stored = [r for r in await question_rows(auth_db, w.id) if r["text"] == label]
+        assert len(stored) == (1 if cr.status_code == 201 else 0), statuses(rs)
+        c.add(w.b, w.code, f"미룬 뒤 {i}")
 
 
 async def test_a_contribution_racing_a_close_is_ordered_by_the_season_lock(

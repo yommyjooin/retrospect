@@ -391,6 +391,7 @@ async def test_logging_in_again_with_the_same_number_makes_a_new_empty_account(
         "is_participant": False,
         "reveal_seen": False,
         "can_contribute": False,
+        "contribute_closes_at": None,
     }
     assert resp["summary"] is None
     listed = dapi.answers_page(token, w.s_theirs["invite_code"])
@@ -515,11 +516,13 @@ def test_a_season_where_i_only_participated_stays_the_same_for_its_owner_and_par
     assert listed[w.s_theirs["invite_code"]]["id"] == w.s_theirs["id"]
     assert listed[w.s_keep["invite_code"]]["is_owner"] is False
     resp = dapi.summary_ok(w.third, w.s_theirs["invite_code"])
+    # #737(12-24): 마감을 정하지 않은 시즌의 참여자는 공개 때까지 보탤 수 있다.
     assert resp["viewer"] == {
         "is_owner": False,
         "is_participant": True,
         "reveal_seen": False,
-        "can_contribute": False,
+        "can_contribute": True,
+        "contribute_closes_at": resp["season"]["reveal_at"],
     }
     owner_resp = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
     assert owner_resp["viewer"]["is_owner"] is True

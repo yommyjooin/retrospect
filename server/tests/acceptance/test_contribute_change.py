@@ -492,16 +492,44 @@ def test_in_a_closed_season_edit_and_delete_are_season_closed(
     assert_error(call(c, w, mine), 409, "season_closed")
 
 
-def test_postponing_reveal_reopens_editing_until_the_new_deadline(
+def test_postponing_the_deadline_reopens_editing_until_the_new_deadline(
     c: Contrib, aapi: AnswerApi, w: CW, mine: str, clock: FakeClock
 ) -> None:
-    new_reveal = w.reveal_at + DAY
-    r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": new_reveal.isoformat()})
-    assert r.status_code == 200, r.text
-    clock.set(w.closes_at + DAY - US)
-    c.change_ok(w.a, w.code, mine, {"text": "늦춘 마감 직전"})
-    clock.set(w.closes_at + DAY)
+    clock.set(w.closes_at)
     assert_error(c.delete(w.a.token, w.code, mine), 409, "contribute_closed")
+    new = w.closes_at + DAY
+    r = aapi.put_contribute_closes_at(
+        w.owner.token, w.id, {"contribute_closes_at": new.isoformat()}
+    )
+    assert r.status_code == 200, r.text
+    clock.set(new - US)
+    c.change_ok(w.a, w.code, mine, {"text": "늦춘 마감 직전"})
+    clock.set(new)
+    assert_error(c.delete(w.a.token, w.code, mine), 409, "contribute_closed")
+
+
+def test_postponing_reveal_does_not_reopen_editing_after_the_deadline(
+    c: Contrib, aapi: AnswerApi, w: CW, mine: str, clock: FakeClock
+) -> None:
+    clock.set(w.closes_at)
+    r = aapi.put_reveal_at(w.owner.token, w.id, {"reveal_at": (w.reveal_at + DAY).isoformat()})
+    assert r.status_code == 200, r.text
+    assert_error(c.patch(w.a.token, w.code, mine, {"text": "x"}), 409, "contribute_closed")
+    assert_error(c.delete(w.a.token, w.code, mine), 409, "contribute_closed")
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_in_an_unset_season_edit_and_delete_work_until_one_microsecond_before_reveal(
+    c: Contrib, aapi: AnswerApi, clock: FakeClock, call: Call
+) -> None:
+    w = make_cw(aapi, closes_before=None)
+    first = c.add(w.a, w.code, "공개 직전까지 고칠 질문")
+    second = c.add(w.a, w.code, "공개 뒤 고치려는 질문")
+    clock.set(w.reveal_at - US)
+    r = call(c, w, first)
+    assert r.status_code == 204, r.text
+    clock.set(w.reveal_at)
+    assert_error(call(c, w, second), 409, "season_revealed")
 
 
 # ---------------------------------------------------------------- 검사 순서
