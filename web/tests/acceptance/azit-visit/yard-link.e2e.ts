@@ -637,8 +637,8 @@ test.describe('yard back after manage, closing, invite sheet, reveal, and a chai
 	test('owner_opening_and_closing_the_invite_sheet_keeps_yard_back_to_the_azit_season_page', async ({ page }) => {
 		await openReadySeason(page, iOwnXmas());
 		await goToYard(page);
-		await page.getByRole('button', { name: '초대 링크 보내기', exact: true }).first().click();
-		const sheet = page.getByRole('dialog', { name: '초대 링크 보내기' });
+		await page.getByRole('button', { name: '초대장 보내기', exact: true }).first().click();
+		const sheet = page.getByRole('dialog', { name: '초대장 보내기' });
 		await expect(sheet).toBeVisible();
 		await closeSheet(page, sheet);
 		await expect(anyTree(page)).toBeVisible();

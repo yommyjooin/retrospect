@@ -401,7 +401,7 @@ test.describe("people tab for a reader (3-5)", () => {
     await expect(personRows(page)).toHaveCount(others.length + 1);
     expect(await personRowNicknames(page)).toEqual([ME, ...[...others].sort()]);
     const invite = readSheet(page).getByRole("button", {
-      name: "초대 링크 보내기",
+      name: "초대장 보내기",
       exact: true,
     });
     await expect(invite).toBeVisible();

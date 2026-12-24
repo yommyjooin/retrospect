@@ -109,6 +109,11 @@ export interface TabStorageAdapter {
 export interface ShareInput {
 	readonly text?: string;
 	readonly url: string;
+	/**
+	 * 함께 보낼 파일(초대장 카드, #737). 기기가 파일 공유를 하면 `{files, text: 글 + 줄바꿈 + 주소}`로 보내고(`url` 칸 없음),
+	 * 아니면 파일 없이 `{text, url}`로 보낸다.
+	 */
+	readonly files?: readonly File[];
 }
 /** 'copied': 공유 시트가 없어 주소를 복사했다(토스트는 화면이 띄운다). */
 export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'failed';

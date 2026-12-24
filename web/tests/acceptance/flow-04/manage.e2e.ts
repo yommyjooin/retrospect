@@ -26,7 +26,8 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const REVEALED_AT = '2026-12-01T19:00:00+09:00';
-const inviteRow = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+// #737: 관리 초대 줄도 다른 입구와 같은 이름이다(앞 이름 "초대 링크 보내기")
+const inviteRow = (p: Page) => p.getByRole('button', { name: '초대장 보내기', exact: true });
 /** 고치기 시트의 구역 고르기(만들기 2-4·더하기 시트와 같은 radio 이름, flows 5) */
 const ZONE_NAMES = ['지난날', '오늘', '다가올 날'] as const;
 /**

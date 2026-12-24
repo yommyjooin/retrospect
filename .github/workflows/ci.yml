@@ -507,6 +507,10 @@ jobs:
           for f in create manage touch; do
             grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 초대장 보내기(#737): 카드, 입구, 링크 미리보기, 로그인이 바뀜, 공유
+          for f in card entries og session share; do
+            grep -q "acceptance/invite-card/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 터치 기기 날짜·시각 줄(#746): 진짜 칸이 줄을 덮는지
           for f in computer rows; do
             grep -q "acceptance/date-time-touch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -655,6 +659,8 @@ jobs:
           tests/acceptance/yard-loading/tree-focus.e2e.ts
           tests/acceptance/feedback-737
           tests/acceptance/contribute-737
+          tests/acceptance/invite-card/card.e2e.ts
+          tests/acceptance/invite-card/share.e2e.ts
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:
