@@ -240,8 +240,11 @@
 | ③ [불러와 고치기] 뒤 저장 성공 = 글쓰기만 닫힘(03 F4, "임시 저장된 글")  | `load_and_edit_then_save_closes_the_writer_{after_an_undone_edit,right_away}`                        |
 | ④ 시트를 닫았다 열어도 접힌 채(02 "접기와 펴기"). 막 남긴 질문의 구역    | `the_zone_of_the_question_just_answered_stays_collapsed_when_the_sheet_reopens`                      |
 | ⑤ 닫기 ×를 두 번 눌러도 마당                                             | `pressing_close_twice_never_leaves_the_yard_{read,undone_edit}_{double_click,two_taps}`              |
+| ⑥ 고치는 중 다른 기기에서 답 받기를 멈춤 → 새로고침 → 한 번에 닫힘       | `season_stopped_receiving_elsewhere_then_reload_then_one_{close_button,escape}_closes_the_writer`    |
+| ⑦ 고치는 중 다른 기기에서 그 답을 지움 → 새로고침 → 한 번에 닫힘         | `answer_deleted_elsewhere_then_reload_then_one_{close_button,escape}_closes_the_writer`              |
+| ⑧ 앞 질문의 남기기가 늦게 실패 → 알림 한 번, 쓰던 글 그대로              | `a_late_failure_of_the_first_question_shows_one_notice_and_keeps_the_second_text`                    |
 
-"답 받는 기간" 값에는 요일이 없다(12-24 PM 결정): `the_period_value_is_exactly_year_date_time_and_until_without_a_weekday`, `../feedback-730/manage-table-rows.e2e.ts`, `../date-rule/other-screens.e2e.ts`. 명세(flows 10)의 날짜 값 꼴은 아직 요일이 있다. planner가 맞춘다.
+"답 받는 기간" 값에는 요일이 없다(12-24 PM 결정): `the_period_value_is_exactly_year_date_time_and_until_without_a_weekday`, `../feedback-730/manage-table-rows.e2e.ts`, `../date-rule/other-screens.e2e.ts`. 명세는 flows 10의 날짜 값 꼴(a303b516)이다.
 
 ## 모호한 점
 
@@ -253,6 +256,7 @@
 6. 03 절대 7(공개 후 나만 보기 뒤 남의 본문이 남지 않음): 공개 후 마지막 보이는 답은 나만 보기가 거절된다(03). 이 줄이 생기는 길을 가짜 API로 만들지 못해 쓰지 않았다.
 7. 아지트 11-1·11-2 "머리 아래": 머리 높이 56으로 본다. 남의 아지트 ← 줄 높이는 명세에 없다.
 8. 시트를 닫을 때의 반짝 0번·1번(3-1·3-2·3-7)은 공개 이름이 없어 보지 않는다.
+9. 글쓰기를 떠난 뒤 늦게 온 실패의 알림 자리(토스트·띠)와 문장이 명세에 없다(03 "보내는 중"은 뒤로 가기를 막을 수 없다고만 적음). 시험 ⑧은 "남기지 못했어요"가 한 번 나타나는지만 본다.
 
 ## 인계 (2026-12-24, 시험 마무리)
 

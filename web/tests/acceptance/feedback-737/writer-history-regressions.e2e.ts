@@ -1,4 +1,4 @@
-// #737 F QA 반려(qa-737f, 12-24)의 되풀이 막기 다섯. 고치던 글이 사라지거나, 다른 글쓰기가 닫히거나, 마당 밖으로 나가던 일이다.
+// #737 F QA 반려(qa-737f, 12-24)의 되풀이 막기 ①–⑧. 고치던 글이 사라지거나, 다른 글쓰기가 닫히거나, 마당 밖으로 나가던 일이다.
 // 명세: docs/design/flows/03-answer.md "나가는 길" 표(뒤로 = 고치기에 머물고 확인 시트), "쓰던 글 저장",
 // "나가기 확인 시트가 뜨는 때와 뜨지 않는 때 (12-24 #737 F6)", "남긴 뒤 가는 곳 (12-24 #737 F4)", "임시 저장된 글",
 // 02-yard-before.md "접기와 펴기"(시트를 닫았다 열어도 접힌 채).
@@ -13,8 +13,14 @@ import {
   tree,
 } from "../flow-02/helpers";
 import {
+  installBefore as installClosable,
+  setSeasonClosed,
+} from "../closed-season/helpers";
+import {
   alreadyLink,
   appendText,
+  closeEdit,
+  closeNew,
   closeRead,
   expectReadMode,
   leaveIn,
@@ -35,6 +41,7 @@ import {
   keepIn,
   ownerQuestions,
   useQuestions,
+  watchAppearances,
   zoneButton,
 } from "./helpers";
 
@@ -254,5 +261,104 @@ test.describe("a collapsed zone stays collapsed after leaving an answer (F3)", (
       "false",
     );
     await expect(mineRow(page, x)).toBeHidden();
+  });
+});
+
+// ⑥ ⑦ 고치는 사이 다른 기기에서 답 받기를 멈췄거나 그 답을 지웠다. 새로고침하면 고치기로 다시 열 수 없어 다른 모양으로 열린다.
+// 그때도 나가는 길 한 번에 글쓰기가 닫힌다(03 "기록(뒤로 가기)": 닫기 × 한 번 = 글쓰기 하나가 닫힘)
+test.describe("one press closes the writer after a reload that cannot reopen the edit", () => {
+  const MINE = [
+    { question: 0, body: BASE },
+    { question: 1, body: "보이는 다른 답" },
+  ];
+  const CASES = [
+    {
+      id: "season_stopped_receiving_elsewhere",
+      install: async (page: Page) => {
+        const api = await installClosable(page, { closed: false, mine: MINE });
+        return () => setSeasonClosed(api, true);
+      },
+    },
+    {
+      id: "answer_deleted_elsewhere",
+      install: async (page: Page) => {
+        const api = await installApi(page, { mine: MINE });
+        return () => {
+          const i = api.mine.findIndex((a) => a.question_id === q(0).id);
+          if (i < 0) throw new Error("지울 답이 없다");
+          api.mine.splice(i, 1);
+        };
+      },
+    },
+  ];
+  for (const { id, install } of CASES) {
+    for (const how of ["close_button", "escape"] as const) {
+      test(`${id}_then_reload_then_one_${how}_closes_the_writer`, async ({
+        page,
+      }) => {
+        const elsewhere = await install(page);
+        await openYard(page);
+        await openSheet(page);
+        await mineRow(page, q(0)).click();
+        await expectReadMode(page, BASE);
+        await tapToEdit(page);
+        await appendText(page, " 가나다라");
+        await saved(page, TYPED);
+        elsewhere();
+        await page.reload();
+        await expect(writer(page), "글쓰기가 다시 열린다").toBeVisible();
+        await settled(writer(page));
+        const close = closeRead(page).or(closeNew(page)).or(closeEdit(page));
+        await expect(close).toHaveCount(1);
+        if (how === "close_button") await close.click();
+        else {
+          await close.focus();
+          await page.keyboard.press("Escape");
+        }
+        await expect(writer(page), "한 번에 닫힌다").toHaveCount(0);
+        await expect(discardSheet(page)).toHaveCount(0);
+        await expect(questionSheet(page), "연 시트가 보인다").toBeVisible();
+      });
+    }
+  }
+});
+
+test.describe("a late failure is told once and the other writer is kept (F4)", () => {
+  // ⑧ 문장은 앞부분만 본다(알림의 자리와 문장 전체는 명세에 없다, README "모호한 점")
+  test("a_late_failure_of_the_first_question_shows_one_notice_and_keeps_the_second_text", async ({
+    page,
+  }) => {
+    const second = "둘째 질문에 쓰던 글";
+    const api = await installApi(page);
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    api.on("POST /invites/{code}/answers", async () => {
+      await gate;
+      return { status: 500, body: { error: "unavailable" } };
+    });
+    await openYard(page);
+    await openSheet(page);
+    await newRow(page, q(0)).click();
+    await paper(page).fill("첫 답");
+    await leaveIn(page).click();
+    await expect
+      .poll(() => api.callsTo("POST /invites/{code}/answers").length)
+      .toBe(1);
+    await page.evaluate(() => history.back());
+    await expect(writer(page)).toHaveCount(0);
+    await newRow(page, q(1)).click();
+    await paper(page).fill(second);
+    await saved(page, second);
+    const notices = await watchAppearances(page, "남기지 못했어요");
+    release();
+    await expect.poll(notices, { message: "실패 알림이 보인다" }).toBe(1);
+    await expect(writer(page)).toBeVisible();
+    await expect(paper(page)).toHaveValue(second);
+    await appendText(page, " 이어서");
+    await saved(page, `${second} 이어서`);
+    expect(await notices(), "알림은 한 번").toBe(1);
+    await expect(toastExactly(page, "남겼어요")).toHaveCount(0);
+    expect(await deviceHas(page, "첫 답"), "첫 글도 기기에 남는다").toBe(true);
+    expect(api.mine).toHaveLength(0);
   });
 });
