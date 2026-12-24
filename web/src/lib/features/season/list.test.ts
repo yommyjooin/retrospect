@@ -30,9 +30,9 @@ describe('season tab list', () => {
 	});
 
 	it('label_puts_closed_before_the_owner_chip', () => {
-		expect(cardLabel(card('겨울', '2026-12-24T15:00:00Z', { closed: true }))).toBe('겨울, 12월 25일 공개 예정, 닫힘');
+		expect(cardLabel(card('겨울', '2026-12-24T15:00:00Z', { closed: true }))).toBe('겨울, 12월 25일 공개 예정, 답 받기 멈춤');
 		expect(cardLabel(card('겨울', '2026-12-24T15:00:00Z', { closed: true, owner: true }))).toBe(
-			'겨울, 12월 25일 공개 예정, 닫힘, 내가 만듦'
+			'겨울, 12월 25일 공개 예정, 답 받기 멈춤, 내가 만듦'
 		);
 	});
 

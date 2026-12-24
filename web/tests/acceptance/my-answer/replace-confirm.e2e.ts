@@ -10,7 +10,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import fc from "fast-check";
 import { q as qBefore, type FakeApi as BeforeApi } from "../flow-02/fake-api";
-import { openSheet, openYard, questionSheet, tree } from "../flow-02/helpers";
+import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
 import {
   BODY,
   ME,
@@ -168,7 +168,7 @@ test.describe('save in loaded edit asks first (03 바꿔 남기기 확인 시트
     expect(patches(api)).toHaveLength(0);
   });
 
-  test("replace_sheet_save_patches_the_loaded_text_returns_to_the_yard_and_clears_the_temp_saved_text", async ({
+  test("replace_sheet_save_patches_the_loaded_text_stays_on_the_question_sheet_and_clears_the_temp_saved_text", async ({
     page,
   }) => {
     const api = await loadedEdit(page);
@@ -178,7 +178,8 @@ test.describe('save in loaded edit asks first (03 바꿔 남기기 확인 시트
     await replaceSave(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(writer(page)).toHaveCount(0);
-    await expect(tree(page)).toBeVisible();
+    // 12-24 #737 F4: 글쓰기만 닫히고 질문 시트에 머문다(앞 판: 마당)
+    await expect(questionSheet(page), "질문 시트에 머문다").toBeVisible();
     const sent = patches(api);
     expect(sent).toHaveLength(1);
     const b = sent[0]?.body as Record<string, unknown>;

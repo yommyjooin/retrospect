@@ -417,7 +417,7 @@ test.describe('pressing the yard link and the yard back', () => {
 		await paperField(page).press('End');
 		await paperField(page).pressSequentially(' 더');
 		await closeWithoutEditing(page).click();
-		await page.getByRole('button', { name: '그만 고치기', exact: true }).click();
+		await page.getByRole('button', { name: '나가기', exact: true }).click(); // 12-24 #737 F5: 앞 판 "그만 고치기"
 		// #714: 내 카드에서 연 고치기를 그만둔 뒤 어디로 가는지(내 답 읽기·시트)는 이 테스트가 보지 않는다. 남은 것을 모두 닫는다
 		await expect(closeWithoutEditing(page)).toHaveCount(0);
 		await closeEverythingInYard(page);
@@ -625,8 +625,9 @@ test.describe('yard back after manage, closing, invite sheet, reveal, and a chai
 		await goToYard(page);
 		const yardPath = pathname(page);
 		await openManageFromYard(page, yardPath);
-		await page.getByRole('button', { name: '시즌 닫기', exact: true }).click();
-		await page.getByRole('dialog').getByRole('button', { name: '시즌 닫기', exact: true }).click();
+		// 12-24 #737 flows 10 "화면 이름" 8·12: 앞 판 "시즌 닫기"
+		await page.getByRole('button', { name: '답 받기 멈추기', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: '답 받기 멈추기', exact: true }).click();
 		await expect.poll(() => api.callsTo('POST /seasons/{id}/close').length).toBe(1);
 		await expect.poll(() => pathname(page), { message: '닫은 뒤 마당으로' }).toBe(yardPath);
 		await expect(anyTree(page)).toBeVisible();

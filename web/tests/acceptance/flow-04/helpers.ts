@@ -101,8 +101,9 @@ export const manageRow = (p: Page, label: '시즌 이름' | '질문' | '공개�
 	return p.getByRole('button', { name: re });
 };
 export const deleteSeason = (p: Page) => p.getByRole('button', { name: '시즌 지우기', exact: true });
-export const closeSeason = (p: Page) => p.getByRole('button', { name: '시즌 닫기', exact: true });
-export const reopenSeason = (p: Page) => p.getByRole('button', { name: '다시 열기', exact: true });
+/** 12-24 #737 flows 10 "화면 이름" 8·16: 앞 판 "시즌 닫기"·"다시 열기" */
+export const closeSeason = (p: Page) => p.getByRole('button', { name: '답 받기 멈추기', exact: true });
+export const reopenSeason = (p: Page) => p.getByRole('button', { name: '답 다시 받기', exact: true });
 
 /** 질문 더하기 시트로 하나 더한다. zone을 주면 그 구역을 고른다(기본 오늘) */
 export async function addQuestion(page: Page, text: string, zone?: '지난날' | '오늘' | '다가올 날'): Promise<void> {

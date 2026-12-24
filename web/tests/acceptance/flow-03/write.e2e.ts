@@ -52,6 +52,17 @@ async function expectBackInYard(page: Page): Promise<void> {
   await expect(readTree(page)).toBeVisible();
 }
 
+/**
+ * 12-24 #737 F4(Q7-737d A, flows 07 "펼침" 표): 함께한 사람이 남기기·고쳐 저장에 성공하면 글쓰기만 닫히고 읽기 시트에 머문다.
+ * 뒤로 한 번이 시트를 닫아 마당으로 간다. 그 뒤 마당을 보는 앞 판 시험이 이어 쓸 수 있게 마당까지 간다.
+ */
+async function expectOnReadSheetThenBackToYard(page: Page): Promise<void> {
+  await expect(paper(page)).toBeHidden();
+  await expect(readSheet(page), "남긴 뒤 읽기 시트에 머문다(#737 F4)").toBeVisible();
+  await page.evaluate(() => history.back());
+  await expectBackInYard(page);
+}
+
 /** 이 답의 PATCH 요청 본문들 */
 function patchesOf(api: FakeApi): Record<string, unknown>[] {
   return api
@@ -84,7 +95,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     await expect(toPrivateLink(page)).toHaveCount(0);
   });
 
-  test("leaving_a_new_answer_after_reveal_posts_it_and_returns_to_the_yard_with_a_toast", async ({
+  test("leaving_a_new_answer_after_reveal_posts_it_and_stays_on_the_read_sheet_with_a_toast", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -94,7 +105,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnReadSheetThenBackToYard(page);
     const posts = api.callsTo("POST /invites/{code}/answers");
     expect(posts).toHaveLength(1);
     expect(posts[0]?.body).toEqual({
@@ -261,7 +272,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     expect(patchesOf(api)).toHaveLength(0);
   });
 
-  test("confirming_only_me_patches_is_private_and_returns_to_the_yard_with_my_ornament_kept", async ({
+  test("confirming_only_me_patches_is_private_and_stays_on_the_read_sheet_with_my_ornament_kept", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -273,7 +284,8 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
       .getByRole("button", { name: "나만 보기", exact: true })
       .click();
     await expect(toast(page, "이제 나만 봐요")).toBeVisible();
-    await expectBackInYard(page);
+    // 12-24 대표 Q3-737c B: 나만 보기도 연 시트에 머문다(앞 판: 마당)
+    await expectOnReadSheetThenBackToYard(page);
     const patches = patchesOf(api);
     expect(patches).toHaveLength(1);
     expect(patches[0]?.["is_private"]).toBe(true);
