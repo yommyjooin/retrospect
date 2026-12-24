@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아지트 "함께한 시즌" 칸 시안 (#737 8)</title>
+<style>
+/* 방 그림은 자리 표시용이다(최종 그림 아님). 값은 flows 11 "방 높이 규칙"(390x844 -> 방 380)을 따른다. 외부 요청 없음. */
+:root{
+  --bg:#18214A; --bg2:#10183A; --tab:#0D1530; --paper:#FFFDF6; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --hair:#D9D4C7;
+  --on:#fff; --on-sub:#C9D3EE; --gold:#F5C842; --link:#1F5FA8; --r:12px;
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9",monospace; --f-title:"Black Han Sans","Gothic A1",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#26202E;color:#F4EFE6;font:16px/1.6 var(--f-body);padding:24px 16px 56px}
+.doc{max-width:1300px;margin:0 auto 20px}
+.doc h1{font:26px/1.3 var(--f-title);color:#fff;text-shadow:2px 2px 0 #000}
+.doc p{max-width:860px;margin-top:6px;color:#E6E0D6}
+h2{max-width:1300px;margin:36px auto 12px;font:700 18px/1.4 var(--f-body);color:#fff}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1300px;margin:0 auto}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:15px/1.4 var(--f-pixel);color:#fff}
+.cap{font-size:14px;line-height:1.55;color:#DDD6CB}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on);display:flex;flex-direction:column;box-shadow:0 0 0 2px #000,0 14px 34px rgba(0,0,0,.45)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--bg);position:relative;z-index:3}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;font-size:22px;color:#fff;background:none;border:0}
+.top .ttl{font:22px/1.3 var(--f-title);text-shadow:2px 2px 0 #000}
+.top .mini{margin-left:auto;margin-right:12px;display:none;align-items:center;gap:8px;font:13px/1.2 var(--f-pixel);color:var(--on-sub)}
+.room{flex:none;position:relative;background:#171033;overflow:hidden}
+.room svg{display:block;width:100%;height:100%}
+.room .tag{position:absolute;left:12px;bottom:8px;font:13px/1.2 var(--f-pixel);color:var(--on-sub)}
+.lh{flex:none;padding:12px 20px 8px;font:700 16px/1.4 var(--f-body);color:#fff}
+.area{flex:1;min-height:0;position:relative;overflow:hidden;padding:0 20px}
+.area.sc{overflow:auto}
+.cards{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);box-shadow:0 4px 0 #000;padding:12px 14px;display:flex;gap:12px;align-items:center;min-height:64px}
+.card .ic{width:40px;height:40px;border-radius:8px;border:2px solid var(--ink);background:#E5EFE6;display:grid;place-items:center;flex:none}
+.card .nm{font:700 17px/1.3 var(--f-body)}
+.card .dt{font-size:14px;color:var(--sub)}
+.card .go{margin-left:auto;font-size:20px;color:var(--meta)}
+.card.big{flex-direction:column;align-items:stretch;gap:8px;padding:14px}
+.card.big .hd{display:flex;gap:12px;align-items:center}
+.card.big .ic{width:56px;height:56px}
+.card.big hr{border:0;border-top:2px dotted var(--ink)}
+.card.big .who{font:700 15px/1.4 var(--f-body);color:var(--meta)}
+.card.big .ln{font-size:17px}
+.card.big .lk{font:700 17px/1.3 var(--f-body);color:var(--link);display:flex;justify-content:space-between}
+.fade-t,.fade-b{position:absolute;left:0;right:0;height:30px;pointer-events:none;z-index:2}
+.fade-b{bottom:0;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.55))}
+.fade-t{top:0;background:linear-gradient(to top,transparent,rgba(0,0,0,.55))}
+.tabs{flex:none;height:84px;padding-bottom:20px;display:flex;background:var(--tab);border-top:2px solid #000;position:relative;z-index:3}
+.tabs a{flex:1;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--on-sub);text-decoration:none}
+.tabs a.on{color:var(--gold)}
+.btn{min-height:48px;padding:0 16px;border:2px solid #000;border-radius:var(--r);background:var(--gold);color:var(--ink);font:700 16px/1 var(--f-body);box-shadow:0 4px 0 #000}
+.hub{display:flex;flex-direction:column;gap:10px}
+.row{min-height:56px;display:flex;align-items:center;gap:12px;padding:0 14px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);box-shadow:0 4px 0 #000;font:700 16px/1.3 var(--f-body)}
+.row .sub{font:400 14px/1.3 var(--f-body);color:var(--sub);margin-left:auto}
+.row .go{font-size:20px;color:var(--meta)}
+.doc-sc{flex:1;min-height:0;overflow:hidden;position:relative}
+.doc-sc .inner{position:absolute;left:0;right:0;top:0}
+.note{font:13px/1.4 var(--f-pixel);color:var(--on-sub);padding:0 20px}
+.desk{width:1100px;max-width:100%;margin:0 auto;border:2px solid #000;background:#10183A;display:flex;justify-content:center;overflow:hidden;height:600px}
+.desk .col{width:480px;background:var(--bg);display:flex;flex-direction:column;height:100%}
+table{border-collapse:collapse;width:100%;max-width:1300px;margin:0 auto;font-size:14px;background:#312A3E}
+th,td{border:1px solid #5A5070;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#3E364D}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>아지트 "함께한 시즌" 칸 (#737 8)</h1>
+  <p>대표 12-24: "함께한 시즌 아래에 스크롤이 너무 작아서 보기 어렵다. 다른 방법 있나? 나중에 들어갈 기능은? 그때 바뀌나?" 지금은 방(380)·머리·탭이 고정이고 목록 영역(390x844에서 약 240) 하나만 스크롤된다(flows 11 "방 화면 공통 배치"). 아래 시안 셋과 지금 모양을 놓는다. 방 그림은 자리 표시용이다.</p>
+</div>
+
+<h2>0. 지금 (390x844)</h2>
+<div class="board" id="b0"></div>
+<h2>안 A. 화면 전체가 스크롤, 방은 위에 둔다 (← 줄만 고정)</h2>
+<div class="board" id="bA"></div>
+<h2>안 B. 방이 스크롤에 따라 작은 띠로 접힌다 (방이 완전히 사라지지 않는다)</h2>
+<div class="board" id="bB"></div>
+<h2>안 C. 방 아래는 "줄 모음"(시즌 · 나중에 기능), 시즌은 전체 보기 화면으로</h2>
+<div class="board" id="bC"></div>
+<h2>1280 폭: 가운데 480 칸 (안 A, 방 340)</h2>
+<div class="desk" id="desk"></div>
+
+<script>
+const ico = '<svg width="28" height="28" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2F7A48" d="M6 1h2v2h1v2h1v2h1v2h1v2H2v-2h1V7h1V5h1V3h1z"/><path fill="#6B3F22" d="M6 12h2v2H6z"/><path fill="#F5C842" d="M6 0h2v1H6z"/></svg>';
+function room(h){
+  return `<div class="room" style="height:${h}px"><svg viewBox="0 0 390 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <polygon points="195,40 360,120 360,230 195,310 30,230 30,120" fill="#E8CF8A"/>
+    <polygon points="195,40 195,150 30,230 30,120" fill="#EBD595"/>
+    <polygon points="30,230 195,310 360,230 195,150" fill="#A8703F"/>
+    <polygon points="110,235 195,275 280,235 195,195" fill="#C93A3A" stroke="#F5C842" stroke-width="4"/>
+    <rect x="165" y="150" width="60" height="80" rx="4" fill="#F0C34A" stroke="#141414" stroke-width="4"/>
+    <rect x="262" y="70" width="60" height="80" fill="#9CD3F2" stroke="#7A4A22" stroke-width="6"/>
+    <polygon points="95,90 150,70 150,170 95,190" fill="#6B3F22"/>
+  </svg><span class="tag">방 그림 자리</span></div>`;
+}
+const big = n => `<div class="card big"><div class="hd"><div class="ic">${ico}</div><div><div class="nm">${n}</div><div class="dt">12월 22일에 열렸어요</div></div></div><hr><div class="who">병아리의 답</div><div class="ln">올해 가장 오래 생각한 것은 겨울 산책이었어요</div><div class="lk"><span>병아리의 답 보기</span><span>›</span></div></div>`;
+const small = (n, d) => `<div class="card"><div class="ic">${ico}</div><div><div class="nm">${n}</div><div class="dt">${d}</div></div><span class="go" aria-hidden="true">›</span></div>`;
+const names = [['두근두근 크리스마스','12월 22일'],['빨리와','12월 22일'],['작은 송년회','12월 18일'],['점심 회고','12월 9일'],['첫눈 모임','11월 27일'],['가을 끝자락','11월 3일']];
+const smalls = n => names.slice(0, n).map(x => small(...x)).join('');
+const head = (mini) => `<div class="status"><span>9:41</span><span>5G</span></div><div class="top"><button class="ibtn" aria-label="뒤로">←</button><span class="ttl">병아리의 아지트</span>${mini ? '<span class="mini" id="mini">방 작게</span>' : ''}</div>`;
+const tabs = `<nav class="tabs" aria-label="아래 탭"><a class="on">아지트</a><a>다이어리</a><a>시즌</a><a>더보기</a></nav>`;
+const shot = (t, c, body) => `<div class="shot"><h3>${t}</h3>${body}<p class="cap">${c}</p></div>`;
+
+// 0 지금
+document.getElementById('b0').innerHTML =
+ shot('시즌 1개', '카드가 큰데 목록 영역이 약 240이라 카드 하나가 잘려 보인다(대표 스크린샷 60). 스크롤 막대가 4px.', `<div class="phone">${head()}${room(380)}<div class="lh">함께한 시즌</div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌"><div class="cards">${big('빨리와')}</div><div class="fade-b"></div></div>${tabs}</div>`)
++ shot('시즌 여러 개', '작은 카드는 3개 반이 보이지만 방(380)이 화면 45%를 쓰고, 목록은 작은 창 안에서만 움직인다.', `<div class="phone">${head()}${room(380)}<div class="lh">함께한 시즌</div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌"><div class="cards">${smalls(6)}</div><div class="fade-b"></div></div>${tabs}</div>`);
+
+// A
+const docScroll = (y, inner, extraTop) => `<div class="doc-sc"><div class="inner" style="transform:translateY(${-y}px)">${inner}</div></div>`;
+document.getElementById('bA').innerHTML =
+ shot('A-1 처음', '첫 화면은 지금과 같다(방 380). 목록 머리와 첫 카드 윗부분이 보여 "더 있다"가 읽힌다. 문서가 스크롤된다.', `<div class="phone">${head()}${docScroll(0, room(380) + '<div class="lh">함께한 시즌</div><div style="padding:0 20px"><div class="cards">' + smalls(6) + '</div></div>')}${tabs}</div>`)
++ shot('A-2 스크롤한 뒤', '방이 위로 지나가고 목록이 머리와 탭 사이 전부(약 690)를 쓴다. 작은 카드 9개 안팎이 한 번에 보인다. ← 줄과 아래 탭은 그대로.', `<div class="phone">${head()}${docScroll(330, room(380) + '<div class="lh">함께한 시즌</div><div style="padding:0 20px"><div class="cards">' + smalls(6) + small('여름 시작','8월 2일') + small('봄맞이','3월 14일') + '</div></div>')}${tabs}</div>`)
++ shot('A-3 시즌 1개', '시즌이 하나면 목록이 방 아래에서 끝나고 스크롤이 없다(지금처럼 카드 하나가 잘리지 않는다: 문서 높이가 화면보다 길면 그때만 스크롤).', `<div class="phone">${head()}${docScroll(0, room(380) + '<div class="lh">함께한 시즌</div><div style="padding:0 20px"><div class="cards">' + big('빨리와') + '</div></div>')}${tabs}</div>`);
+
+// B
+const miniRoom = `<div class="room" style="height:96px"><svg viewBox="0 0 390 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><polygon points="195,40 360,120 360,230 195,310 30,230 30,120" fill="#E8CF8A"/><polygon points="30,230 195,310 360,230 195,150" fill="#A8703F"/><rect x="165" y="130" width="60" height="90" rx="4" fill="#F0C34A" stroke="#141414" stroke-width="4"/></svg><span class="tag">방 작게(누르면 펼침)</span></div>`;
+document.getElementById('bB').innerHTML =
+ shot('B-1 처음', 'A-1과 같다. 방 380, 목록 머리, 카드 윗부분.', `<div class="phone">${head()}${room(380)}<div class="lh">함께한 시즌</div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌"><div class="cards">${smalls(6)}</div></div>${tabs}</div>`)
++ shot('B-2 스크롤 중간', '목록을 올릴수록 방 높이가 380에서 96까지 줄고 목록이 그만큼 커진다(방이 목록 스크롤에 붙는다). 방이 작아도 주인 얼굴과 말풍선 버튼이 보인다.', `<div class="phone">${head()}${room(236)}<div class="lh">함께한 시즌</div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌"><div class="cards">${smalls(6)}</div></div>${tabs}</div>`)
++ shot('B-3 끝까지 올림', '방은 띠(96)로 남아 목록이 약 570을 쓴다. 띠를 누르면 방이 다시 펼쳐진다. 1/8 버튼 줄(꾸미기·한마디)은 이 띠 오른쪽에 붙는다.', `<div class="phone">${head()}${miniRoom}<div class="lh">함께한 시즌</div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌"><div class="cards">${smalls(6) + small('여름 시작','8월 2일') + small('봄맞이','3월 14일')}</div></div>${tabs}</div>`);
+
+// C
+const row = (t, s) => `<div class="row">${t}<span class="sub">${s}</span><span class="go" aria-hidden="true">›</span></div>`;
+document.getElementById('bC').innerHTML =
+ shot('C-1 방 화면', '방 아래에 줄이 모인다. 시즌 줄은 가장 최근 시즌 이름과 공개일 한 줄(숫자 없음). 나중에 오는 기능(1/8 꾸미기·한마디)은 줄 하나씩 더하면 된다. 이 시안에는 아직 없는 기능 줄을 그리지 않았다.', `<div class="phone">${head()}${room(380)}<div class="area"><div class="hub" role="list" aria-label="아지트"><div style="height:12px"></div>${row('함께한 시즌','두근두근 크리스마스')}</div></div>${tabs}</div>`)
++ shot('C-2 시즌 목록 화면', '"함께한 시즌" 줄을 누르면 목록 화면이 열린다. 머리 ← 아래 목록이 화면 전체를 쓴다. 방은 없다.', `<div class="phone"><div class="status"><span>9:41</span><span>5G</span></div><div class="top"><button class="ibtn" aria-label="뒤로">←</button><span class="ttl">함께한 시즌</span></div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌" style="padding-top:8px"><div class="cards">${smalls(6) + small('여름 시작','8월 2일') + small('봄맞이','3월 14일') + small('새해 계획','1월 2일')}</div></div>${tabs}</div>`)
++ shot('C-3 시즌 1개일 때', '시즌이 하나면 줄 대신 카드를 그대로 보인다(한 번 덜 누른다). 둘 이상이 되면 줄로 바뀐다.', `<div class="phone">${head()}${room(380)}<div class="lh">함께한 시즌</div><div class="area sc" tabindex="0" role="list" aria-label="함께한 시즌"><div class="cards">${big('빨리와')}</div><div class="fade-b"></div></div>${tabs}</div>`);
+
+// 1280: 가운데 480 칸
+document.getElementById('desk').innerHTML = `<div class="col">${head()}<div class="doc-sc"><div class="inner" style="transform:translateY(0)">${room(340)}<div class="lh">함께한 시즌</div><div style="padding:0 20px"><div class="cards">${smalls(6)}</div></div></div></div></div>`;
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>초대장 시안 (#737 10)</title>
+<style>
+/* 카드·트리 그림은 자리 표시용이다. 외부 요청 없음. 글꼴 13px 이상, 누르는 곳 48px 이상. */
+:root{--bg:#18214A;--paper:#FFFDF6;--ink:#141414;--sub:#4A4F57;--meta:#565C66;--gold:#F5C842;--red:#C42B3F;--link:#1F5FA8;--r:12px;
+ --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;--f-pixel:"Galmuri11","Galmuri9",monospace;--f-title:"Black Han Sans","Gothic A1",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#26202E;color:#F4EFE6;font:16px/1.6 var(--f-body);padding:24px 16px 56px}
+.doc,h2{max-width:1300px;margin:0 auto 16px}
+.doc h1{font:26px/1.3 var(--f-title);color:#fff;text-shadow:2px 2px 0 #000}
+.doc p{max-width:860px;margin-top:6px;color:#E6E0D6}
+h2{margin-top:32px;font:700 18px/1.4 var(--f-body);color:#fff}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1300px;margin:0 auto}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:15px/1.4 var(--f-pixel);color:#fff}
+.cap{font-size:14px;line-height:1.55;color:#DDD6CB}
+.phone{width:390px;height:760px;position:relative;overflow:hidden;background:var(--bg);color:#fff;display:flex;flex-direction:column;box-shadow:0 0 0 2px #000,0 14px 34px rgba(0,0,0,.45)}
+.phone.chat{background:#B9C7D8;color:var(--ink)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid #000;border-radius:20px 20px 0 0;padding:8px 20px 28px;display:flex;flex-direction:column;gap:12px}
+.grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 4px}
+.sheet h4{font:700 18px/1.3 var(--f-body)}
+.btn{min-height:56px;width:100%;border:2px solid #000;border-radius:var(--r);font:700 17px/1 var(--f-body);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 0 #000;background:var(--paper);color:var(--ink)}
+.btn.primary{background:var(--gold)}
+.btn[disabled]{box-shadow:none;border-style:dashed;color:var(--meta)}
+.pair{display:flex;gap:10px}.pair .btn{min-height:48px;font-size:15px}
+/* 초대장 카드: 엽서 + 우표 + 소인 */
+.inv{position:relative;width:100%;aspect-ratio:4/3;background:#FFF8E6;border:2px solid #000;border-radius:10px;box-shadow:0 4px 0 #000;overflow:hidden;color:var(--ink);padding:14px}
+.inv::before{content:"";position:absolute;inset:6px;border:2px dashed #C9B98F;border-radius:6px;pointer-events:none}
+.inv .tree{position:absolute;left:16px;bottom:14px;width:84px;height:104px}
+.inv .stamp{position:absolute;right:14px;top:14px;width:62px;height:72px;border:2px solid #000;background:#fff;padding:4px;display:grid;place-items:center;outline:3px dotted #C9B98F;outline-offset:2px}
+.inv .pm{position:absolute;right:62px;top:30px;width:64px;height:64px;border:2px solid #7A3B3B;border-radius:50%;transform:rotate(-12deg);color:#7A3B3B;font:700 13px/1.15 var(--f-pixel);text-align:center;display:grid;place-items:center;opacity:.8}
+.inv .ttl{position:absolute;left:18px;top:18px;right:140px;font:700 13px/1.3 var(--f-pixel);color:var(--meta)}
+.inv .nm{position:absolute;left:112px;right:16px;top:96px;font:22px/1.25 var(--f-title);color:var(--ink)}
+.inv .dt{position:absolute;left:112px;right:16px;top:150px;white-space:nowrap;font:700 15px/1.4 var(--f-body);color:var(--sub)}
+.inv .from{position:absolute;left:112px;bottom:14px;right:14px;display:flex;align-items:center;gap:8px;font:700 14px/1.3 var(--f-body)}
+.face{width:36px;height:36px;border:2px solid #000;background:#F3CBA0;display:grid;place-items:center;font-size:18px;flex:none}
+.bubble{align-self:flex-start;margin:20px 16px 0;width:358px;background:#fff;border:2px solid #000;border-radius:14px;padding:12px}
+.bubble .t{font:700 15px/1.4 var(--f-body)}.bubble .u{font-size:13px;color:var(--meta)}
+.pv{margin-top:8px;border:2px solid #000;border-radius:10px;overflow:hidden;background:#FFF8E6}
+.pv .img{height:120px;background:#10183A;display:grid;place-items:center}
+.pv .tx{padding:8px 10px}
+.tag{display:inline-block;margin:4px 0 0;font:13px/1.3 var(--f-pixel);color:var(--meta)}
+table{border-collapse:collapse;width:100%;max-width:1300px;margin:0 auto;font-size:14px;background:#312A3E}
+th,td{border:1px solid #5A5070;padding:8px 10px;text-align:left;vertical-align:top}th{background:#3E364D}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="doc"><h1>초대장 (#737 10)</h1>
+<p>대표 12-24: "초대장 보내는거 빨리 해줄 수 있어?" 지금 초대 시트(링크 상자·코드·공유하기)와 마당 머리 공유(↑)는 이미 기기 공유 창(navigator.share)을 쓴다. 카카오 SDK·전용 버튼은 없다. 아래는 보내는 것을 "초대장 모양"으로 바꾸는 두 안이다. 카드 그림은 자리 표시용이다.</p></div>
+
+<h2>안 A. 초대장 그림을 만들어 보낸다 (엽서 모양 카드 + 링크)</h2>
+<div class="board" id="bA"></div>
+<h2>안 B. 링크 미리보기를 초대장처럼 (링크를 보내면 카드가 같이 뜬다)</h2>
+<div class="board" id="bB"></div>
+
+<script>
+const tree = '<svg class="tree" viewBox="0 0 14 17" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2F7A48" d="M6 2h2v2h1v2h1v2h1v2h1v2h1v2H1v-2h1v-2h1V8h1V6h1V4h1z"/><path fill="#5CA66A" d="M6 4h1v2H5V8H4v2H3v2h1v-2h1V8h1z"/><path fill="#F5C842" d="M6 0h2v2H6zM4 9h1v1H4zM9 11h1v1H9zM7 7h1v1H7z"/><path fill="#6B3F22" d="M6 14h2v3H6z"/></svg>';
+const card = (name, date, owner) => `<div class="inv" role="img" aria-label="${owner}님의 초대장. ${name}. ${date} 공개."><div class="ttl">초대장</div><div class="stamp">${tree.replace('class="tree"','width="46" height="56"')}</div><div class="pm">12월<br>2026</div>${tree}<div class="nm">${name}</div><div class="dt">${date}에 함께 열어요</div><div class="from"><span class="face" aria-hidden="true">🙂</span><span>${owner}</span></div></div>`;
+const shot = (t, c, b) => `<div class="shot"><h3>${t}</h3>${b}<p class="cap">${c}</p></div>`;
+const sheetA = `<div class="phone"><div style="flex:1;padding:80px 20px;color:#C9D3EE">(마당 화면)</div><div class="scrim"></div><div class="sheet"><div class="grip"></div><h4>초대장 보내기</h4>${card('두근두근 크리스마스','12월 25일','병아리')}<button class="btn primary" type="button">초대장 보내기</button><div class="pair"><button class="btn" type="button">링크 복사</button><button class="btn" type="button">코드 복사</button></div><button class="btn" type="button" disabled>카카오톡으로 보내기 (뒤)</button></div></div>`;
+const chatA = `<div class="phone chat"><div class="bubble">${card('두근두근 크리스마스','12월 25일','병아리')}<p class="u" style="margin-top:8px">회고에 초대할게요 · retrospect.dogu.im/i/AB12</p></div></div>`;
+document.getElementById('bA').innerHTML =
+ shot('A-1 초대 시트', '시트 맨 위에 카드 미리보기. 주 버튼이 "초대장 보내기"(기기 공유 창에 그림 파일 + 글 + 링크). 링크·코드 복사는 아래 보조. 카카오톡 줄은 뒤에 한다는 표시(회색 점선)로 시안에만 둔다. 실제 화면에는 만들기 전까지 그리지 않는다.', sheetA)
++ shot('A-2 받는 사람의 대화창', '받는 사람은 카드 그림과 링크를 한 번에 받는다. 링크를 누르면 `/i/{코드}`로 가고, 가입 없이 마당을 본다(탭 1번). 사람 수·답 수·점수가 카드에 없다.', chatA);
+const chatB = `<div class="phone chat"><div class="bubble"><p class="t">회고에 초대할게요</p><div class="pv"><div class="img">${tree.replace('class="tree"','width="68" height="84"')}</div><div class="tx"><p class="t">회고에 초대할게요</p><p class="u">retrospect.dogu.im</p></div></div></div></div>`;
+document.getElementById('bB').innerHTML =
+ shot('B-1 링크 미리보기', '링크만 보내도 카드가 뜬다. 모든 초대 링크가 같은 카드 한 장(공통 제목·트리 그림)이다. 시즌 이름·보내는 사람은 카드에 못 넣는다(서버나 가장자리 서버가 주소마다 다른 태그를 줘야 한다, 뒤).', chatB);
+</script>
+</body>
+</html>
