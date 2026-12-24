@@ -1656,9 +1656,11 @@
 		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
 		if (!q) return; // 그 사이 질문이 없어졌다: 마당만
 		// 로그인하면서 앞 계정의 글을 지웠다(#757, 메모리의 사실): 글쓰기를 열지 않고 "로그인했어요"만. 닉네임 짓기가 남았으면 글쓰기를 열고 로그인이 끝날 때(afterLogin) 같은 사실을 본다
-		if (o.kind === 'in' && o.nickname) {
+		if (o.kind === 'in') {
 			const store = await drafts();
-			if (await store.droppedByLogin({ code, questionId: q.id })) {
+			// 새 문서라 메모리가 비었다: 이 길에서만 기기 저장을 읽은 결과를 기다린다(닉네임 짓기가 남았어도 afterLogin이 쓸 사실을 먼저 정해 둔다)
+			const other = await store.droppedByLogin({ code, questionId: q.id }, { fromStorage: true }).catch(() => false);
+			if (other && o.nickname) {
 				await store.discard({ code, questionId: q.id });
 				await store.discard({ code, questionId: q.id, edit: true });
 				revealAfterLeave = false;
@@ -1738,7 +1740,8 @@
 		if (a?.kind === 'leave' && writer && season) {
 			const at = { code: season.code, questionId: writer.question.id };
 			void (async () => {
-				const other = await (await drafts()).droppedByLogin(at);
+				// 메모리에서 안 사실로만 답한다(저장소를 기다리지 않는다). 어떤 오류도 남기기를 멈추지 않는다
+				const other = await (await drafts()).droppedByLogin(at).catch(() => false);
 				if (pending !== a) return;
 				if (other) await leaveOtherAccount();
 				else await send();

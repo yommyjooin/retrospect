@@ -187,3 +187,88 @@ describe('새로고침 뒤 이어 쓴 글의 주인(#757)', () => {
 		expect((await store.load(at))?.ownerUserId).toBeNull();
 	});
 });
+
+describe('기기 저장이 말을 안 들을 때(#757)', () => {
+	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
+
+	it('keys가 거절돼도 onLogin은 던지지 않고, 메모리에서 안 사실로 답한다', async () => {
+		const fake = fakeStorage();
+		const broken: StorageAdapter = { ...fake.storage, keys: () => Promise.reject(new Error('keys')) };
+		const store = createDraftStore({ storage: broken, lifecycle });
+		store.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		await expect(store.onLogin('B')).resolves.toBeUndefined();
+		expect(await store.droppedByLogin(at)).toBe(true);
+		expect(await store.droppedByLogin(at, { fromStorage: true })).toBe(true);
+		expect(await store.droppedByLogin({ ...at, questionId: 'q9' }, { fromStorage: true })).toBe(false);
+	});
+
+	it('끝나지 않는 저장소여도 메모리에서 아는 글은 기다리지 않고 답한다', async () => {
+		const fake = fakeStorage();
+		const never = new Promise<never>(() => undefined);
+		const hung: StorageAdapter = { ...fake.storage, keys: () => never };
+		const store = createDraftStore({ storage: hung, lifecycle });
+		store.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		void store.onLogin('B');
+		expect(await store.droppedByLogin(at)).toBe(true);
+		expect(await store.droppedByLogin({ ...at, questionId: 'q2' })).toBe(false);
+	});
+
+	it('불러온 글의 주인도 저장소를 기다리지 않고 안다', async () => {
+		const fake = fakeStorage();
+		const first = createDraftStore({ storage: fake.storage, lifecycle });
+		first.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		await first.flush();
+		const hung: StorageAdapter = { ...fake.storage, keys: () => new Promise<never>(() => undefined) };
+		const store = createDraftStore({ storage: hung, lifecycle });
+		await store.load(at);
+		void store.onLogin('B');
+		expect(await store.droppedByLogin(at)).toBe(true);
+	});
+
+	it('카카오로 돌아온 새 문서는 기기 저장을 읽은 결과를 기다린다', async () => {
+		const fake = fakeStorage();
+		const first = createDraftStore({ storage: fake.storage, lifecycle });
+		first.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		await first.flush();
+		const store = createDraftStore({ storage: fake.storage, lifecycle });
+		void store.onLogin('B');
+		expect(await store.droppedByLogin(at, { fromStorage: true })).toBe(true);
+		expect(fake.map.size).toBe(0);
+	});
+});
+
+describe('글이 비면 주인도 잊는다(#757, PM 12-25)', () => {
+	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
+
+	it('메모리의 글: 비운 뒤 로그인 전에 새로 쓴 글은 주인이 없다', async () => {
+		const { storage } = fakeStorage();
+		const store = createDraftStore({ storage, lifecycle });
+		store.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		store.edit({ ...at, body: '', ownerUserId: null, baseAnswerId: null });
+		store.edit({ ...at, body: '새 글', ownerUserId: null, baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBeNull();
+		await store.onLogin('B');
+		expect(await store.droppedByLogin(at)).toBe(false);
+	});
+
+	it('불러온 글: 비운 뒤 새로 쓴 글은 주인이 없다', async () => {
+		const fake = fakeStorage();
+		const first = createDraftStore({ storage: fake.storage, lifecycle });
+		first.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		await first.flush();
+		const store = createDraftStore({ storage: fake.storage, lifecycle });
+		await store.load(at);
+		store.edit({ ...at, body: '   ', ownerUserId: null, baseAnswerId: null });
+		store.edit({ ...at, body: '새 글', ownerUserId: null, baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBeNull();
+	});
+
+	it('로그인한 채 쓰면 그 계정이 주인이다', async () => {
+		const { storage } = fakeStorage();
+		const store = createDraftStore({ storage, lifecycle });
+		store.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		store.edit({ ...at, body: '', ownerUserId: null, baseAnswerId: null });
+		store.edit({ ...at, body: 'B의 글', ownerUserId: 'B', baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBe('B');
+	});
+});

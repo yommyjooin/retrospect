@@ -38,13 +38,13 @@ export interface DraftStore {
 	 * 글이 없으면 아무것도 하지 않는다
 	 */
 	adopt(at: DraftAt, userId: string): Promise<void>;
-	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. 지운 글의 자리는 메모리에 적어 둔다(droppedByLogin) */
+	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. 지운 글의 자리는 메모리에 적어 둔다(droppedByLogin). 던지지 않는다 */
 	onLogin(userId: string): Promise<void>;
 	/**
 	 * 이 자리의 글이 방금 로그인 때 다른 계정의 글이라서 지워졌나(#757). 메모리에만 있다(기기에 저장하지 않는다).
 	 * 로그인 정리가 끝난 뒤에 답한다. 그 자리에 다시 쓰거나 지우면 사라진다
 	 */
-	droppedByLogin(at: DraftAt): Promise<boolean>;
+	droppedByLogin(at: DraftAt, opts?: { fromStorage?: boolean }): Promise<boolean>;
 	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
 	purgeExpired(): Promise<void>;
 	/** lifecycle 듣기와 타이머를 멈춘다. */
@@ -63,9 +63,25 @@ export function createDraftStore(deps: {
 	const timers = new Map<DraftKey, ReturnType<typeof setTimeout>>();
 	/** 마지막 로그인 때 다른 계정의 글이라 지운 자리(#757). 메모리에만 둔다 */
 	let dropped = new Set<DraftKey>();
-	let loginSettled: Promise<void> = Promise.resolve();
+	/** 마지막 로그인 때 기기 저장을 읽어 다른 계정의 글을 찾는 일. 던지지 않는다(카카오로 돌아온 길만 기다린다) */
+	let loginScan: Promise<void> = Promise.resolve();
 	/** 기기 저장에서 불러온 글의 주인(#757). 이어 쓸 때 계정이 없어도(401 뒤) 그 글의 주인을 잇는다. 글을 지우면 잊는다 */
 	const storedOwners = new Map<DraftKey, string>();
+
+	/**
+	 * 이 글의 주인. 계정이 있으면 그 계정이다. 계정이 없으면(401 뒤) 앞 주인을 잇는다. 글이 비었으면 이어 갈 글이 없으니 주인도 없다(PM 12-25)
+	 */
+	function ownerOf(key: DraftKey, e: { ownerUserId: string | null; body: string }): string | null {
+		if (e.ownerUserId !== null) {
+			storedOwners.delete(key);
+			return e.ownerUserId;
+		}
+		if (e.body.trim() === '') {
+			storedOwners.delete(key);
+			return null;
+		}
+		return memory.get(key)?.ownerUserId ?? storedOwners.get(key) ?? null;
+	}
 
 	async function save(key: DraftKey): Promise<void> {
 		const t = timers.get(key);
@@ -118,7 +134,7 @@ export function createDraftStore(deps: {
 				body: e.body,
 				updatedAt: new Date().toISOString(),
 				// 세션이 끝난 뒤(401)에도 이 탭에서 이어 쓴 글은 처음 쓴 계정의 글이다. 로그인 전부터 쓴 글(주인 없음)은 그대로 주인이 없다
-				ownerUserId: e.ownerUserId ?? memory.get(key)?.ownerUserId ?? storedOwners.get(key) ?? null,
+				ownerUserId: ownerOf(key, e),
 				baseAnswerId: e.baseAnswerId,
 				...(e.loaded ? { loaded: true } : {})
 			});
@@ -176,28 +192,54 @@ export function createDraftStore(deps: {
 			}
 		},
 		async onLogin(userId) {
-			const foreign = (d: Draft | null) => d !== null && d.ownerUserId !== null && d.ownerUserId !== userId;
+			const foreignOwner = (owner: string | null | undefined) => typeof owner === 'string' && owner !== userId;
 			const now = new Set<DraftKey>();
 			dropped = now;
-			const run = (async () => {
-				for (const [k, d] of [...memory]) {
-					if (!foreign(d)) continue;
+			// 메모리에서 아는 것은 기기 저장을 기다리지 않고 바로 정한다(남기기가 저장소에 묶이지 않는다)
+			const known: DraftKey[] = [];
+			for (const [k, d] of [...memory]) {
+				if (foreignOwner(d.ownerUserId)) {
 					forget(k);
 					now.add(k);
+					known.push(k);
 				}
-				for (const [k, d] of await storedDrafts()) {
-					if (!foreign(d)) continue;
-					now.add(k);
+			}
+			for (const [k, owner] of [...storedOwners]) {
+				if (foreignOwner(owner)) {
 					storedOwners.delete(k);
-					await removeQuietly(k);
+					now.add(k);
+					known.push(k);
+				}
+			}
+			// 기기에 있는 그 밖의 글: 읽고 적은 뒤에 지운다. 읽지 못하면 적을 것이 없다
+			const found = (async (): Promise<DraftKey[]> => {
+				try {
+					const keys: DraftKey[] = [];
+					for (const [k, d] of await storedDrafts()) {
+						if (d !== null && foreignOwner(d.ownerUserId)) {
+							now.add(k);
+							keys.push(k);
+						}
+					}
+					return keys;
+				} catch {
+					return [];
 				}
 			})();
-			loginSettled = run;
-			await run;
+			loginScan = found.then(() => undefined);
+			const keys = await found;
+			for (const k of [...known, ...keys]) {
+				storedOwners.delete(k);
+				await removeQuietly(k);
+			}
 		},
-		async droppedByLogin(at) {
-			await loginSettled;
-			return dropped.has(keyOf(at));
+		async droppedByLogin(at, opts) {
+			const key = keyOf(at);
+			if (dropped.has(key)) return true;
+			// 메모리에서 안 것으로 답한다. 메모리가 비어 있는 길(카카오로 돌아온 새 문서)만 기기 저장을 읽은 결과를 기다린다
+			if (opts?.fromStorage !== true) return false;
+			await loginScan;
+			return dropped.has(key);
 		},
 		async purgeExpired() {
 			const now = Date.now();
