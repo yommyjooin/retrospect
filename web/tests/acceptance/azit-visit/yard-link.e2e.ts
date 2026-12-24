@@ -410,7 +410,7 @@ test.describe('pressing the yard link and the yard back', () => {
 		await anyTree(page).click({ force: true });
 		await openMyCard(page, QB);
 		await expect(answerMore(page)).toBeVisible();
-		// 12-22 #691: 글 칸을 누르면 고치기. 바뀐 글 → × → 버릴지 묻는 시트 "그만 고치기" → 내 답 읽기 → 닫기
+		// 12-22 #691: 글 칸을 누르면 고치기. 바뀐 글 → × → 버릴지 묻는 시트 "나가기" → 내 답 읽기 → 닫기
 		await textBox(page).click();
 		await expect(paperField(page)).toBeFocused();
 		await expect(paperField(page)).toBeEditable();
@@ -575,7 +575,7 @@ test.describe('property', () => {
 // --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17) ---
 // flows 11 "마당 ← (12-17 #544)": 셋째 줄(초대 시트·"관리" 등을 열고 닫은 뒤 → 들어온 곳), 넷째 줄(공개 후 연출이 먼저 뜬 뒤 → 들어온 곳),
 // 여섯째 줄(마당에서 다시 마당 길로 다른 마당을 엶 → 마지막 마당의 ←는 그 마당의 들어온 곳), "돌아온 화면" 남의 아지트 줄(다시 부른다).
-// 관리 화면 공개 이름은 flow-04 README(버튼 "관리", heading "시즌 관리", "시즌 닫기" → 확인 시트 "시즌 닫기", 관리 ←는 위·왼쪽 아이콘 버튼).
+// 관리 화면 공개 이름은 flow-04 README(버튼 "관리", heading "시즌 관리", "답 받기 멈추기" → 확인 시트 "답 받기 멈추기", 관리 ←는 위·왼쪽 아이콘 버튼).
 // 연출 공개 이름은 flow-03-reveal helpers("건너뛰기", 끝 장면 "나중에 트리에서 골라 읽을게요").
 
 const manageButton = (p: Page) => p.getByRole('button', { name: '관리', exact: true });

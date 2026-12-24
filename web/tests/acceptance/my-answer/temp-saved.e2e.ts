@@ -315,7 +315,7 @@ test.describe("load and edit (03 [불러와 고치기])", () => {
   test("load_and_edit_then_close_asks_and_stop_editing_returns_to_read_mode_with_the_row_again", async ({
     page,
   }) => {
-    // 03 "불러온 고치기 × 나가기": 바뀐 글의 기준은 서버 본문 → 바로 나가도 확인 시트. "그만 고치기" → 읽기 + 줄
+    // 03 "불러온 고치기 × 나가기": 바뀐 글의 기준은 서버 본문 → 바로 나가도 확인 시트. "나가기" → 읽기 + 줄
     const api = await tempSavedReadMode(page);
     await tempLoad(page).click();
     await expectChanged(page, WRITTEN);

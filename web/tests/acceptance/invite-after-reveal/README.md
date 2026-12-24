@@ -29,7 +29,7 @@
 |---|---|
 | 30. 공개 전 열린 시즌: "답을 하나 남겨 주세요. / {공개일}에 함께 공개돼요."(0-16) | `first_time_visitor_open_season_before_reveal_bubble_has_the_open_season_before_reveal_body_and_the_same_speaker_line_{owner_named,ownerless}` |
 | 31. 공개 후 열린 시즌: "답을 하나 남겨 주세요. / 남기면 모두의 답을 읽을 수 있어요." 날짜·"공개돼요" 없음 | `first_time_visitor_open_season_after_reveal_bubble_has_the_open_season_after_reveal_body_and_the_same_speaker_line_{owner_named,ownerless}` |
-| 32. 닫힌 시즌(공개 전·후): "이 시즌은 닫혔어요. / 지금은 답을 남길 수 없어요." "남겨 주세요" 없음 | `first_time_visitor_closed_season_{before,after}_reveal_bubble_has_the_closed_season_{before,after}_reveal_body_and_the_same_speaker_line_{owner_named,ownerless}` |
+| 32. 닫힌 시즌(공개 전·후): "이 시즌은 답 받기를 멈췄어요. / 지금은 답을 남길 수 없어요." "남겨 주세요" 없음 | `first_time_visitor_closed_season_{before,after}_reveal_bubble_has_the_closed_season_{before,after}_reveal_body_and_the_same_speaker_line_{owner_named,ownerless}` |
 | 33. 말하는 이 줄은 셋 모두 같다(주인 닉네임 있음·없음) | 위 30–32의 `_owner_named`·`_ownerless` 여덟 테스트 |
 | 33. 처음 한 번, 누를 때까지(공개 후·닫힌 시즌에서도) | `open_season_after_reveal_…`, `closed_season_before_reveal_…`, `closed_season_after_reveal_invite_bubble_stays_until_tapped_and_is_not_shown_again_on_reentry`. 공개 전 열린 시즌은 `../flow-01/entry.e2e.ts`가 본다 |
 | 34. 기기 공개 뒤 × 서버 공개 전 → 공개 후 그림 + 공개 후 문구 | `after_reveal_yard_and_after_reveal_body_when_the_device_clock_is_past_reveal_at_while_the_server_is_before` |
