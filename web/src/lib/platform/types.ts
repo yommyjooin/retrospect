@@ -95,8 +95,6 @@ export interface KakaoReturn {
 	readonly code?: string;
 	/** hang만: 질문 id */
 	readonly questionId?: string;
-	/** hang만: 이 남기기가 401을 받은 계정 id(#757). 로그인 전부터 쓴 글이면 없다. 돌아온 계정과 다르면 보내지 않는다 */
-	readonly previousUserId?: string;
 	/** account_delete만: 서버에 보내기 직전 true. 새로고침·다시 열기에 다시 보내지 않는다(flows 12절) */
 	readonly sent?: boolean;
 }

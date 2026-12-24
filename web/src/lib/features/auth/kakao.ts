@@ -15,8 +15,7 @@ export const KAKAO_RETURN_PATH = '/auth/kakao';
 
 /** 로그인을 연 동작(flows 4절 "돌아갈 곳" 표). 12/25에 화면이 있는 것은 남기기, 시즌 만들기, 계정 삭제다 */
 export type KakaoAction =
-	/** previousUserId: 이 남기기가 401을 받은 계정(#757). 없으면 로그인 전부터 쓴 글 */
-	| { kind: 'hang'; code: string; questionId: string; previousUserId?: string }
+	| { kind: 'hang'; code: string; questionId: string }
 	| { kind: 'login' }
 	/** 웹 첫 주소 "새 시즌 만들기"(#171). 돌아오면 (닉네임 짓기 →) /seasons/new. 쓰던 시즌 값은 시즌 만들기가 기기에 둔 그대로 */
 	| { kind: 'create' }
@@ -31,21 +30,13 @@ export function readKakaoParams(url: { readonly searchParams: { get(name: string
 }
 
 function toRecord(action: KakaoAction, from: string): KakaoReturn {
-	if (action.kind === 'hang')
-		return {
-			v: 1,
-			action: 'hang',
-			from,
-			code: action.code,
-			questionId: action.questionId,
-			...(action.previousUserId !== undefined && { previousUserId: action.previousUserId })
-		};
+	if (action.kind === 'hang') return { v: 1, action: 'hang', from, code: action.code, questionId: action.questionId };
 	return { v: 1, action: action.kind, from };
 }
 
 function toAction(r: KakaoReturn): KakaoAction {
 	if (r.action === 'hang' && r.code !== undefined && r.questionId !== undefined)
-		return { kind: 'hang', code: r.code, questionId: r.questionId, ...(r.previousUserId !== undefined && { previousUserId: r.previousUserId }) };
+		return { kind: 'hang', code: r.code, questionId: r.questionId };
 	if (r.action === 'account_delete') return { kind: 'account_delete' };
 	if (r.action === 'create') return { kind: 'create' };
 	return { kind: 'login' };

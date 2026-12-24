@@ -38,8 +38,13 @@ export interface DraftStore {
 	 * 글이 없으면 아무것도 하지 않는다
 	 */
 	adopt(at: DraftAt, userId: string): Promise<void>;
-	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. */
+	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. 지운 글의 자리는 메모리에 적어 둔다(droppedByLogin) */
 	onLogin(userId: string): Promise<void>;
+	/**
+	 * 이 자리의 글이 방금 로그인 때 다른 계정의 글이라서 지워졌나(#757). 메모리에만 있다(기기에 저장하지 않는다).
+	 * 로그인 정리가 끝난 뒤에 답한다. 그 자리에 다시 쓰거나 지우면 사라진다
+	 */
+	droppedByLogin(at: DraftAt): Promise<boolean>;
 	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
 	purgeExpired(): Promise<void>;
 	/** lifecycle 듣기와 타이머를 멈춘다. */
@@ -56,6 +61,9 @@ export function createDraftStore(deps: {
 	/** 이 탭에서 쓴 글. 저장에 실패해도 여기 남는다. */
 	const memory = new Map<DraftKey, Draft>();
 	const timers = new Map<DraftKey, ReturnType<typeof setTimeout>>();
+	/** 마지막 로그인 때 다른 계정의 글이라 지운 자리(#757). 메모리에만 둔다 */
+	let dropped = new Set<DraftKey>();
+	let loginSettled: Promise<void> = Promise.resolve();
 
 	async function save(key: DraftKey): Promise<void> {
 		const t = timers.get(key);
@@ -101,11 +109,13 @@ export function createDraftStore(deps: {
 	return {
 		edit(e) {
 			const key = keyOf(e);
+			dropped.delete(key);
 			memory.set(key, {
 				v: 1,
 				body: e.body,
 				updatedAt: new Date().toISOString(),
-				ownerUserId: e.ownerUserId,
+				// 세션이 끝난 뒤(401)에도 이 탭에서 이어 쓴 글은 처음 쓴 계정의 글이다. 로그인 전부터 쓴 글(주인 없음)은 그대로 주인이 없다
+				ownerUserId: e.ownerUserId ?? memory.get(key)?.ownerUserId ?? null,
 				baseAnswerId: e.baseAnswerId,
 				...(e.loaded ? { loaded: true } : {})
 			});
@@ -129,10 +139,12 @@ export function createDraftStore(deps: {
 		},
 		async discard(at) {
 			const key = keyOf(at);
+			dropped.delete(key);
 			forget(key);
 			await removeQuietly(key);
 		},
 		async clearAll() {
+			dropped = new Set();
 			for (const k of [...memory.keys()]) forget(k);
 			const keys = (await storage.keys('draft:')) as DraftKey[];
 			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);
@@ -159,8 +171,26 @@ export function createDraftStore(deps: {
 		},
 		async onLogin(userId) {
 			const foreign = (d: Draft | null) => d !== null && d.ownerUserId !== null && d.ownerUserId !== userId;
-			for (const [k, d] of [...memory]) if (foreign(d)) forget(k);
-			for (const [k, d] of await storedDrafts()) if (foreign(d)) await removeQuietly(k);
+			const now = new Set<DraftKey>();
+			dropped = now;
+			const run = (async () => {
+				for (const [k, d] of [...memory]) {
+					if (!foreign(d)) continue;
+					forget(k);
+					now.add(k);
+				}
+				for (const [k, d] of await storedDrafts()) {
+					if (!foreign(d)) continue;
+					now.add(k);
+					await removeQuietly(k);
+				}
+			})();
+			loginSettled = run;
+			await run;
+		},
+		async droppedByLogin(at) {
+			await loginSettled;
+			return dropped.has(keyOf(at));
 		},
 		async purgeExpired() {
 			const now = Date.now();

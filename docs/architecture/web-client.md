@@ -237,7 +237,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   5. 남긴 뒤 시즌 요약과 내 답을 다시 받는다. 눈길에 내 사람(`닉네임(나)`)이 선다. 1.5초 반짝은 장면 엔진에 반짝 상태가 생기면 더한다(예정).
 - 적용(#30) 카카오 로그인은 다른 화면으로 다녀온다(flows 4절 "카카오 로그인 [12/25]"). 규칙은 `features/auth/kakao.ts`, 조립은 `routes/auth/kakao/+page.svelte`와 `routes/i/[code]/+page.svelte`.
   1. 돌아올 주소: `https://retrospect.dogu.im/auth/kakao`(`KAKAO_RETURN_PATH`, 쿼리·조각 없음). 운영 `KAKAO_REDIRECT_URI`와 카카오 앱에 이 값을 넣는다. 로그인과 계정 삭제 다시 확인이 같은 주소다.
-  2. 떠나기 전: 탭 저장소(`platform.tab`, 웹 `sessionStorage`, 키 `kakaoReturn` 하나)에 돌아갈 곳만 둔다. 동작(`hang` 남기기, `login`, `create` 시즌 만들기, `account_delete`)·대상(초대 코드·질문 id)·시작한 곳 경로. 남기기(`hang`)는 401을 받은 계정 id `previousUserId`도 둔다(#757, 로그인 전부터 쓴 글이면 없음): 돌아온 계정이 다르면 앞 계정의 글을 보내지 않는다. state·인가 코드·카카오 토큰·번호·글 본문은 두지 않는다(어댑터가 다른 칸을 거절한다). 쓰던 글은 이미 기기 저장(3-2)에 있다.
+  2. 떠나기 전: 탭 저장소(`platform.tab`, 웹 `sessionStorage`, 키 `kakaoReturn` 하나)에 돌아갈 곳만 둔다. 동작(`hang` 남기기, `login`, `create` 시즌 만들기, `account_delete`)·대상(초대 코드·질문 id)·시작한 곳 경로. state·인가 코드·카카오 토큰·번호·글 본문은 두지 않는다(어댑터가 다른 칸을 거절한다). 쓰던 글은 이미 기기 저장(3-2)에 있다.
   3. `POST /auth/kakao/start` → `authorize_url`로 전체 페이지 이동(`location.assign`, https 또는 같은 출처만). start가 실패하면(503·403·끊김) 옮기지 않고 둔 것을 지우고 시트 오류 자리에 카카오 실패 문장.
   4. 돌아오면 code·state·error를 메모리로 읽고 바로 주소에서 쿼리를 지운다(`replaceState('/auth/kakao')`). 그다음 처리하고, 끝나면 시작한 곳으로 `goto(…, { replaceState: true })`. 그래서 기록·새로고침에 code·state가 남지 않는다.
   5. 로그인 동작: 이미 로그인돼 있으면 보내지 않고 시작한 곳. `error=access_denied`면 보내지 않고 시작한 곳 + 로그인 시트(문장 없음). 그 밖의 `error`, code·state 빠짐, `400 invalid_state`·`invalid_code`, `403`, `503`, 끊김은 시작한 곳 + 로그인 시트 + 카카오 실패 문장. 성공(`POST /auth/kakao/login` 200)이면 `markLoggedIn`(닉네임·아이콘 다시 읽기) 뒤 닉네임이 없으면 닉네임 짓기, 있으면 쓰던 글로 바로 남긴다(실패면 글쓰기 + 띠). 시작한 곳은 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을 다시 쌓아 뒤로 가기가 지금과 같게 한다.
@@ -310,5 +310,5 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   1. 인터페이스: `web/src/lib/platform/types.ts`. 웹 구현: `platform/web/`. 앱 구현 자리: `platform/app.ts`(비어 있다, 부르면 거절). 진입: `platform/index.ts`의 `getPlatform()`.
   2. 고르는 법: 웹 묶음이 `@capacitor/core`를 import하지 않도록 앱 웹뷰의 전역 `Capacitor.isNativePlatform()`을 읽는다. 앱이면 `import('./app')`으로 불러온다.
   3. 표에 더한 어댑터: `lifecycle.onHide`(`web-client-parts.md` 2-1). `push`는 이후라 아직 없다.
-  4. 저장 키: `draft:{초대 코드}:{questionId}`, `iconDraft`, `seen:{이름}`(첫 진입 안내 봄 등). 키 모양이 값 타입(`Draft`, `IconDraft`, `SeenFlag`)을 정한다. 웹 구현은 실행 중에도 다른 키를 거절한다. 탭 저장(`tab`, #30)의 키는 `kakaoReturn` 하나, 값은 `KakaoReturn`(동작·시작한 곳·대상·앞 계정 id·보냄)이고 다른 칸이 있는 값을 거절한다.
+  4. 저장 키: `draft:{초대 코드}:{questionId}`, `iconDraft`, `seen:{이름}`(첫 진입 안내 봄 등). 키 모양이 값 타입(`Draft`, `IconDraft`, `SeenFlag`)을 정한다. 웹 구현은 실행 중에도 다른 키를 거절한다. 탭 저장(`tab`, #30)의 키는 `kakaoReturn` 하나, 값은 `KakaoReturn`(동작·시작한 곳·대상·보냄)이고 다른 칸이 있는 값을 거절한다.
   5. `session`은 `lib/api`의 `SessionTransport`와 같은 모양이다. `features/auth`의 `startSession()`이 넘긴다(2-2).
