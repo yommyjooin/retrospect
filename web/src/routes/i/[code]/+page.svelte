@@ -566,6 +566,10 @@
 	});
 	/** 남기고 돌아온 시트가 초점을 줄 질문(#737 F4). 글쓰기를 다시 열면 비운다 */
 	let restoreQ = $state<string | null>(null);
+	// 시트가 닫히면 한 번 쓴 자리 되돌리기는 끝난다: 다시 열 때 저절로 펴지거나 초점이 가지 않는다(#737 QA 4)
+	$effect(() => {
+		if (page.state.sheet === undefined && restoreQ !== null) untrack(() => (restoreQ = null));
+	});
 	/**
 	 * 구역 머리글 접힘(#737, flows 02 "접기와 펴기"·07 7-4): 이 마당 화면이 열려 있는 동안만 산다. 시트를 닫았다 열어도 그대로이고,
 	 * 다른 마당으로 가거나 공개 시각이 지나 읽기 시트로 바뀌면 새로 만든다. 새로 읽으면(다시 불러오면) 모두 펴진다. 기기에는 적지 않는다.
@@ -690,7 +694,7 @@
 	let recording = false;
 	/** 고치기 → 읽기로 돌아가려고 기록을 돌아가는 중(돌아오기 전에 모양이 안 어긋나게) */
 	let pendingNav = false;
-	/** "그만 고치기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
+	/** "나가기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
 	let forgetOnArrival = false;
 	/** 바뀐 글 있음: 입력칸 글이 기준 글과 다르다. 불러옴 표시가 있으면 글과 상관없이 늘 바뀐 글 있음이다(03 상태 이름) */
 	const editDirty = () => editBase !== null && (editText !== editBase || writer?.loaded === true);
@@ -860,13 +864,15 @@
 		const store = await drafts();
 		const t = await store.load({ code: season.code, questionId: qid });
 		if (t === null || isBlankAnswer(t.body) || writer?.question.id !== qid || writer.view !== 'read') return;
-		pendingNav = true;
+		// 고치기 기록이 이미 있으면(고치다 되돌린 뒤) 더 쌓지 않는다: 기록 하나 = 닫을 때 돌아갈 깊이 하나
+		const stacked = page.state.writer?.view === 'edit' || recording;
+		if (!stacked) pendingNav = true;
 		writer = { ...writer, view: 'edit', body: t.body, base: own.body, loaded: true };
 		editBase = own.body;
 		editText = t.body;
 		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
 		void store.flush();
-		void keepState({ ...page.state, writer: writerState(qid, 'edit') });
+		if (!stacked) void keepState({ ...page.state, writer: writerState(qid, 'edit') });
 	}
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
@@ -1049,19 +1055,27 @@
 	 * 머리 닫기 ×·Esc(PaperWriter). 고치기(바뀐 글 있음)는 확인 시트. 내 답 읽기·바뀐 글 없는 고치기·새 답은 묻지 않고 글쓰기를 닫는다(Q3-691d A)
 	 * (고치기 view는 바뀐 글이 있을 때만 있다. 기준 글로 되돌리면 읽기로 돌아온다)
 	 */
+	let closingWriter = false;
+	// 닫기가 끝났다(글쓰기 기록이 없어졌다): 다음 글쓰기는 다시 닫을 수 있다
+	$effect(() => {
+		if (page.state.writer === undefined) closingWriter = false;
+	});
 	function closeWriter() {
+		// 닫는 중에 × 를 또 누르면(두 번 누름) 기록을 한 번 더 돌아 마당 밖으로 나간다: 닫힘이 끝날 때까지 한 번만(#737 QA 7)
+		if (closingWriter) return;
 		if (writer?.view === 'edit') {
 			void pushState('', { ...page.state, confirm: 'discard' });
 			return;
 		}
 		// 바뀐 글 없음: 묻지 않고 글쓰기를 닫는다. 고치다 되돌린 글은 고치기 기록이 남아 있어 그것까지 돌아간다
+		closingWriter = true;
 		history.go(-writerDepth());
 	}
 
 	/** 글쓰기가 쌓은 기록 칸 수: 고치기 기록이 있으면 읽기 기록 위에 하나 더(#737 F6) */
 	const writerDepth = () => (page.state.writer?.view === 'edit' ? 2 : 1);
 
-	/** 확인 시트 "그만 고치기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
+	/** 확인 시트 "나가기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
 	function stopEditing() {
 		backToRead(2);
 	}
@@ -1070,6 +1084,8 @@
 	async function reenterEdit() {
 		if (!writer) return;
 		pendingNav = true;
+		// 기록을 다시 쌓는 동안 글쓰기 부품이 다시 만들어진다: 처음 글이 아니라 지금까지 쓴 글로 채운다(#737 QA 1)
+		writer = { ...writer, body: editText };
 		const qid = writer.question.id;
 		const base = { ...page.state };
 		const edit = { ...base, writer: writerState(qid, 'edit') };
@@ -1342,27 +1358,39 @@
 	async function sendInner() {
 		const action = pending;
 		if (!action || !writer || !season) return;
+		// 보낼 때의 질문·모양을 잡아 둔다: 응답은 몇 초 뒤에 온다. 그사이 다른 질문 글쓰기로 옮겼으면 그쪽을 닫거나 지우지 않는다(#737 QA 2)
+		const sentQid = writer.question.id;
+		const sentView = writer.view;
+		const sentLoaded = writer.loaded;
+		const code = season.code;
 		busy = true;
 		failedBand = false;
 		privateFailure = null;
 		const res = await sendAnswer(action);
 		busy = false;
 		if (res.kind === 'done') {
-			pending = null;
+			const stillHere = writer?.question.id === sentQid;
+			if (pending === action) pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
-			const leftQuestionId = writer.question.id;
+			const leftQuestionId = sentQid;
 			const newcomer = revealed && (!canRead || revealAfterLeave) && action.kind === 'leave';
 			revealAfterLeave = false;
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
 			const store = await drafts();
-			if (writer.view === 'edit') {
-				await store.discard({ code: season.code, questionId: writer.question.id, edit: true });
+			if (sentView === 'edit') {
+				await store.discard({ code, questionId: sentQid, edit: true });
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (writer.loaded) await store.discard({ code: season.code, questionId: writer.question.id });
-			} else if (action.kind === 'leave') await store.discard({ code: season.code, questionId: writer.question.id });
+				if (sentLoaded) await store.discard({ code, questionId: sentQid });
+			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
+			myAnswers = upsertAnswer(myAnswers, res.answer);
+			if (!stillHere) {
+				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
+				notice(doneNotice(action.kind));
+				await refreshViewer(code, true);
+				return;
+			}
 			replaceNext = null;
 			editBase = null;
-			myAnswers = upsertAnswer(myAnswers, res.answer);
 			// 공개 뒤 처음 남기는 사람의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
 			// 나만 보기(확인 시트) 성공도 연 시트에 머문다(대표 12-24 Q3-737c B). 공개 뒤 나만 보기로 함께한 사람이 아니게 되면 시트는 그대로 두고
 			// 남의 답은 화면에서 거둔다(canRead가 false가 되어 읽기 시트가 남의 답을 그리지 않는다. 서버도 이미 본문을 주지 않는다)
@@ -1393,6 +1421,14 @@
 					await showArrival();
 				}
 			}
+			return;
+		}
+		if (writer?.question.id !== sentQid) {
+			// 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
+			if (res.kind === 'login') {
+				markLoggedOut();
+				await (await drafts()).flush();
+			} else if (res.kind === 'failed') await refreshViewer(code, true);
 			return;
 		}
 		if (res.kind === 'failed' && res.error === 'season_closed') {

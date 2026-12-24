@@ -173,7 +173,7 @@
 			for (const ms of [60, 200]) setTimeout(() => document.activeElement !== target() && target()?.focus(), ms);
 	});
 
-	// 읽기 ↔ 고치기: 입력칸 글을 여는 쪽이 준 글로 다시 채운다(그만 고치기 뒤 서버 본문, 불러와 고치기 때 임시 저장된 글).
+	// 읽기 ↔ 고치기: 입력칸 글을 여는 쪽이 준 글로 다시 채운다(나가기 뒤 서버 본문, 불러와 고치기 때 임시 저장된 글).
 	// 바뀐 글이 처음 생겨 고치기로 바뀔 때도 여는 쪽이 방금 입력칸 글을 준다(같은 값).
 	let seenReading = untrack(() => reading);
 	$effect(() => {
@@ -185,7 +185,7 @@
 			body = b;
 			if (closed) return;
 			if (r) {
-				// 고치기 → 읽기. 입력칸에 포커스가 있으면 글 칸에 들어온 채(기준 글로 되돌림), 없으면 닫기 ×(그만 고치기)
+				// 고치기 → 읽기. 입력칸에 포커스가 있으면 글 칸에 들어온 채(기준 글로 되돌림), 없으면 닫기 ×(나가기)
 				editing = document.activeElement === area;
 				if (!editing) closeBtn?.focus();
 			} else {

@@ -46,6 +46,7 @@
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
 	import ReorderList from './ReorderList.svelte';
 	import { ZONES } from './question-sets';
+	import { dayLabel as plainDay } from '#lib/ui/day.js';
 	import { DAY_MS, HOUR_MS, dateRange, dayLabel, seoulDate, timeLabel, toIso } from './when';
 	import WhoCards from './WhoCards.svelte';
 
@@ -495,8 +496,8 @@
 	}
 
 	const whenText = (iso: string) => `${dayLabel(Date.parse(iso), nowMs)} ${timeLabel(Date.parse(iso))}`;
-	/** 답 받는 기간 줄 값: 끝나는 때 + "까지"(#737 문구 2) */
-	const untilText = (iso: string) => `${whenText(iso)}까지`;
+	/** 답 받는 기간 줄 값: 끝나는 때 + "까지"(#737 문구 2). 요일은 뺀다: 390에서 한 줄에 들어가게(PM 12-24) */
+	const untilText = (iso: string) => `${plainDay(Date.parse(iso), nowMs)} ${timeLabel(Date.parse(iso))}까지`;
 	const firstQuestion = $derived(visible[0]?.text ?? '');
 </script>
 
