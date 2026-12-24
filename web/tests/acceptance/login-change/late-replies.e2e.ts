@@ -398,7 +398,7 @@ for (const kind of ["edit", "only_me"] as const) {
       await expect.poll(() => t.tracker.inFlight()).toBe(1);
       await closeAll(t.a);
       const told = await watch(t.a, {
-        "토스트·띠": "저장했어요|못했어요|이제 나만 봐요",
+        "토스트·띠": "고쳐 남겼어요|저장했어요|못했어요|이제 나만 봐요",
         연출: "건너뛰기",
         "로그인 시트": "휴대폰 번호로 로그인",
         ...(next === "other_account"
