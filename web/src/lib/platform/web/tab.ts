@@ -1,7 +1,7 @@
 import type { KakaoReturn, TabStorageAdapter } from '../types';
 
 const ACTIONS = new Set(['hang', 'login', 'create', 'account_delete']);
-const FIELDS = new Set(['v', 'action', 'from', 'code', 'questionId', 'sent']);
+const FIELDS = new Set(['v', 'action', 'from', 'code', 'questionId', 'previousUserId', 'sent']);
 
 /** 시작한 곳 경로: 같은 출처의 '/'로 시작하는 경로만(//host, 쿼리·조각, 공백 없음) */
 export function isLocalPath(v: unknown): v is string {
@@ -16,6 +16,7 @@ export function isKakaoReturn(v: unknown): v is KakaoReturn {
 	if (o.v !== 1 || typeof o.action !== 'string' || !ACTIONS.has(o.action) || !isLocalPath(o.from)) return false;
 	if (o.code !== undefined && (typeof o.code !== 'string' || !/^[0-9A-Z-]{1,16}$/.test(o.code))) return false;
 	if (o.questionId !== undefined && (typeof o.questionId !== 'string' || o.questionId.length > 64)) return false;
+	if (o.previousUserId !== undefined && (typeof o.previousUserId !== 'string' || o.previousUserId.length > 64)) return false;
 	if (o.sent !== undefined && typeof o.sent !== 'boolean') return false;
 	return true;
 }

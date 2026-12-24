@@ -1252,9 +1252,9 @@
 	let pending: AnswerAction | null = null;
 	/**
 	 * 세션이 끝난 때(또는 끝난 채 누른 때) 고치던 답의 계정(03 #506). 로그인이 끝난 뒤 새로 로그인한 계정과 견준다.
-	 * undefined면 견줄 것이 없다(새 답 남기기). null이면 계정을 모른다: 다른 계정과 같게 다룬다
+	 * 새 답 남기기도 401을 받으면 그 계정을 적는다(#757). undefined면 견줄 것이 없다(로그인 전부터 쓴 글). null이면 계정을 모른다: 다른 계정과 같게 다룬다
 	 */
-	let sessionOwner: string | null | undefined = undefined;
+	let sessionOwner = $state<string | null | undefined>(undefined);
 	/** 로그인 시트를 새로 열어야 할 때(또 401) 올린다: 시트가 처음 단계부터 다시 시작한다 */
 	let loginKey = $state(0);
 
@@ -1567,6 +1567,8 @@
 			return;
 		}
 		if (res.kind === 'login') {
+			// 세션이 있던 계정이 앞 계정이다. 로그아웃으로 지우기 전에 적는다(#757): 다른 계정이 로그인하면 이 글을 보내지 않는다
+			if (auth.userId !== null) sessionOwner = auth.userId;
 			markLoggedOut();
 			await (await drafts()).flush();
 			openLogin('intro');
@@ -1654,7 +1656,12 @@
 	const kakaoFor = $derived(
 		season && writer
 			? {
-					action: { kind: 'hang' as const, code: season.code, questionId: writer.question.id },
+					action: {
+						kind: 'hang' as const,
+						code: season.code,
+						questionId: writer.question.id,
+						...(typeof sessionOwner === 'string' && { previousUserId: sessionOwner })
+					},
 					from: resolve('/i/[code]', { code: season.code })
 				}
 			: null
@@ -1665,6 +1672,20 @@
 		if (!o || o.action.kind !== 'hang') return;
 		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
 		if (!q) return; // 그 사이 질문이 없어졌다: 마당만
+		// 401을 받은 계정이 있었다(#757): 그 계정이 아니면 앞 계정의 글을 보내지 않는다. 글은 로그인 때 이미 지워졌다.
+		// 닉네임 짓기가 남았으면(돌아온 곳이 닉네임 짓기) 글쓰기를 열어 두고 로그인이 끝날 때(afterLogin) 같은 비교를 한다
+		const previous = o.action.kind === 'hang' ? o.action.previousUserId : undefined;
+		if (previous !== undefined) {
+			if (o.kind === 'in' && o.nickname && previous !== auth.userId) {
+				const store = await drafts();
+				await store.discard({ code, questionId: q.id, edit: true });
+				await store.discard({ code, questionId: q.id });
+				revealAfterLeave = false;
+				notice(authMessages.loggedIn);
+				return;
+			}
+			sessionOwner = previous;
+		}
 		openSheet();
 		await tick();
 		// 쓴 글로 새 답을 남기려던 길이다: 계정에 그 질문의 답이 있어도 읽기·고치기로 열지 않는다(#458)
@@ -1726,12 +1747,13 @@
 	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다. 다른 계정이면 보내지 않는다 */
 	function afterLogin() {
 		const a = pending;
-		if (a && a.kind !== 'leave' && sessionOwner !== undefined && writer?.mine) {
+		if (a && sessionOwner !== undefined && writer) {
 			if (sessionOwner === null || sessionOwner !== auth.userId) {
 				void leaveOtherAccount();
 				return;
 			}
 		}
+		sessionOwner = undefined;
 		// 보낼 것이 없다(로그인 시트를 연 채 새로고침): 저절로 보내지 않고 시트만 닫는다
 		if (!a) {
 			void settleAfterReload();
