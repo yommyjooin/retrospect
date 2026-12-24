@@ -15,6 +15,7 @@ import { openMyAnswerEditor } from "../flow-01/helpers";
 import {
   anyStatusText,
   expectBackInYard,
+  expectOnSheet,
   expectOnSheetThenBackToYard,
   leaveAgainLink,
   leaveButton,
@@ -631,7 +632,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     expect(api.mine.find((a) => a.question_id === q(0).id)?.body).toBe(
       "다시 연 시즌에서 고친 글",
     );
-    await openSheet(page);
+    await expectOnSheet(page);
     await openMyAnswerEditor(page, privateRow(page, q(1)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();

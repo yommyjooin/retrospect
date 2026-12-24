@@ -11,6 +11,7 @@ import {
 	PRIVATE_DESC_AFTER,
 	PRIVATE_DESC_BEFORE,
 	closeWithoutEditing,
+	expectOnSheet,
 	expectOnSheetThenBackToYard,
 	leaveAgainLink,
 	leaveButton,
@@ -112,7 +113,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		await openSheet(page);
+		await expectOnSheet(page);
 		await expect(privateRow(page, q(0))).toBeVisible();
 		await expect(privateRow(page, q(0))).toContainText('내 답');
 		await expect(myAnswerRow(page, q(0))).toHaveCount(0);

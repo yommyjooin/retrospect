@@ -217,7 +217,7 @@
 			expanded={!fold.isFolded('reveal')}
 			ontoggle={() => fold.toggle('reveal')}
 		/>
-		<div id="{uid}-rows-reveal" role="group" aria-labelledby="{uid}-zone-reveal" hidden={fold.isFolded('reveal')}>
+		<div id="{uid}-rows-reveal" role="region" aria-labelledby="{uid}-zone-reveal" hidden={fold.isFolded('reveal')}>
 			{#each revealQ as q (q.id)}
 				<section class="rqcard">
 					{#if canRead}

@@ -231,6 +231,18 @@
 | `../azit-layout/helpers.ts`, `mine.e2e.ts`, `visit.e2e.ts`, `room-height.e2e.ts`, `wide.e2e.ts`                                                                                      | 목록만 스크롤·tabindex 0·그림자 → 문서 스크롤·tabindex 없음·그림자 없음                                                         | 11 (C-737l)                     |
 | `../feedback-714-scene/living-yard.test.ts`                                                                                                                                          | 칸 8–14초 → 5–8초, 첫 칸 1.5초, 처음 출연진에 땅 둘, 정지 그림 = 토끼                                                           | 07 F7a (C-737k)                 |
 
+### 되풀이 막기: QA 반려 (`writer-history-regressions.e2e.ts`, qa-737f 12-24)
+
+| 명세 문장                                                                | 테스트                                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| ① 뒤로 = 고치기에 머묾, 글 그대로(03 "나가는 길", F6). 기록 두 칸 뒤로   | `going_back_two_entries_while_editing_keeps_the_typed_text_{one_jump_of_two,two_backs_in_a_row}`     |
+| ② 쓰던 글은 화면과 기기에 남는다. 앞 질문의 늦은 응답(03 "쓰던 글 저장") | `text_typed_for_the_second_question_stays_on_screen_and_device_when_the_first_response_arrives_late` |
+| ③ [불러와 고치기] 뒤 저장 성공 = 글쓰기만 닫힘(03 F4, "임시 저장된 글")  | `load_and_edit_then_save_closes_the_writer_{after_an_undone_edit,right_away}`                        |
+| ④ 시트를 닫았다 열어도 접힌 채(02 "접기와 펴기"). 막 남긴 질문의 구역    | `the_zone_of_the_question_just_answered_stays_collapsed_when_the_sheet_reopens`                      |
+| ⑤ 닫기 ×를 두 번 눌러도 마당                                             | `pressing_close_twice_never_leaves_the_yard_{read,undone_edit}_{double_click,two_taps}`              |
+
+"답 받는 기간" 값에는 요일이 없다(12-24 PM 결정): `the_period_value_is_exactly_year_date_time_and_until_without_a_weekday`, `../feedback-730/manage-table-rows.e2e.ts`, `../date-rule/other-screens.e2e.ts`. 명세(flows 10)의 날짜 값 꼴은 아직 요일이 있다. planner가 맞춘다.
+
 ## 모호한 점
 
 1. (풀림, 3271039e) 모의 질문은 다듬은 문장이다.
@@ -264,4 +276,4 @@
 
 ### ci.yml WebKit 목록에 더할 파일 (전체)
 
-`web/tests/acceptance/feedback-737/` 아래: `no-discard-while-typing.e2e.ts`, `leave-confirm-buttons.e2e.ts`, `stay-on-sheet-after-save.e2e.ts`, `people-row-spacing.e2e.ts`, `zone-headings.e2e.ts`, `read-sheet-zone-headings.e2e.ts`, `season-manage-copy.e2e.ts`, `closed-names-outside-manage.e2e.ts`, `living-snow.e2e.ts`. vitest 파일(`mock-owner-questions.test.ts`, `living-yard-737.test.ts`)은 glob이 잡는다.
+`web/tests/acceptance/feedback-737/` 아래: `no-discard-while-typing.e2e.ts`, `leave-confirm-buttons.e2e.ts`, `stay-on-sheet-after-save.e2e.ts`, `people-row-spacing.e2e.ts`, `zone-headings.e2e.ts`, `read-sheet-zone-headings.e2e.ts`, `season-manage-copy.e2e.ts`, `closed-names-outside-manage.e2e.ts`, `living-snow.e2e.ts`, `writer-history-regressions.e2e.ts`. vitest 파일(`mock-owner-questions.test.ts`, `living-yard-737.test.ts`)은 glob이 잡는다.

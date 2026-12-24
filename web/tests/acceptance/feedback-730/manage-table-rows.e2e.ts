@@ -195,9 +195,15 @@ test.describe('season manage info rows: name above, value below (#730 8B)', () =
 				['답 받는 기간', past]
 			] as const) {
 				const m = await measureRow(page, label);
-				const want = dayLabel(at, NOW, { weekday: true });
+				// "답 받는 기간" 값에는 요일이 없다(12-24 #737 PM 결정, 390에서 한 줄). 공개일은 그대로 요일이 있다
+				const period = label === '답 받는 기간';
+				const want = dayLabel(at, NOW, { weekday: !period });
 				expect(hasDayLabel(m.valueText, want), `${label} 값 "${m.valueText}"에 날짜 "${want}"`).toBe(true);
 				expect(m.valueText, `${label}: 날짜 뒤에 시각이 있다`).toMatch(/시/);
+				if (period) {
+					expect(m.valueText, `${label}: 요일 없음`).not.toMatch(/요일/);
+					expect(m.valueText.trim(), `${label}: "까지"로 끝난다`).toMatch(/까지$/);
+				}
 				expect(m.valueLines, `${label} 값 "${m.valueText}"는 한 줄`).toBe(1);
 			}
 		});

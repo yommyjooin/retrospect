@@ -13,6 +13,7 @@ import {
 	closeWithoutEditing,
 	closeWriter,
 	editButton,
+	expectOnSheet,
 	expectOnSheetThenBackToYard,
 	leaveButton,
 	meButton,
@@ -20,7 +21,6 @@ import {
 	nicknameField,
 	editRow,
 	openRow,
-	openSheet,
 	openYard,
 	paper,
 	replaceText,
@@ -78,7 +78,7 @@ test.describe('writing a new answer (3-1, 3-3, 3-5)', () => {
 		await paper(page).pressSequentially(BODY);
 		await leaveButton(page).click();
 		await expect(toast(page, '남겼어요')).toBeVisible();
-		await openSheet(page);
+		await expectOnSheet(page);
 		await expect(myAnswerRow(page, q(0))).toBeVisible();
 		await expect(writeRow(page, q(0))).toHaveCount(0);
 	});
