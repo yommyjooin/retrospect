@@ -141,6 +141,53 @@ test('participant_screens_never_use_the_old_wording_while_adding_and_after_a_ref
 	await expectNoOldWording(page, '거절 뒤');
 });
 
+test('a_reveal_postponed_meanwhile_still_says_until_reveal_after_the_next_request', async ({ page }) => {
+	const { api } = await install(page);
+	await openList(page);
+	// 시즌 주인이 공개일을 미뤘다. 마감은 정하지 않았으므로 다시 받은 두 값은 여전히 같은 시각이다
+	Object.defineProperty(api, 'revealAt', { value: '2026-12-27T19:00:00+09:00' });
+	await openAdd(page, 'present');
+	await field(page).fill(NEW);
+	await button(list(page), '추가하기').click();
+	await expect(myRow(page, NEW)).toBeVisible();
+	await expect(list(page).getByText(UNTIL_REVEAL_LINE, { exact: true })).toBeVisible();
+	await expect(list(page).getByText(/\d+월 \d+일/)).toHaveCount(0);
+});
+
+test('tab_in_the_open_row_goes_save_then_fold_then_delete', async ({ page, browserName }) => {
+	await install(page);
+	await openList(page);
+	await myRow(page, MINE).click();
+	await expect(field(page)).toBeFocused();
+	// Safari는 기본 설정에서 Tab이 단추를 건너뛴다. Option+Tab이 모든 단추를 지난다
+	const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+	const focused = () => page.evaluate(() => document.activeElement?.textContent.trim() ?? '');
+	// 글 칸 다음은 구역 고르기(묶음 하나 또는 셋), 그다음이 [저장]
+	for (let i = 0; i < 4 && (await focused()) !== '저장'; i += 1) await page.keyboard.press(tab);
+	await expect(button(list(page), '저장')).toBeFocused();
+	await page.keyboard.press(tab);
+	await expect(button(list(page), '접기')).toBeFocused();
+	await page.keyboard.press(tab);
+	await expect(button(list(page), '지우기')).toBeFocused();
+});
+
+test('pressing_outside_a_swiped_row_puts_it_back_and_does_not_press_what_is_below', async ({ page, browserName }) => {
+	test.skip(browserName !== 'chromium', '손가락 밀기는 Chromium CDP로만 낸다');
+	const { api } = await install(page);
+	await openList(page);
+	const row = myRow(page, MINE);
+	const left = async () => (await row.boundingBox())?.x ?? NaN;
+	const start = await left();
+	await touch(page, row, { dx: -0.25 });
+	await expect.poll(left).toBeLessThan(start - 40);
+	const below = await addRows(page).nth(0).boundingBox();
+	if (!below) throw new Error('추가하기 줄의 상자가 없다');
+	await page.touchscreen.tap(below.x + below.width / 2, below.y + below.height / 2);
+	await expect.poll(async () => Math.abs((await left()) - start)).toBeLessThan(1);
+	await expect(field(page)).toHaveCount(0);
+	expect(questionWrites(api)).toHaveLength(0);
+});
+
 test.describe('refusals keep what was typed', () => {
 	const closings = [
 		{ id: 'contribute_closed', close: (a: { contributeDeadline: string | null }) => (a.contributeDeadline = PASSED) },

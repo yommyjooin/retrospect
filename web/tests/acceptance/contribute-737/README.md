@@ -47,6 +47,15 @@
 | 연 채 답이 달림 / 주인이 지움 | participant-change | `an_answer_that_arrived_meanwhile_…`(고치기·지우기) / `a_question_the_owner_removed_meanwhile_…` |
 | 마지막 질문 | participant-change | `last_question_refusal_…` |
 | 이중 누름은 요청 한 번 | participant-change | `{add,save,delete}_twice_by_{tap,mouse}_sends_one_request` |
+| 브라우저 뒤로 닫아도 쓴 글이 남는다(PM 12-24) | typed-text-kept | `browser_back_keeps_the_text_typed_in_the_{add_field,open_row}_…` |
+| QA ① 다른 계정·로그아웃 뒤에는 앞 글이 없다 | typed-text-kept | `another_account_logging_in_after_401_…`, `typed_text_is_gone_when_the_{same,other}_account_logs_in_…` |
+| QA ② 다른 시즌에는 없다 | typed-text-kept | `typed_text_of_one_season_…` |
+| QA ③ 다른 줄을 지워도 글이 남는다 | typed-text-kept | `deleting_another_row_keeps_…` |
+| QA ④ 늦은 응답, 보내는 중 다시 열기 | typed-text-kept | `a_late_response_does_not_erase_…`, `pressing_add_again_after_reopening_…` |
+| QA ⑤ 밀린 줄 밖을 누름 | participant-change | `pressing_outside_a_swiped_row_…` |
+| QA ⑥ 공개 시각과 같은 때를 고른 뒤 공개일을 미룸 | deadline | `choosing_the_reveal_instant_then_postponing_reveal_…` |
+| QA ⑦ 연 채 공개일이 미뤄짐 | participant-change | `a_reveal_postponed_meanwhile_…` |
+| QA ⑧ 열린 줄 Tab 순서 | participant-change | `tab_in_the_open_row_…` |
 | 390과 1280 | participant-list | `question_list_fits_and_works_at_width_{390,1280}` |
 | 화면에 "보태기·보탠·보탤·보탰"이 없다 | -change, deadline, delete-kept-list | `participant_screens_never_use_…`, `create_step_4_and_its_sheet_never_use_…`, `manage_row_sheet_and_toast_never_use_…`, `delete_preview_never_uses_the_old_wording` |
 
@@ -81,5 +90,5 @@
 
 - 시즌 주인 화면의 새 질문 목록 모양(PM 12-24 범위 밖).
 - 새 줄의 잠깐 강조, 고친 글을 버리는 확인 시트의 문구, 404 거절 문장(문구가 없다).
-- 공개되어 거절된 경우(`season_revealed`)의 질문 시트 모양, 로그아웃·다른 계정 뒤 늦게 온 요약.
+- 공개되어 거절된 경우(`season_revealed`)의 질문 시트 모양, 다른 계정으로 바뀐 뒤 늦게 온 요약.
 - 손가락 밀기·길게 누름은 Chromium에서만 돈다(CDP). WebKit은 건너뛴다.

@@ -106,6 +106,23 @@ test.describe('step 4 of creating a season', () => {
 		expect(closes(api) ?? null).toBeNull();
 	});
 
+	test('choosing_the_reveal_instant_then_postponing_reveal_stays_until_reveal', async ({ page }) => {
+		const api = await openStep4(page);
+		const s = await openRowSheet(page);
+		await pickDate(s).click(); // 처음 값은 공개일과 공개 시각
+		await button(s, '저장').click();
+		await expect(s).toHaveCount(0);
+		await expect(row(page)).toContainText(UNTIL_REVEAL);
+		await backButton(page).click();
+		await expect(stepHeading(page, STEP3)).toBeVisible();
+		await setDateTime(page, '2026-12-30', '19:00');
+		await next(page).click();
+		await expect(row(page)).toContainText(UNTIL_REVEAL);
+		await createButton(page).click();
+		await expect.poll(() => api.created).toBe(1);
+		expect(closes(api) ?? null).toBeNull();
+	});
+
 	test('a_deadline_that_passed_while_waiting_keeps_step_4_with_one_line', async ({ page }) => {
 		const api = await openStep4(page);
 		await expect(await choose(page, '2026-12-24')).toHaveCount(0);
