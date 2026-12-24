@@ -16,9 +16,12 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import { tick } from 'svelte';
 	import { messages } from './messages';
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import SoloNote from './SoloNote.svelte';
+	import { ZoneFold } from './zone-fold.svelte';
+	import ZoneHeading from './ZoneHeading.svelte';
+	import { groupByZone, ZONE_GLYPH, ZONE_NAME } from './zones';
 
 	type Props = {
 		questions: readonly SeasonQuestion[];
@@ -48,6 +51,8 @@
 		closed?: boolean;
 		/** 글쓰기에서 남기고 돌아왔다(#737 F4): 그 질문 줄의 칩에 초점을 둔다. 열 때만 읽는다 */
 		restore?: string | null;
+		/** 구역 접힘(마당 화면이 들고 있어 시트를 닫았다 열어도 그대로, #737). 없으면 이 시트만 */
+		fold?: ZoneFold;
 	};
 
 	let {
@@ -66,7 +71,8 @@
 		onperson,
 		oninvite,
 		closed = false,
-		restore = null
+		restore = null,
+		fold = new ZoneFold()
 	}: Props = $props();
 
 	function rowLabel(q: SeasonQuestion): string {
@@ -85,13 +91,7 @@
 		[...questions].filter((q) => q.phase === 'before_reveal').sort((a, b) => a.position - b.position)
 	);
 
-	/** 구역별 묶음(지난날 → 오늘 → 다가올 날, 안은 position 순). 보이는 질문이 없는 구역은 없다. 구역이 없는 질문(옛 응답)은 "오늘"로 본다 */
-	const ZONE_ORDER = ['past', 'present', 'future'] as const;
-	const ZONE_GLYPH = { past: 'hourglass', present: 'sun', future: 'star' } as const;
-	const ZONE_NAME = { past: messages.zonePast, present: messages.zonePresent, future: messages.zoneFuture } as const;
-	const groups = $derived(
-		ZONE_ORDER.map((zone) => ({ zone, rows: shown.filter((q) => (q.zone ?? 'present') === zone) })).filter((g) => g.rows.length > 0)
-	);
+	const groups = $derived(groupByZone(shown));
 
 	/** 나 맨 위 → 나머지 가나다순(proto "정렬 규칙") */
 	const people = $derived([
@@ -129,7 +129,10 @@
 	$effect(() => {
 		if (!settled || restored || restore === null || !list) return;
 		restored = true;
-		list.querySelector<HTMLElement>(`[data-qid="${CSS.escape(restore)}"]`)?.focus();
+		// 접힌 구역의 줄이면 먼저 펴고 그 줄에 초점을 둔다(숨은 줄에는 초점이 가지 않는다)
+		const id = restore;
+		fold.expand(shown.find((q) => q.id === id)?.zone ?? 'present');
+		void tick().then(() => list?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`)?.focus());
 	});
 
 	function onTabKey(e: KeyboardEvent) {
@@ -167,8 +170,16 @@
 				{#if !closed}<p class="lead">{messages.sheetLead}</p>{/if}
 				<div class="groups" class:settling={!settled || questionsState === 'loading'} bind:this={list}>
 					{#each groups as g (g.zone)}
-						<h3 class="zh" id="{uid}-zone-{g.zone}"><PixelIcon glyph={ZONE_GLYPH[g.zone]} />{ZONE_NAME[g.zone]}</h3>
-						<ul class="rows" aria-labelledby="{uid}-zone-{g.zone}">
+						<ZoneHeading
+							id="{uid}-zone-{g.zone}"
+							controls="{uid}-rows-{g.zone}"
+							label={ZONE_NAME[g.zone]}
+							glyph={ZONE_GLYPH[g.zone]}
+							expanded={!fold.isFolded(g.zone)}
+							ontoggle={() => fold.toggle(g.zone)}
+							tight={g === groups[0] && !closed}
+						/>
+						<ul class="rows" id="{uid}-rows-{g.zone}" hidden={fold.isFolded(g.zone)} aria-labelledby="{uid}-zone-{g.zone}">
 							{#each g.rows as q (q.id)}
 						{@const has = mine.has(q.id)}
 						{@const pv = previewOf(q.id)}
@@ -267,24 +278,6 @@
 	}
 	.groups.settling {
 		visibility: hidden;
-	}
-	/* 구역 머리글(#737 F3): 아이콘 18 + 글자 14 700, 색 없음. 머리글 위 간격 24(system.md 2절). 누르는 것이 아니다 */
-	.zh {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		margin: 24px 0 0;
-		font: var(--t-label);
-		color: var(--tx);
-	}
-	.zh :global(svg) {
-		flex: none;
-	}
-	.lead + .groups > .zh:first-child {
-		margin-top: 12px;
-	}
-	.groups > .rows + .zh {
-		margin-top: 24px;
 	}
 	.row {
 		width: 100%;

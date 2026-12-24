@@ -25,6 +25,9 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { ZoneFold } from './zone-fold.svelte';
+	import ZoneHeading from './ZoneHeading.svelte';
+	import { groupByZone, ZONE_GLYPH, ZONE_NAME } from './zones';
 	import { tick, untrack } from 'svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import SoloNote from './SoloNote.svelte';
@@ -73,6 +76,8 @@
 		closed?: boolean;
 		/** 글쓰기에서 남기고 돌아왔다(#737 F4, ❓Q7-737d): 그 질문 줄을 펼친 채 내 답 카드에 초점을 둔다. 열 때만 읽는다 */
 		restore?: string | null;
+		/** 구역 접힘(마당 화면이 들고 있어 시트를 닫았다 열어도 그대로, #737 Q7-737g). 없으면 이 시트만 */
+		fold?: ZoneFold;
 	};
 
 	let {
@@ -98,7 +103,8 @@
 		onreplay,
 		onlogin,
 		closed = false,
-		restore = null
+		restore = null,
+		fold = new ZoneFold()
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -106,6 +112,7 @@
 	const before = $derived(
 		[...questions].filter((q) => q.phase === 'before_reveal').sort((a, b) => a.position - b.position)
 	);
+	const groups = $derived(groupByZone(before));
 	const revealQ = $derived(
 		[...questions].filter((q) => q.phase === 'after_reveal').sort((a, b) => a.position - b.position)
 	);
@@ -136,6 +143,7 @@
 	$effect(() => {
 		if (restore === null) return;
 		const q = restore;
+		fold.expand(before.find((x) => x.id === q)?.zone ?? 'present');
 		void tick().then(() => {
 			const root = document.getElementById(`${uid}-qa-${q}`);
 			const target = root?.querySelector<HTMLElement>('.mycard') ?? document.querySelector<HTMLElement>(`[aria-controls="${uid}-qa-${q}"]`);
@@ -187,6 +195,29 @@
 			{/each}
 			{#if stack.more > 0}<span class="plus">+{stack.more}</span>{/if}
 		</span>
+	{/if}
+{/snippet}
+
+{#snippet revealGroup()}
+	{#if revealQ.length > 0}
+		<ZoneHeading
+			id="{uid}-zone-reveal"
+			controls="{uid}-rows-reveal"
+			label={messages.revealQuestion}
+			expanded={!fold.isFolded('reveal')}
+			ontoggle={() => fold.toggle('reveal')}
+		/>
+		<div id="{uid}-rows-reveal" role="group" aria-labelledby="{uid}-zone-reveal" hidden={fold.isFolded('reveal')}>
+			{#each revealQ as q (q.id)}
+				<section class="rqcard">
+					{#if canRead}
+						{@render row(q)}
+					{:else}
+						<p class="qtxt">{q.text}</p>
+					{/if}
+				</section>
+			{/each}
+		</div>
 	{/if}
 {/snippet}
 
@@ -341,45 +372,51 @@
 		{#if tab === 'questions'}
 			{#if !canRead}
 				{#if !closed}<p class="lead">{messages.outsiderLead}</p>{/if}
-				<ul class="rows">
-					{#each before as q (q.id)}
+				{#each groups as g, n (g.zone)}
+					<ZoneHeading
+						id="{uid}-zone-{g.zone}"
+						controls="{uid}-rows-{g.zone}"
+						label={ZONE_NAME[g.zone]}
+						glyph={ZONE_GLYPH[g.zone]}
+						expanded={!fold.isFolded(g.zone)}
+						ontoggle={() => fold.toggle(g.zone)}
+						tight={n === 0 && !closed}
+					/>
+					<ul class="rows" id="{uid}-rows-{g.zone}" hidden={fold.isFolded(g.zone)} aria-labelledby="{uid}-zone-{g.zone}">
+						{#each g.rows as q (q.id)}
 						<li>
-							{#if closed && !mine.has(q.id)}
-								<p class="qpick plain"><span class="t">{q.text}</span></p>
-							{:else}
-								{@const pv = previewOf(q.id)}
-								{@const priv = mine.get(q.id) === true}
-								<button
-									type="button"
-									class="qpick"
-									class:has-pv={pv !== null}
-									class:priv={priv && pv !== null}
-									aria-label={chipLabel(q)}
-									aria-describedby={pv !== null ? `${uid}-pv-${q.id}` : undefined}
-									onclick={() => onpick(q)}
-								>
-									<span class="tx">
-										<span class="t">{q.text}</span>
-										{#if pv !== null}
-											<span class="pv" id="{uid}-pv-{q.id}"
-												>{#if priv}<span class="pvl">{messages.privateMark} ·</span> {/if}{pv}</span
-											>
-										{/if}
-									</span>
-									<span class="chip" class:mine={mine.has(q.id)} aria-hidden="true"
-										>{mine.has(q.id) ? messages.mine : messages.write}</span
+								{#if closed && !mine.has(q.id)}
+									<p class="qpick plain"><span class="t">{q.text}</span></p>
+								{:else}
+									{@const pv = previewOf(q.id)}
+									{@const priv = mine.get(q.id) === true}
+									<button
+										type="button"
+										class="qpick"
+										class:has-pv={pv !== null}
+										class:priv={priv && pv !== null}
+										aria-label={chipLabel(q)}
+										aria-describedby={pv !== null ? `${uid}-pv-${q.id}` : undefined}
+										onclick={() => onpick(q)}
 									>
-								</button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-				{#each revealQ as q (q.id)}
-					<section class="rqcard" aria-label={messages.revealQuestion}>
-						<h3 class="rqh">{messages.revealQuestion}</h3>
-						<p class="qtxt">{q.text}</p>
-					</section>
+										<span class="tx">
+											<span class="t">{q.text}</span>
+											{#if pv !== null}
+												<span class="pv" id="{uid}-pv-{q.id}"
+													>{#if priv}<span class="pvl">{messages.privateMark} ·</span> {/if}{pv}</span
+												>
+											{/if}
+										</span>
+										<span class="chip" class:mine={mine.has(q.id)} aria-hidden="true"
+											>{mine.has(q.id) ? messages.mine : messages.write}</span
+										>
+									</button>
+								{/if}
+							</li>
+						{/each}
+					</ul>
 				{/each}
+				{@render revealGroup()}
 			{:else if answersState === 'failed'}
 				<div class="fail">
 					<p role="alert">{messages.answersFailed}</p>
@@ -387,16 +424,24 @@
 				</div>
 			{:else}
 				<div class="rows" class:settling={answersState === 'loading'} aria-busy={answersState === 'loading'}>
-					{#each before as q (q.id)}
-						{@render row(q)}
+					{#each groups as g, n (g.zone)}
+						<ZoneHeading
+							id="{uid}-zone-{g.zone}"
+							controls="{uid}-rows-{g.zone}"
+							label={ZONE_NAME[g.zone]}
+							glyph={ZONE_GLYPH[g.zone]}
+							expanded={!fold.isFolded(g.zone)}
+							ontoggle={() => fold.toggle(g.zone)}
+							tight={n === 0}
+						/>
+						<div class="zrows" id="{uid}-rows-{g.zone}" role="group" aria-labelledby="{uid}-zone-{g.zone}" hidden={fold.isFolded(g.zone)}>
+							{#each g.rows as q (q.id)}
+								{@render row(q)}
+							{/each}
+						</div>
 					{/each}
+					{@render revealGroup()}
 				</div>
-				{#each revealQ as q (q.id)}
-					<section class="rqcard" aria-label={messages.revealQuestion}>
-						<h3 class="rqh">{messages.revealQuestion}</h3>
-						{@render row(q)}
-					</section>
-				{/each}
 				<div class="end"></div>
 			{/if}
 			{#if canRead && onreplay}
@@ -760,15 +805,11 @@
 	}
 	/* 공개일 질문 카드(3-4): 종이2, 먹 테두리, 그림자 없음 */
 	.rqcard {
-		margin: 20px 0 0;
+		margin: 0;
 		padding: 12px 14px 4px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: var(--paper2);
-	}
-	.rqh {
-		font: var(--t-label);
-		color: var(--meta);
 	}
 	.qtxt {
 		padding: 8px 0 12px;

@@ -51,6 +51,7 @@
 		PaperWriter,
 		PrivateSheet,
 		QuestionSheet,
+		ZoneFold,
 		RevealEnd,
 		sendAnswer,
 		upsertAnswer,
@@ -296,6 +297,7 @@
 			}
 			// 혼자 시즌도 공개 뒤에는 링크 시즌과 같은 공개 후 마당·읽기 시트·넘겨보기다(flows 0-3 "그 밖", 12-17 #481 Q7-481c B)
 			revealed = isRevealedAt(own.season.revealAt);
+			resetFold(own.season.code, revealed);
 			const summary = await loadViewer(own.season.code);
 			if (summary.kind === 'unauthorized') {
 				markLoggedOut();
@@ -332,6 +334,7 @@
 		season = res.value;
 		entered = res.value.code;
 		revealed = isRevealedAt(res.value.revealAt);
+		resetFold(res.value.code, revealed);
 		center = null;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
@@ -563,6 +566,19 @@
 	});
 	/** 남기고 돌아온 시트가 초점을 줄 질문(#737 F4). 글쓰기를 다시 열면 비운다 */
 	let restoreQ = $state<string | null>(null);
+	/**
+	 * 구역 머리글 접힘(#737, flows 02 "접기와 펴기"·07 7-4): 이 마당 화면이 열려 있는 동안만 산다. 시트를 닫았다 열어도 그대로이고,
+	 * 다른 마당으로 가거나 공개 시각이 지나 읽기 시트로 바뀌면 새로 만든다. 새로 읽으면(다시 불러오면) 모두 펴진다. 기기에는 적지 않는다.
+	 */
+	let zoneFold = $state.raw(new ZoneFold());
+	let foldKey = '';
+	/** 마당(코드)이나 공개 여부가 바뀌었을 때만 접힘을 새로 만든다 */
+	function resetFold(code: string, isRevealed: boolean) {
+		const key = `${code}:${isRevealed}`;
+		if (key === foldKey) return;
+		foldKey = key;
+		zoneFold = new ZoneFold();
+	}
 
 	let sharing = false;
 	async function invite() {
@@ -1804,6 +1820,7 @@
 			onreplay={replay}
 			closed={season.closed}
 			restore={restoreQ}
+			fold={zoneFold}
 			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}
@@ -1824,6 +1841,7 @@
 			oninvite={() => void invite()}
 			closed={season.closed}
 			restore={restoreQ}
+			fold={zoneFold}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}
