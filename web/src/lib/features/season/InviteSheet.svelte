@@ -12,6 +12,7 @@
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { copyText } from './copy';
+	import { christmasCard } from './invite-card-theme';
 	import { cardPlan, makeInviteCard, type CardInput } from './invite-card';
 	import { inviteMessages as m } from './owner-messages';
 	import { inviteUrl, shareInvite } from './share';
@@ -89,9 +90,9 @@
 <Sheet size="fit" title={m.title} {onclose}>
 	<div class="invite">
 		{#if card.phase === 'making'}
-			<div class="card making" role="status">{m.making}</div>
+			<div class="card making" role="status" style:background={christmasCard.paper}>{m.making}</div>
 		{:else if card.phase === 'ready' && card.url}
-			<img class="card" src={card.url} alt={plan.alt} width="1200" height="900" />
+			<img class="card" style:background={christmasCard.paper} src={card.url} alt={plan.alt} width="1200" height="900" />
 		{/if}
 		<p class="lead">{m.line}</p>
 		<button type="button" class="btn primary share" onclick={share}>
@@ -131,7 +132,6 @@
 		margin: 0 auto;
 		border: 2px solid var(--line);
 		border-radius: 10px;
-		background: #fff8e6;
 	}
 	.card.making {
 		display: grid;
