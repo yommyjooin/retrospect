@@ -48,7 +48,7 @@
 	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, seoulDate, timeLabel } from './when';
 	import DateTimeRows from './DateTimeRows.svelte';
 	import DeadlineSheet from './DeadlineSheet.svelte';
-	import { clampDeadlineToReveal, deadlineValueText } from './contribute-deadline';
+	import { clampDeadlineToReveal, deadlineRequestValue, deadlineValueText } from './contribute-deadline';
 	import { deadlineMessages as dm } from './contribute-messages';
 	import NameField from './NameField.svelte';
 	import WhoCards from './WhoCards.svelte';
@@ -602,7 +602,8 @@
 		chosen={contributeChosen}
 		{nowMs}
 		onsave={(v: number | null) => {
-			contributeChosen = v;
+			// 공개 시각과 같은 때를 고르면 "공개될 때까지"(null)로 둔다: 뒤에 공개일을 미뤄도 그대로 공개될 때까지다
+			contributeChosen = deadlineRequestValue(v, revealAt) === null ? null : v;
 			closeSheet();
 		}}
 		onclose={closeSheet}

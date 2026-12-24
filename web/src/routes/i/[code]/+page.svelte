@@ -99,6 +99,7 @@
 		deadlineLine,
 		deleteContributed,
 		createListDraft,
+		resetListDraft,
 		participantRows,
 		QuestionList,
 		type ContributeResult,
@@ -588,6 +589,7 @@
 	function resetFold(code: string, isRevealed: boolean) {
 		const key = `${code}:${isRevealed}`;
 		if (key === foldKey) return;
+		if (foldKey.split(':')[0] !== code) resetListDraft(listDraft);
 		foldKey = key;
 		zoneFold = new ZoneFold();
 	}
@@ -668,6 +670,15 @@
 	/** 질문 목록이 열려 있다. 공개 뒤에는 열지 않는다(공개 후 시트가 이 목록을 대신한다) */
 	/** 질문 목록에 쓴 글: 브라우저 뒤로가 목록을 닫아도 남는다(QuestionList `draft`) */
 	const listDraft = $state(createListDraft());
+	// 질문 목록의 글은 이 계정·이 시즌 것이다: 로그아웃 모습(showLoggedOutLook)·계정 바뀜·다른 시즌에 비운다
+	let draftOwner = auth.userId;
+	$effect(() => {
+		const id = auth.userId;
+		untrack(() => {
+			if (draftOwner !== null && id !== draftOwner) resetListDraft(listDraft);
+			draftOwner = id;
+		});
+	});
 	const contributeOpen = $derived(page.state.contribute === true && !revealed && season !== null && viewer !== null);
 	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
 	const contributeLine = $derived.by(() => {
@@ -686,7 +697,7 @@
 		if (!code) return;
 		const [inv, sum] = await Promise.all([loadInvite(code), loadViewer(code)]);
 		if (season?.code !== code) return;
-		if (inv.kind === 'ok') season = { ...season, questions: inv.value.questions };
+		if (inv.kind === 'ok') season = { ...season, questions: inv.value.questions, revealAt: inv.value.revealAt };
 		if (sum.kind === 'ok' && viewer !== null) viewer = { ...viewer, contribute: sum.value.contribute, questionMeta: sum.value.questionMeta };
 		else if (sum.kind === 'unauthorized') markLoggedOut();
 	}
@@ -1715,6 +1726,7 @@
 	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
+		resetListDraft(listDraft);
 		viewer = null;
 		myAnswers = [];
 		readable = [];

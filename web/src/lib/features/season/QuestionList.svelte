@@ -49,7 +49,8 @@
 	let fieldError = $state<{ key: string; text: string } | null>(null);
 	/** 목록 맨 위에 서는 한 줄(요청이 거절돼 줄이 바뀐 경우) */
 	let note = $state<string | null>(null);
-	let busy = $state(false);
+	/** 보내는 중(요청은 한 번에 하나): 목록을 닫았다 다시 열어도 이어지도록 부르는 쪽의 `draft`가 들고 있는다 */
+	const busy = $derived(d.busy);
 	let revealedId = $state<string | null>(null);
 	let confirm = $state<{ id: string; error: string | null } | null>(null);
 	let lastSheet = $state(false);
@@ -146,13 +147,14 @@
 		if (busy || zone === null) return;
 		const text = d.addText.trim();
 		if (text === '') return fail(`add:${zone}`, 'invalid_text');
-		busy = true;
+		d.busy = true;
 		fieldError = null;
 		note = null;
 		const res = await onadd(zone, text);
-		busy = false;
+		d.busy = false;
 		if (!res.ok) return fail(`add:${zone}`, res.kind);
-		clearEdit();
+		// 늦은 응답: 그 사이 같은 칸에 다른 글을 쓰고 있으면 그 글은 둔다(보낸 글과 지금 글이 같을 때만 비운다)
+		if (d.addZone === zone && d.addText.trim() === text) clearEdit();
 		hotId = res.questionId ?? null;
 		announce = m.added;
 		if (res.questionId) void focusRow(res.questionId);
@@ -171,19 +173,23 @@
 			void focusRow(r.id);
 			return;
 		}
-		busy = true;
+		const sentZone = d.draftZone;
+		d.busy = true;
 		fieldError = null;
 		note = null;
 		const res = await onsave(r.id, patch);
-		busy = false;
+		d.busy = false;
 		if (!res.ok) {
 			if (res.kind !== 'gone') return fail(r.id, res.kind);
 			// 그 질문이 없어졌다(주인이 보관·지움): 줄이 사라졌으므로 목록 위 한 줄로 알린다
-			clearEdit();
+			if (d.openId === r.id) {
+				d.openId = null;
+				fieldError = null;
+			}
 			note = m.fail('gone');
 			return;
 		}
-		clearEdit();
+		if (d.openId === r.id && d.draftText.trim() === text && d.draftZone === sentZone) clearEdit();
 		void focusRow(r.id);
 	}
 
@@ -207,13 +213,17 @@
 		const c = confirm;
 		if (busy || c === null) return;
 		const near = neighborOf(c.id);
-		busy = true;
+		d.busy = true;
 		note = null;
 		const res = await ondelete(c.id);
-		busy = false;
+		d.busy = false;
 		if (res.ok) {
 			confirm = null;
-			clearEdit();
+			// 지운 줄이 열린 줄일 때만 접는다: 더하기 칸에 쓴 글과 다른 줄의 열림은 둔다
+			if (d.openId === c.id) {
+				d.openId = null;
+				fieldError = null;
+			}
 			await tick();
 			if (near?.row) void focusRow(near.row);
 			else if (near) document.getElementById(`${uid}-add-${near.zone}`)?.focus();
@@ -229,6 +239,14 @@
 			confirm = null;
 			note = m.fail(res.kind);
 		}
+	}
+
+	/** 밀려 드러난 줄 밖을 누르면 줄이 제자리로 돌아온다(그 줄 안의 누름은 줄 몫) */
+	function outsideTap(e: PointerEvent) {
+		if (revealedId === null) return;
+		const sw = e.target instanceof Element ? e.target.closest('.swipe') : null;
+		if (sw?.querySelector(`[data-qid="${revealedId}"]`)) return;
+		revealedId = null;
 	}
 
 	function onRowKey(e: KeyboardEvent) {
@@ -276,16 +294,17 @@
 								></textarea>
 								{#if live}<ZonePicker bind:value={d.draftZone} label={m.zoneLabel} />{/if}
 								{#if fieldError?.key === r.id}<p class="error" id="{uid}-e-{r.id}" role="alert">{fieldError.text}</p>{/if}
+								<!-- Tab 순서는 저장 → 접기 → 지우기, 보이는 자리는 지우기 · 접기 저장(CSS order) -->
 								<div class="acts">
-									{#if live}
-										<button type="button" class="link err" disabled={busy} onclick={() => askDelete(r.id)}>{m.del}</button>
-									{:else}<span></span>{/if}
 									<span class="right">
-										<button type="button" class="link" disabled={busy} onclick={fold}>{m.fold}</button>
 										{#if live}
 											<button type="button" class="pill go" disabled={busy} onclick={submitSave}>{m.save}</button>
 										{/if}
+										<button type="button" class="link" disabled={busy} onclick={fold}>{m.fold}</button>
 									</span>
+									{#if live}
+										<button type="button" class="link err del" disabled={busy} onclick={() => askDelete(r.id)}>{m.del}</button>
+									{/if}
 								</div>
 							</div>
 						{:else if open && r.kind === 'mine'}
@@ -353,6 +372,7 @@
 	</div>
 	<p class="sr-only" role="status">{announce}</p>
 </div>
+<svelte:window onpointerdown={outsideTap} />
 
 {#if confirm}
 	<Sheet size="fit" title={m.confirmTitle} onclose={() => (confirm = null)}>
@@ -527,7 +547,11 @@
 		justify-content: space-between;
 		gap: 8px;
 	}
+	.del {
+		order: -1;
+	}
 	.right {
+		flex-direction: row-reverse;
 		display: flex;
 		align-items: center;
 		gap: 4px;
