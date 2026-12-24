@@ -47,6 +47,9 @@
 	import { radioKeydown } from './radio';
 	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, seoulDate, timeLabel } from './when';
 	import DateTimeRows from './DateTimeRows.svelte';
+	import DeadlineSheet from './DeadlineSheet.svelte';
+	import { clampDeadlineToReveal, deadlineValueText } from './contribute-deadline';
+	import { deadlineMessages as dm } from './contribute-messages';
 	import NameField from './NameField.svelte';
 	import WhoCards from './WhoCards.svelte';
 
@@ -84,6 +87,18 @@
 	let revealQuestions = $state<DraftRevealQuestion[]>([draftRevealQuestion(initial.reveal_question)]);
 	let revealQuestionsTouched = $state(false);
 	let visibility = $state<VisibilityWire>('link');
+	/** 질문 추가 마감(#737): 시즌 주인이 정한 시각(ms), 정하지 않았으면 null = 공개될 때까지. 만들기 초안에만 있다.
+	 *  "나만"을 골라도 지우지 않는다(보내지 않을 뿐, 링크로 돌아오면 정한 값이 돌아온다) */
+	let contributeChosen = $state<number | null>(null);
+	/** 만들 때 서버가 정한 때를 거절했다(그사이 지남): "질문 추가하기" 줄 아래 한 줄 */
+	let contributeError = $state('');
+	// 공개일을 정한 마감보다 이르게 바꾸면 "공개될 때까지"로 돌아간다(저장된 값이 아직 없다, flows 10 경계)
+	$effect(() => {
+		const reveal = revealAt;
+		untrack(() => {
+			contributeChosen = clampDeadlineToReveal(contributeChosen, reveal);
+		});
+	});
 
 	const range = dateRange(startedAt);
 	let nowMs = $state(startedAt);
@@ -162,6 +177,7 @@
 		| { kind: 'failed' }
 		| { kind: 'limited'; hours: number }
 		| { kind: 'quit' }
+		| { kind: 'contribute' }
 		| null;
 	let sheet = $state<SheetState>(null);
 	const closeSheet = () => (sheet = null);
@@ -282,7 +298,7 @@
 	let lastBody: CreateSeasonBodyWire | null = null;
 
 	function draft(): SeasonDraft {
-		return { set, questions, title, revealAt, revealQuestions, visibility };
+		return { set, questions, title, revealAt, revealQuestions, visibility, contributeClosesAt: visibility === 'link' ? contributeChosen : null };
 	}
 
 	async function create(retry = false) {
@@ -298,6 +314,12 @@
 		}
 		if (res.kind === 'unauthorized') onunauthorized();
 		else if (res.kind === 'limited') sheet = { kind: 'limited', hours: res.hours };
+		else if (res.kind === 'contribute_passed') {
+			// 4단계에 머문다. 적은 내용은 그대로, "질문 추가하기" 줄 아래 한 줄
+			sheet = null;
+			nowMs = Date.now();
+			contributeError = dm.range;
+		}
 		else if (res.kind === 'reveal_passed') {
 			sheet = null;
 			nowMs = Date.now();
@@ -468,6 +490,25 @@
 		{:else}
 			<div class="stack">
 				<WhoCards bind:value={visibility} label={m.step4Title} />
+				{#if visibility === 'link'}
+					<div class="crow">
+						<button
+							type="button"
+							class="row"
+							aria-describedby={contributeError ? 'contribute-error' : undefined}
+							onclick={() => {
+								nowMs = Date.now();
+								contributeError = '';
+								sheet = { kind: 'contribute' };
+							}}
+						>
+							<span class="key">{dm.row}</span>
+							<span class="val">{deadlineValueText(contributeChosen ?? revealAt, revealAt, nowMs)}</span>
+							<span class="arr" aria-hidden="true"></span>
+						</button>
+						{#if contributeError}<p class="error" id="contribute-error" role="alert">{contributeError}</p>{/if}
+					</div>
+				{/if}
 				<section class="summary">
 					<h2 class="label">{m.summaryLabel}</h2>
 					<dl>
@@ -555,6 +596,17 @@
 			<button type="button" class="btn dl" onclick={() => removeReveal(q)}>{m.remove}</button>
 		{/snippet}
 	</QuestionEditSheet>
+{:else if sheet?.kind === 'contribute'}
+	<DeadlineSheet
+		revealMs={revealAt}
+		chosen={contributeChosen}
+		{nowMs}
+		onsave={(v: number | null) => {
+			contributeChosen = v;
+			closeSheet();
+		}}
+		onclose={closeSheet}
+	/>
 {:else if sheet?.kind === 'failed'}
 	<Sheet size="fit" title={m.failedTitle} onclose={closeSheet}>
 		<div class="sheetbody">
@@ -774,6 +826,53 @@
 		color: var(--tx);
 	}
 	.error {
+		font: var(--t-error);
+		color: var(--err);
+	}
+	/* "질문 추가하기" 줄(#737): 관리의 정보 표 줄과 같은 모양, 줄 하나 */
+	.crow {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.crow .row {
+		display: grid;
+		grid-template-columns: 1fr 18px;
+		grid-template-areas: 'k k' 'v a';
+		align-items: center;
+		align-content: center;
+		gap: 2px 8px;
+		min-height: 72px;
+		padding: 10px 14px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: #fff;
+		color: var(--ink);
+		text-align: left;
+		font: inherit;
+		cursor: pointer;
+	}
+	.crow .key {
+		grid-area: k;
+		font: var(--t-label);
+		color: var(--sub);
+	}
+	.crow .val {
+		grid-area: v;
+		min-width: 0;
+		font: var(--t-body);
+		overflow-wrap: anywhere;
+	}
+	.crow .arr {
+		grid-area: a;
+		font: var(--t-row);
+		color: var(--sub);
+	}
+	/* › 는 그림 글자라 글 내용에 넣지 않는다 */
+	.crow .arr::after {
+		content: '›';
+	}
+	.crow .error {
 		font: var(--t-error);
 		color: var(--err);
 	}

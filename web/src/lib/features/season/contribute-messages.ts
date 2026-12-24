@@ -75,3 +75,17 @@ export const contributeMessages = {
 		}
 	}
 } as const;
+
+/** 시즌 주인이 정하는 "질문 추가하기"(만들기 4단계·관리, 문구 문서 (1-2). 화면에 "마감"을 쓰지 않는다) */
+export const deadlineMessages = {
+	/** 줄 이름·시트 제목 */
+	row: '질문 추가하기',
+	sheetTitle: '질문 추가하기',
+	sheetLine: '함께하는 사람이 질문을 추가할 수 있는 때예요.',
+	untilReveal: '공개될 때까지',
+	pickDate: '날짜 정하기',
+	save: '저장',
+	/** 밖의 시각(서버 400 invalid_contribute_closes_at도 같은 문장) */
+	range: '지금보다 늦고 공개일보다 늦지 않은 때로 골라 주세요.',
+	saved: '질문을 추가할 수 있는 때를 바꿨어요'
+} as const;

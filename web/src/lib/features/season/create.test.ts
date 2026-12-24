@@ -88,6 +88,15 @@ describe('만들기 본문', () => {
 			{ text: 'r', answer_phase: 'after_reveal' }
 		]);
 	});
+	it('질문 추가 마감은 정했을 때만 보낸다(공개 시각과 같으면 정하지 않음)', () => {
+		const revealAt = Date.parse('2026-12-25T19:00:00+09:00');
+		const base = { set: 'year_end', questions: [draftQuestion('q', 'present')], title: 't', revealAt, revealQuestions: [], visibility: 'link' } as const;
+		expect('contribute_closes_at' in createBody(base)).toBe(false);
+		expect('contribute_closes_at' in createBody({ ...base, contributeClosesAt: null })).toBe(false);
+		expect('contribute_closes_at' in createBody({ ...base, contributeClosesAt: revealAt })).toBe(false);
+		const at = Date.parse('2026-12-24T19:00:00+09:00');
+		expect(createBody({ ...base, contributeClosesAt: at })).toMatchObject({ contribute_closes_at: '2026-12-24T10:00:00.000Z' });
+	});
 	it('하루 20개 길이는 시간 올림, 최소 1', () => {
 		expect(limitHours(60)).toBe(1);
 		expect(limitHours(3600)).toBe(1);

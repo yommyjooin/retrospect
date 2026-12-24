@@ -18,12 +18,16 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { QUESTION_MAX, rowAfterRemoval, TITLE_MAX } from './create';
 	import DateTimeRows from './DateTimeRows.svelte';
+	import DeadlineSheet from './DeadlineSheet.svelte';
+	import { chosenDeadline, deadlineRequestValue, deadlineValueText } from './contribute-deadline';
+	import { deadlineMessages as dm } from './contribute-messages';
 	import NameField from './NameField.svelte';
 	import { loadViewer, type SeasonParticipant } from './invite';
 	import InviteSheet from './InviteSheet.svelte';
 	import type { VisibilityWire, ZoneWire } from './manage-wire';
 	import {
 		addQuestion,
+		changeContributeCloses,
 		changePastSeasonAt,
 		changeRevealAt,
 		changeVisibility,
@@ -130,6 +134,7 @@
 		| { kind: 'title' }
 		| { kind: 'reveal' }
 		| { kind: 'transition' }
+		| { kind: 'contribute' }
 		| { kind: 'revealQuestion'; q: OwnedQuestion }
 		| { kind: 'who' }
 		| { kind: 'invite' }
@@ -257,6 +262,20 @@
 		if (ok) {
 			close();
 			showNotice(m.savedTransition);
+		}
+	}
+
+	// --- 질문 추가하기(마감 정하기, #737) ---
+	/** 시트가 정한 값(ms, 없으면 null)을 서버에 보낸다. 바뀐 것이 없으면 시트가 요청 없이 닫는다 */
+	async function saveContribute(value: number | null) {
+		const revealMs = Date.parse(s.revealAt);
+		const ok = await run(
+			() => changeContributeCloses(s.id, deadlineRequestValue(value, revealMs)),
+			(code) => (code === 'invalid_contribute_closes_at' ? dm.range : m.refused)
+		);
+		if (ok) {
+			close();
+			showNotice(dm.saved);
 		}
 	}
 
@@ -528,6 +547,14 @@
 					{@render row(m.rowTitle, s.title, rules.title, () => open({ kind: 'title' }))}
 					{@render row(m.rowQuestions, firstQuestion, true, openQuestions)}
 					{@render row(m.rowReveal, whenText(s.revealAt), rules.revealAt, () => open({ kind: 'reveal' }))}
+					{#if rules.contributeRow}
+						{@render row(
+							dm.row,
+							deadlineValueText(Date.parse(s.contributeClosesAt), Date.parse(s.revealAt), nowMs),
+							rules.contribute,
+							() => open({ kind: 'contribute' })
+						)}
+					{/if}
 					{#each revealQuestions as q, index (q.id)}
 						{@render row(
 							index === 0 ? m.rowRevealQuestion : '',
@@ -675,6 +702,16 @@
 			<button type="button" class="btn primary" disabled={busy} onclick={saveReveal}>{m.save}</button>
 		</div>
 	</Sheet>
+{:else if sheet?.kind === 'contribute'}
+	<DeadlineSheet
+		revealMs={Date.parse(s.revealAt)}
+		chosen={chosenDeadline(Date.parse(s.contributeClosesAt), Date.parse(s.revealAt))}
+		{nowMs}
+		{busy}
+		{error}
+		onsave={(v: number | null) => void saveContribute(v)}
+		onclose={close}
+	/>
 {:else if sheet?.kind === 'transition'}
 	<Sheet size="fit" title={m.transitionSheet} onclose={close}>
 		<div class="sb">

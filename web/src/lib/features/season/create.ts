@@ -125,6 +125,8 @@ export interface SeasonDraft {
 	readonly revealAt: number;
 	readonly revealQuestions: readonly DraftRevealQuestion[];
 	readonly visibility: VisibilityWire;
+	/** 질문 추가 마감(ms, #737). null이면 정하지 않음(공개 때까지). 혼자 시즌이면 부르는 쪽이 null로 넘긴다 */
+	readonly contributeClosesAt?: number | null;
 }
 
 /** 3단계 시각 검사: 지금보다 뒤여야 한다(서버도 400 invalid_reveal_at) */
@@ -133,7 +135,7 @@ export function revealIsFuture(revealAt: number, nowMs: number): boolean {
 }
 
 /** POST /seasons 본문. 같은 초안은 같은 본문이다(다시 만들기가 같은 시즌을 보낸다) */
-export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
+export function createBody(d: SeasonDraft): CreateSeasonBodyWire & { contribute_closes_at?: string } {
 	const questions: CreateQuestionWire[] = [...d.questions].sort((a, b) => rank(a.zone) - rank(b.zone)).map((q) => ({
 		text: q.text.trim(),
 		answer_phase: 'before_reveal',
@@ -148,7 +150,11 @@ export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
 		reveal_at: toIso(d.revealAt),
 		visibility: d.visibility,
 		question_set: d.set,
-		questions
+		questions,
+		// 정하지 않으면 키를 보내지 않는다(서버는 키 없음·null을 같게 본다, 계약 seasons #737). 공개 시각과 같은 값도 정하지 않음이다
+		...(d.contributeClosesAt != null && d.contributeClosesAt < d.revealAt
+			? { contribute_closes_at: toIso(d.contributeClosesAt) }
+			: {})
 	};
 }
 
@@ -170,6 +176,8 @@ export type CreateResult =
 	| { kind: 'limited'; hours: number }
 	/** 400 invalid_reveal_at: 고른 시각이 그사이 지났다 */
 	| { kind: 'reveal_passed' }
+	/** 400 invalid_contribute_closes_at: 정한 질문 추가 마감이 그사이 지났다(#737) */
+	| { kind: 'contribute_passed' }
 	| { kind: 'unauthorized' }
 	/** 끊김·5xx·그 밖: "만들지 못했어요" */
 	| { kind: 'failed' };
@@ -194,5 +202,6 @@ export async function createSeason(body: CreateSeasonBodyWire): Promise<CreateRe
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.status === 429) return { kind: 'limited', hours: limitHours(res.retryAfter) };
 	if (res.error === 'invalid_reveal_at') return { kind: 'reveal_passed' };
+	if (res.error === 'invalid_contribute_closes_at') return { kind: 'contribute_passed' };
 	return { kind: 'failed' };
 }
