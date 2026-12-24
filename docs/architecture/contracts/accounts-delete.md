@@ -6,7 +6,7 @@
 - 상태: 확정 (2026-11-18)
 - 관련 기능(features.json id): `account-delete`
 - 관련 요구사항: `docs/product/requirements/account-delete.md` (대표 확정)
-- 관련 이슈: #31, #30(카카오 계정의 다시 확인), #737(보탠 질문, 초안 — PM 검토)
+- 관련 이슈: #31, #30(카카오 계정의 다시 확인), #737(보탠 질문, 12-24 PM 확정)
 - 기반 계약: `contracts/auth.md`(인증번호, 세션, 제한, 카카오 로그인·state 쿠키), `contracts/seasons.md`, `contracts/answers.md`, `server-foundation.md`
 - #30 변경(2026-12-09, 동작 변경 등급, 대표 승인 12-09): `POST /me/delete/kakao`, 카카오 계정의 `/me/delete/otp`·`/me/delete` 응답(`409 wrong_login_method`), `kakao_hash` 삭제. 연결 끊기 실패 처리는 아래 "대표 결정 (#30)".
 
@@ -94,7 +94,7 @@
   1. 내 답을 모두 지운다.
   2. 지울 시즌을 지운다(그 시즌의 질문과 답도). 1에서 내 답을 지웠고 지울 시즌에는 남의 답이 없으므로 이때 답 행은 남아 있지 않다(#176: 답이 있는 질문·시즌 행은 DB가 지우지 않는다, answers 계약 "데이터"). 지운 시즌(`deleted_at`, seasons 계약)도 같은 판정이다.
   3. 남길 시즌의 `owner_user_id`를 `NULL`로 둔다. 시즌의 다른 열(`title`, `theme`, `reveal_at`, `invite_code`, `created_at` 등)과 질문, 남의 답은 그대로다.
-  3a. (#737 초안 — PM 검토) 삭제하는 계정의 보탠 질문을 정리한다. 아래 "보탠 질문 (#737)".
+  3a. (#737 12-24 PM 확정) 삭제하는 계정의 보탠 질문을 정리한다. 아래 "보탠 질문 (#737)".
   4. 삭제하는 계정의 세션을 모두 지운다(다른 기기의 세션 포함).
   5. 이 번호의 `phone_hash`로 저장된 인증번호(`otps`)와 번호 상태(`auth_phone_states`) 행을 모두 지운다.
   6. 계정 행(`users`: `phone_enc`, `phone_hash`, `kakao_hash`, `nickname`, `nickname_key`, 아이콘 9개 열, `icon_key` 포함)을 지운다. 그 계정이 잡아 둔 이름(`nickname_holds`)과 아이콘 후보·닉네임 제안 요청 기록도 함께 지워진다(#76 2b). 그 계정의 얼굴 장식 명단 행(`ornament_rosters`, FK CASCADE)도 함께 지워진다(#173, `contracts/reveal-job.md`).
@@ -135,7 +135,7 @@
 - 이 엔드포인트에는 `429`가 없다(auth 계약 "공통 (카카오 엔드포인트)" 레이트 리밋).
 - 쿼리: 3–7 트랜잭션은 세션 조회와 계정의 `kakao_hash` 읽기를 합쳐 SQL 2문장 이하다. 삭제 트랜잭션은 `POST /me/delete`의 삭제 문장에서 인증번호 확인 문장을 뺀 것과 같다.
 
-## 보탠 질문 (#737, 초안 — PM 검토)
+## 보탠 질문 (#737, 12-24 PM 확정)
 
 규칙 원본: 12-24 대표 Q-737-3 B(PM 전달, 데이터 삭제 승인), `docs/product/requirements/participant-questions.md`, flows 5절 "보탠 사람이 계정을 지움". 용어 "보탠 질문"·"답 있음"·"마지막 질문"은 seasons 계약. 변경 등급: 동작 변경(지우는 것이 는다).
 
