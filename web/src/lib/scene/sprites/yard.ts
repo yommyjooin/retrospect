@@ -81,7 +81,6 @@ export function paintYard({ open, moon }: YardOptions): Grid {
 	const W = CANVAS_W;
 	const H = CANVAS_H;
 	const g = new Grid(W, H);
-	let rnd: () => number;
 	const skyStars = sceneSkyStars();
 
 	// 하늘 그라데이션
@@ -327,7 +326,7 @@ export function paintYard({ open, moon }: YardOptions): Grid {
 	for (const [dx, dy] of STAR_SHAPE) g.px(65 + dx, 18 + dy, TREE.star);
 	g.px(65, 18, TREE.starCore);
 	g.px(64, 17, TREE.garlandHi);
-	rnd = seeded(5);
+	const rnd = seeded(5);
 	const lightColors: readonly string[] = open ? LIGHTS_AFTER : LIGHTS_BEFORE;
 	let li = 0;
 	for (const key of MASK.keys()) {
