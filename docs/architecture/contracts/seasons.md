@@ -8,13 +8,14 @@
 - 관련 요구사항: `docs/product/requirements/season-create.md`
 - 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #257(시즌 목록에 답한 시즌), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기), #295(질문 구역과 구역 안 순서 바꾸기), #330(지난 시즌 전환 간격), #322(`JoinedSeasonItem`에 `closed`)
 - 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
+- (#737, 초안 — PM 검토) 아래 "질문 보태기 (#737)" 절과 그 절이 가리키는 줄은 초안이다. 확정 전에는 인수 테스트를 쓰지 않는다. 요구사항: `docs/product/requirements/participant-questions.md`.
 
 ## 범위
 
 - 다루는 것: 시즌 만들기, 내 시즌 목록·상세, 초대 코드로 시즌 열기(로그인 없이), 초대 코드 형식, 계정당 생성 횟수 제한, 시즌 만들기 선택지(질문 세트, 기본 공개 시각), 열람 범위("누가") 바꾸기, 공개일 바꾸기(#172), 시즌 관리(#280: 시즌 이름 고치기, 질문 더하기·고치기·보관·다시 보이기·지우기, 시즌 닫기·다시 열기, 시즌 지우기), 질문 구역과 구역 안 순서 바꾸기(#295), 지난 시즌 전환 간격 바꾸기(#330).
 - 주인 없는 시즌(`owner_user_id`가 `NULL`, 계정 삭제로 생김)의 동작: `contracts/accounts-delete.md` "삭제 뒤의 동작".
 - 질문 종류(공개 전 질문·공개 뒤 질문)는 `contracts/answers.md` "seasons 계약에 더하는 것"이 이 문서의 질문 규칙에 더해진다(이슈 #18).
-- 다루지 않는 것: 참여자의 질문 보태기와 보탠 사람 표시(5절, 다음 작업), 관리 화면의 함께한 사람 목록(answers 계약 `participants`를 쓴다), 테마 고치기, 지난 시즌으로 넘어간 뒤 되돌리기(flows 9절 Q9-1: 되돌리지 않는다), 색 테마(운영 설정, 사용자 칸 없음, 12-06 11차), n일 챌린지 질문(로드맵 22), 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 초대 링크의 웹 주소 형식, IP별 제한.
+- 다루지 않는 것: ~~참여자의 질문 보태기와 보탠 사람 표시(5절, 다음 작업)~~(#737 초안: 아래 "질문 보태기 (#737)"), 관리 화면의 함께한 사람 목록(answers 계약 `participants`를 쓴다), 테마 고치기, 지난 시즌으로 넘어간 뒤 되돌리기(flows 9절 Q9-1: 되돌리지 않는다), 색 테마(운영 설정, 사용자 칸 없음, 12-06 11차), n일 챌린지 질문(로드맵 22), 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 초대 링크의 웹 주소 형식, IP별 제한.
 
 ## 실행 환경
 
@@ -58,13 +59,13 @@
 - 지운 시즌의 시즌 행·이름·질문 행·질문 글·그 시즌의 답 행은 남는다(답이 있는 질문·시즌 행은 DB가 지우지 못하게 한다, answers 계약 "데이터"). 다이어리(다음 작업)가 지운 시즌 묶음을 그리는 바탕이다.
 - 지운 시즌은 아래 어느 경로에서도 열리지 않는다(시즌 주인 포함, 어느 경우인지 구분할 수 없는 `404 not_found`): `GET /seasons/{season_id}`, `PUT /seasons/{season_id}/reveal-at`, `PUT /seasons/{season_id}/visibility`, `GET /invites/{code}`, answers 계약의 `/invites/{code}/*`. `GET /seasons` 목록에 나오지 않는다(`next_cursor`도 지운 시즌을 세지 않는다).
 - 지운 시즌의 `invite_code`는 그대로 남고 다른 시즌에 다시 쓰지 않는다(UNIQUE 그대로).
-- `deleted_at`을 채우는 엔드포인트는 `DELETE /seasons/{season_id}`(아래 "시즌 관리", #280)다. 남이 보탠 질문은 아직 생기지 않는다(질문 보태기는 다음 작업). 그때 보탠 질문을 함께 지우는 규칙(Q10-9)은 그 계약이 더한다. 한 번 채운 `deleted_at`은 이 계약의 어떤 엔드포인트로도 `NULL`이 되지 않는다.
+- `deleted_at`을 채우는 엔드포인트는 `DELETE /seasons/{season_id}`(아래 "시즌 관리", #280)다. ~~남이 보탠 질문은 아직 생기지 않는다(질문 보태기는 다음 작업). 그때 보탠 질문을 함께 지우는 규칙(Q10-9)은 그 계약이 더한다.~~ (#737 초안) 보탠 사람이 있는(`added_by_user_id`가 `NULL`이 아닌) 질문이 있는 시즌은 늘 남의 답 행이 있어 `409 others_answered`다(보탠 사람은 보탤 때 참여자이고, 마지막 보이는 답을 지우거나 숨기지 못한다, answers 계약 `hide_problem`). 그래서 시즌 지우기에 보탠 질문 규칙을 더하지 않는다. 한 번 채운 `deleted_at`은 이 계약의 어떤 엔드포인트로도 `NULL`이 되지 않는다.
 - 계정 삭제(`contracts/accounts-delete.md`)의 "지울 시즌" 판정은 `deleted_at`과 상관없다.
 
 ## 공통
 
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`, `invalid_question_text`, `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer`, `invalid_zone`, `invalid_zone_index`, `invalid_past_season_at`, `unauthorized`, `forbidden`, `not_found`, `too_many_requests`, `unavailable`.
+- 오류 코드: `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`, `invalid_question_text`, `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer`, `invalid_zone`, `invalid_zone_index`, `invalid_past_season_at`, `unauthorized`, `forbidden`, `not_found`, `too_many_requests`, `unavailable`. (#737 초안) `not_contributor`, `contribute_closed`, `question_text_blocked`.
 - 인증("로그인")은 auth 계약의 `Authorization: Bearer <token>` 규칙과 같다. 세션 쿠키, CSRF `403`, CORS, 캐시 금지는 auth 계약 "웹 세션"을 따른다(#80). 실패하면 `401 {"error": "unauthorized"}` + `WWW-Authenticate: Bearer`. 어느 이유인지 구분할 수 없다.
 - 시각 필드(`reveal_at`, `created_at`, `contribute_closes_at`, `past_season_at`)는 ISO 8601 문자열이고 UTC 오프셋(`Z` 또는 `±HH:MM`)을 포함한다. 같은 시각(instant)이면 오프셋은 달라도 된다. 마이크로초까지 같은 시각이어야 한다.
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`)로 센다. "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음)이다.
@@ -303,7 +304,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - `Question.position`에 CHECK `1 <= position <= 200`을 더한다(마이그레이션 `0016` 안에서. 이미 있는 행은 10 이하다).
 - `Season.closed_at: datetime | None` — 시간대 있는 시각, 처음에는 `NULL`. 닫기가 `clock()`을 넣고 다시 열기가 `NULL`로 되돌린다.
 - 마이그레이션 `0016`(리비전 id `"0016"`, `down_revision` `"0015"`)은 두 열과 CHECK를 더한다. `downgrade`는 더한 열·제약만 지운다. `"visible"`이 아닌 질문이 하나라도 있거나 닫힌 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(보관·지운 질문이 다시 보이면 안 된다).
-- 지운 질문의 행·글은 남는다(그 답이 다이어리에 남는다, flows 5절). 질문 행을 DB에서 지우는 엔드포인트는 없다.
+- 지운 질문의 행·글은 남는다(그 답이 다이어리에 남는다, flows 5절). 질문 행을 DB에서 지우는 엔드포인트는 없다. (#737 초안) 예외 둘: 보탠 사람의 지우기(`DELETE /invites/{code}/questions/{question_id}`)와 보탠 사람의 계정 삭제(`contracts/accounts-delete.md` "보탠 질문")는 답 없는 보탠 질문 행을 지운다.
 - 시즌 지우기는 `Season.deleted_at`에 `clock()`을 넣는다(위 "지운 시즌"). 시즌·질문·답 행은 지우지 않는다.
 
 ### `SeasonDetail`·`InviteSeason`에 더하는 것
@@ -345,7 +346,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### `PATCH /seasons/{season_id}/questions/{question_id}` (질문 고치기·보관·다시 보이기)
 
 - 요청: 키 묶음이 정확히 다음 다섯 중 하나다: `{"text"}`, `{"archived"}`, `{"zone"}`(#295), `{"text", "zone"}`(#295, 고치기 시트), `{"zone_index"}`(#295). 그 밖의 묶음(네 키 중 아무것도 없음, `archived`와 다른 키가 함께, `zone_index`와 다른 키가 함께), `archived`가 JSON `true`/`false`가 아님 → `400 invalid_body`. 다른 키(`position` 등)는 묶음을 셀 때 빼고 무시한다. `zone`이 든 묶음과 `{"zone_index"}`의 규칙은 아래 "질문 구역과 순서 (#295)".
-- 글 고치기(`text`), 검사 순서: ① `400 invalid_body` ② 공개 → `409 season_revealed` ③ 닫힌 시즌 → `409 season_closed` ④ 보관한 질문이거나 그 질문에 답 행이 하나라도 있으면(나만 보는 답 포함) `409 question_locked`(12-04 Q5-4) ⑤ `text` 규칙은 질문 더하기 ④와 같다 → `400 invalid_question_text` ⑥ 이 질문 말고 보이는 질문 중 같은 글이 있으면 `409 duplicate_question`.
+- 글 고치기(`text`), 검사 순서: ① `400 invalid_body` ② 공개 → `409 season_revealed` ③ 닫힌 시즌 → `409 season_closed` ④ 보관한 질문이거나 그 질문에 답 행이 하나라도 있으면(나만 보는 답 포함) `409 question_locked`(12-04 Q5-4). (#737 초안) 보탠 질문(`added_by_user_id`가 `NULL`이 아님)도 `409 question_locked`(12-04 Q5-4 "남이 보탠 질문은 누구도 글을 고치지 않는다") ⑤ `text` 규칙은 질문 더하기 ④와 같다 → `400 invalid_question_text` ⑥ 이 질문 말고 보이는 질문 중 같은 글이 있으면 `409 duplicate_question`.
   - 공개 뒤 질문(공개일 질문)의 글도 이 규칙으로 고친다(flows 10-B "공개일 질문 고치기: 공개 전 됨").
   - 성공: 그 질문의 글만 바뀐다. `position`, `answer_phase`, `state`는 그대로다.
 - 보관(`archived: true`), 검사 순서: ① `400 invalid_body` ② 이미 보관한 질문이면 `200`(바뀌는 것 없음) ③ 공개 뒤 질문이면 `409 reveal_question`(5절: 공개일 질문은 보관·지우기 표 밖) ④ 마지막 질문이면 `409 last_question` ⑤ 보이는 답 0 검사에 걸리면 `409 question_holds_last_visible_answer`.
@@ -483,7 +484,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 5절 고치기 시트의 구역 칸이다. 같은 시트의 질문 칸과 같은 때에만 된다(10-B 질문 다듬기 줄: 고치기는 공개 전·열린 시즌만).
 
-- 검사 순서: ① `400 invalid_body`(위 키 묶음 규칙) ② 공개 → `409 season_revealed`(Q5-7) ③ 닫힌 시즌 → `409 season_closed` ④ 공개 뒤 질문(공개일 질문) → `409 reveal_question` ⑤ 보관한 질문이면 `409 question_locked`. `text`가 있는 묶음(`{"text", "zone"}`)은 그 질문에 답 행이 하나라도 있어도(나만 보는 답 포함) `409 question_locked`다(Q5-4 글 잠금). `{"zone"}`만 보낸 요청은 답이 달린 질문도 받는다(정함 12-12 대표, Q-295c B) ⑥ `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text` ⑦ `zone`이 구역 값이 아니면(`null` 포함) `400 invalid_zone` ⑧ `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`.
+- 검사 순서: ① `400 invalid_body`(위 키 묶음 규칙) ② 공개 → `409 season_revealed`(Q5-7) ③ 닫힌 시즌 → `409 season_closed` ④ 공개 뒤 질문(공개일 질문) → `409 reveal_question` ⑤ 보관한 질문이면 `409 question_locked`. `text`가 있는 묶음(`{"text", "zone"}`)은 그 질문에 답 행이 하나라도 있어도(나만 보는 답 포함) `409 question_locked`다(Q5-4 글 잠금). (#737 초안) 보탠 질문에 `text`가 있는 묶음도 `409 question_locked`다. `{"zone"}`만은 받는다(12-12). `{"zone"}`만 보낸 요청은 답이 달린 질문도 받는다(정함 12-12 대표, Q-295c B) ⑥ `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text` ⑦ `zone`이 구역 값이 아니면(`null` 포함) `400 invalid_zone` ⑧ `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`.
 - 성공 `200 {"season": SeasonDetail}`:
   - 새 `zone`이 지금 값과 다르면: `zone`이 바뀌고, 그 질문은 새 구역의 끝 자리로 간다(5절 "새 구역 맨 끝").
   - 새 `zone`이 지금 값과 같으면: 자리는 그대로다(맨 끝으로 가지 않는다).
@@ -515,6 +516,123 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 보관한 질문의 순서: 같은 구역 [P1, X(보관), P2]에서 P2에 `zone_index` 1 → 응답 순서 P2, P1, X(X는 P1 바로 뒤를 지킨다). 그 뒤 X를 다시 보이게 하면 구역 목록은 [P2, P1, X]다.
 - 키 묶음: `{"zone_index": 1, "zone": "past"}`, `{"archived": true, "zone": "past"}`, `{}`, `{"position": 2}` → `400 invalid_body`.
 - 불변식: 어느 요청 순서 뒤에도 그 시즌 질문 행의 `position`은 1..N이고, 공개 전 질문 행의 구역 순위는 `position` 순으로 줄지 않는다. 질문 더하기는 `position` 최댓값을 1 키운다. 구역 바꾸기·순서 바꾸기는 최댓값을 바꾸지 않는다(행 상한 200을 쓰지 않는다).
+
+## 질문 보태기 (#737, 초안 — PM 검토)
+
+참여자가 공개 전 질문을 보태고, 보탠 사람이 자기 보탠 질문을 고치고 지운다. 시즌 주인은 보탠 질문의 구역·순서·보관·지우기를 지금 엔드포인트로 한다. 규칙 원본: flows 5절, `docs/product/requirements/participant-questions.md` "정한 것"(12-24 Q-737-1–10). 변경 등급: 동작 변경(새 엔드포인트, 응답 키, 저장 형식, 시즌 주인 글 고치기의 거절 하나). 승인: 12-24 대표(PM 전달).
+
+### 용어
+
+- **보탠 질문**: `Question.added_by_user_id`가 `NULL`이 아닌 질문. **보탠 사람**: 그 계정.
+- **보태기 마감**: `contribute_closes_at(reveal_at)` = `reveal_at` − 259,200초(`SeasonDetail.contribute_closes_at`과 같은 값). 잠근 뒤 읽은 `reveal_at`으로 계산한다.
+- **참여자**, **볼 수 있는 계정**: answers 계약 "용어" 그대로(보이는 답이 하나 이상인 계정, 12-15 #420).
+- **답 있음**: 그 질문에 답 행이 하나 이상 있다(나만 보는 답 포함). `SeasonDetail.questions[].has_answers`와 같은 판정.
+- **보탤 수 있는 계정**: 시즌 주인이 아닌 참여자.
+- **보태기 열림**: 공개 전 × 열린 시즌 × `clock() < contribute_closes_at`.
+
+### 데이터
+
+- `Question.added_by_user_id: UUID | None` — FK `users.id` `ON DELETE SET NULL`. 처음 `NULL`. `POST /invites/{code}/questions`만 채운다. 이 계약의 어떤 엔드포인트도 바꾸지 않는다(계정 삭제의 `SET NULL`만, `contracts/accounts-delete.md` "보탠 질문").
+- CHECK: `added_by_user_id IS NULL OR answer_phase = 'before_reveal'`(보태기는 공개 전 질문만).
+- 계정 삭제가 찾을 수 있게 `added_by_user_id`에 인덱스를 둔다(모양은 db-reviewer).
+- 마이그레이션(번호는 PM이 구현 브리핑에서 정한다): 열·FK·CHECK·인덱스를 더한다. 이미 있는 행은 `NULL`. `downgrade`는 더한 것을 지운다. 보탠 질문이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(보탠 사람 표시를 말없이 잃지 않는다. `0016`과 같은 방식).
+
+### `SeasonDetail`에 더하는 것
+
+- `SeasonDetail.questions` 항목에 `"added_by_nickname": str | null`을 더한다. 값은 보탠 사람의 지금 `nickname`이다. 보탠 질문이 아니거나 `added_by_user_id`가 `NULL`이면 `null`이다. 항목은 여덟 키다(`id`, `position`, `text`, `answer_phase`, `archived`, `has_answers`, `zone`, `added_by_nickname`).
+- `SeasonDetail`은 시즌 주인만 받는다. 그래서 주인은 보탠 사람 닉네임을 늘 본다(flows 5절 "함께한 사람·시즌 주인에게만").
+- `InviteSeason`은 바뀌지 않는다(보는 사람과 상관없는 모양). `GET /invites/{code}`의 "결과 행에 시즌 주인이 아닌 계정의 `nickname`이 없다" 규칙은 보탠 사람 닉네임에도 그대로다.
+- 보는 계정별 값(보탠 사람 닉네임, 내 보탠 질문, 잠김, 보탤 수 있나)은 answers 계약 `GET /invites/{code}/summary`가 준다(answers 계약 "질문 보태기 (#737)").
+
+### 보태기 공통
+
+- 세 엔드포인트(`POST /invites/{code}/questions`, `PATCH /invites/{code}/questions/{question_id}`, `DELETE /invites/{code}/questions/{question_id}`)에 같다.
+- 인증, 세션 쿠키 CSRF `403`, CORS, 캐시 금지, 준비 실패 `503`, naive `clock`의 `503`은 answers 계약 `POST /invites/{code}/answers`와 같다.
+- 초대 코드 `404 not_found`는 answers 계약 시즌 요약과 같은 규칙이다(형식이 틀림, 없는 코드, 지운 시즌, 주인이 아닌 계정의 혼자 시즌). 인증(`401`)이 먼저다.
+- 잠금: 요청은 시즌 행을 `FOR UPDATE`로 잠근 뒤 `clock()`을 한 번 읽는다. 참여자 판정, 단계, 질문·답 상태는 잠근 뒤에 읽는다. 답 작성·고치기·지우기(answers 계약)와 시즌 관리 엔드포인트도 같은 잠금이라 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
+- 질문 비교 키(같은 글), 구역 값, 구역 끝 자리, `position` 불변식은 위 "시즌 관리"·"질문 구역과 순서" 그대로다.
+- **욕설 거르기**(Q-737-4 B): 앞뒤 공백을 지운 질문 글을 answers 계약 "닉네임 규칙"의 정리 1–4로 정리하고 `nickname_key_of`로 비교 키 K를 만든다. 단, 질문 글은 띄어쓰기를 지우지 않는다: 띄어쓰기로 나뉜 낱말마다 K를 만들어 본다(PM 12-24: 질문은 200자라 띄어쓰기를 지우면 낱말 경계를 넘는 잘못 막음이 잦다. 띄어 써서 피하는 것은 받아들인다). K에 "막는 이름" 3번(`profanity`·`profanity_allow`)을 같은 방법으로 쓴다. 걸리면 `400 question_text_blocked`. 1·2번(사칭 낱말)은 쓰지 않는다. 닉네임의 금지 글자·길이 규칙은 쓰지 않는다(질문 글 규칙은 위 `invalid_question_text`). 시즌 주인의 질문 더하기·고치기에는 쓰지 않는다.
+- 서버는 질문 글과 걸린 낱말을 로그(모든 로거·모든 레벨)·오류 본문·행동 이벤트에 남기지 않는다. 오류 본문은 `{"error": "<코드>"}` 하나다.
+- 실패한 요청은 아무것도 바꾸지 않는다. 경쟁 때문에 `503`이 나지 않는다.
+- 쿼리 수: 성공 요청 하나에 8개 이하(answers 계약 "쿼리 수"의 셈, 인증 포함). 질문·답 수와 상관없다.
+- 요청 수 제한이 없다(Q-737-5 A). 질문 행 상한(200)과 보이는 공개 전 질문 상한(30)이 시즌을 막는다. 보탠 사람의 지우기는 행을 지우므로 보태기·지우기를 되풀이해도 행 상한에 닿지 않는다.
+
+### `POST /invites/{code}/questions` (질문 보태기)
+
+- 요청: `{"text": str, "zone": "past" | "present" | "future" (선택)}`. 다른 키(`answer_phase`, `added_by_user_id`, `position`, `archived` 등)는 무시하고 저장 결과에 영향이 없다.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
+  1. 인증 `401`
+  2. 초대 코드 `404 not_found`
+  3. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
+  4. 보는 계정이 시즌 주인이거나 참여자가 아니면 `403 not_contributor`(Q-737-1 B. 혼자 시즌의 주인, 나만 보는 답만 있는 계정, 답이 없는 계정, 보관한 질문·지운 질문에만 답이 있는 계정 모두)
+  5. 공개(`is_revealed`, 고정된 시즌 포함. 지난 시즌도 공개다) → `409 season_revealed`
+  6. 닫힌 시즌 → `409 season_closed`(Q-737-8 A)
+  7. `clock() >= contribute_closes_at` → `409 contribute_closed`(Q5-2, Q5-10)
+  8. `text`: 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text`
+  9. `zone`: 키가 없거나 `null`이면 `"present"`. 구역 값이 아니면 `400 invalid_zone`
+  10. 욕설 거르기 → `400 question_text_blocked`
+  11. 보이는 질문 중 같은 글 → `409 duplicate_question`(Q5-17)
+  12. 보이는 공개 전 질문이 이미 30개 → `409 too_many_questions`
+  13. 그 시즌 질문 행의 가장 큰 `position`이 이미 200 이상 → `409 too_many_questions`
+- 성공: `201 {"question_id": str (UUID)}`. 키는 이것뿐이다. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 앞뒤 공백을 지운 값, `zone`, `added_by_user_id` = 보는 계정. 자리는 그 구역의 끝 자리("구역 끝 자리"). 화면은 성공 뒤 `GET /invites/{code}/summary`를 다시 부른다.
+- 시즌 주인의 질문 더하기(`POST /seasons/{season_id}/questions`)는 바뀌지 않는다. 주인은 보태기 마감 뒤에도 공개 전이면 더한다(Q5-11).
+
+### `PATCH /invites/{code}/questions/{question_id}` (보탠 사람의 고치기)
+
+- 요청: 키 묶음이 정확히 `{"text"}`, `{"zone"}`, `{"text", "zone"}` 중 하나다. 세 키 중 아무것도 없거나, `archived`·`zone_index` 키가 있으면 `400 invalid_body`. 다른 키는 무시한다.
+- 검사 순서:
+  1. 인증 `401`
+  2. 초대 코드 `404 not_found`
+  3. 질문 `404 not_found`: `question_id`가 UUID가 아님, 없는 질문, 이 시즌의 질문이 아님, 보관한 질문, 지운 질문, 보탠 사람이 보는 계정이 아님. 어느 경우인지 구분할 수 없다
+  4. `400 invalid_body`(위 키 묶음 규칙, JSON 객체가 아님)
+  5. 공개 → `409 season_revealed`
+  6. 닫힌 시즌 → `409 season_closed`
+  7. `clock() >= contribute_closes_at` → `409 contribute_closed`(Q5-16)
+  8. 답 있음 → `409 question_locked`. 키 묶음과 상관없다(`{"zone"}`만이어도, Q-737-7 B)
+  9. `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text`
+  10. `zone`이 있으면 구역 값이어야 한다(`null` 포함 아니면) → `400 invalid_zone`
+  11. `text`가 있으면 욕설 거르기 → `400 question_text_blocked`
+  12. `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`
+- 참여자 판정을 다시 하지 않는다(보탠 사람은 계정 삭제 말고는 참여자에서 빠지지 않는다, flows 5절).
+- 성공: `204`(본문 없음). `text`가 있으면 글이 바뀐다. 새 `zone`이 지금 값과 다르면 `zone`이 바뀌고 그 구역의 끝 자리로 간다. 같으면 자리가 그대로다. 한 요청은 둘을 함께 바꾸거나 아무것도 바꾸지 않는다. `answer_phase`, `state`, `added_by_user_id`는 그대로다. 같은 값을 보내도 `204`다.
+
+### `DELETE /invites/{code}/questions/{question_id}` (보탠 사람의 지우기)
+
+- 요청 본문은 보지 않는다.
+- 검사 순서: 1–3은 `PATCH`와 같다(질문 `404` 규칙 포함). 4. 공개 → `409 season_revealed` 5. 닫힌 시즌 → `409 season_closed` 6. `clock() >= contribute_closes_at` → `409 contribute_closed`(flows 5절 planner 판단) 7. 답 있음 → `409 question_locked`(12-02) 8. 마지막 질문(위 "마지막 질문" 정의) → `409 last_question`.
+- 성공: `204`. 그 질문 행을 DB에서 지운다(답이 없어 FK `RESTRICT`에 걸리지 않는다). 그 뒤 서버는 그 시즌의 행 `position`을 불변식 1의 모양으로 다시 매긴다. 다른 행끼리의 상대 순서는 그대로다(불변식 3). 질문 글은 어느 표에도 남지 않는다.
+- 이 엔드포인트로 지운 질문은 `404`다(다시 지우면 `404`).
+
+### 시즌 주인과 보탠 질문
+
+- 글 고치기: `PATCH /seasons/{season_id}/questions/{question_id}`의 `{"text"}`·`{"text", "zone"}`은 보탠 질문이면 `409 question_locked`(위 검사 ④·⑤에 더함).
+- 구역 바꾸기(`{"zone"}`), 순서 바꾸기(`{"zone_index"}`), 보관·다시 보이기, 지우기(`DELETE /seasons/...`)는 주인 질문과 같다. 주인의 지우기는 지금처럼 `state` `"deleted"`로 둔다(행이 남는다).
+- 보태기를 끄는 설정은 없다(Q-737-6 A).
+
+### 동시성
+
+- 같은 글을 두 계정이 동시에 보태면 정확히 하나만 `201`, 나머지는 `409 duplicate_question`이다.
+- 보이는 공개 전 질문 29개에 보태기 둘이 동시에 오면 정확히 하나만 `201`, 나머지는 `409 too_many_questions`다. 모두 끝난 뒤 보이는 공개 전 질문은 30개 이하다.
+- 보탠 사람의 고치기와 다른 계정의 답 작성(answers 계약 `POST /invites/{code}/answers`)이 같은 질문에 동시에 오면: 답 작성이 먼저면 고치기는 `409 question_locked`이고 글이 바뀌지 않는다. 고치기가 먼저면 둘 다 성공한다. 판정: 모두 끝난 뒤 그 질문에 답 행이 있으면, 그 답의 `created_at` 뒤에 성공한 고치기가 없다.
+- 보탠 사람의 지우기와 답 작성이 동시에 오면 정확히 하나만 성공한다(지우기 `204`이면 답 작성은 `400 invalid_question`, 답 작성 `201`이면 지우기는 `409 question_locked`).
+- 보태기와 공개일 바꾸기·시즌 닫기가 동시에 오면 시즌 잠금으로 순서가 선다. 판정: 보태기가 `201`이면 그 질문을 만든 순간의 `clock()`은 그때 저장된 `reveal_at`으로 계산한 보태기 마감보다 이르고, 그 순간 시즌은 열린 시즌이다.
+- 보태기와 보는 계정의 계정 삭제가 동시에 오면, 삭제가 먼저 커밋됐을 때 보태기는 `401`이다. 보태기가 먼저면 그 질문은 계정 삭제의 "보탠 질문" 규칙을 따른다.
+
+### 질문 보태기의 경계
+
+- 보태기 마감: `contribute_closes_at − 1µs`에 보태기·고치기·지우기 `201`/`204`, `contribute_closes_at`에 `409 contribute_closed`. 공개일을 하루 미룬 뒤에는 새 마감 − 1µs에 `201`. 공개일을 앞당겨 마감이 지난 때가 되면 바로 `409 contribute_closed`.
+- 만들 때 `reveal_at`이 `clock() + 72시간`보다 이른 시즌: 보태기는 처음부터 `409 contribute_closed`.
+- 누가: 링크 시즌 S에 보이는 답이 하나 있는 계정 A → `201`. 답이 없는 로그인 계정 B → `403 not_contributor`. 시즌 주인 O(답이 있어도) → `403 not_contributor`. 나만 보는 답만 있는 계정(DB에 직접 넣은 행) → `403 not_contributor`. 로그인 없음 → `401`. 혼자 시즌의 주인 → `403 not_contributor`. 혼자 시즌의 다른 계정 → `404`.
+- 지운 시즌 → `404`(공개 전이어도).
+- 글: 200자 `201`, 201자 `400 invalid_question_text`. 공백만 `400 invalid_question_text`. `"시발"`이 든 글 `400 question_text_blocked`, `"시발점"`이 든 글 `201`. `"올해 시 발표회는?"`(낱말 경계를 넘음) `201`. `"rape"` `400`, `"grape"` `201`.
+- 같은 글: 보이는 `"올해 가장 큰 일은?"`이 있으면 `" 올해  가장 큰 일은 ? "` 보태기 `409 duplicate_question`. 같은 글이 보관돼 있으면 `201`.
+- 구역: `zone` 없음 → `"present"` 끝 자리. `"past"` → `past` 끝 자리(위 "질문 구역과 순서의 경계"의 질문 더하기 자리와 같다). `"today"` → `400 invalid_zone`.
+- 30개: 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문·공개일 질문은 세지 않는다.
+- 고치기: 답 없는 내 보탠 질문 `{"text"}` → `204`. 같은 질문에 다른 계정의 나만 보는 답 하나 → `{"zone"}`도 `409 question_locked`. 남의 보탠 질문·주인 질문 → `404`. 주인이 보관한 내 보탠 질문 → `404`. 자기 글과 같은 글로 → `204`.
+- 지우기: 답 없는 내 보탠 질문 → `204`, 그 뒤 `SeasonDetail.questions`·`InviteSeason.questions`에 없고 `position`은 1..N이다. 답 있음 → `409 question_locked`. 시즌 주인이 다른 공개 전 질문을 모두 보관해 내 보탠 질문 하나만 보일 때 → `409 last_question`.
+- 시즌 주인: 보탠 질문에 `{"text"}` → `409 question_locked`(답이 없어도). `{"zone"}` → `200`. 보관 → `200`(Q0-170e에 걸리지 않으면).
+- `SeasonDetail.questions[].added_by_nickname`: 보탠 질문은 보탠 사람의 지금 닉네임, 보탠 사람이 닉네임을 바꾸면 다음 요청부터 새 값. 주인 질문은 `null`.
+- 새지 않는 것: `GET /invites/{code}`에서 실행된 모든 SELECT의 결과 행에 보탠 사람의 `nickname`·`nickname_key`가 없다(위 `GET /invites/{code}` 규칙 그대로).
 
 ## 지난 시즌 전환 간격 (#330)
 
@@ -584,6 +702,7 @@ flows에 답이 없어 위 계약은 추천으로 썼다. 대표가 정한 줄�
 - `SeasonView.question_set`.
 - (#280) 서비스 진입점 `rename_season`, `add_question`, `change_question`, `delete_question`, `close_season`, `reopen_season`, `delete_season`(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`로 돌려준다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#280) `app.features.seasons.rules`에 순수 함수 둘: `is_past_season(reveal_at, now, *, interval=timedelta(days=14)) -> bool`(`now >= past_season_at(reveal_at, interval)`. `interval` 키워드 인자는 #330에서 더한다), `question_text_key(text: str) -> str`(위 "질문 비교 키"). 모델 열 `Question.state`, `Season.closed_at`.
+- (#737 초안) 모델 열 `Question.added_by_user_id`. 서비스 진입점 `contribute_question`, `change_contributed_question`, `delete_contributed_question`(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`. 욕설 거르기는 `app.features.accounts`의 닉네임 욕설 함수를 다시 쓴다(새 공개 이름 `profanity_problem(raw: str) -> bool`: "막는 이름" 3번에 걸리면 `True`. 이름은 backend-dev가 정한다). 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#295, #330) 모델 열 `Question.zone`, `Season.past_season_interval`. 서비스 진입점 `change_past_season_at`(같은 기능의 `api.py`만 쓴다). 구역 바꾸기·순서 바꾸기는 `change_question`이 받는다. 거절은 `Refused(code)`로 돌려준다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173: `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at, interval=timedelta(days=14))`(#330: `reveal_at + interval`. `interval`을 주지 않으면 지금과 같다). 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
 
