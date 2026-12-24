@@ -42,7 +42,8 @@ export interface DraftStore {
 	onLogin(userId: string): Promise<void>;
 	/**
 	 * 이 자리의 글이 방금 로그인 때 다른 계정의 글이라서 지워졌나(#757). 메모리에만 있다(기기에 저장하지 않는다).
-	 * 로그인 정리가 끝난 뒤에 답한다. 그 자리에 다시 쓰거나 지우면 사라진다
+	 * 메모리(`memory`, 불러온 글의 주인)에서 안 사실로 바로 답한다. 던지지 않고 기기 저장을 기다리지 않는다.
+	 * 메모리가 빈 새 문서(카카오로 돌아옴)만 `fromStorage: true`로 기기 저장을 읽은 결과를 기다린다. 그 자리에 다시 쓰거나 지우면 사라진다
 	 */
 	droppedByLogin(at: DraftAt, opts?: { fromStorage?: boolean }): Promise<boolean>;
 	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
@@ -234,11 +235,13 @@ export function createDraftStore(deps: {
 				}
 			})();
 			loginScan = found.then(() => undefined);
-			const keys = await found;
-			for (const k of [...known, ...keys]) {
+			// 메모리로 이미 아는 글은 목록 읽기를 기다리지 않고 먼저 지운다
+			const knownGone = Promise.all(known.map((k) => removeQuietly(k)));
+			for (const k of await found) {
 				storedOwners.delete(k);
 				await removeQuietly(k);
 			}
+			await knownGone;
 		},
 		async droppedByLogin(at, opts) {
 			const key = keyOf(at);

@@ -84,7 +84,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null; baseAnswerId: string | null };
 ```
 
-- `ownerUserId`: 쓸 때 로그인해 있었으면 그 계정 id, 아니면 `null`.
+- `ownerUserId`: 쓸 때 로그인해 있었으면 그 계정 id, 아니면 `null`. 세션이 끝난 뒤(401) 이어 쓴 글은 앞 주인을 잇는다(메모리의 앞 값, 새로고침 뒤에는 불러온 글의 주인). 이어 갈 앞 글이나 지금 글이 비었으면(공백뿐) 잇지 않는다: 새로 쓰는 글이다(#757, PM 12-25).
 - `baseAnswerId`: 고쳐 남기기(이미 남긴 답을 고침)이면 그 답 id.
 
 ### 2-3. 저장 시점
@@ -127,14 +127,14 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 
 ### 2-7. 적용(#87)
 
-- `web/src/lib/features/answer/draft.ts`: `createDraftStore({ storage, lifecycle })`(`platform.storage`·`platform.lifecycle`을 넘긴다). 돌려주는 것: `edit({ code, questionId, body, ownerUserId, baseAnswerId })`, `flush()`, `load({ code, questionId })`, `discard(...)`, `clearAll()`, `onLogin(userId)`, `purgeExpired()`, `dispose()`.
+- `web/src/lib/features/answer/draft.ts`: `createDraftStore({ storage, lifecycle })`(`platform.storage`·`platform.lifecycle`을 넘긴다). 돌려주는 것: `edit({ code, questionId, body, ownerUserId, baseAnswerId })`, `flush()`, `load({ code, questionId })`, `discard(...)`, `clearAll()`, `onLogin(userId)`, `droppedByLogin({ code, questionId }, { fromStorage? })`, `purgeExpired()`, `dispose()`. `onLogin`은 다른 계정의 글(빈 글 제외)을 지우고 그 자리를 메모리에 적는다. `droppedByLogin`은 그 자리가 방금 지워졌는지 메모리에서 바로 답한다(던지지 않음). 새 답 남기기의 401 뒤 다른 계정이 로그인하면 이 값으로 보내지 않고 글쓰기를 닫는다(#757). 카카오로 돌아온 새 문서만 `fromStorage: true`로 기기 저장을 읽은 결과를 기다린다.
 - 디바운스는 키(질문)마다 따로다. `updatedAt`은 글이 바뀐 시각(`edit` 때)이다.
 - `load`는 이 탭 메모리의 글(저장 전·저장 실패 글 포함)을 먼저 본다.
 - `discard`·`clearAll`은 기다리던 저장도 취소한다(지운 글이 0.5초 뒤 되살아나지 않는다).
 - 30일: `updatedAt`이 지금보다 30일 넘게 앞서면 지운다. `updatedAt`을 읽을 수 없는 글도 지운다.
 - 화면 연결(시작 때 `purgeExpired`, 로그인 때 `onLogin`, 로그아웃·계정 삭제 때 `clearAll`)은 그 화면 이슈에서 한다.
 - 적용(#89): `features/answer/drafts.ts`의 `drafts()`가 저장소 하나를 앱 전체에 준다. `routes/+layout.ts`가 시작 때 부르고, 그때 `purgeExpired`를 돈다. `features/auth`의 로그인 알림(`onLogin`: 인증번호 확인 성공, 시작 때 `GET /auth/me`가 다른 계정을 알려 줌)에 `onLogin(userId)`, 로그아웃 알림(`onLogout`: `logout()`, 다른 탭의 `logout` 방송)에 `clearAll()`을 건다. 로그아웃 화면(더보기 `/more`, #338)과 계정 삭제 화면(#171)도 같은 알림을 쓴다. `logout()`은 204·401이면 지우고(`'done'`), 끊김·5xx이면 지우지 않는다.
-- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`). 남기기를 누르면 화면이 `flush()`한 뒤 남긴다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
+- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`. 위 "이어 쓴 글" 규칙으로 앞 주인을 이을 수 있다). 남기기를 누르면 화면이 `flush()`한 뒤 남긴다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
 
 ## 3. 번호·코드·인증번호 입력 마스크
 
