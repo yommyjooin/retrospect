@@ -44,6 +44,8 @@
 		oninvite: () => void;
 		/** 닫힌 시즌(#410, #401): 새로 쓸 수 없다. 내 답이 있는 줄만 "내 답" 칩, 답 없는 줄은 글자만 */
 		closed?: boolean;
+		/** 글쓰기에서 남기고 돌아왔다(#737 F4): 그 질문 줄의 칩에 초점을 둔다. 열 때만 읽는다 */
+		restore?: string | null;
 	};
 
 	let {
@@ -61,7 +63,8 @@
 		onretry,
 		onperson,
 		oninvite,
-		closed = false
+		closed = false,
+		restore = null
 	}: Props = $props();
 
 	function rowLabel(q: SeasonQuestion): string {
@@ -111,6 +114,14 @@
 		};
 	});
 
+	// 남기고 돌아왔다: 줄이 보이게 된 뒤(올라오는 동안은 숨김) 그 질문 줄(칩이 "내 답"이 된 같은 단추)에 초점
+	let restored = false;
+	$effect(() => {
+		if (!settled || restored || restore === null || !list) return;
+		restored = true;
+		list.querySelector<HTMLElement>(`[data-qid="${CSS.escape(restore)}"]`)?.focus();
+	});
+
 	function onTabKey(e: KeyboardEvent) {
 		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
 		e.preventDefault();
@@ -156,6 +167,7 @@
 								<button
 									type="button"
 									class="row"
+									data-qid={q.id}
 									class:has-pv={pv !== null}
 									class:priv={priv && pv !== null}
 									aria-label={rowLabel(q)}

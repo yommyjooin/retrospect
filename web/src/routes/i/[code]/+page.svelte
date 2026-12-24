@@ -554,6 +554,15 @@
 	// --- 마당 머리·[함께한 사람] ---
 	let focus = $state<{ nickname: string; key: number } | null>(null);
 	let meSparkle = $state(0);
+	/** 남기고 시트로 돌아왔다(#737 F4): 마당 반짝이 시트에 가려 보이지 않아 시트를 닫을 때 한 번 한다(❓Q3-737a A). 기기에 적지 않는다 */
+	let sparkleWaiting = false;
+	$effect(() => {
+		if (page.state.sheet !== undefined || !sparkleWaiting) return;
+		sparkleWaiting = false;
+		untrack(() => (meSparkle += 1));
+	});
+	/** 남기고 돌아온 시트가 초점을 줄 질문(#737 F4). 글쓰기를 다시 열면 비운다 */
+	let restoreQ = $state<string | null>(null);
 
 	let sharing = false;
 	async function invite() {
@@ -659,6 +668,8 @@
 	let editText = '';
 	/** 고치기 기록을 쌓는 중(goto). 기준 글로 되돌려 읽기로 돌아가는 기록 이동은 이것이 끝난 뒤에 한다 */
 	let pushing: Promise<unknown> = Promise.resolve();
+	/** 고치기 기록을 쌓는 중이다(그 사이 글이 또 바뀌어도 한 번만 쌓는다) */
+	let recording = false;
 	/** 고치기 → 읽기로 돌아가려고 기록을 돌아가는 중(돌아오기 전에 모양이 안 어긋나게) */
 	let pendingNav = false;
 	/** "그만 고치기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
@@ -755,6 +766,7 @@
 
 	/** forceNew: 카카오에서 남기기로 돌아온 길은 쓴 글로 새 답을 남기려던 것이다(#458: 내 답이 있어도 읽기·고치기로 열지 않는다) */
 	async function openWriter(q: SeasonQuestion, forceNew = false) {
+		restoreQ = null;
 		const own = myAnswers.find((a) => a.questionId === q.id);
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
@@ -770,6 +782,7 @@
 	 * 기록·새로고침은 내 답 읽기와 같다
 	 */
 	async function openMine(a: ReadAnswer) {
+		restoreQ = null;
 		const q = season?.questions.find((x) => x.id === a.questionId);
 		if (!q || !season) return;
 		const init = await prepareWriter(q.id, 'read', a.id);
@@ -780,26 +793,42 @@
 	}
 
 	/**
-	 * 글 칸을 눌러 고치다가 글이 처음 바뀌었다(바뀐 글 있음, #691): 내 답 읽기를 고치기로 바꾼다. 기록 하나를 더 쌓는다(뒤로 가기 = 확인 시트).
+	 * 글 칸을 눌러 고치다가 글이 바뀌었다(바뀐 글 있음, #691): 내 답 읽기를 고치기로 바꾼다.
+	 * 기록은 고치기를 처음 시작할 때 한 번만 쌓는다(뒤로 가기 = 확인 시트). 기준 글로 되돌려도 기록을 돌아가지 않고(`undoEdit`), 다시 바뀌어도 더 쌓지 않는다(#737 F6).
 	 * 입력칸 글은 그대로 두고 기준 글만 서버 본문으로 잡는다. 글 칸을 누르는 것만으로는 아무것도 바뀌지 않는다
 	 */
 	function startEdit(typed: string) {
 		if (!writer?.mine || writer.view !== 'read' || season?.closed) return;
 		const own = writer.mine;
-		pendingNav = true; // page.state는 한 틱 늦게 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
 		writer = { ...writer, view: 'edit', body: typed, base: own.body, loaded: false };
 		editBase = own.body;
 		editText = typed;
-		pushing = keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') });
+		// 고치기 기록이 이미 있거나 쌓는 중이면 더 쌓지 않는다
+		if (page.state.writer?.view === 'edit' || recording) return;
+		recording = true;
+		pendingNav = true; // page.state는 기록이 쌓인 뒤 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
+		pushing = keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') }).finally(() => {
+			recording = false;
+			pendingNav = false;
+		});
 	}
 
-	/** 입력칸 글이 바뀔 때마다: 읽기에서 처음 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기로(불러온 고치기는 늘 바뀐 글 있음) */
+	/** 고치다가 기준 글로 되돌렸다(바뀐 글 없음): 모양만 읽기로 바꾼다. 기록은 그대로 둔다(기록 이동도, 확인 시트도 없다) */
+	function undoEdit() {
+		if (!writer?.mine) return;
+		const own = writer.mine;
+		editBase = null;
+		void discardEditDraft(writer.question.id);
+		writer = { ...writer, view: 'read', body: own.body, base: own.body, loaded: false };
+	}
+
+	/** 입력칸 글이 바뀔 때마다: 읽기에서 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기 모양으로(불러온 고치기는 늘 바뀐 글 있음) */
 	function onBody(typed: string) {
 		editText = typed;
 		if (!writer?.mine || writer.view === 'new' || season?.closed) return;
 		if (writer.view === 'read') {
 			if (typed !== writer.base) startEdit(typed);
-		} else if (!writer.loaded && typed === editBase) backToRead(1);
+		} else if (!writer.loaded && typed === editBase) undoEdit();
 	}
 
 	/**
@@ -896,7 +925,7 @@
 			editBase = null;
 			void discardEditDraft(qid);
 			myAnswers = myAnswers.filter((a) => a.id !== own.id);
-			history.go(-2);
+			history.go(-(1 + writerDepth()));
 			notice(diaryMessages.deleted);
 			await refreshViewer(code, true);
 			return;
@@ -915,7 +944,7 @@
 				// 이미 지웠음(다른 기기·다이어리) 같은 거절: 창과 글쓰기를 닫고 고치기 저장분을 지운다
 				editBase = null;
 				void discardEditDraft(qid);
-				history.go(-2);
+				history.go(-(1 + writerDepth()));
 				notice(text);
 			}
 			await refreshViewer(code, true);
@@ -1007,8 +1036,12 @@
 			void pushState('', { ...page.state, confirm: 'discard' });
 			return;
 		}
-		history.back();
+		// 바뀐 글 없음: 묻지 않고 글쓰기를 닫는다. 고치다 되돌린 글은 고치기 기록이 남아 있어 그것까지 돌아간다
+		history.go(-writerDepth());
 	}
+
+	/** 글쓰기가 쌓은 기록 칸 수: 고치기 기록이 있으면 읽기 기록 위에 하나 더(#737 F6) */
+	const writerDepth = () => (page.state.writer?.view === 'edit' ? 2 : 1);
 
 	/** 확인 시트 "그만 고치기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
 	function stopEditing() {
@@ -1056,8 +1089,10 @@
 			});
 			return;
 		}
-		if (writer?.question.id === w.questionId && writer.view === stateView) {
-			pendingNav = false;
+		// 고치다가 기준 글로 되돌린 글쓰기: 기록은 고치기 그대로이고 모양만 읽기다(기록을 돌아가지 않는다, #737 F6)
+		const undone = stateView === 'edit' && writer?.view === 'read';
+		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
+			if (!recording) pendingNav = false;
 			if (forgetOnArrival && stateView === 'read') {
 				forgetOnArrival = false;
 				const here = untrack(() => ({ ...page.state }));
@@ -1071,6 +1106,11 @@
 			const cur = page.state.writer;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
+			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
+			if (init.view === 'edit' && !init.loaded && init.body === init.base) {
+				applyWriter({ ...init, view: 'read' });
+				return;
+			}
 			if (init.view !== (cur.view ?? 'new')) void keepState({ ...page.state, writer: writerState(qid, init.view) }, true);
 			applyWriter(init);
 		});
@@ -1201,6 +1241,13 @@
 		if (depth > 0) history.go(-depth);
 	}
 
+	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
+	function backToSheet() {
+		const s = page.state;
+		const depth = (s.writer ? (s.writer.view === 'edit' ? 2 : 1) : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
+		if (depth > 0) history.go(-depth);
+	}
+
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
 	function headAction(body: string, fromLoggedOut = false): AnswerAction | null {
 		if (!writer || !season) return null;
@@ -1298,13 +1345,21 @@
 			replaceNext = null;
 			editBase = null;
 			myAnswers = upsertAnswer(myAnswers, res.answer);
-			backToYard();
+			// 공개 뒤 처음 남기는 사람의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
+			const toSheet = !newcomer && page.state.sheet !== undefined && !firstReveal;
+			if (toSheet) {
+				restoreQ = leftQuestionId;
+				backToSheet();
+			} else backToYard();
 			// 연출을 아직 안 본 함께한 사람은 들어올 때 이미 연출이 열려 있다: 토스트는 연출을 닫을 때(번호 경로와 같다)
 			if (!newcomer) {
 				if (firstReveal) heldNotice = doneNotice(action.kind);
 				else notice(doneNotice(action.kind));
 			}
-			if (sparklesMe(action.kind)) meSparkle += 1;
+			if (sparklesMe(action.kind)) {
+				if (toSheet) sparkleWaiting = true;
+				else meSparkle += 1;
+			}
 			await refreshViewer(season.code, true);
 			if (newcomer) {
 				if (canRead && viewer !== null && !viewer.revealSeen) {
@@ -1747,6 +1802,7 @@
 			oninvite={() => void invite()}
 			onreplay={replay}
 			closed={season.closed}
+			restore={restoreQ}
 			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}
@@ -1766,6 +1822,7 @@
 			onperson={showPerson}
 			oninvite={() => void invite()}
 			closed={season.closed}
+			restore={restoreQ}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}

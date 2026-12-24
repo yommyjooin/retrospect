@@ -25,6 +25,7 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { tick, untrack } from 'svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import SoloNote from './SoloNote.svelte';
 	import { messages } from './messages';
@@ -70,6 +71,8 @@
 		onlogin?: () => void;
 		/** 닫힌 시즌: 새로 쓸 수 없다(답 없는 질문 줄에 "쓰기" 없음, 함께하지 않은 사람은 맨 위 한 줄도 없음, flows 7 "닫힌 시즌") */
 		closed?: boolean;
+		/** 글쓰기에서 남기고 돌아왔다(#737 F4, ❓Q7-737d): 그 질문 줄을 펼친 채 내 답 카드에 초점을 둔다. 열 때만 읽는다 */
+		restore?: string | null;
 	};
 
 	let {
@@ -94,7 +97,8 @@
 		oninvite,
 		onreplay,
 		onlogin,
-		closed = false
+		closed = false,
+		restore = null
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -126,8 +130,18 @@
 		return b === undefined || b.trim() === '' ? null : b.slice(0, 200);
 	};
 
-	/** 펼친 질문 줄(처음엔 모두 접힘) */
-	const open = new SvelteSet<string>();
+	/** 펼친 질문 줄(처음엔 모두 접힘. 남기고 돌아왔으면 그 줄은 펼친 채) */
+	const open = new SvelteSet<string>(untrack(() => (restore === null ? [] : [restore])));
+	// 남기고 돌아왔다: 내 답 카드에 초점(없으면 그 줄 머리)
+	$effect(() => {
+		if (restore === null) return;
+		const q = restore;
+		void tick().then(() => {
+			const root = document.getElementById(`${uid}-qa-${q}`);
+			const target = root?.querySelector<HTMLElement>('.mycard') ?? document.querySelector<HTMLElement>(`[aria-controls="${uid}-qa-${q}"]`);
+			target?.focus();
+		});
+	});
 	function toggle(id: string) {
 		if (open.has(id)) open.delete(id);
 		else open.add(id);
