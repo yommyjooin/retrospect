@@ -188,6 +188,37 @@ test('pressing_outside_a_swiped_row_puts_it_back_and_does_not_press_what_is_belo
 	expect(questionWrites(api)).toHaveLength(0);
 });
 
+test('adding_saving_and_deleting_twice_in_a_row_without_leaving_the_list_all_work', async ({ page }) => {
+	const { api } = await install(page);
+	await openList(page);
+	const texts = ['첫 번째로 쓴 질문은?', '두 번째로 쓴 질문은?'] as const;
+	for (const text of texts) {
+		await openAdd(page, 'present');
+		await expect(field(page)).toHaveValue('');
+		await field(page).fill(text);
+		await button(list(page), '추가하기').click();
+		await expect(myRow(page, text)).toBeVisible();
+		await expect(field(page)).toHaveCount(0);
+	}
+	for (const text of texts) {
+		await myRow(page, text).click();
+		await field(page).fill(`고친 ${text}`);
+		await button(list(page), '저장').click();
+		await expect(myRow(page, `고친 ${text}`)).toBeVisible();
+		await expect(field(page)).toHaveCount(0);
+	}
+	for (const text of texts) {
+		await myRow(page, `고친 ${text}`).click();
+		await button(list(page), '지우기').click();
+		const sheet = sheetNamed(page, DELETE_TITLE);
+		await button(sheet, '지우기').click();
+		await expect(sheet).toHaveCount(0);
+		await expect(rowText(page, `고친 ${text}`)).toHaveCount(0);
+		await expect(field(page)).toHaveCount(0);
+	}
+	expect([POST, PATCH, DELETE].map((k) => api.callsTo(k).length)).toEqual([2, 2, 2]);
+});
+
 test.describe('refusals keep what was typed', () => {
 	const closings = [
 		{ id: 'contribute_closed', close: (a: { contributeDeadline: string | null }) => (a.contributeDeadline = PASSED) },

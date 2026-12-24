@@ -29,7 +29,7 @@
 | 문장 | 파일 | 시험 |
 |---|---|---|
 | 1 | participant-list | `participant_opens_the_question_list_…`, `only_visible_before_reveal_questions_are_listed_…` |
-| 2 | participant-change | `adding_in_today_sends_text_and_zone_once_…`, `the_add_row_of_{past,future}_sends_that_zone` |
+| 2 | participant-change | `adding_in_today_sends_text_and_zone_once_…`, `the_add_row_of_{past,future}_sends_that_zone`, 연달아 두 번씩 `adding_saving_and_deleting_twice_in_a_row_…` |
 | 3 | participant-list | `only_my_unanswered_question_is_a_button`, `tap_swipe_and_long_press_do_nothing_on_the_{owner,other_participant}_question` |
 | 4 | participant-change | `saving_a_new_text_sends_only_text_once_…`, `changing_only_the_zone_sends_only_zone_…`, `fold_without_a_change_…` |
 | 5 | participant-change | `swiping_past_half_asks_first_…`, `delete_in_the_open_row_asks_first_…`, 컴퓨터 `dragging_my_row_with_a_mouse_…` |
