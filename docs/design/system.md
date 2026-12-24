@@ -728,7 +728,7 @@ KKKKKKK
 | 시즌 만들기 | 입력칸 라벨(`Field`) | `ui/Field.svelte:82-85` | 맞음 |
 | 시즌 만들기 | 구역 머리 `.zh` | `season/CreateSeason.svelte:635-639` | 맞음 |
 | 시즌 만들기 | 요약 목록 이름 `dt` | `season/CreateSeason.svelte:759-763` (`--t-label` `--sub`) | 어긋남(색: `--sub` → `--tx`) |
-| 시즌 만들기 | 시각 줄 이름 `.key` | `season/DateTimeRows.svelte:181-185` (`--t-label` `--sub`) | 어긋남(색, 같은 까닭) |
+| 시즌 만들기 | 시각 줄 이름 `.key` | `season/DateTimeRows.svelte:189-194` (`--t-label` `--sub`) | 어긋남(색, 같은 까닭) |
 | 시즌 만들기 | 구역 위 `ZonePicker` `.label` | `season/ZonePicker.svelte:34-37` | 맞음 |
 | 계정 삭제 | 구역 머리 `.label` | `account/DeleteAccount.svelte:456-459` | 맞음 |
 | 계정 삭제 | 보조 문장 `.lead`·`.note`·`.meta` | `account/DeleteAccount.svelte:435-441` (`--t-body` `--tx-sub`) | 맞음 |
