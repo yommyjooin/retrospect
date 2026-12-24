@@ -145,6 +145,8 @@
 | 혼자 → 링크로 바꾼 직후     | `switching_only_me_to_link_…`                 |
 | 다른 탭에서 로그아웃 → 다음 카드는 보내는 사람 없음 | `session.e2e.ts` `after_another_tab_logs_out_the_next_card_has_no_sender_line`, `a_late_profile_response_from_before_logout_does_not_put_the_old_nickname_on_the_card`, `after_logging_in_as_another_account_the_card_shows_the_new_nickname_only`(`web-client-auth.md` 세션 세대) |
 | 혼자 시즌(입구 없음) × 다른 탭에서 로그아웃, 공개 전·후 | `session.e2e.ts` `after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__{before,after}-reveal`. 짝: `after_another_tab_logs_out_an_open_link_yard_keeps_the_people_tab_entry__{before,after}-reveal` |
+| 혼자 시즌 × 로그아웃한 마당에서 다시 불러오지 않고 로그인 → 머리와 [함께한 사람]에 입구 없음 | `session.e2e.ts` `only_me_yard_after_login_again_has_no_invite_entry__{길}`. 길: `read-sheet-login-button-after-reveal`("이미 답을 남겼다면 로그인"), `leave-{before,after}-reveal`(글쓰기 → 남기기 → 로그인), `leave-refused-already-answered-{before,after}-reveal`(409), `leave-failed-503-before-reveal`, `login-in-another-tab-{before,after}-reveal`. 짝: `link_yard_after_login_again_has_the_people_tab_entry_and_it_opens_the_sheet__{길}`(머리 입구는 주인으로 알려진 `read-sheet-login-button-after-reveal`에서만 본다). 카카오는 페이지를 새로 열어 메모리에 남는 값이 없으므로 넣지 않았다. [관리]·혼자 시즌 안내·늦게 온 앞 계정 응답은 #754가 본다 |
+| 초대 조회는 404, 내 시즌 목록에서는 링크 시즌 × 새로 연 때 → 입구가 있고 시트가 열린다(명세에 없음, PM 기대 2026-12-25) | `session.e2e.ts` `link_season_with_a_404_invite_lookup_has_the_invite_entry_and_it_opens_the_sheet__fresh-open` |
 | 그 밖의 경계 줄 | 없음(아래) |
 
 ## 빠진 줄과 이유
