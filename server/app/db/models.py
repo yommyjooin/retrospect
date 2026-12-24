@@ -258,6 +258,9 @@ class Season(Base):
     roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #280, 0016: 닫은 시각(`clock()`). NULL = 열린 시즌. 닫기가 채우고 다시 열기가 NULL로 되돌린다.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #737, 0023: 시즌 주인이 정한 보태기 마감. NULL = 공개 때까지. `reveal_at`과 비교하는 CHECK는
+    # 없다(공개일을 앞당기면 더 늦을 수 있다). 마감 = `min(이 값, reveal_at)`(`seasons.rules`).
+    contribute_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #330, 0017: 지난 시즌 전환 간격(1일~90일). `past_season_at` = `reveal_at` + 이 값. 더하기는
     # 파이썬에서만 한다(SQL에서 timestamptz + interval은 세션 TimeZone에 따라 달라진다).
     past_season_interval: Mapped[timedelta] = mapped_column(
