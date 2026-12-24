@@ -4,6 +4,12 @@
 
 | 번호 | 어디와 어디 | 내용 | 이 문서가 따른 것 | 상태 |
 |---|---|---|---|---|
+| C-737a | `docs/content/737-invite-card-copy.md` (3) "글에 주소를 넣지 않는다" ↔ `design/explorations/1224-scene/scene-1224.md` 10절 A "글에 링크를 넣는다" | 파일 공유에서 주소 자리 | `invite-card-737.md` ❓Q0-737c 기본값 B | 남음(대표 답 뒤 content-writer 문구 문서) |
+| C-737b | `scene-1224.md` 10절 상태 표 "카드 만드는 중: 눌러도 이미지 완성 뒤 보낸다" ↔ 공유는 누름 직후에 불러야 한다(transient activation) | 만드는 중 누름 | `invite-card-737.md` "공유": 기다리지 않고 카드 없이 보낸다 | 남음(designer 상태 표) |
+| C-737c | `737-invite-card-copy.md` (2) "공유하는 이미지 파일의 대체 글과 같다" ↔ Web Share API에 파일 대체 글 칸이 없다 | 공유한 파일의 대체 글 | `invite-card-737.md` "접근성" | 남음(content-writer 한 줄) |
+| C-737d | 용어집 "초대 링크" 금지어 "초대장" ↔ 12-24 대표 "초대장" | 새 이름 | `invite-card-737.md` 근거 | 남음(PM 용어집) |
+| C-737e | `scene-1224.md` 시안 A-1(보조 단추만, 주소 글자 없음) ↔ 0-15 `copyFailed` "길게 눌러 직접 복사"(#357) | 복사 실패 뒤 할 일 | `invite-card-737.md` "화면 순서" 6: 주소·코드 글자를 남긴다 | 남음(designer) |
+| C-737f | `scene-1224.md` 10절 "공유 창 없음: 이미지를 내려받고 링크 복사 토스트" ↔ 웹은 내려받기 성공을 알 수 없다 | 거짓 알림 | `invite-card-737.md` ❓Q0-737d 기본값 A | 남음(대표 답) |
 | C-730a | 시안 `design/current/azit-bubble-552.md` "틀: 아래 시트(`.sheet.tall`, … 최소 높이 480)"(12-17 대표 "살짝만 더 높여도"), 웹 `BubbleSheet.svelte` `<Sheet … tall>`, 시안 `design/explorations/1222-buttons/sheet-height.md` 단서 "키보드가 올라오는 시트는 지금 높이" ↔ 12-22 대표 "모두 내용 높이로" + 12-23 #730 대표 물음 | 말풍선 쓰기 시트 높이 | 11 "쓰기 시트 높이 (12-23 #730)": 내용 맞춤, 최소 높이 없음 | 남음(designer: 552 "틀" 줄과 `system.md` 6절에 "말풍선 쓰기 시트도 내용 맞춤" 한 줄. frontend-dev: `size="fit"`) |
 | C-730b | 10 "테마 칸 없앰"(12-21 #675) ↔ 웹 `CreateSeason.svelte`(1단계 테마 칸, 세트 이름을 `theme`에 미리 채움, 요약 테마 줄), `question-sets.ts` `theme` 값 | 미리 보기(#730 6번)에 칸이 남았다 | 10 "테마 칸 없앰" | 남음(frontend-dev) |
 | C-714a | `reveal-spec.md` 6-2 "나는 번호 8(뒷줄 왼쪽)", `web-client-scene.md` 4-3 끝 줄 "공개일 연출 걸어옴은 이 차례를 쓰지 않는다", 구현 `RevealStage.svelte` `SNOW_SEATS`·`crowd.ts` `STAND_SEATS` ↔ 12-22 대표 #714 1 "사람 배치도 가운데부터" | 연출·31명 이상 눈길의 서는 차례 | 6절 "연출의 사람 자리와 '나' 표"(`waitingSeatOrder`, 나 먼저) | **풀림(#714 1차 구현, PM 12-22): 연출·공개 후 마당 모두 `waitingSeatOrder(W)`, 31명 이상은 `standSeatOrder(W)`.** ~~남음(designer: reveal-spec, frontend-dev: 구현·web-client-scene)~~ |
