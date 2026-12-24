@@ -46,16 +46,16 @@ describe('deadlineLine', () => {
 	const now = Date.parse('2026-12-20T03:00:00Z');
 	it('마감이 공개 시각과 같으면 날짜 없이 "공개될 때까지"다(같은 시각이면 표기가 달라도)', () => {
 		expect(deadlineLine('2026-12-25T19:00:00+09:00', reveal, now)).toEqual({ kind: 'reveal' });
-		expect(contributeMessages.closesLine({ kind: 'reveal' })).toBe('공개될 때까지 보탤 수 있어요');
+		expect(contributeMessages.closesLine({ kind: 'reveal' })).toBe('공개될 때까지 추가할 수 있어요');
 	});
 	it('다르면 서울 날짜와 시각이고 공개 − 72시간이 아니다', () => {
 		const line = deadlineLine('2026-12-20T10:00:00Z', reveal, now);
 		expect(line).toEqual({ kind: 'at', day: '12월 20일', time: '저녁 7시' });
-		expect(line && contributeMessages.closesLine(line)).toBe('12월 20일 저녁 7시까지 보탤 수 있어요');
+		expect(line && contributeMessages.closesLine(line)).toBe('12월 20일 저녁 7시까지 추가할 수 있어요');
 	});
 	it('분이 있으면 분까지', () => {
 		const line = deadlineLine('2026-12-22T10:28:00Z', reveal, now);
-		expect(line && contributeMessages.closesLine(line)).toBe('12월 22일 저녁 7시 28분까지 보탤 수 있어요');
+		expect(line && contributeMessages.closesLine(line)).toBe('12월 22일 저녁 7시 28분까지 추가할 수 있어요');
 	});
 	it('값이 없으면 줄이 없다', () => {
 		expect(deadlineLine(null, reveal, now)).toBeNull();
@@ -85,12 +85,12 @@ describe('participantRows', () => {
 		expect(rows.map((r) => r.kind)).toEqual(['plain', 'mine', 'locked', 'plain']);
 	});
 	it('남이 보탠 줄에만 보탠 사람 줄이 있다. 내 이름을 내게 보이지 않는다', () => {
-		expect(rows.map((r) => r.note)).toEqual([null, null, null, '귤껍질이 보탠 질문']);
+		expect(rows.map((r) => r.note)).toEqual([null, null, null, '귤껍질이 추가한 질문']);
 	});
 	it('보탠 사람 줄의 조사: 받침 없으면 가, 한글이 아니면 조사 없는 꼴', () => {
-		expect(contributeMessages.by('몽글')).toBe('몽글이 보탠 질문');
-		expect(contributeMessages.by('나비')).toBe('나비가 보탠 질문');
-		expect(contributeMessages.by('mong')).toBe('보탠 질문 · mong');
+		expect(contributeMessages.by('몽글')).toBe('몽글이 추가한 질문');
+		expect(contributeMessages.by('나비')).toBe('나비가 추가한 질문');
+		expect(contributeMessages.by('mong')).toBe('추가한 질문 · mong');
 	});
 });
 

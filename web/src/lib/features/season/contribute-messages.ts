@@ -8,12 +8,12 @@ export const contributeMessages = {
 	/** 8 머리 ← 이름 */
 	back: '질문 시트로 돌아가기',
 	/** 10 질문 시트 [질문] 맨 아래 단추 */
-	open: '질문 보태기',
+	open: '질문 추가하기',
 	/** 2 안내 한 줄 */
-	hint: '구역 끝에서 더하고, 내가 보탠 질문은 눌러 고치거나 밀어 지울 수 있어요.',
+	hint: '구역 끝에서 추가하고, 내가 추가한 질문은 눌러 고치거나 밀어 지울 수 있어요.',
 	/** 1·1-2 맨 위 한 줄 */
 	closesLine: (line: DeadlineLine): string =>
-		line.kind === 'reveal' ? '공개될 때까지 보탤 수 있어요' : `${line.day} ${line.time}까지 보탤 수 있어요`,
+		line.kind === 'reveal' ? '공개될 때까지 추가할 수 있어요' : `${line.day} ${line.time}까지 추가할 수 있어요`,
 	/** 3 잠긴 내 줄 */
 	locked: '답이 있어 고칠 수 없어요',
 	/** 7 30개 문장(참여자 문장, "하나를 빼면"이 없다) */
@@ -23,18 +23,18 @@ export const contributeMessages = {
 	lastLine: '질문이 하나도 없는 시즌은 둘 수 없어서, 이 질문은 그대로 남아요.',
 	lastClose: '닫기',
 	/** 11 스크린리더: 더한 뒤 */
-	added: '질문을 보탰어요',
-	/** 다른 사람이 보탠 줄의 보탠 사람 줄(flows 5 "{닉네임}{이/가} 보탠 질문" 류) */
+	added: '질문을 추가했어요',
+	/** 다른 사람이 추가한 줄의 추가한 사람 줄(flows 5 "{닉네임}{이/가} 추가한 질문" 류) */
 	by: (nickname: string): string => {
 		// 한글로 끝나면 이/가, 아니면(숫자·영문·이모지) 조사를 맞힐 수 없어 조사 없는 꼴로 쓴다
 		const c = nickname.charCodeAt(nickname.length - 1);
-		if (c < 0xac00 || c > 0xd7a3) return `보탠 질문 · ${nickname}`;
-		return `${nickname}${(c - 0xac00) % 28 === 0 ? '가' : '이'} 보탠 질문`;
+		if (c < 0xac00 || c > 0xd7a3) return `추가한 질문 · ${nickname}`;
+		return `${nickname}${(c - 0xac00) % 28 === 0 ? '가' : '이'} 추가한 질문`;
 	},
 	/** 더하기 줄·칸 */
-	addRow: '＋ 질문 더하기',
-	addRowName: (zone: string): string => `${zone}에 질문 더하기`,
-	add: '더하기',
+	addRow: '질문 추가하기',
+	addRowName: (zone: string): string => `${zone}에 질문 추가하기`,
+	add: '추가하기',
 	cancel: '취소',
 	questionLabel: '질문',
 	/** 열린 줄 */
@@ -55,7 +55,7 @@ export const contributeMessages = {
 	fail: (kind: ContributeFail): string => {
 		switch (kind) {
 			case 'closed':
-				return '지금은 질문을 보탤 수 없어요.';
+				return '지금은 질문을 추가할 수 없어요.';
 			case 'locked':
 				return '답이 생겨서 고치거나 지울 수 없어요';
 			case 'duplicate':

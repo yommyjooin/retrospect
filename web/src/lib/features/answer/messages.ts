@@ -5,7 +5,7 @@ export const messages = {
 	sheetTitle: '질문에 답하기',
 	tabQuestions: '질문',
 	/** [질문] 맨 아래(참여자, #737). 30개가 차면 단추 자리에 문장만(flows 5) */
-	contribute: '질문 보태기',
+	contribute: '질문 추가하기',
 	contributeFull: '질문은 30개까지 둘 수 있어요.',
 	tabPeople: '함께한 사람',
 	/** 질문 시트 첫 줄(12-06 3차) */

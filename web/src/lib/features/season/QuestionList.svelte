@@ -345,7 +345,7 @@
 					class="addz"
 					id="{uid}-add-{g.zone}"
 					aria-label={m.addRowName(zoneNames[g.zone])}
-					onclick={() => startAdd(g.zone)}>{m.addRow}</button
+					onclick={() => startAdd(g.zone)}><span aria-hidden="true">＋</span> {m.addRow}</button
 				>
 			{/if}
 		{/each}
