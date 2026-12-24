@@ -201,7 +201,7 @@ test.describe('thirty questions', () => {
 		await expect(addRows(page)).toHaveCount(3);
 		await addRows(page).nth(1).click();
 		await field(page).fill('서른째 질문은?');
-		await button(list(page), '더하기').click();
+		await button(list(page), '추가하기').click();
 		await expect(rowText(page, '서른째 질문은?')).toBeVisible();
 		await expect(addRows(page)).toHaveCount(0);
 		await expect(list(page).getByText(THIRTY_LINE, { exact: true })).toHaveCount(1);
