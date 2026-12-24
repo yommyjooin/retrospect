@@ -20,6 +20,9 @@
 | 로그인 전에 쓴 글은 로그인한 계정(B)의 답이 된다 | `web-client-parts.md` 2-5(`ownerUserId`가 `null`인 글) | `text_written_before_any_login_becomes_the_answer_of_whoever_logs_in__*` |
 | 401 뒤 로그인 시트와 글쓰기를 닫고, 로그인하지 않은 채 다른 질문에 쓴 새 글은 B의 답이 된다. A의 글은 보내지지 않고 B에게 보이지 않는다 | `03-answer.md` "새 답 남기기의 `401`과 계정" 셋째 줄(새 글), 둘째 줄(A의 글) | `new_text_written_on_another_question_after_the_401_is_left_as_the_new_account_without_the_old_text__*` |
 | 401 뒤 같은 글쓰기에서 이어 고친 글은 A의 것이다. B로 로그인하면 보내지 않는다 | 같은 표 둘째 줄, "앞 계정은 쓰던 글에 붙은 계정이다" | `text_edited_further_in_the_same_writer_after_the_401_is_not_sent_as_another_account__*` |
+| 401 뒤 새로고침하고(새 답 글쓰기와 시트는 닫힌 채 열린다, `web-client-parts.md` 1-3), 로그인하지 않은 채 저장된 A의 글을 이어 고쳐도 A의 것이다. B로 로그인하면 보내지 않는다. A로 로그인하면 한 번 남는다 | 같은 표 첫째·둘째 줄, "앞 계정은 쓰던 글에 붙은 계정이다" | `text_edited_after_the_401_and_a_reload_then_login_as_another_account_is_not_sent__*`, `…_as_the_same_account_is_left_once__*` |
+| 401 뒤 글을 모두 지우면 그 글의 주인을 잊는다. 그 뒤에 쓴 새 글은 B의 답이 된다(새로고침이 사이에 있어도) | PM 결정 12-25(#757 QA 회귀 2) | `new_text_written_after_emptying_the_401_text_is_left_as_the_new_account__*` |
+| 기기 저장소의 목록을 읽지 못해도(`length`·`key`가 오류) 처음 온 사람의 글이 한 번 남고 "남겼어요"가 나온다 | `04-login.md` "돌아갈 곳" 남기기 줄. #757 QA 회귀 1(0.13.1에서 되던 일) | `first_visitor_leaves_once_with_phone_login_when_the_device_store_cannot_be_listed` |
 | 카카오로 떠날 때 이 탭에 두는 것은 돌아갈 곳뿐이다. 계정 id, 닉네임, 번호, 글이 없다 | `04-login.md` "떠나기 전 저장", PM 결정 12-25(계정 id 없음) | `kakao_trip_keeps_only_the_place_to_return_in_the_tab_and_no_account_id__*` |
 
 ## 알아 둘 것

@@ -31,6 +31,7 @@ import {
   openYard,
   paper,
   toast,
+  tree,
   watch,
   write,
   writeAndAskLogin,
@@ -281,7 +282,122 @@ for (const way of ["phone", "kakao"] as const) {
     await openWriter(t.a, 1);
     await expect(paper(t.a)).toHaveValue("");
   });
+
+  for (const [who, account] of [
+    ["another_account_is_not_sent", B],
+    ["the_same_account_is_left_once", A],
+  ] as const) {
+    test(`text_edited_after_the_401_and_a_reload_then_login_as_${who}__${way}`, async ({
+      context,
+    }) => {
+      const longer = `${BODY} 그리고 새로고침 뒤에 이어 썼다`;
+      const t = await openTab(context, {
+        loggedIn: A,
+        owner: HOST,
+        answers: [friend, ofA],
+      });
+      await openYard(t);
+      await leaveMeets401(t);
+      await t.a.reload();
+      // 새 답 글쓰기와 시트는 새로고침하면 닫힌 채 열린다(web-client-parts.md 1-3). 마당에서 다시 연다
+      await expect(tree(t.a)).toBeVisible();
+      await settle(t.a, t.tracker);
+      await expect(paper(t.a)).toHaveCount(0);
+      await expect(t.a.getByRole("dialog")).toHaveCount(0);
+      await openWriter(t.a, 1);
+      await expect(paper(t.a)).toHaveValue(BODY);
+      await paper(t.a).fill(longer);
+      await leaveButton(t.a).click();
+      await expect(phoneLogin(t.a)).toBeVisible();
+      const before = t.world.sent(LEAVE);
+      await WAYS[way](t, account);
+      if (account === A) {
+        await expect(toast(t.a, LEFT)).toBeVisible();
+        await settle(t.a, t.tracker);
+        expect(t.world.sent(LEAVE)).toBe(before + 1);
+        expect(authorsOf(t, longer)).toEqual([A.nickname]);
+        return;
+      }
+      await expectNothingLeft(t, before);
+      expect(authorsOf(t, longer)).toEqual([]);
+      await openWriter(t.a, 1);
+      await expect(paper(t.a)).toHaveValue("");
+      await expect(t.a.getByText(BODY)).toHaveCount(0);
+    });
+  }
 }
+
+for (const [name, way, reload] of [
+  ["phone", "phone", false],
+  ["kakao", "kakao", false],
+  ["phone_with_a_reload_between", "phone", true],
+] as const) {
+  test(`new_text_written_after_emptying_the_401_text_is_left_as_the_new_account__${name}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, {
+      loggedIn: A,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    await openYard(t);
+    await leaveMeets401(t);
+    await closeLoginSheet(t, BODY);
+    // 글이 비는 순간 주인을 잊는다(PM 결정 12-25)
+    await paper(t.a).fill("");
+    await closeAll(t.a);
+    if (reload) {
+      await t.a.reload();
+      await expect(tree(t.a)).toBeVisible();
+      await settle(t.a, t.tracker);
+    }
+    await openWriter(t.a, 1);
+    await expect(paper(t.a)).toHaveValue("");
+    await paper(t.a).fill(OWN);
+    await leaveButton(t.a).click();
+    await expect(phoneLogin(t.a)).toBeVisible();
+    await WAYS[way](t, B);
+    await expect(toast(t.a, LEFT)).toBeVisible();
+    await settle(t.a, t.tracker);
+    expect(authorsOf(t, OWN)).toEqual([B.nickname]);
+    expect(authorsOf(t, BODY)).toEqual([]);
+  });
+}
+
+test("first_visitor_leaves_once_with_phone_login_when_the_device_store_cannot_be_listed", async ({
+  context,
+}) => {
+  // localStorage의 length와 key()만 오류를 낸다. 읽고 쓰기는 된다
+  await context.addInitScript(() => {
+    const refuse = (store: Storage) => {
+      if (store === window.localStorage)
+        throw new DOMException("refused", "SecurityError");
+    };
+    const proto = Storage.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- 아래에서 call로 부른다
+    const key = proto.key;
+    const length = Object.getOwnPropertyDescriptor(proto, "length");
+    proto.key = function (this: Storage, i: number) {
+      refuse(this);
+      return key.call(this, i);
+    };
+    Object.defineProperty(proto, "length", {
+      configurable: true,
+      get(this: Storage) {
+        refuse(this);
+        return length?.get?.call(this) as number;
+      },
+    });
+  });
+  const t = await openTab(context, { owner: HOST, answers: [friend] });
+  await openYard(t);
+  await writeAndAskLogin(t.a, 1, BODY);
+  await loginHere(t, B);
+  await expect(toast(t.a, LEFT)).toBeVisible();
+  await settle(t.a, t.tracker);
+  expect(t.world.sent(LEAVE)).toBe(1);
+  expect(authorsOf(t, BODY)).toEqual([B.nickname]);
+});
 
 /** 카카오 돌아갈 곳(sessionStorage kakaoReturn)에 둘 수 있는 칸: 동작, 대상, 시작한 곳, 보냄(04-login.md "떠나기 전 저장") */
 const RETURN_FIELDS = ["v", "action", "from", "code", "questionId", "sent"];
