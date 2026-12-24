@@ -4,6 +4,13 @@
 
 | 번호 | 어디와 어디 | 내용 | 이 문서가 따른 것 | 상태 |
 |---|---|---|---|---|
+| C-737a | `system.md` 6-1 "제목 + 닫기 ×", "닫기 ×·가림막·Esc·뒤로 = '계속 고치기'와 같다" ↔ 3 "나가기 확인 시트의 단추와 닫기 ×" 추천 A(× 없음) | 확인 시트 머리 닫기 × | 정하기 전 지금 그대로(× 있음) | 남음(대표 ❓Q3-737e 답 뒤 designer) |
+| C-737b | 11-21 "남기기 → 마당", 12-04 Q3-2 "남기기 직후 트리에서 반짝", 12-06 11차 1, 3절 빈칸 3(12-22 planner) ↔ 12-24 대표 #737 4 "질문에 답하기가 계속 보여야해" | 남긴 뒤 가는 곳과 반짝 때 | 3 "남긴 뒤 가는 곳": 12-24가 가는 곳을 덮음. 반짝은 ❓Q3-737a, 연출은 ❓Q3-737b, 나만 보기는 ❓Q3-737c | 흐름 쪽 풀림(가는 곳). 남음: 웹(frontend-dev), 인수 테스트(test-designer, acceptance-change일 수 있음), `features.json` 흐름 01 단계 "마당에 내 사람이 서 보인다"는 시트를 닫은 뒤로 읽음(PM 확인) |
+| C-737c | `requirements/my-answer-read-edit.md` "고쳐 남기기·저장·다시 남기기가 성공하면 지금처럼 마당 + 토스트다" ↔ 12-24 #737 4 | 성공 뒤 가는 곳 | 3 "남긴 뒤 가는 곳" | 풀림(이 판에서 요구사항 줄을 고침) |
+| C-737d | `web/src/mocks/state.ts` `QUESTIONS`, `docs/engineering/frontend.md` 5절 모의 상태 ↔ 12-24 대표 #737 "내가 넣은 이 질문들로 샘플 데이터를 변경해줘." | 모의 예시 시즌 질문 | 2 "모의 API 예시 시즌의 질문" | 남음(frontend-dev 코드·frontend.md, test-designer 시험 기대값) |
+| C-737e | `docs/domain/glossary.md` "시즌 관리" 정의의 "지난 시즌 전환일 바꾸기, 시즌 닫기·다시 열기", "닫힌 시즌" ↔ 12-24 대표 #730 화면 이름 | 용어집에 화면 이름이 없다 | 10-B "화면 이름": 용어 이름은 그대로, 화면 이름만 바꿈 | 남음(PM 용어집 제안) |
+| C-737f | `system.md` 10절 "아바타 44(목록 줄·답 줄)", "목록 줄 한 줄 56" ↔ 2 "[함께한 사람] 사람 줄 모양"(12-24 #737 9) | 사람 줄에 목록 줄 값을 쓰는지 system.md가 사람 줄을 따로 적지 않았다 | 2절: 56·44·위아래 6 이상·1px `--hair` | 남음(designer 확인) |
+| C-737g | 10-B "관리 정보 표의 줄 모양"(날짜 값은 390 폭에서 한 줄, 12-23 #730 8B) ↔ 12-24 #730 값 "…까지" | 연도가 붙은 "…까지" 값이 한 줄에 드는지 모른다 | 10-B "화면 이름" | 남음(designer 재기) |
 | C-730a | 시안 `design/current/azit-bubble-552.md` "틀: 아래 시트(`.sheet.tall`, … 최소 높이 480)"(12-17 대표 "살짝만 더 높여도"), 웹 `BubbleSheet.svelte` `<Sheet … tall>`, 시안 `design/explorations/1222-buttons/sheet-height.md` 단서 "키보드가 올라오는 시트는 지금 높이" ↔ 12-22 대표 "모두 내용 높이로" + 12-23 #730 대표 물음 | 말풍선 쓰기 시트 높이 | 11 "쓰기 시트 높이 (12-23 #730)": 내용 맞춤, 최소 높이 없음 | 남음(designer: 552 "틀" 줄과 `system.md` 6절에 "말풍선 쓰기 시트도 내용 맞춤" 한 줄. frontend-dev: `size="fit"`) |
 | C-730b | 10 "테마 칸 없앰"(12-21 #675) ↔ 웹 `CreateSeason.svelte`(1단계 테마 칸, 세트 이름을 `theme`에 미리 채움, 요약 테마 줄), `question-sets.ts` `theme` 값 | 미리 보기(#730 6번)에 칸이 남았다 | 10 "테마 칸 없앰" | 남음(frontend-dev) |
 | C-714a | `reveal-spec.md` 6-2 "나는 번호 8(뒷줄 왼쪽)", `web-client-scene.md` 4-3 끝 줄 "공개일 연출 걸어옴은 이 차례를 쓰지 않는다", 구현 `RevealStage.svelte` `SNOW_SEATS`·`crowd.ts` `STAND_SEATS` ↔ 12-22 대표 #714 1 "사람 배치도 가운데부터" | 연출·31명 이상 눈길의 서는 차례 | 6절 "연출의 사람 자리와 '나' 표"(`waitingSeatOrder`, 나 먼저) | **풀림(#714 1차 구현, PM 12-22): 연출·공개 후 마당 모두 `waitingSeatOrder(W)`, 31명 이상은 `standSeatOrder(W)`.** ~~남음(designer: reveal-spec, frontend-dev: 구현·web-client-scene)~~ |
