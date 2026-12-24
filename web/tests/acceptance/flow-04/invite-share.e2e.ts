@@ -262,7 +262,7 @@ test.describe('share with the device share sheet', () => {
 		await fakeDevice(page, 'resolve');
 		await page.goto(`/i/${api.season.invite_code}/manage`);
 		await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
-		await page.getByRole('button', { name: /^초대(장| 링크) 보내기$/ }).click();
+		await page.getByRole('button', { name: '초대장 보내기', exact: true }).click();
 		const sheet = inviteSheet(page);
 		await expect(sheet).toBeVisible();
 		await page.waitForTimeout(400);

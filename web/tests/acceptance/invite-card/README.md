@@ -144,6 +144,7 @@
 | 시트를 닫고 바로 다시 엶    | `the_card_is_made_once_…`(새 주소, 만든 수 2) |
 | 혼자 → 링크로 바꾼 직후     | `switching_only_me_to_link_…`                 |
 | 다른 탭에서 로그아웃 → 다음 카드는 보내는 사람 없음 | `session.e2e.ts` `after_another_tab_logs_out_the_next_card_has_no_sender_line`, `a_late_profile_response_from_before_logout_does_not_put_the_old_nickname_on_the_card`, `after_logging_in_as_another_account_the_card_shows_the_new_nickname_only`(`web-client-auth.md` 세션 세대) |
+| 혼자 시즌(입구 없음) × 다른 탭에서 로그아웃, 공개 전·후 | `session.e2e.ts` `after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__{before,after}-reveal`. 짝: `after_another_tab_logs_out_an_open_link_yard_keeps_the_people_tab_entry__{before,after}-reveal` |
 | 그 밖의 경계 줄 | 없음(아래) |
 
 ## 빠진 줄과 이유
@@ -159,5 +160,4 @@
 ## 모호한 점
 
 - 주 단추 자리: `invite-card-737.md` "0-15에서 바뀌는 것"은 "3(맨 아래)"의 이름만 바꾼다고 읽힌다. 시안 1224 10절 A-1(대표 12-24 "추천대로")은 "링크·코드 복사는 아래 보조"다. `../flow-04/invite-share.e2e.ts`는 시안을 따른다(카드 → 주 단추 → 복사 둘). 닫힌 시즌·카드 실패의 "지금 시트 그대로"가 옛 순서(맨 아래)까지 뜻하는지도 명세에 없다. 시험하지 않는다.
-- 시즌 관리의 초대 줄 이름: 명세는 "초대 링크·코드 보내기"(10-B)로만 적고 바꾸는지 말하지 않는다. "초대 링크 보내기"와 "초대장 보내기"를 둘 다 받는다.
 - 닫힌 시즌의 시트 제목: 명세에 없다. 제목을 보지 않고 초대 코드로 시트를 찾는다.

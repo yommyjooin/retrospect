@@ -5,7 +5,7 @@
 // 로그아웃 뒤 탭 A를 다시 불러오지 않는다: 다시 불러오면 메모리에 남은 앞 계정 값이 지워져 시험이 아무것도 보지 못한다.
 // 두 탭은 한 브라우저(context)가 가짜 서버 하나를 나눠 쓴다(../auth-late-check/helpers.ts).
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { NOW } from '../flow-04/fake-api';
+import { NOW, type SeedSeason } from '../flow-04/fake-api';
 import {
 	holdNext,
 	installSharedApi,
@@ -19,6 +19,7 @@ import { clearDrawn, fakeDevice, joinedDrawn, recorded } from './card-device';
 import {
 	OWNER_NICKNAME,
 	REVEAL_DAY,
+	SEND,
 	TITLE,
 	altWithSender,
 	altWithoutSender,
@@ -27,9 +28,14 @@ import {
 	entryButtons,
 	foreignSeason,
 	inviteSheet,
+	manageButton,
 	openFromHead,
 	openFromPeopleHere,
-	openYard
+	openYard,
+	ownSeason,
+	peopleSheet,
+	REVEALED_AT,
+	tree
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -37,10 +43,10 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 const NEXT_NICKNAME = '새벽별';
 
 /** 탭 A(초대 마당, 가짜 기기)와 탭 B(더보기). 둘 다 시계를 NOW에 둔다 */
-async function twoTabs(context: BrowserContext, loggedIn = true) {
+async function twoTabs(context: BrowserContext, seed: SeedSeason = foreignSeason()) {
 	const api = await installSharedApi(context, {
-		loggedIn,
-		seasons: [foreignSeason()]
+		loggedIn: true,
+		seasons: [seed]
 	});
 	const a = await context.newPage();
 	await a.clock.install({ time: NOW });
@@ -111,4 +117,54 @@ test.describe('sender after logout and account change', () => {
 		expect(joinedDrawn(texts)).toContain(NEXT_NICKNAME);
 		expect(joinedDrawn(texts)).not.toContain(OWNER_NICKNAME);
 	});
+});
+
+/**
+ * 시즌 주인이 마당을 연 탭 A를 다시 불러오지 않고, 탭 B에서 로그아웃한다. 탭 A가 로그인 전 모습이 되면(머리의 "관리"·공유가 사라짐)
+ * 트리 → [함께한 사람]을 연다.
+ */
+async function ownerYardAfterLogoutElsewhere(context: BrowserContext, seed: SeedSeason): Promise<Page> {
+	const { api, a, b } = await twoTabs(context, seed);
+	// 공개 연출은 이미 본 것으로 둔다
+	api.on('GET /invites/{code}/summary', (call, x) => {
+		const reply = x.defaultReply(call);
+		const body = reply.body as { viewer?: { reveal_seen: boolean } | null } | undefined;
+		if (body?.viewer) body.viewer.reveal_seen = true;
+		return reply;
+	});
+	await openYard(a);
+	await expect(manageButton(a)).toBeVisible();
+	await openMore(b);
+	await logoutFromMore(b);
+	await a.bringToFront();
+	await expect(manageButton(a)).toHaveCount(0);
+	await expect(entryButtons(a)).toHaveCount(0);
+	await tree(a).click({ force: true });
+	const people = peopleSheet(a).getByRole('tab', { name: '함께한 사람', exact: true });
+	await people.click();
+	await expect(people).toHaveAttribute('aria-selected', 'true');
+	await expect(peopleSheet(a).getByRole('tabpanel')).toBeVisible();
+	return a;
+}
+
+test.describe('owner logs out in another tab while the yard is open', () => {
+	for (const [when, at] of [
+		['before-reveal', {}],
+		['after-reveal', { revealAt: REVEALED_AT }]
+	] as const) {
+		// 혼자 시즌에는 초대 입구가 없다(0-15, "들어오는 길"). 로그아웃해도 생기지 않는다: 링크를 보내도 열리지 않는 시즌이다
+		test(`after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__${when}`, async ({ context }) => {
+			const a = await ownerYardAfterLogoutElsewhere(context, { visibility: 'private', ...at });
+			await expect(entryButtons(a)).toHaveCount(0);
+			await expect(inviteSheet(a)).toHaveCount(0);
+		});
+
+		// 짝: 링크 시즌은 로그인 전에도 [함께한 사람] 맨 아래 입구가 있다(0-15 사람 표, Q2-8 (a))
+		test(`after_another_tab_logs_out_an_open_link_yard_keeps_the_people_tab_entry__${when}`, async ({ context }) => {
+			const a = await ownerYardAfterLogoutElsewhere(context, ownSeason(at));
+			await peopleSheet(a).getByRole('button', { name: SEND, exact: true }).click();
+			const day = when === 'before-reveal' ? REVEAL_DAY : null;
+			await expect(await cardReady(inviteSheet(a))).toHaveAttribute('alt', altWithoutSender(TITLE, day));
+		});
+	}
 });

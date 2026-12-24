@@ -37,8 +37,8 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const FILES: DeviceOptions = { share: 'files', outcome: 'resolve' };
-/** 시즌 관리의 초대 줄. 이름은 명세에 "초대 링크·코드 보내기"(10-B)로만 있고 #737이 바꾸는지 정하지 않았다(README 모호한 점) */
-const manageInviteRow = (p: Page) => p.getByRole('button', { name: /^초대(장| 링크) 보내기$/ });
+/** 시즌 관리의 초대 줄. 다른 입구와 같은 이름이다(#737) */
+const manageInviteRow = (p: Page) => p.getByRole('button', { name: SEND, exact: true });
 
 async function expectReadyWithSender(sheet: Locator, nickname: string | null): Promise<void> {
 	const img = await cardReady(sheet);
