@@ -4,7 +4,13 @@
 //     웹 첫 주소면 열린 로그인 시트를 닫지 않는다, 초대 마당이면 13(같은 주소, 로그인 전 모습).
 // 순서: 탭 A가 로그인이 필요한 화면을 연다. 세션 확인은 끝나고(200), 그 화면의 불러오기 요청을 서버에 닿기 전에 붙잡는다.
 // 탭 B가 로그아웃한다 → A는 계약 11로 "/"에 온다 → A에서 사람이 다음 일을 한다 → 붙잡은 요청을 놓는다(서버는 이미 로그아웃이라 401).
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import {
   backInYard,
   delayRequests,
@@ -122,11 +128,15 @@ test.describe("late 401 of a left screen does not move the current screen (contr
     });
   }
 
-  /** 탭 A 하나: 불러오기 요청을 붙잡은 채 `where`를 열고, 같은 문서 안에서 `next`로 간다. 그 뒤 서버 세션이 끝난다(알림 없음) */
+  /** 탭 A 하나: 불러오기 요청을 붙잡은 채 `where`를 열고, 같은 문서 안에서 `next`로 간다.
+   * 간 화면이 로그인한 모습(`loggedInMark`)을 그리고 그 화면의 요청이 모두 끝난 뒤 서버 세션이 끝난다(알림 없음).
+   * 주소만 보고 끝내면 간 화면이 스스로 보낸 요청이 401을 받아, 떠난 화면의 늦은 401 전에 로그인 전 모습이 된다(#729, #734).
+   */
   async function leftWithHeldRequest(
     page: Page,
     where: string,
     next: (api: FakeApi) => string,
+    loggedInMark: (p: Page) => Locator,
   ) {
     const api = await installSharedApi(page.context(), {
       loggedIn: true,
@@ -148,7 +158,9 @@ test.describe("late 401 of a left screen does not move the current screen (contr
     }, to);
     await page.locator("#go-612").click();
     await expect.poll(() => pathname(page)).toBe(to);
-    // 붙잡은 요청이 남아 있어 settle(요청이 빌 때까지)은 쓰지 않는다. 화면의 표지는 부르는 쪽이 본다
+    await expect(loggedInMark(page)).toBeVisible();
+    // 붙잡은 요청이 남아 있어 settle(요청이 빌 때까지)은 쓰지 않는다. 남은 요청이 붙잡은 것뿐일 때까지 기다린다
+    await expect.poll(() => tracker.inFlight()).toBe(delayed.paths().length);
     endSession(api);
     return { api, tracker, delayed, to };
   }
@@ -160,6 +172,7 @@ test.describe("late 401 of a left screen does not move the current screen (contr
       page,
       "/seasons",
       (api) => `/i/${api.season.invite_code}`,
+      meInYard,
     );
     await expect(tree(page)).toBeVisible();
     await expect(meInYard(page)).toBeVisible();
@@ -179,6 +192,7 @@ test.describe("late 401 of a left screen does not move the current screen (contr
       page,
       "/seasons",
       () => "/more",
+      logoutRow,
     );
     await expect(logoutRow(page)).toBeVisible();
     await releaseLate401(page, delayed, tracker);
