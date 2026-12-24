@@ -222,3 +222,81 @@ async def test_downgrade_refuses_while_a_season_has_a_chosen_deadline(
         alembic_command(unit_db_url, "upgrade", "head").check_returncode()
         async with engine.begin() as conn:
             await _clear(conn)
+
+
+async def _version(engine: AsyncEngine) -> list[str]:
+    await engine.dispose()
+    async with engine.connect() as conn:
+        return [r[0] for r in await conn.execute(text("SELECT version_num FROM alembic_version"))]
+
+
+async def _has_column(engine: AsyncEngine, table: str, column: str) -> bool:
+    async with engine.connect() as conn:
+        found = await conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' "
+                "AND table_name = :t AND column_name = :c"
+            ),
+            {"t": table, "c": column},
+        )
+        return found.first() is not None
+
+
+async def test_upgrade_commits_each_revision_so_a_failed_0023_leaves_0022(
+    unit_db_url: str, engine: AsyncEngine
+) -> None:
+    """운영과 같은 길(명령줄과 같은 `cmd_opts`)로 0021 → head. 0023이 `seasons` 잠금을 못 잡아
+    실패해도 0022는 커밋되어 남고, 다시 돌리면 0023까지 간다. 기존 데이터는 그대로다."""
+    async with engine.begin() as conn:
+        await _clear(conn)
+    run_alembic(unit_db_url, "downgrade", "0021")
+    await engine.dispose()
+    try:
+        async with engine.begin() as conn:
+            for stmt in _seed_statements():
+                await conn.execute(text(stmt))
+        before = await _snapshot(engine)
+        await engine.dispose()
+
+        blocker = create_engine(unit_db_url)
+        try:
+            async with blocker.connect() as held:
+                await held.execute(text("LOCK TABLE seasons IN ROW EXCLUSIVE MODE"))
+                failed = alembic_command(unit_db_url, "upgrade", "head")
+                assert failed.returncode != 0
+                assert "lock timeout" in (failed.stderr + failed.stdout).lower()
+                await held.rollback()
+        finally:
+            await blocker.dispose()
+        assert await _version(engine) == ["0022"]
+        assert await _has_column(engine, "questions", "added_by_user_id")
+        assert not await _has_column(engine, "seasons", "contribute_deadline")
+
+        run_alembic(unit_db_url, "upgrade", "head")
+        assert await _version(engine) == ["0023"]
+        after = await _snapshot(engine)
+        for table, old_rows in before.items():
+            extra = _NEW_COLUMNS.get(table, set())
+            kept = [{k: v for k, v in r.items() if k not in extra} for r in after[table]]
+            key = lambda r: json.dumps(r, sort_keys=True)  # noqa: E731
+            assert sorted(kept, key=key) == sorted(old_rows, key=key), table
+    finally:
+        await engine.dispose()
+        alembic_command(unit_db_url, "upgrade", "head").check_returncode()
+        async with engine.begin() as conn:
+            await _clear(conn)
+
+
+async def test_downgrade_stays_one_transaction(unit_db_url: str, engine: AsyncEngine) -> None:
+    """0023이 내리기를 거절하면 그 앞에서 내려간 것도 없다(버전이 그대로 0023)."""
+    async with engine.begin() as conn:
+        await _clear(conn)
+        await conn.execute(text(_season(S_OPEN, None, "AAAAAAAA", f"contribute_deadline={T}")))
+    try:
+        assert alembic_command(unit_db_url, "downgrade", "0021").returncode != 0
+        assert await _version(engine) == ["0023"]
+    finally:
+        await engine.dispose()
+        alembic_command(unit_db_url, "upgrade", "head").check_returncode()
+        async with engine.begin() as conn:
+            await _clear(conn)

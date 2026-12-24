@@ -660,6 +660,7 @@ def test_the_effective_deadline_is_always_the_earlier_of_the_set_one_and_reveal(
     )
     @given(ops=st.lists(steps, min_size=1, max_size=6))
     @example(ops=[("deadline", "reveal", -1), ("reveal", "deadline", 0), ("reveal", "now", 10**12)])
+    @example(ops=[("deadline", "reveal", -1), ("reveal", "deadline", -1)])
     @example(ops=[("deadline", "reveal", 0), ("reveal", "now", 15 * DAY // US)])
     @example(ops=[("deadline", "now", 1), ("null", "now", 0)])
     def run(ops: list[tuple[str, str, int]]) -> None:
