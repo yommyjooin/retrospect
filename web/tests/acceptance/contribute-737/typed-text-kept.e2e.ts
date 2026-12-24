@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installApi as installOwnerApi } from '../flow-04/fake-api';
 import { logoutFromMore } from '../auth-late-check/helpers';
 import { leaveButton, openSheet, paper, writeRow } from '../flow-02/helpers';
+import { statusExactly } from '../history-entries/helpers';
 import { addAccounts, phoneLoginInSheet, type Accounts } from '../my-answer/session';
 import {
 	DELETE,
@@ -62,6 +63,19 @@ async function logInByLeavingAnAnswer(page: Page, w: World, accounts: Accounts):
 	if (accounts.nextLogin === 'other') for (const x of w.api.contributed.values()) x.byMe = false;
 }
 
+/**
+ * 이 탭이 세션이 끝난 줄 모른 채 남긴 답이 401을 받고, 다른 계정이 번호로 로그인한다. 새로고침이 없다.
+ * 앞 계정의 답은 보내지 않고 글쓰기와 연 시트가 닫힌다(03-answer.md "새 답 남기기의 `401`과 계정" 둘째 줄, #757). 그래서 시트를 다시 연다
+ */
+async function logInAsAnotherAccountAfter401(page: Page, w: World, accounts: Accounts): Promise<void> {
+	await logInByLeavingAnAnswer(page, w, accounts);
+	await expect(statusExactly(page, '로그인했어요')).toBeVisible();
+	await expect(paper(page)).toHaveCount(0);
+	await expect(questionSheet(page)).toHaveCount(0);
+	await openSheet(page);
+	await expect(contributeButton(page)).toBeVisible();
+}
+
 /** 질문 목록을 다시 열면 앞에서 쓴 글이 어느 칸에도 없다 */
 async function expectTypedTextGone(page: Page): Promise<void> {
 	await contributeButton(page).click();
@@ -87,7 +101,7 @@ test('another_account_logging_in_after_401_does_not_see_the_text_the_previous_pe
 	await typeAndGoBack(page);
 	accounts.nextLogin = 'other';
 	accounts.cut();
-	await logInByLeavingAnAnswer(page, w, accounts);
+	await logInAsAnotherAccountAfter401(page, w, accounts);
 	expect(accounts.currentUserId()).toBe(accounts.otherUserId);
 	await expectTypedTextGone(page);
 });
@@ -204,7 +218,7 @@ test.describe('closing the list while an add is on its way', () => {
 		// 다른 계정으로 로그인해 보낸다. 이 응답도 아직이다
 		accounts.nextLogin = 'other';
 		accounts.cut();
-		await logInByLeavingAnAnswer(page, w, accounts);
+		await logInAsAnotherAccountAfter401(page, w, accounts);
 		const second = '다음 사람이 쓴 질문은?';
 		await contributeButton(page).click();
 		await openAdd(page, 'present');
