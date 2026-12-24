@@ -1,5 +1,5 @@
 // #737 계정 삭제 미리 보기: "지워지는 것"의 새 줄과 접힌 목록 "지워지지 않는 것".
-// 명세: flows 12 "지워지지 않는 것 (접힌 목록, 12-24 #737)" 시험 1–7, 문구 737-participant-and-delete-copy.md (2). 초대장 항목은 아직 없다(PM 12-24).
+// 명세: flows 12 "지워지지 않는 것 (접힌 목록, 12-24 #737)" 시험 1–7, 문구 737-participant-and-delete-copy.md (2). 초대장이 나가는 판이라 "이미 보낸 초대장" 항목이 늘 있다(항목 3, 시즌 다음·이미지 앞).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type DeletePreview, type FakeApi } from '../flow-04/fake-api';
 import { DESKTOP, expectNoOldWording, expectNoSideScroll } from './helpers';
@@ -9,6 +9,8 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 const DELETED_ROW = '내가 추가한 질문 중 답이 없는 것';
 const KEPT_QUESTION = '내가 추가한 질문 중 답이 달린 것과, 시즌에 남은 하나뿐인 질문은 닉네임 없이 시즌에 남아요.';
 const KEPT_SEASON = '남의 답이 있는 내 시즌은 이름과 질문, 남의 답이 남아요. 위의 "주인 없이 남는 시즌"이에요.';
+const KEPT_INVITE =
+	'이미 보낸 초대장은 받은 사람에게 남아요. 그림에 든 내 닉네임과 얼굴도 그대로예요. 이미 나간 것이라 지울 수 없어요.';
 const KEPT_IMAGES =
 	'이미 내려받거나 보낸 단체 사진과 공유 이미지는 그대로 남아요. 이미 나간 것이라 지울 수 없어요.';
 
@@ -76,24 +78,25 @@ for (const how of ['tap', 'Enter', 'Space'] as const) {
 	});
 }
 
-test('without_seasons_to_keep_the_list_has_the_two_items_that_are_always_there', async ({ page }) => {
-	await openPreview(page, NOTHING);
-	await toggle(page).click();
-	const area = await region(page);
-	await expect(area.getByRole('listitem')).toHaveText([KEPT_QUESTION, KEPT_IMAGES]);
-	await expect(area).not.toContainText(/\d/);
-	await expect(area).not.toContainText('초대장');
-});
+for (const method of ['phone', 'kakao'] as const) {
+	test(`${method}_without_seasons_to_keep_the_list_has_the_three_items_that_are_always_there`, async ({ page }) => {
+		await openPreview(page, NOTHING, method);
+		await toggle(page).click();
+		const area = await region(page);
+		await expect(area.getByRole('listitem')).toHaveText([KEPT_QUESTION, KEPT_INVITE, KEPT_IMAGES]);
+		await expect(area).not.toContainText(/\d/);
+	});
 
-test('with_seasons_to_keep_the_list_points_to_them_without_repeating_names_or_counts', async ({ page }) => {
-	await openPreview(page, WITH_KEPT);
-	await toggle(page).click();
-	const area = await region(page);
-	await expect(area.getByRole('listitem')).toHaveText([KEPT_QUESTION, KEPT_SEASON, KEPT_IMAGES]);
-	await expect(area).not.toContainText('우리들의 크리스마스');
-	await expect(area).not.toContainText(/\d/);
-	await expect(area).not.toContainText('초대장');
-});
+	test(`${method}_with_seasons_to_keep_the_invite_item_is_between_the_season_and_the_images`, async ({ page }) => {
+		await openPreview(page, WITH_KEPT, method);
+		await toggle(page).click();
+		const area = await region(page);
+		await expect(area.getByRole('listitem')).toHaveText([KEPT_QUESTION, KEPT_SEASON, KEPT_INVITE, KEPT_IMAGES]);
+		// 이름을 되풀이하지 않고 개수를 쓰지 않는다
+		await expect(area).not.toContainText('우리들의 크리스마스');
+		await expect(area).not.toContainText(/\d/);
+	});
+}
 
 test('the_list_sits_after_the_seasons_left_without_an_owner', async ({ page }) => {
 	await openPreview(page, WITH_KEPT);

@@ -1,13 +1,13 @@
 > 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #737 10번), 2026-12-24. 상태: 구현 뒤(4891cb83·4df1c0fe·1c06e77a).
 >
-> 마지막 실행 2026-12-24 chromium-390: 바뀐 있는 시험과 이 폴더를 합쳐 312 통과, 4 실패. 실패 넷은 원인이 하나다: 로그인 전 [함께한 사람]에 "초대장 보내기"가 없다(명세 "권한"·T13과 다름, 구현 결함). 폐기용 사본에서 그 단추를 보이게 하면 이 폴더와 `../flow-04/invite-share.e2e.ts` 79개가 모두 통과했다.
-> 그 실행 뒤에 `session.e2e.ts`의 두 시험을 "다시 불러오지 않고 시트를 연다"로 고쳤다. `card.e2e.ts`의 48px 재기에는 반올림 여유 0.5px를 두었다(한 번 47.9999로 흔들렸다). 고친 판은 아직 돌리지 않았다. WebKit은 돌리지 않았다.
+> 마지막 실행 2026-12-24(75a44a7e 위): 이 폴더는 chromium-390과 webkit-390에서 모두 통과했다.
+> 가짜 기기의 글꼴 붙잡기는 `document.fonts` 객체가 아니라 그 prototype을 바꾼다. WebKit은 메모리 정리 때 그 객체를 다시 만들어 덮어쓴 `load`가 사라졌고, "만드는 중" 카드가 완성돼 T9가 흔들렸다.
 
 # 인수 테스트: 초대장 보내기 (#737)
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: `docs/design/flows/invite-card-737.md`(967ded3c, 시험 문장 T1–T20·N1–N8, 분기표), 요구사항 `docs/product/requirements/invite-card.md`, 문구 `docs/content/737-invite-card-copy.md`(추천안). ❓는 기본값으로 시험한다: Q0-737c B(링크는 공유 글 끝, `url` 키 없음), Q0-737a B(주인 아닌 사람 입구도 초대 시트 + 카드), Q0-737d A(공유 창이 없으면 링크만 복사, 내려받기 없음), Q0-737b A(공개 후 날짜 줄 없음), Q0-737e(계정 삭제 안내, 화면 밖이라 이 폴더에 없음).
+명세: `docs/design/flows/invite-card-737.md`(967ded3c, 시험 문장 T1–T20·N1–N8, 분기표), 요구사항 `docs/product/requirements/invite-card.md`, 문구 `docs/content/737-invite-card-copy.md`(추천안). ❓는 기본값으로 시험한다: Q0-737c B(링크는 공유 글 끝, `url` 키 없음), Q0-737a B(주인 아닌 사람 입구도 초대 시트 + 카드), Q0-737d A(공유 창이 없으면 링크만 복사, 내려받기 없음), Q0-737b A(공개 후 날짜 줄 없음), Q0-737e(계정 삭제 접힌 목록의 "이미 보낸 초대장"은 `../contribute-737/delete-kept-list.e2e.ts`가 본다).
 
 ## 실행
 

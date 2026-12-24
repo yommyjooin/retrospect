@@ -252,15 +252,17 @@ export async function fakeDevice(page: Page, o: DeviceOptions = {}): Promise<voi
 
 		// --- 글꼴 ---
 		try {
-			const fonts = document.fonts;
-			const load = fonts.load.bind(fonts);
-			fonts.load = (font: string, text?: string) => {
+			// document.fonts 객체에 덮어쓰지 않고 prototype을 바꾼다. WebKit은 참조가 없는 document.fonts 객체를 메모리 정리 때 버리고
+			// 다시 만든다. 그러면 덮어쓴 load가 사라지고 진짜 글꼴이 와서, 붙잡아 둔 카드가 완성된다.
+			const fontProto = Object.getPrototypeOf(document.fonts) as Record<string, Fn>;
+			const load = fontProto.load as Fn;
+			fontProto.load = function (this: FontFaceSet, font: unknown, text?: unknown) {
 				inv.fontLoads.push({
 					font: String(font),
-					text: text === undefined ? null : String(text)
+					text: typeof text === 'string' ? text : null
 				});
 				if (opts.fonts === 'hang') return new Promise<FontFace[]>(() => undefined);
-				return load(font, text);
+				return load.call(this, font, text);
 			};
 		} catch {
 			/* document.fonts가 없으면 그대로 */
