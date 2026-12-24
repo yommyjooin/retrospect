@@ -576,7 +576,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - N+1 없음(판정): 아래 두 시즌에서 같은 엔드포인트·같은 종류의 보는 계정의 쿼리 수가 같다. 시즌 S1 = 공개 전 질문 1개, 보탠 질문 0개, 답 0개. 시즌 S2 = 보이는 공개 전 질문 30개(그중 보탠 질문 29개, 보탠 사람 29명) + 보관한 질문 10개 + 공개일 질문 3개 + 답 1000개. 두 시즌 모두 상한 이하다.
 - `added_by_nickname`은 질문 목록을 읽는 같은 문장에서 함께 읽는다(예: `users` 왼쪽 조인). 질문마다 따로 읽지 않는다.
 - 답 있음(`has_answers`, 보태기의 `question_locked` 판정, answers 계약 `locked`)은 질문별 존재 여부를 문장 하나로 읽는다(`EXISTS` 하위 질의 또는 `question_id`로 묶은 집계 하나). 질문마다 문장을 따로 내지 않는다. 답 수를 만들지 않는다. 답 본문 열을 읽지 않는다.
-- 보태기의 검사는 시즌 잠금 아래에서 다음을 넘지 않는다: 참여자 판정 1문장(보이는 답 `EXISTS`), 그 시즌 보이는 질문 글 읽기 1문장(같은 글 비교. 질문 행은 200개 이하라 서버가 비교 키를 계산한다), 보이는 공개 전 질문 수와 가장 큰 `position`을 함께 읽는 집계 1문장, 자리 만들기와 넣기 2문장 이하.
+- 보태기의 검사는 시즌 잠금 아래에서 다음을 넘지 않는다: 참여자 판정 1문장(보이는 답 `EXISTS`), 그 시즌 보이는 공개 전 질문 글 읽기 1문장(같은 글 비교. 질문 행은 200개 이하라 서버가 비교 키를 계산한다), 보이는 공개 전 질문 수와 가장 큰 `position`을 함께 읽는 집계 1문장, 자리 만들기와 넣기 2문장 이하.
 - 잠금 아래에서 바깥 호출(문자, 카카오, 다른 HTTP)이 없다. 글 규칙·욕설 거르기·비교 키 계산은 메모리 안 계산이라 잠금 전에 미리 해도 된다. 응답은 위 "검사 순서"대로다(먼저 계산해도 앞 단계 오류가 이긴다).
 - 시즌 행 잠금(`FOR UPDATE`)은 요청 트랜잭션 하나 동안만 잡는다. 공개일 부하 때 답 작성과 같은 잠금이므로 보태기 트랜잭션의 문장은 위 개수를 넘지 않는다.
 - 30개 상한의 동시성(판정): 보이는 공개 전 질문이 29개인 시즌에 서로 다른 참여자의 보태기 N개(N ≥ 2, 글은 모두 다름)가 동시에 오면 정확히 1개가 `201`, 나머지는 `409 too_many_questions`다. 28개에 3개가 오면 정확히 2개가 `201`이다. 시즌 주인의 질문 더하기·다시 보이기가 섞여도 같다(같은 시즌 잠금). 모두 끝난 뒤 보이는 공개 전 질문은 30개 이하이고 `position`은 1..N이다. 어느 응답도 `503`이 아니고 교착이 없다.
@@ -601,7 +601,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
   8. `text`: 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text`
   9. `zone`: 키가 없거나 `null`이면 `"present"`. 구역 값이 아니면 `400 invalid_zone`
   10. 욕설 거르기 → `400 question_text_blocked`
-  11. 보이는 질문 중 같은 글 → `409 duplicate_question`(Q5-17)
+  11. 보이는 공개 전 질문 중 같은 글 → `409 duplicate_question`(Q5-17). 공개일 질문(`after_reveal`)과는 비교하지 않는다(PM 12-24: 참여자가 보태기를 되풀이해 공개 전에 숨긴 공개일 질문의 글을 알아내지 못하게 한다)
   12. 보이는 공개 전 질문이 이미 30개 → `409 too_many_questions`
   13. 그 시즌 질문 행의 가장 큰 `position`이 이미 200 이상 → `409 too_many_questions`
 - 성공: `201 {"question_id": str (UUID)}`. 키는 이것뿐이다. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 앞뒤 공백을 지운 값, `zone`, `added_by_user_id` = 보는 계정. 자리는 그 구역의 끝 자리("구역 끝 자리"). 화면은 성공 뒤 `GET /invites/{code}/summary`를 다시 부른다.
@@ -622,7 +622,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
   9. `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text`
   10. `zone`이 있으면 구역 값이어야 한다(`null` 포함 아니면) → `400 invalid_zone`
   11. `text`가 있으면 욕설 거르기 → `400 question_text_blocked`
-  12. `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`
+  12. `text`가 있으면 이 질문 말고 보이는 공개 전 질문 중 같은 글 → `409 duplicate_question`(공개일 질문과는 비교하지 않는다, POST 11과 같은 이유)
 - 참여자 판정을 다시 하지 않는다(보탠 사람은 계정 삭제 말고는 참여자에서 빠지지 않는다, flows 5절).
 - 성공: `204`(본문 없음). `text`가 있으면 글이 바뀐다. 새 `zone`이 지금 값과 다르면 `zone`이 바뀌고 그 구역의 끝 자리로 간다. 같으면 자리가 그대로다. 한 요청은 둘을 함께 바꾸거나 아무것도 바꾸지 않는다. `answer_phase`, `state`, `added_by_user_id`는 그대로다. 같은 값을 보내도 `204`다.
 
@@ -655,7 +655,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 누가: 링크 시즌 S에 보이는 답이 하나 있는 계정 A → `201`. 답이 없는 로그인 계정 B → `403 not_contributor`. 시즌 주인 O(답이 있어도) → `403 not_contributor`. 나만 보는 답만 있는 계정(DB에 직접 넣은 행) → `403 not_contributor`. 로그인 없음 → `401`. 혼자 시즌의 주인 → `403 not_contributor`. 혼자 시즌의 다른 계정 → `404`.
 - 지운 시즌 → `404`(공개 전이어도).
 - 글: 200자 `201`, 201자 `400 invalid_question_text`. 공백만 `400 invalid_question_text`. `"시발"`이 든 글 `400 question_text_blocked`, `"시발점"`이 든 글 `201`. `"올해 시 발표회는?"`(낱말 경계를 넘음) `201`. `"rape"` `400`, `"grape"` `201`.
-- 같은 글: 보이는 `"올해 가장 큰 일은?"`이 있으면 `" 올해  가장 큰 일은 ? "` 보태기 `409 duplicate_question`. 같은 글이 보관돼 있으면 `201`.
+- 같은 글: 보이는 `"올해 가장 큰 일은?"`이 있으면 `" 올해  가장 큰 일은 ? "` 보태기 `409 duplicate_question`. 같은 글이 보관돼 있으면 `201`. 같은 글이 보이는 공개일 질문뿐이면 `201`(새지 않음).
 - 구역: `zone` 없음 → `"present"` 끝 자리. `"past"` → `past` 끝 자리(위 "질문 구역과 순서의 경계"의 질문 더하기 자리와 같다). `"today"` → `400 invalid_zone`.
 - 30개: 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문·공개일 질문은 세지 않는다.
 - 고치기: 답 없는 내 보탠 질문 `{"text"}` → `204`. 같은 질문에 다른 계정의 나만 보는 답 하나 → `{"zone"}`도 `409 question_locked`. 남의 보탠 질문·주인 질문 → `404`. 주인이 보관한 내 보탠 질문 → `404`. 자기 글과 같은 글로 → `204`.
@@ -732,7 +732,7 @@ flows에 답이 없어 위 계약은 추천으로 썼다. 대표가 정한 줄�
 - `SeasonView.question_set`.
 - (#280) 서비스 진입점 `rename_season`, `add_question`, `change_question`, `delete_question`, `close_season`, `reopen_season`, `delete_season`(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`로 돌려준다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#280) `app.features.seasons.rules`에 순수 함수 둘: `is_past_season(reveal_at, now, *, interval=timedelta(days=14)) -> bool`(`now >= past_season_at(reveal_at, interval)`. `interval` 키워드 인자는 #330에서 더한다), `question_text_key(text: str) -> str`(위 "질문 비교 키"). 모델 열 `Question.state`, `Season.closed_at`.
-- (#737) 모델 열 `Question.added_by_user_id`. 서비스 진입점 `contribute_question`, `change_contributed_question`, `delete_contributed_question`(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`. 욕설 거르기는 `app.features.accounts`의 닉네임 욕설 함수를 다시 쓴다(새 공개 이름 `profanity_problem(raw: str) -> bool`: "막는 이름" 3번에 걸리면 `True`. 이름은 backend-dev가 정한다). 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- (#737) 모델 열 `Question.added_by_user_id`. 서비스 진입점 `contribute_question`, `change_contributed_question`, `delete_contributed_question`(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`. 욕설 거르기는 `app.features.accounts`의 새 공개 이름 `profanity_problem(raw: str) -> bool`("막는 이름" 3번에 걸리면 `True`)이다. seasons는 accounts를 import하지 않는다(import 경계): `app.main`이 `SeasonDeps`의 새 필드 `profanity_problem: Callable[[str], bool]`로 넣는다(`people_count`와 같은 방식, PM 12-24). 참여자 판정은 seasons 안에 SQL로 두고, 단위 테스트로 answers의 판정과 같은 결과인지 묶는다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#295, #330) 모델 열 `Question.zone`, `Season.past_season_interval`. 서비스 진입점 `change_past_season_at`(같은 기능의 `api.py`만 쓴다). 구역 바꾸기·순서 바꾸기는 `change_question`이 받는다. 거절은 `Refused(code)`로 돌려준다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173: `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at, interval=timedelta(days=14))`(#330: `reveal_at + interval`. `interval`을 주지 않으면 지금과 같다). 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
 
