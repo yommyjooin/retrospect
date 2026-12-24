@@ -126,6 +126,8 @@
   2. 번호 advisory lock(auth 기능, "RETR") — 인증번호 요청·확인과 줄 선다.
   3. 내가 주인인 시즌마다 답 advisory lock(answers 기능, "RETA"), 키 오름차순.
      남이 그 시즌에 답을 쓰는 것과 줄 선다. 그 뒤에 "지울 시즌"·"남길 시즌"을 판단한다.
+  3a. 보탠 질문 정리(#737): 내가 보탠 질문이 있는 시즌 행을 `FOR UPDATE`, id 오름차순으로 잡는다.
+     시즌 주인의 질문 고치기·참여자의 보태기와 같은 시즌 행을 기다리므로 순서를 맞춘다.
   4. 데이터 행(DELETE/UPDATE).
 - 쿼리에는 계정 id, 시즌 id, `phone_hash`, `code_tag`만 넘긴다. 답 본문 열은 읽지 않는다.
   번호 원문은 `phone_enc`를 메모리에서 풀어 MAC 계산과 문자 발송에만 쓴다.
@@ -152,6 +154,7 @@ from sqlalchemy import (
     SQLColumnExpression,
     Text,
     Uuid,
+    any_,
     bindparam,
     delete,
     exists,
@@ -328,6 +331,21 @@ def bubble_problem(raw: str) -> bool:
     """
     key = nickname_lookup_key(raw)
     return key is None or _profanity_hit(key, _words())
+
+
+def profanity_problem(raw: str) -> bool:
+    """질문 글이 "막는 이름" 3번(욕설)에 걸리면 True(`contracts/seasons.md` "질문 보태기 (#737)").
+
+    `raw`를 닉네임 정리 1-4(`clean_nickname`)로 정리하고 띄어쓰기로 나뉜 낱말마다 비교 키를 만들어
+    욕설 판정(`_profanity_hit`, 닉네임·말풍선과 같은 한 벌)을 한다. 낱말 사이 띄어쓰기는 지우지
+    않는다. 사칭 낱말·글자·길이 규칙은 쓰지 않는다. DB를 보지 않고 걸린 낱말을 남기지 않는다.
+    """
+    words = _words()
+    return any(
+        _profanity_hit(key, words)
+        for part in clean_nickname(raw).split(" ")
+        if (key := nickname_key_of(part))
+    )
 
 
 # ---------------------------------------------------------------- 규칙
@@ -1073,13 +1091,79 @@ async def request_delete_otp(
     return issued
 
 
-async def _lock_seasons(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """내가 주인인 시즌들의 답 잠금을 키 오름차순으로 잡는다(같은 키는 한 번)."""
-    season_ids = (
-        await session.scalars(select(Season.id).where(Season.owner_user_id == user_id))
-    ).all()
+async def _lock_seasons(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """내가 주인인 시즌들의 답 잠금을 키 오름차순으로 잡는다(같은 키는 한 번). 그 시즌 id들."""
+    season_ids = list(
+        (await session.scalars(select(Season.id).where(Season.owner_user_id == user_id))).all()
+    )
     for key in sorted({answering.season_lock_key(sid) for sid in season_ids}):
         await answering.lock_season_key(session, key)
+    return season_ids
+
+
+# 시즌 행 잠금(#737 3a): 내가 주인인 시즌과 내가 보탠 질문이 있는 시즌의 행을 한 문장에서 id
+# 오름차순으로 `FOR UPDATE`로 잠근다. 보태기·질문 관리·답 작성(`KEY SHARE`)과 같은 잠금이라 서로의
+# 앞이나 뒤에 일어난 것처럼 끝난다. 두 집합을 합쳐 한 순서로 잡는 이유: 따로 잡으면 "보탠 시즌 → 내
+# 시즌"과 "내 시즌 → 보탠 시즌"을 하는 두 삭제 요청이 서로를 기다린다. `IN (하위 질의)` 모양은
+# 보탠 질문이 많은 계정에서 `seasons`·`questions` 전체 읽기가 나와 `ANY(array(...))`로 쓴다.
+_LOCK_SEASON_ROWS: Final = sql_text(
+    "SELECT id FROM seasons WHERE id = ANY(array("
+    "SELECT unnest(:owned) UNION SELECT season_id FROM questions WHERE added_by_user_id = :u"
+    ")) ORDER BY id FOR UPDATE"
+).bindparams(bindparam("owned", type_=ARRAY(Uuid)), bindparam("u", type_=Uuid))
+
+# 보탠 질문의 판정 읽기(#737 3a): 질문마다 답 있음(`EXISTS`, 개수 없음)과 그 시즌의 보이는 공개 전
+# 질문 수. 성공 1(내 답 지우기) 뒤에 읽으므로 답 있음은 남의 답만 센다.
+_CONTRIBUTED: Final = sql_text(
+    "WITH mine AS (SELECT id, season_id, state, position FROM questions "
+    "WHERE added_by_user_id = :u), "
+    "vis AS (SELECT season_id, count(*) AS n FROM questions "
+    "WHERE season_id = ANY(array(SELECT DISTINCT season_id FROM mine)) "
+    "AND state = 'visible' AND answer_phase = 'before_reveal' GROUP BY season_id) "
+    "SELECT m.id, m.season_id, m.state, m.position, "
+    "EXISTS (SELECT 1 FROM answers a WHERE a.question_id = m.id) AS has_answers, "
+    "COALESCE(v.n, 0) AS visible_before "
+    "FROM mine m LEFT JOIN vis v ON v.season_id = m.season_id"
+).bindparams(bindparam("u", type_=Uuid))
+
+# 영향받은 시즌 전체의 `position`을 1..N으로 다시 매긴다(다른 행끼리의 상대 순서는 그대로).
+# 한 문장이다. 바깥 `questions`에도 시즌 조건을 둔다(조인 쪽만 걸면 표 전체를 읽는다).
+# `uq_questions_season_id_position`은 `DEFERRABLE INITIALLY IMMEDIATE`라 문장 안에서 겹쳐도 된다.
+_RENUMBER_SEASONS: Final = sql_text(
+    "UPDATE questions q SET position = r.rn FROM ("
+    "SELECT id, row_number() OVER (PARTITION BY season_id ORDER BY position) AS rn "
+    "FROM questions WHERE season_id = ANY(:sids)) r "
+    "WHERE q.id = r.id AND q.season_id = ANY(:sids) AND q.position IS DISTINCT FROM r.rn"
+).bindparams(bindparam("sids", type_=ARRAY(Uuid)))
+
+
+def _contributed_to_delete(rows: Sequence[Any]) -> list[Any]:
+    """지울 보탠 질문(contracts/accounts-delete.md "보탠 질문 (#737)" 1-3). 답이 있는 질문은 남긴다.
+    답이 없는 질문은 지우되, 그러면 그 시즌의 보이는 공개 전 질문이 0개가 되면 후보 중
+    `position`이 가장 큰 보이는 질문 하나를 남긴다. DB를 보지 않는다."""
+    candidates = [r for r in rows if not r.has_answers]
+    doomed = {r.id for r in candidates}
+    for season_id in {r.season_id for r in candidates}:
+        mine = [r for r in candidates if r.season_id == season_id and r.state == "visible"]
+        # `visible_before`는 시즌의 보이는 공개 전 질문 수. 보탠 질문은 모두 공개 전 질문이다.
+        if mine and mine[0].visible_before - len(mine) <= 0:
+            doomed.discard(max(mine, key=lambda r: r.position).id)
+    return [r for r in candidates if r.id in doomed]
+
+
+async def _delete_contributed(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """3a: 삭제하는 계정의 보탠 질문을 정리한다. 시즌 행은 호출자가 잠갔고 내 답은 이미 지웠다.
+    문장은 최대 셋(판정 읽기, 지우기, 다시 매기기)이고 대상 수와 상관없다."""
+    rows = (await session.execute(_CONTRIBUTED, {"u": user_id})).all()
+    doomed = _contributed_to_delete(rows)
+    if not doomed:
+        return
+    await session.execute(
+        delete(Question)
+        .where(Question.id == any_(bindparam("ids", [r.id for r in doomed], type_=ARRAY(Uuid))))
+        .execution_options(synchronize_session=False)
+    )
+    await session.execute(_RENUMBER_SEASONS, {"sids": sorted({r.season_id for r in doomed})})
 
 
 async def account_phone_for_delete(
@@ -1145,7 +1229,8 @@ async def _erase_account(session: AsyncSession, user_id: uuid.UUID, phone_hash: 
     보내지 않는다.
     """
     # 계정 행을 잠갔으니 새 시즌은 생기지 않는다. 남이 답을 쓰는 것과는 시즌 잠금으로 줄 선다.
-    await _lock_seasons(session, user_id)
+    owned = await _lock_seasons(session, user_id)
+    await session.execute(_LOCK_SEASON_ROWS, {"owned": owned, "u": user_id})
     to_delete, to_keep = await _classify(session, user_id)
 
     # 1. 내 답
@@ -1170,6 +1255,9 @@ async def _erase_account(session: AsyncSession, user_id: uuid.UUID, phone_hash: 
             .values(owner_user_id=None)
             .execution_options(synchronize_session=False)
         )
+    # 3a. 보탠 질문(#737). 계정 행을 지울 때 FK `SET NULL`이 남은 보탠 질문의 `added_by_user_id`를
+    #     비운다.
+    await _delete_contributed(session, user_id)
     # 4. 세션(다른 기기 포함)
     await session.execute(
         delete(AuthSession)

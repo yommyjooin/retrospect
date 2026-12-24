@@ -109,6 +109,9 @@ class SeasonDeps:
     # 함께한 사람 수(answers 기능의 `people_count`, 정의는 공개 전후로 같다, #420).
     # `app.main`이 넣는다.
     people_count: _PeopleCount
+    # 질문 글이 욕설에 걸리면 True(accounts 기능의 `profanity_problem`, #737). 기능 방향을 지키려고
+    # `app.main`이 넣는다.
+    profanity_problem: Callable[[str], bool]
 
 
 # 접두어를 두지 않는다: `/season-options`도 이 라우터에 둔다(라우터를 하나 더 공개하지 않으려고).
@@ -139,6 +142,10 @@ _Question = create_model(
     zone=(_Zone | None, _ZONE),
     archived=(bool, Field(description="보관한 질문이면 true(#280)")),
     has_answers=(bool, Field(description="그 질문에 답 행이 있으면 true. 나만 보는 답 포함(#280)")),
+    added_by_nickname=(
+        str | None,
+        Field(description="보탠 질문이면 보탠 사람의 지금 닉네임. 아니면 null(#737)"),
+    ),
 )
 # `InviteSeason`의 질문. 공개 전 공개일(`after_reveal`) 질문은 `text`가 null이다(#137).
 _InviteQuestion = create_model(
@@ -163,7 +170,13 @@ _SeasonDetail = create_model(
     visibility=(_Visibility, ...),
     question_set=(_QuestionSet, Field(description="시즌을 만들 때 고른 질문 세트(기록)")),
     reveal_at=(datetime, ...),
-    contribute_closes_at=(datetime, Field(description="질문 보태기 마감 = reveal_at - 72시간")),
+    contribute_closes_at=(
+        datetime,
+        Field(
+            description="질문 보태기 마감(#737): 주인이 정한 시각과 reveal_at 중 이른 것. "
+            "정하지 않았으면 reveal_at"
+        ),
+    ),
     past_season_at=(
         datetime,
         Field(description="지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)"),
@@ -304,6 +317,23 @@ _NEW_SEASON: Final[dict[str, Any]] = {
             ],
             "description": "없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다",
         },
+        "contribute_closes_at": {
+            "anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}],
+            "description": "참여자가 질문을 보탤 수 있는 마감(#737). 없거나 null이면 공개 때까지. "
+            "지금보다 늦고 reveal_at 이하",
+        },
+    },
+}
+_CONTRIBUTE_CLOSES_AT_CHANGE: Final[dict[str, Any]] = {
+    "title": "ContributeClosesAtChange",
+    "type": "object",
+    "required": ["contribute_closes_at"],
+    "properties": {
+        "contribute_closes_at": {
+            "anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}],
+            "description": "UTC 오프셋 포함 ISO 8601. null이면 공개 때까지. 지금보다 늦고 "
+            "reveal_at 이하",
+        },
     },
 }
 _REVEAL_AT_CHANGE: Final[dict[str, Any]] = {
@@ -440,12 +470,16 @@ _CHANGE_STATUS: Final = {
     "question_holds_last_visible_answer": 409,
     "invalid_body": 400,
     "invalid_reveal_at": 400,
+    "invalid_contribute_closes_at": 400,
     "invalid_past_season_at": 400,
     "invalid_zone": 400,
     "invalid_zone_index": 400,
     "invalid_visibility": 400,
     "invalid_title": 400,
     "invalid_question_text": 400,
+    "not_contributor": 403,
+    "contribute_closed": 409,
+    "question_text_blocked": 400,
 }
 
 
@@ -455,7 +489,8 @@ def _deps(request: Request) -> SeasonDeps | None:
 
 
 def _questions(view: service.SeasonView, *, detail: bool = False) -> list[dict[str, Any]]:
-    """`detail`이면 `SeasonDetail`의 일곱 키(`archived`, `has_answers` 더함), 아니면 다섯 키."""
+    """`detail`이면 `SeasonDetail`의 여덟 키(`archived`, `has_answers`, `added_by_nickname` 더함,
+    #737), 아니면 다섯 키."""
     shown = [
         {
             "id": str(q.id),
@@ -470,6 +505,7 @@ def _questions(view: service.SeasonView, *, detail: bool = False) -> list[dict[s
         for item, q in zip(shown, view.questions, strict=True):
             item["archived"] = q.state == "archived"
             item["has_answers"] = q.has_answers
+            item["added_by_nickname"] = q.added_by_nickname
     return shown
 
 
@@ -483,7 +519,7 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
         "visibility": view.visibility,
         "question_set": view.question_set,
         "reveal_at": iso(view.reveal_at),
-        "contribute_closes_at": iso(rules.contribute_closes_at(view.reveal_at)),
+        "contribute_closes_at": iso(view.contribute_closes_at),
         "past_season_at": iso(rules.past_season_at(view.reveal_at, view.past_season_interval)),
         "created_at": iso(view.created_at),
         "invite_code": view.shown_invite_code,
@@ -537,7 +573,7 @@ def invite_season(
         400: {
             "description": "`invalid_body`, `invalid_title`, `invalid_theme`, "
             "`invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, "
-            "`invalid_question_set`"
+            "`invalid_question_set`, `invalid_contribute_closes_at`"
         },
         **UNAUTHORIZED_DOC,
         **TOO_MANY_DOC,
@@ -690,6 +726,25 @@ async def _change(request: Request, season_id: str, change: _Change) -> Response
 )
 async def change_reveal_at(request: Request, season_id: str) -> Response:
     return await _change(request, season_id, service.change_reveal_at)
+
+
+@seasons_router.put(
+    "/seasons/{season_id}/contribute-closes-at",
+    response_model=_SeasonResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_contribute_closes_at`"},
+        409: {"description": "`season_revealed`, `season_closed`"},
+        **_CHANGE_DOCS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _CONTRIBUTE_CLOSES_AT_CHANGE}},
+        }
+    },
+)
+async def change_contribute_closes_at(request: Request, season_id: str) -> Response:
+    return await _change(request, season_id, service.change_contribute_closes_at)
 
 
 @seasons_router.put(
@@ -908,6 +963,126 @@ async def reopen_season(request: Request, season_id: str) -> Response:
 @seasons_router.delete("/seasons/{season_id}", status_code=204, responses=_MANAGE_DOCS)
 async def delete_season(request: Request, season_id: str) -> Response:
     return await _manage(request, service.delete_season, season_id=season_id)
+
+
+# ---------------------------------------------------------------- 질문 보태기 (#737)
+
+_ContributedQuestion = create_model(
+    "ContributedQuestion", __config__=CLOSED, question_id=(uuid.UUID, ...)
+)
+_CONTRIBUTE_CHANGE: Final[dict[str, Any]] = {
+    "title": "ContributedQuestionChange",
+    "type": "object",
+    "description": "키 묶음이 정확히 `{text}`, `{zone}`, `{text, zone}` 중 하나",
+    "properties": {
+        "text": _QUESTION_TEXT_SCHEMA,
+        "zone": {"type": "string", "enum": ["past", "present", "future"]},
+    },
+}
+_CONTRIBUTE_DOCS: Final[dict[int | str, dict[str, Any]]] = {
+    400: {
+        "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, "
+        "`question_text_blocked`"
+    },
+    **UNAUTHORIZED_DOC,
+    403: {"description": "`not_contributor`"},
+    **NOT_FOUND_DOC,
+    409: {
+        "description": "`season_revealed`, `season_closed`, `contribute_closed`, "
+        "`duplicate_question`, `too_many_questions`, `question_locked`, `last_question`"
+    },
+    **UNAVAILABLE_DOC,
+}
+
+
+async def _contribute(
+    request: Request,
+    call: Callable[[AsyncSession, uuid.UUID, SeasonDeps], Awaitable[Any]],
+    *,
+    ok: Callable[[Any], Response],
+) -> Response:
+    """보태기 세 엔드포인트의 공통 흐름: 인증(401, 쿠키면 CSRF 403) → 서비스. 시즌 잠금·`clock()`·
+    검사는 서비스가 한다. 거절은 `Refused`의 코드 그대로 응답한다."""
+    deps = _deps(request)
+    if deps is None:
+        return unavailable()
+
+    async def work(session: AsyncSession, user_id: uuid.UUID, _now: datetime) -> Any:
+        return await call(session, user_id, deps)
+
+    result = await logged_in(request, deps, work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return error(_CHANGE_STATUS[result.code], result.code)
+    return ok(result)
+
+
+@invites_router.post(
+    "/{code}/questions",
+    status_code=201,
+    response_model=_ContributedQuestion,
+    responses=_CONTRIBUTE_DOCS,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _NEW_QUESTION}},
+        }
+    },
+)
+async def contribute_question(request: Request, code: str) -> Response:
+    body = await json_object(request)
+
+    async def call(session: AsyncSession, user_id: uuid.UUID, deps: SeasonDeps) -> Any:
+        return await service.contribute_question(
+            session, user_id, code, body, deps.clock, deps.profanity_problem
+        )
+
+    return await _contribute(
+        request,
+        call,
+        ok=lambda made: JSONResponse({"question_id": str(made)}, status_code=201),
+    )
+
+
+@invites_router.patch(
+    "/{code}/questions/{question_id}",
+    status_code=204,
+    responses=_CONTRIBUTE_DOCS,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _CONTRIBUTE_CHANGE}},
+        }
+    },
+)
+async def change_contributed_question(request: Request, code: str, question_id: str) -> Response:
+    body = await json_object(request)
+
+    async def call(session: AsyncSession, user_id: uuid.UUID, deps: SeasonDeps) -> Any:
+        return await service.change_contributed_question(
+            session,
+            user_id,
+            code,
+            parse_uuid(question_id),
+            body,
+            deps.clock,
+            deps.profanity_problem,
+        )
+
+    return await _contribute(request, call, ok=lambda _: Response(status_code=204))
+
+
+@invites_router.delete(
+    "/{code}/questions/{question_id}", status_code=204, responses=_CONTRIBUTE_DOCS
+)
+async def delete_contributed_question(request: Request, code: str, question_id: str) -> Response:
+    async def call(session: AsyncSession, user_id: uuid.UUID, deps: SeasonDeps) -> Any:
+        return await service.delete_contributed_question(
+            session, user_id, code, parse_uuid(question_id), deps.clock
+        )
+
+    return await _contribute(request, call, ok=lambda _: Response(status_code=204))
 
 
 @invites_router.get(

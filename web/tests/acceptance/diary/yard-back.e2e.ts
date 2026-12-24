@@ -278,18 +278,18 @@ test.describe("yard back from a yard opened on the diary season page", () => {
       await paperField(page).pressSequentially(" 더");
       await expect(closeWithoutEditing(page)).toBeVisible();
       if (how === "app_close") {
-        // 바뀐 글 → 버릴지 묻는 시트 → "그만 고치기" → 내 답 읽기 → 닫기
+        // 바뀐 글 → 버릴지 묻는 시트 → "나가기" → 내 답 읽기 → 닫기
         await closeWithoutEditing(page).click();
         await page
-          .getByRole("button", { name: "그만 고치기", exact: true })
+          .getByRole("button", { name: "나가기", exact: true })
           .click();
         await expect(answerMore(page)).toBeVisible();
         await closeReadMode(page).first().click();
       } else {
-        // 뒤로 = × (03 Esc·뒤로). 시트가 뜨면 "그만 고치기" → 내 답 읽기 → 뒤로
+        // 뒤로 = × (03 Esc·뒤로). 시트가 뜨면 "나가기" → 내 답 읽기 → 뒤로
         await page.goBack();
         await page
-          .getByRole("button", { name: "그만 고치기", exact: true })
+          .getByRole("button", { name: "나가기", exact: true })
           .click();
         await expect(closeWithoutEditing(page), "고치기가 닫혔다").toHaveCount(
           0,
@@ -483,9 +483,9 @@ test.describe("season became unopenable while the diary season page was open (Q1
   });
 });
 
-// --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17): 내가 주인인 시즌의 마당에서 "관리", 관리에서 시즌 닫기, 초대 시트 ---
+// --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17): 내가 주인인 시즌의 마당에서 "관리", 관리에서 답 받기 멈추기, 초대 시트 ---
 // flows 11 "마당 ← (12-17 #544)" 셋째 줄 "질문 시트, 읽기 시트, 넘겨보기, 초대 시트, '관리' 등을 열고 닫은 뒤 → 들어온 곳".
-// 관리 화면 공개 이름은 flow-04 README: 마당 머리 버튼 "관리", 관리 heading "시즌 관리", 맨 아래 "시즌 닫기" → 확인 시트 "시즌 닫기",
+// 관리 화면 공개 이름은 flow-04 README: 마당 머리 버튼 "관리", 관리 heading "시즌 관리", 맨 아래 "답 받기 멈추기" → 확인 시트 "답 받기 멈추기",
 // 관리 ←는 화면 위·왼쪽의 아이콘 버튼(이름 보지 않음, flow-04와 같다). 초대 시트는 dialog "초대장 보내기"(flow-04 helpers, #737).
 
 /** 내가 주인인 공개 전 링크 시즌(가짜 owned: 관리 화면 요청까지 흉내 낸다) */
@@ -539,10 +539,10 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
     await goToYard(page, T_YEAR_END);
     const yardPath = pathname(page);
     await openManageFromYard(page, yardPath);
-    await page.getByRole("button", { name: "시즌 닫기", exact: true }).click();
+    await page.getByRole("button", { name: "답 받기 멈추기", exact: true }).click();
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "시즌 닫기", exact: true })
+      .getByRole("button", { name: "답 받기 멈추기", exact: true })
       .click();
     await expect
       .poll(() => api.callsTo("POST /seasons/{id}/close").length)
@@ -649,7 +649,7 @@ test.describe("manage back when manage was opened by its address (QA 5차)", () 
 // --- 혼자 시즌 주인의 "시즌 관리 열기" 링크로 간 관리(QA 6차 반려 12-17) ---
 // requirements/diary.md: 혼자 시즌도 다이어리 시즌 안 화면에 마당 길이 있다. flows 11 "마당 ← (12-17 #544)" 셋째 줄("관리" 등을 열고 닫은 뒤 → 들어온 곳).
 // 링크 공개 이름은 flow-02/solo-note.e2e.ts(0-15, 문구 solo-season-logout-copy.md 2절): 질문 시트 [함께한 사람]의
-// 링크(또는 버튼) "시즌 관리 열기, 링크 시즌으로 바꾸는 곳". 혼자 시즌 공개 전 관리에는 "시즌 닫기"가 없다(flow-04 manage.e2e.ts 혼자 전).
+// 링크(또는 버튼) "시즌 관리 열기, 링크 시즌으로 바꾸는 곳". 혼자 시즌 공개 전 관리에는 "답 받기 멈추기"가 없다(flow-04 manage.e2e.ts 혼자 전).
 
 /** 내가 주인인 공개 전 혼자 시즌(가짜 solo + owned: GET /invites/{code} 404, 마당은 GET /seasons로 찾는다) */
 const SOLO_OWNED: SeedSeason = { ...solo(), code: "S0X0-NT26", owned: true };

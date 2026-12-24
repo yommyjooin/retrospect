@@ -1,5 +1,5 @@
 // #730 8번 "8B"(대표 12-23 원문 "8b번: 8b"): 시즌 관리 정보 표의 줄은 이름이 위, 값이 아래. 값은 줄 폭을 쓴다.
-// 날짜 값(공개일·지난 시즌으로)은 390 폭에서 한 줄. 시즌 이름은 줄이지 않는다(Q10-15). 바꿀 수 있는 줄의 ›는 값 줄 오른쪽·세로 가운데.
+// 날짜 값(공개일·답 받는 기간)은 390 폭에서 한 줄. 시즌 이름은 줄이지 않는다(Q10-15). 바꿀 수 있는 줄의 ›는 값 줄 오른쪽·세로 가운데.
 // 잠긴 줄은 › 없음. 줄 순서·접근 이름·날짜 글자 규칙은 그대로.
 // 명세: docs/design/flows/10-season-manage.md 10-B "관리 정보 표의 줄 모양"(12-23 8B), 16-owner-decisions.md "미리 보기 모양 3·4·8번".
 // 값: design/current/feedback-730d.md "정함 기록" 표 "8B". 날짜 글자는 0-16 규칙(../date-rule/date-label.ts)으로 날짜만 본다.
@@ -15,14 +15,15 @@ import { bottom, centerY, right } from './measure-b';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR', viewport: W390 });
 
-const LABELS = ['시즌 이름', '질문', '공개일', '공개일 질문', '지난 시즌으로', '누가'] as const;
+// 12-24 #737 flows 10 "화면 이름" 1: 앞 판 줄 이름 "지난 시즌으로"
+const LABELS = ['시즌 이름', '질문', '공개일', '공개일 질문', '답 받는 기간', '누가'] as const;
 type Label = (typeof LABELS)[number];
 
 const REVEALED_AT = '2026-12-01T19:00:00+09:00';
 
 /** 바꿀 수 있는 줄의 단추 */
 const editable = (p: Page, label: Label): Locator =>
-	label === '지난 시즌으로' ? p.getByRole('button', { name: /^지난 시즌으로/ }) : manageRow(p, label);
+	label === '답 받는 기간' ? p.getByRole('button', { name: /^답 받는 기간/ }) : manageRow(p, label);
 
 interface RowMeasure {
 	row: Box;
@@ -191,12 +192,18 @@ test.describe('season manage info rows: name above, value below (#730 8B)', () =
 			await openManage(page, seed);
 			for (const [label, at] of [
 				['공개일', reveal],
-				['지난 시즌으로', past]
+				['답 받는 기간', past]
 			] as const) {
 				const m = await measureRow(page, label);
-				const want = dayLabel(at, NOW, { weekday: true });
+				// "답 받는 기간" 값에는 요일이 없다(12-24 #737 PM 결정, 390에서 한 줄). 공개일은 그대로 요일이 있다
+				const period = label === '답 받는 기간';
+				const want = dayLabel(at, NOW, { weekday: !period });
 				expect(hasDayLabel(m.valueText, want), `${label} 값 "${m.valueText}"에 날짜 "${want}"`).toBe(true);
 				expect(m.valueText, `${label}: 날짜 뒤에 시각이 있다`).toMatch(/시/);
+				if (period) {
+					expect(m.valueText, `${label}: 요일 없음`).not.toMatch(/요일/);
+					expect(m.valueText.trim(), `${label}: "까지"로 끝난다`).toMatch(/까지$/);
+				}
 				expect(m.valueLines, `${label} 값 "${m.valueText}"는 한 줄`).toBe(1);
 			}
 		});

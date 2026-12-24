@@ -4,7 +4,7 @@
 """
 
 from app.features.seasons.api import SeasonDeps, invite_season, invites_router, seasons_router
-from app.features.seasons.rules import is_revealed
+from app.features.seasons.rules import contribute_closes_at, is_revealed
 from app.features.seasons.service import (
     AFTER_REVEAL,
     SeasonView,
@@ -17,6 +17,7 @@ __all__ = [
     "AFTER_REVEAL",
     "SeasonDeps",
     "SeasonView",
+    "contribute_closes_at",
     "find_by_invite_code",
     "find_invite_with_owner_nickname",
     "invite_season",

@@ -42,6 +42,7 @@ import {
   readerCardOrder,
   retryButton,
   revealCard,
+  revealHeading,
   unfold,
   wholeDom,
   writeLines,
@@ -285,10 +286,15 @@ test.describe("reveal question card (3-4)", () => {
     await openReadSheet(page);
     const card = revealCard(page);
     await expect(card).toBeVisible();
-    await expect(card).toContainText("공개일 질문");
     await expect(card).toContainText(REVEAL_QUESTION.text);
+    // 12-24 #737 Q7-737g: 글 "공개일 질문"은 묶음 머리글이다. 다른 질문 → 머리글 → 공개일 질문 카드
+    const heading = revealHeading(page);
+    await expect(heading).toBeVisible();
+    const row = foldRow(page, REVEAL_QUESTION);
+    expect(await comesBefore(heading, row), "머리글 아래 카드").toBe(true);
     for (const x of [q(0), q(1), q(2)]) {
-      expect(await comesBefore(foldRow(page, x), card), x.text).toBe(true);
+      expect(await comesBefore(foldRow(page, x), heading), x.text).toBe(true);
+      await expect(card, "묶음에 다른 질문이 없다").not.toContainText(x.text);
     }
   });
 
@@ -300,21 +306,32 @@ test.describe("reveal question card (3-4)", () => {
     await openYard(page);
     await openReadSheet(page);
 
-    const cards = revealCard(page);
+    // 12-24 #737 Q7-737g: 머리글과 묶음은 하나, 카드는 그 안에 질문마다 하나(position 오름차순)
+    const group = revealCard(page);
+    await expect(group).toHaveCount(1);
+    await expect(revealHeading(page)).toHaveCount(1);
     const orderedTexts = [REVEAL_QUESTION.text, ...extra];
-    await expect(cards).toHaveCount(orderedTexts.length);
+    const row = (text: string) =>
+      group.getByRole("button", { name: text, exact: true });
+    // #714: 읽는 사람의 공개일 질문 카드도 접힌 줄이고 칩이 없다
+    for (const text of orderedTexts) {
+      await expect(row(text), text).toHaveCount(1);
+      await expect(row(text), text).toBeVisible();
+      await expect(row(text), text).toHaveAttribute("aria-expanded", "false");
+    }
+    await expect(group.getByRole("button", { name: CHIP_NAME })).toHaveCount(0);
     for (const [index, text] of orderedTexts.entries()) {
-      await expect(cards.nth(index)).toContainText(text);
-      // #714: 읽는 사람의 공개일 질문 카드도 접힌 줄이고 칩이 없다
-      await expect(
-        cards.nth(index).getByRole("button", { name: text, exact: true }),
-      ).toBeVisible();
-      await expect(
-        cards.nth(index).getByRole("button", { name: CHIP_NAME }),
-      ).toHaveCount(0);
+      const next = orderedTexts[index + 1];
+      if (next === undefined) continue;
+      expect(await comesBefore(row(text), row(next)), `${text} → ${next}`).toBe(
+        true,
+      );
     }
     for (const question of [q(0), q(1), q(2)]) {
-      expect(await comesBefore(foldRow(page, question), cards.first())).toBe(true);
+      expect(
+        await comesBefore(foldRow(page, question), revealHeading(page)),
+        question.text,
+      ).toBe(true);
     }
   });
 

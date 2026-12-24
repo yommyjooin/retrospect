@@ -7,6 +7,8 @@
 (`clock() + 1시간 <= reveal_at <= clock() + 365일`) 400 invalid_reveal_at.
 
 - 성공: `200 {"season": SeasonDetail}`. `reveal_at`만 바뀌고 두 계산 시각은 새 값에서 다시 계산.
+  여기 시즌은 보태기 마감을 정하지 않아 마감이 새 `reveal_at`이다(#737). 마감을 정한 시즌은
+  `test_contribute_deadline.py`.
   다른 필드·질문은 그대로. 같은 값도 범위 안이면 200.
 - 실패한 요청은 아무것도 바꾸지 않는다. 성공 요청 쿼리 수 5 이하(#280에서 4 → 5).
 - naive clock의 503 순서는 `POST /seasons`와 같다. 세션 쿠키 CSRF는 auth "웹 세션".
@@ -38,7 +40,6 @@ from tests.acceptance.support import (
 from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory, Person
 from tests.acceptance.support_lists import count_queries
 from tests.acceptance.support_settings import (
-    CLOSES,
     COMPUTED_KEYS,
     HOUR,
     PAST,
@@ -92,11 +93,11 @@ def test_the_computed_times_are_recalculated_from_the_new_reveal_at(
 ) -> None:
     new = aapi.clock() + timedelta(days=50, microseconds=1)
     season = season_ok(put(aapi, sw, new))
-    assert instant(season["contribute_closes_at"]) == new - CLOSES
+    assert instant(season["contribute_closes_at"]) == new
     assert instant(season["past_season_at"]) == new + PAST
     assert instant(season["contribute_closes_at"]) != instant(sw.season["contribute_closes_at"])
     again = detail(aapi, sw)
-    assert instant(again["contribute_closes_at"]) == new - CLOSES
+    assert instant(again["contribute_closes_at"]) == new
     assert instant(again["past_season_at"]) == new + PAST
 
 
@@ -106,7 +107,7 @@ def test_moving_reveal_at_earlier_also_recalculates_the_computed_times(
     new = aapi.clock() + HOUR + timedelta(minutes=5)
     assert new < sw.reveal_at
     season = season_ok(put(aapi, sw, new))
-    assert instant(season["contribute_closes_at"]) == new - CLOSES
+    assert instant(season["contribute_closes_at"]) == new
     assert instant(season["past_season_at"]) == new + PAST
 
 
@@ -384,7 +385,7 @@ def test_reveal_at_change_is_accepted_if_and_only_if_within_one_hour_to_365_days
         if hour_us <= delta_us <= year_us:
             season = season_ok(r)
             assert instant(season["reveal_at"]) == new
-            assert instant(season["contribute_closes_at"]) == new - CLOSES
+            assert instant(season["contribute_closes_at"]) == new
             assert instant(season["past_season_at"]) == new + PAST
         else:
             assert_error(r, 400, "invalid_reveal_at")

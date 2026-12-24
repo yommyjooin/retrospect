@@ -16,6 +16,7 @@ import {
 } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
+import { NO_CONTRIBUTE } from './contribute';
 import type { PatchQuestionBodyWire, QuestionSetWire, VisibilityWire, ZoneWire } from './manage-wire';
 
 export interface OwnedQuestion {
@@ -36,6 +37,8 @@ export interface OwnedSeason {
 	readonly title: string;
 	readonly theme: string | null;
 	readonly revealAt: string;
+	/** 질문 추가 마감(서버 값, 시즌 주인이 정했거나 공개 시각, #737). 공개 시각과 같으면 "공개될 때까지" */
+	readonly contributeClosesAt: string;
 	readonly transitionAt: string;
 	readonly visibility: VisibilityWire;
 	readonly questionSet: QuestionSetWire | null;
@@ -53,6 +56,7 @@ export function toOwned(w: SeasonDetailWire): OwnedSeason {
 		title: w.title,
 		theme: w.theme,
 		revealAt: w.reveal_at,
+		contributeClosesAt: w.contribute_closes_at,
 		transitionAt: w.past_season_at,
 		visibility: w.visibility === 'private' ? 'private' : 'link',
 		// n일 챌린지는 이 화면에서 고를 수 없는 값이라 세트 이름 없음으로 둔다(계약 #172, 로드맵 22)
@@ -120,7 +124,7 @@ export function ownerYard(
 			ownerNickname: null
 		},
 		// 연출 본 기록은 시즌 요약에만 있다(GET /seasons에 없음). 흐름 03이 주인 마당에서 쓸 때 요약을 받는다
-		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false }
+		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, contribute: NO_CONTRIBUTE, questionMeta: new Map() }
 	};
 }
 
@@ -136,6 +140,10 @@ export interface ManageRules {
 	readonly revealQuestion: boolean;
 	readonly transitionAt: boolean;
 	readonly visibility: boolean;
+	/** "질문 추가하기" 줄이 있다(링크 시즌만, 혼자 시즌은 줄이 없다) */
+	readonly contributeRow: boolean;
+	/** 그 줄을 눌러 정할 수 있다(공개 전·열린 시즌. 마감이 지난 뒤에도 미룰 수 있다) */
+	readonly contribute: boolean;
 	readonly invite: boolean;
 	/** 질문 더하기·고치기·순서(공개 전·열린 시즌) */
 	readonly addQuestions: boolean;
@@ -153,6 +161,8 @@ export function manageRules(s: OwnedSeason, nowMs: number): ManageRules {
 		transitionAt: !passed,
 		// 공개 전에만. 링크 → 혼자는 남의 답이 없을 때만(12-06 13·14차)
 		visibility: !revealed && (s.visibility === 'private' || !s.othersAnswered),
+		contributeRow: s.visibility === 'link',
+		contribute: s.visibility === 'link' && !revealed && !s.closed,
 		invite: s.visibility === 'link',
 		addQuestions: !revealed && !s.closed,
 		bottom: s.closed ? (revealed ? null : 'reopen') : s.othersAnswered ? 'close' : 'delete'
@@ -197,6 +207,12 @@ async function manage(
 /** 공개일 바꾸기, 계약 PUT /seasons/{season_id}/reveal-at(#172). 응답 {season}에서 전환일도 다시 계산돼 온다 */
 export const changeRevealAt = (id: string, body: RevealAtBodyWire) =>
 	manage('PUT', '/seasons/{season_id}/reveal-at', { season_id: id }, body);
+
+/**
+ * 질문 추가 마감 정하기, 계약 PUT /seasons/{season_id}/contribute-closes-at(#737). 본문 {"contribute_closes_at": ISO | null}, null은 공개될 때까지.
+ */
+export const changeContributeCloses = (id: string, contributeClosesAt: string | null) =>
+	manage('PUT', '/seasons/{season_id}/contribute-closes-at', { season_id: id }, { contribute_closes_at: contributeClosesAt });
 
 /** "누가" 바꾸기, 계약 PUT /seasons/{season_id}/visibility(#172) */
 export const changeVisibility = (id: string, body: VisibilityBodyWire) =>

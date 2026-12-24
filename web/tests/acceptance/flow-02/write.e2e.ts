@@ -13,14 +13,14 @@ import {
 	closeWithoutEditing,
 	closeWriter,
 	editButton,
-	expectBackInYard,
+	expectOnSheet,
+	expectOnSheetThenBackToYard,
 	leaveButton,
 	meButton,
 	myAnswerRow,
 	nicknameField,
 	editRow,
 	openRow,
-	openSheet,
 	openYard,
 	paper,
 	replaceText,
@@ -61,7 +61,7 @@ test.describe('writing a new answer (3-1, 3-3, 3-5)', () => {
 		await paper(page).pressSequentially(BODY);
 		await leaveButton(page).click();
 		await expect(toast(page, '남겼어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(1);
 		expect(api.mine[0]?.body).toBe(BODY);
 		// 3-3: 내 사람이 서고, 다른 사람이 앞모습·닉네임으로 바뀐다(12-05 Q0-7)
@@ -78,7 +78,7 @@ test.describe('writing a new answer (3-1, 3-3, 3-5)', () => {
 		await paper(page).pressSequentially(BODY);
 		await leaveButton(page).click();
 		await expect(toast(page, '남겼어요')).toBeVisible();
-		await openSheet(page);
+		await expectOnSheet(page);
 		await expect(myAnswerRow(page, q(0))).toBeVisible();
 		await expect(writeRow(page, q(0))).toHaveCount(0);
 	});
@@ -207,7 +207,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 		await replaceText(page, NEW);
 		await saveButton(page).click();
 		await expect(toast(page, '고쳐 남겼어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		const patches = api.callsTo('PATCH /answers/{answer_id}');
 		expect(patches).toHaveLength(1);
 		expect(patches[0]?.path).toBe(`/answers/${id}`);

@@ -171,7 +171,7 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 - `../madang-delete/fixtures.ts` `openMineAfter`: 펼친 줄 내 카드로. `writeChipIn` → `foldRowIn`. `flow.e2e.ts` 지운 뒤 칩 검사 → 줄 이름 검사.
 - `../face-change/everywhere.e2e.ts`: 내 카드는 `myCards`로.
 - `../read-sheet-people/me-mark.e2e.ts` `my_answer_card_shows_my_nickname_with_the_me_mark`: 내 카드의 접근 이름(`^털실(나), `) 검사를 뺌(content-writer). `unfold.e2e.ts`: "쓰기" 칩 → 줄 이름.
-- `../flow-03-flip/flip-write-and-failure.e2e.ts`, `../writer-esc/writer-esc.e2e.ts`, `../history-entries/kakao-leave-unfinished.e2e.ts`(읽는 사람 쪽 둘), `../azit-visit/yard-link.e2e.ts`(내 카드로 열기, "그만 고치기" 뒤는 남은 것을 닫음): 여는 길.
+- `../flow-03-flip/flip-write-and-failure.e2e.ts`, `../writer-esc/writer-esc.e2e.ts`, `../history-entries/kakao-leave-unfinished.e2e.ts`(읽는 사람 쪽 둘), `../azit-visit/yard-link.e2e.ts`(내 카드로 열기, "나가기" 뒤는 남은 것을 닫음): 여는 길.
 - `../hanmadi/solo.e2e.ts`: `solo_season_question_flip_from_the_read_sheet_also_has_the_input`(입구 ② 내 답 카드 → 질문별 넘겨보기) → `solo_season_person_flip_from_the_read_sheet_people_tab_also_has_the_input`(입구 ③) + `solo_season_my_card_in_the_question_tab_opens_my_answer_edit_not_a_flip`. 07 혼자 시즌 절의 입구 표 ②는 #714 "잃는 것"과 부딪친다(planner에 알림).
 - `../azit-visit/helpers.ts`: `NOT_VISITABLE`(글) → `notVisibleBack`("돌아가기"). `states.e2e.ts`: `unknown_nickname_shows_the_not_visitable_line_with_a_back_control` → `unknown_nickname_shows_the_not_yet_visible_azit_with_a_back_control`, `not_visitable_screen_does_not_show_the_nickname_or_keepsakes` → `not_visitable_screen_shows_the_address_nickname_on_the_sign_but_no_keepsakes`, 같은 화면 시험은 닉네임을 `{N}`으로 바꿔 견주고 300ms 기다림을 heading 기다림으로. `principles.e2e.ts`: 알아보는 법만.
 - `../azit-visit/entry.e2e.ts`: `my_own_row_has_no_azit_link` → `my_own_row_has_the_same_link_to_my_own_azit`(11 자리 표 8).
@@ -191,5 +191,5 @@ PM이 12-23에 모두 답했다. 테스트는 아래 답을 따른다.
 8. 말풍선 ›: **그대로**(글자·그림 둘 다 받는다).
 9. r2 시안 카드 얼굴: **명세대로**(O의 얼굴 없음, 없는 닉네임에도 같은 화면).
 10. 한 통씩 넘겨 읽기 카드 쓴 사람: **링크다**(넘겨보기와 같은 규칙). 테스트를 하나 더했다.
-11. 내 카드에서 연 고치기의 "그만 고치기" 뒤: **3절대로 "내 답 읽기".** `../my-answer/edit-mode.e2e.ts`가 본다.
+11. 내 카드에서 연 고치기의 "나가기" 뒤: **3절대로 "내 답 읽기".** `../my-answer/edit-mode.e2e.ts`가 본다.
 12. 얼굴 묶음 공개 이름(`data-face-stack`, `data-face`): **받는다.**

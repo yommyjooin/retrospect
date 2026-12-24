@@ -13,8 +13,7 @@ from typing import Final
 # 공개일 바꾸기의 범위(`PUT /seasons/{season_id}/reveal-at` 5).
 _CHANGE_MIN_AHEAD: Final = timedelta(hours=1)
 _CHANGE_MAX_AHEAD: Final = timedelta(days=365)
-# 계산 시각(`SeasonDetail`): 질문 보태기 마감 = 공개 72시간 전, 지난 시즌 전환 = 공개 14일 뒤.
-_CONTRIBUTE_CLOSES_BEFORE: Final = timedelta(hours=72)
+# 계산 시각(`SeasonDetail`): 지난 시즌 전환 = 공개 14일 뒤. 보태기 마감은 시즌 주인이 정한다(#737).
 _PAST_SEASON_AFTER: Final = timedelta(days=14)
 
 
@@ -32,9 +31,13 @@ def reveal_at_change_ok(new: datetime, now: datetime) -> bool:
     return now + _CHANGE_MIN_AHEAD <= new <= now + _CHANGE_MAX_AHEAD
 
 
-def contribute_closes_at(reveal_at: datetime) -> datetime:
-    """질문 보태기 마감 = `reveal_at - 72시간`."""
-    return reveal_at - _CONTRIBUTE_CLOSES_BEFORE
+def contribute_closes_at(reveal_at: datetime, contribute_deadline: datetime | None) -> datetime:
+    """질문 보태기 마감(#737). 정하지 않았으면(`None`) `reveal_at`, 정했으면 둘 중 이른 시각.
+
+    공개일을 앞당겨 정한 값이 `reveal_at`보다 늦어져도 마감은 공개 뒤로 가지 않는다."""
+    if contribute_deadline is None:
+        return reveal_at
+    return min(contribute_deadline, reveal_at)
 
 
 def past_season_at(reveal_at: datetime, interval: timedelta = _PAST_SEASON_AFTER) -> datetime:

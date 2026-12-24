@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#737 시즌 관리 질문 목록 시안 (12-24)</title>
+<link rel="stylesheet" href="../../current/a4-base.css">
+<style>
+body{background:#0E1230;color:#fff;font-family:var(--f-body);padding:16px;display:block}
+.board{display:flex;flex-wrap:wrap;gap:20px;margin-bottom:28px;align-items:flex-start}
+.fig{width:390px}
+.fig .cap{font:700 14px/1.4 var(--f-body);padding:6px 0;color:#F5C842}
+.fig .note{font:400 13px/1.5 var(--f-body);color:#D8DCEF;padding:8px 2px}
+h2.opt{font:700 20px/1.4 var(--f-body);margin:12px 0 4px}
+p.lead{font:400 14px/1.6 var(--f-body);color:#D8DCEF;max-width:1000px;margin-bottom:12px}
+.desk{width:1280px;height:720px;background:var(--bg);display:flex;justify-content:center;overflow:hidden}
+.desk .col{position:relative;width:480px;height:720px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--focus:var(--link)}
+.desk .col .body{overflow:hidden}
+/* 머리 */
+.phone .top,.desk .top{background:var(--paper);color:var(--ink)}
+.top .ttl{font:var(--t-title)}
+.pill{min-height:48px;padding:0 18px;border-radius:24px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:var(--t-button-s);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pill.go{background:var(--cta);color:var(--cta-ink)}
+.link{min-height:48px;padding:0 10px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline}
+.link.err{color:var(--err)}
+.ft{font:var(--t-screen);margin:6px 0 4px;color:var(--ink)}
+.fsub{font:var(--t-meta);color:var(--meta);margin-bottom:6px;font-size:14px}
+/* 구역 머리글 */
+.zh{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font:700 var(--fs-2)/1.45 var(--f-body);color:var(--ink)}
+.zh svg{flex:none}
+/* 질문 줄 */
+.q{display:flex;align-items:center;gap:4px;min-height:56px;margin-bottom:8px;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:12px}
+.q .main{flex:1;min-width:0;min-height:56px;padding:8px 6px 8px 14px;border:0;background:none;text-align:left;font:400 16px/1.45 var(--f-body);color:var(--ink);display:block}
+.q .main .by{display:block;font:var(--t-meta);color:var(--meta);margin-top:2px}
+.q .chev{flex:none;width:36px;color:var(--meta);font-size:18px;text-align:center}
+.q.plain{padding:8px 14px}
+.q.plain .tx{flex:1;font:400 16px/1.45 var(--f-body)}
+.q.plain .by{display:block;font:var(--t-meta);color:var(--meta)}
+.q.open{flex-direction:column;align-items:stretch;gap:10px;padding:14px;background:var(--cta-soft)}
+.q.open .by{font:var(--t-meta);color:var(--meta)}
+.fld{min-height:72px;width:100%;padding:10px 12px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:var(--t-input);resize:none;display:block}
+.fld[disabled]{background:#EFEBDD;color:var(--sub)}
+.lockline{font:var(--t-meta);color:var(--sub);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.acts{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.addz{display:flex;align-items:center;gap:8px;min-height:48px;width:100%;padding:0 12px;margin-bottom:4px;border:2px dashed #8B8570;border-radius:12px;background:none;color:var(--link);font:700 var(--fs-3)/1.2 var(--f-body);text-align:left}
+.addz.in{border-style:solid;border-color:var(--ink);background:#fff;color:var(--ink);padding:0 4px 0 12px;font:var(--t-input)}
+.addz .typed{flex:1;font:400 16px/1.4 var(--f-body);color:var(--ink);padding:10px 0}
+.addz .caret{display:inline-block;width:2px;height:20px;background:var(--ink);vertical-align:middle;margin-left:1px}
+/* 편집 모드 */
+.minus{flex:none;width:48px;height:48px;display:grid;place-items:center;border:0;background:none}
+.minus i{width:24px;height:24px;border-radius:50%;background:var(--ink);display:grid;place-items:center;color:#fff;font:700 18px/1 var(--f-body)}
+.handle{flex:none;width:48px;min-height:48px;display:grid;place-items:center;border:0;background:none;color:#6F7480}
+.handle i{display:grid;grid-template-columns:repeat(2,5px);gap:4px}
+.handle i b{width:5px;height:5px;background:currentColor;display:block}
+.q.edit{padding:0}
+.q.edit .fld{flex:1;min-height:48px;height:auto;border:0;border-radius:0;padding:8px 4px;background:none;font:400 16px/1.45 var(--f-body)}
+.q.edit.lockd .tx{flex:1;padding:8px 4px;font:400 16px/1.45 var(--f-body);color:var(--sub)}
+.by{display:block}
+.hint{font:var(--t-meta);font-size:14px;color:var(--meta);margin:2px 0 4px}
+.badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border:1.5px solid var(--ink);border-radius:12px;background:var(--paper2);font:var(--t-meta-strong);color:var(--ink)}
+.asm{margin:10px 0 0;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--paper2);font:var(--t-meta);font-size:14px;color:var(--ink)}
+.toast{position:absolute;left:20px;right:20px;bottom:24px;min-height:48px;padding:6px 14px;border-radius:12px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:space-between;font:var(--t-button-s)}
+.toast button{border:0;background:none;color:#FFD966;font:var(--t-button-s);text-decoration:underline;min-height:48px;padding:0 8px}
+.scroll{flex:1;overflow:hidden;padding:0 20px;position:relative}
+</style></head><body>
+<h1 style="font:700 22px/1.4 var(--f-body);margin-bottom:4px">#737 시즌 관리 · 질문 목록 (12-24)</h1>
+<p class="lead">대표 12-24: "한 화면에서 다 하지 않고 이곳저곳에 있는 느낌". 아래 세 안은 모두 질문 목록 한 화면에서 더하기·고치기·보관·지우기·순서를 한다. 참여자 화면(1번)은 권한 규칙이 정해지기 전이라 모두 <b>가정</b>이다. 참고는 <code>references.md</code>(Google Keep·Notes·Reminders·Google Forms·Todoist·Prehook·카카오톡·Material). 이 화면의 문구는 임시이고 content-writer가 정한다.</p>
+<div id="root"></div>
+<script>
+const ART={
+ hourglass:["#######",".#####.","..###..","...#...","...#...","..###..",".#####.","#######"],
+ sun:["..#...#..","...###...","#.#####.#","..#####..","#.#####.#","...###...","..#...#.."],
+ star:["....#....","....#....","...###...","#########",".#######.","..#####..","..##.##..",".##...##."]};
+function ico(n,c){const a=ART[n],w=a[0].length,h=a.length;let r='';a.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch==='#')r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}));return `<svg aria-hidden="true" width="${w*2+4}" height="${h*2+4}" viewBox="-.5 -.5 ${w+1} ${h+1}" shape-rendering="crispEdges" fill="${c||'#141414'}">${r}</svg>`}
+const ZN={past:['지난날','hourglass'],now:['오늘','sun'],next:['다가올 날','star']};
+const Q=[
+ ['past','올해 나를 신나게 한 작은 물건이나 장소는?',''],
+ ['past','올해 새로 해 본 것은?','ans'],
+ ['past','올해 고마웠던 사람에게 한 줄','소영'],
+ ['now','요즘 하루 중 기다려지는 일이 있나요?',''],
+ ['now','지금의 나에게 이름을 붙인다면?',''],
+ ['next','내년 크리스마스, 어디서 누구와 무엇을 하고 있을까?','소영'],
+ ['next','내년에 만들고 싶은 습관이 있나요?','']];
+const zh=z=>`<h3 class="zh">${ico(ZN[z][1])}${ZN[z][0]}</h3>`;
+const by=(who,me)=>who&&who!=='ans'?`<span class="by">${me?'내가 더했어요':who+'이 더했어요'}</span>`:'';
+const status='<div class="status"><span>9:41</span><span></span></div>';
+const hd=(r)=>`<div class="top"><button class="ibtn" aria-label="뒤로 가기">←</button><h2 class="ttl">질문 목록</h2>${r||''}</div>`;
+const addRow=(z,mode)=>mode==='typing'?`<div class="addz in" role="group" aria-label="${ZN[z][0]}에 질문 더하기"><span class="typed">내년에 보고 싶은 얼굴은?<span class="caret"></span></span><button class="pill go" type="button">더하기</button></div>`:`<button class="addz" type="button" aria-label="${ZN[z][0]}에 질문 더하기">＋ 질문 더하기</button>`;
+const phone=(inner,cls)=>`<div class="phone paper theme-night ${cls||''}">${status}${inner}</div>`;
+const desk=(inner)=>{const t=document.createElement('template');t.innerHTML=inner;const h=t.content.firstChild.innerHTML.replace('<div class="status"><span>9:41</span><span></span></div>','');return `<div class="desk theme-night"><div class="col">${h}</div></div>`};
+const fig=(cap,body,note)=>`<div class="fig"><div class="cap">${cap}</div>${body}<p class="note">${note}</p></div>`;
+const dots='<i><b></b><b></b><b></b><b></b><b></b><b></b></i>';
+function openCard(q,{me,locked,who}){return `<div class="q open" role="group" aria-label="질문 고치기">
+ ${who?by(who,me):''}
+ <textarea class="fld" ${locked?'disabled':''} aria-label="질문 글">${q[1]}</textarea>
+ ${locked?'<p class="lockline">답이 있어 글은 고칠 수 없어요. 구역은 바꿀 수 있어요.</p>':''}
+ <div class="chips" role="radiogroup" aria-label="어느 때를 묻는 질문인가요?">${['past','now','next'].map(z=>`<button class="chip ${z===q[0]?'on':''}" role="radio" aria-checked="${z===q[0]}" type="button">${ZN[z][0]}</button>`).join('')}</div>
+ <div class="acts">${locked?'<button class="link" type="button">보관하기</button>':'<button class="link err" type="button">지우기</button>'}<span><button class="link" type="button">접기</button><button class="pill go" type="button">저장</button></span></div></div>`}
+function rowBtn(q,i,o){o=o||{};const mine=o.mine&&q[2]===o.mine;return `<div class="q"><button class="main" type="button" aria-label="${q[1]}, 고치기">${q[1]}${by(q[2],mine)}</button><span class="chev" aria-hidden="true">⌄</span></div>`}
+function rowPlain(q,o){const mine=o&&o.mine&&q[2]===o.mine;return `<div class="q plain"><span class="tx">${q[1]}${by(q[2],mine)}</span></div>`}
+
+/* ===== 안 A: 모드 없이, 줄이 그 자리에서 열린다 ===== */
+function listA(role,openIdx,addTyping){
+ let h='';
+ ['past','now','next'].forEach(z=>{h+=zh(z);
+  Q.forEach((q,i)=>{if(q[0]!==z)return;
+   const mine=role==='part'?'소영':null, editable=role==='owner'||q[2]===mine;
+   if(i===openIdx)h+=openCard(q,{me:role==='part',locked:q[2]==='ans',who:q[2]==='ans'?'':q[2]});
+   else h+=editable?rowBtn(q,i,{mine}):rowPlain(q,{mine});});
+  h+=addRow(z,addTyping===z?'typing':'');});
+ return h}
+const A1=phone(hd()+`<div class="scroll"><p class="hint">줄을 누르면 그 자리에서 고쳐요. 줄을 길게 눌러 끌면 순서가 바뀌어요.</p>${listA('owner',-1)}</div>`);
+const A2=phone(hd()+`<div class="scroll">${listA('owner',0,'now')}</div>`);
+const A3=phone(hd()+`<div class="scroll">${listA('owner',1)}</div>`);
+const A4=phone(hd()+`<div class="scroll"><p class="hint">내가 더한 질문만 고칠 수 있어요.</p>${listA('part',5)}</div>`);
+
+/* ===== 안 B: 편집 하나에 다 모으기 ===== */
+function listB(role,edit,typing){
+ let h='';const mine='소영';
+ ['past','now','next'].forEach(z=>{h+=zh(z);
+  Q.forEach((q,i)=>{if(q[0]!==z)return;
+   const can=role==='owner'||q[2]===mine, locked=q[2]==='ans';
+   if(!edit){h+=rowPlain(q,{mine:role==='part'?mine:null});return}
+   if(!can){h+=rowPlain(q,{});return}
+   h+=`<div class="q edit${locked?' lockd':''}"><button class="minus" type="button" aria-label="${q[1]} ${locked?'보관하기':'빼기'}"><i>−</i></button>
+    ${locked?`<span class="tx">${q[1]}<span class="by">답이 있어 글은 그대로 둬요</span></span>`:`<textarea class="fld" rows="${q[1].length>20?2:1}" aria-label="질문 글">${q[1]}</textarea>`}
+    ${role==='owner'?`<button class="handle" type="button" aria-label="${q[1]} 옮기기">${dots}</button>`:''}</div>`;});
+  if(edit)h+=`<div class="addz in" role="group" aria-label="${ZN[z][0]}에 새 질문"><span class="typed" style="color:var(--meta)">${typing===z?'내년에 보고 싶은 얼굴은?<span class="caret"></span>':'새 질문'}</span></div>`;});
+ return h}
+const B1=phone(hd('<button class="pill" type="button">편집</button>')+`<div class="scroll">${listB('owner',false)}</div>`);
+const B2=phone(hd('<button class="pill go" type="button">완료</button>')+`<div class="scroll"><p class="hint">글을 눌러 고치고, 빈 줄에 새 질문을 써요.</p>${listB('owner',true,'now')}</div>`);
+const B3=phone(hd('<button class="pill go" type="button">완료</button>')+`<div class="scroll"><p class="hint">내가 더한 질문만 고칠 수 있어요.</p>${listB('part',true)}</div>`);
+
+/* ===== 안 C: 지금 구조 + 더하기만 줄 안으로 ===== */
+function listC(role,edit,typing){
+ let h='';const mine='소영';
+ ['past','now','next'].forEach(z=>{h+=zh(z);
+  Q.forEach((q,i)=>{if(q[0]!==z)return;
+   const can=role==='owner'||q[2]===mine;
+   if(edit){ if(!can){h+=rowPlain(q,{});return}
+    h+=`<div class="q edit"><button class="minus" type="button" aria-label="${q[1]} ${q[2]==='ans'?'보관하기':'빼기'}"><i>−</i></button><span class="tx" style="flex:1;padding:8px 4px;font:400 16px/1.45 var(--f-body)">${q[1]}${by(q[2],false)}</span>${role==='owner'?`<button class="handle" type="button" aria-label="${q[1]} 옮기기">${dots}</button>`:''}</div>`;}
+   else h+=can?rowBtn(q,i,{mine:role==='part'?mine:null}):rowPlain(q,{mine:role==='part'?mine:null});});
+  if(!edit)h+=addRow(z,typing===z?'typing':'');});
+ return h}
+const C1=phone(hd('<button class="pill" type="button">편집</button>')+`<div class="scroll">${listC('owner',false,'now')}</div>`);
+const C2=phone(hd('<button class="pill go" type="button">완료</button>')+`<div class="scroll">${listC('owner',true)}</div><div class="toast" role="status"><span>질문을 뺐어요</span><button type="button">되돌리기</button></div>`);
+const C3=phone(hd()+`<div class="scroll"><p class="hint">내가 더한 질문만 고칠 수 있어요.</p>${listC('part',false)}</div>`);
+
+const sec=(t,lead,figs)=>`<h2 class="opt">${t}</h2><p class="lead">${lead}</p><div class="board">${figs}</div>`;
+document.getElementById('root').innerHTML=
+ sec('안 A. 모드 없이, 줄이 그 자리에서 열린다 (추천)','더하기·고치기·보관·지우기가 목록 위에서 끝난다. 편집 단추와 ≡ 손잡이가 없다. 순서는 줄을 길게 눌러 끌거나(Reminders·Notes), 스크린리더·키보드에서는 줄 "위로·아래로 옮기기" 동작으로 한다. 가정: 길게 눌러 끌기가 ≡보다 늦게 발견된다. 12-22 대표가 정한 "편집 모드에서만 ≡"를 되돌리는 안이다.',
+  fig('A1 시즌 주인 · 평소',A1,'줄이 하나의 단추다(누르는 곳 하나). 구역마다 끝에 "＋ 질문 더하기" 줄. 구역이 정해져 있어 더하기에 구역 고르기가 없다.')+
+  fig('A2 시즌 주인 · 줄 열림 + 더하는 중',A2,'열린 줄: 글 칸, 구역 고르기, 지우기, 접기, 저장. 오늘 구역 끝은 입력칸이 열려 있다(그 자리에서 쓰고 "더하기").')+
+  fig('A3 시즌 주인 · 답이 달린 질문',A3,'글은 잠기고 이유 한 줄. 구역만 바꿀 수 있다. 지우기 대신 보관하기(답이 있으면 보관, 지금 규칙 그대로).')+
+  fig('A4 참여자 · 내가 더한 질문 열림 (가정)',A4,'남이 더한 줄(주인·다른 참여자)은 단추가 아니다. 내가 더한 줄에만 "내가 더했어요"와 열기가 있다. 가정: 답이 없을 때만 글을 고치고 지운다.')+
+  `<div class="fig" style="width:1280px"><div class="cap">A 1280 폭 (가운데 한 칸 480, system.md 10-1)</div>${desk(A2)}</div>`)+
+ sec('안 B. 편집 하나에 다 모으기','평소는 읽기만 한다. "편집"을 누르면 줄이 [−][글 입력칸][≡]이 되고, 글을 바로 고치고, 구역마다 빈 줄에 새 질문을 쓴다(iOS 목록 편집 모드, Keep·Notes의 줄 입력). 12-22 대표 결정(편집 모드 안에서 빼기·순서)을 유지하고 더하기·고치기를 그 안으로 모은다. 구역을 바꾸는 길은 ≡를 다른 구역으로 끄는 것뿐이라 새 규칙이 필요하다(지금은 구역 안에서만 끈다).',
+  fig('B1 평소(읽기)',B1,'누를 곳은 "편집" 하나. 읽기 목록은 오히려 할 일이 없다. 처음 온 주인이 더하기를 "편집" 뒤에서 찾아야 한다.')+
+  fig('B2 편집 중 · 시즌 주인',B2,'줄이 입력칸이라 글은 눌러서 바로 고친다. 답이 달린 줄은 글이 잠기고 "−"가 보관이다(지금 규칙).')+
+  fig('B3 편집 중 · 참여자 (가정)',B3,'내가 더한 줄만 [−][글]. 남의 줄은 읽기. ≡는 없다(순서는 주인).')+
+  `<div class="fig" style="width:1280px"><div class="cap">B 1280 폭</div>${desk(B2)}</div>`)+
+ sec('안 C. 지금 구조 그대로, 더하기만 줄 안으로 (가장 작은 변경)','편집 모드(−, ≡)와 고치기 시트는 그대로다. 바뀌는 것: 제목, 구역 끝 "＋ 질문 더하기"가 구역 시트 대신 그 자리 입력칸이 되는 것, 줄에 더한 사람 표시. 고치기는 여전히 시트다. 대표가 말한 "이곳저곳"은 일부만 줄어든다(더하기만 같은 화면).',
+  fig('C1 평소 · 시즌 주인',C1,'줄을 누르면 고치기 시트(지금과 같음). 오늘 구역 끝이 입력칸으로 열린 모습.')+
+  fig('C2 편집 모드 (지금과 같음)',C2,'−, ≡만 한다. 편집 중에는 더하기 줄이 없다(12-22 결정 그대로). 되돌리기 토스트.')+
+  fig('C3 참여자 (가정)',C3,'내가 더한 줄만 눌린다. 누르면 같은 고치기 시트(구역·글·지우기). 남의 줄은 읽기.')+
+  `<div class="fig" style="width:1280px"><div class="cap">C 1280 폭</div>${desk(C1)}</div>`);
+</script>
+</body></html>

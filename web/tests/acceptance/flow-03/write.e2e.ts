@@ -1,6 +1,6 @@
 // 공개 후 쓰기와 나만 보기(시안 6-1, 6-3, 6-4, 6-5): 읽기 시트 "쓰기" → 글쓰기(아래 줄 "{닉네임}로 남겨요 · …", 나만 보기 링크 없음) →
-// 남기기 → 마당 + "남겼어요", 공개일 질문 글쓰기("공개일 질문" 표시), "내 답" → 고치기("나만 보기로 바꾸기") → 공개 후 확인 문장 →
-// PATCH {"is_private": true} → 마당 + "이제 나만 봐요", 장식 남음. 나만 보는 답 "저장"·"다시 남기기". 남기지 못함(흐름 02 3-4와 같음).
+// 남기기 → 읽기 시트에 머묾 + "남겼어요"(12-24 #737 F4), 공개일 질문 글쓰기("공개일 질문" 표시), "내 답" → 고치기("나만 보기로 바꾸기") → 공개 후 확인 문장 →
+// PATCH {"is_private": true} → 읽기 시트에 머묾 + "이제 나만 봐요", 장식 남음. 나만 보는 답 "저장"·"다시 남기기". 남기지 못함(흐름 02 3-4와 같음).
 // 모두 연출을 지난 함께한 사람(viewer.reveal_seen: true)이다: 남겨도 연출이 다시 열리지 않는다(flows 6 "이미 본 사람이 공개 후 새 답을 남김").
 // 명세: design/current/flow-03-reveal.md 6-1·6-3·6-4·6-5·"기존 시안과 다른 점"(6-1 아래 줄, 6-3)·"문구", flow-03-reveal.html(footHTML),
 // docs/design/flows.md 3절(나만 보기와 다시 남기기, 빈 상태·오류), 6절 연출 분기표, 7절(누르는 곳 → 결과, 공개일 질문), 계약 answers.md.
@@ -52,6 +52,22 @@ async function expectBackInYard(page: Page): Promise<void> {
   await expect(readTree(page)).toBeVisible();
 }
 
+/** 12-24 #737 F4: 남긴 뒤 글쓰기만 닫히고 읽기 시트가 그대로 보인다. 이어서 그 시트를 보는 시험이 쓴다(트리를 다시 누르지 않는다) */
+async function expectOnReadSheet(page: Page): Promise<void> {
+  await expect(paper(page)).toBeHidden();
+  await expect(readSheet(page), "남긴 뒤 읽기 시트에 머문다(#737 F4)").toBeVisible();
+}
+
+/**
+ * 12-24 #737 F4(Q7-737d A, flows 07 "펼침" 표): 함께한 사람이 남기기·고쳐 저장에 성공하면 글쓰기만 닫히고 읽기 시트에 머문다.
+ * 뒤로 한 번이 시트를 닫아 마당으로 간다. 그 뒤 마당을 보는 앞 판 시험이 이어 쓸 수 있게 마당까지 간다.
+ */
+async function expectOnReadSheetThenBackToYard(page: Page): Promise<void> {
+  await expectOnReadSheet(page);
+  await page.evaluate(() => history.back());
+  await expectBackInYard(page);
+}
+
 /** 이 답의 PATCH 요청 본문들 */
 function patchesOf(api: FakeApi): Record<string, unknown>[] {
   return api
@@ -84,7 +100,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     await expect(toPrivateLink(page)).toHaveCount(0);
   });
 
-  test("leaving_a_new_answer_after_reveal_posts_it_and_returns_to_the_yard_with_a_toast", async ({
+  test("leaving_a_new_answer_after_reveal_posts_it_and_stays_on_the_read_sheet_with_a_toast", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -94,7 +110,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnReadSheetThenBackToYard(page);
     const posts = api.callsTo("POST /invites/{code}/answers");
     expect(posts).toHaveLength(1);
     expect(posts[0]?.body).toEqual({
@@ -115,7 +131,7 @@ test.describe("writing a new answer after reveal (6-1)", () => {
     await paper(page).fill("공개 뒤에 새로 남기는 답");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
-    await openReadSheet(page);
+    await expectOnReadSheet(page);
     await expect(exactFoldRow(page, q(2), true)).toBeVisible();
     await unfold(page, q(2));
     const mine = myCardWith(page, "공개 뒤에 새로 남기는 답");
@@ -198,7 +214,7 @@ test.describe("writing the reveal question (6-3)", () => {
     await paper(page).fill("조금 떨리고 많이 따뜻해요");
     await leaveButton(page).click();
     await expect(toast(page, "남겼어요")).toBeVisible();
-    await openReadSheet(page);
+    await expectOnReadSheet(page);
     await expect(exactFoldRow(page, REVEAL_QUESTION, true)).toBeVisible();
     await unfold(page, REVEAL_QUESTION);
     await expect(myCardWith(page, "조금 떨리고 많이 따뜻해요")).toBeVisible();
@@ -261,7 +277,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     expect(patchesOf(api)).toHaveLength(0);
   });
 
-  test("confirming_only_me_patches_is_private_and_returns_to_the_yard_with_my_ornament_kept", async ({
+  test("confirming_only_me_patches_is_private_and_stays_on_the_read_sheet_with_my_ornament_kept", async ({
     page,
   }) => {
     const api = await installApi(page);
@@ -273,7 +289,8 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
       .getByRole("button", { name: "나만 보기", exact: true })
       .click();
     await expect(toast(page, "이제 나만 봐요")).toBeVisible();
-    await expectBackInYard(page);
+    // 12-24 대표 Q3-737c B: 나만 보기도 연 시트에 머문다(앞 판: 마당)
+    await expectOnReadSheetThenBackToYard(page);
     const patches = patchesOf(api);
     expect(patches).toHaveLength(1);
     expect(patches[0]?.["is_private"]).toBe(true);
@@ -294,7 +311,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
       .getByRole("button", { name: "나만 보기", exact: true })
       .click();
     await expect(toast(page, "이제 나만 봐요")).toBeVisible();
-    await openReadSheet(page);
+    await expectOnReadSheet(page);
     // #714: 줄 이름은 그대로 "{질문}, 내 답 있음"(나만 보는 답도 내 답), 내 카드에 "나만 보는 답"
     await expect(exactFoldRow(page, q(0), true)).toBeVisible();
     await unfold(page, q(0));
@@ -352,7 +369,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     expect(patches).toHaveLength(1);
     expect(patches[0]?.["is_private"]).toBe(false);
     expect(nonContractPatchKeys(patches[0])).toEqual([]);
-    await openReadSheet(page);
+    await expectOnReadSheet(page);
     await expect(exactFoldRow(page, q(1), true)).toBeVisible();
     await unfold(page, q(1));
     await expect(myCardWith(page, BODY.meQ1)).not.toContainText("나만 보는 답");

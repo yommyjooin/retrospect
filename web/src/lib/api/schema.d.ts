@@ -317,6 +317,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invites/{code}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Contribute Question */
+        post: operations["contribute_question_invites__code__questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{code}/questions/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Contributed Question */
+        delete: operations["delete_contributed_question_invites__code__questions__question_id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Contributed Question */
+        patch: operations["change_contributed_question_invites__code__questions__question_id__patch"];
+        trace?: never;
+    };
     "/invites/{code}/reveal-seen": {
         parameters: {
             query?: never;
@@ -640,6 +675,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/seasons/{season_id}/contribute-closes-at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Contribute Closes At */
+        put: operations["change_contribute_closes_at_seasons__season_id__contribute_closes_at_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/seasons/{season_id}/past-season-at": {
         parameters: {
             query?: never;
@@ -889,6 +941,14 @@ export interface components {
         CommentList: {
             /** Items */
             items: components["schemas"]["CommentItem"][];
+        };
+        /** ContributedQuestion */
+        ContributedQuestion: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
         };
         /** CurrentUser */
         CurrentUser: {
@@ -1339,7 +1399,7 @@ export interface components {
             /**
              * Contribute Closes At
              * Format: date-time
-             * @description 질문 보태기 마감 = reveal_at - 72시간
+             * @description 질문 보태기 마감(#737): 주인이 정한 시각과 reveal_at 중 이른 것. 정하지 않았으면 reveal_at
              */
             contribute_closes_at: string;
             /**
@@ -1443,8 +1503,20 @@ export interface components {
         };
         /** QuestionSummary */
         QuestionSummary: {
+            /** Added By Me */
+            added_by_me: boolean;
+            /**
+             * Added By Nickname
+             * @description 보탠 질문이면 보탠 사람의 지금 닉네임
+             */
+            added_by_nickname: string | null;
             /** Has Mine */
             has_mine: boolean;
+            /**
+             * Locked
+             * @description 내가 보탠 질문이면 그 질문의 답 있음. 남이 보탠 질문은 null
+             */
+            locked: boolean | null;
             /**
              * Question Id
              * Format: uuid
@@ -1483,7 +1555,7 @@ export interface components {
             /**
              * Contribute Closes At
              * Format: date-time
-             * @description 질문 보태기 마감 = reveal_at - 72시간
+             * @description 질문 보태기 마감(#737): 주인이 정한 시각과 reveal_at 중 이른 것. 정하지 않았으면 reveal_at
              */
             contribute_closes_at: string;
             /**
@@ -1574,6 +1646,11 @@ export interface components {
         /** SeasonQuestion */
         SeasonQuestion: {
             /**
+             * Added By Nickname
+             * @description 보탠 질문이면 보탠 사람의 지금 닉네임. 아니면 null(#737)
+             */
+            added_by_nickname: string | null;
+            /**
              * Answer Phase
              * @enum {string}
              */
@@ -1632,6 +1709,16 @@ export interface components {
         };
         /** SummaryViewer */
         SummaryViewer: {
+            /**
+             * Can Contribute
+             * @description 질문을 보탤 수 있는 계정이면 true(주인이 아닌 참여자, 공개 전, 마감 전)
+             */
+            can_contribute: boolean;
+            /**
+             * Contribute Closes At
+             * @description can_contribute가 true이면 보태기 마감, 아니면 null(#737)
+             */
+            contribute_closes_at: string | null;
             /** Is Owner */
             is_owner: boolean;
             /** Is Participant */
@@ -2875,6 +2962,256 @@ export interface operations {
             };
         };
     };
+    contribute_question_invites__code__questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 앞뒤 공백을 지운 1-200자(유니코드 코드 포인트) */
+                    text: string;
+                    /** @description 없거나 null이면 present. 그 구역의 맨 끝에 놓인다 */
+                    zone?: ("past" | "present" | "future") | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContributedQuestion"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_question_text`, `invalid_zone`, `question_text_blocked` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden`, `not_contributor` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_contributed_question_invites__code__questions__question_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_body`, `invalid_question_text`, `invalid_zone`, `question_text_blocked` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden`, `not_contributor` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    change_contributed_question_invites__code__questions__question_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 앞뒤 공백을 지운 1-200자(유니코드 코드 포인트) */
+                    text?: string;
+                    /** @enum {string} */
+                    zone?: "past" | "present" | "future";
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_body`, `invalid_question_text`, `invalid_zone`, `question_text_blocked` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden`, `not_contributor` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     reveal_seen_invites__code__reveal_seen_post: {
         parameters: {
             query?: never;
@@ -3979,6 +4316,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description 참여자가 질문을 보탤 수 있는 마감(#737). 없거나 null이면 공개 때까지. 지금보다 늦고 reveal_at 이하 */
+                    contribute_closes_at?: string | null;
                     /** @description 없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다 */
                     question_set?: ("year_end" | "relationship" | "custom") | null;
                     /** @description 공개 전 질문 1-30개와 공개일 질문 0-3개 */
@@ -4014,7 +4353,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonResult"];
                 };
             };
-            /** @description `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set` */
+            /** @description `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`, `invalid_contribute_closes_at` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4318,6 +4657,91 @@ export interface operations {
                 };
             };
             /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    change_contribute_closes_at_seasons__season_id__contribute_closes_at_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description UTC 오프셋 포함 ISO 8601. null이면 공개 때까지. 지금보다 늦고 reveal_at 이하 */
+                    contribute_closes_at: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonResult"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_contribute_closes_at` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `season_revealed`, `season_closed` */
             409: {
                 headers: {
                     [name: string]: unknown;

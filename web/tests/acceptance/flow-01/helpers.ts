@@ -189,6 +189,20 @@ export async function openSheet(page: Page): Promise<void> {
 	await expect(questionSheet(page)).toBeVisible();
 }
 
+/** 12-24 #737 F4(flows 03 "남긴 뒤 가는 곳"): 로그인·닉네임 짓기를 거쳐 남긴 뒤도 글쓰기만 닫히고 질문 시트가 보인다 */
+export async function expectOnSheet(page: Page): Promise<void> {
+	await expect(paper(page)).toBeHidden();
+	await expect(questionSheet(page), '남긴 뒤 질문 시트에 머문다(#737 F4)').toBeVisible();
+}
+
+/** 위에 이어 뒤로 한 번: 시트가 닫혀 마당이다 */
+export async function expectOnSheetThenBackToYard(page: Page): Promise<void> {
+	await expectOnSheet(page);
+	await page.evaluate(() => history.back());
+	await expect(questionSheet(page)).toHaveCount(0);
+	await expect(tree(page)).toBeVisible();
+}
+
 /** 질문 시트에서 질문 줄을 눌러 종이 글쓰기를 연다 */
 export async function openWriter(page: Page, q: Question = first()): Promise<void> {
 	if (!(await questionSheet(page).isVisible())) await openSheet(page);

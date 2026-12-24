@@ -15,6 +15,8 @@ import { openMyAnswerEditor } from "../flow-01/helpers";
 import {
   anyStatusText,
   expectBackInYard,
+  expectOnSheet,
+  expectOnSheetThenBackToYard,
   leaveAgainLink,
   leaveButton,
   myAnswerRow,
@@ -571,7 +573,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await replaceText(page, "고친 목도리 이야기");
     await saveButton(page).click();
     await expect(toast(page, "고쳐 남겼어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnSheetThenBackToYard(page);
     expect(patchBodies(api)).toHaveLength(1);
     expect(patchBodies(api)[0]?.["body"]).toBe("고친 목도리 이야기");
     expect(api.mine.find((a) => a.question_id === q(0).id)?.body).toBe(
@@ -595,7 +597,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await replaceText(page, "조금 고친 겨울 계획");
     await saveButton(page).click();
     await expect(toast(page, "나만 보기로 저장했어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnSheetThenBackToYard(page);
     const patches = patchBodies(api);
     expect(patches).toHaveLength(1);
     expect(patches[0]?.["body"]).toBe("조금 고친 겨울 계획");
@@ -630,7 +632,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     expect(api.mine.find((a) => a.question_id === q(0).id)?.body).toBe(
       "다시 연 시즌에서 고친 글",
     );
-    await openSheet(page);
+    await expectOnSheet(page);
     await openMyAnswerEditor(page, privateRow(page, q(1)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();

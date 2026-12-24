@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/yommyjooin/retrospect/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+
+### Features
+
+* [#737](https://github.com/yommyjooin/retrospect/issues/737) 참여자 질문 추가하기와 시즌 주인이 정하는 마감 (서버+화면) ([#740](https://github.com/yommyjooin/retrospect/issues/740)) ([3703096](https://github.com/yommyjooin/retrospect/commit/3703096ad72f668c08f21888191ad01b126cffd8))
+
 ## [0.12.0](https://github.com/yommyjooin/retrospect/compare/v0.11.0...v0.12.0) (2026-12-23)
 
 

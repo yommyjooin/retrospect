@@ -80,7 +80,13 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.config import DatabaseSettings, Settings
 from app.core.http import log_failure, unavailable
 from app.db.session import create_engine, create_sessionmaker
-from app.features.accounts import AccountDeps, delete_router, nickname_router, suggestion_words
+from app.features.accounts import (
+    AccountDeps,
+    delete_router,
+    nickname_router,
+    profanity_problem,
+    suggestion_words,
+)
 from app.features.answers import (
     AnswerDeps,
     answers_router,
@@ -810,7 +816,9 @@ def create_app(
         if engine is not None and crypto is not None:
             sessionmaker = create_sessionmaker(engine)
             app.state.auth = AuthDeps(sessionmaker, crypto, sender, now, kakao)
-            app.state.seasons = SeasonDeps(sessionmaker, now, new_code, people_count)
+            app.state.seasons = SeasonDeps(
+                sessionmaker, now, new_code, people_count, profanity_problem
+            )
             app.state.answers = AnswerDeps(sessionmaker, now)
             app.state.accounts = AccountDeps(sessionmaker, crypto, sender, now, kakao)
         try:

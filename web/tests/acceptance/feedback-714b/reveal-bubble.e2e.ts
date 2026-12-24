@@ -10,6 +10,7 @@ import {
   CODE,
   DEFAULT_TITLE,
   REVEAL_AT,
+  REVEAL_QUESTION,
   installApi,
   type FakeApi,
 } from "../flow-03/fake-api";
@@ -152,6 +153,10 @@ test.describe("closing the read sheet never shows the reveal question bubble (R3
     await openReadSheet(page);
     const tag = readSheet(page).getByText("공개일 질문", { exact: true });
     await expect(tag, "공개일 질문 줄").toBeVisible();
+    // 12-24 #737 Q7-737g: "공개일 질문"은 묶음 머리글이고 공개일 질문 카드가 그 아래다(07 "공개일 질문" 묶음)
+    await expect(
+      readSheet(page).getByText(REVEAL_QUESTION.text, { exact: true }),
+    ).toBeVisible();
     const last = await readSheet(page).evaluate((sheet) => {
       const tagEl = Array.from(sheet.querySelectorAll("*")).find(
         (e) =>
@@ -159,15 +164,17 @@ test.describe("closing the read sheet never shows the reveal question bubble (R3
       );
       if (!tagEl) return null;
       const tagTop = tagEl.getBoundingClientRect().top;
-      // 공개일 질문 표시 아래에 다른 질문 줄(물음표로 끝나는 글)이 없다
+      // 공개일 질문 표시 아래의 질문 줄(물음표로 끝나는 글)
       return Array.from(sheet.querySelectorAll("*"))
         .filter(
           (e) =>
             e.childElementCount === 0 && /\?\s*$/.test(e.textContent ?? ""),
         )
-        .filter((e) => e.getBoundingClientRect().top > tagTop + 60)
+        .filter((e) => e.getBoundingClientRect().top > tagTop)
         .map((e) => e.textContent?.trim() ?? "");
     });
-    expect(last, "공개일 질문 아래에 다른 질문이 없다").toEqual([]);
+    expect(last, "머리글 아래에는 공개일 질문 하나뿐이다").toEqual([
+      REVEAL_QUESTION.text,
+    ]);
   });
 });

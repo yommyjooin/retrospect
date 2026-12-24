@@ -177,15 +177,17 @@ test.describe('create and manage date rows with weekday (10, 0-16 요일이 붙�
 	test('manage_reveal_row_this_year_has_no_year_and_transition_row_next_year_has_the_year', async ({ page }) => {
 		// 공개 2026-12-25 19:00 → 전환 2027-01-08 19:00(기본 + 14일)
 		const reveal = dayLabel('2026-12-25T19:00:00+09:00', CREATE_NOW, { weekday: true });
-		const transition = dayLabel('2027-01-08T19:00:00+09:00', CREATE_NOW, { weekday: true });
-		expect([reveal, transition]).toEqual(['12월 25일 금요일', '2027년 1월 8일 금요일']);
+		const transition = dayLabel('2027-01-08T19:00:00+09:00', CREATE_NOW); // 요일 없음(12-24 #737 PM 결정)
+		expect([reveal, transition]).toEqual(['12월 25일 금요일', '2027년 1월 8일']);
 		const api = await installCreateApi(page, { loggedIn: true, seasons: [{}] });
 		await page.goto(`/i/${api.season.invite_code}/manage`);
 		await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
 		const revealRow = await manageRow(page, '공개일').innerText();
 		expect(hasDayLabel(revealRow, reveal), revealRow).toBe(true);
-		const transitionRow = await page.getByRole('button', { name: /^지난 시즌으로/ }).innerText();
+		// 12-24 #737 flows 10 "화면 이름" 1: 줄 이름 "답 받는 기간"(앞 판 "지난 시즌으로")
+		const transitionRow = await page.getByRole('button', { name: /^답 받는 기간/ }).innerText();
 		expect(hasDayLabel(transitionRow, transition), transitionRow).toBe(true);
+		expect(transitionRow, '"답 받는 기간" 값에 요일 없음').not.toMatch(/요일/);
 	});
 
 	test('manage_reveal_row_on_seoul_new_years_morning_uses_the_seoul_date_and_weekday', async ({ page }) => {

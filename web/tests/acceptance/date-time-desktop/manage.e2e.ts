@@ -26,7 +26,7 @@ import {
 test.use({ ...DESKTOP });
 
 const transitionRow = (p: Page) =>
-  p.getByRole("button", { name: /^지난 시즌으로/ });
+  p.getByRole("button", { name: /^답 받는 기간/ });
 /** 관리 시트: "저장" 버튼이 든 dialog(달력도 dialog라 저장 버튼으로 가른다) */
 const sheetOf = (p: Page) =>
   p

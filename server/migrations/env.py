@@ -9,7 +9,7 @@ import asyncio
 import os
 from logging.config import fileConfig
 
-from alembic import context
+from alembic import command, context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
@@ -43,8 +43,33 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _commit_each_revision() -> bool:
+    """`alembic upgrade`이면 리비전마다 트랜잭션을 나눈다(#737, db-reviewer).
+
+    한 트랜잭션으로 여러 리비전을 올리면 앞 리비전이 잡은 잠금(예: 0022의 `questions`·`users`)을
+    쥔 채 뒤 리비전의 잠금(0023의 `seasons`)을 기다린다. 앱은 시즌 행을 쥔 채 `questions`를 기다리므로
+    교착이 난다. 나누면 한 번에 잠금 하나만 쥔다. 실패하면 앞 리비전까지 남고, 다시 실행하면 이어 간다.
+    내리기는 나누지 않는다: 내리기 실패는 아무것도 바꾸지 않아야 한다(0007·0016·0022·0023).
+
+    명령은 `config.cmd_opts.cmd[0]`(명령줄과 `tests/acceptance/support.py`가 같이 채운다)가
+    `alembic.command.upgrade`인지로 본다. `cmd_opts`가 없는 호출(`command.upgrade()`를 직접 부름)은
+    명령을 알 수 없어 한 트랜잭션이다(기존 동작).
+    """
+    opts = config.cmd_opts
+    return (
+        opts is not None
+        and getattr(opts, "cmd", None) is not None
+        and (opts.cmd[0] is command.upgrade)
+    )
+
+
 def _run_sync(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        transaction_per_migration=_commit_each_revision(),
+    )
     with context.begin_transaction():
         context.run_migrations()
 

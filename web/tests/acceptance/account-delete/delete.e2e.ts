@@ -45,6 +45,9 @@ const confirmAgain = (p: Page) => p.getByRole('button', { name: '다시 확인',
 // 머리 ←의 이름 "계정 삭제 그만두기"(logout-sheet-copy.md 2절, #338)는 지우는 버튼이 아니라 그만두는 버튼이라 셈에서 뺀다. 이름이 정확히 그것일 때만 뺀다.
 const deleteLikeButtons = (p: Page) =>
 	p.getByRole('button', { name: /^(?!\s*계정 삭제 그만두기\s*$).*(지우기|지워|삭제|탈퇴)/ });
+/** 미리 보기의 접힌 목록 머리글 단추(flows 12 "지워지지 않는 것 (접힌 목록, 12-24 #737)"). 지우는 단추가 아니라 펼치는 단추다 */
+const keptListToggle = (p: Page) =>
+	p.getByRole('heading').getByRole('button', { name: '지워지지 않는 것', exact: true });
 
 async function openPreview(page: Page, o: FakeApiOptions = {}): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true, deletePreview: PREVIEW, ...o }, { clock: false });
@@ -86,7 +89,11 @@ test.describe('preview', () => {
 
 	test('preview_has_no_final_delete_button_only_get_code_and_give_up', async ({ page }) => {
 		await openPreview(page);
-		await expect(deleteLikeButtons(page)).toHaveCount(0);
+		// 12-24 #737: 이름이 정확히 "지워지지 않는 것"인 접기 단추 하나만 뺀다. 그 밖의 지우기류 이름은 그대로 잡는다
+		await expect(keptListToggle(page)).toHaveCount(1);
+		await expect(keptListToggle(page)).toHaveAttribute('aria-expanded', /^(true|false)$/);
+		const others = (await deleteLikeButtons(page).all()).map((b) => b.innerText());
+		expect((await Promise.all(others)).map((t) => t.trim())).toEqual(['지워지지 않는 것']);
 	});
 
 	test('preview_load_failure_shows_one_line_and_try_again_then_loads', async ({ page }) => {

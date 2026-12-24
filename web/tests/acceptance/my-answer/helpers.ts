@@ -33,8 +33,9 @@ export const DISCARD_SUB =
 /** 앞 판 보조 줄(12-16). 이제 쓰지 않는다 */
 export const OLD_DISCARD_SUB = "남긴 답은 그대로예요";
 /** 2: 확인 시트 버튼 */
-export const DISCARD_CONFIRM = "그만 고치기";
-export const DISCARD_KEEP = "계속 고치기";
+/** 12-24 #737 F5(PM 판단, content-writer 안 1): 앞 판 "그만 고치기"·"계속 고치기" */
+export const DISCARD_CONFIRM = "나가기";
+export const DISCARD_KEEP = "이어서 하기";
 /** 3: 내 답 읽기 아래 줄({닉네임} 이름으로 남긴 답이에요) */
 export const readByline = (nickname: string) =>
   `${nickname} 이름으로 남긴 답이에요`;
@@ -68,8 +69,8 @@ export const EMPTY_LEAVE = "한 줄만 적어도 남길 수 있어요";
 export const SAVE_FAILED = "저장하지 못했어요. 다시 해 주세요.";
 /** 새 답 쓰기의 실패 띠(지금 그대로, 새 답 쓰기만) */
 export const LEAVE_FAILED_LINE = "남기지 못했어요. 다시 남겨 주세요.";
-/** 닫힌 시즌 내 답 읽기의 아래 줄(지금 그대로, #426) */
-export const CLOSED_LINE = "닫힌 시즌이라 고칠 수 없어요";
+/** 닫힌 시즌 내 답 읽기의 아래 줄(#426). 12-24 #737 flows 10 "화면 이름" 25: 앞 판 "닫힌 시즌이라 고칠 수 없어요" */
+export const CLOSED_LINE = "답 받기를 멈춘 시즌이라 고칠 수 없어요";
 /** 8b: 미리보기 앞 표시(02 ❓Q2-479d B) */
 export const PRIVATE_MARK = "나만 보는 답";
 /** 새 답 쓰기의 × (흐름 01, 지금 그대로) */
@@ -779,7 +780,8 @@ export const REPLACE_SUB = "바뀌기 전의 답은 다시 볼 수 없어요.";
 /** 14c·15c(12-22 #691): 보이는 답·나만 보는 답 모두 "저장". "남기기"는 "다시 남기기" 길에서만 */
 export const REPLACE_LEAVE = "남기기";
 export const REPLACE_SAVE = "저장";
-export const REPLACE_KEEP = "계속 고치기";
+/** 12-24 #737 F5: 나가기 확인 시트와 같은 키(discardKeep). 앞 판 "계속 고치기" */
+export const REPLACE_KEEP = "이어서 하기";
 /** 마지막 보이는 답을 나만 보기로 바꾸려 할 때의 토스트(P13, PM 12-15, flow-02/last-visible.e2e.ts와 같다) */
 export const LAST_VISIBLE =
   "이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.";

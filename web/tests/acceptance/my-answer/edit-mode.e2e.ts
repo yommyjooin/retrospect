@@ -2,10 +2,10 @@
 // 12-22 #691: [고치기] 대신 글 칸을 눌러 고친다. 바뀐 글이 있을 때만 머리 알약 "저장"(보이는 답도, Q3-691a B).
 // 바뀐 글 없이 닫기 ×·Esc·뒤로는 글쓰기를 닫는다(Q3-691d A). 누르는 규칙·⋯·연필은 tap-to-edit.e2e.ts.
 // 명세: docs/design/flows/03-answer.md "글쓰기 모양 셋"(내 답 고치기), "고치기에서 나가기"(나가는 길 표, "바뀐 글"의 뜻, 확인 시트 표,
-// "절대 일어나지 않는다"), "글쓰기 모양별 저장"(고치기 × 바뀐 글 없이 나감·그만 고치기·새로고침·탭 닫기·나만 보기 성공), 분기표
+// "절대 일어나지 않는다"), "글쓰기 모양별 저장"(고치기 × 바뀐 글 없이 나감·나가기·새로고침·탭 닫기·나만 보기 성공), 분기표
 // "고치던 중 '나만 보기로 바꾸기' → '나만 보기'"(Q3-12 B, 17-conflicts.md C-479d), "× 내 답 고치기(공개 후)",
 // 요구사항 my-answer-read-edit.md "내 답 고치기". 문구 docs/content/my-answer-read-edit-copy.md 1·2·7a·8a와 PM 판단(보조 줄).
-// 모양 design/current/my-answer-479.md 2절(확인 시트 포커스 "계속 고치기", 닫기 ×·가림막·Esc·뒤로 = "계속 고치기").
+// 모양 design/current/my-answer-479.md 2절(확인 시트 포커스 "이어서 하기", 닫기 ×·가림막·Esc·뒤로 = "이어서 하기").
 // 테스트하지 않는 것: 확인 시트 가림막 누름(README "모호한 점"), 글쓰기 끌어내림, 404·409·401 경계(지금 규칙, 다른 폴더).
 import { expect, test, type Page } from "@playwright/test";
 import fc from "fast-check";
@@ -20,7 +20,6 @@ import {
   openYard,
   privateSheet,
   questionSheet,
-  tree,
 } from "../flow-02/helpers";
 import {
   installApi as installAfterApi,
@@ -140,7 +139,7 @@ test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
     await expectChanged(page, EDITED);
   });
 
-  test("edited_save_sends_the_body_returns_to_the_yard_with_the_edited_toast_and_clears_the_device_text", async ({
+  test("edited_save_sends_the_body_stays_on_the_question_sheet_with_the_edited_toast_and_clears_the_device_text", async ({
     page,
   }) => {
     const api = await openEdit(page);
@@ -148,7 +147,8 @@ test.describe('edit mode (03 글쓰기 모양 셋 "내 답 고치기")', () => {
     await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(writer(page)).toHaveCount(0);
-    await expect(tree(page)).toBeVisible();
+    // 12-24 #737 F4: 글쓰기만 닫히고 질문 시트에 머문다(앞 판: 마당)
+    await expect(questionSheet(page), "질문 시트에 머문다").toBeVisible();
     const sent = patches(api);
     expect(sent).toHaveLength(1);
     expect((sent[0]?.body as { body?: unknown }).body).toBe(EDITED);
@@ -198,7 +198,7 @@ test.describe('leaving edit mode without changes (03 고치기에서 나가기 "
   test("after_stop_editing_a_second_close_from_read_mode_closes_to_the_question_sheet", async ({
     page,
   }) => {
-    // Q3-479a A("그만 고치기" → 내 답 읽기)는 그대로. 그 뒤 닫기 ×는 연 곳으로
+    // Q3-479a A("나가기" → 내 답 읽기)는 그대로. 그 뒤 닫기 ×는 연 곳으로
     await openEdit(page);
     await appendText(page, EDITED_TAIL);
     await closeEdit(page).click();
@@ -271,7 +271,7 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
       await expect(discardConfirm(page)).toBeVisible();
       await expect(
         discardKeep(page),
-        '포커스는 주 버튼 "계속 고치기"',
+        '포커스는 주 버튼 "이어서 하기"',
       ).toBeFocused();
       await expect(paper(page), "고치기에 머문다, 글 그대로").toHaveValue(
         EDITED,
@@ -342,7 +342,8 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
     expect(answerWrites(api)).toHaveLength(0);
   });
 
-  for (const how of ["keep_button", "esc", "sheet_close", "back"] as const) {
+  // 12-24 #737 F5(PM 판단 Q3-737e A): 나가기 확인 시트에 머리 닫기 ×가 없다. 앞 판 "sheet_close" 줄을 뺐다(../feedback-737/leave-confirm-buttons.e2e.ts)
+  for (const how of ["keep_button", "esc", "back"] as const) {
     test(`confirm_sheet_${how}_stays_in_edit_mode_with_the_text_and_focus_in_the_field`, async ({
       page,
     }) => {
@@ -352,10 +353,6 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
       await expect(discardSheet(page)).toBeVisible();
       if (how === "keep_button") await discardKeep(page).click();
       else if (how === "esc") await page.keyboard.press("Escape");
-      else if (how === "sheet_close")
-        await discardSheet(page)
-          .getByRole("button", { name: "닫기", exact: true })
-          .click();
       else await browserBack(page);
       await expect(discardSheet(page)).toHaveCount(0);
       await page.waitForTimeout(400);

@@ -110,15 +110,22 @@ export async function listScroll(list: Locator): Promise<ListScroll> {
 	return list.evaluate((el) => ({ top: el.scrollTop, scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }));
 }
 
-/** 목록 영역 안 스크롤 자리를 바꾼다. where: 맨 위·가운데·맨 아래 */
-export async function scrollListTo(list: Locator, where: 'top' | 'middle' | 'bottom'): Promise<void> {
-	await list.evaluate((el, w) => {
-		const max = el.scrollHeight - el.clientHeight;
-		el.scrollTop = w === 'top' ? 0 : w === 'bottom' ? max : Math.round(max / 2);
+/**
+ * 문서(창) 스크롤 자리를 바꾼다. where: 맨 위·가운데·맨 아래.
+ * 12-24 #737(flows 11 "방 화면 공통 배치" 문서 스크롤, C-737l): 목록 영역에 안쪽 스크롤이 없어 목록 끝으로 가려면 문서를 내린다.
+ */
+export async function scrollDocumentTo(page: Page, where: 'top' | 'middle' | 'bottom'): Promise<void> {
+	await page.evaluate((w) => {
+		const el = document.scrollingElement ?? document.documentElement;
+		const max = el.scrollHeight - window.innerHeight;
+		window.scrollTo(0, w === 'top' ? 0 : w === 'bottom' ? max : Math.round(max / 2));
 	}, where);
-	await list.page().evaluate(
-		() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())))
-	);
+	await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}
+
+/** 앞 판 이름. 12-24부터 목록이 아니라 문서를 스크롤한다(scrollDocumentTo) */
+export async function scrollListTo(list: Locator, where: 'top' | 'middle' | 'bottom'): Promise<void> {
+	await scrollDocumentTo(list.page(), where);
 }
 
 /** 문서(창) 스크롤 상태 */
@@ -130,13 +137,23 @@ export async function docScroll(page: Page): Promise<{ scrollY: number; scrollHe
 	}));
 }
 
-/** 방 화면에서 문서 전체는 스크롤되지 않는다: 문서 높이 = 화면 높이, 스크롤 자리 0 */
-export async function expectDocumentDoesNotScroll(page: Page, what: string): Promise<void> {
-	const d = await docScroll(page);
-	expect(d.scrollHeight, `${what}: 문서 높이 ${d.scrollHeight}가 화면 높이 ${d.innerHeight}보다 크다`).toBeLessThanOrEqual(
-		d.innerHeight + TOL
-	);
-	expect(d.scrollY, `${what}: 문서가 스크롤됐다`).toBeLessThanOrEqual(TOL);
+/**
+ * 12-24 #737(11-4): 방 화면의 목록 영역에 안쪽 스크롤이 없다. 화면 안 모든 목록(role=list·ul·ol)이 넘치는 스크롤 칸이 아니다
+ * (scrollHeight = clientHeight, overflow-y가 auto·scroll이면서 넘치는 것이 없다). 앞 판 "문서 높이 = 화면 높이"를 덮는다.
+ */
+export async function expectNoInnerListScroll(page: Page, what: string): Promise<void> {
+	const bad = await page.evaluate((tol) => {
+		const out: string[] = [];
+		for (const el of Array.from(document.querySelectorAll('[role="list"], ul, ol'))) {
+			const h = el as HTMLElement;
+			if (h.closest('nav')) continue;
+			const cs = getComputedStyle(h);
+			const scrolls = /(auto|scroll)/.test(cs.overflowY) && h.scrollHeight > h.clientHeight + tol;
+			if (scrolls || h.scrollTop > tol) out.push(`${h.getAttribute('aria-label') ?? h.tagName}: ${h.scrollHeight}/${h.clientHeight}`);
+		}
+		return out;
+	}, TOL);
+	expect(bad, `${what}: 안쪽 스크롤이 있는 목록`).toEqual([]);
 }
 
 // ----- 더 있다는 표시(그림자) -----
@@ -154,7 +171,12 @@ export interface EdgeShade {
  * 여백이 4px보다 좁으면 잴 수 없다고 던진다(README "모호한 점").
  */
 export async function edgeShade(page: Page, list: Locator): Promise<EdgeShade> {
-	const box = await boxOf(list, '목록 영역');
+	// 12-24: 목록이 문서와 함께 길어져 화면 밖으로 나간다. 보이는 부분(화면 위 끝·머리 아래부터 아래 탭 위까지)만 잰다
+	const whole = await boxOf(list, '목록 영역');
+	const tabsTop = (await boxOf(tabBar(page), '아래 탭')).y;
+	const y0 = Math.max(whole.y, 0);
+	const y1 = Math.min(whole.y + whole.height, tabsTop);
+	const box = { x: whole.x, y: y0, width: whole.width, height: Math.max(20, y1 - y0) };
 	// 카드 왼쪽 끝: 목록 안에서 무언가 그려지는(바탕색·테두리·그림·글이 있는) 요소 중 가장 왼쪽
 	const cardLeft = await list.evaluate((el) => {
 		const drawn = (e: Element) => {
@@ -275,9 +297,13 @@ export async function fixedBoxes(page: Page, room: Locator, list: Locator, headT
 	};
 }
 
+/**
+ * 고정되는 것이 그대로인가. 12-24 #737(11-3): 머리와 아래 탭 둘뿐이다. 방·목록 칸 머리·목록은 문서와 함께 위로 지나간다
+ * (앞 판: 방·칸 머리·목록 영역도 고정).
+ */
 export function fixedProblems(before: Fixed, after: Fixed): string[] {
 	const out: string[] = [];
-	for (const k of ['room', 'header', 'list', 'tabs'] as const) {
+	for (const k of ['tabs'] as const) {
 		if (!sameBox(before[k], after[k])) out.push(`${k}: ${fmt(before[k])} → ${fmt(after[k])}`);
 	}
 	if (before.head || after.head) {
@@ -288,15 +314,28 @@ export function fixedProblems(before: Fixed, after: Fixed): string[] {
 	return out;
 }
 
-/** 목록 영역은 칸 머리 아래부터 아래 탭 위까지다 */
+/**
+ * 칸 머리는 방 아래, 목록은 칸 머리 아래에서 시작하고 안쪽 스크롤이 없다.
+ * 12-24 #737: 앞 판 "목록 영역 아래 끝 = 아래 탭 위 끝"(목록만 스크롤)을 덮는다. 문서 맨 아래에서 마지막 카드가 아래 탭 위에 있는지는
+ * expectLastItemAboveTabsAtBottom이 본다.
+ */
 export async function expectListAreaBetweenHeaderAndTabs(page: Page, list: Locator, room: Locator): Promise<void> {
 	const f = await fixedBoxes(page, room, list);
 	expect(f.header.y, '칸 머리가 방 아래에 있다').toBeGreaterThanOrEqual(f.room.y + f.room.height - TOL);
 	expect(f.list.y, '목록 영역이 칸 머리 아래에서 시작한다').toBeGreaterThanOrEqual(f.header.y + f.header.height - TOL);
-	expect(
-		near(f.list.y + f.list.height, f.tabs.y, 2),
-		`목록 영역 아래 끝 ${(f.list.y + f.list.height).toFixed(1)} = 아래 탭 위 끝 ${f.tabs.y.toFixed(1)}`
-	).toBe(true);
+	await expectNoInnerListScroll(page, '목록 영역');
+}
+
+/** 11-1·11-2·11-7: 문서를 맨 아래까지 내리면 목록의 마지막 항목 위·아래 끝이 머리 아래·아래 탭 위에 있다(잘리지 않는다) */
+export async function expectLastItemAboveTabsAtBottom(page: Page, list: Locator, what: string): Promise<void> {
+	await scrollDocumentTo(page, 'bottom');
+	const items = list.getByRole('listitem');
+	const n = await items.count();
+	expect(n, `${what}: 항목이 있다`).toBeGreaterThan(0);
+	const last = await boxOf(items.nth(n - 1), `${what}: 마지막 항목`);
+	const tabs = await boxOf(tabBar(page), '아래 탭');
+	expect(last.y + last.height, `${what}: 마지막 항목 아래 끝 ≤ 아래 탭 위 끝`).toBeLessThanOrEqual(tabs.y + TOL);
+	expect(last.y, `${what}: 마지막 항목 위 끝이 화면 안(머리 아래)`).toBeGreaterThanOrEqual(56 - TOL);
 }
 
 // ----- computed style -----

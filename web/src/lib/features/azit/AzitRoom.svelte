@@ -1,6 +1,6 @@
 <!--
   남의 아지트 방 화면(flows 11 "남의 아지트"·"배치 (가) 2차: 남의 아지트", design/current/azit-layout-543.md). `/azit/{닉네임}`. 로그인한 사람만.
-  - 배치(#543): 머리(← + "{닉네임}의 아지트")·방(높이 고정 `--azit-room-h`, 곧 올 기념품·흐린 그림 없음)·목록 칸 머리 "함께한 시즌"·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다.
+  - 배치(#543): 머리(← + "{닉네임}의 아지트")·방(높이 고정 `--azit-room-h`, 곧 올 기념품·흐린 그림 없음)·목록 칸 머리 "함께한 시즌"·목록(`ListArea`)은 문서와 함께 스크롤되고 머리와 아래 탭만 제자리다(12-24 #737).
     방 안 주인 말풍선(#552): 받은 뒤 `bubbles`가 있으면 주인 머리 위에 보인다(`SpeechBubble` advance: 여럿이면 4초마다 돌고, 말풍선 전체가 단추 하나(이름 "{닉네임}의 말풍선. 지금 {글}", #593)다. 누르면 다음 글, 누른 뒤엔 저절로 돌지 않는다. 쓰기 시트·멈춤 배지 없음).
     불러오는 중·실패·방문 불가·빈 목록·숨김 판은 비운다. 시즌 안 화면(`SeasonView`)에는 없다.
   - 시즌 하나(첫 응답 `seasons` 1개, `next_cursor` null) = 큰 카드: 이름·공개일·점선·첫 질문 한 줄·O의 답 두 줄·"{O}의 답 보기 ›".
@@ -135,7 +135,7 @@
 	<LockedAzit {nickname} {back} />
 {:else}
 <div class="screen surface-theme">
-	<BackHead label={messages.backLabel} onclick={back}>
+	<BackHead sticky label={messages.backLabel} onclick={back}>
 		<h1>{roomName}<span>{messages.roomTitleSuffix}</span></h1>
 	</BackHead>
 		<Room
@@ -207,9 +207,8 @@
 	.screen {
 		display: flex;
 		flex-direction: column;
-		height: 100dvh;
-		overflow: hidden;
-		padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
+		/* 문서가 스크롤된다(12-24 #737). 머리와 아래 탭만 제자리에 있다 */
+		min-height: 100dvh;
 		background: var(--bg);
 		color: var(--on-bg);
 		--tx: var(--on-bg);
@@ -219,6 +218,10 @@
 		color: var(--on-bg);
 		flex: none;
 		padding: 0 var(--pad);
+	}
+	/* 머리는 문서를 스크롤해도 제자리(12-24 #737) */
+	.screen :global(.bh.sticky) {
+		background: var(--bg);
 	}
 	h1 {
 		flex: 1;
@@ -231,9 +234,7 @@
 	/* 실패(불러오는 중은 점만): 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {
 		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding: 20px var(--pad) 12px;
+		padding: 20px var(--pad) calc(12px + var(--tab-h) + env(safe-area-inset-bottom, 0px));
 	}
 	.failbox {
 		display: flex;

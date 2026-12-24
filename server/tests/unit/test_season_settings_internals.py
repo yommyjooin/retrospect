@@ -296,7 +296,9 @@ def test_season_detail_uses_the_rules_for_computed_times() -> None:
     body = seasons_api._season_detail(view)
     assert body["question_set"] == "relationship"
     assert body["visibility"] == "private"
-    assert datetime.fromisoformat(body["contribute_closes_at"]) == rules.contribute_closes_at(T0)
+    assert datetime.fromisoformat(body["contribute_closes_at"]) == rules.contribute_closes_at(
+        T0, None
+    )
     assert datetime.fromisoformat(body["past_season_at"]) == rules.past_season_at(T0)
     assert list(body) == [
         "id",

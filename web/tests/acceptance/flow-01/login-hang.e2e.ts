@@ -1,4 +1,4 @@
-// 남기기 → 로그인 시트(번호 → 인증번호 → 처음이면 닉네임·얼굴) → 쓰던 글 그대로 남음 → 마당.
+// 남기기 → 로그인 시트(번호 → 인증번호 → 처음이면 닉네임·얼굴) → 쓰던 글 그대로 남음 → 질문 시트(12-24 #737 F4) → 뒤로 → 마당.
 // 처음 닉네임 짓기는 POST /me/profile(닉네임 + 아이콘 한 요청, answers 계약 #76 2a, 이슈 #118).
 // 명세: docs/design/flows.md 1-A 화면 순서·탭 수, 3절 분기표·로딩, 4절 화면 순서·분기표, 4-B 닉네임 짓기,
 // web-client-parts.md 2-4·2-5·2-6 2, web-client-auth.md 2-2·2-6·4절, flow-01-entry.md 4-1–6-2.
@@ -11,6 +11,7 @@ import {
 	anyStatusText,
 	draftKeys,
 	dumpDeviceStorage,
+	expectOnSheetThenBackToYard,
 	faceOf,
 	firstCandidate,
 	first,
@@ -42,7 +43,7 @@ const BODY = '바다 앞 작은 카페';
 const LEFT = /^남겼어요$/;
 
 test.describe('first leave with login', () => {
-	test('first_timer_leaves_after_phone_code_and_nickname_and_lands_on_yard_with_my_answer', async ({
+	test('first_timer_leaves_after_phone_code_and_nickname_and_stays_on_the_sheet_with_my_answer', async ({
 		page
 	}) => {
 		const api = await installApi(page, { isNewUser: true });
@@ -62,7 +63,9 @@ test.describe('first leave with login', () => {
 		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${CODE}`);
 		await expect(paper(page)).toBeHidden();
-		await expect(questionSheet(page)).toBeHidden();
+		// 12-24 #737 F4: 마당이 아니라 질문 시트. 그 줄은 바로 "내 답"이다. 뒤로 한 번에 마당
+		await expect(myAnswerRow(page, first())).toBeVisible();
+		await expectOnSheetThenBackToYard(page);
 		await expect(meButton(page, '지니')).toBeVisible();
 
 		// 보낸 값: 번호는 본문으로, 인증번호, 닉네임, 쓰던 글 그대로

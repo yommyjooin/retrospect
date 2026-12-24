@@ -2,16 +2,18 @@
 // 위: 별만 있는 하늘 띠(proto-yard.html addBands). 아래: 같은 배율 앞쪽 눈 바닥(flow-01-entry.html addFore).
 import { SKY, SNOW, STAR, STAR_DIM, TREE } from '../palette';
 import { CANVAS_W } from './yard';
+import { bandStarCount } from '../motion/living-yard';
 import { Grid, seeded } from './grid';
 
 export type Star = { x: number; y: number; color: string };
 
 /** 하늘 띠 E줄. 띠의 마지막 줄이 캔버스 0행 바로 위다 */
-export function paintSkyBand(rows: number): { grid: Grid; stars: Star[] } {
+export function paintSkyBand(rows: number, open = false): { grid: Grid; stars: Star[] } {
 	const g = new Grid(CANVAS_W, rows, SKY);
 	const rnd = seeded(29);
 	const stars: Star[] = [];
-	const n = Math.round(CANVAS_W * rows * 0.008);
+	// 공개 후 마당(#737 F7a)은 별이 더 많다. 공개 전은 그대로
+	const n = open ? bandStarCount(rows) : Math.round(CANVAS_W * rows * 0.008);
 	for (let q = 0; q < n; q++) {
 		const x = Math.floor(rnd() * CANVAS_W);
 		const y = Math.floor(rnd() * rows);
