@@ -4,7 +4,7 @@
 // "공통 상태" 보내는 사람 있음·없음, docs/architecture/web-client-auth.md 세션 세대(2-2, 2-4).
 // 로그아웃 뒤 탭 A를 다시 불러오지 않는다: 다시 불러오면 메모리에 남은 앞 계정 값이 지워져 시험이 아무것도 보지 못한다.
 // 두 탭은 한 브라우저(context)가 가짜 서버 하나를 나눠 쓴다(../auth-late-check/helpers.ts).
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { NOW, type FakeApi, type SeedSeason } from '../flow-04/fake-api';
 import {
 	holdNext,
@@ -16,13 +16,17 @@ import {
 	phoneLogin,
 	releaseAndSettle,
 	requestCode,
+	settle,
 	tab,
-	trackApi
+	trackApi,
+	wholeText
 } from '../auth-late-check/helpers';
 import { keepsakeKey } from '../azit-tab/helpers';
 import { loginButton } from '../read-sheet-login/helpers';
 import { clearDrawn, fakeDevice, joinedDrawn, recorded } from './card-device';
 import {
+	CODE,
+	OTHERS,
 	OWNER_NICKNAME,
 	REVEAL_DAY,
 	SEND,
@@ -186,8 +190,10 @@ const BODY = '로그인하기 전에 적은 한 줄';
 type LeaveReply = 'saved' | 'already-answered' | 'unavailable';
 
 /** 시즌 주인의 답을 기억하는 서버(answers 계약): 남기기 응답을 고르고, 요약과 답 목록이 남긴 답을 따른다 */
-function rememberAnswers(api: FakeApi, leave: LeaveReply): void {
-	const mine: { question_id: string; [key: string]: unknown }[] = [];
+function rememberAnswers(api: FakeApi, leave: LeaveReply, already = false): void {
+	const ownerId = api.userId;
+	const ownerAnswers: { question_id: string; [key: string]: unknown }[] = [];
+	const mineNow = () => (api.loggedIn && api.userId === ownerId ? ownerAnswers : []);
 	const answer = (questionId: string, body: string) => ({
 		id: '5d0c6f1e-2b7a-4c3e-8f9d-1a2b3c4d5e6f',
 		question_id: questionId,
@@ -198,7 +204,9 @@ function rememberAnswers(api: FakeApi, leave: LeaveReply): void {
 		is_mine: true,
 		is_private: false
 	});
+	if (already) ownerAnswers.push(answer(api.owned[0]?.questions[0]?.id ?? '', BODY));
 	api.on('GET /invites/{code}/summary', (call, x) => {
+		const mine = mineNow();
 		const reply = x.defaultReply(call);
 		const body = reply.body as
 			| {
@@ -215,6 +223,7 @@ function rememberAnswers(api: FakeApi, leave: LeaveReply): void {
 		return reply;
 	});
 	api.on('GET /invites/{code}/answers', (call) => {
+		const mine = mineNow();
 		const qid = new URL(call.url).searchParams.get('question_id');
 		return {
 			status: 200,
@@ -226,11 +235,11 @@ function rememberAnswers(api: FakeApi, leave: LeaveReply): void {
 		if (leave === 'unavailable') return { status: 503, body: { error: 'unavailable' } };
 		const b = call.body as { question_id: string; body: string };
 		if (leave === 'already-answered') {
-			mine.push(answer(b.question_id, '다른 기기에서 먼저 남긴 답'));
+			ownerAnswers.push(answer(b.question_id, '다른 기기에서 먼저 남긴 답'));
 			return { status: 409, body: { error: 'already_answered' } };
 		}
 		const saved = answer(b.question_id, b.body);
-		mine.push(saved);
+		ownerAnswers.push(saved);
 		return { status: 201, body: { answer: saved } };
 	});
 }
@@ -392,6 +401,210 @@ test.describe('owner logs in again on the yard that stayed open', () => {
 			await entryButtons(a).click();
 			const day = way.revealed ? null : REVEAL_DAY;
 			await expect(await cardReady(inviteSheet(a))).toHaveAttribute('alt', altWithSender(OWNER_NICKNAME, TITLE, day));
+		});
+	}
+});
+
+// --- 늦게 온 응답: 로그인 뒤 겹친 요청, 다른 계정 ---
+
+const SUMMARY = 'GET /invites/{code}/summary';
+const LEAVE = 'POST /invites/{code}/answers';
+
+/** when이 참일 때 도착한 key 요청의 응답을 모두 붙잡는다. 내용은 도착한 때의 서버 상태로 정한다 */
+function holdWhile(api: FakeApi, key: string, when: () => boolean): { count: () => number; release: () => void } {
+	const before = api.overrides.get(key);
+	let release!: () => void;
+	const gate = new Promise<void>((done) => (release = done));
+	let count = 0;
+	api.on(key, async (call, x) => {
+		const hold = when();
+		const reply = (before ? await before(call, x) : undefined) ?? x.defaultReply(call);
+		if (hold) {
+			count += 1;
+			await gate;
+		}
+		return reply;
+	});
+	return { count: () => count, release };
+}
+
+/** 로그아웃이 지운 기념품 "봄" 키를 다시 적는다(도착 장면은 여기서 보지 않는다) */
+const skipKeepsake = (a: Page) => a.evaluate((key) => localStorage.setItem(key, '1'), keepsakeKey(2026));
+
+/** 주인이 마당을 연 탭 A, 탭 B에서 로그아웃한 뒤 */
+async function openYardThenLogoutElsewhere(a: Page, b: Page): Promise<void> {
+	await openYard(a);
+	await expect(manageButton(a)).toBeVisible();
+	await openMore(b);
+	await logoutFromMore(b);
+	await a.bringToFront();
+	await expect(manageButton(a)).toHaveCount(0);
+	await skipKeepsake(a);
+}
+
+test.describe('late replies from overlapping requests after login', () => {
+	for (const [phase, revealAt] of [
+		['before-reveal', undefined],
+		['after-reveal', REVEALED_AT]
+	] as const) {
+		// 답 목록(GET …/answers)은 로그인 뒤 남기기 전에 나가지 않는다(남긴 뒤에만 나간다). 그래서 요약만 본다
+		test(`a_late_summary_reply_from_before_leaving_does_not_hide_the_answer_just_left__${phase}`, async ({ context }) => {
+			const { api, a, b } = await twoTabs(context, ownSeason(revealAt ? { revealAt } : {}));
+			rememberAnswers(api, 'saved');
+			await openYardThenLogoutElsewhere(a, b);
+			const tracker = trackApi(a);
+			const left = () => api.callsTo(LEAVE).length > 0;
+			const old = holdWhile(api, SUMMARY, () => api.loggedIn && !left());
+			await leaveThenLogin(a, api);
+			expect(old.count(), '남기기 전에 보낸 요청이 붙잡혀 있다').toBeGreaterThan(0);
+			// 남긴 뒤의 응답이 모두 먼저 도착한다
+			const newer = () => {
+				const at = api.calls.findIndex((c) => c.method === 'POST' && c.path.endsWith('/answers'));
+				return api.calls.slice(at).filter((c) => c.method === 'GET' && c.path.endsWith('/summary')).length;
+			};
+			await expect.poll(newer, '남긴 뒤에 다시 보낸 요청').toBeGreaterThan(0);
+			await expect.poll(() => tracker.inFlight()).toBe(old.count());
+			old.release();
+			await settle(a, tracker);
+			await backToYard(a);
+			await tree(a).click({ force: true });
+			const sheet = peopleSheet(a);
+			const mine = sheet.getByRole('button', { name: /, 내 답 (보기|있음)$/ });
+			await expect.soft(mine, '[질문]의 내 답').toHaveCount(1);
+			await sheet.getByRole('tab', { name: '함께한 사람', exact: true }).click();
+			await expect.soft(sheet.getByRole('tabpanel'), '[함께한 사람]의 나').toContainText(OWNER_NICKNAME);
+			await sheet.getByRole('tab', { name: '질문', exact: true }).click();
+			await mine.click();
+			await expect.poll(() => wholeText(a)).toContain(BODY);
+		});
+	}
+});
+
+/** 다음 로그인은 다른 계정이다: 이 시즌은 그 계정에게 남의 시즌이다 */
+function switchAccount(api: FakeApi): void {
+	api.nickname = NEXT_NICKNAME;
+	(api as { userId: string }).userId = '7e1d2c3b-4a59-4687-9786-a5b4c3d2e1f0';
+	api.foreign.push(...api.owned.splice(0));
+}
+
+/** 마당과 시트 두 칸에 앞 계정의 [관리]·답·"(나)"·함께한 사람이 없다. [함께한 사람]이 열린 시트를 돌려준다 */
+async function expectNoPreviousOwner(a: Page): Promise<Locator> {
+	await expect.soft(manageButton(a), '앞 계정의 [관리]').toHaveCount(0);
+	await backToYard(a);
+	await tree(a).click({ force: true });
+	const sheet = peopleSheet(a);
+	for (const name of ['질문', '함께한 사람']) {
+		await sheet.getByRole('tab', { name, exact: true }).click();
+		await expect(sheet.getByRole('tabpanel')).toBeVisible();
+		const text = await wholeText(a);
+		expect.soft(text.includes(BODY), `[${name}] 앞 계정의 답`).toBe(false);
+		expect.soft(/내 답 (보기|있음)/.test(text), `[${name}] 앞 계정의 내 답 줄`).toBe(false);
+		expect.soft(new RegExp(`${OWNER_NICKNAME}\\s*\\(나\\)`).test(text), `[${name}] 앞 계정이 "(나)"로`).toBe(false);
+		expect.soft(text.includes(OTHERS[0] ?? ''), `[${name}] 앞 계정이 받은 함께한 사람 이름`).toBe(false);
+	}
+	return sheet;
+}
+
+test.describe('late summary reply of the previous account', () => {
+	// 대조: 요약이 제때 오면 로그아웃·다른 계정 로그인 뒤 앞 계정이 남지 않는다
+	for (const next of ['logout', 'other-account'] as const) {
+		test(`control_an_on_time_summary_reply_does_not_leave_the_previous_owner__${next}`, async ({ context }) => {
+			const { api, a, b } = await twoTabs(context, ownSeason({ revealAt: REVEALED_AT }));
+			rememberAnswers(api, 'saved', true);
+			const tracker = trackApi(a);
+			await openYardThenLogoutElsewhere(a, b);
+			if (next === 'other-account') {
+				switchAccount(api);
+				await loginByPhone(b);
+				await a.bringToFront();
+			}
+			await settle(a, tracker);
+			await expectNoPreviousOwner(a);
+		});
+	}
+
+	for (const moment of ['first-open', 'login-again'] as const) {
+		for (const next of ['logout', 'other-account', 'other-account-summary-503'] as const) {
+			test(`a_late_summary_reply_does_not_show_the_previous_owner__${moment}__${next}`, async ({ context }) => {
+				const { api, a, b } = await twoTabs(context, ownSeason({ revealAt: REVEALED_AT }));
+				const ownerId = api.userId;
+				rememberAnswers(api, 'saved', true);
+				if (next === 'other-account-summary-503') {
+					const usual = api.overrides.get(SUMMARY);
+					api.on(SUMMARY, (call, x) =>
+						x.userId === ownerId ? usual?.(call, x) : { status: 503, body: { error: 'unavailable' } }
+					);
+				}
+				const ownerSummary = () => api.loggedIn && api.userId === ownerId;
+				const tracker = trackApi(a);
+				let old;
+				if (moment === 'first-open') {
+					await openMore(b);
+					old = holdWhile(api, SUMMARY, ownerSummary);
+					await a.goto(`/i/${CODE}`);
+				} else {
+					await openYardThenLogoutElsewhere(a, b);
+					await tree(a).click({ force: true });
+					old = holdWhile(api, SUMMARY, ownerSummary);
+					await loginButton(a).click();
+					await phoneLoginHere(a);
+				}
+				await expect.poll(old.count, '앞 계정의 요약 요청이 붙잡혀 있다').toBeGreaterThan(0);
+				await logoutFromMore(b);
+				if (next !== 'logout') {
+					switchAccount(api);
+					await loginByPhone(b);
+				}
+				await a.bringToFront();
+				await expect.poll(() => tracker.inFlight()).toBe(old.count());
+				old.release();
+				await settle(a, tracker);
+
+				const sheet = await expectNoPreviousOwner(a);
+				await sheet.getByRole('button', { name: SEND, exact: true }).click();
+				await expect(await cardReady(inviteSheet(a))).toHaveAttribute(
+					'alt',
+					next === 'logout' ? altWithoutSender(TITLE, null) : altWithSender(NEXT_NICKNAME, TITLE, null)
+				);
+			});
+		}
+	}
+});
+
+// 초대 조회(GET /invites/{code})는 404인데 내 시즌 목록에서는 링크 시즌인 드문 경우: 링크 시즌으로 다룬다
+test.describe('invite lookup is 404 but my season list says link', () => {
+	const inviteGone = (api: FakeApi) => api.on('GET /invites/{code}', () => ({ status: 404, body: { error: 'not_found' } }));
+
+	async function expectLinkEntry(a: Page, day: string | null): Promise<void> {
+		await expect(manageButton(a)).toBeVisible();
+		await expect(entryButtons(a)).toHaveCount(1);
+		await entryButtons(a).click();
+		await expect(await cardReady(inviteSheet(a))).toHaveAttribute('alt', altWithSender(OWNER_NICKNAME, TITLE, day));
+	}
+
+	test('link_season_with_a_404_invite_lookup_has_the_invite_entry__fresh-open', async ({ context }) => {
+		const { api, a } = await twoTabs(context, ownSeason());
+		inviteGone(api);
+		await openYard(a);
+		await expectLinkEntry(a, REVEAL_DAY);
+	});
+
+	for (const [id, revealAt] of [
+		['leave-before-reveal', undefined],
+		['read-sheet-login-button-after-reveal', REVEALED_AT]
+	] as const) {
+		test(`link_season_with_a_404_invite_lookup_has_the_invite_entry_after_login_again__${id}`, async ({ context }) => {
+			const { api, a, b } = await twoTabs(context, ownSeason(revealAt ? { revealAt } : {}));
+			rememberAnswers(api, 'saved');
+			inviteGone(api);
+			await openYardThenLogoutElsewhere(a, b);
+			if (revealAt) {
+				await tree(a).click({ force: true });
+				await loginButton(a).click();
+				await phoneLoginHere(a);
+			} else await leaveThenLogin(a, api);
+			await backToYard(a);
+			await expectLinkEntry(a, revealAt ? null : REVEAL_DAY);
 		});
 	}
 });
