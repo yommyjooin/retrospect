@@ -1,0 +1,120 @@
+# #737 질문 보태기 서버 설계 메모 (backend-dev, 2026-12-24)
+
+계약: `seasons.md` "질문 보태기 (#737)", `answers.md` "질문 보태기 (#737)", `accounts-delete.md` 3a. 코드는 아직 없다. db-reviewer 승인 뒤에 구현한다.
+데이터 가정: 시즌 1만, 질문 30만(시즌당 평균 30, 보탠 질문 약 10%), 답 300만, 계정 수만. `loadtest/seed.py`는 시즌 1개용이라 EXPLAIN용 데이터는 `generate_series` 스크립트(레포 밖)로 만든다.
+
+## 1. 테이블, 제약, 인덱스, 마이그레이션 0022
+
+현재 최신은 0021. 새 리비전 `0022_question_contribute`.
+
+| 대상 | 내용 | 이유 |
+|---|---|---|
+| `questions.added_by_user_id uuid NULL` | FK `users.id` `ON DELETE SET NULL` | 계정 삭제 뒤에도 답 있는 질문은 남는다 |
+| CHECK `ck_questions_added_by_before_reveal` | `added_by_user_id IS NULL OR answer_phase = 'before_reveal'` | 규칙은 DB도 막는다 |
+| 인덱스 `ix_questions_added_by_user_id` | `(added_by_user_id) WHERE added_by_user_id IS NOT NULL` (부분) | 아래 |
+
+- 인덱스가 쓰이는 곳은 둘이다. (a) 계정 행을 지울 때 FK `SET NULL`이 `UPDATE questions ... WHERE added_by_user_id = $1`을 낸다. 인덱스가 없으면 질문 30만 행 전체 읽기다. (b) 계정 삭제 3a가 그 계정의 보탠 질문을 찾는다.
+- 부분 인덱스로 하는 이유: 질문의 90% 이상은 `NULL`이다. 전체 인덱스는 거의 쓸모없는 항목을 담는다. `=` 조건은 `IS NOT NULL`을 함의하므로 FK 문장(바인드 값)도 이 인덱스를 쓸 수 있어야 한다. `plan_cache_mode=force_generic_plan`으로 EXPLAIN해 확인한다. 안 쓰이면 전체 인덱스로 바꾼다. db-reviewer가 정해 달라.
+- 시즌별로 보탠 질문을 찾는 쿼리(요약)는 `uq_questions_season_id_position`으로 시즌 질문 200행 이하를 읽는다. 인덱스를 더 두지 않는다.
+- 마이그레이션 단계(0016과 같은 방식, 한 트랜잭션): `SET LOCAL lock_timeout='2s'` → `questions`와 `users`를 잠금(순서 고정) → `ADD COLUMN`(상수 `NULL`, 표를 다시 쓰지 않음) → FK `NOT VALID` → CHECK `NOT VALID` → `VALIDATE CONSTRAINT` 둘(모든 행이 `NULL`) → `CREATE INDEX`. 운영 데이터가 커지면 인덱스와 VALIDATE를 `autocommit_block`+`CONCURRENTLY`로 나눈다. 지금 첫 배포 전이므로 한 트랜잭션이 더 단순하다. 질문 30만 행이어도 한 번 읽기다.
+- downgrade: 첫머리에서 같은 잠금을 잡고 `SELECT count(*) FROM questions WHERE added_by_user_id IS NOT NULL`이 0이 아니면 `RuntimeError`(개수만 담음). 아무것도 바꾸지 않는다. 0이면 인덱스, CHECK, FK, 열 순으로 지운다. `--sql` 모드는 0016처럼 거부.
+- 배포 순서: 0022 먼저, 새 코드는 나중(옛 코드는 새 열을 모른다).
+- 모델은 `app/db/models.py`에 같은 이름으로 쓴다(`alembic check` 차이 없음).
+
+## 2. 엔드포인트별 트랜잭션, 잠금, 쿼리 수
+
+잠금은 시즌 행 `FOR UPDATE` 하나다. 답 작성은 `FOR KEY SHARE`라 `FOR UPDATE`와 충돌한다(앞뒤로 줄 선다). `FOR NO KEY UPDATE`는 `KEY SHARE`와 충돌하지 않아 쓰지 않는다. 시즌 주인 관리 요청도 `FOR UPDATE`다. 한 트랜잭션에서 잠금은 시즌 행 하나라 교착이 없다(답 작성은 RETA → 행 `KEY SHARE`, 보태기는 행만 잡는다. 순환 없음).
+
+잠근 문장과 읽는 문장은 나눈다(backend.md 5절, READ COMMITTED 새 스냅샷).
+
+| 요청 | 문장 | 수 |
+|---|---|---|
+| `POST /invites/{code}/questions` | ①②인증(세션, 계정 행) ③코드로 시즌을 찾으며 잠금(`WHERE invite_code=… AND _open_to(viewer) AND deleted_at IS NULL FOR UPDATE`. 찾기와 잠금을 한 문장으로 합침) ④참여자 판정 `EXISTS`(보는 계정의 보이는 답) ⑤시즌 질문 행 읽기(id, position, text, state, answer_phase, zone. 200행 이하) ⑥뒤 자리 밀기 `UPDATE … unnest`(필요할 때만) ⑦`INSERT` | 7 (상한 8) |
+| `PATCH /invites/{code}/questions/{id}` | ①② ③잠금 ④질문 행 읽기(`added_by_user_id` 포함) ⑤답 있음 `EXISTS(question_id = $1)` ⑥자리 밀기(구역이 바뀔 때만) ⑦`UPDATE` 한 문장(글·구역·자리) | 7 |
+| `DELETE /invites/{code}/questions/{id}` | ①② ③잠금 ④질문 행 읽기 ⑤답 있음 ⑥`DELETE` ⑦남은 행 자리 다시 매기기(`unnest` UPDATE) | 7 |
+| `GET /invites/{code}/summary` | 지금과 같다(질문 읽기 + `_viewer_facts` 한 문장). 새 키는 `_viewer_facts` UNION에 가지(`kind='qadd'`) 하나를 더해 얻는다. `can_contribute`는 이미 읽은 값(주인 여부, 참여자, `reveal_at`, `closed_at`, `clock()`)으로 계산한다 | 지금 수 그대로 (상한 8) |
+| `GET /seasons/{id}`, `GET /seasons` | `_question_rows(flags=True)`의 선택 목록에 `added_by_nickname` 스칼라 하위 질의를 더한다 | 지금 수 그대로 |
+| 계정 삭제 | 아래 3절. 상수 개수 문장만 더한다 | 계약에 상한 없음 |
+
+- 순서: 계약 검사 순서를 그대로 지킨다. 본문 검사(JSON, 키 묶음)는 DB 없이 하므로 ③ 앞에서 계산해 두되 오류는 `404`가 이긴 뒤에 낸다. 글 규칙, 욕설 거르기, 비교 키는 메모리 안 계산이라 잠금 전에 미리 계산하고 응답 순서만 지킨다(잠금 시간 최소화).
+- 같은 글: 비교 키는 파이썬 함수(`rules.question_text_key`)라 ⑤에서 읽은 보이는 질문 글에 서버가 적용한다. SQL은 질문 행 읽기 하나뿐이다(질문 200행 x 최대 200자 = 약 40KB가 상한, 보통 2KB 이하).
+- 30개 상한과 200행 상한: ⑤의 행으로 파이썬에서 센다(보이는 공개 전 개수, `max(position)`). 잠근 뒤 읽으므로 동시 보태기가 정확히 한 건만 통과한다. 별도 집계 문장은 필요 없다(계약 상한 안).
+- 자리 계산은 `add_question`이 쓰는 `_inserted_at_zone_end`, `_numbered`, `_renumber`를 그대로 쓴다. UNIQUE `(season_id, position)`은 `DEFERRABLE INITIALLY IMMEDIATE`라 한 문장 UPDATE가 겹쳐도 된다.
+- 참여자 판정: seasons는 answers를 import할 수 없다(방향 `answers → seasons`). 같은 판정(`rules.is_participant`)의 SQL 사본을 seasons에 `_` 이름으로 두고, 단위 테스트가 DB로 `answers.rules.is_participant`와 같은지 묶는다(backend.md 0절 "규칙의 사본").
+
+### "답 있음", "내 것", "locked"를 질문 수와 상관없이 한 번에 얻는 모양
+
+SeasonDetail(주인 전용): 질문 행을 읽는 문장 안에서 질문마다 `EXISTS(SELECT 1 FROM answers a WHERE a.question_id = q.id) AS has_answers`(지금과 같다)와 `(SELECT u.nickname FROM users u WHERE u.id = q.added_by_user_id) AS added_by_nickname`. 조인이 아니라 스칼라 하위 질의로 쓴다. 이유: `GET /seasons`는 여러 시즌의 질문을 한 번에 읽어, 플래너가 `users` 전체를 해시 조인할 위험을 없앤다. 하위 질의는 항상 `pk_users` 한 행 조회이고 `NULL` 키는 바로 끝난다.
+
+Summary(볼 수 있는 계정만, `where(viewable)`로 닉네임이 새지 않게 막는다):
+
+```sql
+SELECT 'qadd' AS kind, q.id AS question_id,
+       CASE WHEN q.added_by_user_id = :viewer
+            THEN EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id) END AS hidden,   -- locked
+       (SELECT u.nickname FROM users u WHERE u.id = q.added_by_user_id) AS nickname,
+       ..., (q.added_by_user_id = :viewer) AS is_me
+FROM questions q
+WHERE q.season_id = :sid AND q.added_by_user_id IS NOT NULL AND (<viewable>)
+```
+
+- 보탠 질문마다 한 행이다(보탠 질문이 아니거나 `SET NULL`된 질문은 행이 없어 `null`, `false`, `null`이 된다). `CASE`가 보는 계정이 보탠 사람이 아니면 `EXISTS`를 계산하지 않고 `NULL`을 낸다. 그래서 결과 행에도 실행 계획에도 남의 질문의 답 있음 값이 없다(새지 않는 것 판정 1).
+- `has_mine`은 지금 `mine` 가지 그대로다. 답 수는 어디에도 만들지 않는다. 답 본문 열은 읽지 않는다.
+
+## 3. 계정 삭제 3a (`app/features/accounts/service.py`의 `_erase_account`)
+
+교착 위험: 삭제 요청 B가 "보탠 시즌 S3 잠금 → 내가 주인인 S2 지우기"를 하고, 다른 삭제 요청 A가 "S2 잠금 → S3 잠금"을 하면 순환한다. 그래서 시즌 행 잠금은 **내가 주인인 시즌과 내가 보탠 시즌을 합쳐** 한 문장으로, id 오름차순으로 잡는다.
+
+잠금 순서: 계정 행(호출자) → RETR → 내가 주인인 시즌 RETA(키순, 지금과 같음) → **시즌 행 `FOR UPDATE`(주인 ∪ 보탠, id 순)** → 데이터 행.
+
+| 단계 | 문장 | 비고 |
+|---|---|---|
+| 잠금 전 | `SELECT DISTINCT season_id FROM questions WHERE added_by_user_id = :u` | 부분 인덱스 |
+| 잠금 | `SELECT id FROM seasons WHERE id = ANY(:ids) ORDER BY id FOR UPDATE` | `ids` = 주인 ∪ 보탠. 보탠 시즌이 없으면 이 문장은 지금처럼 RETA만(문장 추가 없음) |
+| 1(내 답 지움) 뒤 | 보탠 질문 읽기: `SELECT q.id, q.season_id, q.state, q.answer_phase, EXISTS(답) FROM questions q WHERE added_by_user_id = :u` | 답 있음은 남의 답만 남아 있다 |
+| 같은 때 | `SELECT season_id, count(*) FROM questions WHERE season_id = ANY(:sids) AND state='visible' AND answer_phase='before_reveal' GROUP BY season_id` | 마지막 질문 판정 |
+| 3a | `DELETE FROM questions WHERE id = ANY(:ids)` 한 문장, 이어서 영향받은 시즌 전체를 `row_number() OVER (PARTITION BY season_id ORDER BY position)`로 한 문장에 다시 매김 | 반복문 안 쿼리 없음 |
+
+문장 수는 보탠 질문 수와 상관없이 상수(최대 6개 추가)다. 보탠 질문이 없는 계정은 `DISTINCT season_id` 한 문장만 늘어난다.
+계정 행을 지울 때 FK가 남은 보탠 질문의 `added_by_user_id`를 `NULL`로 만든다(부분 인덱스 사용 확인 필요).
+
+## 4. 욕설 거르기와 import 경계
+
+- 계약은 "`app.features.accounts`의 함수를 다시 쓴다"고 한다. 그런데 기능 방향은 `accounts → … → seasons`라서 **seasons가 accounts를 import하면 `lint-imports`가 막는다**. 해결 안: accounts에 계약이 이름 지은 `profanity_problem(raw: str) -> bool`을 만들고(`__init__`에서 내보냄), `app.main`이 `SeasonDeps`에 주입한다(`people_count`와 같은 방식). 낱말 목록·판정 코드는 한 벌만 남는다. 다른 안(목록 로더를 `app/core`로 옮기기)은 큰 이동이라 권하지 않는다.
+- `profanity_problem`: `clean_nickname`(1–4) 뒤 U+0020으로 나눠 낱말마다 `nickname_key_of` → 기존 `_profanity_hit`. 사칭·금지 글자·길이 규칙은 쓰지 않는다. DB를 보지 않고 걸린 낱말을 기록하지 않는다. 목록 파일은 `_words()`가 이미 시작할 때 읽는다.
+- 계정 삭제 3a는 accounts 안에서 끝난다(accounts는 seasons 위라 `Question` 모델만 쓴다. seasons의 새 이름이 필요 없다).
+
+## 5. 새 공개 이름
+
+계약에 있는 것만 만든다: `Question.added_by_user_id`, `contribute_question`, `change_contributed_question`, `delete_contributed_question`(seasons), `profanity_problem`(accounts). 나머지는 모두 `_` 이름이다.
+**계약에 없는 것 하나**: `SeasonDeps`에 `profanity_problem` 필드를 더한다(주입용). PM이 이 필드를 계약 "공개 이름"에 올려 달라. 오류 코드 `not_contributor`, `contribute_closed`, `question_text_blocked`는 계약에 있다.
+
+## 6. 계약과 부딪치는 점 (PM 판단 필요)
+
+1. **import 경계**: 위 4절. 계약 문장대로 하면 `lint-imports` 위반이다. 주입 안을 쓰겠다.
+2. **같은 글 비교와 숨은 공개일 질문(보안)**: 비교 대상이 "보이는 질문 중"이라 공개 뒤 질문(`after_reveal`)도 든다(주인 경로 그대로). 공개 전에 참여자가 후보 글을 보태 보고 `409 duplicate_question`이 나오면 숨긴 공개일 질문의 글을 알아낸다(#137은 그 글을 비주인에게 숨긴다). 요청 수 제한도 없다(Q-737-5 A). 권고: 보태기·보탠 사람의 고치기는 `before_reveal` 질문하고만 비교한다. 계약 문장 수정이 필요하다.
+3. **계정 삭제 3a의 모호함**: 한 시즌에서 보이는 공개 전 질문이 모두 삭제 계정이 보탠 것이고 답이 없으면(예: Q1, Q2 둘 다) 둘 다 "지운다"에 걸리면 0개가 된다. 계약 2의 "그것 하나뿐" 문장은 둘일 때 말이 없다. 구현 안: 지우고 나면 0개가 되는 시즌에서는 후보 중 `position`이 가장 큰 하나를 남긴다. 계약에 한 줄 필요하다.
+4. 시즌 지우기 줄(seasons 62줄)은 보탠 질문이 있으면 늘 `others_answered`라고 한다. 보탠 사람이 자기 답을 모두 못 지우는 규칙(`hide_problem`)에 기댄다. 새 코드를 더하지 않는다. 단, 보탠 사람이 계정을 지우면(보탠 질문에 남의 답이 있어 질문이 남은 경우) 그 시즌은 정상 규칙을 따른다.
+5. 계약 "보태기의 검사" 상한(참여자 EXISTS 1, 글 읽기 1, 집계 1, 자리 2 이하)보다 문장이 적다: 글 읽기와 집계를 한 문장(질문 행)으로 합쳤다. 계약 위반이 아니다.
+
+## 7. EXPLAIN을 붙일 쿼리 (테스트 DB, 위 가정 규모, `EXPLAIN (ANALYZE, BUFFERS)`)
+
+1. 시즌 찾기 + `FOR UPDATE` (`uq_seasons_invite_code`).
+2. 시즌 질문 행 읽기(contribute·patch·delete용, 200행 시즌과 30행 시즌 둘).
+3. 참여자 `EXISTS`: 답 5천 개 계정과 답 3개 계정 둘(`ix_answers_user_id` 시작 vs 질문 `uq_questions_season_id_position` 시작 중 무엇을 고르는지).
+4. 답 있음 `EXISTS(question_id = $1)`(`uq_answers_question_id_user_id` Index Only Scan 기대).
+5. 자리 밀기·다시 매기기 `UPDATE … unnest`, `INSERT`, `DELETE` 한 행(답 FK `RESTRICT` 확인 포함).
+6. `_viewer_facts` UNION 전체(새 `qadd` 가지 포함). 보탠 질문 30개 시즌.
+7. `SeasonDetail` 질문 행(스칼라 닉네임 하위 질의 포함). `GET /seasons` 페이지의 `IN` 목록 형태(시즌 100개).
+8. 계정 삭제 3a: 보탠 시즌 찾기, 시즌 `ANY(...) ORDER BY id FOR UPDATE`, 보탠 질문 읽기, 마지막 질문 집계, `DELETE … ANY`, `row_number` 다시 매기기. 보탠 질문 300개 계정으로.
+9. FK `SET NULL` 문장(`UPDATE questions SET added_by_user_id = NULL WHERE added_by_user_id = $1`)을 `plan_cache_mode=force_generic_plan`으로. 부분 인덱스를 쓰는지.
+10. 마이그레이션 0022를 질문 30만 행 DB에서 올리기·내리기: 잠금 시간과 걸린 시간.
+
+## 8. 검사와 테스트 계획
+
+- 단위(`server/tests/unit/`): 참여자 판정 SQL 사본 = `rules.is_participant`, 욕설 거르기(낱말별, 띄어쓰기 회피 허용, 허용 낱말), 자리 계산(구역 끝, 지운 뒤 다시 매김), 3a 판정 표(남기기 1·2, 지우기 3, 둘 다 후보일 때), 쿼리 수(질문 1개 시즌 vs 보탠 29 + 보관 10 + 공개일 3 + 답 1000), 마이그레이션 왕복과 downgrade 거부, 동시성(같은 글 둘, 29개에 둘, 삭제와 답 작성).
+- 문서: `docs/architecture/overview.md`(테이블, 엔드포인트), OpenAPI 스냅샷 `tests/unit/test_openapi.py`, `server/README.md` 필요 시. 되돌리기 어려운 선택(보탠 질문 행을 DB에서 지움)은 계약에 이미 대표 승인이 있어 ADR은 쓰지 않는다. PM이 원하면 초안을 쓴다.
+- 끝내기 전 검사: `ruff check`, `ruff format --check`, `mypy`, `lint-imports`, `alembic upgrade head` ↔ `downgrade -1` 왕복과 `alembic check`, `pytest`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HunGVzqBwCaHumecR1a6i5
