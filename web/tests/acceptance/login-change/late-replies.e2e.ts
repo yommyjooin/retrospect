@@ -1,5 +1,7 @@
 // 로그인이 바뀐 뒤 늦게 온 응답(#754 "응답 규칙", 문장 9–13). 순서는 붙잡기와 풀기로 만든다.
 import { expect, test, type Page } from "@playwright/test";
+import { myAnswerTextBox } from "../flow-01/helpers";
+import { privateSheet, saveButton, toPrivateLink } from "../flow-02/helpers";
 import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
 import { LEAVE_FAILED_LINE } from "../my-answer/helpers";
 import { loginButton } from "../read-sheet-login/helpers";
@@ -7,6 +9,7 @@ import { phoneLogin, settle } from "../auth-late-check/helpers";
 import {
   A,
   B,
+  CHANGE_SECOND,
   FRIEND,
   HOST,
   LEAVE,
@@ -30,6 +33,7 @@ import {
   openSheet,
   openTabs,
   openYard,
+  paper,
   people,
   tree,
   watch,
@@ -115,6 +119,44 @@ for (const from of ["first_open", "login_again"] as const) {
       await expect(backArrow(t.a)).toHaveCount(to === "logout" ? 0 : 1);
     });
   }
+}
+
+// 규칙 2: 처음 여는 중에 로그인이 바뀌면 앞 계정의 응답을 기다리지 않고 바로 지금 계정으로 다시 부른다(PM 2026-12-25)
+for (const to of ["logout", "other_account", "same_account_again"] as const) {
+  test(`opening_yard_shows_the_current_login_without_waiting_for_the_previous_account__${to}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, {
+      loggedIn: A,
+      revealed: true,
+      answers: [friend, mine],
+      seen: [A],
+    });
+    await openMore(t);
+    let opening = true;
+    const old = t.world.hold(SUMMARY, () => opening);
+    await t.a.bringToFront();
+    await t.a.goto(YARD);
+    await expect.poll(old.count).toBeGreaterThan(0);
+    opening = false;
+    await logoutElsewhere(t);
+    if (to === "other_account") await loginElsewhere(t, B);
+    if (to === "same_account_again") await loginElsewhere(t, A);
+    // 앞 요약은 아직 붙잡혀 있다
+    await expect(tree(t.a)).toBeVisible();
+    await expect(backArrow(t.a)).toHaveCount(to === "logout" ? 0 : 1);
+    await expect(manage(t.a)).toHaveCount(to === "same_account_again" ? 1 : 0);
+    const seen =
+      to === "same_account_again"
+        ? () => []
+        : await watch(t.a, TRACES_OF_A(mine.body));
+    old.release();
+    await settle(t.a, t.tracker);
+    await visitSheet(t.a);
+    await settle(t.a, t.tracker);
+    expect(seen()).toEqual([]);
+    await expect(manage(t.a)).toHaveCount(to === "same_account_again" ? 1 : 0);
+  });
 }
 
 // --- 10·11: 남기기 201이 늦게 온다. 서버도 늦게 저장한다 ---
@@ -309,4 +351,83 @@ for (const revealed of [false, true]) {
       new RegExp(`${A.nickname}\\s*\\(나\\)`),
     );
   });
+}
+
+// --- 고치기·나만 보기의 200이 늦게 온다("응답 규칙" 표). 서버도 늦게 저장한다 ---
+
+const EDITED = "앞 계정이 고친 글";
+const CHANGES = {
+  edit: async (a: Page) => {
+    await myAnswerTextBox(a).click();
+    await expect(paper(a)).toBeEditable();
+    await paper(a).fill(EDITED);
+    await saveButton(a).click();
+  },
+  only_me: async (a: Page) => {
+    await toPrivateLink(a).click();
+    await privateSheet(a)
+      .getByRole("button", { name: "나만 보기", exact: true })
+      .click();
+  },
+};
+
+for (const kind of ["edit", "only_me"] as const) {
+  for (const next of ["other_account", "same_account_again"] as const) {
+    test(`a_late_${kind}_success_after_a_login_change_tells_nothing__${next}`, async ({
+      context,
+    }) => {
+      const t = await openTabs(context, {
+        loggedIn: A,
+        owner: HOST,
+        answers: [friend, mine, { q: 1, by: A, body: "하나 더" }],
+      });
+      await openMore(t);
+      await t.a.bringToFront();
+      await openYard(t);
+      const patch = t.world.hold(CHANGE_SECOND, () => true, true);
+      const sheet = await openSheet(t.a);
+      await sheet
+        .getByRole("button", { name: `${Q[0]}, 내 답 보기`, exact: true })
+        .click();
+      await CHANGES[kind](t.a);
+      await expect.poll(patch.count).toBe(1);
+      await logoutElsewhere(t);
+      await expect(backArrow(t.a)).toHaveCount(0);
+      await loginElsewhere(t, next === "other_account" ? B : A);
+      await expect(backArrow(t.a)).toHaveCount(1);
+      await expect.poll(() => t.tracker.inFlight()).toBe(1);
+      await closeAll(t.a);
+      const told = await watch(t.a, {
+        "토스트·띠": "저장했어요|못했어요|이제 나만 봐요",
+        연출: "건너뛰기",
+        "로그인 시트": "휴대폰 번호로 로그인",
+        ...(next === "other_account"
+          ? { ...TRACES_OF_A(mine.body), "앞 계정이 고친 글": EDITED }
+          : {}),
+      });
+      const before = t.world.sent(SUMMARY);
+      patch.release();
+      if (next === "same_account_again")
+        await expect.poll(() => t.world.sent(SUMMARY)).toBe(before + 1);
+      await settle(t.a, t.tracker);
+      expect(t.world.sent(SUMMARY)).toBe(
+        before + (next === "same_account_again" ? 1 : 0),
+      );
+      const again = await openSheet(t.a);
+      if (next === "same_account_again") {
+        const row = again.getByRole("button", {
+          name: `${Q[0]}, ${kind === "edit" ? "내 답 보기" : "나만 보는 내 답 보기"}`,
+          exact: true,
+        });
+        await expect(row).toBeVisible();
+        if (kind === "edit") await expect(row).toContainText(EDITED);
+      } else {
+        await people(again);
+      }
+      await settle(t.a, t.tracker);
+      expect(told()).toEqual([]);
+      expect(t.world.sent(CHANGE_SECOND)).toBe(1);
+      await expect(backArrow(t.a)).toHaveCount(1);
+    });
+  }
 }

@@ -17,6 +17,7 @@ import {
   type SeedSeason,
 } from "../flow-04/fake-api";
 import {
+  endSession,
   installSharedApi,
   loginByPhone,
   logoutFromMore,
@@ -73,6 +74,9 @@ export const ANSWERS = "GET /invites/{code}/answers";
 export const LEAVE = "POST /invites/{code}/answers";
 // 가짜 API의 routeKey는 아래 두 경로를 틀로 바꾸지 않는다. 실제 경로로 적는다
 export const SEEN = `POST /invites/${CODE}/reveal-seen`;
+/** answers의 둘째 답을 고치거나 나만 보기로 바꾸는 요청 */
+export const CHANGE_SECOND =
+  "PATCH /answers/00000000-0000-4000-8000-000000000002";
 export const SEASONS = "GET /seasons";
 /** answers의 둘째 답(World가 차례대로 id를 준다)을 지우는 요청 */
 export const REMOVE_SECOND =
@@ -83,6 +87,7 @@ interface Row {
   questionId: string;
   by: Account;
   body: string;
+  isPrivate: boolean;
 }
 
 export interface WorldOptions {
@@ -190,6 +195,7 @@ export class World {
       questionId,
       by,
       body,
+      isPrivate: false,
     };
     this.rows.push(row);
     return row;
@@ -208,7 +214,7 @@ export class World {
       created_at: "2026-11-30T10:00:00+09:00",
       body: row.body,
       is_mine: row.by.id === viewer.id,
-      is_private: false,
+      is_private: row.isPrivate,
     };
   }
 
@@ -317,6 +323,17 @@ export class World {
       if (i < 0) return notFound;
       this.rows.splice(i, 1);
       return { status: 204 };
+    });
+    this.route(CHANGE_SECOND, (v, call) => {
+      if (v === null) return unauthorized;
+      const row = this.rows.find(
+        (x) => x.by.id === v.id && call.path.endsWith(x.id),
+      );
+      if (!row) return notFound;
+      const b = call.body as { body?: string; is_private?: boolean };
+      if (b.body !== undefined) row.body = b.body.trim();
+      if (b.is_private !== undefined) row.isPrivate = b.is_private;
+      return { status: 200, body: { answer: this.item(row, v) } };
     });
     this.route(
       SEEN,
@@ -521,6 +538,12 @@ export async function openYard(t: Tabs): Promise<void> {
   await t.a.goto(YARD);
   await expect(tree(t.a)).toBeVisible();
   await settle(t.a, t.tracker);
+}
+
+/** 서버에서 이 브라우저의 세션이 끝난다. 두 탭 모두 아직 모른다 */
+export function endSessionOnServer({ world }: Tabs): void {
+  world.account = null;
+  endSession(world.api);
 }
 
 export async function openSheet(p: Page): Promise<Locator> {

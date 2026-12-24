@@ -1,7 +1,7 @@
 // 혼자 시즌 마당을 열어 둔 채·여는 중에 로그인이 바뀔 때(#754 "일어난 일" 8·10–13, 문장 14–18. Q1-754a A).
 import { expect, test } from "@playwright/test";
 import { skipButton } from "../flow-03-reveal/helpers";
-import { endSession, phoneLogin, settle } from "../auth-late-check/helpers";
+import { phoneLogin, settle } from "../auth-late-check/helpers";
 import { draftKeys } from "../auth-check-failure/helpers";
 import {
   A,
@@ -17,6 +17,7 @@ import {
   YARD,
   closeAll,
   closeWriter,
+  endSessionOnServer,
   expectLinkError,
   expectSameAsFreshOpen,
   leaveButton,
@@ -160,13 +161,42 @@ for (const [name, key] of [
   });
 }
 
+// 규칙 2: 앞 계정의 응답을 기다리지 않고 바로 지금 계정으로 다시 부른다(PM 2026-12-25)
+for (const [name, key] of [
+  ["my_seasons", SEASONS],
+  ["summary", SUMMARY],
+] as const) {
+  test(`opening_only_me_season_turns_into_the_link_error_without_waiting_for_the_previous_account__${name}_held`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, solo());
+    await openMore(t);
+    await t.a.bringToFront();
+    let opening = true;
+    const held = t.world.hold(
+      key,
+      () => opening && t.world.account?.id === A.id,
+    );
+    await t.a.goto(YARD);
+    await expect.poll(held.count).toBeGreaterThan(0);
+    opening = false;
+    await logoutElsewhere(t);
+    await loginElsewhere(t, B);
+    // 앞 계정의 응답은 아직 붙잡혀 있다
+    await expect(linkError(t.a)).toBeVisible();
+    const seen = await watch(t.a, { "시즌 이름·질문": TITLE_OR_QUESTION });
+    held.release();
+    await expectLinkError(t);
+    expect(seen()).toEqual([]);
+  });
+}
+
 /** 혼자 시즌에서 쓰는 사이 서버의 세션이 끝났다. "남기기"의 401로 로그인 시트가 열린다 */
 async function leave401(t: Tabs): Promise<void> {
   await openSolo(t);
   await write(t.a, 1, NEW);
   await expect.poll(() => draftKeys(t.a)).toHaveLength(1);
-  t.world.account = null;
-  endSession(t.world.api);
+  endSessionOnServer(t);
   await leaveButton(t.a).click();
   await expect(phoneLogin(t.a)).toBeVisible();
   expect(t.world.sent(LEAVE)).toBe(1);
