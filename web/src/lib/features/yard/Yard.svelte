@@ -42,6 +42,8 @@
 		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
 		backLabel?: string;
 		oninvite: () => void;
+		/** 머리의 초대장 입구를 둔다(혼자 시즌은 없다, #737) */
+		canInvite?: boolean;
 		/** [함께한 사람]에서 고른 사람(2-5): 반짝 + 말풍선. key가 바뀔 때마다 한 번 */
 		focus?: { nickname: string; key: number } | null;
 		/** 내 사람 반짝(3-3·4-2·4-7). 값이 바뀔 때마다 한 번(내 사람이 눈길에 서면) */
@@ -67,6 +69,7 @@
 		onback,
 		backLabel,
 		oninvite,
+		canInvite = true,
 		focus = null,
 		meSparkle = 0,
 		newAnswers = false,
@@ -317,7 +320,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {backLabel} {oninvite} />
+	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {backLabel} {oninvite} {canInvite} />
 </div>
 
 <style>

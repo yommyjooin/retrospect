@@ -1831,7 +1831,7 @@
 {#snippet ownerHead()}
 	<OwnerHead
 		title={season?.title ?? ''}
-		canShare={owner?.visibility === 'link'}
+		canShare={owner?.visibility === 'link' && !soloYard}
 		onback={() => void leaveYard()}
 		{backLabel}
 		onshare={openInvite}
@@ -1866,6 +1866,7 @@
 			onback={() => void leaveYard()}
 			{backLabel}
 			oninvite={() => void invite()}
+			canInvite={!soloYard}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
 			covered={yardCovered}
@@ -1886,6 +1887,7 @@
 		{backLabel}
 		head={owner ? ownerHead : undefined}
 		oninvite={() => void invite()}
+		canInvite={!soloYard}
 		{focus}
 		{meSparkle}
 		tour={tourOn && tourKind === 'before'}

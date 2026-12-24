@@ -19,9 +19,11 @@
 		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
 		backLabel?: string;
 		oninvite: () => void;
+		/** 머리의 "초대장 보내기" 입구를 둔다. 혼자 시즌은 없다(#737) */
+		canInvite?: boolean;
 	};
 
-	let { title, loggedIn, chip, head, onback, backLabel, oninvite }: Props = $props();
+	let { title, loggedIn, chip, head, onback, backLabel, oninvite, canInvite = true }: Props = $props();
 </script>
 
 <div class="top">
@@ -37,7 +39,7 @@
 				</button>
 			{/if}
 			<h1>{title}</h1>
-			{#if loggedIn}
+			{#if loggedIn && canInvite}
 				<button type="button" class="ibtn" aria-label={messages.invite} onclick={oninvite}>
 					<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
 						<path
