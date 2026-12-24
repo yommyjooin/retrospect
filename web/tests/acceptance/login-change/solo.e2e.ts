@@ -26,6 +26,7 @@ import {
   loginHere,
   logoutElsewhere,
   manage,
+  only,
   openMore,
   openSheet,
   openTabs,
@@ -233,6 +234,19 @@ test("s18_only_me_leave_401_then_another_account_sends_nothing_and_gets_the_link
   await leave401(t);
   await loginHere(t, B);
   await expect(toast(t.a, LOGGED_IN)).toBeVisible();
+  await expectLinkError(t);
+  expect(t.world.sent(LEAVE)).toBe(1);
+  expect(await draftKeys(t.a)).toEqual([]);
+  expect(seen()).toEqual([]);
+});
+
+test("row15_only_me_leave_401_then_another_account_logs_in_elsewhere_erases_the_text_and_shows_the_link_error", async ({
+  context,
+}) => {
+  const t = await openTabs(context, solo());
+  await leave401(t);
+  const seen = await watch(t.a, { ...ENTRY, 토스트: only(LOGGED_IN) });
+  await loginElsewhere(t, B);
   await expectLinkError(t);
   expect(t.world.sent(LEAVE)).toBe(1);
   expect(await draftKeys(t.a)).toEqual([]);

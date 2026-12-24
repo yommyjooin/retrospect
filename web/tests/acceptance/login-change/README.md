@@ -1,10 +1,10 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #754), 2026-12-25. 상태: 구현 전(앞 시도 01e36065의 코드가 남은 브랜치에서 처음 돌림).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #754), 2026-12-25. 상태: 구현 전(#757 코드 위에 시험만 있음).
 
 # 인수 테스트: 열어 둔 마당에서 로그인이 바뀔 때 (#754)
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: `docs/design/flows/login-change-754.md`. PM 결정: Q1-754a A(혼자 시즌은 링크 오류 화면), Q1-754b A(시트와 글은 두고, 연출은 다음 진입). Q1-754c는 범위 밖이다.
+명세: `docs/design/flows/login-change-754.md`. PM 결정: Q1-754a A(혼자 시즌은 링크 오류 화면), Q1-754b A(시트와 글은 두고, 연출은 다음 진입). Q1-754d B(다른 탭의 로그인을 아는 순간 주인이 다른 글을 지움). Q1-754c는 범위 밖이다.
 
 실행(`web/`): `npx playwright test tests/acceptance/login-change --project=chromium-390 --workers=1`
 
@@ -32,10 +32,20 @@
 | 18                                                                   | `solo` `s18_*_then_the_same_account_*__{before,after}_reveal`, `s18_*_then_another_account_*`                                                                                                                                     |
 | 19                                                                   | `other-tab` `s19_*`                                                                                                                                                                                                               |
 | 20                                                                   | `invite-404` `s20_*_link_*__{first,second}_page`, `s20_*_private_*__{first,second}_page`, `s20_*_not_in_my_list_*`                                                                                                                |
+| 22 | `owner-of-text` `s22_*__{login_sheet_closed,login_sheet_open}`. 이 탭에서 B로 로그인하는 길(12)은 `../leave-other-account` |
+| 23 | `owner-of-text` `s23_*`. 이 탭에서 로그인하는 길은 `../leave-other-account` `text_edited_further_in_the_same_writer_*`, `text_edited_after_the_401_and_a_reload_*` |
+| 24 | `owner-of-text` `s24_*`. 이 탭에서 로그인하는 길은 `../leave-other-account` `new_text_written_after_emptying_the_401_text_*` |
+| 25 | `owner-of-text` `s25_*` |
+| 26 | `owner-of-text` `s26_*`. 닉네임 짓기가 열린 뒤 닫는 길은 `../leave-other-account` `leave_401_then_a_new_account_closing_the_naming_sheet_*` |
+| 27 | `owner-of-text` `s27_*`. 닉네임 짓기가 열린 뒤 닫는 길은 `../leave-other-account` `text_written_before_any_login_stays_in_the_writer_*` |
+| 28 | `owner-of-text` `s28_*` |
+| 29 | `owner-of-text` `s29_*` |
+| "글의 주인" 아래 줄: 16에서 같은 계정으로 정해짐 | `owner-of-text` `row16_*` |
 | 규칙 1                                                               | `leave-login` `rule1_{owner,participant}_*__{길 9개}`: 새로고침한 모습과 비교                                                                                                                                                     |
 | "일어난 일" 10                                                       | `solo` `row10_*`                                                                                                                                                                                                                  |
+| "일어난 일" 15 × 혼자 시즌 | `solo` `row15_*` |
 | "일어난 일" 12 × 링크 시즌                                           | `leave-login` `row12_*__{before_reveal,after_reveal_unseen}`                                                                                                                                                                      |
-| 규칙 2: 처음 여는 중이면 앞 응답을 기다리지 않고 다시 부름(PM 12-25) | `late-replies` `opening_yard_shows_the_current_login_*__{logout,other_account,same_account_again}`, `solo` `opening_only_me_season_turns_into_the_link_error_*__{my_seasons,summary}_held`                                        |
+| 21, 규칙 2: 처음 여는 중이면 앞 응답을 기다리지 않고 다시 부름(PM 12-25) | `late-replies` `opening_yard_shows_the_current_login_*__{logout,other_account,same_account_again}`, `solo` `opening_only_me_season_turns_into_the_link_error_*__{my_seasons,summary}_held`                                        |
 | "응답 규칙" 표: 고치기·나만 보기                                     | `late-replies` `a_late_{edit,only_me}_success_*__{other_account,same_account_again}`                                                                                                                                              |
 | "초대 조회 `404`" 표의 나머지 줄                                     | `invite-404` `table_*`                                                                                                                                                                                                            |
 | 링크 시즌 주인의 머리 초대 입구(QA 권고 12-25)                       | `leave-login` `link_owner_who_logs_in_again_*__{길 9개}`                                                                                                                                                                          |
@@ -48,13 +58,6 @@
 - 닉네임 짓기 전 계정
 - 시즌 요약 실패 토스트
 - 질문 보태기의 늦은 응답
-
-## 고칠 시험 (아직 두었다)
-
-Q1-754a A와 부딪친다. #756이 머지되고 PM이 main을 이 브랜치에 합친 뒤 test-designer가 고친다. 모두 `../invite-card/session.e2e.ts`에 있다.
-
-- `after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__{before-reveal,after-reveal}`
-- `only_me_yard_after_login_again_has_no_invite_entry__{길 8개}`
 
 ## 방식
 
