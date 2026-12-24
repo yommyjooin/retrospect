@@ -1529,16 +1529,15 @@
 	let actionInFlight = $state(false);
 
 	/**
-	 * 로그인 효과가 마당 값을 받지 않는 때: 지금 로그인 표로 보낸 쓰기가 가는 중이다(끝나면 그 길이 직접 받는다. 효과는 그때 다시 판단한다).
-	 * 앞 계정이 보낸 쓰기는 막지 않는다: 그 응답은 버려지니 지금 계정의 요약을 바로 받는다(명세 "응답 규칙").
-	 * 새 답을 이어 보내려는 로그인 시트는 막지 않는다: 계정이 정해지면 요약을 바로 받고 이어 보내기와 나란히 간다(시험 13).
-	 * 이미 있는 답을 고치려던 로그인 시트는 막는다: 그 요청의 401이 먼저다(03 #506). 요약의 401이 먼저 와서 로그인을 끊으면 안 된다
+	 * 로그인 효과가 마당 값을 받지 않는 때(PM 12-25): 지금 로그인 표로 보낸 쓰기가 가는 중이거나, 로그인 시트가 이어 보낼 것(`pending`)을 쥐고 있다.
+	 * 쓰기가 끝나면 그 길이 직접 받고, 보내지 않게 되면(남기기 실패, 시트 닫기) 값이 내려가 효과가 그때 받는다. 새 답 로그인의 요약은 남긴 뒤 한 번이다.
+	 * 앞 계정이 보낸 쓰기는 쉬는 이유가 아니다: 그 응답은 버려지니 지금 계정의 요약을 바로 받는다(명세 "응답 규칙")
 	 */
 	let writeTicket = $state<string | null>(null);
 	const writeHold = $derived(
-		(writeTicket !== null && writeTicket === loginTicket()) ||
-			(pending !== null && pending.kind !== 'leave' && page.state.login !== undefined)
+		(writeTicket !== null && writeTicket === loginTicket()) || (pending !== null && page.state.login !== undefined)
 	);
+
 	async function send() {
 		actionInFlight = true;
 		writeTicket = data.ticket();
