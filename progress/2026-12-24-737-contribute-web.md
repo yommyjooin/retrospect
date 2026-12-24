@@ -14,7 +14,7 @@
 - 마감 요청은 공개 시각과 같으면 null로 보낸다.
 
 ## 남은 일
-- 생성 타입에 `viewer.contribute_closes_at`, `PUT /seasons/{id}/contribute-closes-at`, 생성 본문 `contribute_closes_at`이 없다. 서버 커밋을 합친 뒤 `owner.ts`의 `as ApiPath`·`create.ts`의 교차 타입을 걷어낸다.
+- 서버 타입은 합쳤다(29e6d259). 임시 단언은 걷어냈다.
 - Playwright 인수 시험은 돌리지 않았다.
 
 ## 다음 시작점

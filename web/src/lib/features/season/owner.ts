@@ -210,10 +210,9 @@ export const changeRevealAt = (id: string, body: RevealAtBodyWire) =>
 
 /**
  * 질문 추가 마감 정하기, 계약 PUT /seasons/{season_id}/contribute-closes-at(#737). 본문 {"contribute_closes_at": ISO | null}, null은 공개될 때까지.
- * 생성 타입에 이 경로가 들어오기 전이라 경로만 `ApiPath`로 읽는다(타입을 합친 뒤 이 단언을 지운다).
  */
 export const changeContributeCloses = (id: string, contributeClosesAt: string | null) =>
-	manage('PUT', '/seasons/{season_id}/contribute-closes-at' as ApiPath, { season_id: id }, { contribute_closes_at: contributeClosesAt });
+	manage('PUT', '/seasons/{season_id}/contribute-closes-at', { season_id: id }, { contribute_closes_at: contributeClosesAt });
 
 /** "누가" 바꾸기, 계약 PUT /seasons/{season_id}/visibility(#172) */
 export const changeVisibility = (id: string, body: VisibilityBodyWire) =>

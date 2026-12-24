@@ -135,7 +135,7 @@ export function revealIsFuture(revealAt: number, nowMs: number): boolean {
 }
 
 /** POST /seasons 본문. 같은 초안은 같은 본문이다(다시 만들기가 같은 시즌을 보낸다) */
-export function createBody(d: SeasonDraft): CreateSeasonBodyWire & { contribute_closes_at?: string } {
+export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
 	const questions: CreateQuestionWire[] = [...d.questions].sort((a, b) => rank(a.zone) - rank(b.zone)).map((q) => ({
 		text: q.text.trim(),
 		answer_phase: 'before_reveal',
