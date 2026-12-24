@@ -6,11 +6,11 @@
   대소문자 다름, 문자열 아닌 타입)은 `400 invalid_visibility`.
 - `question_set`: 없음·`null` → `"custom"`. `"year_end"`·`"relationship"`·`"custom"`은 그 값.
   그 밖(`"n_day_challenge"` 포함)은 `400 invalid_question_set`. 기록일 뿐 질문을 바꾸지 않는다.
-- 검사 순서: ... ⑤ reveal_at ⑥ visibility ⑦ question_set ⑧ 생성 횟수.
-- 무시하는 키: `object_type`, `owner_user_id`, `invite_code`, `id`, `contribute_closes_at`,
-  `past_season_at` 등. 저장 결과에 영향이 없다.
-- `contribute_closes_at` = reveal_at - 259,200초, `past_season_at` = reveal_at + 1,209,600초
-  (마이크로초까지 같은 시각). 저장하지 않고 응답 시점의 reveal_at에서 계산한다.
+- 검사 순서: ... ⑤ reveal_at ⑥ visibility ⑦ question_set ⑧ contribute_closes_at ⑨ 생성 횟수.
+- 무시하는 키: `object_type`, `owner_user_id`, `invite_code`, `id`, `past_season_at` 등. 저장
+  결과에 영향이 없다. `contribute_closes_at`은 #737부터 읽는 키다(`test_contribute_deadline.py`).
+- 보태기 마감을 정하지 않은 시즌의 `contribute_closes_at` = reveal_at, `past_season_at` =
+  reveal_at + 1,209,600초(마이크로초까지 같은 시각). 응답 시점의 reveal_at에서 계산한다.
 """
 
 from __future__ import annotations
@@ -49,7 +49,6 @@ from tests.acceptance.support import (
 US = timedelta(microseconds=1)
 DAY = timedelta(days=1)
 YEAR = timedelta(days=365)
-CLOSES = timedelta(seconds=259_200)
 PAST = timedelta(seconds=1_209_600)
 SEASONS = Season.__table__.name
 
@@ -120,14 +119,13 @@ def test_season_detail_has_exactly_the_keys_including_question_set_and_the_two_c
     }
 
 
-def test_contribute_closes_at_is_exactly_259200_seconds_before_reveal_at(
+def test_an_unset_contribute_closes_at_is_exactly_reveal_at(
     api: SeasonApi, clock: FakeClock
 ) -> None:
     token, _ = api.login_user()
     reveal = clock.now + timedelta(days=100, microseconds=123_457)
     season = created(api.create_season(token, season_body(clock, reveal_at=reveal.isoformat())))
-    assert instant(season["contribute_closes_at"]) == reveal - CLOSES
-    assert instant(season["contribute_closes_at"]) == reveal - timedelta(hours=72)
+    assert instant(season["contribute_closes_at"]) == reveal
 
 
 def test_past_season_at_is_exactly_1209600_seconds_after_reveal_at(
@@ -149,15 +147,15 @@ def test_computed_times_are_iso_strings_with_an_offset(api: SeasonApi) -> None:
         assert datetime.fromisoformat(value).utcoffset() is not None, (key, value)
 
 
-def test_a_reveal_at_within_72_hours_gives_a_contribute_close_already_in_the_past(
+def test_a_reveal_at_within_72_hours_gives_a_contribute_close_still_ahead(
     api: SeasonApi, clock: FakeClock
 ) -> None:
-    # 계산 규칙은 공개일까지 남은 시간과 상관없다(마감이 지금보다 앞이어도 그대로 계산한다).
+    # 72시간 고정 마감은 없어졌다(12-24 대표 #737). 공개일까지 남은 시간과 상관없다.
     token, _ = api.login_user()
     reveal = clock.now + timedelta(hours=1)
     season = created(api.create_season(token, season_body(clock, reveal_at=reveal.isoformat())))
-    assert instant(season["contribute_closes_at"]) == reveal - CLOSES
-    assert instant(season["contribute_closes_at"]) < clock.now
+    assert instant(season["contribute_closes_at"]) == reveal
+    assert instant(season["contribute_closes_at"]) > clock.now
 
 
 async def test_computed_times_are_not_stored_as_season_columns(
@@ -167,6 +165,7 @@ async def test_computed_times_are_not_stored_as_season_columns(
     season = created(api.create_season(token, season_body(api.clock)))
     row = await stored(auth_db, season["id"])
     assert "contribute_closes_at" not in row
+    assert row["contribute_deadline"] is None  # 정하지 않음은 NULL이다(#737)
     assert "past_season_at" not in row
 
 
@@ -182,7 +181,7 @@ async def test_detail_and_list_show_the_same_question_set_and_computed_times(
     assert len(listed) == 1
     for s in (got, listed[0]):
         assert s["question_set"] == "relationship"
-        assert instant(s["contribute_closes_at"]) == instant(made["reveal_at"]) - CLOSES
+        assert instant(s["contribute_closes_at"]) == instant(made["reveal_at"])
         assert instant(s["past_season_at"]) == instant(made["reveal_at"]) + PAST
 
 
@@ -196,7 +195,7 @@ async def test_seasons_written_directly_show_the_computed_times_from_their_revea
     assert r.status_code == 200, r.text
     got = assert_season_detail(r.json()["season"])
     assert got["question_set"] == "custom"
-    assert instant(got["contribute_closes_at"]) == reveal - CLOSES
+    assert instant(got["contribute_closes_at"]) == reveal
     assert instant(got["past_season_at"]) == reveal + PAST
 
 
@@ -224,7 +223,7 @@ def test_computed_times_follow_any_reveal_at_in_the_allowed_range(
         shown = reveal.astimezone(timezone(timedelta(minutes=offset_min))).isoformat()
         season = created(api.create_season(token, season_body(clock, reveal_at=shown)))
         assert instant(season["reveal_at"]) == reveal
-        assert instant(season["contribute_closes_at"]) == reveal - CLOSES
+        assert instant(season["contribute_closes_at"]) == reveal
         assert instant(season["past_season_at"]) == reveal + PAST
 
     check()
@@ -505,7 +504,6 @@ async def test_ignored_keys_including_the_computed_times_do_not_affect_the_store
         owner_user_id=other_id,
         invite_code="ZZZZ-ZZZZ",
         id=given_id,
-        contribute_closes_at=(clock.now + DAY).isoformat(),
         past_season_at=(clock.now + 2 * DAY).isoformat(),
         created_at=(clock.now - DAY).isoformat(),
     )
@@ -516,7 +514,7 @@ async def test_ignored_keys_including_the_computed_times_do_not_affect_the_store
     assert season["invite_code"] == "K7MQ-XP2R"
     assert season["id"] != given_id
     assert instant(season["created_at"]) == clock.now
-    assert instant(season["contribute_closes_at"]) == reveal - CLOSES
+    assert instant(season["contribute_closes_at"]) == reveal
     assert instant(season["past_season_at"]) == reveal + PAST
     row = await stored(auth_db, season["id"])
     assert row["owner_user_id"] == uuid.UUID(user_id)
@@ -527,7 +525,6 @@ async def test_ignored_keys_including_the_computed_times_do_not_affect_the_store
 @pytest.mark.parametrize(
     "junk",
     [
-        pytest.param({"contribute_closes_at": "not a time"}, id="closes-garbage"),
         pytest.param({"past_season_at": 12}, id="past-int"),
         pytest.param({"object_type": None, "id": 3}, id="object-type-null-id-int"),
     ],

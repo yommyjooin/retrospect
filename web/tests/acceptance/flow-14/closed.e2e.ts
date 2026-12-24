@@ -1,6 +1,6 @@
-// 흐름 14 시즌 탭의 닫힌 시즌 카드(이슈 #360): 참여 중에 남고 "닫힘" 표시, 카드 이름에 ", 닫힘", 순서는 닫힘과 상관없음.
+// 흐름 14 시즌 탭의 닫힌 시즌 카드(이슈 #360): 참여 중에 남고 "답 받기 멈춤" 표시(12-24 #737 flows 10 "화면 이름" 23·24, 앞 판 "닫힘"), 카드 이름에 ", 답 받기 멈춤", 순서는 닫힘과 상관없음.
 // 명세: docs/design/flows/14-season-list.md "닫힌 시즌 카드: 참여 중에 남는다", 시안 design/current/flow-14-season-tab.md
-// "문구"(닫힌 시즌 표시 "닫힘")·접근 가능한 이름 "{시즌 이름}, {공개 칩}[, 닫힘][, 내가 만듦]"·"상태와 규칙"(닫힌 시즌도 같은 목록)·정함 3,
+// "문구"(닫힌 시즌 표시)·접근 가능한 이름 "{시즌 이름}, {공개 칩}[, 답 받기 멈춤][, 내가 만듦]"·"상태와 규칙"(닫힌 시즌도 같은 목록)·정함 3,
 // 계약 contracts/seasons.md "`GET /seasons`"(#322 JoinedSeasonItem.closed, OwnedSeasonItem의 closed는 SeasonDetail #280, 닫힌 시즌은 stage를 바꾸지 않는다).
 import { expect, test } from '@playwright/test';
 import fc from 'fast-check';
@@ -44,7 +44,7 @@ test.describe('closed season cards', () => {
 		await expect(card(page, open)).toBeVisible();
 		expect(cardName(open)).toBe(`겨울 산책, ${upcomingChip(open.revealAt)}`);
 		await expect(card(page, open)).not.toContainText(CLOSED_CHIP);
-		await expect(page.getByRole('link', { name: /닫힘/ })).toHaveCount(1);
+		await expect(page.getByRole('link', { name: new RegExp(CLOSED_CHIP) })).toHaveCount(1);
 	});
 
 	test('no_closed_seasons_means_no_closed_mark_anywhere', async ({ page }) => {
@@ -54,7 +54,7 @@ test.describe('closed season cards', () => {
 		await openSeasonTab(page, a);
 		await expect(card(page, b)).toBeVisible();
 		expect(await visibleText(page)).not.toContain(CLOSED_CHIP);
-		await expect(page.getByRole('link', { name: /닫힘/ })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: new RegExp(CLOSED_CHIP) })).toHaveCount(0);
 	});
 
 	test('closed_revealed_card_is_named_title_revealed_chip_closed', async ({ page }) => {
@@ -67,7 +67,7 @@ test.describe('closed season cards', () => {
 	});
 
 	test('closed_owned_card_name_puts_closed_before_the_owner_mark', async ({ page }) => {
-		// 시안 접근 이름 차례: "{시즌 이름}, {공개 칩}[, 닫힘][, 내가 만듦]"
+		// 시안 접근 이름 차례: "{시즌 이름}, {공개 칩}[, 답 받기 멈춤][, 내가 만듦]"
 		const mine = withClosed(seasonIn('털모자 클럽', codeOf(0), 6 * DAY, true), true);
 		await installApi(page, { pages: [[mine]] });
 		await openSeasonTab(page, mine);
@@ -137,7 +137,7 @@ test.describe('closed season cards', () => {
 				else await expect(page.getByText('답을 남기거나 만든 시즌이 여기에 모여요.', { exact: true })).toBeVisible();
 				for (const x of want) await expect(card(page, x)).toBeVisible();
 				expect(await cardCodesInOrder(page)).toEqual(codesOf(want));
-				await expect(page.getByRole('link', { name: /닫힘/ })).toHaveCount(want.filter((x) => x.closed).length);
+				await expect(page.getByRole('link', { name: new RegExp(CLOSED_CHIP) })).toHaveCount(want.filter((x) => x.closed).length);
 			}),
 			{ numRuns: 6 }
 		);

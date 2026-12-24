@@ -138,6 +138,22 @@ export async function expectBackInYard(page: Page): Promise<void> {
 	await expect(tree(page)).toBeVisible();
 }
 
+/** 12-24 #737 F4: 남긴 뒤 글쓰기만 닫히고 질문 시트가 그대로 보인다. 이어서 그 시트를 보는 시험이 쓴다(트리를 다시 누르지 않는다) */
+export async function expectOnSheet(page: Page): Promise<void> {
+	await expect(paper(page)).toBeHidden();
+	await expect(questionSheet(page), '남긴 뒤 질문 시트에 머문다(#737 F4)').toBeVisible();
+}
+
+/**
+ * 12-24 #737 F4(flows 03 "남긴 뒤 가는 곳"): 남기기·고쳐 저장·나만 보는 답 저장·다시 남기기 성공 뒤 글쓰기만 닫히고 질문 시트에 머문다.
+ * 뒤로 한 번이 시트를 닫아 마당으로 간다. 그 뒤 마당을 보는 앞 판 시험이 이어 쓸 수 있게 마당까지 간다.
+ */
+export async function expectOnSheetThenBackToYard(page: Page): Promise<void> {
+	await expectOnSheet(page);
+	await page.evaluate(() => history.back());
+	await expectBackInYard(page);
+}
+
 /** 입력칸 글을 모두 지우고 새 글을 친다 */
 export async function replaceText(page: Page, text: string): Promise<void> {
 	await paper(page).fill('');

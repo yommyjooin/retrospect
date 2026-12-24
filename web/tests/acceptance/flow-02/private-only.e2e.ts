@@ -7,7 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { installApi, q } from './fake-api';
 import {
-	expectBackInYard,
+	expectOnSheetThenBackToYard,
 	leaveAgainLink,
 	leaveButton,
 	meButton,
@@ -86,7 +86,7 @@ test.describe('person with only a private answer before reveal (W1, P7)', () => 
 		await paper(page).fill('조금 고친 겨울 계획');
 		await saveButton(page).click();
 		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		expect(api.mine[0]?.is_private).toBe(true);
 		await expect(meButton(page, '털실')).toHaveCount(0);
 		await expect(waitingPeople(page)).toHaveCount(OTHERS.length);
@@ -102,7 +102,7 @@ test.describe('person with only a private answer before reveal (W1, P7)', () => 
 		await editRow(page, (p) => privateRow(p, q(0)));
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		expect(api.mine[0]?.is_private).toBe(false);
 		await expect(meButton(page, '털실')).toHaveCount(1);
 		await expect(waitingPeople(page)).toHaveCount(0);

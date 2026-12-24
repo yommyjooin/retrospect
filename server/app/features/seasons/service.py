@@ -37,6 +37,7 @@ from sqlalchemy import (
     and_,
     bindparam,
     case,
+    delete,
     exists,
     false,
     func,
@@ -139,6 +140,7 @@ class _NewSeason:
     reveal_at: datetime
     visibility: str = _LINK
     question_set: str = _CUSTOM
+    contribute_deadline: datetime | None = None  # #737: None = 공개 때까지
 
 
 @dataclass(frozen=True)
@@ -164,6 +166,12 @@ class _QuestionView:
     state: str = _VISIBLE
     has_answers: bool = False
     zone: str | None = _PRESENT  # #295: 공개 뒤 질문은 None
+    # #737. `contributed`: 보탠 질문(`added_by_user_id`가 NULL이 아니다). `added_by_nickname`: 보탠
+    # 사람의 지금 닉네임(`flags`로 읽을 때만, `SeasonDetail`용). `added_by_user_id`: 보태기
+    # 엔드포인트가 "내가 보탠 질문인가"를 판단할 때만 읽는다.
+    contributed: bool = False
+    added_by_nickname: str | None = None
+    added_by_user_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -183,6 +191,14 @@ class SeasonView:
     closed: bool = False  # #280: `closed_at`이 있다
     others_answered: bool = False  # #280: 남의 답 행이 있다(`SeasonDetail`용으로만 읽는다)
     past_season_interval: timedelta = _PAST_INTERVAL_DEFAULT  # #330
+    contribute_deadline: datetime | None = (
+        None  # #737: 시즌 주인이 정한 보태기 마감. None = 공개 때까지
+    )
+
+    @property
+    def contribute_closes_at(self) -> datetime:
+        """보태기 마감(#737): `rules.contribute_closes_at`의 값."""
+        return rules.contribute_closes_at(self.reveal_at, self.contribute_deadline)
 
     @property
     def shown_invite_code(self) -> str:
@@ -292,6 +308,20 @@ def _parse_reveal_at(raw: object) -> datetime | None:
         return None
 
 
+def _parse_contribute_deadline(
+    raw: object, now: datetime, reveal_at: datetime
+) -> datetime | Invalid | None:
+    """`contribute_closes_at`(#737)의 저장할 값. 키 없음·`null`은 None(공개 때까지). 문자열이면
+    `now < 값 <= reveal_at`이어야 한다. `reveal_at`과 같은 시각은 None으로 저장한다(뜻이 같고,
+    공개일을 미뤄도 그 뜻이 남는다)."""
+    if raw is None:
+        return None
+    parsed = _parse_reveal_at(raw)
+    if parsed is None or not now < parsed <= reveal_at:
+        return Invalid("invalid_contribute_closes_at")
+    return None if parsed == reveal_at else parsed
+
+
 def _parse_choice(raw: object, choices: Sequence[str], default: str) -> str | None:
     """키 없음·`null`이면 `default`, `choices` 중 하나인 문자열이면 그 값, 아니면 None."""
     if raw is None:
@@ -301,8 +331,8 @@ def _parse_choice(raw: object, choices: Sequence[str], default: str) -> str | No
 
 
 def parse_new_season(body: Mapping[str, Any], now: datetime) -> _NewSeason | Invalid:
-    """검사 순서: title → theme → questions → reveal_at(형식, 범위) → visibility → question_set.
-    처음 걸린 것만 알린다."""
+    """검사 순서: title → theme → questions → reveal_at(형식, 범위) → visibility → question_set →
+    contribute_closes_at(#737). 처음 걸린 것만 알린다."""
     title = _parse_title(body.get("title"))
     if title is None:
         return Invalid("invalid_title")
@@ -321,7 +351,10 @@ def parse_new_season(body: Mapping[str, Any], now: datetime) -> _NewSeason | Inv
     question_set = _parse_choice(body.get("question_set"), _CHOOSABLE_QUESTION_SETS, _CUSTOM)
     if question_set is None:
         return Invalid("invalid_question_set")
-    return _NewSeason(title, theme, questions, reveal_at, visibility, question_set)
+    deadline = _parse_contribute_deadline(body.get("contribute_closes_at"), now, reveal_at)
+    if isinstance(deadline, Invalid):
+        return deadline
+    return _NewSeason(title, theme, questions, reveal_at, visibility, question_set, deadline)
 
 
 # ---------------------------------------------------------------- DB
@@ -389,6 +422,7 @@ async def create_season(
                 reveal_at=new.reveal_at,
                 visibility=new.visibility,
                 question_set=new.question_set,
+                contribute_deadline=new.contribute_deadline,
                 invite_code=candidate,
                 created_at=now,
             )
@@ -431,6 +465,7 @@ async def create_season(
         invite_code=code,
         questions=questions,
         question_set=new.question_set,
+        contribute_deadline=new.contribute_deadline,
     )
 
 
@@ -469,6 +504,7 @@ def _question_rows(
     hide_reveal_text: bool = False,
     flags: bool = False,
     others_of: Season | None = None,
+    added_by: bool = False,
 ) -> Select[*tuple[Any, ...]]:
     """시즌들의 질문(`states`에 드는 것만), 시즌 id와 `position` 순서.
 
@@ -476,6 +512,10 @@ def _question_rows(
     나중에 지우지 않고, 결과 행에 그 글이 나오지 않게 SELECT 목록에서 뺀다. `flags`면 `has_answers`
     (그 질문에 답 행이 있는지, 나만 보는 답 포함)를 더한다: `SeasonDetail`용이고 `InviteSeason`은
     읽지 않는다. `others_of`(시즌 하나)가 있으면 `others_answered`도 더한다(값으로 한 번만 계산).
+    (#737) `flags`는 `contributed`와 보탠 사람의 닉네임(`added_by_nickname`)도 더한다. 닉네임은
+    조인이 아니라 스칼라 하위 질의다: 여러 시즌의 질문을 한 번에 읽는 `GET /seasons`에서 플래너가
+    `users` 전체를 해시 조인하지 못하게 늘 `pk_users` 한 행 조회로 못 박는다(NULL 키는 바로 끝난다).
+    `added_by`는 `added_by_user_id` 값을 읽는다(보태기 엔드포인트용, 닉네임은 읽지 않는다).
 
     `questions`의 UNIQUE `(season_id, position)`(`uq_questions_season_id_position`)이 시즌 id로
     찾고 순서도 준다. `state`는 그 행들에서 거른다(시즌당 질문 200행 이하, CHECK).
@@ -496,6 +536,16 @@ def _question_rows(
     ]
     if flags:
         columns.append(exists().where(Answer.question_id == Question.id).label("has_answers"))
+        columns.append(Question.added_by_user_id.is_not(None).label("contributed"))
+        columns.append(
+            select(User.nickname)
+            .where(User.id == Question.added_by_user_id)
+            .correlate(Question)
+            .scalar_subquery()
+            .label("added_by_nickname")
+        )
+    if added_by:
+        columns.append(Question.added_by_user_id)
     if others_of is not None:
         columns.append(
             _others_in(literal(others_of.id, Uuid), literal(others_of.owner_user_id, Uuid)).label(
@@ -518,6 +568,9 @@ def _question_view(row: Any) -> _QuestionView:
         row.state,
         bool(getattr(row, "has_answers", False)),
         row.zone,
+        bool(getattr(row, "contributed", False)),
+        getattr(row, "added_by_nickname", None),
+        getattr(row, "added_by_user_id", None),
     )
 
 
@@ -561,6 +614,7 @@ def _view_row(s: Season, questions: tuple[_QuestionView, ...], others: bool) -> 
         closed=s.closed_at is not None,
         others_answered=others,
         past_season_interval=s.past_season_interval,
+        contribute_deadline=s.contribute_deadline,
     )
 
 
@@ -801,6 +855,7 @@ class _Open:
                 closed=self.closed,
                 others_answered=self.others_answered,
                 past_season_interval=s.past_season_interval,
+                contribute_deadline=s.contribute_deadline,
             ),
             **changes,
         )
@@ -902,6 +957,40 @@ async def change_reveal_at(
         return Refused("invalid_reveal_at")
     await _set(session, ctx.season.id, reveal_at=new)
     return ctx.view(reveal_at=new)
+
+
+async def change_contribute_closes_at(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PUT /seasons/{season_id}/contribute-closes-at`(#737)의 검사 2-7과 저장. 인증(1)은 호출자가
+    했다.
+
+    검사 순서: 404 → 공개 `season_revealed` → 닫힘 `season_closed` → 본문 `invalid_body` → 키·형식
+    `invalid_contribute_closes_at` → `now < 값 <= reveal_at`. `reveal_at`은 시즌 행을 잠근 뒤 읽은
+    값이라 같은 시즌의 공개일 바꾸기와 줄을 선다. `reveal_at`을 바꾸지 않고 이 열만 쓴다.
+    """
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.revealed:
+        return Refused("season_revealed")
+    if ctx.closed:
+        return Refused("season_closed")
+    if body is None:
+        return Refused("invalid_body")
+    if "contribute_closes_at" not in body:
+        return Refused("invalid_contribute_closes_at")
+    deadline = _parse_contribute_deadline(
+        body["contribute_closes_at"], ctx.now, ctx.season.reveal_at
+    )
+    if isinstance(deadline, Invalid):
+        return Refused(deadline.code)
+    await _set(session, ctx.season.id, contribute_deadline=deadline)
+    return ctx.view(contribute_deadline=deadline)
 
 
 async def change_past_season_at(
@@ -1119,9 +1208,32 @@ async def add_question(
     top = max((q.position for q in ctx.questions), default=0)
     if len(ctx.visible_before()) >= _BEFORE_REVEAL_MAX or top >= _POSITION_MAX:
         return Refused("too_many_questions")
-    added = _QuestionView(uuid.uuid4(), 0, text, _BEFORE_REVEAL, _VISIBLE, False, zone)
+    _, after = await _place_new_question(session, ctx, text, zone)
+    return replace(ctx, questions=after).view()
+
+
+async def _place_new_question(
+    session: AsyncSession,
+    ctx: _Open,
+    text: str,
+    zone: str,
+    added_by_user_id: uuid.UUID | None = None,
+) -> tuple[uuid.UUID, tuple[_QuestionView, ...]]:
+    """새 공개 전 질문을 그 구역의 끝 자리에 넣는다(주인의 더하기와 참여자의 보태기가 함께 쓴다).
+
+    뒤 행을 먼저 밀고(한 문장) 새 행을 넣는다. 새 행의 자리는 밀린 뒤에 비어 있다. (id, 새 목록).
+    """
+    added = _QuestionView(
+        uuid.uuid4(),
+        0,
+        text,
+        _BEFORE_REVEAL,
+        _VISIBLE,
+        False,
+        zone,
+        added_by_user_id is not None,
+    )
     after = _numbered(_inserted_at_zone_end(ctx.questions, added))
-    # 뒤 행을 먼저 밀고(한 문장) 새 행을 넣는다. 새 행의 자리는 밀린 뒤에 비어 있다.
     await _renumber(session, ctx.questions, after)
     placed = next(q for q in after if q.id == added.id)
     await session.execute(
@@ -1133,9 +1245,10 @@ async def add_question(
             answer_phase=_BEFORE_REVEAL,
             state=_VISIBLE,
             zone=zone,
+            added_by_user_id=added_by_user_id,
         )
     )
-    return replace(ctx, questions=after).view()
+    return placed.id, after
 
 
 def _find_question(ctx: _Open, question_id: uuid.UUID | None) -> _QuestionView | None:
@@ -1183,7 +1296,7 @@ def _text_change_problem(ctx: _Open, q: _QuestionView, raw: object) -> str | Non
         return "season_revealed"
     if ctx.closed:
         return "season_closed"
-    if q.state == _ARCHIVED or q.has_answers:
+    if q.state == _ARCHIVED or q.has_answers or q.contributed:  # #737: 남이 보탠 질문은 잠김
         return "question_locked"
     text = _parse_question_text(raw)
     if text is None:
@@ -1213,7 +1326,7 @@ def _zone_change_problem(ctx: _Open, q: _QuestionView, *, with_text: bool) -> st
         return "season_closed"
     if q.answer_phase == AFTER_REVEAL:
         return "reveal_question"
-    if q.state == _ARCHIVED or (with_text and q.has_answers):
+    if q.state == _ARCHIVED or (with_text and (q.has_answers or q.contributed)):
         return "question_locked"
     return None
 
@@ -1397,4 +1510,255 @@ async def delete_season(
     if ctx.others_answered:
         return Refused("others_answered")
     await _set(session, ctx.season.id, deleted_at=ctx.now)
+    return None
+
+
+# ---------------------------------------------------------------- 참여자의 질문 보태기 (#737)
+#
+# 세 엔드포인트(`contribute_question`, `change_contributed_question`,
+# `delete_contributed_question`)의 공통 흐름: 초대 코드로 시즌 행을 찾으며 `FOR UPDATE`로 잠그는 한
+# 문장(찾기와 잠금을 합쳐 문장을 아낀다) → `clock()` 한 번 → 질문·답 읽기. 읽기는 잠근 **뒤에
+# 시작한 문장**이다(READ COMMITTED는 잠근 행만 다시 확인하므로 잠금과 한 문장이면 기다린 동안
+# 커밋된 질문 관리·답 쓰기가 옛 스냅샷이라 안 보인다). 잠금은 시즌 행 하나라 교착이 없다(답 작성은
+# RETA → 시즌 행 `KEY SHARE`, 계정 삭제는 시즌 행을 id 순으로). 잠금 아래에서 바깥 호출은 없다.
+# 잠금 아래 문장: 참여자 `EXISTS`(보태기만), 질문 행 읽기, 답 있음 `EXISTS`(고치기·지우기만),
+# 쓰기 둘 이하. 같은 글 비교와 30개·200행 셈은 질문 행 읽기(한 문장, 200행 이하)로 파이썬에서 한다.
+
+Profanity = Callable[[str], bool]
+
+# 보탠 사람의 고치기 키 묶음(계약): 아래 셋 중 하나다(`archived`·`zone_index`가 있으면 아님).
+_CONTRIBUTOR_BUNDLES: Final = (
+    frozenset({"text"}),
+    frozenset({"zone"}),
+    frozenset({"text", "zone"}),
+)
+
+
+async def _lock_by_code(
+    session: AsyncSession, code: str, viewer_id: uuid.UUID
+) -> tuple[Season | None, bool]:
+    """초대 코드의 시즌 행을 `FOR UPDATE`로 잠그며 읽는다. (시즌, 형식이 맞는 코드인지).
+
+    열 수 없는 시즌(없음, 지움, 주인이 아닌 계정의 혼자 시즌)은 행이 없다. 형식이 틀린 코드는 DB를
+    거치지 않는다.
+    """
+    normal = _normal(code)
+    if normal is None:
+        return None, False
+    season: Season | None = await session.scalar(
+        select(Season)
+        .where(Season.invite_code == normal, _open_to(viewer_id))
+        .with_for_update(of=Season)
+        .execution_options(populate_existing=True)
+    )
+    return season, True
+
+
+async def _is_participant(session: AsyncSession, season_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    """규칙의 사본: 이 계정이 이 시즌의 참여자인가(`answers.rules.is_participant`: 보이는 질문에
+    달린 나만 보는 답이 아닌 답이 하나 이상). seasons는 answers를 import할 수 없어(기능 방향)
+    SQL로 한 문장에 둔다. `tests/unit/`이 DB로 `answers.rules.is_participant`와 같은지 묶는다."""
+    found = exists().where(
+        Answer.user_id == user_id,
+        Answer.is_private.is_(false()),
+        Answer.question_id == Question.id,
+        Question.season_id == season_id,
+        Question.state == _VISIBLE,
+    )
+    return bool(await session.scalar(select(found)))
+
+
+async def _has_answers(session: AsyncSession, question_id: uuid.UUID) -> bool:
+    """그 질문에 답 행이 하나라도 있는가(나만 보는 답 포함). 개수를 만들지 않는다
+    (`uq_answers_question_id_user_id`의 Index Only Scan)."""
+    return bool(await session.scalar(select(exists().where(Answer.question_id == question_id))))
+
+
+def _contribute_gate(season: Season, now: datetime) -> str | None:
+    """공개 → 닫힘 → 보태기 마감 순서의 거절 코드(세 엔드포인트 공통)."""
+    if rules.is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at):
+        return "season_revealed"
+    if season.closed_at is not None:
+        return "season_closed"
+    if now >= rules.contribute_closes_at(season.reveal_at, season.contribute_deadline):
+        return "contribute_closed"
+    return None
+
+
+async def _contribution_context(session: AsyncSession, season: Season, now: datetime) -> _Open:
+    """잠근 시즌의 질문 행 전부(지운 질문까지, `position` 순서)를 한 문장으로. 공개일 질문의 글은
+    읽지 않는다(`hide_reveal_text`): 같은 글 비교는 공개 전 질문하고만 하므로 필요 없고, 숨긴 글이
+    결과 행에 나오지 않는다."""
+    rows = (
+        await session.execute(
+            _question_rows(
+                [season.id],
+                states=(_VISIBLE, _ARCHIVED, _DELETED),
+                hide_reveal_text=True,
+                added_by=True,
+            )
+        )
+    ).all()
+    return _Open(season, now, tuple(_question_view(r) for r in rows), False)
+
+
+def _same_before_text_exists(ctx: _Open, text: str, *, except_id: uuid.UUID | None = None) -> bool:
+    """보이는 공개 전 질문 중 같은 글(`question_text_key`)이 있는가. 공개일 질문과는 비교하지
+    않는다(숨긴 글이 `409`로 새지 않게, 계약 "질문 보태기 (#737)")."""
+    key = rules.question_text_key(text)
+    return any(
+        rules.question_text_key(str(q.text)) == key
+        for q in ctx.visible_before()
+        if q.id != except_id
+    )
+
+
+async def contribute_question(
+    session: AsyncSession,
+    viewer_id: uuid.UUID,
+    code: str,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+    profanity: Profanity,
+) -> uuid.UUID | Refused:
+    """`POST /invites/{code}/questions`: 참여자의 질문 보태기. 검사 순서는 계약 2~13(1은 인증)."""
+    season, _ = await _lock_by_code(session, code, viewer_id)
+    if season is None:
+        return Refused("not_found")
+    if body is None:
+        return Refused("invalid_body")
+    now = require_aware(clock())
+    if season.owner_user_id == viewer_id or not await _is_participant(
+        session, season.id, viewer_id
+    ):
+        return Refused("not_contributor")
+    problem = _contribute_gate(season, now)
+    if problem is not None:
+        return Refused(problem)
+    text = _parse_question_text(body.get("text"))
+    if text is None:
+        return Refused("invalid_question_text")
+    raw_zone = body.get("zone")
+    zone = _PRESENT if raw_zone is None else _parse_zone(raw_zone)
+    if zone is None:
+        return Refused("invalid_zone")
+    if profanity(text):
+        return Refused("question_text_blocked")
+    ctx = await _contribution_context(session, season, now)
+    if _same_before_text_exists(ctx, text):
+        return Refused("duplicate_question")
+    top = max((q.position for q in ctx.questions), default=0)
+    if len(ctx.visible_before()) >= _BEFORE_REVEAL_MAX or top >= _POSITION_MAX:
+        return Refused("too_many_questions")
+    question_id, _ = await _place_new_question(session, ctx, text, zone, viewer_id)
+    return question_id
+
+
+async def _my_contribution(
+    session: AsyncSession,
+    viewer_id: uuid.UUID,
+    code: str,
+    question_id: uuid.UUID | None,
+    clock: Clock,
+) -> tuple[_Open, _QuestionView] | Refused:
+    """고치기·지우기의 공통 앞부분: 시즌 잠금 → 질문 읽기 → 질문 `404` 판정. 어느 경우든 `not_found`
+    하나다(없는 질문, 이 시즌이 아님, 보관·지운 질문, 내가 보탠 질문이 아님)."""
+    season, _ = await _lock_by_code(session, code, viewer_id)
+    if season is None:
+        return Refused("not_found")
+    now = require_aware(clock())
+    ctx = await _contribution_context(session, season, now)
+    q = next(
+        (
+            x
+            for x in ctx.questions
+            if x.id == question_id and x.state == _VISIBLE and x.added_by_user_id == viewer_id
+        ),
+        None,
+    )
+    if q is None:
+        return Refused("not_found")
+    return ctx, q
+
+
+async def change_contributed_question(
+    session: AsyncSession,
+    viewer_id: uuid.UUID,
+    code: str,
+    question_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+    profanity: Profanity,
+) -> Refused | None:
+    """`PATCH /invites/{code}/questions/{question_id}`: 보탠 사람의 고치기(성공은 `None`, `204`).
+    검사 순서는 계약 2~12. 참여자 판정을 다시 하지 않는다."""
+    found = await _my_contribution(session, viewer_id, code, question_id, clock)
+    if isinstance(found, Refused):
+        return found
+    ctx, q = found
+    if (
+        body is None
+        or frozenset(k for k in _QUESTION_KEYS if k in body) not in _CONTRIBUTOR_BUNDLES
+    ):
+        return Refused("invalid_body")
+    problem = _contribute_gate(ctx.season, ctx.now)
+    if problem is not None:
+        return Refused(problem)
+    if await _has_answers(session, q.id):
+        return Refused("question_locked")
+    text = None
+    if "text" in body:
+        text = _parse_question_text(body["text"])
+        if text is None:
+            return Refused("invalid_question_text")
+    zone = q.zone
+    if "zone" in body:
+        zone = _parse_zone(body["zone"])
+        if zone is None:
+            return Refused("invalid_zone")
+    if text is not None:
+        if profanity(text):
+            return Refused("question_text_blocked")
+        if _same_before_text_exists(ctx, text, except_id=q.id):
+            return Refused("duplicate_question")
+    values: dict[str, Any] = {}
+    if text is not None and text != q.text:
+        values["text"] = text
+    if zone != q.zone:
+        values["zone"] = zone
+    if values:
+        await _set_question(session, q.id, **values)
+    if zone != q.zone:
+        moved = replace(q, zone=zone, text=q.text if text is None else text)
+        after = _numbered(
+            [moved if x.id == q.id else x for x in _inserted_at_zone_end(ctx.questions, moved)]
+        )
+        await _renumber(session, ctx.questions, after)
+    return None
+
+
+async def delete_contributed_question(
+    session: AsyncSession,
+    viewer_id: uuid.UUID,
+    code: str,
+    question_id: uuid.UUID | None,
+    clock: Clock,
+) -> Refused | None:
+    """`DELETE /invites/{code}/questions/{question_id}`: 보탠 사람의 지우기(성공은 `None`, `204`).
+    행을 DB에서 지우고 남은 행의 `position`을 1..N으로 다시 매긴다."""
+    found = await _my_contribution(session, viewer_id, code, question_id, clock)
+    if isinstance(found, Refused):
+        return found
+    ctx, q = found
+    problem = _contribute_gate(ctx.season, ctx.now)
+    if problem is not None:
+        return Refused(problem)
+    if await _has_answers(session, q.id):
+        return Refused("question_locked")
+    if _is_last_question(ctx, q):
+        return Refused("last_question")
+    await session.execute(
+        delete(Question).where(Question.id == q.id).execution_options(synchronize_session=False)
+    )
+    await _renumber(session, ctx.questions, _numbered([x for x in ctx.questions if x.id != q.id]))
     return None

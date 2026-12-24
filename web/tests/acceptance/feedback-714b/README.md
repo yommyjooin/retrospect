@@ -65,7 +65,7 @@
 | 이 탭에서 바꾼 뒤: 닉네임 바꾸기 → 내 아지트 머리에 옛 닉네임 없음 | `list-cache-more` `after_changing_the_nickname_the_my_azit_head_never_shows_the_old_nickname` |
 | 이 탭에서 바꾼 뒤: 얼굴 바꾸기 → 내 아지트 방 얼굴에 옛 얼굴 없음(머리색 픽셀) | `after_changing_the_face_the_my_azit_room_never_draws_the_old_face` |
 | 이 탭에서 바꾼 뒤: 초대 코드로 들어가기 → 시즌 탭에 들어가기 전 목록 없음 | `after_entering_a_season_by_invite_code_the_season_tab_never_shows_the_list_from_before` |
-| 이 탭에서 바꾼 뒤: 시즌 닫기 → 시즌 탭에 "닫힘" 없는 카드 없음 / 다시 열기 → "닫힘" 카드 없음 | `after_closing_a_season_the_season_tab_never_shows_it_without_the_closed_tag`, `after_reopening_a_season_the_season_tab_never_shows_it_with_the_closed_tag` |
+| 이 탭에서 바꾼 뒤: 답 받기 멈추기 → 시즌 탭에 "답 받기 멈춤" 없는 카드 없음 / 답 다시 받기 → "답 받기 멈춤" 카드 없음 | `after_closing_a_season_the_season_tab_never_shows_it_without_the_closed_tag`, `after_reopening_a_season_the_season_tab_never_shows_it_with_the_closed_tag` |
 | 다이어리 여러 쪽: 받은 쪽까지 다시 보인다(점 없음, 1쪽만 보인 프레임 없음). 다시 받기는 첫 쪽부터(커서 없음) | `coming_back_to_the_diary_shows_every_page_received_and_the_refetch_starts_from_the_first_page` |
 | R5 도착 엽서: 이름 묶음 세로 가운데 = 우표 세로 가운데(4px 이하) | `arrival-postcard` `arrival_postcard_name_group_is_vertically_centered_on_the_stamp_within_4px_w390x844`, `_w360x740`, `_w320x568` |
 | R6 내 아지트 멈춤 단추 이름: 움직일 때 "정지", 멈춘 뒤 "재생"(aria-pressed 없음 그대로) | `../azit-bubble/copy.ts`의 값을 바꿨다. 이 값을 쓰는 시험(`../azit-bubble/buttons.e2e.ts`, `pause.e2e.ts`, `../azit-691/play.e2e.ts` 등)이 따라간다(아래 "바꾼 앞 시험") |
@@ -97,7 +97,7 @@ QA 반려(12-23)의 뮤턴트를 버리는 사본에 넣고 이 폴더 시험을
 | M8 다시 받기 실패에 실패 줄 | `season_tab_refetch_{server_error,network_drop}_…` |
 | M10 내 아지트 늦은 옛 응답 | `saving_a_bubble_while_my_azit_is_asked_again_…`(첫 요청만 붙잡음) |
 | 닉네임·얼굴 바꾸기(`PUT /me/nickname`·`PUT /me/icon`)가 목록을 비우지 않음 | `list-cache-more` `after_changing_the_nickname_…`, `after_changing_the_face_…` |
-| 시즌 닫기·다시 열기가 목록을 비우지 않음 | `after_closing_a_season_…`, `after_reopening_a_season_…` |
+| 답 받기 멈추기·답 다시 받기가 목록을 비우지 않음 | `after_closing_a_season_…`, `after_reopening_a_season_…` |
 | 초대 코드로 들어간 뒤 목록을 비우지 않음 | `after_entering_a_season_by_invite_code_…` |
 | 계정 삭제·로그인에서 목록을 비우지 않음(세션 세대는 그대로) | `finishing_account_deletion_…`, `a_late_{season_tab,my_azit}_answer_asked_before_account_deletion_…` |
 | 다이어리로 돌아오면 앞 목록 없이 점(받은 쪽을 보이지 않음) / 1쪽만 보임 | `coming_back_to_the_diary_shows_every_page_received_…` |
@@ -114,4 +114,4 @@ QA 반려(12-23)의 뮤턴트를 버리는 사본에 넣고 이 폴더 시험을
 8. **다른 탭 로그아웃 뒤** 이 탭이 로그인 화면으로 가는 것으로 두었다(web-client-auth.md 세션 세대).
 9. **다이어리 여러 쪽, 다시 받은 뒤.** 이 시험은 2쪽까지 다 받은 뒤라(남은 쪽 없음) "앞 커서부터 다시 받기" 뮤턴트와 구별하지 못한다. "다시 받기는 첫 쪽부터"를 "돌아온 뒤 첫 요청에 커서가 없다"로 읽었다. 첫 쪽 응답이 온 뒤 받은 2쪽을 그대로 두는지, 2쪽도 다시 받는지, 2쪽을 비우고 내리면 다시 받는지는 문서에 없다. 그래서 놓은 뒤에는 "같은 시즌이 두 번 없다"만 본다.
 10. **초대 코드로 들어가기의 "새 값".** 들어가기만으로 서버 시즌 목록이 바뀌는지는 계약에 없다. 시험은 들어간 뒤 서버 목록에 그 시즌이 든다고 두고, 옛 목록(그 시즌 없음)이 한 프레임도 없음을 본다. 들어가기로 목록이 바뀌지 않는 서버여도 "옛 값을 보이지 않음"은 같다(00 "바꾼 뒤에 드는 일").
-11. **다시 열기 뒤 가는 곳.** 닫기 뒤는 마당이다(흐름 04). 다시 열기 뒤는 관리에 남거나 마당으로 갈 수 있게 두었다.
+11. **답 다시 받기 뒤 가는 곳.** 닫기 뒤는 마당이다(흐름 04). 답 다시 받기 뒤는 관리에 남거나 마당으로 갈 수 있게 두었다.

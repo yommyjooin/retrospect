@@ -1,8 +1,8 @@
 <!--
   시즌 관리(flows 10-B·10-C, flow-04-season.md C-1–C-23). 마당 "관리"에서 여는 종이 화면, 아래 탭 없음.
-  - 시즌 정보 줄: 시즌 이름 / 질문 / 공개일 / 공개일 질문 / 지난 시즌으로 / 누가. 고칠 수 없는 줄은 버튼이 아니고 값만 보인다(흐린 버튼 없음).
+  - 시즌 정보 줄: 시즌 이름 / 질문 / 공개일 / 공개일 질문 / 답 받는 기간 / 누가. 고칠 수 없는 줄은 버튼이 아니고 값만 보인다(흐린 버튼 없음).
   - 초대 링크 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
-  - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "시즌 닫기" / 닫힌 공개 전 "다시 열기".
+  - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "답 받기 멈추기" / 멈춘 공개 전 "답 다시 받기".
   - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
     평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡](#675 5절). − 는 답 없는 질문이면 지우기 확인 시트, 답이 달린 질문이면 바로 보관(+ "되돌리기" 토스트).
   - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
@@ -18,12 +18,16 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { QUESTION_MAX, rowAfterRemoval, TITLE_MAX } from './create';
 	import DateTimeRows from './DateTimeRows.svelte';
+	import DeadlineSheet from './DeadlineSheet.svelte';
+	import { chosenDeadline, deadlineRequestValue, deadlineValueText } from './contribute-deadline';
+	import { deadlineMessages as dm } from './contribute-messages';
 	import NameField from './NameField.svelte';
 	import { loadViewer, type SeasonParticipant } from './invite';
 	import InviteSheet from './InviteSheet.svelte';
 	import type { VisibilityWire, ZoneWire } from './manage-wire';
 	import {
 		addQuestion,
+		changeContributeCloses,
 		changePastSeasonAt,
 		changeRevealAt,
 		changeVisibility,
@@ -46,6 +50,7 @@
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
 	import ReorderList from './ReorderList.svelte';
 	import { ZONES } from './question-sets';
+	import { dayLabel as plainDay } from '#lib/ui/day.js';
 	import { DAY_MS, HOUR_MS, dateRange, dayLabel, seoulDate, timeLabel, toIso } from './when';
 	import WhoCards from './WhoCards.svelte';
 
@@ -130,6 +135,7 @@
 		| { kind: 'title' }
 		| { kind: 'reveal' }
 		| { kind: 'transition' }
+		| { kind: 'contribute' }
 		| { kind: 'revealQuestion'; q: OwnedQuestion }
 		| { kind: 'who' }
 		| { kind: 'invite' }
@@ -138,6 +144,7 @@
 		| { kind: 'deleteQuestion'; q: OwnedQuestion }
 		| { kind: 'last' }
 		| { kind: 'close'; instead: boolean }
+		| { kind: 'reopen' }
 		| { kind: 'delete' }
 		| null;
 	let sheet = $state<SheetState>(null);
@@ -188,7 +195,7 @@
 		}
 		if (res.kind === 'refused') {
 			error = refused(res.code);
-			if (['season_revealed', 'season_closed', 'season_past', 'others_answered'].includes(res.code)) void reload();
+			if (['season_revealed', 'season_closed', 'season_past', 'others_answered', 'question_locked'].includes(res.code)) void reload();
 			return false;
 		}
 		error = failLine(res);
@@ -256,6 +263,20 @@
 		if (ok) {
 			close();
 			showNotice(m.savedTransition);
+		}
+	}
+
+	// --- 질문 추가하기(마감 정하기, #737) ---
+	/** 시트가 정한 값(ms, 없으면 null)을 서버에 보낸다. 바뀐 것이 없으면 시트가 요청 없이 닫는다 */
+	async function saveContribute(value: number | null) {
+		const revealMs = Date.parse(s.revealAt);
+		const ok = await run(
+			() => changeContributeCloses(s.id, deadlineRequestValue(value, revealMs)),
+			(code) => (code === 'invalid_contribute_closes_at' ? dm.range : m.refused)
+		);
+		if (ok) {
+			close();
+			showNotice(dm.saved);
 		}
 	}
 
@@ -460,10 +481,12 @@
 		busy = false;
 		nowMs = Date.now();
 		if (res.kind === 'ok') {
+			sheet = null;
 			s = res.season;
 			showNotice(m.reopened);
 		} else if (res.kind === 'unauthorized') onunauthorized();
 		else {
+			sheet = null;
 			showNotice(res.kind === 'refused' ? m.refused : failLine(res));
 			void reload();
 		}
@@ -492,6 +515,8 @@
 	}
 
 	const whenText = (iso: string) => `${dayLabel(Date.parse(iso), nowMs)} ${timeLabel(Date.parse(iso))}`;
+	/** 답 받는 기간 줄 값: 끝나는 때 + "까지"(#737 문구 2). 요일은 뺀다: 390에서 한 줄에 들어가게(PM 12-24) */
+	const untilText = (iso: string) => `${plainDay(Date.parse(iso), nowMs)} ${timeLabel(Date.parse(iso))}까지`;
 	const firstQuestion = $derived(visible[0]?.text ?? '');
 </script>
 
@@ -500,7 +525,7 @@
 		<button type="button" class="row" aria-label={accessibleName} {onclick}>
 			<span class="key">{label}</span>
 			<span class="val">{value}</span>
-			<span class="arr" aria-hidden="true">›</span>
+			<span class="arr" aria-hidden="true"></span>
 		</button>
 	{:else}
 		<div class="row locked">
@@ -523,6 +548,14 @@
 					{@render row(m.rowTitle, s.title, rules.title, () => open({ kind: 'title' }))}
 					{@render row(m.rowQuestions, firstQuestion, true, openQuestions)}
 					{@render row(m.rowReveal, whenText(s.revealAt), rules.revealAt, () => open({ kind: 'reveal' }))}
+					{#if rules.contributeRow}
+						{@render row(
+							dm.row,
+							deadlineValueText(Date.parse(s.contributeClosesAt), Date.parse(s.revealAt), nowMs),
+							rules.contribute,
+							() => open({ kind: 'contribute' })
+						)}
+					{/if}
 					{#each revealQuestions as q, index (q.id)}
 						{@render row(
 							index === 0 ? m.rowRevealQuestion : '',
@@ -532,7 +565,7 @@
 							`${m.rowRevealQuestion} ${q.text}`
 						)}
 					{/each}
-					{@render row(m.rowTransition, whenText(s.transitionAt), rules.transitionAt, () =>
+					{@render row(m.rowTransition, untilText(s.transitionAt), rules.transitionAt, () =>
 						open({ kind: 'transition' })
 					)}
 					{@render row(m.rowWho, visibilityNames[s.visibility].name, rules.visibility, () => open({ kind: 'who' }))}
@@ -565,7 +598,7 @@
 				{:else if rules.bottom === 'close'}
 					<button type="button" class="dl" onclick={() => open({ kind: 'close', instead: false })}>{m.close}</button>
 				{:else if rules.bottom === 'reopen'}
-					<button type="button" class="btn line" onclick={reopen}>{m.reopen}</button>
+					<button type="button" class="btn line" onclick={() => open({ kind: 'reopen' })}>{m.reopen}</button>
 				{/if}
 			</div>
 		</main>
@@ -599,7 +632,7 @@
 						{#snippet card(q: OwnedQuestion)}
 							<button type="button" class="qcard" data-qtext={q.id} onclick={() => open({ kind: 'question', q })}>
 								<span class="qt">{q.text}</span>
-								<span class="arr" aria-hidden="true">›</span>
+								<span class="arr" aria-hidden="true"></span>
 							</button>
 						{/snippet}
 					</ReorderList>
@@ -670,6 +703,16 @@
 			<button type="button" class="btn primary" disabled={busy} onclick={saveReveal}>{m.save}</button>
 		</div>
 	</Sheet>
+{:else if sheet?.kind === 'contribute'}
+	<DeadlineSheet
+		revealMs={Date.parse(s.revealAt)}
+		chosen={chosenDeadline(Date.parse(s.contributeClosesAt), Date.parse(s.revealAt))}
+		{nowMs}
+		{busy}
+		{error}
+		onsave={(v: number | null) => void saveContribute(v)}
+		onclose={close}
+	/>
 {:else if sheet?.kind === 'transition'}
 	<Sheet size="fit" title={m.transitionSheet} onclose={close}>
 		<div class="sb">
@@ -739,6 +782,7 @@
 		onclose={close}
 	>
 		{#snippet actions()}
+			<p class="lead">{m.archiveLine}</p>
 			<button type="button" class="btn line" disabled={busy} onclick={() => archive(q)}>{m.archive}</button>
 			<button type="button" class="btn dl" onclick={() => askDelete(q)}>{m.deleteQuestion}</button>
 		{/snippet}
@@ -747,7 +791,7 @@
 	{@const q = sheet.q}
 	<Sheet size="fit" title={m.deleteQuestionTitle} onclose={close}>
 		<div class="sb">
-			{#if q.hasAnswers}<p class="lead">{m.deleteQuestionLine}</p>{/if}
+			<p class="lead">{q.hasAnswers ? m.deleteQuestionLine : m.deleteQuestionLineEmpty}</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			<button type="button" class="btn danger" disabled={busy} onclick={() => confirmDeleteQuestion(q)}
 				>{m.deleteConfirm}</button
@@ -766,10 +810,19 @@
 {:else if sheet?.kind === 'close'}
 	<Sheet size="fit" title={m.closeTitle} onclose={close}>
 		<div class="sb">
-			<p class="lead">{sheet.instead ? m.closeInstead : m.closeLine}</p>
+			<p class="lead">{sheet.instead ? m.closeInstead : revealed ? m.closeLineRevealed : m.closeLine}</p>
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 			<button type="button" class="btn primary" disabled={busy} onclick={confirmClose}>{m.close}</button>
-			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keepClose}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'reopen'}
+	<Sheet size="fit" title={m.reopenTitle} onclose={close}>
+		<div class="sb">
+			<p class="lead">{m.reopenLine}</p>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button type="button" class="btn primary" disabled={busy} onclick={reopen}>{m.reopen}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keepClose}</button>
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'delete'}
@@ -886,6 +939,10 @@
 	.arr {
 		font: var(--t-row);
 		color: var(--sub);
+	}
+	/* › 는 그림 글자라 글 내용(textContent)에 넣지 않는다: 값 줄이 "까지"로 끝나는 글로 남는다(#737) */
+	.arr::after {
+		content: '›';
 	}
 	.people {
 		list-style: none;

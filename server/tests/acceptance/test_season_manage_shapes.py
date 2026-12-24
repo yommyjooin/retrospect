@@ -88,7 +88,17 @@ def test_season_detail_keys_are_exactly_the_old_keys_plus_closed_and_others_answ
         "others_answered",
     } == SEASON_DETAIL_KEYS
     for q in w.season["questions"]:
-        assert set(q) == DETAIL_QUESTION_KEYS == QUESTION_KEYS | {"archived", "has_answers"}
+        # #737: `added_by_nickname`을 더해 여덟 키다.
+        assert (
+            set(q)
+            == DETAIL_QUESTION_KEYS
+            == QUESTION_KEYS
+            | {
+                "archived",
+                "has_answers",
+                "added_by_nickname",
+            }
+        )
 
 
 def test_invite_season_keys_are_exactly_the_old_keys_plus_closed(aapi: AnswerApi) -> None:

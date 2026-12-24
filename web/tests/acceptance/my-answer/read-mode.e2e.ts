@@ -216,7 +216,7 @@ test.describe("read mode before reveal (03 내 답 읽기, 02)", () => {
   test("leave_again_from_private_read_mode_sends_is_private_false_without_a_body", async ({
     page,
   }) => {
-    // 03: "다시 남기기"를 누르면 서버 본문 그대로 다시 남긴다({"is_private": false}). 마당 + 토스트 "다시 남겼어요"
+    // 03: "다시 남기기"를 누르면 서버 본문 그대로 다시 남긴다({"is_private": false}). 연 시트(12-24 #737 F4) + 토스트 "다시 남겼어요"
     const api = await installBeforeApi(page, { mine: PRIVATE_Q0 });
     await openYard(page);
     await openSheet(page);

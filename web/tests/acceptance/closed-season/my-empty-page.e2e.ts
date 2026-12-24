@@ -89,8 +89,8 @@ async function visibleTextBetween(title: Locator, button: Locator): Promise<stri
   }, end);
 }
 
-/** 남기기를 권하거나 닫힘을 말하는 글(제목 "아직 남겨 둔 답이 없어요"는 뺀다) */
-const LEAVE_OR_CLOSED = /남기|남길|남겨|남겼|쓰기|쓸 수|닫혔|닫힌|닫혀/;
+/** 남기기를 권하거나 답 받기 멈춤을 말하는 글(제목 "아직 남겨 둔 답이 없어요"는 뺀다). 옛 이름 "닫힘"류와 12-24 #737 새 이름 "멈춤"류를 모두 본다 */
+const LEAVE_OR_CLOSED = /남기|남길|남겨|남겼|쓰기|쓸 수|닫혔|닫힌|닫혀|멈춤|멈췄|멈춘/;
 
 for (const from of FROMS) {
   test.describe(`closed season, answerless owner, my empty page from the ${from} (07 #427)`, () => {

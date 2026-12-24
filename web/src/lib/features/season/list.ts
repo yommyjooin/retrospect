@@ -31,7 +31,7 @@ export function chipText(card: Pick<SeasonCard, 'revealed' | 'revealAt'>): strin
 }
 
 export const OWNER_CHIP = '내가 만듦';
-export const CLOSED_CHIP = '닫힘';
+export const CLOSED_CHIP = '답 받기 멈춤';
 
 /** 카드 링크의 접근 이름: "{시즌 이름}, {공개 칩}[, 닫힘][, 내가 만듦]" */
 export function cardLabel(card: SeasonCard): string {

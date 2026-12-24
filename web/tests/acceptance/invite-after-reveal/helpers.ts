@@ -40,7 +40,8 @@ export const BODY = {
 	/** 열린 시즌 × 공개 후 */
 	openAfterReveal: ['답을 하나 남겨 주세요.', '남기면 모두의 답을 읽을 수 있어요.'] as [string, string],
 	/** 닫힌 시즌(공개 전·후 모두) */
-	closed: ['이 시즌은 닫혔어요.', '지금은 답을 남길 수 없어요.'] as [string, string]
+	// 12-24 #737 flows 10 "화면 이름" 28: 앞 판 "이 시즌은 닫혔어요."
+	closed: ['이 시즌은 답 받기를 멈췄어요.', '지금은 답을 남길 수 없어요.'] as [string, string]
 } as const;
 
 export interface World {

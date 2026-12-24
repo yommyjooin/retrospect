@@ -1,4 +1,4 @@
-// 시즌 관리(/i/{code}/manage)의 칸 고치기(#194): 시즌 이름 고치기, 지난 시즌으로 넘어가는 날(전환일), 질문 더하기.
+// 시즌 관리(/i/{code}/manage)의 칸 고치기(#194): 시즌 이름 고치기, 답 받는 기간(전환일), 질문 더하기.
 // 명세: flows 10-B 표(이름·전환일·질문 다듬기의 공개 전/후·지난 시즌·닫힌 시즌 칸), 9 "전환"·Q9-1(공개일 + 1–90일, 넘어간 뒤 안 됨),
 // 6 "공개일 바꾸기"(전환일 다시 계산), 5 확정 표(30개·200자·구역·Q5-11 주인은 보태기 마감 뒤에도 더함, Q5-17 같은 글), 0-2,
 // 시안 flow-04 C-1·C-6·C-10·C-11·"문구", seasons 계약 #172(SeasonDetail past_season_at·contribute_closes_at, PUT reveal-at),
@@ -162,10 +162,10 @@ test.describe('renaming the season', () => {
 	});
 });
 
-// --- 지난 시즌으로 넘어가는 날 (시안 C-10, flows 9 Q9-1, 10-B "지난 시즌 전환일", 6 Q6-7·Q6-10) ---
+// --- 답 받는 기간 (시안 C-10, flows 9 Q9-1, 10-B "지난 시즌 전환일", 6 Q6-7·Q6-10) ---
 
-/** 관리의 전환일 줄: 이름이 "지난 시즌으로"로 시작하는 버튼(시안 C-1 줄 이름, 9절 "지난 시즌으로 넘어가는 날") */
-const transitionRow = (p: Page) => p.getByRole('button', { name: /^지난 시즌으로/ });
+/** 관리의 전환일 줄: 이름이 "답 받는 기간"으로 시작하는 버튼(12-24 #737 flows 10 "화면 이름" 1, 앞 판 "지난 시즌으로") */
+const transitionRow = (p: Page) => p.getByRole('button', { name: /^답 받는 기간/ });
 /** 전환 시각 바꾸기 요청들(계약 #330 PUT /seasons/{id}/past-season-at) */
 const pastSeasonPuts = (api: FakeApi) => api.callsTo('PUT /seasons/{id}/past-season-at');
 const pastSeasonBodies = (api: FakeApi) => pastSeasonPuts(api).map((c) => (c.body ?? {}) as Record<string, unknown>);
@@ -454,9 +454,10 @@ test.describe('adding a question in manage', () => {
 	});
 
 	test('owner_can_still_add_after_the_contribute_deadline_before_reveal', async ({ page }) => {
-		// 공개 48시간 전 = 보태기 마감(공개 − 72시간)이 지남. 시즌 주인의 더하기는 공개 전까지 된다(Q5-11 정함)
+		// 시즌 주인이 정한 보태기 마감(#737)이 어제 지났다. 시즌 주인의 더하기는 공개 전까지 된다(Q5-11 정함)
 		const api = await openManage(page, {
-			revealAt: '2026-12-10T10:00:00+09:00'
+			revealAt: '2026-12-10T10:00:00+09:00',
+			contributeDeadline: '2026-12-07T10:00:00+09:00'
 		});
 		expect(Date.parse(api.season.contribute_closes_at)).toBeLessThan(Date.parse('2026-12-08T10:00:00+09:00'));
 		await openQuestions(page);

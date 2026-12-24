@@ -446,7 +446,6 @@ export class FakeApi {
 
   /** #544 2차: seasons 계약 SeasonDetail(주인 시즌만) */
   seasonDetail(s: StoredSeason) {
-    const HOUR = 3_600_000;
     const reveal = Date.parse(s.reveal_at);
     return {
       id: s.id,
@@ -456,7 +455,7 @@ export class FakeApi {
       visibility: s.is_solo ? "private" : "link",
       question_set: "year_end",
       reveal_at: s.reveal_at,
-      contribute_closes_at: new Date(reveal - 72 * HOUR).toISOString(),
+      contribute_closes_at: new Date(reveal).toISOString(),
       past_season_at: new Date(reveal + 14 * DAY).toISOString(),
       created_at: new Date(NOW.getTime() - 30 * DAY).toISOString(),
       invite_code: s.code,

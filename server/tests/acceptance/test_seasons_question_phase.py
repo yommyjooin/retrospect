@@ -56,6 +56,7 @@ def created_questions(api: SeasonApi, token: str, questions: list[Any]) -> list[
             | {
                 "archived",
                 "has_answers",
+                "added_by_nickname",  # #737
             }
         )  # #280
     return qs

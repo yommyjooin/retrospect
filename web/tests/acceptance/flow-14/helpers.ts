@@ -19,7 +19,8 @@ export const RETRY = '다시 시도하기';
 export const OWNER_CHIP = '내가 만듦';
 export const REVEALED_CHIP = '공개 완료';
 /** 닫힌 시즌 표시(시안 flow-14-season-tab.md "문구", #360) */
-export const CLOSED_CHIP = '닫힘';
+// 12-24 #737 flows 10 "화면 이름" 23·24: 앞 판 "닫힘"
+export const CLOSED_CHIP = '답 받기 멈춤';
 /** 시즌 만들기 1단계 제목(flows 10 단계 표) */
 export const STEP1 = '무엇을 돌아볼까요?';
 

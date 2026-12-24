@@ -201,13 +201,16 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 시즌 설정(#172, 마이그레이션 `0012` 이상): 만들 때 `"visibility": "link" | "private"`(없으면 `link`, `private`는
 혼자 시즌이라 초대 열기가 404이고 주인만 `/invites/{code}/*`로 연다)와 `"question_set"`(기록, 없으면 `custom`)을
-고른다. 응답에는 `question_set`과 계산 시각 `contribute_closes_at`(공개 72시간 전)·`past_season_at`(공개일 + 전환 간격, 기본 14일, #330)이 있다. 질문 항목에는 `zone`(`past`·`present`·`future`, 공개일 질문은 `null`, #295)이 있다.
+고른다. 응답에는 `question_set`과 `contribute_closes_at`(보태기 마감: 시즌 주인이 정한 시각과 공개일 중 이른 것, 안 정했으면 공개일, #737)·계산 시각 `past_season_at`(공개일 + 전환 간격, 기본 14일, #330)이 있다. 질문 항목에는 `zone`(`past`·`present`·`future`, 공개일 질문은 `null`, #295)이 있다.
 
 ```bash
 curl localhost:8080/season-options        # 200 질문 세트 문장·구역·기본 공개 시각(로그인·DB 없이)
 curl -X PUT localhost:8080/seasons/$SEASON_ID/reveal-at -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"reveal_at":"2026-12-26T19:00:00+09:00"}'
                                          # 200, 공개 뒤 409 season_revealed, 지금+1시간~365일 밖은 400
+curl -X PUT localhost:8080/seasons/$SEASON_ID/contribute-closes-at -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"contribute_closes_at":"2026-12-25T19:00:00+09:00"}'
+                                         # 200(null이면 공개 때까지), 지금 < 시각 <= 공개일 밖은 400 invalid_contribute_closes_at, 공개 뒤 409 season_revealed
 curl -X PUT localhost:8080/seasons/$SEASON_ID/past-season-at -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"past_season_at":"2027-01-20T19:00:00+09:00"}'
                                          # 200(공개일 + 1~90일, 지금 + 1시간 이후), 지난 시즌이면 409 season_past, 밖은 400 invalid_past_season_at
@@ -277,7 +280,7 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer 
   -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
                                          # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}
 curl localhost:8080/invites/K7MQ-XP2R/summary -H "Authorization: Bearer $TOKEN"
-                                         # 200 {"season": {...}, "viewer": {"is_owner", "is_participant", "reveal_seen"}, "summary": {...} | null}
+                                         # 200 {"season": {...}, "viewer": {"is_owner", "is_participant", "reveal_seen", "can_contribute", "contribute_closes_at"}, "summary": {...} | null}
 curl "localhost:8080/invites/K7MQ-XP2R/answers?limit=50" -H "Authorization: Bearer $TOKEN"
                                          # 200 {"answers": [...], "next_cursor": ... | null}
 curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN" \
@@ -287,6 +290,12 @@ curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN
 curl -X DELETE localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN"  # 204
 curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bearer $TOKEN"
                                          # 201 {"reveal_seen_at": ...} 처음, 200 이미 기록, 공개 전 409 not_revealed
+curl -X POST localhost:8080/invites/K7MQ-XP2R/questions -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"text":"올해 가장 고마웠던 것은?","zone":"present"}'
+                                         # 201 {"question_id": ...} 참여자(주인 아님)만, 공개 3일 전까지(#737)
+curl -X PATCH localhost:8080/invites/K7MQ-XP2R/questions/$QUESTION_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"text":"고친 질문"}'   # 204, 내가 보탠 질문이고 답이 없을 때
+curl -X DELETE localhost:8080/invites/K7MQ-XP2R/questions/$QUESTION_ID -H "Authorization: Bearer $TOKEN"  # 204
 ```
 
 공개 전 질문은 공개 전후 언제나, 공개 뒤 질문은 공개일부터 받는다(공개 뒤 질문은 참여자와 시즌 주인만).

@@ -126,7 +126,13 @@ def test_the_former_owners_number_logging_in_again_is_not_the_owner(
     token = dapi.verify(ow.former_owner.phone, code).json()["token"]
     again = Person(ow.former_owner.phone, token, "")
     resp = dapi.summary_ok(again, ow.code)
-    assert resp["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
+    assert resp["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+        "contribute_closes_at": None,
+    }
     assert resp["summary"] is None
     assert dapi.answers_ok(again, ow.code) == {"answers": [], "next_cursor": None}
     assert dapi.list_seasons(token).json() == {"seasons": [], "next_cursor": None}
@@ -295,7 +301,13 @@ async def test_an_ownerless_season_kept_by_a_row_from_outside_the_api_shows_no_b
     r = dapi.summary(viewer.token, season["invite_code"])
     assert r.status_code == 200
     assert r.json()["summary"] is None
-    assert r.json()["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
+    assert r.json()["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+        "contribute_closes_at": None,
+    }
     assert kept_body not in r.text
     listed = dapi.answers_page(viewer.token, season["invite_code"])
     assert listed.status_code == 200

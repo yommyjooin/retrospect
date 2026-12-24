@@ -64,11 +64,17 @@ export type LivingYard = {
 export const STEP_MS = 125;
 /** 그림 한 칸의 한 변(CSS px) */
 export const UNIT = 3;
-const SLOT_MIN = 8_000;
-const SLOT_SPAN = 6_000;
-const FIRST_MAX = 14_000;
+/** 칸 사이 간격 5000 + r × 3000ms (12-24 #737 F7a: 앞 값 8–14초) */
+const SLOT_MIN = 5_000;
+const SLOT_SPAN = 3_000;
+/** 마당이 보이고 이만큼 뒤 첫 칸(토끼)이 시작한다 */
+const FIRST_MS = 1_500;
 const SWAP_MS = 240_000;
-const REST_CHANCE = 0.2;
+/** 칸의 난수가 이 값 미만이면 쉼 */
+const REST_BELOW = 0.1;
+/** 하늘 띠 별 밀도(앞 값 0.008)와 장면 안 하늘 별 가운데 반짝이는 수 */
+const BAND_STAR_DENSITY = 0.02;
+const TWINKLING_SCENE_STARS = 24;
 const ATTEMPTS = 12;
 /** 금지 구역에서 떨어진 여유(CSS px): 기기 픽셀 반올림이 구역을 넘지 않게 */
 const MARGIN = 2;
@@ -100,6 +106,65 @@ export function livingStrips(height: number): { ground: { y0: number; y1: number
 		ground: { y0: Math.round(height * 0.7), y1: height },
 		sky: { y0: 0, y1: Math.round(height * 0.27) }
 	};
+}
+
+// ---------------------------------------------------------------- 마당 값(순수 함수, 12-24 #737 F7a)
+
+/** 사건 칸 사이 간격(ms). r은 [0, 1) 난수 */
+export function livingGapMs(r: number): number {
+	// 부동소수 반올림이 8000에 닿지 않게 한다: 간격은 [5000, 8000)
+	return Math.min(SLOT_MIN + r * SLOT_SPAN, SLOT_MIN + SLOT_SPAN - 1e-9);
+}
+
+/** 칸 번호(0부터)의 난수로 그 칸이 쉼인가. 첫 칸(토끼)·둘째 칸(눈싸움)은 쉼이 아니다 */
+export function livingSlotIsRest(r: number, slotIndex: number): boolean {
+	return slotIndex >= 2 && r < REST_BELOW;
+}
+
+/** 공개 후 마당 하늘 띠 별 개수. 띠 줄 수 rows */
+export function bandStarCount(rows: number): number {
+	return Math.round(130 * rows * BAND_STAR_DENSITY);
+}
+
+/** 장면 안 하늘 별(46개) 가운데 반짝이는 별의 수(앞에서부터) */
+export function sceneTwinklingStarCount(): number {
+	return TWINKLING_SCENE_STARS;
+}
+
+export type SnowLayer = {
+	flakes: LivingBox[];
+	loopMs: number;
+	depth: 'behind_tree' | 'front_of_tree';
+};
+export type LivingLayerName = 'snow_back' | 'snow_front' | 'sky' | 'ground';
+
+const SNOW_BACK = { count: 26, loopMs: 24_000 };
+const SNOW_FRONT = { count: 12, loopMs: 11_000 };
+
+/** 씨앗으로 정하는 눈 두 겹. 눈송이 한 칸은 UNIT, 앞 겹은 4개 중 1개가 2×2칸 */
+export function livingSnow(input: { seed: number; width: number; height: number }): { back: SnowLayer; front: SnowLayer } {
+	const { seed, width, height } = input;
+	const make = (salt: number, count: number, big: boolean) => {
+		const r = rngOf(seed, 6, salt);
+		const flakes: LivingBox[] = [];
+		for (let i = 0; i < count; i += 1) {
+			const w = big && i % 4 === 0 ? 2 * UNIT : UNIT;
+			const cols = Math.max(1, Math.floor((width - w) / UNIT) + 1);
+			flakes.push({ x: int(r, cols) * UNIT, y: int(r, Math.max(1, height)), w, h: w });
+		}
+		return flakes;
+	};
+	return {
+		back: { flakes: make(0, SNOW_BACK.count, false), loopMs: SNOW_BACK.loopMs, depth: 'behind_tree' },
+		front: { flakes: make(1, SNOW_FRONT.count, true), loopMs: SNOW_FRONT.loopMs, depth: 'front_of_tree' }
+	};
+}
+
+/** 느린 기기에서 단계 drops번 끈 뒤 남는 층. 끄는 차례: 앞 눈 겹 → 하늘 사건 → 땅 사건. 뒤 눈 겹은 남는다 */
+export function livingLayersAfterDrops(drops: number): LivingLayerName[] {
+	const order: LivingLayerName[] = ['snow_front', 'sky', 'ground'];
+	const off = order.slice(0, Math.max(0, drops));
+	return (['snow_back', 'snow_front', 'sky', 'ground'] as const).filter((n) => !off.includes(n));
 }
 
 // ---------------------------------------------------------------- 난수(씨앗만 쓴다)
@@ -395,10 +460,9 @@ function buildEvent(kind: LivingKind, seed: number, index: number, ctx: Ctx): Ev
 
 function firstCast(seed: number): LivingKind[] {
 	const r = rngOf(seed, 1);
-	const both = r() < 2 / 3;
-	const one = pick(r, GROUND_KINDS);
+	// 땅 후보 둘(토끼, 눈싸움)은 늘 든다. 하늘(별똥별)은 씨앗으로 고른다
 	const sky = r() < 2 / 3;
-	return [...(both ? GROUND_KINDS : [one]), ...(sky ? SKY_KINDS : [])];
+	return [...GROUND_KINDS, ...(sky ? SKY_KINDS : [])];
 }
 
 /** 4분마다 하나를 바꾼다: 빠지는 것과 들어오는 것의 짝 가운데 땅 후보가 남는 것을 씨앗으로 고른다 */
@@ -439,11 +503,13 @@ export function createLivingYard(input: LivingYardInput): LivingYard {
 	const nextSlot = () => {
 		const i = list.length;
 		const r = rngOf(seed, 3, i);
-		const start = i === 0 ? int(r, FIRST_MAX + 1) : list[i - 1]!.start + SLOT_MIN + int(r, SLOT_SPAN + 1);
+		const start = i === 0 ? FIRST_MS : list[i - 1]!.start + livingGapMs(r());
 		const cast = castAt(start);
 		let kind: LivingKind | null;
-		if (cast.length === 1) kind = i % 2 === 0 ? cast[0]! : null;
-		else if (i > 0 && !lastRest && r() < REST_CHANCE) kind = null;
+		if (i === 0) kind = 'rabbit';
+		else if (i === 1) kind = 'snowball_kids';
+		else if (cast.length === 1) kind = i % 2 === 0 ? cast[0]! : null;
+		else if (!lastRest && livingSlotIsRest(r(), i)) kind = null;
 		else kind = pick(r, cast.filter((k) => k !== lastEvent));
 		lastRest = kind === null;
 		if (kind !== null) lastEvent = kind;
@@ -492,8 +558,7 @@ export function createLivingYard(input: LivingYardInput): LivingYard {
 
 	const still = (): LivingStill => {
 		const r = rngOf(seed, 5);
-		const figures = castAt(0).filter(isGround);
-		const kind = pick(r, figures);
+		const kind: LivingKind = 'rabbit';
 		const size = kind === 'rabbit' ? RABBIT : KID;
 		const bMin = ctx.bands.ground.y0 + size.h;
 		const bMax = ctx.bands.ground.y1;

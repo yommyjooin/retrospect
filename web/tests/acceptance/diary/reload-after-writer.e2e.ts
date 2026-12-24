@@ -1,6 +1,6 @@
 // 글쓰기 결과 뒤 다이어리 다시 부르기(이슈 #425, #414 후속).
 // 명세: docs/design/flows/11-azit-diary.md "글쓰기 결과 뒤 다이어리 다시 부르기 (12-15 #414)":
-//   - 표: 409 season_closed → 거절 한 문장 + 바로 다시 부름("닫힘" 꼬리표). 글쓰기는 flows 03-answer.md 3절 95줄(#426 Q-426a, PM 판단 12-15)
+//   - 표: 409 season_closed → 거절 한 문장 + 바로 다시 부름("답 받기 멈춤" 꼬리표). 글쓰기는 flows 03-answer.md 3절 95줄(#426 Q-426a, PM 판단 12-15)
 //     "글쓰기를 연 사이 시즌이 닫힘 × 내 답 고치기"를 따른다: 글쓰기에 머물고 닫힌 시즌 모양(읽기 전용, 서버 본문)으로 바뀐다
 //     (11절 표도 37fb38c에서 3절에 맞췄다). 404 not_found → 바로 닫힘 + 거절 한 문장 +
 //     바로 다시 부름(그 카드가 없어짐). 409 last_visible_answer·409 solo_season(글쓰기 아래 "나만 보기로 바꾸기" 확인 시트) →
@@ -219,7 +219,7 @@ test.describe("reload on the season page finds that season from the start (#480)
     expect(calls[0]?.query.get("cursor")).toBeNull();
     expect(calls[0]?.query.get("limit")).toBe("50");
     expect(calls, "찾으면 멈춘다").toHaveLength(1);
-    // 시즌 안 화면에 머물고 "닫힘" 꼬리표가 생긴다
+    // 시즌 안 화면에 머물고 "답 받기 멈춤" 꼬리표가 생긴다
     expect(new URL(page.url()).pathname).toBe(seasonPathOf(api, title(23)));
     await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(1);
     await expect(diaryAnswer(page, qa(23))).toContainText(ba(23));

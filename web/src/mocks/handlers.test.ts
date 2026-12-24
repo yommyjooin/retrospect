@@ -97,7 +97,9 @@ describe('모의 API', () => {
 			viewer: Record<string, unknown>;
 		};
 		expect(summary.summary.has_new_answers).toBe(false);
-		expect(summary.viewer).toEqual({ is_owner: false, is_participant: true, reveal_seen: false });
+		// 보태기 값 둘(#737): 참여자는 열림이고, 마감을 정하지 않았으니 마감 시각은 공개 시각이다
+		expect(summary.viewer).toMatchObject({ is_owner: false, is_participant: true, reveal_seen: false, can_contribute: true });
+		expect(Object.keys(summary.viewer).sort()).toEqual(['can_contribute', 'contribute_closes_at', 'is_owner', 'is_participant', 'reveal_seen']);
 		const list = (await api.request('GET', '/invites/{code}/answers', { params: { code: '7K3M-Q9TD' } })).data as {
 			answers: { id: string; is_private: boolean }[];
 		};

@@ -45,7 +45,13 @@ import {
   installApi as installYard,
   q,
 } from "../flow-02/fake-api";
-import { backButton, openRow, openYard, toast } from "../flow-02/helpers";
+import {
+  backButton,
+  expectOnSheetThenBackToYard,
+  openRow,
+  openYard,
+  toast,
+} from "../flow-02/helpers";
 import { codeOf, toItem, type SeasonSeed } from "../flow-14/fake-api";
 import { received } from "../azit-tab/fake-api";
 import {
@@ -361,7 +367,8 @@ test.describe("after leaving the first answer in a yard the three lists never sh
       await paper(page).pressSequentially(BODY);
       await leaveButton(page).click();
       await expect(toast(page, "남겼어요")).toBeVisible();
-      await expect(paper(page)).toBeHidden();
+      // 12-24 #737 F4: 질문 시트에 머문다. 시트를 닫고 마당에서 목록으로 간다
+      await expectOnSheetThenBackToYard(page);
       // 그 목록으로 간다(다시 받기는 붙잡는다)
       const h = w.hold(s.key);
       await startFrames(page, [s.old, s.fresh]);

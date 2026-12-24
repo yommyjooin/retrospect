@@ -17,6 +17,8 @@
 // - 시즌 만들기·관리: 계약 seasons #172(SeasonDetail visibility·question_set·contribute_closes_at·past_season_at, 공개일 PUT /seasons/{id}/reveal-at, 누가 PUT /seasons/{id}/visibility), #280(PATCH·DELETE /seasons/{id}, 질문 POST·PATCH·DELETE, close·reopen), #295(질문 zone, 구역 바꾸기 {zone}, 순서 바꾸기 {zone_index}), #330(PUT /seasons/{id}/past-season-at) 그대로다. 계약 밖 이름은 없다. 함께한 사람은 SeasonDetail에 없고 시즌 요약 participants에 있다. 로그인한 누구나 아래 시즌의 주인이다. (#171, #194, #294)
 // - GET /season-options: 계약 표 그대로(세트 질문은 {text, zone} 객체, #295). (#294)
 // - 지운 질문은 응답에 나오지 않지만 position 자리를 지킨다(계약 #295 position 불변식). (#294)
+// - 질문 보태기(#737): 예시 시즌 7K3M-Q9TD의 참여자(보이는 답이 있는 계정)는 can_contribute true, contribute_closes_at은 공개 시각(마감을 정하지 않음). 질문 줄에 added_by_nickname·added_by_me·locked가 있다(다가올 날 끝 질문 하나는 몽글이 보탠 것). POST·PATCH·DELETE /invites/{code}/questions는 계약 검사 순서를 따른다(mocks/contribute.ts). (#737)
+// - 질문 추가 마감(#737): SeasonDetail.contribute_closes_at은 정한 마감과 reveal_at 중 이른 것(정하지 않으면 reveal_at, 72시간 계산 없음). PUT /seasons/{id}/contribute-closes-at와 POST /seasons의 contribute_closes_at는 계약 검사를 따른다. (#737)
 // - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
 // - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
 // - 내 시즌 M1NE-CCCC "공개한 크리스마스": 공개 후(공개일·공개일 질문·"누가" 값만, 질문은 보관·지우기만). (#171)
@@ -92,6 +94,30 @@ export async function seasonGate(code: string): Promise<Response | null> {
 	return c === SEASON_CODE || byCode(code) ? null : err(404, 'not_found');
 }
 
+/**
+ * 보태기 열림(계약 answers `viewer.can_contribute`, #737): 참여자(주인 아님) × 공개 전 × 마감 전. 모의 예시 시즌은 늘 공개 전이다.
+ * 모의 서버의 시각은 이 기기의 시계다(서버 역할). 마감은 state.contributeDeadline(null이면 공개 때까지)
+ */
+export function contributeOpen(): boolean {
+	if (!participant()) return false;
+	const d = state.contributeDeadline;
+	return d === null || Date.now() < Date.parse(d);
+}
+
+/** 요약 viewer의 보태기 값: can_contribute, contribute_closes_at(열림이면 마감 시각, 정하지 않았으면 공개 시각) */
+export function contributeViewer(): { can_contribute: boolean; contribute_closes_at: string | null } {
+	const open = contributeOpen();
+	return { can_contribute: open, contribute_closes_at: open ? (state.contributeDeadline ?? revealAt()) : null };
+}
+
+/** 요약 질문 한 줄의 보태기 키 셋(계약 answers): added_by_nickname, added_by_me, locked(내 보탠 질문이면 답 있음, 남이면 null) */
+export function contributeFields(questionId: string): { added_by_nickname: string | null; added_by_me: boolean; locked: boolean | null } {
+	const c = state.contributed[questionId];
+	if (!c) return { added_by_nickname: null, added_by_me: false, locked: null };
+	const answered = [...OTHERS, ...state.mine].some((a) => a.question_id === questionId);
+	return { added_by_nickname: c.nickname, added_by_me: c.mine, locked: c.mine ? answered : null };
+}
+
 /** 함께한 사람: 보이는 답(나만 보는 답이 아닌 답)이 하나 이상. 공개 전후 같다(#420) */
 export const participant = () => state.mine.some((a) => !a.is_private);
 
@@ -126,6 +152,8 @@ type Owned = {
 	closed: boolean;
 	past_season_at: string;
 	others_answered: boolean;
+	/** 시즌 주인이 정한 질문 추가 마감(ISO). null이면 공개 때까지(계약 seasons "보태기 마감 정하기", #737) */
+	contribute_deadline: string | null;
 };
 
 const DAY = 86_400_000;
@@ -183,6 +211,7 @@ function owned(
 		closed: o.closed ?? false,
 		past_season_at: new Date(reveal + 14 * DAY).toISOString(),
 		others_answered: o.others ?? false,
+		contribute_deadline: null,
 		deleted: []
 	};
 }
@@ -232,8 +261,10 @@ function view(s: Owned) {
 		visibility: s.visibility,
 		question_set: s.question_set,
 		reveal_at: s.reveal_at,
-		// 저장하지 않고 reveal_at에서 계산한다
-		contribute_closes_at: new Date(Date.parse(s.reveal_at) - 72 * 3_600_000).toISOString(),
+		// 정한 마감과 reveal_at 중 이른 것. 정하지 않았으면 reveal_at(#737, 12-24 대표). 공개일을 바꿔도 정한 값은 그대로다
+		contribute_closes_at: (s.contribute_deadline !== null && Date.parse(s.contribute_deadline) < Date.parse(s.reveal_at)
+			? s.contribute_deadline
+			: s.reveal_at),
 		past_season_at: s.past_season_at,
 		created_at: s.created_at,
 		invite_code: s.invite_code,
@@ -645,6 +676,13 @@ const ownerHandlers = [
 		}
 		const reveal = Date.parse(textOf(b.reveal_at));
 		if (!(reveal > Date.now() && reveal <= Date.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
+		// 질문 추가 마감(#737): 키가 없거나 null이면 정하지 않음. 문자열이면 지금 < 값 <= 공개 시각
+		let deadline: string | null = null;
+		if (b.contribute_closes_at != null) {
+			const d = offsetTime(b.contribute_closes_at);
+			if (!(d > Date.now() && d <= reveal)) return err(400, 'invalid_contribute_closes_at');
+			deadline = d === reveal ? null : new Date(d).toISOString();
+		}
 		created += 1;
 		const s = owned(`N3W0-${String(created).padStart(4, '0')}`, {
 			title,
@@ -652,6 +690,7 @@ const ownerHandlers = [
 			revealAt: reveal
 		});
 		s.visibility = b.visibility === 'private' ? 'private' : 'link';
+		s.contribute_deadline = deadline;
 		s.theme = textOf(b.theme) || null;
 		s.question_set = b.question_set === 'year_end' || b.question_set === 'relationship' ? b.question_set : 'custom';
 		s.questions = items
@@ -679,6 +718,31 @@ const ownerHandlers = [
 		const gap = Date.parse(s.past_season_at) - Date.parse(s.reveal_at);
 		s.reveal_at = new Date(at).toISOString();
 		s.past_season_at = new Date(at + gap).toISOString();
+		return ok(s);
+	}),
+	// 질문 추가 마감 바꾸기(계약 #737). 순서: 401 → 404 → 409 season_revealed → 409 season_closed → 400 invalid_body
+	// → 400 invalid_contribute_closes_at(키 없음·형식·지금 < 값 <= 공개 시각). null은 공개될 때까지. 공개 시각과 같은 값은 null로 저장한다
+	http.put(apiUrl('/seasons/:id/contribute-closes-at'), async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		if (revealed(s)) return err(409, 'season_revealed');
+		if (s.closed) return err(409, 'season_closed');
+		let raw: unknown;
+		try {
+			raw = await request.json();
+		} catch {
+			return err(400, 'invalid_body');
+		}
+		if (!isObject(raw)) return err(400, 'invalid_body');
+		const v = raw.contribute_closes_at;
+		if (v === null) {
+			s.contribute_deadline = null;
+			return ok(s);
+		}
+		const at = offsetTime(v);
+		if (!(at > Date.now() && at <= Date.parse(s.reveal_at))) return err(400, 'invalid_contribute_closes_at');
+		s.contribute_deadline = at === Date.parse(s.reveal_at) ? null : new Date(at).toISOString();
 		return ok(s);
 	}),
 	// "누가" 바꾸기(계약 #172). 순서: 401 → 404 → 409 season_revealed → 400 invalid_body → 400 invalid_visibility → 409 others_answered
@@ -876,7 +940,8 @@ const inviteHandlers = [
 			? {
 					questions: QUESTIONS.map((q) => ({
 						question_id: q.id,
-						has_mine: state.mine.some((a) => a.question_id === q.id)
+						has_mine: state.mine.some((a) => a.question_id === q.id),
+						...contributeFields(q.id)
 					})),
 					participants: people(),
 					// #168 임시 이름(features/answer pending-wire.ts). 처음 들어오면 false(#179 QA 권고 1).
@@ -887,7 +952,7 @@ const inviteHandlers = [
 		if (summary) state.lastSummaryAt = Date.now();
 		return HttpResponse.json({
 			season: season(),
-			viewer: { is_owner: false, is_participant: participant(), reveal_seen: SEASON_CODE in state.revealSeen },
+			viewer: { is_owner: false, is_participant: participant(), reveal_seen: SEASON_CODE in state.revealSeen, ...contributeViewer() },
 			summary
 		});
 	}),

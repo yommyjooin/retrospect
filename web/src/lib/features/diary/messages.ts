@@ -15,7 +15,7 @@ export const messages = {
 	/** 묶음 꼬리표(추천) */
 	deletedSeason: '지운 시즌',
 	/** 닫힌 시즌 꼬리표(#360, 시안 3-4). 지운 시즌이면 "지운 시즌"만 */
-	closedSeason: '닫힘',
+	closedSeason: '답 받기 멈춤',
 	/** 질문 상태 표시(#360, 시안 3-1) */
 	archivedQuestion: '시즌에서 보관된 질문',
 	deletedQuestion: '시즌에서 지워진 질문',
@@ -63,7 +63,7 @@ export const messages = {
 	soloSeason: '이 시즌은 혼자 쓰는 시즌이 되었어요.',
 	seasonDeleted: '이 시즌은 지워졌어요.',
 	/** 연 채 시즌이 닫혀 409 season_closed(시안 4-14) */
-	seasonClosed: '이 시즌은 닫혔어요.',
+	seasonClosed: '이 시즌은 답 받기를 멈췄어요.',
 	/** 연 채 질문이 보관·지워져 409 question_archived·question_deleted(시안 4-14, flows 3)(#385) */
 	questionGone: '이 질문은 이제 없어요.',
 	answerGone: '이 답은 이제 없어요',

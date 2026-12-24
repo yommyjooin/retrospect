@@ -1,5 +1,5 @@
-// 남의 아지트 방 화면 배치 (가) 2차(#543): 방 크기는 시즌 수와 상관없이 같다, 목록 영역만 스크롤(방·머리·칸 머리·아래 탭 제자리, 문서 높이 = 화면 높이),
-// 목록 영역 접근성(role=list, tabindex=0, 이름 "함께한 시즌", 카드마다 listitem), 목록 넘침일 때만 더 있다는 그림자,
+// 남의 아지트 방 화면 배치 (가) 2차(#543): 방 크기는 시즌 수와 상관없이 같다. 12-24 #737(11-1–11-4, C-737l): 문서 스크롤(머리·아래 탭만 제자리,
+// 앞 판 "목록 영역만 스크롤"·tabindex·그림자를 덮음), 목록 영역 접근성(role=list, 이름 "함께한 시즌", 카드마다 listitem),
 // 시즌 하나 = 큰 카드(첫 질문·O의 답 줄, 시즌 요약 + 답 목록 두 요청), 시즌 여럿 = 작은 카드(질문·답 줄 없음, 다른 요청 없음),
 // "더 보기"(next_cursor), 남의 아지트에는 흐린 그림이 없다.
 // 명세: docs/design/flows/11-azit-diary.md "아지트 배치 (가) 2차: 공통과 내 아지트"(공통 상태 이름, 방 화면 공통 배치, 화면 폭 표),
@@ -15,8 +15,10 @@ import {
 	TOL,
 	blurCountInDocument,
 	boxOf,
-	expectDocumentDoesNotScroll,
+	docScroll,
+	expectLastItemAboveTabsAtBottom,
 	expectListAreaBetweenHeaderAndTabs,
+	expectNoInnerListScroll,
 	expectShade,
 	fixedBoxes,
 	fixedProblems,
@@ -27,6 +29,7 @@ import {
 	roomColumnFor,
 	roomHeightFor,
 	sameBox,
+	scrollDocumentTo,
 	scrollListTo,
 	tabBar,
 	visitList,
@@ -138,117 +141,112 @@ test.describe('room size does not depend on the number of seasons', () => {
 	});
 });
 
-test.describe('only the list area scrolls', () => {
-	test('scrolling_the_list_to_the_end_keeps_the_head_room_list_header_and_tabs_in_place', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
+// 12-24 #737(flows 11 "방 화면 공통 배치" 문서 스크롤, 시험 11-1–11-4, C-737l acceptance-change): 앞 판 "목록 영역만 스크롤"·
+// 목록 tabindex·그림자를 덮는다. 머리(← 줄)와 아래 탭만 고정, 방·칸 머리·목록은 문서와 함께 지나간다.
+test.describe('the room screen scrolls as one document', () => {
+	test('scrolling_the_document_to_the_end_keeps_only_the_head_and_tabs_in_place_and_moves_the_room_up', async ({
+		page
+	}) => {
+		// 11-3
+		await openVisit(page, manyWorld(9), titleOf(0));
 		const list = visitList(page);
 		const before = await fixedBoxes(page, ownerRoom(page, O), list, O);
 		expect(before.head, '머리에 O의 닉네임이 보인다').not.toBeNull();
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top, '목록 영역이 스크롤됐다').toBeGreaterThan(0);
-		await expect(card(page, titleOf(7), nthSeason(7).revealAt)).toBeInViewport();
+		await scrollDocumentTo(page, 'bottom');
+		expect((await docScroll(page)).scrollY, '문서가 스크롤됐다').toBeGreaterThan(0);
+		await expect(card(page, titleOf(8), nthSeason(8).revealAt)).toBeInViewport();
 		const after = await fixedBoxes(page, ownerRoom(page, O), list, O);
-		expect(fixedProblems(before, after)).toEqual([]);
-		await expectDocumentDoesNotScroll(page, '목록 끝까지 스크롤 뒤');
+		expect(fixedProblems(before, after), '머리·아래 탭 그대로').toEqual([]);
+		expect(after.room.y, '방은 위로 지나간다').toBeLessThan(before.room.y - TOL);
+		expect(after.header.y, '목록 칸 머리도 위로 지나간다').toBeLessThan(before.header.y - TOL);
+		await expectNoInnerListScroll(page, '문서 끝까지 스크롤 뒤');
 	});
 
-	test('mouse_wheel_over_the_list_scrolls_the_list_and_not_the_document', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
-		const list = visitList(page);
+	test('one_big_card_is_fully_visible_between_the_head_and_the_tabs_at_the_bottom_of_the_document', async ({ page }) => {
+		// 11-1: 390×844, 시즌 1개(큰 카드). 문서 맨 아래에서 큰 카드의 위·아래 끝이 머리 아래, 아래 탭 위
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openVisit(page, oneWorld(), T_XMAS);
+		await expectLastItemAboveTabsAtBottom(page, visitList(page), '큰 카드');
+		await expect(card(page, T_XMAS, REVEAL_XMAS)).toBeInViewport({ ratio: 1 });
+	});
+
+	test('nine_seasons_start_like_before_and_the_last_card_ends_above_the_tabs_at_the_bottom', async ({ page }) => {
+		// 11-2: 390×844, 시즌 9개. 첫 화면 방 높이 380, 문서 맨 아래에서 마지막 카드 아래 끝이 아래 탭 위
+		await page.setViewportSize({ width: 390, height: 844 });
+		await openVisit(page, manyWorld(9), titleOf(0));
 		const room = await boxOf(ownerRoom(page, O), '방');
-		const lb = await boxOf(list, '목록 영역');
-		await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
-		await page.mouse.wheel(0, 400);
-		await expect.poll(async () => (await listScroll(list)).top).toBeGreaterThan(0);
-		const after = await boxOf(ownerRoom(page, O), '방');
-		expect(sameBox(room, after), `방 ${fmt(room)} → ${fmt(after)}`).toBe(true);
-		await expectDocumentDoesNotScroll(page, '목록 위 휠 뒤');
-	});
-
-	test('mouse_wheel_over_the_room_does_not_scroll_the_document', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
-		const room = await boxOf(ownerRoom(page, O), '방');
-		await page.mouse.move(room.x + room.width / 2, room.y + room.height / 2);
-		await page.mouse.wheel(0, 600);
-		await page.waitForTimeout(300);
-		const after = await boxOf(ownerRoom(page, O), '방');
-		expect(sameBox(room, after), `방 ${fmt(room)} → ${fmt(after)}`).toBe(true);
-		await expectDocumentDoesNotScroll(page, '방 위 휠 뒤');
-	});
-
-	test('document_is_exactly_the_screen_high_with_one_season_and_with_many', async ({ page }) => {
-		const api = await openVisit(page, oneWorld(), T_XMAS);
-		await expectDocumentDoesNotScroll(page, '시즌 하나');
-		await reopenVisit(page, api, manyWorld(8), titleOf(0));
-		await expectDocumentDoesNotScroll(page, '시즌 여럿');
-	});
-
-	test('list_area_runs_from_below_the_list_header_down_to_the_top_of_the_tabs', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
+		expect(near(room.height, 380), `방 높이 ${room.height}`).toBe(true);
 		await expectListAreaBetweenHeaderAndTabs(page, visitList(page), ownerRoom(page, O));
+		await expectLastItemAboveTabsAtBottom(page, visitList(page), '시즌 아홉');
 	});
 
-	test('list_overflows_only_when_the_cards_are_taller_than_the_area', async ({ page }) => {
-		const api = await openVisit(page, manyWorld(2), titleOf(0));
-		const fit = await listScroll(visitList(page));
-		expect(fit.scrollHeight, '두 카드는 영역 안에 든다(스크롤 없음)').toBeLessThanOrEqual(fit.clientHeight + TOL);
+	test('mouse_wheel_over_the_list_scrolls_the_document', async ({ page }) => {
+		await openVisit(page, manyWorld(8), titleOf(0));
+		const lb = await boxOf(visitList(page), '목록 영역');
+		await page.mouse.move(lb.x + lb.width / 2, Math.min(lb.y + 40, 700));
+		await page.mouse.wheel(0, 400);
+		await expect.poll(async () => (await docScroll(page)).scrollY).toBeGreaterThan(0);
+		await expectNoInnerListScroll(page, '목록 위 휠 뒤');
+	});
+
+	test('the_list_has_no_inner_scroll_with_one_season_and_with_many', async ({ page }) => {
+		// 11-4
+		const api = await openVisit(page, oneWorld(), T_XMAS);
+		await expectNoInnerListScroll(page, '시즌 하나');
 		await reopenVisit(page, api, manyWorld(8), titleOf(0));
-		const over = await listScroll(visitList(page));
-		expect(over.scrollHeight, '여덟 카드는 넘친다').toBeGreaterThan(over.clientHeight + TOL);
+		await expectNoInnerListScroll(page, '시즌 여럿');
+		const l = await listScroll(visitList(page));
+		expect(l.scrollHeight, '목록 요소 scrollHeight = clientHeight').toBeLessThanOrEqual(l.clientHeight + TOL);
+	});
+
+	test('the_document_overflows_only_when_the_page_is_taller_than_the_screen', async ({ page }) => {
+		const api = await openVisit(page, manyWorld(2), titleOf(0));
+		const fit = await docScroll(page);
+		expect(fit.scrollHeight, '두 카드는 문서가 화면 안에 든다').toBeLessThanOrEqual(fit.innerHeight + TOL);
+		await reopenVisit(page, api, manyWorld(8), titleOf(0));
+		const over = await docScroll(page);
+		expect(over.scrollHeight, '여덟 카드는 문서가 넘친다').toBeGreaterThan(over.innerHeight + TOL);
 	});
 });
 
 test.describe('list area accessibility', () => {
-	test('list_area_is_a_focusable_list_named_after_its_header_with_a_listitem_per_card', async ({ page }) => {
+	test('list_area_is_a_list_named_after_its_header_with_a_listitem_per_card_and_takes_no_tab_focus', async ({ page }) => {
+		// 11-4: 목록 영역은 Tab 초점을 받지 않는다(12-24, 앞 판 tabindex="0")
 		await openVisit(page, manyWorld(5), titleOf(0));
 		const list = visitList(page);
 		await expect(list).toHaveCount(1);
-		await expect(list).toHaveAttribute('tabindex', '0');
+		expect(await list.getAttribute('tabindex'), '목록 영역에 tabindex 없음').toBeNull();
 		await expect(list.getByRole('listitem')).toHaveCount(5);
 		for (let i = 0; i < 5; i += 1) {
 			await expect(
-				// has는 listitem 안에서 찾는다: 목록을 다시 찾지 않고 링크만 본다
 				list.getByRole('listitem').filter({ has: page.getByRole('link', { name: cardName(titleOf(i), nthSeason(i).revealAt) }) }),
 				titleOf(i)
 			).toHaveCount(1);
 		}
-		// 칸 머리 글자 = 접근 이름
 		await expect(page.getByText(VISIT_LIST_NAME, { exact: true }).filter({ visible: true }).first()).toBeVisible();
 	});
 
-	test('keyboard_focus_on_the_list_area_scrolls_it_with_page_down', async ({ page }) => {
+	test('page_down_scrolls_the_document', async ({ page }) => {
 		await openVisit(page, manyWorld(8), titleOf(0));
-		const list = visitList(page);
-		await list.focus();
-		await expect(list).toBeFocused();
+		await page.locator('body').focus();
 		await page.keyboard.press('PageDown');
-		await expect.poll(async () => (await listScroll(list)).top).toBeGreaterThan(0);
-		await expectDocumentDoesNotScroll(page, 'PageDown 뒤');
+		await expect.poll(async () => (await docScroll(page)).scrollY).toBeGreaterThan(0);
+		await expectNoInnerListScroll(page, 'PageDown 뒤');
 	});
 });
 
-test.describe('there-is-more shading', () => {
-	test('overflowing_list_at_the_top_is_shaded_only_at_the_bottom_edge', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
-		await expectShade(page, visitList(page), { top: false, bottom: true }, '맨 위');
-	});
-
-	test('overflowing_list_at_the_bottom_is_shaded_only_at_the_top_edge', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
-		await scrollListTo(visitList(page), 'bottom');
-		await expectShade(page, visitList(page), { top: true, bottom: false }, '맨 아래');
-	});
-
-	test('overflowing_list_in_the_middle_is_shaded_at_both_edges', async ({ page }) => {
-		await openVisit(page, manyWorld(10), titleOf(0));
-		await scrollListTo(visitList(page), 'middle');
-		await expectShade(page, visitList(page), { top: true, bottom: true }, '가운데');
-	});
-
-	test('list_that_fits_has_no_shading_at_either_edge', async ({ page }) => {
-		await openVisit(page, manyWorld(2), titleOf(0));
-		await expectShade(page, visitList(page), { top: false, bottom: false }, '넘침 아님');
-	});
+test.describe('no there-is-more shading (11-4)', () => {
+	for (const [id, where] of [
+		['top', 'top'],
+		['middle', 'middle'],
+		['bottom', 'bottom']
+	] as const) {
+		test(`list_has_no_shading_with_the_document_at_the_${id}`, async ({ page }) => {
+			await openVisit(page, manyWorld(10), titleOf(0));
+			await scrollDocumentTo(page, where);
+			await expectShade(page, visitList(page), { top: false, bottom: false }, id);
+		});
+	}
 
 	test('shading_is_not_read_as_list_content', async ({ page }) => {
 		await openVisit(page, manyWorld(8), titleOf(0));
@@ -459,7 +457,7 @@ test.describe('more', () => {
 		const mb = await boxOf(more, '더 보기');
 		const tb = await boxOf(tabBar(page), '아래 탭');
 		expect(mb.y + mb.height, '더 보기가 아래 탭 위에 있다').toBeLessThanOrEqual(tb.y + TOL);
-		await expectDocumentDoesNotScroll(page, '더 보기까지 스크롤 뒤');
+		await expectNoInnerListScroll(page, '더 보기까지 스크롤 뒤');
 	});
 
 	test('more_page_that_is_empty_removes_the_button_and_adds_nothing', async ({ page }) => {

@@ -35,9 +35,11 @@ export const DELETED_TAG = "지운 시즌";
 /** #360: 질문 상태 표시(정함 12-04, flows 5절 표)와 닫힌 시즌 꼬리표(추천, 요구사항 diary.md 분기표 2) */
 export const ARCHIVED_Q_TAG = "시즌에서 보관된 질문";
 export const DELETED_Q_TAG = "시즌에서 지워진 질문";
-export const CLOSED_TAG = "닫힘";
+// 12-24 #737 flows 10 "화면 이름" 22: 앞 판 "닫힘"
+export const CLOSED_TAG = "답 받기 멈춤";
 /** #360: 연 채 시즌이 닫혀 서버가 거절했을 때 토스트(시안 4-14, content-writer 확인 전 ※) */
-export const TOAST_SEASON_CLOSED = "이 시즌은 닫혔어요."; // ※
+// 12-24 #737 flows 10 "화면 이름" 27: 앞 판 "이 시즌은 닫혔어요."
+export const TOAST_SEASON_CLOSED = "이 시즌은 답 받기를 멈췄어요."; // ※
 /** #385: 연 채 질문이 보관·지워져 서버가 거절했을 때 토스트(시안 4-14 "문구", content-writer 확인 전 ※) */
 export const TOAST_QUESTION_GONE = "이 질문은 이제 없어요."; // ※
 /** #385: 글쓰기에서 같은 거절의 문장(flows 3 "질문이 그 사이 보관·지워짐"은 끝 마침표가 없다. 있어도 없어도 된다) */

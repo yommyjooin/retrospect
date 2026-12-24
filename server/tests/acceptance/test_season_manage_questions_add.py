@@ -27,7 +27,7 @@ from typing import Any
 import pytest
 
 # isort: split
-from tests.acceptance.support import FakeClock, dump_database
+from tests.acceptance.support import FakeClock, dump_database, instant
 from tests.acceptance.support_answers import AFTER, BEFORE, AnswerApi
 from tests.acceptance.support_season_manage import (
     MW,
@@ -148,6 +148,12 @@ async def test_the_new_position_counts_archived_and_deleted_questions_too(
 def test_after_contribute_closes_at_but_before_reveal_adding_is_accepted(
     m: Manage, aapi: AnswerApi, clock: FakeClock, w: MW
 ) -> None:
+    deadline = clock() + timedelta(hours=1)
+    r = aapi.put_contribute_closes_at(
+        w.owner.token, w.id, {"contribute_closes_at": deadline.isoformat()}
+    )
+    assert instant(detail_ok(r)["contribute_closes_at"]) == deadline
+    assert deadline < w.reveal_at - timedelta(hours=1)
     clock.set(w.reveal_at - timedelta(hours=1))
     aapi.relogin(w.owner)
     detail_ok(add(m, w, "마감 뒤 질문"), 201)

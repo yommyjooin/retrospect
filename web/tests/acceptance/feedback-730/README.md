@@ -197,7 +197,7 @@ QA 반려: `mock-keepsake.test.ts`는 기본 계정(0000)만 봤다. 새 번호(
 |---|---|
 | 9 각 정보 줄에서 이름 상자 아래 끝이 값 상자 위 끝보다 위(공개 전·공개 후 잠긴 줄 포함) | `each_info_row_puts_the_name_above_the_value_{before_reveal,after_reveal}` |
 | 9 (명세 "값은 줄 폭을 쓴다") 값이 이름과 같은 왼쪽 끝에서 시작 | `each_info_row_value_starts_at_the_same_left_edge_as_its_name_{…}` |
-| 10 공개일·지난 시즌으로 날짜 값이 390에서 한 줄(기본 날짜, 연도·분이 붙는 긴 날짜) | `reveal_and_past_season_date_values_fit_on_one_line_at_390_{default_dates,long_dates_with_minutes}` |
+| 10 공개일·답 받는 기간 날짜 값이 390에서 한 줄(기본 날짜, 연도·분이 붙는 긴 날짜) | `reveal_and_past_season_date_values_fit_on_one_line_at_390_{default_dates,long_dates_with_minutes}` |
 | 11 바꿀 수 있는 줄의 ›는 값 오른쪽, 값과 세로 가운데 ±2px(이름 줄이 아니라 값 줄) | `editable_row_arrow_sits_right_of_the_value_and_vertically_centered_on_it` |
 | 12 잠긴 줄 › 없음 | `locked_rows_have_no_arrow_after_reveal` |
 | 13 40자 시즌 이름 줄이지 않음(여러 줄, 이름 아래, › 는 여러 줄 값의 가운데) | `forty_char_season_name_is_not_shortened_and_wraps_below_its_name`, 픽스처 `forty_char_title_fixture_is_40_code_points` |
@@ -256,7 +256,7 @@ QA 반려: `mock-keepsake.test.ts`는 기본 계정(0000)만 봤다. 새 번호(
 2. (정함, 같은 커밋) "가로 가운데"는 대칭 가운데가 아니라 위 여백 값으로 본다.
 3. 2A의 "누르는 영역 48"은 단추 요소 상자로 잰다(시안 `.tool` 48 안에 `.pill` 36). 단추를 36으로 두고 다른 방법(의사 요소 등)으로 누르는 영역을 넓히는 구현은 이 시험을 통과하지 못한다.
 4. 3b-1 "금 고리 한 겹"의 두께 3px는 명세 문장이 아니라 "정함 기록" 표 값이다. 명세 07은 값을 표로 넘긴다.
-5. 8B "줄 순서·접근 이름은 전과 같음": 앞 판 접근 이름 글을 명세가 적지 않는다. 시험은 `../flow-04/helpers.ts` `manageRow`처럼 "이름 글로 시작하는 단추 하나"와 위아래 순서(시즌 이름 → 질문 → 공개일 → 공개일 질문 → 지난 시즌으로 → 누가, 시안 html "지금" 판 순서)만 본다.
+5. 8B "줄 순서·접근 이름은 전과 같음": 앞 판 접근 이름 글을 명세가 적지 않는다. 시험은 `../flow-04/helpers.ts` `manageRow`처럼 "이름 글로 시작하는 단추 하나"와 위아래 순서(시즌 이름 → 질문 → 공개일 → 공개일 질문 → 답 받는 기간 → 누가, 시안 html "지금" 판 순서)만 본다.
 6. 8B 공개일 질문이 둘 이상이면 둘째 줄부터 이름이 비는지(명세에 없음)는 보지 않는다. 시험은 공개일 질문 하나인 기본 시즌만 쓴다.
 7. 10번 A 자리 중 문구를 시험이 모르는 네 곳(세트 카드 설명, 질문 순서 안내, 다이어리 공개 전 안내, 임시 글 안내)과 경계 "아지트 방 질문 미리보기 13"은 시험이 없다. 문구를 명세(content 문서)에 적어 주면 같은 파일에 더한다.
 8. 10번 시즌 관리 안내·계정 삭제 안내·누가 카드 설명은 문구가 명세가 아니라 시안 md "10번 정함 기록" 표에 있다. 시험은 그 표의 글자를 쓴다.

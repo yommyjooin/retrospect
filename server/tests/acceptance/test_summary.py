@@ -45,6 +45,7 @@ from tests.acceptance.support import (
     FakeClock,
     RecordingSender,
     e164,
+    instant,
     phone_leak_forms,
     tables_renamed,
 )
@@ -185,16 +186,57 @@ def test_the_summary_season_carries_the_theme_like_the_invite_endpoint(
 @pytest.mark.parametrize(
     ("kind", "flags"),
     [
-        ("owner", {"is_owner": True, "is_participant": False, "reveal_seen": False}),
-        ("p1", {"is_owner": False, "is_participant": True, "reveal_seen": False}),
-        ("p2", {"is_owner": False, "is_participant": True, "reveal_seen": False}),
-        ("stranger", {"is_owner": False, "is_participant": False, "reveal_seen": False}),
+        (
+            "owner",
+            {
+                "is_owner": True,
+                "is_participant": False,
+                "reveal_seen": False,
+                "can_contribute": False,
+                "contribute_closes_at": None,
+            },
+        ),
+        (
+            "p1",
+            {
+                "is_owner": False,
+                "is_participant": True,
+                "reveal_seen": False,
+                "can_contribute": True,
+                "contribute_closes_at": "reveal_at",
+            },
+        ),
+        (
+            "p2",
+            {
+                "is_owner": False,
+                "is_participant": True,
+                "reveal_seen": False,
+                "can_contribute": True,
+                "contribute_closes_at": "reveal_at",
+            },
+        ),
+        (
+            "stranger",
+            {
+                "is_owner": False,
+                "is_participant": False,
+                "reveal_seen": False,
+                "can_contribute": False,
+                "contribute_closes_at": None,
+            },
+        ),
     ],
 )
 def test_viewer_flags_tell_owner_and_participant(
-    aapi: AnswerApi, tw: AnswerWorld, kind: str, flags: dict[str, bool]
+    aapi: AnswerApi, tw: AnswerWorld, kind: str, flags: dict[str, Any]
 ) -> None:
-    assert aapi.summary_ok(tw.person(kind), tw.code)["viewer"] == flags
+    # #737(12-24): 마감을 정하지 않은 시즌의 참여자는 공개 때까지 보탤 수 있다. 마감은 공개일이다.
+    viewer = aapi.summary_ok(tw.person(kind), tw.code)["viewer"]
+    if flags["contribute_closes_at"] is not None:
+        assert instant(viewer["contribute_closes_at"]) == tw.reveal
+        viewer = {**viewer, "contribute_closes_at": "reveal_at"}
+    assert viewer == flags
 
 
 def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: AnswerWorld) -> None:
@@ -203,6 +245,8 @@ def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: A
         "is_owner": True,
         "is_participant": True,
         "reveal_seen": False,
+        "can_contribute": False,
+        "contribute_closes_at": None,
     }
 
 
@@ -580,7 +624,13 @@ def test_an_owner_without_a_nickname_is_not_among_the_people_who_took_part(
     season = aapi.new_season(owner, ["무엇이 고마웠나요?"])
     code, qid = season["invite_code"], season["questions"][0]["id"]
     resp = aapi.summary_ok(owner, code)
-    assert resp["viewer"] == {"is_owner": True, "is_participant": False, "reveal_seen": False}
+    assert resp["viewer"] == {
+        "is_owner": True,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+        "contribute_closes_at": None,
+    }
     assert resp["summary"]["participants"] == []
     assert resp["season"]["people_count"] == 0
     aapi.answer(guest, code, qid, "따뜻한 저녁")
@@ -688,7 +738,13 @@ async def test_an_account_that_deleted_all_its_answers_gets_summary_null(
     clock.set(tw.reveal + timedelta(days=1))
     r = aapi.summary(tw.p2.token, tw.code)
     resp = aapi.summary_ok(tw.p2, tw.code)
-    assert resp["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
+    assert resp["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+        "contribute_closes_at": None,
+    }
     assert resp["summary"] is None
     assert tw.p1.nickname and tw.p1.nickname not in r.text
     assert r.json()["season"]["owner_nickname"] == tw.owner.nickname  # #99 유일한 예외

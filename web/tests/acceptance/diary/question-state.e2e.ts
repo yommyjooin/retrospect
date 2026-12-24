@@ -1,5 +1,5 @@
 // 다이어리의 질문 상태와 닫힌 시즌(이슈 #360): 보관한 질문·지운 질문의 내 답 표시("시즌에서 보관된 질문"·"시즌에서 지워진 질문"),
-// 그 답의 동작 시트 줄, 보관·지운 질문의 답은 보이는 답으로 세지 않음(공개 후 마지막 보이는 답), 닫힌 시즌 묶음 머리 "닫힘",
+// 그 답의 동작 시트 줄, 보관·지운 질문의 답은 보이는 답으로 세지 않음(공개 후 마지막 보이는 답), 닫힌 시즌 묶음 머리 "답 받기 멈춤",
 // 지운 시즌이면서 닫힌 시즌은 "지운 시즌"만(Q-322a), 닫힌 시즌의 동작(나만 보기·지우기 됨, 고쳐 남기기·다시 남기기 없음), 연 채 닫힘 거절.
 // 명세: contracts/diary.md "질문 상태와 닫힌 시즌 (#322)"·"화면이 셀 수 있는 것"·"질문 상태와 닫힌 시즌의 경계", contracts/answers.md
 // "닫힌 시즌·보관한 질문 (#280)"(⑤a season_closed, hide_problem의 보이는 답), requirements/diary.md 분기표 2·3,
@@ -798,7 +798,7 @@ test.describe("marks for any diary", () => {
             cover(page, top.title).or(deletedHead(page)).first(),
           ).toBeVisible();
         await expandAll(page);
-        // 시즌 목록 화면: 시즌 줄마다 꼬리표("지운 시즌"이 "닫힘"보다 먼저, Q-322a)
+        // 시즌 목록 화면: 시즌 줄마다 꼬리표("지운 시즌"이 "답 받기 멈춤"보다 먼저, Q-322a)
         for (const [i, s] of list.entries()) {
           const seed = seeds[i];
           if (!seed) continue;

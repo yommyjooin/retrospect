@@ -51,6 +51,7 @@
 		PaperWriter,
 		PrivateSheet,
 		QuestionSheet,
+		ZoneFold,
 		RevealEnd,
 		sendAnswer,
 		upsertAnswer,
@@ -92,6 +93,17 @@
 		normalizeInviteCode,
 		revealDay,
 		seasonMessages,
+		changeContributed,
+		contributeMessages,
+		contributeQuestion,
+		deadlineLine,
+		deleteContributed,
+		createListDraft,
+		resetListDraft,
+		participantRows,
+		QuestionList,
+		type ContributeResult,
+		type ZoneWire,
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
@@ -296,6 +308,7 @@
 			}
 			// 혼자 시즌도 공개 뒤에는 링크 시즌과 같은 공개 후 마당·읽기 시트·넘겨보기다(flows 0-3 "그 밖", 12-17 #481 Q7-481c B)
 			revealed = isRevealedAt(own.season.revealAt);
+			resetFold(own.season.code, revealed);
 			const summary = await loadViewer(own.season.code);
 			if (summary.kind === 'unauthorized') {
 				markLoggedOut();
@@ -332,6 +345,7 @@
 		season = res.value;
 		entered = res.value.code;
 		revealed = isRevealedAt(res.value.revealAt);
+		resetFold(res.value.code, revealed);
 		center = null;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
@@ -554,6 +568,35 @@
 	// --- 마당 머리·[함께한 사람] ---
 	let focus = $state<{ nickname: string; key: number } | null>(null);
 	let meSparkle = $state(0);
+	/** 남기고 시트로 돌아왔다(#737 F4): 마당 반짝이 시트에 가려 보이지 않아 시트를 닫을 때 한 번 한다(❓Q3-737a A). 기기에 적지 않는다 */
+	let sparkleWaiting = false;
+	$effect(() => {
+		if (page.state.sheet !== undefined || !sparkleWaiting) return;
+		sparkleWaiting = false;
+		untrack(() => (meSparkle += 1));
+	});
+	/** 남기고 돌아온 시트가 초점을 줄 질문(#737 F4). 글쓰기를 다시 열면 비운다 */
+	let restoreQ = $state<string | null>(null);
+	// 시트가 닫히면 한 번 쓴 자리 되돌리기는 끝난다: 다시 열 때 저절로 펴지거나 초점이 가지 않는다(#737 QA 4)
+	$effect(() => {
+		if (page.state.sheet === undefined && restoreQ !== null) untrack(() => (restoreQ = null));
+	});
+	/**
+	 * 구역 머리글 접힘(#737, flows 02 "접기와 펴기"·07 7-4): 이 마당 화면이 열려 있는 동안만 산다. 시트를 닫았다 열어도 그대로이고,
+	 * 다른 마당으로 가거나 공개 시각이 지나 읽기 시트로 바뀌면 새로 만든다. 새로 읽으면(다시 불러오면) 모두 펴진다. 기기에는 적지 않는다.
+	 */
+	let zoneFold = $state.raw(new ZoneFold());
+	/** 질문 시트 스크롤 자리(글쓰기를 열면 시트가 내려가 사라지므로 돌아올 때 되돌린다, #737 F4) */
+	let questionScroll = $state(0);
+	let foldKey = '';
+	/** 마당(코드)이나 공개 여부가 바뀌었을 때만 접힘을 새로 만든다 */
+	function resetFold(code: string, isRevealed: boolean) {
+		const key = `${code}:${isRevealed}`;
+		if (key === foldKey) return;
+		if (foldKey.split(':')[0] !== code) resetListDraft(listDraft);
+		foldKey = key;
+		zoneFold = new ZoneFold();
+	}
 
 	let sharing = false;
 	async function invite() {
@@ -601,9 +644,10 @@
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
 	let readTab = $state<'questions' | 'people'>('questions');
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer);
+	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.contribute);
 
 	function openSheet() {
+		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'questions'; // 새로 열면 늘 [질문] 칸. 사람별에서 돌아오는 길은 이 함수를 안 지난다
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
@@ -611,6 +655,7 @@
 
 	/** 31명 이상 팻말: 읽기 시트를 [함께한 사람] 칸으로 연다(#282) */
 	function openPeople() {
+		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'people';
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
@@ -622,6 +667,53 @@
 			void replaceState('', { ...page.state, sheet: { id: SHEET_ID, size: sheetSize } });
 		}
 	});
+
+	// --- 질문 보태기(참여자 질문 목록, #737) ---
+	/** 질문 목록에서 ←로 돌아왔다: 질문 시트가 스크롤 자리와 "질문 보태기" 초점을 되돌린다 */
+	let restoreContribute = $state(false);
+	/** 질문 목록이 열려 있다. 공개 뒤에는 열지 않는다(공개 후 시트가 이 목록을 대신한다) */
+	/** 질문 목록에 쓴 글: 브라우저 뒤로가 목록을 닫아도 남는다(QuestionList `draft`) */
+	const listDraft = $state(createListDraft());
+	// 질문 목록의 글은 이 계정·이 시즌 것이다: 로그아웃 모습(showLoggedOutLook)·계정 바뀜·다른 시즌에 비운다
+	let draftOwner = auth.userId;
+	$effect(() => {
+		const id = auth.userId;
+		untrack(() => {
+			if (draftOwner !== null && id !== draftOwner) resetListDraft(listDraft);
+			draftOwner = id;
+		});
+	});
+	const contributeOpen = $derived(page.state.contribute === true && !revealed && season !== null && viewer !== null);
+	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
+	const contributeLine = $derived.by(() => {
+		const line = season && viewer ? deadlineLine(viewer.contribute.closesAt, season.revealAt, Date.now()) : null;
+		return line ? contributeMessages.closesLine(line) : null;
+	});
+
+	function openContribute() {
+		restoreContribute = true;
+		void pushState('', { sheet: page.state.sheet, contribute: true });
+	}
+
+	/** 요청 뒤 질문 글(초대 응답)과 요약(보태기 값)을 서버 값으로 다시 받는다. 열림 여부는 이 값만 따른다 */
+	async function refreshContribute(): Promise<void> {
+		const code = season?.code;
+		if (!code) return;
+		const [inv, sum] = await Promise.all([loadInvite(code), loadViewer(code)]);
+		if (season?.code !== code) return;
+		if (inv.kind === 'ok') season = { ...season, questions: inv.value.questions, revealAt: inv.value.revealAt };
+		if (sum.kind === 'ok' && viewer !== null) viewer = { ...viewer, contribute: sum.value.contribute, questionMeta: sum.value.questionMeta };
+		else if (sum.kind === 'unauthorized') markLoggedOut();
+	}
+
+	/** 요청 하나를 보내고, 성공이거나 서버 상태가 바뀌었을 수 있는 거절이면 목록을 다시 받은 뒤 결과를 돌려준다 */
+	async function contributeThen(run: (code: string) => Promise<ContributeResult>): Promise<ContributeResult> {
+		const code = season?.code;
+		if (!code) return { ok: false, kind: 'failed' };
+		const res = await run(code);
+		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
+		return res;
+	}
 
 	// --- 종이 글쓰기 ---
 	/** 글쓰기 모양: new 새 답 쓰기 / read 내 답 읽기 / edit 내 답 고치기(#479) */
@@ -659,9 +751,11 @@
 	let editText = '';
 	/** 고치기 기록을 쌓는 중(goto). 기준 글로 되돌려 읽기로 돌아가는 기록 이동은 이것이 끝난 뒤에 한다 */
 	let pushing: Promise<unknown> = Promise.resolve();
+	/** 고치기 기록을 쌓는 중이다(그 사이 글이 또 바뀌어도 한 번만 쌓는다) */
+	let recording = false;
 	/** 고치기 → 읽기로 돌아가려고 기록을 돌아가는 중(돌아오기 전에 모양이 안 어긋나게) */
 	let pendingNav = false;
-	/** "그만 고치기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
+	/** "나가기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
 	let forgetOnArrival = false;
 	/** 바뀐 글 있음: 입력칸 글이 기준 글과 다르다. 불러옴 표시가 있으면 글과 상관없이 늘 바뀐 글 있음이다(03 상태 이름) */
 	const editDirty = () => editBase !== null && (editText !== editBase || writer?.loaded === true);
@@ -669,8 +763,12 @@
 	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
 	const solo = $derived(owner?.visibility === 'private');
 
-	const writerState = (questionId: string, view: WriterView) =>
-		view === 'new' ? { questionId } : { questionId, view };
+	/** `depth`: 이 글쓰기가 쌓은 기록 칸 수가 기본(새·읽기 1, 고치기 2)과 다를 때만 적는다. 새로고침이 고치기 기록을 읽기로 바꿔도 칸 수는 그대로 안다(#737 QA) */
+	const writerState = (questionId: string, view: WriterView, depth?: 1 | 2) => ({
+		questionId,
+		...(view === 'new' ? {} : { view }),
+		...(depth !== undefined ? { depth } : {})
+	});
 
 	/**
 	 * 기록 하나를 쌓거나(replace면 바꿔) 새로고침해도 이 상태로 다시 열리게 한다(persistState, 03 "새로고침").
@@ -755,6 +853,7 @@
 
 	/** forceNew: 카카오에서 남기기로 돌아온 길은 쓴 글로 새 답을 남기려던 것이다(#458: 내 답이 있어도 읽기·고치기로 열지 않는다) */
 	async function openWriter(q: SeasonQuestion, forceNew = false) {
+		restoreQ = null;
 		const own = myAnswers.find((a) => a.questionId === q.id);
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
@@ -770,6 +869,7 @@
 	 * 기록·새로고침은 내 답 읽기와 같다
 	 */
 	async function openMine(a: ReadAnswer) {
+		restoreQ = null;
 		const q = season?.questions.find((x) => x.id === a.questionId);
 		if (!q || !season) return;
 		const init = await prepareWriter(q.id, 'read', a.id);
@@ -780,26 +880,42 @@
 	}
 
 	/**
-	 * 글 칸을 눌러 고치다가 글이 처음 바뀌었다(바뀐 글 있음, #691): 내 답 읽기를 고치기로 바꾼다. 기록 하나를 더 쌓는다(뒤로 가기 = 확인 시트).
+	 * 글 칸을 눌러 고치다가 글이 바뀌었다(바뀐 글 있음, #691): 내 답 읽기를 고치기로 바꾼다.
+	 * 기록은 고치기를 처음 시작할 때 한 번만 쌓는다(뒤로 가기 = 확인 시트). 기준 글로 되돌려도 기록을 돌아가지 않고(`undoEdit`), 다시 바뀌어도 더 쌓지 않는다(#737 F6).
 	 * 입력칸 글은 그대로 두고 기준 글만 서버 본문으로 잡는다. 글 칸을 누르는 것만으로는 아무것도 바뀌지 않는다
 	 */
 	function startEdit(typed: string) {
 		if (!writer?.mine || writer.view !== 'read' || season?.closed) return;
 		const own = writer.mine;
-		pendingNav = true; // page.state는 한 틱 늦게 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
 		writer = { ...writer, view: 'edit', body: typed, base: own.body, loaded: false };
 		editBase = own.body;
 		editText = typed;
-		pushing = keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') });
+		// 고치기 기록이 이미 있거나 쌓는 중이면 더 쌓지 않는다
+		if (page.state.writer?.view === 'edit' || recording) return;
+		recording = true;
+		pendingNav = true; // page.state는 기록이 쌓인 뒤 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
+		pushing = keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') }).finally(() => {
+			recording = false;
+			pendingNav = false;
+		});
 	}
 
-	/** 입력칸 글이 바뀔 때마다: 읽기에서 처음 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기로(불러온 고치기는 늘 바뀐 글 있음) */
+	/** 고치다가 기준 글로 되돌렸다(바뀐 글 없음): 모양만 읽기로 바꾼다. 기록은 그대로 둔다(기록 이동도, 확인 시트도 없다) */
+	function undoEdit() {
+		if (!writer?.mine) return;
+		const own = writer.mine;
+		editBase = null;
+		void discardEditDraft(writer.question.id);
+		writer = { ...writer, view: 'read', body: own.body, base: own.body, loaded: false };
+	}
+
+	/** 입력칸 글이 바뀔 때마다: 읽기에서 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기 모양으로(불러온 고치기는 늘 바뀐 글 있음) */
 	function onBody(typed: string) {
 		editText = typed;
 		if (!writer?.mine || writer.view === 'new' || season?.closed) return;
 		if (writer.view === 'read') {
 			if (typed !== writer.base) startEdit(typed);
-		} else if (!writer.loaded && typed === editBase) backToRead(1);
+		} else if (!writer.loaded && typed === editBase) undoEdit();
 	}
 
 	/**
@@ -813,13 +929,15 @@
 		const store = await drafts();
 		const t = await store.load({ code: season.code, questionId: qid });
 		if (t === null || isBlankAnswer(t.body) || writer?.question.id !== qid || writer.view !== 'read') return;
-		pendingNav = true;
+		// 고치기 기록이 이미 있으면(고치다 되돌린 뒤) 더 쌓지 않는다: 기록 하나 = 닫을 때 돌아갈 깊이 하나
+		const stacked = page.state.writer?.view === 'edit' || recording;
+		if (!stacked) pendingNav = true;
 		writer = { ...writer, view: 'edit', body: t.body, base: own.body, loaded: true };
 		editBase = own.body;
 		editText = t.body;
 		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
 		void store.flush();
-		void keepState({ ...page.state, writer: writerState(qid, 'edit') });
+		if (!stacked) void keepState({ ...page.state, writer: writerState(qid, 'edit') });
 	}
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
@@ -896,7 +1014,7 @@
 			editBase = null;
 			void discardEditDraft(qid);
 			myAnswers = myAnswers.filter((a) => a.id !== own.id);
-			history.go(-2);
+			history.go(-(1 + writerDepth()));
 			notice(diaryMessages.deleted);
 			await refreshViewer(code, true);
 			return;
@@ -915,7 +1033,7 @@
 				// 이미 지웠음(다른 기기·다이어리) 같은 거절: 창과 글쓰기를 닫고 고치기 저장분을 지운다
 				editBase = null;
 				void discardEditDraft(qid);
-				history.go(-2);
+				history.go(-(1 + writerDepth()));
 				notice(text);
 			}
 			await refreshViewer(code, true);
@@ -1002,15 +1120,29 @@
 	 * 머리 닫기 ×·Esc(PaperWriter). 고치기(바뀐 글 있음)는 확인 시트. 내 답 읽기·바뀐 글 없는 고치기·새 답은 묻지 않고 글쓰기를 닫는다(Q3-691d A)
 	 * (고치기 view는 바뀐 글이 있을 때만 있다. 기준 글로 되돌리면 읽기로 돌아온다)
 	 */
+	let closingWriter = false;
+	// 닫기가 끝났다(글쓰기 기록이 없어졌다): 다음 글쓰기는 다시 닫을 수 있다
+	// 글쓰기 기록이 바뀌면(기록 이동이 끝나 page.state가 새로 들어오면) 막음을 푼다. 시간으로 풀지 않는다
+	$effect(() => {
+		void page.state.writer;
+		untrack(() => (closingWriter = false));
+	});
 	function closeWriter() {
+		// 닫는 중에 × 를 또 누르면(두 번 누름) 기록을 한 번 더 돌아 마당 밖으로 나간다: 닫힘이 끝날 때까지 한 번만(#737 QA 7)
+		if (closingWriter) return;
 		if (writer?.view === 'edit') {
 			void pushState('', { ...page.state, confirm: 'discard' });
 			return;
 		}
-		history.back();
+		// 바뀐 글 없음: 묻지 않고 글쓰기를 닫는다. 고치다 되돌린 글은 고치기 기록이 남아 있어 그것까지 돌아간다
+		closingWriter = true;
+		history.go(-writerDepth());
 	}
 
-	/** 확인 시트 "그만 고치기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
+	/** 글쓰기가 쌓은 기록 칸 수: 고치기 기록이 있으면 읽기 기록 위에 하나 더(#737 F6) */
+	const writerDepth = () => page.state.writer?.depth ?? (page.state.writer?.view === 'edit' ? 2 : 1);
+
+	/** 확인 시트 "나가기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
 	function stopEditing() {
 		backToRead(2);
 	}
@@ -1019,6 +1151,8 @@
 	async function reenterEdit() {
 		if (!writer) return;
 		pendingNav = true;
+		// 기록을 다시 쌓는 동안 글쓰기 부품이 다시 만들어진다: 처음 글이 아니라 지금까지 쓴 글로 채운다(#737 QA 1)
+		writer = { ...writer, body: editText };
 		const qid = writer.question.id;
 		const base = { ...page.state };
 		const edit = { ...base, writer: writerState(qid, 'edit') };
@@ -1035,7 +1169,7 @@
 		const init = await prepareWriter(qid, 'read');
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
-		void keepState({ ...page.state, writer: writerState(qid, 'read') }, true);
+		void keepState({ ...page.state, writer: writerState(qid, 'read', page.state.writer?.depth) }, true);
 		applyWriter(init);
 	}
 
@@ -1056,8 +1190,10 @@
 			});
 			return;
 		}
-		if (writer?.question.id === w.questionId && writer.view === stateView) {
-			pendingNav = false;
+		// 고치다가 기준 글로 되돌린 글쓰기: 기록은 고치기 그대로이고 모양만 읽기다(기록을 돌아가지 않는다, #737 F6)
+		const undone = stateView === 'edit' && writer?.view === 'read';
+		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
+			if (!recording) pendingNav = false;
 			if (forgetOnArrival && stateView === 'read') {
 				forgetOnArrival = false;
 				const here = untrack(() => ({ ...page.state }));
@@ -1071,7 +1207,12 @@
 			const cur = page.state.writer;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
-			if (init.view !== (cur.view ?? 'new')) void keepState({ ...page.state, writer: writerState(qid, init.view) }, true);
+			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
+			if (init.view === 'edit' && !init.loaded && init.body === init.base) {
+				applyWriter({ ...init, view: 'read' });
+				return;
+			}
+			if (init.view !== (cur.view ?? 'new')) void keepState({ ...page.state, writer: writerState(qid, init.view, cur.depth ?? (cur.view === 'edit' ? 2 : undefined)) }, true);
 			applyWriter(init);
 		});
 	});
@@ -1201,6 +1342,13 @@
 		if (depth > 0) history.go(-depth);
 	}
 
+	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
+	function backToSheet() {
+		const s = page.state;
+		const depth = (s.writer ? (s.writer.view === 'edit' ? 2 : 1) : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
+		if (depth > 0) history.go(-depth);
+	}
+
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
 	function headAction(body: string, fromLoggedOut = false): AnswerAction | null {
 		if (!writer || !season) return null;
@@ -1277,34 +1425,56 @@
 	async function sendInner() {
 		const action = pending;
 		if (!action || !writer || !season) return;
+		// 보낼 때의 질문·모양을 잡아 둔다: 응답은 몇 초 뒤에 온다. 그사이 다른 질문 글쓰기로 옮겼으면 그쪽을 닫거나 지우지 않는다(#737 QA 2)
+		const sentQid = writer.question.id;
+		const sentView = writer.view;
+		const sentLoaded = writer.loaded;
+		const code = season.code;
 		busy = true;
 		failedBand = false;
 		privateFailure = null;
 		const res = await sendAnswer(action);
 		busy = false;
 		if (res.kind === 'done') {
-			pending = null;
+			const stillHere = writer?.question.id === sentQid;
+			if (pending === action) pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
-			const leftQuestionId = writer.question.id;
+			const leftQuestionId = sentQid;
 			const newcomer = revealed && (!canRead || revealAfterLeave) && action.kind === 'leave';
 			revealAfterLeave = false;
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
 			const store = await drafts();
-			if (writer.view === 'edit') {
-				await store.discard({ code: season.code, questionId: writer.question.id, edit: true });
+			if (sentView === 'edit') {
+				await store.discard({ code, questionId: sentQid, edit: true });
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (writer.loaded) await store.discard({ code: season.code, questionId: writer.question.id });
-			} else if (action.kind === 'leave') await store.discard({ code: season.code, questionId: writer.question.id });
+				if (sentLoaded) await store.discard({ code, questionId: sentQid });
+			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
+			myAnswers = upsertAnswer(myAnswers, res.answer);
+			if (!stillHere) {
+				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
+				notice(doneNotice(action.kind));
+				await refreshViewer(code, true);
+				return;
+			}
 			replaceNext = null;
 			editBase = null;
-			myAnswers = upsertAnswer(myAnswers, res.answer);
-			backToYard();
+			// 공개 뒤 처음 남기는 사람의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
+			// 나만 보기(확인 시트) 성공도 연 시트에 머문다(대표 12-24 Q3-737c B). 공개 뒤 나만 보기로 함께한 사람이 아니게 되면 시트는 그대로 두고
+			// 남의 답은 화면에서 거둔다(canRead가 false가 되어 읽기 시트가 남의 답을 그리지 않는다. 서버도 이미 본문을 주지 않는다)
+			const toSheet = !newcomer && page.state.sheet !== undefined && !firstReveal;
+			if (toSheet) {
+				restoreQ = leftQuestionId;
+				backToSheet();
+			} else backToYard();
 			// 연출을 아직 안 본 함께한 사람은 들어올 때 이미 연출이 열려 있다: 토스트는 연출을 닫을 때(번호 경로와 같다)
 			if (!newcomer) {
 				if (firstReveal) heldNotice = doneNotice(action.kind);
 				else notice(doneNotice(action.kind));
 			}
-			if (sparklesMe(action.kind)) meSparkle += 1;
+			if (sparklesMe(action.kind)) {
+				if (toSheet) sparkleWaiting = true;
+				else meSparkle += 1;
+			}
 			await refreshViewer(season.code, true);
 			if (newcomer) {
 				if (canRead && viewer !== null && !viewer.revealSeen) {
@@ -1317,6 +1487,17 @@
 					notice(doneNotice(action.kind));
 					await showArrival();
 				}
+			}
+			return;
+		}
+		if (writer?.question.id !== sentQid) {
+			// 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
+			if (res.kind === 'login') {
+				markLoggedOut();
+				await (await drafts()).flush();
+			} else if (res.kind === 'failed') {
+				notice(sentView === 'edit' ? answerMessages.failedSave : answerMessages.failed);
+				await refreshViewer(code, true);
 			}
 			return;
 		}
@@ -1590,6 +1771,7 @@
 	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
+		resetListDraft(listDraft);
 		viewer = null;
 		myAnswers = [];
 		readable = [];
@@ -1747,6 +1929,8 @@
 			oninvite={() => void invite()}
 			onreplay={replay}
 			closed={season.closed}
+			restore={restoreQ}
+			fold={zoneFold}
 			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}
@@ -1766,6 +1950,24 @@
 			onperson={showPerson}
 			oninvite={() => void invite()}
 			closed={season.closed}
+			restore={restoreQ}
+			fold={zoneFold}
+			bind:scrollTop={questionScroll}
+			canContribute={viewer?.contribute.canContribute === true}
+			oncontribute={openContribute}
+			{restoreContribute}
+		/>
+	{/if}
+	{#if contributeOpen && season && viewer}
+		<QuestionList
+			rows={contributeRows}
+			open={viewer.contribute.canContribute}
+			topLine={contributeLine}
+			draft={listDraft}
+			onback={() => history.back()}
+			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone))}
+			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch))}
+			ondelete={(id: string) => contributeThen((code) => deleteContributed(code, id))}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}
