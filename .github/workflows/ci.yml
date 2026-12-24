@@ -519,6 +519,8 @@ jobs:
           for f in chosen-card edit-create edit-manage season-name step3-look summary; do
             grep -q "acceptance/create-polish/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 남기기 401 뒤 다른 계정(#757)
+          grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           # 둘러보기 말풍선(#462)
           for f in before after; do
             grep -q "acceptance/yard-tour/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -629,6 +631,7 @@ jobs:
           tests/acceptance/diary
           tests/acceptance/date-time-desktop
           tests/acceptance/date-time-touch
+          tests/acceptance/leave-other-account
           tests/acceptance/yard-tour
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts

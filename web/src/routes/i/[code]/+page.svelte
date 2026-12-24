@@ -1655,6 +1655,19 @@
 		if (!o || o.action.kind !== 'hang') return;
 		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
 		if (!q) return; // 그 사이 질문이 없어졌다: 마당만
+		// 로그인하면서 앞 계정의 글을 지웠다(#757, 메모리의 사실): 글쓰기를 열지 않고 "로그인했어요"만. 닉네임 짓기가 남았으면 글쓰기를 열고 로그인이 끝날 때(afterLogin) 같은 사실을 본다
+		if (o.kind === 'in') {
+			const store = await drafts();
+			// 새 문서라 메모리가 비었다: 이 길에서만 기기 저장을 읽은 결과를 기다린다(닉네임 짓기가 남았어도 afterLogin이 쓸 사실을 먼저 정해 둔다)
+			const other = await store.droppedByLogin({ code, questionId: q.id }, { fromStorage: true }).catch(() => false);
+			if (other && o.nickname) {
+				await store.discard({ code, questionId: q.id });
+				await store.discard({ code, questionId: q.id, edit: true });
+				revealAfterLeave = false;
+				notice(authMessages.loggedIn);
+				return;
+			}
+		}
 		openSheet();
 		await tick();
 		// 쓴 글로 새 답을 남기려던 길이다: 계정에 그 질문의 답이 있어도 읽기·고치기로 열지 않는다(#458)
@@ -1721,6 +1734,19 @@
 				void leaveOtherAccount();
 				return;
 			}
+		}
+		// 새 답 남기기(#757): 이 글이 방금 로그인 때 다른 계정의 글이라서 지워졌으면(저장된 글에 붙은 계정이 로그인한 계정이 아님) 보내지 않는다.
+		// 로그인 전부터 쓴 글은 계정이 없어 지워지지 않는다: 로그인한 계정의 답이 된다
+		if (a?.kind === 'leave' && writer && season) {
+			const at = { code: season.code, questionId: writer.question.id };
+			void (async () => {
+				// 메모리에서 안 사실로만 답한다(저장소를 기다리지 않는다). 어떤 오류도 남기기를 멈추지 않는다
+				const other = await (await drafts()).droppedByLogin(at).catch(() => false);
+				if (pending !== a) return;
+				if (other) await leaveOtherAccount();
+				else await send();
+			})();
+			return;
 		}
 		// 보낼 것이 없다(로그인 시트를 연 채 새로고침): 저절로 보내지 않고 시트만 닫는다
 		if (!a) {
@@ -1811,6 +1837,19 @@
 		return () => (live = false);
 	});
 
+	/**
+	 * 로그인은 됐는데 로그인 시트가 닫혔다(닉네임 짓기에서 ×·Esc·뒤로, #757): 새 답의 글이 앞 계정의 글이라서 지워졌다면(`droppedByLogin`) 이 계정에게 남기지 않는다.
+	 * afterLogin이 이미 보내거나 떠났으면(`pending`이 없거나 바뀜) 아무것도 하지 않는다. 보통 길에서는 사실이 거짓이라 아무 일도 없다.
+	 * 로그인 전부터 쓴 글(주인 없음)은 글쓰기에 남는다. 시트를 닫는 길이 모두 이 한 곳이다
+	 */
+	async function leaveIfOtherAccountsText() {
+		const a = pending;
+		if (auth.status !== 'in' || a?.kind !== 'leave' || !writer || !season) return;
+		const at = { code: season.code, questionId: writer.question.id };
+		const other = await (await drafts()).droppedByLogin(at).catch(() => false);
+		if (other && pending === a) await leaveOtherAccount();
+	}
+
 	// 로그인 시트가 닫혔다(×·Esc·뒤로, 보낸 결과 포함): 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506)
 	let hadLogin = false;
 	$effect(() => {
@@ -1822,6 +1861,7 @@
 					sessionOwner = undefined;
 					refocus = ++refocusCount;
 				}
+				void leaveIfOtherAccountsText();
 			});
 		}
 		hadLogin = now;
