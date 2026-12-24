@@ -588,7 +588,7 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
      curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html)
      curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
      ```
-  - **보호가 시작되는 때(한계)**: `_app/404.html`이 지키는 것은 새 파일을 모르는 **옛 배포**가 새 파일 요청에 HTML 200을 주는 일이다. 그래서 이 파일이 든 배포가 운영에 올라간 **다음 배포부터** 보호된다. 운영 0.13.0에는 이 파일이 없어서, 0.13.0 → 다음 버전 첫 전환은 보호되지 않는다. 첫 전환 순서:
+  - **보호가 시작되는 때(한계)**: `_app/404.html`이 지키는 것은 새 파일을 모르는 **옛 배포**가 새 파일 요청에 HTML 200을 주는 일이다. 그래서 이 파일이 든 배포가 운영에 올라간 **다음 배포부터** 보호된다. 2026-12-24 21:40에 0.13.0(986c4ac3) 빌드에 이 파일만 더해 운영에 올렸다(배포 62bc4157, 대표 승인). 그래서 다음 버전부터 보호된다. 이 파일이 없는 배포로 되돌렸다면 보호도 사라지니 아래 순서를 다시 밟는다:
     1. 운영과 같은 커밋(986c4ac3)을 같은 환경 변수(`VITE_API_BASE_URL` 등)로 빌드하고 `_app/404.html`만 더해 먼저 올린다.
     2. 올리기 전에 이 빌드의 `build/_app/immutable` 파일 이름과 `build/index.html`이 지금 운영과 같은지 본다. 다르면 올리지 않는다(환경 변수를 다시 맞춘다).
     3. 배포별 주소에서 `--expect-404`로 없는 이름이 404, `/i/ABCD-EFGH`가 200인지 본다. 운영 도메인에는 없는 이름을 요청하지 않는다.
