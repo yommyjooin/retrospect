@@ -29,7 +29,7 @@
 ## 테스트 방식과 가정
 
 - 가짜 API는 있는 것을 고치지 않고 쓴다: 공개 전 `../flow-02/fake-api.ts`, 공개 후 `../flow-03/fake-api.ts`, 시즌 관리 `../flow-04/fake-api.ts`. 대표 질문 11개는 흐름 02 가짜 API의 질문 목록을 바꿔 넣는다(`helpers.ts` `useQuestions`, `zone` 포함).
-- **F6 경주 잡기**: 값 차례(기준+ㅎ → 기준 → 기준+하 → 기준 → 기준+한 → 기준 → 기준+한…)를 한 페이지 작업 안에서(사이에 그리기 없음) 보낸다. 조합 이벤트판(compositionstart·update·end, `deleteCompositionText`/`insertCompositionText`)과 보통 입력판 둘, 값 하나에 페이지 작업 하나인 판(진단 세션 순서) 하나. 한 시험 안에서 8번 되풀이한다.
+- **F6 경주 잡기**: 값 차례(기준+ㅎ → 기준 → 기준+하 → 기준 → 기준+한 → 기준 → 기준+한…)를 한 페이지 작업 안에서(사이에 그리기 없음) 보낸다. 조합 이벤트판(compositionstart·update·end, `deleteCompositionText`/`insertCompositionText`)과 보통 입력판 둘, 값 하나에 페이지 작업 하나인 판(진단 세션 순서) 하나, 값 하나에 브라우저 작업(task) 하나인 판(`setTimeout 0`으로 나눔, 옛 코드에서 시트가 뜬 순서) 하나. 한 시험 안에서 8번 되풀이한다.
   - 기다림의 조건: 끝 글이 기기 저장소에 생길 때(03 "쓰던 글 저장" 0.5초). 그 사이 popstate·시트 열림이 끝난다. 정해 둔 시간으로 기다리지 않는다.
   - 셈: `MutationObserver`로 제목 "고친 글을 저장하지 않고 나갈까요?"가 화면에 새로 붙은 횟수를 센다(잠깐 떴다 사라져도 센다).
   - 기록: 글 칸을 누른 직후 `history.length`를 h0로 둔다. 첫 바뀜 뒤 h0+1 이하, 그 뒤 되풀이마다 첫 바뀜 뒤 값과 같아야 한다(바뀐 글 있음 ↔ 없음을 오가도 기록이 늘지 않는다).
@@ -113,22 +113,22 @@
 
 ### F6 쓰는 동안 확인 시트 없음 (`no-discard-while-typing.e2e.ts`)
 
-| 명세 문장 / 표 줄                                                | 테스트                                                                                                                                                                                                  |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 시험할 문장(누름 → "가나다 abc" → 0, 알약 1 → 빈 곳 → 0 → × → 1) | `tap_then_typing_korean_and_latin_shows_no_confirmation_and_one_save_pill_then_close_opens_it_once`                                                                                                     |
-| 기준+x → 기준 → 기준+y 간격 없이(대표 버그, PM 브리핑)           | `value_flipping_base_plus_x_base_base_plus_y_without_gaps_never_opens_the_confirmation_{composition_events,plain_input_events}`, `value_flips_sent_one_page_call_at_a_time_never_open_the_confirmation` |
-| 열지 않는 것: 글 칸 누름                                         | `after_tap_field_again_…`                                                                                                                                                                               |
-| 열지 않는 것: 글자 입력(한글 조합, 영문, 숫자, 이모지, 줄바꿈)   | `after_typing_kinds_…`                                                                                                                                                                                  |
-| 열지 않는 것: 붙여넣기, 잘라내기, 지우기 키, 실행 취소           | `after_paste_cut_delete_undo_…`                                                                                                                                                                         |
-| 열지 않는 것: 커서·고르기·스크롤·높이                            | `after_caret_select_scroll_grow_…`                                                                                                                                                                      |
-| 열지 않는 것: 키보드 오르내림·화면 높이·기기 돌림                | `after_keyboard_up_down_and_rotate_…`                                                                                                                                                                   |
-| 열지 않는 것: 바뀐 글 없음 ↔ 있음                                | `after_pill_appears_and_disappears_…`                                                                                                                                                                   |
-| 열지 않는 것: 0.5초 저장·숨을 때 저장 / 다른 앱 다녀옴           | `after_autosave_and_hidden_save_…`                                                                                                                                                                      |
-| 열지 않는 것: 포커스가 밖으로                                    | `after_focus_leaves_field_…`                                                                                                                                                                            |
-| 여는 것: 머리 닫기 ×, Esc, 뒤로                                  | `after_typing_{close_button,escape,browser_back}_opens_the_confirmation_exactly_once`                                                                                                                   |
-| 여는 것: Esc(조합 중이 아님)                                     | `escape_during_hangul_composition_does_not_open_the_confirmation`                                                                                                                                       |
-| 여는 것: 끌어내림(손잡이), 가림막                                | 없음: "있으면" 줄이고 공개 이름이 없다                                                                                                                                                                  |
-| 절대: 확인 시트가 누름 없이 두 번 이상 열린다                    | 여는 것 테스트마다 "한 번"을 센다                                                                                                                                                                       |
+| 명세 문장 / 표 줄                                                | 테스트                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 시험할 문장(누름 → "가나다 abc" → 0, 알약 1 → 빈 곳 → 0 → × → 1) | `tap_then_typing_korean_and_latin_shows_no_confirmation_and_one_save_pill_then_close_opens_it_once`                                                                                                                                                                      |
+| 기준+x → 기준 → 기준+y 간격 없이(대표 버그, PM 브리핑)           | `value_flipping_base_plus_x_base_base_plus_y_without_gaps_never_opens_the_confirmation_{composition_events,plain_input_events}`, `value_flips_sent_one_page_call_at_a_time_never_open_the_confirmation`, `value_flips_one_browser_task_each_never_open_the_confirmation` |
+| 열지 않는 것: 글 칸 누름                                         | `after_tap_field_again_…`                                                                                                                                                                                                                                                |
+| 열지 않는 것: 글자 입력(한글 조합, 영문, 숫자, 이모지, 줄바꿈)   | `after_typing_kinds_…`                                                                                                                                                                                                                                                   |
+| 열지 않는 것: 붙여넣기, 잘라내기, 지우기 키, 실행 취소           | `after_paste_cut_delete_undo_…`                                                                                                                                                                                                                                          |
+| 열지 않는 것: 커서·고르기·스크롤·높이                            | `after_caret_select_scroll_grow_…`                                                                                                                                                                                                                                       |
+| 열지 않는 것: 키보드 오르내림·화면 높이·기기 돌림                | `after_keyboard_up_down_and_rotate_…`                                                                                                                                                                                                                                    |
+| 열지 않는 것: 바뀐 글 없음 ↔ 있음                                | `after_pill_appears_and_disappears_…`                                                                                                                                                                                                                                    |
+| 열지 않는 것: 0.5초 저장·숨을 때 저장 / 다른 앱 다녀옴           | `after_autosave_and_hidden_save_…`                                                                                                                                                                                                                                       |
+| 열지 않는 것: 포커스가 밖으로                                    | `after_focus_leaves_field_…`                                                                                                                                                                                                                                             |
+| 여는 것: 머리 닫기 ×, Esc, 뒤로                                  | `after_typing_{close_button,escape,browser_back}_opens_the_confirmation_exactly_once`                                                                                                                                                                                    |
+| 여는 것: Esc(조합 중이 아님)                                     | `escape_during_hangul_composition_does_not_open_the_confirmation`                                                                                                                                                                                                        |
+| 여는 것: 끌어내림(손잡이), 가림막                                | 없음: "있으면" 줄이고 공개 이름이 없다                                                                                                                                                                                                                                   |
+| 절대: 확인 시트가 누름 없이 두 번 이상 열린다                    | 여는 것 테스트마다 "한 번"을 센다                                                                                                                                                                                                                                        |
 
 ### F9 사람 줄 (`people-row-spacing.e2e.ts`)
 
@@ -242,40 +242,26 @@
 7. 아지트 11-1·11-2 "머리 아래": 머리 높이 56으로 본다. 남의 아지트 ← 줄 높이는 명세에 없다.
 8. 시트를 닫을 때의 반짝 0번·1번(3-1·3-2·3-7)은 공개 이름이 없어 보지 않는다.
 
-## 인계 (2026-12-24, td-737f, 세션 다시 시작 전)
+## 인계 (2026-12-24, 시험 마무리)
 
-마지막 시험 커밋: 4f865d59. 그 뒤 바뀐 시험 파일은 없다. 이 절만 더했다.
+### F6 멈춤의 원인 (풀림, 시험 쪽)
 
-### e2e: 현재 코드(main 기준 fix/737-feedback-f), `feedback-737` WebKit 390, `--workers=1`
+- 앞 판 `tapOn`은 글 칸 상자를 재고 바로 `page.touchscreen.tap(x, y)`로 좌표를 눌렀다. 글쓰기는 여는 움직임(220ms, `clip-path`로 아래부터 드러남) 중이라 글 칸 자리가 아직 가려져 있었다. 누름이 뒤 화면으로 갔다. 진짜 터치 이벤트였지만 사람은 안 보이는 글 칸을 누르지 않는다.
+- 비교(Chromium·WebKit 390, 각각 2번): 바로 좌표 누름(터치·마우스) → 뒤 화면이 받음. 움직임이 끝난 뒤 좌표 누름, `locator.tap`, `locator.click` → 글 칸이 받고 포커스와 고치기가 된다. 화면 결함이 아니다.
+- 고침: `tapOn`은 `locator.tap`(누름을 받을 수 있을 때까지 기다림)을 쓴다. 누른 자리에 커서가 놓이므로(03 "커서 자리") 글 끝으로 커서를 옮긴 뒤 친다. 줄바꿈이 든 글은 JSON으로 적힌 모양으로 기기 저장소에서 찾는다.
+- 더한 시험: `value_flips_one_browser_task_each_never_open_the_confirmation`. 고치기 전 코드(73f34b77의 `web/src`)에서 "확인 시트가 뜨지 않는다"로 Chromium 5/5, WebKit 5/5 실패한다. 고친 코드에서 10/10 통과한다.
+- 옛 코드에서 다른 시험: `value_flipping_…`(둘)는 기록이 3칸 늘어서 실패한다. `after_typing_…_opens_the_confirmation_exactly_once`(셋)는 F5 단추 이름이 없어 실패한다(F6 증거가 아니다). `tap_then_typing_…`, `value_flips_sent_one_page_call_at_a_time_…`, `escape_during_hangul_composition_…`, "열지 않는 것" 표 여덟은 옛 코드에서도 통과한다(회귀 막기).
 
-- 로그: `/private/tmp/claude-501/s/721626561564/scratchpad/737/td-main-webkit.log`(scratchpad라 지워질 수 있다).
-- 결과: 82개 실패, 14개 통과(16.5분). "Could not connect"는 0개다.
-- 실패 이유는 대부분 기대한 것이다: 새 단추 이름·새 문구 없음(`element(s) not found` 27, `toHaveCount`/`toBeVisible`/`toContainText`), 남긴 뒤 시트가 닫힘("질문에 답하기 시트가 그대로 보인다" 7, "질문 시트에 머문다"), 구역 단추 없음(`locator.click` 시간 초과 11), 사람 줄 높이 50·52(56 아님), 눈 겹 없음.
-- **확인할 것 1**: F6(`no-discard-while-typing.e2e.ts`) 16개가 "글 칸을 누르면 입력칸에 포커스"에서 멈춘다. WebKit에서 읽기 글 칸(`textarea readonly`)을 탭해도 포커스가 가지 않는다. F6 증상(현재 코드 결함)인지, 탭 흉내(`tapOn`) 문제인지 아직 가르지 않았다. Chromium 390에서 같은 시험을 돌려 비교한다.
-- 14개 통과 목록은 line 출력에 없다. 다시 돌릴 때 `--reporter=list`를 쓴다.
+### 변형(뮤테이션), Chromium 390
 
-### e2e: 고친 사본(구현 비슷하게 고친 scratch 사본), Chromium 390
+- M1(나만 보기 뒤 마당으로): `making_my_answer_private_stays_on_the_sheet_…`와 `../flow-02/private.e2e.ts` `choosing_private_sends_is_private_true_and_stays_on_the_sheet_…`가 잡았다.
+- M2(처음 포커스를 "나가기"에): `focus_starts_on_keep_going`이 잡았다.
+- M3(× 단추를 남김): `the_sheet_has_keep_going_and_leave_buttons_and_no_close_button`이 잡았다.
 
-- 사본: `/private/tmp/claude-501/s/721626561564/scratchpad/737/td/web`. 고친 것: 나가기·이어서 하기 문구, 나가기 확인 시트 × 없음, 남긴 뒤 시트에 머묾(나만 보기 포함, 새 사람만 마당).
-- 로그: `/private/tmp/claude-501/s/721626561564/scratchpad/737/td-scratch-ok.log`. 1137개 가운데 56번째에서 멈췄다(PM 지시로 중단).
-- 그때까지 실패 1개: `closed-season` `reopened_season_writer_is_editable_again_and_saves`. 원인을 아직 보지 않았다(사본의 "시트에 머묾"과 이 시험의 마당 기대가 부딪히는지 본다).
+### 남은 실패 (구현 쪽)
 
-### 변형(뮤테이션)
-
-- M1–M3는 아직 돌리지 않았다. 스크립트 `/private/tmp/claude-501/s/721626561564/scratchpad/737/mutants.py`(`python3 mutants.py M1 on|off`).
-  - M1: 나만 보기 뒤 마당으로 감 → `stay-on-sheet-after-save.e2e.ts` 3-7, `../flow-02/private.e2e.ts`가 잡아야 한다.
-  - M2: 처음 포커스를 "나가기"에 → `leave-confirm-buttons.e2e.ts` `focus_starts_on_keep_going`.
-  - M3: × 단추를 남김 → `the_sheet_has_keep_going_and_leave_buttons_and_no_close_button`.
-- 사본의 시험은 4f865d59와 같다(rsync 함).
+- `each_read_sheet_person_row_has_a_44_face_at_least_6_from_each_line`: 미리보기 줄이 있는 사람 줄은 72여야 한다(07 "[함께한 사람] 칸" 사람 줄, `system.md` 10절). 화면은 62.98이다. `ReadSheet.svelte`의 `.person.two { min-height: 72px }`가 시트의 `.body :is(button, a[href], [role="button"]) { min-height: 48px }`에 우선순위로 진다(계산값 48px). 시험은 고치지 않는다.
 
 ### ci.yml WebKit 목록에 더할 파일 (전체)
 
 `web/tests/acceptance/feedback-737/` 아래: `no-discard-while-typing.e2e.ts`, `leave-confirm-buttons.e2e.ts`, `stay-on-sheet-after-save.e2e.ts`, `people-row-spacing.e2e.ts`, `zone-headings.e2e.ts`, `read-sheet-zone-headings.e2e.ts`, `season-manage-copy.e2e.ts`, `closed-names-outside-manage.e2e.ts`, `living-snow.e2e.ts`. vitest 파일(`mock-owner-questions.test.ts`, `living-yard-737.test.ts`)은 glob이 잡는다.
-
-### 다음 시작점
-
-1. `ps aux | grep "node .*playwright"`로 다른 실행이 없을 때만 돌린다. `PW_PORT=5292`, `--workers=1`.
-2. 확인할 것 1(F6 WebKit 탭 포커스): `npx playwright test tests/acceptance/feedback-737/no-discard-while-typing.e2e.ts --project=chromium-390`.
-3. 사본에서 `stay-on-sheet-after-save`·`leave-confirm-buttons`·`../flow-02/private.e2e.ts`·`../closed-season`만 Chromium 390으로 돌려 통과를 본다(1137개 전체는 돌리지 않는다).
-4. M1–M3를 하나씩 켜고 위 시험이 실패하는지 본다. 끝나면 끈다.
-5. 결과를 PM에게 보고한다(형식: 새 시험 / 바꾼 시험 / 실행 / 변형 / 모호한 점 / 요청 / 커밋 / ci.yml).

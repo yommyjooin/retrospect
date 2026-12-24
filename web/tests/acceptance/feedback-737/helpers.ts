@@ -182,18 +182,27 @@ export async function watchAppearances(
     );
 }
 
-/** 요소 가운데를 손가락으로 한 번 누른다(touchscreen.tap). dx·dy는 왼쪽 위에서 떨어진 자리(없으면 가운데) */
+/**
+ * 요소를 손가락으로 한 번 누른다(터치 입력). dx·dy는 왼쪽 위에서 떨어진 자리(없으면 가운데).
+ * locator.tap을 쓴다: 그 자리에 요소가 정말 보여 누름을 받을 때까지 기다린 뒤 누른다. page.touchscreen.tap(좌표)은 기다리지 않아서
+ * 글쓰기가 열리는 움직임(아래에서 위로 드러남) 중에 아직 안 보이는 글 칸 자리를 누르고, 누름이 뒤 화면으로 간다(README "F6 멈춤의 원인").
+ */
 export async function tapOn(
-  page: Page,
   loc: Locator,
   at?: { dx: number; dy: number },
 ): Promise<void> {
-  await loc.scrollIntoViewIfNeeded();
+  if (!at) {
+    await loc.tap();
+    return;
+  }
   const b = await loc.boundingBox();
   if (!b) throw new Error("누를 요소의 상자가 없다");
-  const x = at ? b.x + Math.min(at.dx, b.width - 1) : b.x + b.width / 2;
-  const y = at ? b.y + Math.min(at.dy, b.height - 1) : b.y + b.height / 2;
-  await page.touchscreen.tap(x, y);
+  await loc.tap({
+    position: {
+      x: Math.min(at.dx, b.width - 1),
+      y: Math.min(at.dy, b.height - 1),
+    },
+  });
 }
 
 export const historyLength = (page: Page) =>
