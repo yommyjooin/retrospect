@@ -109,6 +109,9 @@ class SeasonDeps:
     # 함께한 사람 수(answers 기능의 `people_count`, 정의는 공개 전후로 같다, #420).
     # `app.main`이 넣는다.
     people_count: _PeopleCount
+    # 질문 글이 욕설에 걸리면 True(accounts 기능의 `profanity_problem`, #737). 기능 방향을 지키려고
+    # `app.main`이 넣는다.
+    profanity_problem: Callable[[str], bool]
 
 
 # 접두어를 두지 않는다: `/season-options`도 이 라우터에 둔다(라우터를 하나 더 공개하지 않으려고).
@@ -139,6 +142,10 @@ _Question = create_model(
     zone=(_Zone | None, _ZONE),
     archived=(bool, Field(description="보관한 질문이면 true(#280)")),
     has_answers=(bool, Field(description="그 질문에 답 행이 있으면 true. 나만 보는 답 포함(#280)")),
+    added_by_nickname=(
+        str | None,
+        Field(description="보탠 질문이면 보탠 사람의 지금 닉네임. 아니면 null(#737)"),
+    ),
 )
 # `InviteSeason`의 질문. 공개 전 공개일(`after_reveal`) 질문은 `text`가 null이다(#137).
 _InviteQuestion = create_model(
@@ -446,6 +453,9 @@ _CHANGE_STATUS: Final = {
     "invalid_visibility": 400,
     "invalid_title": 400,
     "invalid_question_text": 400,
+    "not_contributor": 403,
+    "contribute_closed": 409,
+    "question_text_blocked": 400,
 }
 
 
@@ -455,7 +465,8 @@ def _deps(request: Request) -> SeasonDeps | None:
 
 
 def _questions(view: service.SeasonView, *, detail: bool = False) -> list[dict[str, Any]]:
-    """`detail`이면 `SeasonDetail`의 일곱 키(`archived`, `has_answers` 더함), 아니면 다섯 키."""
+    """`detail`이면 `SeasonDetail`의 여덟 키(`archived`, `has_answers`, `added_by_nickname` 더함,
+    #737), 아니면 다섯 키."""
     shown = [
         {
             "id": str(q.id),
@@ -470,6 +481,7 @@ def _questions(view: service.SeasonView, *, detail: bool = False) -> list[dict[s
         for item, q in zip(shown, view.questions, strict=True):
             item["archived"] = q.state == "archived"
             item["has_answers"] = q.has_answers
+            item["added_by_nickname"] = q.added_by_nickname
     return shown
 
 
@@ -908,6 +920,126 @@ async def reopen_season(request: Request, season_id: str) -> Response:
 @seasons_router.delete("/seasons/{season_id}", status_code=204, responses=_MANAGE_DOCS)
 async def delete_season(request: Request, season_id: str) -> Response:
     return await _manage(request, service.delete_season, season_id=season_id)
+
+
+# ---------------------------------------------------------------- 질문 보태기 (#737)
+
+_ContributedQuestion = create_model(
+    "ContributedQuestion", __config__=CLOSED, question_id=(uuid.UUID, ...)
+)
+_CONTRIBUTE_CHANGE: Final[dict[str, Any]] = {
+    "title": "ContributedQuestionChange",
+    "type": "object",
+    "description": "키 묶음이 정확히 `{text}`, `{zone}`, `{text, zone}` 중 하나",
+    "properties": {
+        "text": _QUESTION_TEXT_SCHEMA,
+        "zone": {"type": "string", "enum": ["past", "present", "future"]},
+    },
+}
+_CONTRIBUTE_DOCS: Final[dict[int | str, dict[str, Any]]] = {
+    400: {
+        "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, "
+        "`question_text_blocked`"
+    },
+    **UNAUTHORIZED_DOC,
+    403: {"description": "`not_contributor`"},
+    **NOT_FOUND_DOC,
+    409: {
+        "description": "`season_revealed`, `season_closed`, `contribute_closed`, "
+        "`duplicate_question`, `too_many_questions`, `question_locked`, `last_question`"
+    },
+    **UNAVAILABLE_DOC,
+}
+
+
+async def _contribute(
+    request: Request,
+    call: Callable[[AsyncSession, uuid.UUID, SeasonDeps], Awaitable[Any]],
+    *,
+    ok: Callable[[Any], Response],
+) -> Response:
+    """보태기 세 엔드포인트의 공통 흐름: 인증(401, 쿠키면 CSRF 403) → 서비스. 시즌 잠금·`clock()`·
+    검사는 서비스가 한다. 거절은 `Refused`의 코드 그대로 응답한다."""
+    deps = _deps(request)
+    if deps is None:
+        return unavailable()
+
+    async def work(session: AsyncSession, user_id: uuid.UUID, _now: datetime) -> Any:
+        return await call(session, user_id, deps)
+
+    result = await logged_in(request, deps, work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return error(_CHANGE_STATUS[result.code], result.code)
+    return ok(result)
+
+
+@invites_router.post(
+    "/{code}/questions",
+    status_code=201,
+    response_model=_ContributedQuestion,
+    responses=_CONTRIBUTE_DOCS,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _NEW_QUESTION}},
+        }
+    },
+)
+async def contribute_question(request: Request, code: str) -> Response:
+    body = await json_object(request)
+
+    async def call(session: AsyncSession, user_id: uuid.UUID, deps: SeasonDeps) -> Any:
+        return await service.contribute_question(
+            session, user_id, code, body, deps.clock, deps.profanity_problem
+        )
+
+    return await _contribute(
+        request,
+        call,
+        ok=lambda made: JSONResponse({"question_id": str(made)}, status_code=201),
+    )
+
+
+@invites_router.patch(
+    "/{code}/questions/{question_id}",
+    status_code=204,
+    responses=_CONTRIBUTE_DOCS,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _CONTRIBUTE_CHANGE}},
+        }
+    },
+)
+async def change_contributed_question(request: Request, code: str, question_id: str) -> Response:
+    body = await json_object(request)
+
+    async def call(session: AsyncSession, user_id: uuid.UUID, deps: SeasonDeps) -> Any:
+        return await service.change_contributed_question(
+            session,
+            user_id,
+            code,
+            parse_uuid(question_id),
+            body,
+            deps.clock,
+            deps.profanity_problem,
+        )
+
+    return await _contribute(request, call, ok=lambda _: Response(status_code=204))
+
+
+@invites_router.delete(
+    "/{code}/questions/{question_id}", status_code=204, responses=_CONTRIBUTE_DOCS
+)
+async def delete_contributed_question(request: Request, code: str, question_id: str) -> Response:
+    async def call(session: AsyncSession, user_id: uuid.UUID, deps: SeasonDeps) -> Any:
+        return await service.delete_contributed_question(
+            session, user_id, code, parse_uuid(question_id), deps.clock
+        )
+
+    return await _contribute(request, call, ok=lambda _: Response(status_code=204))
 
 
 @invites_router.get(

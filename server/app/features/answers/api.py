@@ -160,12 +160,24 @@ _Viewer = create_model(
     is_owner=(bool, ...),
     is_participant=(bool, ...),
     reveal_seen=(bool, Field(description="이 시즌의 연출 본 기록이 있는지(답을 모두 지워도 남음)")),
+    can_contribute=(
+        bool,
+        Field(
+            description="질문을 보탤 수 있는 계정이면 true(주인이 아닌 참여자, 공개 전, 마감 전)"
+        ),
+    ),
 )
 _QuestionSummary = create_model(
     "QuestionSummary",
     __config__=CLOSED,
     question_id=(uuid.UUID, ...),
     has_mine=(bool, ...),
+    added_by_nickname=(str | None, Field(description="보탠 질문이면 보탠 사람의 지금 닉네임")),
+    added_by_me=(bool, ...),
+    locked=(
+        bool | None,
+        Field(description="내가 보탠 질문이면 그 질문의 답 있음. 남이 보탠 질문은 null"),
+    ),
 )
 _Participant = create_model(
     "SummaryParticipant",
@@ -322,7 +334,13 @@ def _summary_body(result: service.SummaryResult, owner_nickname: str | None) -> 
     if result.summary is not None:
         summary = {
             "questions": [
-                {"question_id": str(q.question_id), "has_mine": q.has_mine}
+                {
+                    "question_id": str(q.question_id),
+                    "has_mine": q.has_mine,
+                    "added_by_nickname": q.added_by_nickname,
+                    "added_by_me": q.added_by_me,
+                    "locked": q.locked,
+                }
                 for q in result.summary.questions
             ],
             "participants": [
@@ -336,6 +354,7 @@ def _summary_body(result: service.SummaryResult, owner_nickname: str | None) -> 
             "is_owner": result.is_owner,
             "is_participant": result.participant,
             "reveal_seen": result.reveal_seen,
+            "can_contribute": result.can_contribute,
         },
         "summary": summary,
     }
