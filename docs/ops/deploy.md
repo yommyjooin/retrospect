@@ -575,13 +575,27 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
 - 근거: Context7 Cloudflare 문서 "Direct Upload": `wrangler pages project create`(빈 직접 올리기 프로젝트), `wrangler pages deploy <OUTPUT_DIRECTORY>`(production 올리기), `--branch=<이름>`(production이 아닌 브랜치는 미리 보기 환경으로 간다). 출력 폴더 이름 `build`는 `web/vite.config.ts`의 `pages: 'build'`다.
 - 이름 `$WEB_PROJECT`는 `retrospect-web`이다(대표 결정 12-12, #339). 올리면 `https://<이름>.pages.dev` 주소가 생긴다.
 - 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retrospect.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retrospect.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
-- 확인:
-  ```bash
-  curl -sI https://retrospect.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
-  curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 SPA 동작)
-  curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
-  ```
-  - `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, QA 확인 12-12). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
+- 확인(올린 직후, 순서를 지킨다. #713):
+  1. `wrangler pages deploy`가 출력한 **배포별 주소**(`https://<해시>.<프로젝트>.pages.dev`)로 모든 JS·CSS를 확인한다. 이 주소는 운영 도메인 영역의 캐시를 거치지 않아 확인 요청이 캐시를 채우지 않는다.
+     ```bash
+     node scripts/verify-deploy.mjs https://<해시>.<프로젝트>.pages.dev --expect-404 /_app/immutable/nodes/zz.NOPE.js   # web/에서. 틀린 것 0개여야 한다(끝 코드 0)
+     ```
+     `--expect-404`는 이 빌드에 없는 이름이 404인지와 `/i/ABCD-EFGH`가 200 HTML인지 본다. 배포별 주소와 로컬에서만 되고 운영 도메인에는 거절한다.
+  2. 통과한 뒤에 운영 주소를 같은 명령(`--expect-404` 없이)으로 확인한다: `node scripts/verify-deploy.mjs https://retrospect.dogu.im`. 스크립트는 먼저 그 주소의 `/_app/version.json`(커밋 해시)과 `/`의 시작 파일 이름(`entry/start`·`entry/app`)이 이 빌드와 같은지 보고, 다르면 파일을 요청하지 않고 멈춘다(끝 코드 1). 옛 배포가 아직 답하는 때 파일을 요청하면 틀린 답이 영역 캐시에 들어갈 수 있어서다. 같은 커밋을 다른 환경 변수(`VITE_CWA_TOKEN` 등)로 다시 빌드하면 version은 같고 파일 이름만 달라서 이름도 비교한다. 한계: 이 확인이 맞아도 다음 요청이 옛 배포를 답하는 가장자리에 닿을 수 있다. 멈추거나 틀린 것이 나오면 잠시 뒤 다시 한다. 이 빌드에 없는 파일 이름은 운영에 요청하지 않는다. 연결이 끊긴 요청은 "틀림"으로 세고 계속한다.
+  3. 화면 확인:
+     ```bash
+     curl -sI https://retrospect.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
+     curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html)
+     curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
+     ```
+  - **보호가 시작되는 때(한계)**: `_app/404.html`이 지키는 것은 새 파일을 모르는 **옛 배포**가 새 파일 요청에 HTML 200을 주는 일이다. 그래서 이 파일이 든 배포가 운영에 올라간 **다음 배포부터** 보호된다. 2026-12-24 21:40에 0.13.0(986c4ac3) 빌드에 이 파일만 더해 운영에 올렸다(배포 62bc4157, 대표 승인). 그래서 다음 버전부터 보호된다. 이 파일이 없는 배포로 되돌렸다면 보호도 사라지니 아래 순서를 다시 밟는다:
+    1. 그때 운영에 있는 버전의 커밋을 운영과 같은 환경 변수(`VITE_API_BASE_URL` 등)로 빌드하고, `build/_app/404.html`만 더한다. 아직 올리지 않는다.
+    2. `node scripts/verify-deploy.mjs https://retrospect.dogu.im`을 돌린다. 운영과 다른 빌드면 파일을 요청하지 않고 멈춘다. 멈추면 올리지 않고 환경 변수를 다시 맞춘다.
+    3. 올린 뒤 배포별 주소에서 `--expect-404`로 없는 이름이 404, `/i/ABCD-EFGH`가 200인지 본다. 운영 도메인에는 없는 이름을 요청하지 않는다.
+    4. 그 뒤에 새 버전을 올린다.
+  - **빌드와 올리기 사이에 `npm test`·`npx vitest`를 돌리지 않는다.** `web/tests/rules/build-output.test.ts`가 `build/`를 가짜 API 주소로 다시 빌드한다. 그대로 올리면 앱이 API에 닿지 못하고, `verify-deploy.mjs`는 같은 `build/`와 비교하므로 잡지 못한다.
+  - 틀린 JS가 나왔을 때(복구): 운영 영역 캐시에서 그 주소만 지운다(대시보드 캐싱 > 구성 > 사용자 지정 제거 > URL). 전체 지우기는 필요 없다. 영역 캐시를 지워도 이미 받은 방문자의 브라우저에는 1년 캐시된 HTML이 남을 수 있다(추론, 확인 안 함). 그때는 파일 이름이 바뀐 새 빌드를 올려야 그 방문자가 새 주소를 요청한다.
+  - 루트 `404.html`을 두면 SPA 폴백이 꺼져 위 두 번째·세 번째가 404가 된다. 두지 않는다.
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
 - 웹을 고쳐 다시 올릴 때는 `VITE_API_BASE_URL=https://api.retrospect.dogu.im npm run build`와 마지막 `wrangler pages deploy` 줄만 다시 한다.
 - 방문 분석(Cloudflare Web Analytics, #671)을 켜려면 빌드 줄에 `VITE_CWA_TOKEN=<사이트 토큰>`을 더한다. 값이 없으면 비콘 없이 빌드된다. 대시보드 할 일과 확인은 `docs/ops/analytics.md`.

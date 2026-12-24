@@ -44,6 +44,10 @@ describe('빌드 결과', () => {
 		expect(existsSync(join(build, '404.html'))).toBe(false);
 	});
 
+	it('_app/404.html이 있다: 없는 /_app/* 파일은 404로 답한다(#713, web-client.md 1-3)', () => {
+		expect(existsSync(join(build, '_app', '404.html'))).toBe(true);
+	});
+
 	it('_headers에 nosniff, Referrer-Policy same-origin이 있다', () => {
 		expect(headers).toMatch(/^\s+X-Content-Type-Options: nosniff$/m);
 		expect(headers).toMatch(/^\s+Referrer-Policy: same-origin$/m);

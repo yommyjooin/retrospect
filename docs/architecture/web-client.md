@@ -107,7 +107,8 @@
 
 - 확인한 사실: Cloudflare Pages는 정적 파일도 `404.html`도 없으면 루트 `index.html`을 준다(https://developers.cloudflare.com/pages/configuration/serving-pages/).
 - 확인한 사실: Workers 정적 자산은 `[assets] not_found_handling = "single-page-application"`이면 없는 경로에 `/index.html`을 200으로 준다(https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/).
-- 추천: 빌드 결과에 `404.html`을 두지 않는다. Pages와 Workers 중 어느 쪽인지는 `docs/ops/deploy.md`에서 정한다(예정). 비용은 그 문서에서 따진다.
+- 정함(#713): 빌드 결과 **루트**에는 `404.html`을 두지 않는다(루트 404.html은 SPA 폴백을 끈다). 대신 `static/_app/404.html`을 둔다. Pages는 하위 폴더의 `404.html`이 있으면 그 폴더 아래 없는 경로에 404를 주고 나머지 경로는 계속 `index.html` 200으로 연다(https://developers.cloudflare.com/pages/configuration/serving-pages/ "Single-page application (SPA) rendering"). 이유: 새 배포 직후 아직 새 파일이 없는 곳이 `/_app/immutable/*`에 `index.html` 200을 주면 `_headers`의 1년 캐시와 Cloudflare의 확장자 기준 캐시(.js는 MIME과 상관없이 캐시, https://developers.cloudflare.com/cache/concepts/default-cache-behavior/)가 그 HTML을 `.js` 주소로 붙들었다(12-22, 12-24). 앱 화면 주소는 `/_app/` 아래에 두지 않는다. 시험 `tests/rules/asset-404.test.ts`, `build-output.test.ts`. 올린 뒤 확인은 `deploy.md` 11-1.
+- 추천(옛 글, 위 정함이 앞선다): Pages와 Workers 중 어느 쪽인지는 `docs/ops/deploy.md`에서 정한다(예정). 비용은 그 문서에서 따진다.
 - 추천: `static/_headers`로 두 가지를 정한다.
   1. 캐시: `/_app/immutable/*`는 1년 캐시. `index.html`은 `no-cache`(새 배포가 바로 보이게).
   2. 보안 헤더: CSP(`web-client-auth.md` 2-5), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
