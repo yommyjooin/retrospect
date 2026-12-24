@@ -12,6 +12,16 @@
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="theme-color" content="#16224A" />
+		<!-- 링크 미리보기(#737, docs/design/flows/invite-card-737.md): 모든 주소가 같은 카드 한 장. 시즌 이름·닉네임·초대 코드는 넣지 않는다. og:url은 두지 않는다 -->
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Retrospect" />
+		<meta property="og:title" content="질문에 답을 남기고, 함께 돌아봐요" />
+		<meta property="og:description" content="정해진 날 서로의 답을 함께 열어요. 가입 없이 먼저 둘러볼 수 있어요." />
+		<meta property="og:image" content="https://retrospect.dogu.im/og-invite-v1.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="질문에 답을 남기고, 함께 돌아봐요" />
+		<meta name="twitter:card" content="summary_large_image" />
 		%sveltekit.head%
 	</head>
 	<body>

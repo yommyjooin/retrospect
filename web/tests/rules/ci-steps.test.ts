@@ -164,6 +164,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
+		// 초대장 보내기(#737) 다섯 파일
+		const inviteCard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-card\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(inviteCard?.[1]?.split(' ').sort()).toEqual(['card', 'entries', 'og', 'session', 'share']);
 		// 터치 기기 날짜·시각 줄(#746) 두 파일
 		const dateTouch = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-touch\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTouch?.[1]?.split(' ').sort()).toEqual(['computer', 'rows']);
@@ -481,7 +484,9 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/create-polish/season-name.e2e.ts',
 			'tests/acceptance/yard-loading/tree-focus.e2e.ts',
 			'tests/acceptance/feedback-737',
-			'tests/acceptance/contribute-737'
+			'tests/acceptance/contribute-737',
+			'tests/acceptance/invite-card/card.e2e.ts',
+			'tests/acceptance/invite-card/share.e2e.ts'
 		];
 		const wk = job('web-e2e-webkit');
 		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n?)+)/.exec(wk);

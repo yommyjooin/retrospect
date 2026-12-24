@@ -92,16 +92,16 @@
 | 만들기 실패 | 시트 | 글 "만들지 못했어요"가 든 `dialog`, 안의 버튼 이름 "다시 만들기" 또는 "다시 시도…", "닫기" | flows 10 분기표, 원본 |
 | 하루 20개 | 시트 | `dialog`에 "{N}시간쯤"(N = ⌈Retry-After ÷ 3600⌉), 시각 없음 | 시안 4-4·PM 확인 8 |
 | 만든 뒤 | 주소 | `/i/{새 코드}` | 이슈 #171 3 |
-| 초대 시트 | 시트 | `dialog` 이름 "초대 링크 보내기", 코드 글이 보임, "복사"가 든 버튼 둘(링크 → `…/i/XXXX-XXXX`, 코드 → `XXXX-XXXX`), 복사 뒤 "복사"가 든 `role=status` | 정함 0-15 이름, 11차 코드 보임 |
-| 초대 시트(#291) | 공유하기 | 시트 안 버튼 "공유하기"(정확히), 시트의 맨 아래(코드 줄 아래, 다른 버튼보다 아래). "카카오" 글·버튼 없음. 누르면 `navigator.share({url: …/i/XXXX-XXXX})` 한 번. 공유 창이 없으면 `navigator.clipboard.writeText(주소)` + 링크 "복사"와 같은 토스트, 복사 실패면 링크 "복사" 실패와 같은 문구(`role=status` 또는 `alert`). `AbortError`면 토스트·알림·복사 없음 | 정함 0-15 "초대 시트 구성"(12-11 #291), 시안 5-1 |
-| 마당 머리(주인) | 관리 / 공유 | 버튼 "관리"(정확히) / 버튼 "초대 링크 보내기"(정확히). 같은 줄, 관리가 오른쪽. 혼자 시즌은 공유 없음. 주인이 아니면 관리 없음 | 정함 12-04 Q10-5, 0-14, 흐름 02 |
+| 초대 시트 | 시트 | `dialog` 이름 "초대장 보내기"(#737, 앞 이름 "초대 링크 보내기"), 코드 글이 보임, "복사"가 든 버튼 둘(링크 → `…/i/XXXX-XXXX`, 코드 → `XXXX-XXXX`), 복사 뒤 "복사"가 든 `role=status` | 정함 0-15 이름, 11차 코드 보임 |
+| 초대 시트(#291, #737) | 주 단추 | 시트 안 버튼 "초대장 보내기"(정확히, #737 카드 준비됨. 카드 실패·닫힌 시즌은 "공유하기"이고 `../invite-card/`가 본다), 카드 아래, "링크 복사"·"코드 복사" 위(#737 시안 A-1, 앞 판 #291은 맨 아래). "카카오" 글·버튼 없음. 누르면 `navigator.share({url: …/i/XXXX-XXXX})` 한 번. 공유 창이 없으면 `navigator.clipboard.writeText(주소)` + 링크 "복사"와 같은 토스트, 복사 실패면 링크 "복사" 실패와 같은 문구(`role=status` 또는 `alert`). `AbortError`면 토스트·알림·복사 없음 | 정함 0-15 "초대 시트 구성"(12-11 #291), 시안 5-1 |
+| 마당 머리(주인) | 관리 / 공유 | 버튼 "관리"(정확히) / 버튼 "초대장 보내기"(정확히, #737). 같은 줄, 관리가 오른쪽. 혼자 시즌은 공유 없음. 주인이 아니면 관리 없음 | 정함 12-04 Q10-5, 0-14, 흐름 02 |
 | 마당 머리(주인) | ←(#233) | 버튼이나 링크 "시즌 목록으로"(정확히). 이름은 `aria-label` | season-head-icons.md 4절, C-198c |
 | 머리 아이콘(#233) | 그림 | 아이콘만 있는 버튼(48×48) 안 svg 하나: `viewBox="0 0 7 7"`, 21×21, 칸 그림이 5절 원본(←·공유·×), `shape-rendering` crispEdges, fill = `currentColor`, 선 없음, `aria-hidden="true"`. 장면 위: 흰색 + svg~버튼 사이 `drop-shadow(2px 2px 0 var(--ink))` 하나. 종이 위: `--ink`, 그림자 없음. 관리·질문 다듬기·만들기 머리는 화면 위 56px 안의 아이콘만 있는 버튼으로 찾는다(이름 글은 보지 않음) | C-198a, D-198a A, D-198b 가 |
 | 시즌 관리 | 주소 / 제목 | `/i/{code}/manage` / `heading` "시즌 관리" | web-client.md 1-2, flows 10-B |
 | 시즌 관리 | 줄 | 고칠 수 있는 줄은 이름이 "시즌 이름"·"질문"·"공개일"·"공개일 질문"·"누가"로 시작하는 버튼. 고칠 수 없는 줄은 버튼이 아니다(흐린 버튼도 아님) | flows 10-B 표, 시안 C-1·C-3 |
 | 시즌 관리 | 전환일 줄(#194) | 이름이 "답 받는 기간"으로 시작하는 버튼, 줄 글에 전환 날짜("1월 8일" 꼴, 서울, `SeasonDetail.past_season_at`). 지난 시즌(지금 ≥ `past_season_at`, 공개 + 14일이 아님 #330)이면 버튼이 아니다 | 추천(flows 10 "화면 이름" 1), flows 10-B |
 | 전환일 시트 | 날짜·시각 | `input[type=date]` 하나(`min` = 공개 날짜 + 1일, `max` = 공개 날짜 + 90일, 서울 날짜), `input[type=time]` 하나, 버튼 "저장". 칩 없음 | flows 9 Q9-1, 10-B, 시안 C-10·3-1 |
-| 시즌 관리 | 초대 | 버튼 "초대 링크 보내기"(혼자 시즌은 없음) | 0-15 |
+| 시즌 관리 | 초대 | 버튼 "초대장 보내기"(정확히, #737. 혼자 시즌은 없음) | 0-15 |
 | 시즌 관리 | 함께한 사람 | `role=list`의 `listitem`, 나 먼저 → 가나다순 | 시안 C-1 |
 | 시즌 관리 | 맨 아래 | 버튼 "시즌 지우기" / "답 받기 멈추기" / "답 다시 받기"(정확히) 중 상태에 맞는 것 | flows 10-C |
 | 관리 시트 | 저장 | 시트 안 버튼 "저장"(정확히) | 추천(시안 C-6–C-10) |
@@ -115,7 +115,7 @@
 
 ## 문구: 정확히 보는 것과 구조로 보는 것
 
-- 정확히(글자 그대로): 로그인 시트 한 줄(12-06 8차 11), "이 이름으로 시작하기", "n일 챌린지, 준비 중", "곁에 있는 사람", 30개 문장(flows 5 확정 표), "공개일에 공개돼요", 공개일 질문 기본 문장 둘, 질문 세트 문장(content 파일), "링크가 있는 사람"·"나만", "시즌 관리"·"답 받기 멈추기"·"시즌 지우기"·"답 다시 받기", "초대 링크 보내기".
+- 정확히(글자 그대로): 로그인 시트 한 줄(12-06 8차 11), "이 이름으로 시작하기", "n일 챌린지, 준비 중", "곁에 있는 사람", 30개 문장(flows 5 확정 표), "공개일에 공개돼요", 공개일 질문 기본 문장 둘, 질문 세트 문장(content 파일), "링크가 있는 사람"·"나만", "시즌 관리"·"답 받기 멈추기"·"시즌 지우기"·"답 다시 받기", "초대장 보내기"(#737).
 - 구조로만(역할·있음·요청): 질문 0개 오류, 시즌 이름 빈 칸 오류, 지난 시각 오류, 1시간 안 오류, 만들기 실패·하루 20개 시트의 문장(길이 "{N}시간쯤"만 봄), 복사 토스트, 확인 시트 제목·설명(닫기·지우기·질문 지우기·마지막 질문), 저장 토스트, 지운 뒤·닫은 뒤 토스트. 모두 content-writer·추천 문구다.
 
 ## 파일과 명세
@@ -130,7 +130,7 @@
 | `create-errors.e2e.ts` | 503·끊김 → 실패 시트, 자동 재시도 없음, 다시 → 같은 본문 → `/i/{새 코드}` / 닫아도 4단계에 남음 / 429(7200·86400·3601) → "{N}시간쯤", 시각 없음 |
 | `after-create.e2e.ts` | 링크 시즌 → 초대 시트(코드 보임, 숫자 없음), 링크·코드 복사, 나만 → 시트·공유 없음(GET /seasons로 찾음), 주인 머리 공유·관리 자리, 공유 → 같은 시트, 관리 → `/manage`, 혼자 시즌 공유 없음, 주인 아니면 관리 없음, 마당 인원 수 없음, 남의 시즌 관리 주소 |
 | `invite-share.e2e.ts`(#291) | `invite_sheet_has_no_kakaotalk_button_or_text`: 카카오 버튼·링크·글 없음 |
-| `invite-share.e2e.ts`(#291) | `share_button_is_the_last_thing_in_the_sheet_below_the_code_row_and_visible_at_390_and_360`: 링크 복사 < 코드 < 공유하기(y), 공유하기 아래 버튼 없음, 390·360 폭 화면 안 |
+| `invite-share.e2e.ts`(#291 → #737) | `main_button_is_below_the_card_and_above_both_copy_buttons_and_visible_at_390_and_360`: 카드 < 초대장 보내기 < 링크 복사·코드 복사(y, 시안 1224 10절 A-1 "링크·코드 복사는 아래 보조"), 390·360 폭 화면 안에 다 보임. 앞 판(#291)은 "공유하기"가 맨 아래였다 |
 | `invite-share.e2e.ts`(#291) | `share_opens_the_device_share_sheet_once_with_the_invite_address_and_no_copy_or_toast`: 만든 직후 시트, `share` 한 번·url `/i/{코드}`·글에 숫자 없음, 복사·토스트·페이지 오류 없음 |
 | `invite-share.e2e.ts`(#291) | `closing_the_device_share_sheet_shows_nothing_copies_nothing_and_keeps_the_invite_sheet`: `AbortError` → 토스트·알림·복사·페이지 오류 없음, 시트 그대로 |
 | `invite-share.e2e.ts`(#291) | `share_from_the_owner_yard_head_sheet_also_opens_the_device_share_sheet_with_the_invite_address`: 머리 공유 버튼 → 시트만 열림(`share` 0번) → 공유하기 → `share` 한 번 |
@@ -263,3 +263,7 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | `fake-api.ts`: `contributeClosesAt(reveal, deadline)`, `SeedSeason.contributeDeadline`, `PUT /seasons/{id}/contribute-closes-at`, `POST /seasons`의 `contribute_closes_at`, 질문의 `added_by_nickname`(보탠 질문의 글 고치기는 `409 question_locked`), 요약의 새 키 | 계약의 새 모양 |
 | `manage-fields.e2e.ts` `owner_can_still_add_after_the_contribute_deadline_before_reveal` | 마감이 지난 상태를 공개 − 72시간 대신 `contributeDeadline`으로 만든다. 기대는 그대로다 |
 | `helpers.ts` `manageRow(p, '질문')` | 새 줄 "질문 추가하기"를 함께 잡지 않게 뺀다 |
+
+### #737 초대장 (2026-12-24)
+
+초대 시트 제목·입구 이름·주 단추가 "초대장 보내기"로 바뀌었다(`invite-card-737.md` "0-15에서 바뀌는 것"). `helpers.ts`의 `inviteSheet`·`shareButton`, `invite-share.e2e.ts`의 주 단추 이름을 바꾸고, 시트를 연 뒤 카드 미리보기(`img`, 이름에 "초대장")를 기다린다. `share-device.ts`와 `invite-share.e2e.ts`의 가짜 기기는 `canShare`가 파일이 든 데이터에 false(링크 공유)라 0-15 표 줄을 그대로 본다. 파일 공유·카드 실패·닫힌 시즌은 `../invite-card/`.

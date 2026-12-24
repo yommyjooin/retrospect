@@ -86,17 +86,24 @@ export const createMessages = {
 
 export const inviteMessages = {
 	/** 정함(0-15 버튼 이름) */
-	title: '초대 링크 보내기',
+	title: '초대장 보내기',
 	line: '링크나 코드를 받은 사람이 이 마당에 들어와요.',
 	linkLabel: '초대 링크',
 	codeLabel: '초대 코드',
 	copyLink: '링크 복사',
 	copyCode: '코드 복사',
+	/** 카드가 없을 때(닫힌 시즌, 카드 실패)의 주 단추 */
 	share: '공유하기',
+	/** 카드 만드는 중·준비됨일 때의 주 단추(#737, docs/content/737-invite-card-copy.md 5) */
+	sendCard: '초대장 보내기',
+	making: '초대장을 만드는 중',
 	linkCopied: '링크를 복사했어요',
 	codeCopied: '코드를 복사했어요',
 	copyFailed: '복사하지 못했어요. 길게 눌러 직접 복사해 주세요.',
-	shareText: '회고에 초대할게요'
+	/** 닫힌 시즌: 새 답을 받지 않아 "답을 남기고"를 쓰지 않는다(flows invite-card-737 "닫힌 시즌") */
+	shareText: '회고에 초대할게요',
+	/** 카드와 함께 가는 글(문구 3 추천안 1) */
+	cardShareText: '질문에 답을 남기고 함께 돌아봐요. 하나만 남겨도 괜찮아요.'
 } as const;
 
 export const headMessages = {
@@ -104,7 +111,7 @@ export const headMessages = {
 	back: '시즌 목록으로',
 	/** 정함(12-04 Q10-5) */
 	manage: '관리',
-	share: '초대 링크 보내기',
+	share: '초대장 보내기',
 	fullName: (title: string) => `${title}, 시즌 이름 전체 보기`
 } as const;
 
@@ -119,7 +126,7 @@ export const manageMessages = {
 	rowRevealQuestion: '공개일 질문',
 	rowTransition: '답 받는 기간',
 	rowWho: '누가',
-	invite: '초대 링크 보내기',
+	invite: '초대장 보내기',
 	people: '함께한 사람',
 	peopleLine: '닉네임만 보이고, 휴대폰 번호는 시즌 주인에게도 보이지 않아요.',
 	me: '(나)',

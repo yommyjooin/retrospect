@@ -107,8 +107,7 @@
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
-		type SeasonViewer,
-		shareInvite
+		type SeasonViewer
 	} from '#lib/features/season/index.js';
 	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
@@ -131,7 +130,6 @@
 		showsNewAnswerSparkle,
 		sparklesMe,
 		Yard,
-		yardMessages,
 		type EntryBubble,
 		type EntryChoice
 	} from '#lib/features/yard/index.js';
@@ -259,6 +257,8 @@
 
 	/** 혼자 시즌 마당의 요약·내 답을 받아 놓는다(#431). 요약을 못 받으면 내 답을 모르니 [질문] 칸은 불러오지 못함 */
 	let soloCode: string | null = null;
+	/** 이 마당이 혼자 시즌인가. soloCode는 $state가 아니고 owner는 로그아웃 모습에서 null이 되므로, 초대장 입구는 이 값을 본다(#737) */
+	let soloYard = $state(false);
 	async function applySoloSummary(summary: Awaited<ReturnType<typeof loadViewer>>, base: NonNullable<typeof viewer>, code = soloCode ?? ''): Promise<void> {
 		if (summary.kind !== 'ok') {
 			viewer = base;
@@ -297,6 +297,7 @@
 		const [res] = await Promise.all([loadInvite(code), checkSession()]);
 		owner = null;
 		soloCode = null;
+		soloYard = false;
 		if (res.kind === 'not_found') {
 			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
 			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
@@ -320,6 +321,7 @@
 			season = y.season;
 			// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답"이다(#424)
 			soloCode = own.season.code;
+			soloYard = own.season.visibility === 'private';
 			await applySoloSummary(summary, y.viewer);
 			entered = y.season.code;
 			owner = { visibility: own.season.visibility };
@@ -544,7 +546,7 @@
 	});
 
 	// --- 시즌 주인 머리·초대 시트(#171) ---
-	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && owner?.visibility === 'link');
+	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && !soloYard);
 
 	function openInvite() {
 		void pushState('', { sheet: { id: 'invite', size: 'base' } });
@@ -598,21 +600,9 @@
 		zoneFold = new ZoneFold();
 	}
 
-	let sharing = false;
-	async function invite() {
-		if (!season) return;
-		// 시즌 주인은 초대 시트(#171). 질문 시트 위에서 눌러도 시트를 바꿔 연다
-		if (owner?.visibility === 'link') return openInvite();
-		// 공유 창이 열린 동안 다시 누르면 무시한다(#357)
-		if (sharing) return;
-		sharing = true;
-		try {
-			const res = await shareInvite(season.code, season.title);
-			if (res === 'copied') notice(yardMessages.copied);
-			else if (res === 'failed') notice(yardMessages.shareFailed);
-		} finally {
-			sharing = false;
-		}
+	/** 모든 입구가 초대 시트를 연다(#737 Q0-737a B). 질문 시트 위에서 눌러도 시트를 바꿔 연다 */
+	function invite() {
+		if (season) openInvite();
 	}
 
 	function retryAnswers() {
@@ -1841,7 +1831,7 @@
 {#snippet ownerHead()}
 	<OwnerHead
 		title={season?.title ?? ''}
-		canShare={owner?.visibility === 'link'}
+		canShare={owner?.visibility === 'link' && !soloYard}
 		onback={() => void leaveYard()}
 		{backLabel}
 		onshare={openInvite}
@@ -1876,6 +1866,7 @@
 			onback={() => void leaveYard()}
 			{backLabel}
 			oninvite={() => void invite()}
+			canInvite={!soloYard}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
 			covered={yardCovered}
@@ -1896,6 +1887,7 @@
 		{backLabel}
 		head={owner ? ownerHead : undefined}
 		oninvite={() => void invite()}
+		canInvite={!soloYard}
 		{focus}
 		{meSparkle}
 		tour={tourOn && tourKind === 'before'}
@@ -1904,7 +1896,13 @@
 	/>
 	{/if}
 	{#if inviteOpen}
-		<InviteSheet code={season.code} onclose={() => history.back()} />
+		<InviteSheet
+			code={season.code}
+			title={season.title}
+			revealAt={season.revealAt}
+			closed={season.closed}
+			onclose={() => history.back()}
+		/>
 	{/if}
 	{#if sheetOpen && revealed && !revealOpen}
 		<ReadSheet
@@ -1915,7 +1913,7 @@
 			{answersState}
 			answers={canRead ? readable : []}
 			participants={canRead ? (viewer?.participants ?? []) : []}
-			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			canInvite={!soloYard}
 			soloCode={owner?.visibility === 'private' ? season.code : null}
 			bind:size={sheetSize}
 			bind:tab={readTab}
@@ -1940,7 +1938,7 @@
 			{bodies}
 			questionsState={answersState}
 			participants={viewer?.participants ?? []}
-			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			canInvite={!soloYard}
 			soloCode={owner?.visibility === 'private' ? season.code : null}
 			soloRevealed={isRevealedAt(season.revealAt)}
 			bind:size={sheetSize}

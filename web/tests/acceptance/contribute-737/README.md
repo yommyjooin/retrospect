@@ -82,7 +82,7 @@
 | 1, 새 줄 | `{phone,kakao}_preview_lists_my_unanswered_questions_and_starts_folded` |
 | 2, 6 | `{tap,Enter,Space}_unfolds_and_folds_the_list_…` |
 | 3 | 모든 시험의 `toggle`(제목 안 단추)과 `region`(`aria-controls`) |
-| 4, 5 | `without_seasons_to_keep_…`, `with_seasons_to_keep_…`(초대장 항목 없음도 본다) |
+| 4, 5, 항목 3 "이미 보낸 초대장"(늘, 문구 문서 (2), 시즌 다음·이미지 앞) | `{phone,kakao}_without_seasons_to_keep_…`, `{phone,kakao}_with_seasons_to_keep_the_invite_item_…` |
 | 7 | `coming_back_after_giving_up_finds_the_list_folded` |
 | 자리 | `the_list_sits_after_the_seasons_left_without_an_owner` |
 

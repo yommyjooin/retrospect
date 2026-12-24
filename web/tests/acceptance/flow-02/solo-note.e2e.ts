@@ -16,7 +16,7 @@ const SOLO_BEFORE = '혼자 쓰는 시즌이에요. 함께 쓰려면 링크 시�
 const LINK_TEXT = '시즌 관리 열기'; // 2절(› 는 aria-hidden)
 const LINK_ARIA = '시즌 관리 열기, 링크 시즌으로 바꾸는 곳'; // 2절
 const SOLO_AFTER = '혼자 쓰는 시즌이에요.'; // 3절
-const INVITE = '초대 링크 보내기';
+const INVITE = '초대장 보내기'; // #737(앞 이름 "초대 링크 보내기")
 
 /** fake-api(flow-04) NOW = 2026-12-08 10:00 서울. 공개 전: 기본 12-25 19:00. 공개 후: 12-01 19:00(지난 시즌 전환은 12-15라 아직 아님) */
 const REVEALED_AT = '2026-12-01T19:00:00+09:00';

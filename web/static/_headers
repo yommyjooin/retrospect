@@ -27,3 +27,7 @@
 
 /icon-*.png
   Cache-Control: public, max-age=86400
+
+# 링크 미리보기 그림(#737). 그림을 바꾸면 새 이름(-v2)을 쓴다. 미리보기 도구가 주소로 캐시한다.
+/og-invite-v1.png
+  Cache-Control: public, max-age=86400

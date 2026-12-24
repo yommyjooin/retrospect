@@ -226,6 +226,6 @@ test.describe("sheets are content height by default (6)", () => {
   test("invite_sheet_is_content_height_below_the_header", async ({ page }) => {
     await screen("owner_yard").open(page);
     await shareButton(page).click();
-    await expectContentHeightSheet(inviteSheet(page), "초대 링크 보내기 시트");
+    await expectContentHeightSheet(inviteSheet(page), "초대장 보내기 시트");
   });
 });

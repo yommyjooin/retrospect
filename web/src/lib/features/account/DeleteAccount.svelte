@@ -68,6 +68,7 @@
 	const keptItems = $derived([
 		m.keptContributed,
 		...(preview && preview.seasonsToKeep.length > 0 ? [m.keptOwnerSeasons] : []),
+		m.keptInvites,
 		m.keptImages
 	]);
 
