@@ -16,7 +16,7 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { commonMessages } from '#lib/ui/messages.js';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { messages } from './messages';
 	import SoloNote from './SoloNote.svelte';
 	import { ZoneFold } from './zone-fold.svelte';
@@ -53,6 +53,8 @@
 		restore?: string | null;
 		/** 구역 접힘(마당 화면이 들고 있어 시트를 닫았다 열어도 그대로, #737). 없으면 이 시트만 */
 		fold?: ZoneFold;
+		/** 시트 안 스크롤 자리. 글쓰기를 열면 시트가 내려가므로 마당 화면이 들고 있다가 남기고 돌아왔을 때 되돌린다(#737 F4) */
+		scrollTop?: number;
 	};
 
 	let {
@@ -72,7 +74,8 @@
 		oninvite,
 		closed = false,
 		restore = null,
-		fold = new ZoneFold()
+		fold = new ZoneFold(),
+		scrollTop = $bindable(0)
 	}: Props = $props();
 
 	function rowLabel(q: SeasonQuestion): string {
@@ -124,15 +127,38 @@
 		};
 	});
 
-	// 남기고 돌아왔다: 줄이 보이게 된 뒤(올라오는 동안은 숨김) 그 질문 줄(칩이 "내 답"이 된 같은 단추)에 초점
+	/** 시트 본문의 스크롤 칸(가장 가까운 스크롤되는 조상) */
+	function scroller(): HTMLElement | null {
+		for (let a = list?.parentElement ?? null; a; a = a.parentElement) {
+			if (/(auto|scroll)/.test(getComputedStyle(a).overflowY)) return a;
+		}
+		return null;
+	}
+	// 스크롤 자리를 알린다(남기고 돌아왔을 때 되돌리려고)
+	$effect(() => {
+		const el = settled ? scroller() : null;
+		if (!el) return;
+		const onScroll = () => (scrollTop = el.scrollTop);
+		el.addEventListener('scroll', onScroll, { passive: true });
+		return () => el.removeEventListener('scroll', onScroll);
+	});
+
+	// 남기고 돌아왔다: 줄이 보이게 된 뒤(올라오는 동안은 숨김) 스크롤 자리를 되돌리고 그 질문 줄(칩이 "내 답"이 된 같은 단추)에 초점
 	let restored = false;
 	$effect(() => {
 		if (!settled || restored || restore === null || !list) return;
 		restored = true;
-		// 접힌 구역의 줄이면 먼저 펴고 그 줄에 초점을 둔다(숨은 줄에는 초점이 가지 않는다)
 		const id = restore;
+		// 접힌 구역의 줄이면 먼저 펴고 그 줄에 초점을 둔다(숨은 줄에는 초점이 가지 않는다)
 		fold.expand(shown.find((q) => q.id === id)?.zone ?? 'present');
-		void tick().then(() => list?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`)?.focus());
+		const top = untrack(() => scrollTop);
+		void tick().then(() => {
+			const el = scroller();
+			if (el) el.scrollTop = top;
+			const row = list?.querySelector<HTMLElement>(`[data-qid="${CSS.escape(id)}"]`);
+			row?.focus({ preventScroll: true });
+			row?.scrollIntoView({ block: 'nearest' });
+		});
 	});
 
 	function onTabKey(e: KeyboardEvent) {

@@ -571,6 +571,8 @@
 	 * 다른 마당으로 가거나 공개 시각이 지나 읽기 시트로 바뀌면 새로 만든다. 새로 읽으면(다시 불러오면) 모두 펴진다. 기기에는 적지 않는다.
 	 */
 	let zoneFold = $state.raw(new ZoneFold());
+	/** 질문 시트 스크롤 자리(글쓰기를 열면 시트가 내려가 사라지므로 돌아올 때 되돌린다, #737 F4) */
+	let questionScroll = $state(0);
 	let foldKey = '';
 	/** 마당(코드)이나 공개 여부가 바뀌었을 때만 접힘을 새로 만든다 */
 	function resetFold(code: string, isRevealed: boolean) {
@@ -1843,6 +1845,7 @@
 			closed={season.closed}
 			restore={restoreQ}
 			fold={zoneFold}
+			bind:scrollTop={questionScroll}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}

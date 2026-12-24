@@ -26,7 +26,7 @@
 	<button type="button" aria-expanded={expanded} aria-controls={controls} onclick={ontoggle}>
 		{#if glyph}<PixelIcon {glyph} />{/if}
 		<span class="t">{label}</span>
-		<svg class="chev" class:up={expanded} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+		<svg class="chev" class:up={expanded} viewBox="0 3 9 4" width="18" height="8" aria-hidden="true" shape-rendering="crispEdges">
 			<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
 		</svg>
 	</button>

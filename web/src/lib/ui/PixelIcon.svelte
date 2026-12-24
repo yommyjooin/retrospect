@@ -36,7 +36,7 @@
 		/** 구역 머리글(9×9칸, 칸 2px = 18px): 지난날 모래시계 / 오늘 해 / 다가올 날 별 */
 		hourglass: fromRows(['KKKKKKK', '.K...K.', '.KK.KK.', '..KKK..', '...K...', '..K.K..', '.K.K.K.', '.KKKKK.', 'KKKKKKK']),
 		sun: fromRows(['....K....', '.K.....K.', '...KKK...', '..KKKKK..', 'K.KKKKK.K', '..KKKKK..', '...KKK...', '.K.....K.', '....K....']),
-		star: fromRows(['...K...', '...K...', 'KKKKKKK', '.KKKKK.', '..KKK..', '.KK.KK.', 'KK...KK']),
+		star: fromRows(['....K....', '....K....', '...KKK...', 'KKKKKKKKK', '.KKKKKKK.', '..KKKKK..', '..KKKKK..', '.KKK.KKK.', 'KK.....KK']),
 		back: 'M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z',
 		share:
 			'M3 0h1v5H3zM2 1h1v1H2zM4 1h1v1H4zM1 2h1v1H1zM5 2h1v1H5zM0 4h1v2H0zM6 4h1v2H6zM0 6h7v1H0z',

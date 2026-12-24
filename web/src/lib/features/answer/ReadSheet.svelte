@@ -139,15 +139,25 @@
 
 	/** 펼친 질문 줄(처음엔 모두 접힘. 남기고 돌아왔으면 그 줄은 펼친 채) */
 	const open = new SvelteSet<string>(untrack(() => (restore === null ? [] : [restore])));
-	// 남기고 돌아왔다: 내 답 카드에 초점(없으면 그 줄 머리)
+	// 남기고 돌아왔다: 내 답 카드에 초점. 카드는 내 답 목록을 다시 받은 뒤에야 생기므로, 카드가 아직 없으면 그 줄 머리에 초점을 두고
+	// 카드가 생기면(내 답이 byQuestion에 들어오면) 카드로 옮긴다
+	let cardFocused = false;
+	let headFocused = false;
 	$effect(() => {
 		if (restore === null) return;
 		const q = restore;
-		fold.expand(before.find((x) => x.id === q)?.zone ?? 'present');
+		void (byQuestion[q] ?? []).some((a) => a.isMine);
+		untrack(() => fold.expand(before.find((x) => x.id === q)?.zone ?? 'present'));
 		void tick().then(() => {
-			const root = document.getElementById(`${uid}-qa-${q}`);
-			const target = root?.querySelector<HTMLElement>('.mycard') ?? document.querySelector<HTMLElement>(`[aria-controls="${uid}-qa-${q}"]`);
-			target?.focus();
+			if (cardFocused) return;
+			const card = document.getElementById(`${uid}-qa-${q}`)?.querySelector<HTMLElement>('.mycard');
+			if (card) {
+				card.focus();
+				cardFocused = true;
+			} else if (!headFocused) {
+				document.querySelector<HTMLElement>(`[aria-controls="${uid}-qa-${q}"]`)?.focus();
+				headFocused = true;
+			}
 		});
 	});
 	function toggle(id: string) {
