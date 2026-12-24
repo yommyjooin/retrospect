@@ -2,7 +2,8 @@
   공개 전 질문 시트 "질문에 답하기"(flows 2절 "질문 시트", proto-yard.md "공개 전 질문 시트", "[질문 | 함께한 사람] 전환").
   - [질문] 먼저. 첫 줄 "하나만 남겨도 괜찮아요." 질문 줄은 시즌 주인이 정한 순서(position) 그대로, 두 줄까지.
   - 공개일 질문(answer_phase after_reveal)은 공개 전에 없다(flows 2, #89 PM 결정: 처음 온 사람에게도 숨김).
-  - 없는 것: 개수, n/m, 진행 막대, 남의 답 본문·개수, 구역 머리글(계약에 구역 칸이 없다).
+  - 구역 머리글(#737 F3, flows 2 "질문 시트의 구역 머리글"): 찬 구역마다 픽셀 아이콘 + 글자(지난날 모래시계 / 오늘 해 / 다가올 날 별) + 그 구역 질문 줄 목록. 빈 구역은 머리글도 없다. 머리글은 누르는 것이 아니고 [함께한 사람]에는 없다.
+  - 없는 것: 개수, n/m, 진행 막대, 남의 답 본문·개수.
   - 시트 제목은 칸을 바꿔도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀜, #89 보고).
   - 흐름 02(#168): 나만 보는 답은 칩 "내 답" 그대로, 줄 이름만 "…, 나만 보는 내 답 보기"(4-5, #479).
     [질문] 칸은 내 답 목록(나만 보기 상태)이 있어야 그린다. 못 받으면 칸 안 한 줄 + "다시 시도하기"(2-6), 틀린 칩을 그리지 않는다.
@@ -16,6 +17,7 @@
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import { messages } from './messages';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import SoloNote from './SoloNote.svelte';
 
 	type Props = {
@@ -81,6 +83,14 @@
 
 	const shown = $derived(
 		[...questions].filter((q) => q.phase === 'before_reveal').sort((a, b) => a.position - b.position)
+	);
+
+	/** 구역별 묶음(지난날 → 오늘 → 다가올 날, 안은 position 순). 보이는 질문이 없는 구역은 없다. 구역이 없는 질문(옛 응답)은 "오늘"로 본다 */
+	const ZONE_ORDER = ['past', 'present', 'future'] as const;
+	const ZONE_GLYPH = { past: 'hourglass', present: 'sun', future: 'star' } as const;
+	const ZONE_NAME = { past: messages.zonePast, present: messages.zonePresent, future: messages.zoneFuture } as const;
+	const groups = $derived(
+		ZONE_ORDER.map((zone) => ({ zone, rows: shown.filter((q) => (q.zone ?? 'present') === zone) })).filter((g) => g.rows.length > 0)
 	);
 
 	/** 나 맨 위 → 나머지 가나다순(proto "정렬 규칙") */
@@ -155,8 +165,11 @@
 				</div>
 			{:else}
 				{#if !closed}<p class="lead">{messages.sheetLead}</p>{/if}
-				<ul class="rows" class:settling={!settled || questionsState === 'loading'} bind:this={list}>
-					{#each shown as q (q.id)}
+				<div class="groups" class:settling={!settled || questionsState === 'loading'} bind:this={list}>
+					{#each groups as g (g.zone)}
+						<h3 class="zh" id="{uid}-zone-{g.zone}"><PixelIcon glyph={ZONE_GLYPH[g.zone]} />{ZONE_NAME[g.zone]}</h3>
+						<ul class="rows" aria-labelledby="{uid}-zone-{g.zone}">
+							{#each g.rows as q (q.id)}
 						{@const has = mine.has(q.id)}
 						{@const pv = previewOf(q.id)}
 						{@const priv = mine.get(q.id) === true}
@@ -187,7 +200,9 @@
 							{/if}
 						</li>
 					{/each}
-				</ul>
+						</ul>
+					{/each}
+				</div>
 			{/if}
 		{:else if people.length > 0}
 			<ul class="people">
@@ -245,10 +260,31 @@
 	.rows,
 	.people {
 		list-style: none;
+		padding-bottom: 0;
+	}
+	.groups {
 		padding-bottom: 24px;
 	}
-	.rows.settling {
+	.groups.settling {
 		visibility: hidden;
+	}
+	/* 구역 머리글(#737 F3): 아이콘 18 + 글자 14 700, 색 없음. 머리글 위 간격 24(system.md 2절). 누르는 것이 아니다 */
+	.zh {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: 24px 0 0;
+		font: var(--t-label);
+		color: var(--tx);
+	}
+	.zh :global(svg) {
+		flex: none;
+	}
+	.lead + .groups > .zh:first-child {
+		margin-top: 12px;
+	}
+	.groups > .rows + .zh {
+		margin-top: 24px;
 	}
 	.row {
 		width: 100%;
@@ -334,7 +370,8 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 0;
+		/* 줄 56 = 얼굴 44 + 위아래 6(Sheet의 .body 단추 min-height 48을 specificity로 이기지 않고 padding으로, #737 F9) */
+		padding: 6px 0;
 		border: 0;
 		background: none;
 		color: var(--tx);
@@ -364,13 +401,10 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	.people li.mine {
-		border-bottom: 2px solid #b9b3a4;
-	}
-	/* 목록 얼굴: 그림 14×14칸 × 3px = 42px, 동그라미 48px(person-icon-parts.md 4절, 12-06 대표) */
+	/* 목록 얼굴: 그림 14×14칸 × 3px = 42px, 동그라미 44px(#737 F9)(person-icon-parts.md 4절, 12-06 대표) */
 	.avatar {
-		width: 48px;
-		height: 48px;
+		width: 44px;
+		height: 44px;
 		flex: none;
 		display: grid;
 		place-items: center;

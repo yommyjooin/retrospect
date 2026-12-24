@@ -7,6 +7,10 @@ export const messages = {
 	tabPeople: '함께한 사람',
 	/** 질문 시트 첫 줄(12-06 3차) */
 	sheetLead: '하나만 남겨도 괜찮아요.',
+	/** 질문 시트 구역 머리글(#737 F3, 12-03·12-04 "문구는 그대로") */
+	zonePast: '지난날',
+	zonePresent: '오늘',
+	zoneFuture: '다가올 날',
 	write: '쓰기',
 	mine: '내 답',
 	rowWrite: (q: string) => `${q}, 쓰기`,

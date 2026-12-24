@@ -74,7 +74,7 @@
 	const titleId = `${uid}-title`;
 
 	let root: HTMLElement;
-	let closeButton: HTMLButtonElement;
+	let closeButton = $state<HTMLButtonElement>();
 	let titleEl: HTMLElement;
 
 	/** 끄는 동안 위끝(px). null이면 높이(size)대로 놓인다. */
@@ -104,7 +104,7 @@
 			}
 		}
 		// preventScroll: 올라오는 중(slide-in)인 시트에 포커스하면 iOS가 화면을 아래로 민다(#640).
-		(focusTitle || hideClose ? titleEl : closeButton).focus({ preventScroll: true });
+		untrack(() => (focusTitle || hideClose ? titleEl : closeButton)?.focus({ preventScroll: true }));
 		return () => {
 			for (const el of inerted) el.inert = false;
 			if (opener?.isConnected) opener.focus();

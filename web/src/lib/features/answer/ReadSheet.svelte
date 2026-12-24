@@ -787,9 +787,6 @@
 	.people li {
 		border-bottom: 1px solid var(--hair);
 	}
-	.people li.mine {
-		border-bottom: 2px solid #b9b3a4;
-	}
 	.prow {
 		display: flex;
 		align-items: center;
@@ -815,17 +812,18 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 0;
+		/* 줄 56 = 얼굴 44 + 위아래 6(Sheet의 .body 단추 min-height 48을 specificity로 이기지 않고 padding으로, #737 F9) */
+		padding: 6px 0;
 		border: 0;
 		background: none;
 		color: var(--tx);
 		text-align: left;
 		cursor: pointer;
 	}
-	/* 목록 얼굴: 그림 14×14칸 × 3px = 42px, 동그라미 48px */
+	/* 목록 얼굴: 그림 14×14칸 × 3px = 42px, 동그라미 44px(#737 F9) */
 	.avatar {
-		width: 48px;
-		height: 48px;
+		width: 44px;
+		height: 44px;
 		flex: none;
 		display: grid;
 		place-items: center;

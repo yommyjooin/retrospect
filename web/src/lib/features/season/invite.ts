@@ -24,6 +24,8 @@ export interface SeasonQuestion {
 	readonly position: number;
 	readonly text: string;
 	readonly phase: QuestionPhase;
+	/** 질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null */
+	readonly zone?: 'past' | 'present' | 'future' | null;
 }
 
 /** 초대 코드로 연 시즌(로그인 없이 받는 값). 개수는 버린다 */
@@ -112,7 +114,7 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 		questions: w.questions
 			.filter(hasText)
 			.sort((a, b) => a.position - b.position)
-			.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.answer_phase }))
+			.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.answer_phase, zone: q.zone ?? null }))
 	};
 }
 

@@ -37,11 +37,23 @@ export type Answer = {
 	is_private: boolean;
 };
 
+/**
+ * 예시 시즌의 질문(#737: 대표가 넣은 질문 11개 + 공개일 질문 하나, flows 2 "모의 API 예시 시즌의 질문").
+ * id `…0001`–`…0004`는 옛 시험이 쓰던 뜻(지난날·오늘·다가올 날 첫 질문, 공개일 질문)을 그대로 둔다. 앞 두 개는 늘 공개 전 질문이다(모의 핸들러 시험이 기댄다)
+ */
 export const QUESTIONS: Question[] = [
-	{ id: '6f0b1c4e-0000-4000-8000-000000000001', position: 1, text: '올해 가장 오래 머문 장소는 어디였나요?', answer_phase: 'before_reveal', zone: 'past' },
-	{ id: '6f0b1c4e-0000-4000-8000-000000000002', position: 2, text: '요즘 나를 웃게 하는 작은 습관은 무엇인가요?', answer_phase: 'before_reveal', zone: 'present' },
-	{ id: '6f0b1c4e-0000-4000-8000-000000000003', position: 3, text: '다가올 해에 가 보고 싶은 곳은 어디인가요?', answer_phase: 'before_reveal', zone: 'future' },
-	{ id: '6f0b1c4e-0000-4000-8000-000000000004', position: 4, text: '오늘 받은 선물은 무엇인가요?', answer_phase: 'after_reveal', zone: null }
+	{ id: '6f0b1c4e-0000-4000-8000-000000000001', position: 1, text: '올해 나를 신나게 한 작은 물건이나 장소는? 혹은 최고의 소비는?', answer_phase: 'before_reveal', zone: 'past' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000005', position: 2, text: '작년의 나라면 안 했을 일, 올해 해 본 것은?', answer_phase: 'before_reveal', zone: 'past' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000006', position: 3, text: '올해 나를 가장 성장하게 한 사건과 그렇게 생각한 이유는?', answer_phase: 'before_reveal', zone: 'past' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000007', position: 4, text: '상대방이 성장했다고 느꼈던 부분과 이유는?', answer_phase: 'before_reveal', zone: 'past' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000008', position: 5, text: '함께 했던 시간 중 가장 좋았던 것은?', answer_phase: 'before_reveal', zone: 'past' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000002', position: 6, text: '요즘 하루 중 기다려지는 일이 있나요?', answer_phase: 'before_reveal', zone: 'present' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000009', position: 7, text: '1년 전 나를 오늘의 내가 만난다면 어떤 말을 해주고 싶나요?', answer_phase: 'before_reveal', zone: 'present' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000010', position: 8, text: '2026년 올해의 나는, 내가 추구하는 삶에 얼마나 가까워졌나요?', answer_phase: 'before_reveal', zone: 'present' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000003', position: 9, text: '내년 크리스마스, 어디서 누구와 무엇을 하고 있을까?', answer_phase: 'before_reveal', zone: 'future' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000011', position: 10, text: '내년에 만들고 싶은 습관이나 이루고 싶은 것이 있나요?', answer_phase: 'before_reveal', zone: 'future' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000012', position: 11, text: '2027년 내가 해봤으면 하는 한가지? 완전 새로운 시도 한가지!', answer_phase: 'before_reveal', zone: 'future' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000004', position: 12, text: '오늘 받은 선물은 무엇인가요?', answer_phase: 'after_reveal', zone: null }
 ];
 
 /** 사람 아이콘(계약 answers "사람 아이콘"). 모의 값은 고정이다(서버 후보 뽑기는 흉내 내지 않는다) */
