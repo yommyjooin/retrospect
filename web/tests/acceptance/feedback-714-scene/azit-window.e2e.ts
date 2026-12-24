@@ -6,7 +6,7 @@
 // 기기 시각은 page.clock으로 정한다(가짜 API가 깐 시계를 그 시각에 멈춘다). 창은 README 공개 이름 [data-azit-window].
 import { expect, test, type Page } from "@playwright/test";
 import { useNormalBubbleEdition } from "../azit-bubble/hidden-edition";
-import { O, myRoom, ownerRoom, prepareMine, prepareVisit, roomPath } from "../azit-bubble/world";
+import { O, myIcon, myRoom, ownerRoom, prepareMine, prepareVisit, roomPath } from "../azit-bubble/world";
 import { AZIT_WINDOW, hide, only, runUntil, runUntilVisible, shot, viewportClip } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -15,6 +15,9 @@ test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ context }) => {
   await useNormalBubbleEdition(context);
 });
+
+/** 안내 말풍선 한 번 재생이 서는 글(flows 11 "안내 말풍선의 한 번 재생") */
+const WRITE_GUIDE = "눌러서 말풍선을 쓸 수 있어요";
 
 const windowEl = (p: Page) => p.locator(AZIT_WINDOW);
 
@@ -129,10 +132,18 @@ test.describe("the picture (F3 그림, 방 불빛 그대로)", () => {
     const win: string[] = [];
     const room: string[] = [];
     for (const [i, [band, at]] of times.entries()) {
+      // 방 틀은 GET /me/azit 응답보다 먼저 보인다. 응답 전에 시계를 돌리면 사람·안내 말풍선이 없거나 재생이 안 끝난 방이 찍힌다(#734).
+      // 응답이 오고 방 안의 내 아이콘이 보인 뒤에 시계를 돌린다
+      const loaded = page.waitForResponse(
+        (res) => res.request().method() === "GET" && new URL(res.url()).pathname === "/me/azit",
+      );
       if (i === 0) await openMineAt(page, at);
       else await reopenAt(page, at);
-      // 안내 말풍선 한 번 재생(4초)이 끝난 뒤 잰다
+      await (await loaded).finished();
+      await runUntilVisible(page, myIcon(page));
+      // 안내 말풍선 한 번 재생(4초)이 끝난 뒤 잰다. 재생은 쓰기 안내에서 선다(#691)
       await page.clock.runFor(6_000);
+      await expect(page.getByText(WRITE_GUIDE, { exact: true }), "안내 말풍선이 쓰기 안내에 섰다").toBeVisible();
       expect((await windowState(page)).time).toBe(band);
       const vp = await viewportClip(page);
       const b = await myRoom(page).boundingBox();
