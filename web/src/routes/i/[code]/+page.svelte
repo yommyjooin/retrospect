@@ -98,6 +98,7 @@
 		contributeQuestion,
 		deadlineLine,
 		deleteContributed,
+		createListDraft,
 		participantRows,
 		QuestionList,
 		type ContributeResult,
@@ -665,6 +666,8 @@
 	/** 질문 목록에서 ←로 돌아왔다: 질문 시트가 스크롤 자리와 "질문 보태기" 초점을 되돌린다 */
 	let restoreContribute = $state(false);
 	/** 질문 목록이 열려 있다. 공개 뒤에는 열지 않는다(공개 후 시트가 이 목록을 대신한다) */
+	/** 질문 목록에 쓴 글: 브라우저 뒤로가 목록을 닫아도 남는다(QuestionList `draft`) */
+	const listDraft = $state(createListDraft());
 	const contributeOpen = $derived(page.state.contribute === true && !revealed && season !== null && viewer !== null);
 	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
 	const contributeLine = $derived.by(() => {
@@ -1903,6 +1906,7 @@
 			rows={contributeRows}
 			open={viewer.contribute.canContribute}
 			topLine={contributeLine}
+			draft={listDraft}
 			onback={() => history.back()}
 			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone))}
 			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch))}

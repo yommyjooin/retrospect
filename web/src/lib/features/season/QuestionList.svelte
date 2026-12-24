@@ -17,7 +17,7 @@
 	import { contributeMessages as m } from './contribute-messages';
 	import type { ZoneWire } from './manage-wire';
 	import { zoneNames } from './owner-messages';
-	import type { ListRow } from './question-list';
+	import type { ListDraft, ListRow } from './question-list';
 	import { ZONES } from './question-sets';
 	import SwipeRow from './SwipeRow.svelte';
 	import ZonePicker from './ZonePicker.svelte';
@@ -28,6 +28,8 @@
 		open: boolean;
 		/** 맨 위 마감 한 줄. null이면 없다 */
 		topLine: string | null;
+		/** 열린 줄·쓴 칸의 글(부르는 쪽이 `createListDraft()`로 만들어 들고 있는다) */
+		draft: ListDraft;
 		onback: () => void;
 		/** 더하기: 성공하면 새 질문 id. 요청 뒤 목록을 다시 받는 일까지 부르는 쪽이 끝낸 뒤 돌려준다 */
 		onadd: (zone: ZoneWire, text: string) => Promise<ContributeResult>;
@@ -35,17 +37,15 @@
 		ondelete: (id: string) => Promise<ContributeResult>;
 	};
 
-	let { rows, open, topLine, onback, onadd, onsave, ondelete }: Props = $props();
+	let { rows, open, topLine, draft, onback, onadd, onsave, ondelete }: Props = $props();
 
 	const uid = $props.id();
 	const GLYPH = { past: 'hourglass', present: 'sun', future: 'star' } as const;
 	const MAX_VISIBLE = 30;
 
-	let openId = $state<string | null>(null);
-	let draftText = $state('');
-	let draftZone = $state<ZoneWire>('present');
-	let addZone = $state<ZoneWire | null>(null);
-	let addText = $state('');
+	// 쓴 글은 부르는 쪽이 들고 있는 `draft`에 둔다: 브라우저 뒤로(아이폰 가장자리 밀기)가 목록을 닫아도 글이 남아 다시 열면 그대로 있다
+	// (SvelteKit은 얕은 기록 사이의 뒤로를 막을 수 없다). 글을 말없이 잃지 않는다. 타이머 없음
+	const d = $derived(draft);
 	let fieldError = $state<{ key: string; text: string } | null>(null);
 	/** 목록 맨 위에 서는 한 줄(요청이 거절돼 줄이 바뀐 경우) */
 	let note = $state<string | null>(null);
@@ -59,17 +59,17 @@
 
 	const byZone = $derived(ZONES.map((z) => ({ zone: z, rows: rows.filter((r) => r.zone === z) })));
 	const full = $derived(rows.length >= MAX_VISIBLE);
-	const openRow = $derived(openId === null ? null : (rows.find((r) => r.id === openId) ?? null));
+	const openRow = $derived(d.openId === null ? null : (rows.find((r) => r.id === d.openId) ?? null));
 	const hasText = (s: string) => s.trim() !== '';
 
 	// 열려 있던 줄이 목록에서 사라졌다(주인이 보관·지움, 다른 기기에서 지움): 줄 상태를 접는다
 	$effect(() => {
-		if (openId !== null && openRow === null) openId = null;
+		if (d.openId !== null && openRow === null) d.openId = null;
 	});
 
 	/** 고친 열린 줄 또는 쓴 칸이 있다 */
 	const dirty = $derived(
-		(openRow !== null && (draftText.trim() !== openRow.text || draftZone !== openRow.zone)) || (addZone !== null && hasText(addText))
+		(openRow !== null && (d.draftText.trim() !== openRow.text || d.draftZone !== openRow.zone)) || (d.addZone !== null && hasText(d.addText))
 	);
 
 	/** 버릴 것이 있으면 확인 시트를 먼저 띄우고, 없으면 바로 한다 */
@@ -79,9 +79,9 @@
 	}
 
 	function clearEdit() {
-		openId = null;
-		addZone = null;
-		addText = '';
+		d.openId = null;
+		d.addZone = null;
+		d.addText = '';
 		fieldError = null;
 	}
 
@@ -95,16 +95,16 @@
 		guard(() => {
 			clearEdit();
 			revealedId = null;
-			openId = r.id;
-			draftText = r.text;
-			draftZone = r.zone;
+			d.openId = r.id;
+			d.draftText = r.text;
+			d.draftZone = r.zone;
 			void tick().then(() => document.getElementById(`${uid}-f-${r.id}`)?.focus());
 		});
 	}
 
 	function fold() {
 		if (busy) return;
-		const id = openId;
+		const id = d.openId;
 		guard(() => {
 			clearEdit();
 			if (id !== null) void focusRow(id);
@@ -116,15 +116,15 @@
 		guard(() => {
 			clearEdit();
 			revealedId = null;
-			addZone = zone;
-			addText = '';
+			d.addZone = zone;
+			d.addText = '';
 			void tick().then(() => document.getElementById(`${uid}-a-${zone}`)?.focus());
 		});
 	}
 
 	function cancelAdd() {
 		if (busy) return;
-		const zone = addZone;
+		const zone = d.addZone;
 		guard(() => {
 			clearEdit();
 			if (zone !== null) void tick().then(() => document.getElementById(`${uid}-add-${zone}`)?.focus());
@@ -142,9 +142,9 @@
 	}
 
 	async function submitAdd() {
-		const zone = addZone;
+		const zone = d.addZone;
 		if (busy || zone === null) return;
-		const text = addText.trim();
+		const text = d.addText.trim();
 		if (text === '') return fail(`add:${zone}`, 'invalid_text');
 		busy = true;
 		fieldError = null;
@@ -161,11 +161,11 @@
 	async function submitSave() {
 		const r = openRow;
 		if (busy || r === null) return;
-		const text = draftText.trim();
+		const text = d.draftText.trim();
 		if (text === '') return fail(r.id, 'invalid_text');
 		const patch: { text?: string; zone?: ZoneWire } = {};
 		if (text !== r.text) patch.text = text;
-		if (draftZone !== r.zone) patch.zone = draftZone;
+		if (d.draftZone !== r.zone) patch.zone = d.draftZone;
 		if (patch.text === undefined && patch.zone === undefined) {
 			clearEdit();
 			void focusRow(r.id);
@@ -257,7 +257,7 @@
 			<ul class="rows" aria-labelledby="{uid}-z-{g.zone}">
 				{#each g.rows as r (r.id)}
 					<li class:hot={hotId === r.id}>
-						{#if openId === r.id}
+						{#if d.openId === r.id}
 							{@const live = open && r.kind === 'mine'}
 							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 							<div class="card openrow" role="group" aria-label={m.openRowName(r.text)} onkeydown={onRowKey}>
@@ -265,16 +265,16 @@
 								<textarea
 									id="{uid}-f-{r.id}"
 									rows="3"
-									value={draftText}
+									value={d.draftText}
 									readonly={!live}
 									aria-invalid={fieldError?.key === r.id ? 'true' : undefined}
 									aria-describedby={fieldError?.key === r.id ? `${uid}-e-${r.id}` : undefined}
 									oninput={(e) => {
-										draftText = clampQuestionText(e.currentTarget.value);
-										if (draftText !== e.currentTarget.value) e.currentTarget.value = draftText;
+										d.draftText = clampQuestionText(e.currentTarget.value);
+										if (d.draftText !== e.currentTarget.value) e.currentTarget.value = d.draftText;
 									}}
 								></textarea>
-								{#if live}<ZonePicker bind:value={draftZone} label={m.zoneLabel} />{/if}
+								{#if live}<ZonePicker bind:value={d.draftZone} label={m.zoneLabel} />{/if}
 								{#if fieldError?.key === r.id}<p class="error" id="{uid}-e-{r.id}" role="alert">{fieldError.text}</p>{/if}
 								<div class="acts">
 									{#if live}
@@ -312,19 +312,19 @@
 					</li>
 				{/each}
 			</ul>
-			{#if addZone === g.zone}
+			{#if d.addZone === g.zone}
 				<div class="card addbox" role="group" aria-label={m.addRowName(zoneNames[g.zone])}>
 					<textarea
 						id="{uid}-a-{g.zone}"
 						rows="3"
 						aria-label={m.questionLabel}
-						value={addText}
+						value={d.addText}
 						readonly={!open}
 						aria-invalid={fieldError?.key === `add:${g.zone}` ? 'true' : undefined}
 						aria-describedby={fieldError?.key === `add:${g.zone}` ? `${uid}-e-add-${g.zone}` : undefined}
 						oninput={(e) => {
-							addText = clampQuestionText(e.currentTarget.value);
-							if (addText !== e.currentTarget.value) e.currentTarget.value = addText;
+							d.addText = clampQuestionText(e.currentTarget.value);
+							if (d.addText !== e.currentTarget.value) e.currentTarget.value = d.addText;
 						}}
 						onkeydown={(e) => {
 							if (e.key === 'Escape') {

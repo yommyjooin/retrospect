@@ -32,3 +32,14 @@ export function participantRows(questions: readonly SeasonQuestion[], meta: Read
 			};
 		});
 }
+
+/** 열린 줄·쓴 칸의 글. 목록을 닫아도(브라우저 뒤로) 남도록 부르는 쪽이 `$state`로 들고 있는다 */
+export interface ListDraft {
+	openId: string | null;
+	draftText: string;
+	draftZone: ZoneWire;
+	addZone: ZoneWire | null;
+	addText: string;
+}
+
+export const createListDraft = (): ListDraft => ({ openId: null, draftText: '', draftZone: 'present', addZone: null, addText: '' });
