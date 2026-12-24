@@ -1,8 +1,9 @@
 // 남기기가 401(세션 끝남)을 받은 뒤의 로그인(#757). A의 글은 A의 답으로만 남는다.
 // 문장과 근거는 README.md의 표에 있다.
 import { expect, test } from "@playwright/test";
-import { draftKeys } from "../auth-check-failure/helpers";
+import { draftKeys, localStorageText } from "../auth-check-failure/helpers";
 import { phoneLogin, settle } from "../auth-late-check/helpers";
+import { nicknameConfirm, nicknameField } from "../flow-01/helpers";
 import { skipButton } from "../flow-03-reveal/helpers";
 import { loginSheet, sheetCloseIn } from "../read-sheet-login/helpers";
 import {
@@ -24,6 +25,7 @@ import {
   esc,
   leaveButton,
   loginHere,
+  newcomer,
   look,
   only,
   openTab,
@@ -327,10 +329,11 @@ for (const way of ["phone", "kakao"] as const) {
   }
 }
 
-for (const [name, way, reload] of [
-  ["phone", "phone", false],
-  ["kakao", "kakao", false],
-  ["phone_with_a_reload_between", "phone", true],
+for (const [name, way, between] of [
+  ["phone", "phone", "reopen"],
+  ["kakao", "kakao", "reopen"],
+  ["phone_with_a_reload_between", "phone", "reload"],
+  ["phone_in_the_same_writer", "phone", "nothing"],
 ] as const) {
   test(`new_text_written_after_emptying_the_401_text_is_left_as_the_new_account__${name}`, async ({
     context,
@@ -345,13 +348,13 @@ for (const [name, way, reload] of [
     await closeLoginSheet(t, BODY);
     // 글이 비는 순간 주인을 잊는다(PM 결정 12-25)
     await paper(t.a).fill("");
-    await closeAll(t.a);
-    if (reload) {
+    if (between !== "nothing") await closeAll(t.a);
+    if (between === "reload") {
       await t.a.reload();
       await expect(tree(t.a)).toBeVisible();
       await settle(t.a, t.tracker);
     }
-    await openWriter(t.a, 1);
+    if (between !== "nothing") await openWriter(t.a, 1);
     await expect(paper(t.a)).toHaveValue("");
     await paper(t.a).fill(OWN);
     await leaveButton(t.a).click();
@@ -361,6 +364,100 @@ for (const [name, way, reload] of [
     await settle(t.a, t.tracker);
     expect(authorsOf(t, OWN)).toEqual([B.nickname]);
     expect(authorsOf(t, BODY)).toEqual([]);
+  });
+}
+
+for (const way of ["phone", "kakao"] as const) {
+  test(`new_text_written_logged_out_where_a_logged_in_account_had_emptied_its_text_is_left_as_whoever_logs_in__${way}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, {
+      loggedIn: A,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    await openYard(t);
+    await write(t.a, 1, BODY);
+    await expect.poll(() => localStorageText(t.a)).toContain(BODY);
+    await paper(t.a).fill("");
+    await expect.poll(() => localStorageText(t.a)).not.toContain(BODY);
+    await closeAll(t.a);
+    endSessionOnServer(t);
+    await t.a.reload();
+    await expect(tree(t.a)).toBeVisible();
+    await settle(t.a, t.tracker);
+    await openWriter(t.a, 1);
+    await expect(paper(t.a)).toHaveValue("");
+    await paper(t.a).fill(OWN);
+    await leaveButton(t.a).click();
+    await expect(phoneLogin(t.a)).toBeVisible();
+    await WAYS[way](t, B);
+    await expect(toast(t.a, LEFT)).toBeVisible();
+    await settle(t.a, t.tracker);
+    expect(authorsOf(t, OWN)).toEqual([B.nickname]);
+    expect(t.world.sent(LEAVE)).toBe(1);
+  });
+}
+
+const NEW_NAME = "새사람";
+
+/** 번호로 로그인한 새 계정이 닉네임 짓기 시트를 닫는다 */
+async function loginAndCloseNaming(
+  t: Yard,
+  how: "close_button" | "browser_back",
+): Promise<void> {
+  await loginHere(t, newcomer(t));
+  await expect(nicknameField(t.a)).toBeVisible();
+  const naming = t.a.getByRole("dialog").filter({ has: nicknameField(t.a) });
+  if (how === "close_button") await sheetCloseIn(naming).click();
+  else await t.a.goBack();
+  await expect(nicknameField(t.a)).toHaveCount(0);
+}
+
+async function leaveWithNewName(t: Yard): Promise<void> {
+  await leaveButton(t.a).click();
+  await expect(nicknameField(t.a)).toBeVisible();
+  await nicknameField(t.a).fill(NEW_NAME);
+  await nicknameConfirm(t.a).click();
+  await expect(toast(t.a, LEFT)).toBeVisible();
+  await settle(t.a, t.tracker);
+}
+
+for (const how of ["close_button", "browser_back"] as const) {
+  test(`leave_401_then_a_new_account_closing_the_naming_sheet_finds_no_old_text_and_leaves_only_its_own__${how}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, {
+      loggedIn: A,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    await openYard(t);
+    await leaveMeets401(t);
+    await loginAndCloseNaming(t, how);
+    await expectNothingLeft(t);
+    await expect(t.a.getByText(BODY)).toHaveCount(0);
+    expect(await localStorageText(t.a)).not.toContain(BODY);
+    await openWriter(t.a, 1);
+    await expect(paper(t.a)).toHaveValue("");
+    await paper(t.a).fill(OWN);
+    await leaveWithNewName(t);
+    expect(authorsOf(t, OWN)).toEqual([NEW_NAME]);
+    expect(authorsOf(t, BODY)).toEqual([]);
+  });
+
+  test(`text_written_before_any_login_stays_in_the_writer_when_a_new_account_closes_the_naming_sheet__${how}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, { owner: HOST, answers: [friend] });
+    await openYard(t);
+    await writeAndAskLogin(t.a, 1, BODY);
+    await loginAndCloseNaming(t, how);
+    await expect(paper(t.a)).toHaveValue(BODY);
+    expect(t.world.sent(LEAVE)).toBe(0);
+    await leaveWithNewName(t);
+    expect(authorsOf(t, BODY)).toEqual([NEW_NAME]);
+    expect(t.world.sent(LEAVE)).toBe(1);
   });
 }
 

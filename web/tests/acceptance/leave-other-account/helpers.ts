@@ -97,6 +97,8 @@ export class World {
   readonly owner: Account;
   readonly rows: Row[] = [];
   readonly seen = new Set<string>();
+  /** 닉네임을 아직 짓지 않은 계정의 id. POST /me/profile이 성공하면 빠진다 */
+  readonly unnamed = new Set<string>();
   constructor(
     readonly api: FakeApi,
     o: WorldOptions,
@@ -134,8 +136,9 @@ export class World {
     api.loggedIn = account !== null;
     api.isNewUser = false;
     if (account === null) return;
-    api.nickname = account.nickname;
-    api.icon = account.icon;
+    const unnamed = this.unnamed.has(account.id);
+    api.nickname = unnamed ? null : account.nickname;
+    api.icon = unnamed ? null : account.icon;
     (api as { userId: string }).userId = account.id;
     const s = this.season;
     api.owned.splice(0);
@@ -298,6 +301,14 @@ export class World {
         },
       };
     });
+    this.api.on("POST /me/profile", (call, api) => {
+      const reply = api.defaultReply(call);
+      if (reply.status === 201 && this.account !== null) {
+        this.account.nickname = api.nickname ?? "";
+        this.unnamed.delete(this.account.id);
+      }
+      return reply;
+    });
     this.api.on("GET /auth/me", () =>
       this.account === null
         ? unauthorized
@@ -357,6 +368,13 @@ export async function openTab(
 /** 기념품 도착 장면은 여기서 보지 않는다(../azit-tab/arrival.e2e.ts) */
 export const skipKeepsake = (p: Page) =>
   p.evaluate((key) => localStorage.setItem(key, "1"), keepsakeKey(2026));
+
+/** 닉네임을 아직 짓지 않은 새 계정 */
+export function newcomer({ world }: Yard): Account {
+  const who = person(5, "");
+  world.unnamed.add(who.id);
+  return who;
+}
 
 /** 열린 로그인 시트에서 번호로 로그인한다 */
 export async function loginHere(
