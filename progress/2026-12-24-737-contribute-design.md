@@ -42,6 +42,32 @@
 - 자리 계산은 `add_question`이 쓰는 `_inserted_at_zone_end`, `_numbered`, `_renumber`를 그대로 쓴다. UNIQUE `(season_id, position)`은 `DEFERRABLE INITIALLY IMMEDIATE`라 한 문장 UPDATE가 겹쳐도 된다.
 - 참여자 판정: seasons는 answers를 import할 수 없다(방향 `answers → seasons`). 같은 판정(`rules.is_participant`)의 SQL 사본을 seasons에 `_` 이름으로 두고, 단위 테스트가 DB로 `answers.rules.is_participant`와 같은지 묶는다(backend.md 0절 "규칙의 사본").
 
+## 2a. 엔드포인트별 문장 목록 (계약 "성능" 숫자 안)
+
+보태기 세 엔드포인트. 잠금 아래 문장은 "잠금 아래" 칸으로 센다(상한: 참여자 EXISTS 1, 글 읽기 1, 집계 1, 자리 만들기·넣기 2 이하). 잠금 아래에서 바깥 호출은 없다. 글 규칙·욕설 거르기·비교 키는 잠금 전에 메모리에서 계산한다.
+
+| 엔드포인트 | 잠금 전 | 시즌 잠금 | 잠금 아래 | 합계 (상한 8) |
+|---|---|---|---|---|
+| POST | 세션, 계정 행 (2) | 시즌 찾기+`FOR UPDATE` (1) | 참여자 `EXISTS`, 질문 행 읽기(글+수+최대 `position`을 한 문장으로 합침. 계약의 3문장을 1문장으로), 자리 밀기 `UPDATE`(필요할 때), `INSERT` (최대 4) | 7 |
+| PATCH | 2 | 1 | 질문 행 읽기, 답 있음 `EXISTS(question_id=$1)`, `UPDATE`(글·구역·자리, 한 문장), 자리 밀기(구역이 바뀔 때) (최대 4) | 7 |
+| DELETE | 2 | 1 | 질문 행 읽기, 답 있음 `EXISTS`, `DELETE`, 남은 행 다시 매기기 (4) | 7 |
+| GET summary | 지금 그대로 | 없음 | 없음 | 지금 그대로. 보탠 질문 0개든 29개든 같다 |
+| GET `/seasons/{id}`, `/seasons` | 지금 그대로 | | | 지금 그대로. 스칼라 하위 질의라 문장이 늘지 않는다 |
+| GET `/invites/{code}` | | | | 바뀌지 않는다(보탠 사람을 읽지 않는다) |
+
+N+1 판정(S1 대 S2): 문장 목록이 질문 수와 상관없는 고정 문장이라 같다. 30개 질문 시즌에서도 `added_by_nickname`은 같은 문장 안 하위 질의다.
+
+## 2b. 인덱스 후보 4개 판단
+
+| 후보 | 판단 | 이유와 확인 |
+|---|---|---|
+| `questions(added_by_user_id)` 부분 인덱스 | **만든다** | 1절. FK `SET NULL`과 3a 잠금 문장이 쓴다. generic plan EXPLAIN으로 FK 문장이 쓰는지 확인 |
+| `answers(question_id)` 존재 판정 | **새 인덱스 없음** | `UNIQUE(question_id, user_id)`가 앞 열 `question_id`로 덮는다. `EXISTS`는 Index Only Scan `LIMIT 1`이다(`has_answers`가 이미 쓰는 길). EXPLAIN으로 확인 |
+| 참여자 `EXISTS`용 `answers(user_id, …)` | **새 인덱스 없음(측정 뒤 재검토)** | 지금 `ix_answers_user_id`에서 계정의 답(수십~수천 행)을 읽어 질문을 `pk`로 조인하거나, 시즌 질문 200행 이하에서 `uq_answers(question_id,user_id)`를 찌른다. 둘 다 시즌·계정 하나 범위다. `answers`는 공개일에 쓰기가 몰리는 표라 인덱스를 늘리면 쓰기 비용이 든다. 답 5천 개 계정으로 측정해 느리면(db-reviewer가 정한 시간 기준) `(user_id, question_id) INCLUDE (is_private)`를 다시 논의 |
+| `UNIQUE(season_id, position)` | **충분** | 시즌 질문 200행 이하를 이 인덱스로 읽는다. 같은 글 비교(파이썬)와 30개 셈(파이썬)에 다른 인덱스가 없어도 된다 |
+
+EXPLAIN 판정: 문장마다 시즌 하나 범위 밖의 Seq Scan이 없다(`questions`·`answers`·`users` 전체 읽기 없음). 공개일 부하 데이터에서도 한 번 돌린다.
+
 ### "답 있음", "내 것", "locked"를 질문 수와 상관없이 한 번에 얻는 모양
 
 SeasonDetail(주인 전용): 질문 행을 읽는 문장 안에서 질문마다 `EXISTS(SELECT 1 FROM answers a WHERE a.question_id = q.id) AS has_answers`(지금과 같다)와 `(SELECT u.nickname FROM users u WHERE u.id = q.added_by_user_id) AS added_by_nickname`. 조인이 아니라 스칼라 하위 질의로 쓴다. 이유: `GET /seasons`는 여러 시즌의 질문을 한 번에 읽어, 플래너가 `users` 전체를 해시 조인할 위험을 없앤다. 하위 질의는 항상 `pk_users` 한 행 조회이고 `NULL` 키는 바로 끝난다.
@@ -67,15 +93,14 @@ WHERE q.season_id = :sid AND q.added_by_user_id IS NOT NULL AND (<viewable>)
 
 잠금 순서: 계정 행(호출자) → RETR → 내가 주인인 시즌 RETA(키순, 지금과 같음) → **시즌 행 `FOR UPDATE`(주인 ∪ 보탠, id 순)** → 데이터 행.
 
-| 단계 | 문장 | 비고 |
+| # | 문장 | 비고 |
 |---|---|---|
-| 잠금 전 | `SELECT DISTINCT season_id FROM questions WHERE added_by_user_id = :u` | 부분 인덱스 |
-| 잠금 | `SELECT id FROM seasons WHERE id = ANY(:ids) ORDER BY id FOR UPDATE` | `ids` = 주인 ∪ 보탠. 보탠 시즌이 없으면 이 문장은 지금처럼 RETA만(문장 추가 없음) |
-| 1(내 답 지움) 뒤 | 보탠 질문 읽기: `SELECT q.id, q.season_id, q.state, q.answer_phase, EXISTS(답) FROM questions q WHERE added_by_user_id = :u` | 답 있음은 남의 답만 남아 있다 |
-| 같은 때 | `SELECT season_id, count(*) FROM questions WHERE season_id = ANY(:sids) AND state='visible' AND answer_phase='before_reveal' GROUP BY season_id` | 마지막 질문 판정 |
-| 3a | `DELETE FROM questions WHERE id = ANY(:ids)` 한 문장, 이어서 영향받은 시즌 전체를 `row_number() OVER (PARTITION BY season_id ORDER BY position)`로 한 문장에 다시 매김 | 반복문 안 쿼리 없음 |
+| 1 | 시즌 행 잠금: `SELECT id FROM seasons WHERE id IN (SELECT unnest(:owned) UNION SELECT season_id FROM questions WHERE added_by_user_id = :u) ORDER BY id FOR UPDATE` | `:owned`는 지금 `_lock_seasons`가 이미 읽은 주인 시즌 id. 새 문장 없이 보탠 시즌 찾기와 잠금을 한 문장에 합침. 성공 1(내 답 지우기) 앞에 둔다 |
+| 2 | 성공 1(내 답 지움) 뒤 판정 읽기: `WITH mine AS (보탠 질문 id, season_id, state, answer_phase), vis AS (대상 시즌별 보이는 공개 전 질문 수, GROUP BY) SELECT m.*, EXISTS(답) AS has_answers, v.n FROM mine m LEFT JOIN vis v` | 답 있음은 남의 답만 남아 있다. 개수 없음. 파이썬이 남길 것과 지울 것을 가른다 |
+| 3 | `DELETE FROM questions WHERE id = ANY(:ids)` | 지울 것이 없으면 보내지 않음 |
+| 4 | 영향받은 시즌 전체를 `row_number() OVER (PARTITION BY season_id ORDER BY position)`로 한 문장에 다시 매김 | 지울 것이 없으면 보내지 않음 |
 
-문장 수는 보탠 질문 수와 상관없이 상수(최대 6개 추가)다. 보탠 질문이 없는 계정은 `DISTINCT season_id` 한 문장만 늘어난다.
+3a 단계는 최대 4문장(계약 상한 5)이고 대상 질문 수·시즌 수와 상관없다. 보탠 질문이 없는 계정은 1(잠금)과 2만 보낸다(1은 주인 시즌이 없으면 보내지 않는다). 시즌 행 잠금은 `FOR UPDATE`다.
 계정 행을 지울 때 FK가 남은 보탠 질문의 `added_by_user_id`를 `NULL`로 만든다(부분 인덱스 사용 확인 필요).
 
 ## 4. 욕설 거르기와 import 경계
