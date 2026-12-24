@@ -118,7 +118,12 @@ async def test_an_account_whose_answers_are_all_private_gets_summary_null_before
     await make_all_of_a_private(auth_db, pw)
     go_to(aapi, pw, delta)
     s = aapi.summary_ok(pw.a, pw.code)
-    assert s["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
+    assert s["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+    }
     assert s["summary"] is None
     assert s["season"]["people_count"] == 3
 
@@ -285,7 +290,12 @@ async def test_an_owner_whose_answers_are_all_private_still_views_but_is_not_a_p
     )
     await force_private(auth_db, mine["id"])
     s = aapi.summary_ok(pw.owner, pw.code)
-    assert s["viewer"] == {"is_owner": True, "is_participant": False, "reveal_seen": False}
+    assert s["viewer"] == {
+        "is_owner": True,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+    }
     # 주인은 원래 볼 수 있는 계정이다: 요약과 남의 답을 받고, 닉네임이 있으니 함께한 사람이다.
     assert s["summary"] is not None
     assert pw.owner.nickname in participant_names(aapi, pw.owner, pw.code)

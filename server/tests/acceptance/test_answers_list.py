@@ -365,6 +365,7 @@ async def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
         "is_owner": False,
         "is_participant": False,
         "reveal_seen": False,
+        "can_contribute": False,
     }
 
 

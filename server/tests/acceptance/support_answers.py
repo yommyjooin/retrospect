@@ -95,10 +95,13 @@ ANSWER_ITEM_KEYS = frozenset(
 # 계약 #44 "`GET /invites/{code}/summary`": 응답 키와 `SeasonSummary` 키는 정확히 이것뿐이다.
 SUMMARY_RESPONSE_KEYS = frozenset({"season", "viewer", "summary"})
 SUMMARY_KEYS = frozenset({"questions", "participants"})
-SUMMARY_QUESTION_KEYS = frozenset({"question_id", "has_mine"})
+# #737(answers 계약 "질문 보태기"): 질문 항목은 정확히 다섯 키다.
+SUMMARY_QUESTION_KEYS = frozenset(
+    {"question_id", "has_mine", "added_by_nickname", "added_by_me", "locked"}
+)
 PARTICIPANT_KEYS = frozenset({"nickname", "icon", "is_me"})  # `icon`은 #76 2a
-# 시즌 요약 `viewer`: 키는 정확히 이 셋이다(`reveal_seen`은 #76 3덩어리).
-VIEWER_KEYS = frozenset({"is_owner", "is_participant", "reveal_seen"})
+# 시즌 요약 `viewer`: 키는 정확히 이 넷이다(`reveal_seen`은 #76 3덩어리, `can_contribute`는 #737).
+VIEWER_KEYS = frozenset({"is_owner", "is_participant", "reveal_seen", "can_contribute"})
 
 
 def assert_season_summary(summary: object) -> dict[str, Any] | None:
@@ -112,6 +115,15 @@ def assert_season_summary(summary: object) -> dict[str, Any] | None:
         assert isinstance(q, dict) and set(q) == SUMMARY_QUESTION_KEYS, q
         assert str(uuid.UUID(q["question_id"])) == q["question_id"], q
         assert type(q["has_mine"]) is bool, q
+        # #737: 보탠 사람의 지금 닉네임 또는 null. `locked`는 내가 보탠 질문에만 bool이다.
+        by = q["added_by_nickname"]
+        assert by is None or (isinstance(by, str) and by), q
+        assert type(q["added_by_me"]) is bool, q
+        if q["added_by_me"]:
+            assert type(q["locked"]) is bool, q
+            assert isinstance(by, str), q
+        else:
+            assert q["locked"] is None, q
     assert isinstance(summary["participants"], list)
     for p in summary["participants"]:
         assert isinstance(p, dict) and set(p) == PARTICIPANT_KEYS, p
@@ -440,6 +452,11 @@ class AnswerApi(SeasonApi):
         assert set(body["viewer"]) == VIEWER_KEYS, body["viewer"]
         for key in VIEWER_KEYS:
             assert type(body["viewer"][key]) is bool, body["viewer"]
+        if body["viewer"]["can_contribute"]:
+            # #737: 보탤 수 있는 계정은 시즌 주인이 아닌 참여자다(그래서 요약을 받는다).
+            assert body["viewer"]["is_participant"] is True, body["viewer"]
+            assert body["viewer"]["is_owner"] is False, body["viewer"]
+            assert body["summary"] is not None, body
         assert_season_summary(body["summary"])
         if body["summary"] is not None:
             # 계약: `len(participants)`는 `season.people_count`와 같다.

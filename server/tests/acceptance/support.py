@@ -1098,8 +1098,11 @@ INVITE_SEASON_KEYS = frozenset(
 # 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase", "zone"}(#295 `zone`).
 QUESTION_KEYS = frozenset({"id", "position", "text", "answer_phase", "zone"})
 # #280: `SeasonDetail.questions` 항목에는 `archived`, `has_answers`를 더한다(일곱 키).
+# #737: `added_by_nickname`(str | null)을 더해 여덟 키다(seasons 계약 "`SeasonDetail`에 더하는 것").
 # `InviteSeason` 질문 항목은 다섯 키다.
-DETAIL_QUESTION_KEYS = QUESTION_KEYS | {"archived", "has_answers"}
+DETAIL_QUESTION_KEYS = QUESTION_KEYS | {"archived", "has_answers", "added_by_nickname"}
+# 질문 항목에서 bool이 아닌 더한 키(#737). 나머지 더한 키(`archived`, `has_answers`)는 bool이다.
+NULLABLE_TEXT_QUESTION_KEYS = frozenset({"added_by_nickname"})
 ANSWER_PHASES = ("before_reveal", "after_reveal")
 # 계약 seasons "질문 구역과 순서 (#295)" "구역 값": 세 값과 구역 순위.
 ZONES = ("past", "present", "future")
@@ -1133,8 +1136,11 @@ def assert_questions_shape(
     for q in questions:
         assert isinstance(q, dict), q
         assert set(q) == keys, q
-        for flag in keys - QUESTION_KEYS:
+        for flag in keys - QUESTION_KEYS - NULLABLE_TEXT_QUESTION_KEYS:
             assert type(q[flag]) is bool, q
+        for name in keys & NULLABLE_TEXT_QUESTION_KEYS:
+            # #737: 보탠 사람의 지금 닉네임 또는 null. 빈 문자열은 닉네임이 될 수 없다.
+            assert q[name] is None or (isinstance(q[name], str) and q[name]), q
         uuid.UUID(q["id"])
         assert type(q["position"]) is int, q
         assert q["answer_phase"] in ANSWER_PHASES, q

@@ -337,7 +337,12 @@ async def test_reveal_seen_stays_after_deleting_every_answer(
     await force_private(auth_db, pw.ids["c2"])
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
     s = aapi.summary_ok(pw.c, pw.code)
-    assert s["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": True}
+    assert s["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": True,
+        "can_contribute": False,
+    }
     assert s["summary"] is None
     assert [r["seen_at"] for r in await rows_of(auth_db, pw.c.user_id)] == [t]
     # 볼 수 있는 계정이 아니므로 다시 보내면 403이고, 기록은 그대로다.

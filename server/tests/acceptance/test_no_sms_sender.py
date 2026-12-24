@@ -371,7 +371,16 @@ def test_without_a_sender_seasons_invites_nickname_summary_and_answers_work(
     item = bare.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
     resp = bare.summary_ok(guest, code)
     assert resp["summary"] == {
-        "questions": [{"question_id": season["questions"][0]["id"], "has_mine": True}],
+        "questions": [
+            {
+                "question_id": season["questions"][0]["id"],
+                "has_mine": True,
+                # #737: 주인 질문은 보탠 사람이 없다.
+                "added_by_nickname": None,
+                "added_by_me": False,
+                "locked": None,
+            }
+        ],
         "participants": [
             {"nickname": "손님", "icon": guest_icon, "is_me": True},
             {"nickname": "주인", "icon": owner_icon, "is_me": False},

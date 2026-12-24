@@ -93,7 +93,12 @@ def test_the_owner_opens_the_summary_of_a_private_season(
     aapi: AnswerApi, solo: SettingsWorld
 ) -> None:
     body = aapi.summary_ok(solo.owner, solo.code)
-    assert body["viewer"] == {"is_owner": True, "is_participant": False, "reveal_seen": False}
+    assert body["viewer"] == {
+        "is_owner": True,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+    }
     assert body["summary"] is not None
     assert [q["question_id"] for q in body["summary"]["questions"]] == [
         solo.q_before,
@@ -111,7 +116,12 @@ def test_the_private_summary_for_the_owner_equals_the_link_summary(aapi: AnswerA
     a = aapi.summary_ok(owner, link.code)
     b = aapi.summary_ok(owner, private.code)
     assert strip_codes(a) == strip_codes(b)
-    assert b["viewer"] == {"is_owner": True, "is_participant": True, "reveal_seen": False}
+    assert b["viewer"] == {
+        "is_owner": True,
+        "is_participant": True,
+        "reveal_seen": False,
+        "can_contribute": False,
+    }
     assert b["season"]["people_count"] == 1
 
 

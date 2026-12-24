@@ -185,10 +185,42 @@ def test_the_summary_season_carries_the_theme_like_the_invite_endpoint(
 @pytest.mark.parametrize(
     ("kind", "flags"),
     [
-        ("owner", {"is_owner": True, "is_participant": False, "reveal_seen": False}),
-        ("p1", {"is_owner": False, "is_participant": True, "reveal_seen": False}),
-        ("p2", {"is_owner": False, "is_participant": True, "reveal_seen": False}),
-        ("stranger", {"is_owner": False, "is_participant": False, "reveal_seen": False}),
+        (
+            "owner",
+            {
+                "is_owner": True,
+                "is_participant": False,
+                "reveal_seen": False,
+                "can_contribute": False,
+            },
+        ),
+        (
+            "p1",
+            {
+                "is_owner": False,
+                "is_participant": True,
+                "reveal_seen": False,
+                "can_contribute": False,
+            },
+        ),
+        (
+            "p2",
+            {
+                "is_owner": False,
+                "is_participant": True,
+                "reveal_seen": False,
+                "can_contribute": False,
+            },
+        ),
+        (
+            "stranger",
+            {
+                "is_owner": False,
+                "is_participant": False,
+                "reveal_seen": False,
+                "can_contribute": False,
+            },
+        ),
     ],
 )
 def test_viewer_flags_tell_owner_and_participant(
@@ -203,6 +235,7 @@ def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: A
         "is_owner": True,
         "is_participant": True,
         "reveal_seen": False,
+        "can_contribute": False,
     }
 
 
@@ -580,7 +613,12 @@ def test_an_owner_without_a_nickname_is_not_among_the_people_who_took_part(
     season = aapi.new_season(owner, ["무엇이 고마웠나요?"])
     code, qid = season["invite_code"], season["questions"][0]["id"]
     resp = aapi.summary_ok(owner, code)
-    assert resp["viewer"] == {"is_owner": True, "is_participant": False, "reveal_seen": False}
+    assert resp["viewer"] == {
+        "is_owner": True,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+    }
     assert resp["summary"]["participants"] == []
     assert resp["season"]["people_count"] == 0
     aapi.answer(guest, code, qid, "따뜻한 저녁")
@@ -688,7 +726,12 @@ async def test_an_account_that_deleted_all_its_answers_gets_summary_null(
     clock.set(tw.reveal + timedelta(days=1))
     r = aapi.summary(tw.p2.token, tw.code)
     resp = aapi.summary_ok(tw.p2, tw.code)
-    assert resp["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
+    assert resp["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": False,
+        "can_contribute": False,
+    }
     assert resp["summary"] is None
     assert tw.p1.nickname and tw.p1.nickname not in r.text
     assert r.json()["season"]["owner_nickname"] == tw.owner.nickname  # #99 유일한 예외
