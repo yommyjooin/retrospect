@@ -270,11 +270,11 @@ describe('새 확인에 밀린 로그인(계약 6)', () => {
 		expect(s.auth.status).toBe('in');
 		expect(s.auth.userId).toBe('u1');
 		expect(s.auth.nickname).toBe('솔방울');
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 		await check;
 		await flush();
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 	});
 
@@ -292,11 +292,11 @@ describe('새 확인에 밀린 로그인(계약 6)', () => {
 		await respond('/me/profile', profile200('솔방울'));
 		await login;
 		expect(s.auth.status).toBe('in');
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 		await check;
 		await flush();
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 	});
 
 	it('login_superseded_by_new_check_of_another_account_alerts_only_that_account', async () => {
@@ -310,11 +310,11 @@ describe('새 확인에 밀린 로그인(계약 6)', () => {
 		expect(s.auth.status).toBe('in');
 		expect(s.auth.userId).toBe('u2');
 		expect(s.auth.nickname).toBe('귤껍질');
-		expect(emitLogin.mock.calls).toEqual([['u2']]);
+		expect(emitLogin.mock.calls).toEqual([['u2', 'check']]);
 		expect(loginNotices()).toBe(1);
 		await check;
 		await flush();
-		expect(emitLogin.mock.calls).toEqual([['u2']]);
+		expect(emitLogin.mock.calls).toEqual([['u2', 'check']]);
 	});
 
 	it('login_discarded_by_logout_ends_without_changing_state_or_alerting', async () => {
@@ -349,7 +349,7 @@ describe('버려진 응답은 로그인 알림을 보내지 않는다(계약 2, 
 		await flush();
 		expect(s.auth.status).toBe('in');
 		expect(s.auth.userId).toBe('u2');
-		expect(emitLogin.mock.calls).toEqual([['u2']]);
+		expect(emitLogin.mock.calls).toEqual([['u2', 'this-tab']]);
 	});
 
 	it('check_profile_discarded_by_new_check_sends_no_login_alert_and_does_not_set_in', async () => {

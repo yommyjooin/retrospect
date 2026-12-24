@@ -1,0 +1,210 @@
+// 마당이 로그인한 계정에 따라 받는 값(시즌 요약, 내 답, 남의 답)을 한 곳에 둔다(#754, 설계 메모 9절).
+// - 값마다 받을 때의 로그인 표(`loginTicket()`)를 붙여 둔다. 읽을 때 표가 지금과 다르면 로그인 전 모습(없음)을 준다.
+//   그래서 앞 계정의 값은 비우는 코드 없이도 화면에 나오지 않는다.
+// - 늦은 응답은 `#commit` 한 곳에서 버린다: 표가 지금과 다르거나, 더 늦게 보낸 요청이 있으면 쓰지 않는다. 부르는 쪽은 규칙을 모른다.
+// - 쓰기(남기기·고치기·지우기) 요청은 `write()`로 감싼다: 보내기 직전에 글의 주인을 견주고, 응답이 올 때 표를 견준다.
+// 서버를 부르는 함수는 만들 때 받는다(기능 폴더 경계: yard는 season·answer의 구현을 import하지 않는다).
+import { loginTicket, markLoggedOut } from '#lib/features/auth/index.js';
+import type { OwnAnswer, ReadAnswer, SeasonAnswers } from '#lib/features/answer/index.js';
+import type { SeasonViewer, ViewerResult } from '#lib/features/season/index.js';
+
+export type AnswersState = 'ready' | 'loading' | 'failed';
+
+export interface YardLoaders {
+	loadViewer(code: string): Promise<ViewerResult>;
+	loadMyAnswers(code: string): Promise<OwnAnswer[] | null>;
+	loadSeasonAnswers(code: string): Promise<SeasonAnswers | null>;
+}
+
+interface Box {
+	readonly ticket: string;
+	readonly viewer: SeasonViewer | null;
+	readonly myAnswers: OwnAnswer[];
+	readonly readable: ReadAnswer[];
+	readonly answersState: AnswersState;
+}
+
+const empty = (ticket: string): Box => ({ ticket, viewer: null, myAnswers: [], readable: [], answersState: 'ready' });
+/** 로그인 표가 다를 때 읽는 쪽이 보는 값: 로그인 전 모습 */
+const NONE = empty('anon');
+
+/** 쓰기 요청의 결과. stale이면 보낸 때와 응답 때 로그인 표가 다르다(sameAccount: 그래도 같은 계정이다) */
+export type WriteResult<T> =
+	| { readonly kind: 'done'; readonly value: T }
+	| { readonly kind: 'stale'; readonly sameAccount: boolean }
+	| { readonly kind: 'blocked' };
+
+export class YardData {
+	#box = $state.raw<Box>(NONE);
+	#seq = 0;
+	#latest: Promise<void> = Promise.resolve();
+	/** 가장 늦게 나간 `refresh`의 순서 */
+	#lastRefresh = 0;
+	readonly #loaders: YardLoaders;
+
+	constructor(loaders: YardLoaders) {
+		this.#loaders = loaders;
+	}
+
+	#now(): Box {
+		return this.#box.ticket === loginTicket() ? this.#box : NONE;
+	}
+
+	get viewer(): SeasonViewer | null {
+		return this.#now().viewer;
+	}
+	get myAnswers(): OwnAnswer[] {
+		return this.#now().myAnswers;
+	}
+	get readable(): ReadAnswer[] {
+		return this.#now().readable;
+	}
+	get answersState(): AnswersState {
+		return this.#now().answersState;
+	}
+
+	/** 지금 로그인 표 */
+	ticket(): string {
+		return loginTicket();
+	}
+
+	/** 다른 마당으로 옮겼거나 처음부터 다시 연다: 앞서 나간 요청의 응답은 모두 버리고 값을 비운다 */
+	reset(): void {
+		this.#seq += 1;
+		this.#box = empty(loginTicket());
+	}
+
+	/** 응답이 아직 쓸 만한가: 표가 같고 더 늦게 보낸 요청이 없다 */
+	#live(ticket: string, seq: number): boolean {
+		return ticket === loginTicket() && seq === this.#seq;
+	}
+
+	/** 값을 바꾸는 유일한 길. 표가 지금과 다르면 아무것도 하지 않는다 */
+	#commit(ticket: string, change: (box: Box) => Partial<Box>): boolean {
+		if (ticket !== loginTicket()) return false;
+		const base = this.#box.ticket === ticket ? this.#box : empty(ticket);
+		this.#box = { ...base, ...change(base), ticket };
+		return true;
+	}
+
+	/** 부분 고침(남기기 성공 뒤 목록에 끼우기 등). 보낼 때의 표를 줘야 한다 */
+	patch(ticket: string, change: (box: Readonly<Box>) => Partial<Omit<Box, 'ticket'>>): boolean {
+		return this.#commit(ticket, change);
+	}
+
+	/** [질문] 칸을 다시 받는 중 */
+	setLoading(): void {
+		this.#commit(loginTicket(), () => ({ answersState: 'loading' }));
+	}
+
+	/**
+	 * 요약과 내 답을 다시 받는다. keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다.
+	 * 더 늦게 나간 요청이 있거나 그사이 로그인 표가 바뀌었으면 응답 전체를 버린다(상태 코드와 상관없이)
+	 */
+	refresh(code: string, opts: { revealed: boolean; keep?: boolean }): Promise<void> {
+		const run = this.#refresh(code, opts);
+		this.#latest = run;
+		return run;
+	}
+
+	/** 더 늦게 나간 요청 때문에 버려졌으면 그 요청이 끝나기를 기다린다(진입이 지금 계정의 값으로 끝나게). 표가 바뀐 것이면 기다릴 것이 없다 */
+	#joinLatest(ticket: string, seq: number): Promise<void> {
+		return ticket === loginTicket() && this.#lastRefresh !== seq ? this.#latest : Promise.resolve();
+	}
+
+	async #refresh(code: string, opts: { revealed: boolean; keep?: boolean }): Promise<void> {
+		const ticket = loginTicket();
+		const seq = ++this.#seq;
+		this.#lastRefresh = seq;
+		if (ticket === 'anon') {
+			this.#box = empty(ticket);
+			return;
+		}
+		const keep = opts.keep === true;
+		const v = await this.#loaders.loadViewer(code);
+		if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
+		if (v.kind === 'unauthorized') {
+			markLoggedOut();
+			return;
+		}
+		if (v.kind !== 'ok') {
+			// 요약을 못 받아도 마당은 그린다(로그인 전과 같은 모습). 내 답을 모르니 [질문] 칸은 불러오지 못함
+			if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
+			return;
+		}
+		const viewer = v.value;
+		this.#commit(ticket, () => ({ viewer }));
+		const reads = opts.revealed && (viewer.isParticipant || viewer.isOwner);
+		if (reads) {
+			// 공개 후 읽는 사람: 내 답과 남의 공개된 답을 한 번에(#201). 실패하면 읽기 시트에 Q7-19
+			const all = await this.#loaders.loadSeasonAnswers(code);
+			if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
+			if (all !== null) this.#commit(ticket, () => ({ myAnswers: all.mine, readable: all.all, answersState: 'ready' }));
+			else if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
+			return;
+		}
+		// 함께한 사람이 아니어도(나만 보는 답만 있어도) 로그인했으면 내 답을 받는다(answer_list_scope "mine", #420 P7)
+		if (!viewer.isParticipant) this.#commit(ticket, () => ({ readable: [] }));
+		const list = await this.#loaders.loadMyAnswers(code);
+		if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
+		if (list !== null) this.#commit(ticket, () => ({ myAnswers: list, answersState: 'ready' }));
+		else if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
+	}
+
+	/**
+	 * 혼자 시즌 마당의 요약·내 답을 받아 놓는다(#431). 요약을 이미 받았다(summary). 요약을 못 받으면 내 답을 모르니 [질문] 칸은 불러오지 못함.
+	 * 요약 응답의 표는 `ticket`(요약을 보내기 전에 잡은 값)이다
+	 */
+	async applySolo(
+		code: string,
+		ticket: string,
+		summary: ViewerResult,
+		base: SeasonViewer,
+		revealed: boolean
+	): Promise<void> {
+		if (ticket !== loginTicket()) return;
+		const seq = ++this.#seq;
+		if (summary.kind !== 'ok') {
+			this.#commit(ticket, () => ({ viewer: base, myAnswers: [], answersState: 'failed' }));
+			return;
+		}
+		const sv = summary.value;
+		// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답"이다(#424)
+		const viewer: SeasonViewer = {
+			...base,
+			isParticipant: sv.isParticipant,
+			answered: sv.answered,
+			hasNewAnswers: sv.hasNewAnswers,
+			revealSeen: sv.revealSeen
+		};
+		this.#commit(ticket, () => ({ viewer }));
+		const mineList = await this.#loaders.loadMyAnswers(code);
+		if (!this.#live(ticket, seq)) return;
+		this.#commit(ticket, () => ({ myAnswers: mineList ?? [], answersState: mineList === null ? 'failed' : 'ready' }));
+		// 공개 뒤: 읽기 시트·넘겨보기가 쓰는 답 목록(주인은 내 답뿐이다)
+		if (revealed && mineList !== null) {
+			const all = await this.#loaders.loadSeasonAnswers(code);
+			if (!this.#live(ticket, seq)) return;
+			if (all !== null) this.#commit(ticket, () => ({ myAnswers: all.mine, readable: all.all }));
+			else this.#commit(ticket, () => ({ answersState: 'failed' }));
+		}
+	}
+
+	/**
+	 * 쓰기 요청(남기기·고치기·나만 보기·지우기)을 보낸다. 보내기 직전에 `blocked()`가 참이면(글의 주인이 지금 계정이 아니다) 보내지 않는다.
+	 * 응답이 올 때 로그인 표가 보낼 때와 다르면 결과를 `stale`로 돌려준다: 부르는 쪽은 화면·토스트·띠·이동을 하지 않는다.
+	 * 성공을 포함한 모든 응답 앞에서, 이 쓰기 전에 나간 읽기 응답은 버린다(방금 쓴 답이 사라지지 않는다)
+	 */
+	async write<T>(run: () => Promise<T>, blocked?: () => boolean): Promise<WriteResult<T>> {
+		if (blocked?.() === true) return { kind: 'blocked' };
+		const ticket = loginTicket();
+		const value = await run();
+		const now = loginTicket();
+		if (ticket !== now) {
+			// 같은 계정으로 다시 로그인했는가는 세대를 뺀 계정 id로 안다
+			return { kind: 'stale', sameAccount: ticket !== 'anon' && now !== 'anon' && ticket.split('|')[1] === now.split('|')[1] };
+		}
+		this.#seq += 1;
+		return { kind: 'done', value };
+	}
+}

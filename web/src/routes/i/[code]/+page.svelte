@@ -67,6 +67,7 @@
 		checkSession,
 		recheckSession,
 		type AuthStatus,
+		loginTicket,
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
@@ -106,8 +107,7 @@
 		type ZoneWire,
 		type InviteSeason,
 		type LoadFailure,
-		type SeasonQuestion,
-		type SeasonViewer
+		type SeasonQuestion
 	} from '#lib/features/season/index.js';
 	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
@@ -130,6 +130,7 @@
 		showsNewAnswerSparkle,
 		sparklesMe,
 		Yard,
+		YardData,
 		type EntryBubble,
 		type EntryChoice
 	} from '#lib/features/yard/index.js';
@@ -143,10 +144,15 @@
 	let view = $state<View>('loading');
 	let failure = $state<LoadFailure>('server');
 	let season = $state<InviteSeason | null>(null);
-	let viewer = $state<SeasonViewer | null>(null);
-	let myAnswers = $state<OwnAnswer[]>([]);
+	/**
+	 * 로그인한 계정에 따라 받는 값(요약·내 답·남의 답). 값마다 받을 때의 로그인 표가 붙어 있어 표가 다르면 로그인 전 모습으로 읽힌다.
+	 * 쓰는 길은 `data`의 메서드뿐이다(#754)
+	 */
+	const data = new YardData({ loadViewer, loadMyAnswers, loadSeasonAnswers });
+	const viewer = $derived(data.viewer);
+	const myAnswers = $derived(data.myAnswers);
 	/** [질문] 칸 불러오기(내 답 목록과 나만 보기 상태). failed면 시트에 2-6 */
-	let answersState = $state<'ready' | 'loading' | 'failed'>('ready');
+	const answersState = $derived(data.answersState);
 	let bubble = $state<EntryBubble>(null);
 	/** 둘러보기(#462): 이번 진입에 띄울 판(시트가 닫히면 시작). tourOn: 떠 있다 */
 	let tourKind = $state<TourKind | null>(null);
@@ -155,7 +161,7 @@
 	/** 공개 후 모양으로 그린다(#201). 들어올 때 정한다 */
 	let revealed = $state(false);
 	/** 공개 후 읽을 수 있는 답(읽는 사람만, loadSeasonAnswers) */
-	let readable = $state<ReadAnswer[]>([]);
+	const readable = $derived(data.readable);
 	/** 공개일 연출(③). 읽는 사람이 연출을 아직 보지 않았을 때 들어오면 마당 앞에 낀다(기록 없음). 다시 보기는 page.state.reveal */
 	let firstReveal = $state(false);
 	/** 새로 온 사람의 첫 연출이 끝날 때까지 미뤄 둔 토스트(시안 6-2C) */
@@ -188,7 +194,9 @@
 	/** 공개 후 처음 남긴 직후 연출이 열렸다: 연출을 닫을 때 도착 장면을 띄운다(③, 연출을 가리지 않는다) */
 	let arrivalAfterReveal = false;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
-	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
+	/** 혼자 시즌이면 내 시즌에서 찾은 보임(링크일 수도 있다). 링크 시즌이면 null */
+	let soloVisibility = $state<SeasonVisibility | null>(null);
+	const owner = $derived(viewer?.isOwner ? { visibility: soloVisibility ?? ('link' as const) } : null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -213,96 +221,50 @@
 	const bodies: ReadonlyMap<string, string> = $derived(new Map(myAnswers.map((a): [string, string] => [a.questionId, a.body])));
 
 	// --- 들어오기 ---
-	/** 요약과 내 답을 다시 받는다. keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다 */
-	async function refreshViewer(code: string, keep = false): Promise<void> {
-		if (auth.status !== 'in') {
-			viewer = null;
-			myAnswers = [];
-			answersState = 'ready';
-			return;
-		}
-		const v = await loadViewer(code);
-		if (v.kind === 'unauthorized') {
-			markLoggedOut();
-			viewer = null;
-			myAnswers = [];
-			answersState = 'ready';
-			return;
-		}
-		if (v.kind !== 'ok') {
-			// 요약을 못 받아도 마당은 그린다(로그인 전과 같은 모습). 내 답을 모르니 [질문] 칸은 불러오지 못함
-			if (!keep) answersState = 'failed';
-			return;
-		}
-		viewer = v.value;
-		const reads = revealed && (v.value.isParticipant || v.value.isOwner);
-		if (reads) {
-			// 공개 후 읽는 사람: 내 답과 남의 공개된 답을 한 번에(#201). 실패하면 읽기 시트에 Q7-19
-			const all = await loadSeasonAnswers(code);
-			if (all !== null) {
-				myAnswers = all.mine;
-				readable = all.all;
-				answersState = 'ready';
-			} else if (!keep) answersState = 'failed';
-			return;
-		}
-		// 함께한 사람이 아니어도(나만 보는 답만 있어도) 로그인했으면 내 답을 받는다(answer_list_scope "mine", #420 P7)
-		if (!v.value.isParticipant) readable = [];
-		const list = await loadMyAnswers(code);
-		if (list !== null) {
-			myAnswers = list;
-			answersState = 'ready';
-		} else if (!keep) answersState = 'failed';
+	/** 요약과 내 답을 다시 받는다. keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다. 늦은 응답을 거르는 일은 `data`가 한다 */
+	function refreshViewer(code: string, keep = false): Promise<void> {
+		return data.refresh(code, { revealed, keep });
 	}
 
-	/** 혼자 시즌 마당의 요약·내 답을 받아 놓는다(#431). 요약을 못 받으면 내 답을 모르니 [질문] 칸은 불러오지 못함 */
 	let soloCode: string | null = null;
 	/** 이 마당이 혼자 시즌인가. soloCode는 $state가 아니고 owner는 로그아웃 모습에서 null이 되므로, 초대장 입구는 이 값을 본다(#737) */
 	let soloYard = $state(false);
-	async function applySoloSummary(summary: Awaited<ReturnType<typeof loadViewer>>, base: NonNullable<typeof viewer>, code = soloCode ?? ''): Promise<void> {
-		if (summary.kind !== 'ok') {
-			viewer = base;
-			myAnswers = [];
-			answersState = 'failed';
-			return;
-		}
-		const sv = summary.value;
-		// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답"이다(#424)
-		viewer = { ...base, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen };
-		const mineList = await loadMyAnswers(code);
-		// 내 답 목록을 기다리는 사이 다른 시즌으로 옮겼으면 버린다(#447)
-		if (code !== (soloCode ?? '')) return;
-		myAnswers = mineList ?? [];
-		answersState = mineList === null ? 'failed' : 'ready';
-		// 공개 뒤: 읽기 시트·넘겨보기가 쓰는 답 목록(주인은 내 답뿐이다)
-		if (revealed && mineList !== null) {
-			const all = await loadSeasonAnswers(code);
-			if (code !== (soloCode ?? '')) return;
-			if (all !== null) {
-				myAnswers = all.mine;
-				readable = all.all;
-			} else answersState = 'failed';
-		}
-	}
+
+	/**
+	 * 마당을 여는 일의 번호. 새로 열면 올라가고, 앞 번호의 일은 다음 await 뒤에 멈춘다.
+	 * `entering`은 세션 확인 뒤 데이터를 받는 중인 주소(받기가 끝나면 null): 그 사이 로그인이 바뀌면 앞 계정의 응답을 기다리지 않고 바로 다시 연다(#754)
+	 */
+	let enterRun = 0;
+	let entering: { raw: string; ticket: string } | null = null;
 
 	async function enter(raw: string): Promise<void> {
+		const run = ++enterRun;
+		entering = null; // 세션 확인을 기다리는 동안은 로그인이 바뀌어도 이 열기가 그 확인을 기다린다
 		view = 'loading';
 		tourKind = null;
 		tourOn = false;
 		const code = normalizeInviteCode(raw);
 		if (code === null) {
+			entering = null;
 			view = 'link_error';
 			return;
 		}
+		data.reset();
 		const [res] = await Promise.all([loadInvite(code), checkSession()]);
-		owner = null;
+		if (run !== enterRun) return;
+		// 세션 확인이 끝나 로그인을 알았다: 이 열기가 기준으로 삼는 표를 갱신한다
+		entering = { raw, ticket: data.ticket() };
 		soloCode = null;
 		soloYard = false;
+		soloVisibility = null;
 		if (res.kind === 'not_found') {
 			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
-			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
+			const ticket = data.ticket();
+			const own = ticket !== 'anon' ? await findOwnedSeason(code) : null;
+			// 불러오는 중에 로그인이 바뀌었다: 앞 계정의 응답은 쓰지 않고 처음부터 다시 연다(#754 "열던 중 계정이 바뀜")
+			if (run !== enterRun) return;
+			if (ticket !== data.ticket()) return enter(raw);
 			revealed = false;
-			readable = [];
 			if (own?.kind !== 'ok') {
 				view = 'link_error';
 				return;
@@ -311,6 +273,8 @@
 			revealed = isRevealedAt(own.season.revealAt);
 			resetFold(own.season.code, revealed);
 			const summary = await loadViewer(own.season.code);
+			if (run !== enterRun) return;
+			if (ticket !== data.ticket()) return enter(raw);
 			if (summary.kind === 'unauthorized') {
 				markLoggedOut();
 				view = 'link_error';
@@ -322,9 +286,12 @@
 			// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답"이다(#424)
 			soloCode = own.season.code;
 			soloYard = own.season.visibility === 'private';
-			await applySoloSummary(summary, y.viewer);
+			soloVisibility = own.season.visibility;
+			await data.applySolo(own.season.code, ticket, summary, y.viewer, revealed);
+			if (run !== enterRun) return;
+			if (ticket !== data.ticket()) return enter(raw);
+			entering = null;
 			entered = y.season.code;
-			owner = { visibility: own.season.visibility };
 			firstReveal = false;
 			if (revealed) {
 				bubble = null;
@@ -340,6 +307,7 @@
 			return;
 		}
 		if (res.kind === 'failed') {
+			entering = null;
 			failure = res.reason;
 			view = 'load_failed';
 			return;
@@ -350,8 +318,14 @@
 		resetFold(res.value.code, revealed);
 		center = null;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
-		await refreshViewer(res.value.code);
-		owner = viewer?.isOwner ? { visibility: 'link' } : null;
+		// 불러오는 중에 로그인이 바뀌었으면 그 응답은 버려졌다(`data`): 지금 계정의 요약으로 다시 받는다. 진입은 그 값으로 끝난다
+		for (;;) {
+			const ticket = data.ticket();
+			await refreshViewer(res.value.code);
+			if (run !== enterRun) return;
+			if (ticket === data.ticket()) break;
+		}
+		entering = null;
 		firstReveal = false;
 		if (revealed) {
 			bubble = null;
@@ -539,10 +513,18 @@
 		void pushState('', { ...page.state, reveal: true });
 	}
 
+	/** 마당을 여는 중에 로그인이 바뀌었다: 앞 계정의 응답을 기다리지 않고 지금 계정으로 다시 연다(#754) */
+	$effect(() => {
+		const now = loginTicket();
+		const e = untrack(() => entering);
+		if (e !== null && e.ticket !== now) void untrack(() => enter(e.raw));
+	});
+
 	$effect(() => {
 		const raw = page.params.code ?? '';
 		if (entered !== null && normalizeInviteCode(raw) === entered) return;
-		void enter(raw);
+		// 주소가 바뀔 때만 다시 연다. 로그인 표를 읽는 `enter` 안의 값은 이 효과의 의존이 아니다(로그인 바뀜은 진입 안에서 다룬다, #754)
+		void untrack(() => enter(raw));
 	});
 
 	// --- 시즌 주인 머리·초대 시트(#171) ---
@@ -607,18 +589,19 @@
 
 	function retryAnswers() {
 		if (!season) return;
-		answersState = 'loading';
+		data.setLoading();
 		if (soloCode !== null && season.code === soloCode && owner !== null && viewer !== null) {
 			const code = soloCode;
 			const base = viewer;
+			const ticket = data.ticket();
 			void loadViewer(code).then((r) => {
-				// 다시 시도 사이에 다른 시즌으로 옮겼으면 이 응답은 버린다(#447)
-				if (soloCode !== code) return;
+				// 다시 시도 사이에 다른 시즌으로 옮겼거나 로그인이 바뀌었으면 이 응답은 버린다(#447, #754)
+				if (soloCode !== code || ticket !== data.ticket()) return;
 				if (r.kind === 'unauthorized') {
 					// 처음 불러올 때 401과 같다(enter): 로그아웃 처리 뒤 링크 오류 화면. 불러오는 중에 남지 않는다
 					markLoggedOut();
 					view = 'link_error';
-				} else void applySoloSummary(r, base, code);
+				} else void data.applySolo(code, ticket, r, base, revealed);
 			});
 			return;
 		}
@@ -689,10 +672,16 @@
 	async function refreshContribute(): Promise<void> {
 		const code = season?.code;
 		if (!code) return;
+		const ticket = data.ticket();
 		const [inv, sum] = await Promise.all([loadInvite(code), loadViewer(code)]);
 		if (season?.code !== code) return;
+		// 초대 조회는 누가 보내도 같은 값이다. 요약은 보낼 때와 로그인 표가 같을 때만 쓴다(#754)
 		if (inv.kind === 'ok') season = { ...season, questions: inv.value.questions, revealAt: inv.value.revealAt };
-		if (sum.kind === 'ok' && viewer !== null) viewer = { ...viewer, contribute: sum.value.contribute, questionMeta: sum.value.questionMeta };
+		if (ticket !== data.ticket()) return;
+		if (sum.kind === 'ok')
+			data.patch(ticket, (b) =>
+				b.viewer === null ? {} : { viewer: { ...b.viewer, contribute: sum.value.contribute, questionMeta: sum.value.questionMeta } }
+			);
 		else if (sum.kind === 'unauthorized') markLoggedOut();
 	}
 
@@ -1003,7 +992,7 @@
 			// 확인 창과 글쓰기를 닫고 글쓰기를 연 시트로. 고치기 저장분은 지우고 임시 저장된 글은 남긴다(새 답 쓰던 글로)
 			editBase = null;
 			void discardEditDraft(qid);
-			myAnswers = myAnswers.filter((a) => a.id !== own.id);
+			data.patch(data.ticket(), (b) => ({ myAnswers: b.myAnswers.filter((a) => a.id !== own.id) }));
 			history.go(-(1 + writerDepth()));
 			notice(diaryMessages.deleted);
 			await refreshViewer(code, true);
@@ -1273,7 +1262,6 @@
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in') {
 				await refreshViewer(code, true);
-				owner = viewer?.isOwner ? { visibility: 'link' } : null;
 				return;
 			}
 			if (auth.status === 'unknown') {
@@ -1297,7 +1285,6 @@
 		const code = season.code;
 		backToYard();
 		await refreshViewer(code, true);
-		owner = viewer?.isOwner ? { visibility: 'link' } : null;
 		center = await revealedEntryBubble(code, { canRead, hasAnswer: mine.size > 0 });
 		landAfterLogin(code);
 	}
@@ -1360,7 +1347,6 @@
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in' && season) {
 				await refreshViewer(season.code, true);
-				owner = viewer?.isOwner ? { visibility: 'link' } : null;
 			} else if (auth.status === 'unknown') {
 				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
 				busy = false;
@@ -1423,6 +1409,7 @@
 		busy = true;
 		failedBand = false;
 		privateFailure = null;
+		const sentTicket = data.ticket();
 		const res = await sendAnswer(action);
 		busy = false;
 		if (res.kind === 'done') {
@@ -1439,7 +1426,7 @@
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
 				if (sentLoaded) await store.discard({ code, questionId: sentQid });
 			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
-			myAnswers = upsertAnswer(myAnswers, res.answer);
+			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			if (!stillHere) {
 				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
 				notice(doneNotice(action.kind));
@@ -1577,7 +1564,7 @@
 
 	/** 답 목록을 다시 받는다. 받았으면 true */
 	async function reloadAnswers(code: string): Promise<boolean> {
-		answersState = 'loading';
+		data.setLoading();
 		await refreshViewer(code);
 		// refreshViewer가 바꾼 값을 다시 읽는다(위 대입으로 좁힌 타입을 풀려고 넓은 타입으로 받는다)
 		const after: string = answersState;
@@ -1720,9 +1707,7 @@
 		await store.discard({ code, questionId: qid, edit: true });
 		await store.discard({ code, questionId: qid });
 		backToYard();
-		myAnswers = [];
 		await refreshViewer(code, true);
-		owner = viewer?.isOwner ? { visibility: 'link' } : null;
 		notice(authMessages.loggedIn);
 	}
 
@@ -1788,11 +1773,6 @@
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
 		resetListDraft(listDraft);
-		viewer = null;
-		myAnswers = [];
-		readable = [];
-		owner = null;
-		answersState = 'ready';
 		center = null;
 		firstReveal = false;
 		if (actionInFlight && !fromOtherTab) return;

@@ -198,7 +198,7 @@ describe('밀린 로그인의 기다림은 20초까지(계약 7)', () => {
 		await respond('/me/profile', profile200('솔방울'));
 		await login;
 		expect(s.auth.status).toBe('in');
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 	});
 
@@ -209,7 +209,7 @@ describe('밀린 로그인의 기다림은 20초까지(계약 7)', () => {
 		await respond('/me/profile', profile200('솔방울'));
 		await login;
 		expect(s.auth.status).toBe('in');
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 	});
 });

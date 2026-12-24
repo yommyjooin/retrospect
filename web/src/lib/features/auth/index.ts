@@ -12,6 +12,7 @@ export {
 	markLoggedOut,
 	sessionEpoch,
 	authGeneration,
+	loginTicket,
 	markNickname,
 	markIcon,
 	markIconChangeable,
@@ -25,6 +26,7 @@ export {
 export type { AuthStatus, LoginMethod } from './state.svelte';
 export { authMethods, loadAuthMethods } from './auth-methods.svelte';
 export { onLogin, onLogout } from './events';
+export type { LoginFrom } from './events';
 export { FacePicker } from './faces';
 export type { FaceView } from './faces';
 export { fetchIconCandidates } from './login';
