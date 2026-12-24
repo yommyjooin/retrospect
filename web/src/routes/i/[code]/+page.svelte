@@ -58,7 +58,8 @@
 		writerModeOf,
 		type AnswerAction,
 		type OwnAnswer,
-		type WriterMode
+		type WriterMode,
+		onDraftsLogin
 	} from '#lib/features/answer/index.js';
 	import { AnswerMenu, DeleteJudge, DeleteWindow, deleteDiaryAnswer, diaryMessages, refusalText } from '#lib/features/diary/index.js';
 	import {
@@ -1350,21 +1351,8 @@
 
 	// --- 남기기·고쳐 남기기·저장·다시 남기기·나만 보기 ---
 	let pending = $state.raw<AnswerAction | null>(null);
-	/**
-	 * 세션이 끝난 때(또는 끝난 채 누른 때) 고치던 답의 계정(03 #506). 로그인이 끝난 뒤 새로 로그인한 계정과 견준다.
-	 * undefined면 견줄 것이 없다(새 답 남기기). null이면 계정을 모른다: 다른 계정과 같게 다룬다
-	 */
-	let sessionOwner: string | null | undefined = undefined;
 	/** 로그인 시트를 새로 열어야 할 때(또 401) 올린다: 시트가 처음 단계부터 다시 시작한다 */
 	let loginKey = $state(0);
-
-	/** 지금 세션의 계정. 이미 로그인 전이면 고치기 저장분에 붙은 계정(Q3-170b) */
-	async function previousAccount(): Promise<string | null> {
-		if (auth.userId !== null) return auth.userId;
-		if (!writer || !season) return null;
-		const d = await (await drafts()).load({ code: season.code, questionId: writer.question.id, edit: true });
-		return d?.ownerUserId ?? null;
-	}
 
 	function openLogin(start: 'intro' | 'nickname') {
 		void pushState('', { ...page.state, login: { start } });
@@ -1478,7 +1466,6 @@
 		}
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
-			if (writer?.mine && action.kind !== 'leave') sessionOwner = await previousAccount();
 			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
 			return;
 		}
@@ -1545,8 +1532,21 @@
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
-		const sent = await data.write(() => sendAnswer(action), { succeeded: (r) => r.kind === 'done' });
+		const store = await drafts();
+		const at = { code, questionId: sentQid };
+		// 보내기 직전 견주기(안전판, "글의 주인" 표): 글이나 열린 답의 주인이 지금 계정이 아니면 보내지 않는다. 15와 같게 끝난다
+		const foreign = (id: string | null | undefined) => typeof id === 'string' && id !== auth.userId;
+		const blocked = () =>
+			foreign(store.ownerOfDraft(at)) ||
+			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
+			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
+		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
 		busy = false;
+		if (sent.kind === 'blocked') {
+			pending = null;
+			orphan = { toast: false, keepSheet: true };
+			return;
+		}
 		if (sent.kind === 'stale') {
 			// 보낸 때와 로그인이 달라졌다(#754 10·11): 토스트·띠·연출·글쓰기 닫기 없음. 다른 계정으로 다시 보내지 않는다. 같은 계정이면 마당을 한 번 다시 받는다
 			if (pending === action) pending = null;
@@ -1788,6 +1788,7 @@
 	);
 
 	async function resumeKakao(code: string) {
+		let kakaoOther = false;
 		const o = takeKakaoHandoff(code);
 		if (!o || o.action.kind !== 'hang') return;
 		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
@@ -1804,6 +1805,7 @@
 				notice(authMessages.loggedIn);
 				return;
 			}
+			kakaoOther = other;
 		}
 		openSheet();
 		await tick();
@@ -1814,6 +1816,8 @@
 		// 로그인 시트가 끝나면(afterLogin) 이 동작을 마저 한다. 번호 로그인 경로와 같게 로그인 전 글쓰기 상태의 남기기(leave)다.
 		// 돌아온 뒤 계정의 기존 답(writer.mine)으로 고치기(edit)를 만들면 그 답을 덮어쓴다(#402). 이미 답이 있으면 서버 409가 띠가 된다(#458)
 		pending = headAction(writer.body, true);
+		// 앞 계정의 글이라서 지운 자리: 닉네임 짓기가 끝나면 글쓰기를 닫는다(`afterLogin`이 이 표를 본다)
+		if (kakaoOther) orphan = { toast: true, keepSheet: false };
 		if (o.kind === 'cancelled' || o.kind === 'failed') {
 			kakaoFailed = o.kind === 'failed';
 			openLogin('intro');
@@ -1829,7 +1833,6 @@
 	 * 바꿔 남기기 확인 시트는 로그인 시트로 바꿔 끼운다(다시 열지 않는다). 로그인 시트가 이미 열려 있었으면(또 401) 처음부터 다시 연다
 	 */
 	async function lostSession() {
-		sessionOwner = await previousAccount();
 		// 로그인 전 상태로 바꾸지 않는다: 로그인 시트를 닫고 다시 누르면 보내 보고 서버의 401로 다시 시트를 연다(03 #506 "로그인 시트를 닫음")
 		await (await drafts()).flush();
 		replaceNext = null;
@@ -1843,46 +1846,96 @@
 		} else openLogin('intro');
 	}
 
-	/** 다른 계정으로 로그인했다: 앞 계정의 글을 모두 지우고 보내지 않는다. 마당은 새로 로그인한 계정으로 다시 받는다(03 #506) */
-	async function leaveOtherAccount() {
+	/**
+	 * 쓰던 글·열린 답의 주인이 지금 계정이 아니다(#754 12·14·15·16, "글의 주인" 표): 앞 계정의 글을 모두 지우고 보내지 않는다. 글쓰기까지 닫는다.
+	 * 마당은 새로 로그인한 계정으로 다시 받는다(03 #506). 토스트는 이 탭에서 로그인했을 때만(12·16), 다른 탭·세션 확인이 알려 준 15·14는 없다
+	 */
+	async function leaveOtherAccount(opts: { toast: boolean; keepSheet: boolean }) {
+		orphan = null;
 		if (!writer || !season) return;
 		const code = season.code;
 		const qid = writer.question.id;
 		pending = null;
-		sessionOwner = undefined;
 		replaceNext = null;
 		editBase = null;
 		writer = null;
 		const store = await drafts();
 		await store.discard({ code, questionId: qid, edit: true });
 		await store.discard({ code, questionId: qid });
-		backToYard();
+		// 다른 탭이 알려 준 15는 연 시트가 남는다(6처럼). 이 탭의 로그인(12·16)은 글쓰기까지 모두 닫는다
+		if (opts.keepSheet) backToSheet();
+		else backToYard();
 		await refreshViewer(code, true, true);
-		notice(authMessages.loggedIn);
+		if (opts.toast) notice(authMessages.loggedIn);
 	}
 
-	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다. 다른 계정이면 보내지 않는다 */
-	function afterLogin() {
+	/**
+	 * 글의 주인이 지금 계정이 아니라서 글쓰기를 닫아야 하는 자리(#754). 로그인 알림(`onDraftsLogin`)과 보내기 직전 견주기가 적고, 효과 하나가 로그인 시트가 닫힌 뒤 닫는다.
+	 * 시트가 열려 있는 동안은 두고 본다(시트의 마무리가 `afterLogin`이다)
+	 */
+	let orphan = $state<{ toast: boolean; keepSheet: boolean } | null>(null);
+	/** 이 글쓰기를 연 때의 계정(없으면 null). 내 답 읽기·고치기의 주인이다: 그 답은 이 계정의 것이다("글의 주인" 표) */
+	let writerOwner: string | null = null;
+	let writerWasOpen = false;
+	$effect(() => {
+		const open = writer !== null;
+		untrack(() => {
+			if (open && !writerWasOpen) writerOwner = auth.userId;
+			else if (!open) writerOwner = null;
+			writerWasOpen = open;
+		});
+	});
+
+	/** 로그인 알림에서 정한 글의 주인 판단. `afterLogin`이 이것이 끝나기를 기다린다(순서에 기대지 않는다) */
+	let orphanDecision: Promise<void> = Promise.resolve();
+
+	/**
+	 * 지금 이 탭이 아는 계정(userId)이 글쓰기의 글 주인이 아니면 true. 저장소의 정리 결과(`droppedByLogin`, 메모리의 사실)와 열린 답의 주인을 본다.
+	 * 로그인 전부터 쓴 글(주인 없음)과 같은 계정의 글은 false다
+	 */
+	async function textIsOtherAccounts(userId: string): Promise<boolean> {
+		if (!writer || !season) return false;
+		const at = { code: season.code, questionId: writer.question.id };
+		const qid = at.questionId;
+		const store = await drafts();
+		const dropped =
+			(await store.droppedByLogin(at).catch(() => false)) || (await store.droppedByLogin({ ...at, edit: true }).catch(() => false));
+		if (writer?.question.id !== qid) return false;
+		return dropped || (writer.mine !== null && writerOwner !== null && writerOwner !== userId);
+	}
+
+	$effect(() =>
+		onDraftsLogin(({ userId, from }) => {
+			// 세션 확인이 로그아웃을 모른 채 다른 계정을 알려 줬다(14): 앞 계정의 것을 모두 없애고(로그아웃 모습) 지금 계정을 받는다. 글은 아래가 가른다
+			const previous = data.accountId;
+			if (from === 'check' && previous !== null && previous !== userId) showLoggedOutLook(true);
+			if (!writer) return;
+			const toast = from === 'this-tab';
+			orphanDecision = textIsOtherAccounts(userId).then((other) => {
+				if (other) orphan = { toast, keepSheet: from === 'other-tab' };
+			});
+		})
+	);
+
+	/** 글 주인이 다르다고 정해졌다: 로그인 시트가 닫혀 있으면 글쓰기를 닫는다 */
+	$effect(() => {
+		const o = orphan;
+		if (o === null || page.state.login !== undefined) return;
+		untrack(() => void leaveOtherAccount(o));
+	});
+
+	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다. 글의 주인이 다른 계정이면 보내지 않는다 */
+	async function afterLogin() {
 		const a = pending;
-		if (a && a.kind !== 'leave' && sessionOwner !== undefined && writer?.mine) {
-			if (sessionOwner === null || sessionOwner !== auth.userId) {
-				void leaveOtherAccount();
-				return;
-			}
-		}
-		// 새 답 남기기(#757): 이 글이 방금 로그인 때 다른 계정의 글이라서 지워졌으면(저장된 글에 붙은 계정이 로그인한 계정이 아님) 보내지 않는다.
-		// 로그인 전부터 쓴 글은 계정이 없어 지워지지 않는다: 로그인한 계정의 답이 된다
-		if (a?.kind === 'leave' && writer && season) {
-			const at = { code: season.code, questionId: writer.question.id };
-			void (async () => {
-				// 메모리에서 안 사실로만 답한다(저장소를 기다리지 않는다). 어떤 오류도 남기기를 멈추지 않는다
-				const other = await (await drafts()).droppedByLogin(at).catch(() => false);
-				if (pending !== a) return;
-				if (other) await leaveOtherAccount();
-				else await send();
-			})();
+		// 로그인 알림이 정한 글의 주인 판단을 기다린다(알림과 이 호출의 순서에 기대지 않는다)
+		await orphanDecision;
+		if (orphan !== null) {
+			// 시트를 닫으면 글쓰기까지 닫는 효과가 이어서 한다. 보내지 않는다
+			pending = null;
+			if (page.state.login !== undefined) history.back();
 			return;
 		}
+		if (pending !== a) return;
 		// 보낼 것이 없다(로그인 시트를 연 채 새로고침): 저절로 보내지 않고 시트만 닫는다
 		if (!a) {
 			void settleAfterReload();
@@ -1902,7 +1955,7 @@
 		await refreshViewer(season.code, true, true);
 		const fresh = myAnswers.find((x) => x.questionId === qid && x.id === stub?.id);
 		if (!fresh) {
-			await leaveOtherAccount();
+			await leaveOtherAccount({ toast: true, keepSheet: false });
 			return;
 		}
 		if (writer?.question.id === qid) writer = { ...writer, mine: fresh, mode: writerModeOf(fresh), base: fresh.body };
@@ -1928,7 +1981,6 @@
 		if (actionInFlight && !fromOtherTab) return;
 		tourOn = false;
 		pending = null;
-		sessionOwner = undefined;
 		replaceNext = null;
 		editBase = null;
 		writer = null;
@@ -1967,19 +2019,6 @@
 		return () => (live = false);
 	});
 
-	/**
-	 * 로그인은 됐는데 로그인 시트가 닫혔다(닉네임 짓기에서 ×·Esc·뒤로, #757): 새 답의 글이 앞 계정의 글이라서 지워졌다면(`droppedByLogin`) 이 계정에게 남기지 않는다.
-	 * afterLogin이 이미 보내거나 떠났으면(`pending`이 없거나 바뀜) 아무것도 하지 않는다. 보통 길에서는 사실이 거짓이라 아무 일도 없다.
-	 * 로그인 전부터 쓴 글(주인 없음)은 글쓰기에 남는다. 시트를 닫는 길이 모두 이 한 곳이다
-	 */
-	async function leaveIfOtherAccountsText() {
-		const a = pending;
-		if (auth.status !== 'in' || a?.kind !== 'leave' || !writer || !season) return;
-		const at = { code: season.code, questionId: writer.question.id };
-		const other = await (await drafts()).droppedByLogin(at).catch(() => false);
-		if (other && pending === a) await leaveOtherAccount();
-	}
-
 	// 로그인 시트가 닫혔다(×·Esc·뒤로, 보낸 결과 포함): 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506)
 	let hadLogin = false;
 	$effect(() => {
@@ -1988,10 +2027,8 @@
 			untrack(() => {
 				if (writer?.mine && writer.view === 'edit') {
 					pending = null;
-					sessionOwner = undefined;
-					refocus = ++refocusCount;
+								refocus = ++refocusCount;
 				}
-				void leaveIfOtherAccountsText();
 			});
 		}
 		hadLogin = now;
@@ -2261,7 +2298,7 @@
 			kakao={page.state.login.purpose === 'login' ? kakaoForLogin : kakaoFor}
 			{kakaoFailed}
 			onclose={closeLogin}
-			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : afterLogin}
+			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : () => void afterLogin()}
 		/>
 		{/key}
 	{/if}

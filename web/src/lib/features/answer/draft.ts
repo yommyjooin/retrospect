@@ -46,6 +46,11 @@ export interface DraftStore {
 	 * 메모리가 빈 새 문서(카카오로 돌아옴)만 `fromStorage: true`로 기기 저장을 읽은 결과를 기다린다. 그 자리에 다시 쓰거나 지우면 사라진다
 	 */
 	droppedByLogin(at: DraftAt, opts?: { fromStorage?: boolean }): Promise<boolean>;
+	/**
+	 * 이 자리의 글의 주인을 메모리에서 바로 답한다(#754 보내기 직전 견주기). 계정 id, 주인이 없는 글은 null, 글이 없거나 비었으면 undefined.
+	 * 기기 저장을 읽지 않는다: 이 탭이 불러오거나 쓴 글만 안다
+	 */
+	ownerOfDraft(at: DraftAt): string | null | undefined;
 	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
 	purgeExpired(): Promise<void>;
 	/** lifecycle 듣기와 타이머를 멈춘다. */
@@ -250,6 +255,12 @@ export function createDraftStore(deps: {
 			if (opts?.fromStorage !== true) return false;
 			await loginScan;
 			return dropped.has(key);
+		},
+		ownerOfDraft(at) {
+			const key = keyOf(at);
+			const d = memory.get(key);
+			if (d !== undefined) return isBlank(d.body) ? undefined : (d.ownerUserId ?? storedOwners.get(key) ?? null);
+			return storedOwners.get(key);
 		},
 		async purgeExpired() {
 			const now = Date.now();

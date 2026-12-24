@@ -117,6 +117,12 @@ export class YardData {
 		return run;
 	}
 
+	/** 마당 값을 받아 둔 계정의 id(로그인 전 값이면 null). 로그인이 바뀐 직후에도 앞 계정의 id다: 계정이 바뀌었나를 알 때 쓴다 */
+	get accountId(): string | null {
+		const t = this.#box.ticket;
+		return t === 'anon' ? null : (t.split('|')[1] ?? null);
+	}
+
 	/** 이 마당의 값이 지금 로그인 표로 받은 것이 아니다(앞 계정 것이거나 아직 못 받았다). `$derived`·`$effect`가 추적한다 */
 	get stale(): boolean {
 		return this.#box.ticket !== loginTicket();
