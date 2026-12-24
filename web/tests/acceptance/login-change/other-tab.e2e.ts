@@ -18,6 +18,7 @@ import {
   loginElsewhere,
   logoutElsewhere,
   manage,
+  only,
   openMore,
   openSheet,
   openTabs,
@@ -49,7 +50,7 @@ for (const who of ["owner", "participant"] as const) {
     });
     await openYard(t);
     await write(t.a, 1, DRAFT);
-    const seen = await watch(t.a, { 토스트: LOGGED_IN });
+    const seen = await watch(t.a, { 토스트: only(LOGGED_IN) });
     await loginElsewhere(t, A);
     await expect(backArrow(t.a)).toHaveCount(1);
     await settle(t.a, t.tracker);
@@ -128,7 +129,7 @@ test("s08_login_in_another_tab_closes_only_the_login_sheet_over_the_read_sheet",
   await openSheet(t.a);
   await loginButton(t.a).click();
   await expect(phoneLogin(t.a)).toBeVisible();
-  const seen = await watch(t.a, { 연출: "건너뛰기", 토스트: LOGGED_IN });
+  const seen = await watch(t.a, { 연출: "건너뛰기", 토스트: only(LOGGED_IN) });
   await loginElsewhere(t, A);
   await expect(phoneLogin(t.a)).toHaveCount(0);
   await settle(t.a, t.tracker);

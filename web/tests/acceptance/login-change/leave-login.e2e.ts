@@ -13,6 +13,8 @@ import {
   LEAVE,
   LEFT,
   SEEN,
+  SEND,
+  backArrow,
   closeAll,
   entries,
   expectNoReveal,
@@ -20,7 +22,9 @@ import {
   leaveButton,
   loginElsewhere,
   loginHere,
+  logoutElsewhere,
   manage,
+  openMore,
   openSheet,
   openTabs,
   openYard,
@@ -204,4 +208,34 @@ for (const who of ["owner", "participant"] as const) {
       expect(await entries(t.a).count()).toBeGreaterThan(0);
     });
   }
+}
+
+// QA 권고(12-25): 링크 시즌 주인은 어느 길로 다시 로그인해도 머리에 초대 입구가 있고 시트가 열린다.
+// ../invite-card/session.e2e.ts는 머리 입구를 한 길에서만 본다
+for (const way of WAYS) {
+  test(`link_owner_who_logs_in_again_has_the_head_invite_entry_and_it_opens_the_sheet__${way.id}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, {
+      loggedIn: A,
+      revealed: way.revealed,
+      answers: [friend],
+      seen: [A],
+    });
+    await openMore(t);
+    await t.a.bringToFront();
+    await openYard(t);
+    await logoutElsewhere(t);
+    await expect(backArrow(t.a)).toHaveCount(0);
+    await expect(entries(t.a)).toHaveCount(0);
+    await way.login(t);
+    await settle(t.a, t.tracker);
+    await closeAll(t.a);
+    const head = t.a
+      .getByRole("banner")
+      .getByRole("button", { name: SEND, exact: true });
+    await expect(head).toBeVisible();
+    await head.click();
+    await expect(t.a.getByRole("dialog", { name: SEND })).toBeVisible();
+  });
 }

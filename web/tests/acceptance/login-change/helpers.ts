@@ -29,6 +29,7 @@ import {
   trackApi,
 } from "../auth-late-check/helpers";
 import { keepsakeKey } from "../azit-tab/helpers";
+import { WRITE_LINE } from "../flow-03/helpers";
 import { skipButton } from "../flow-03-reveal/helpers";
 import { statusExactly } from "../history-entries/helpers";
 
@@ -70,9 +71,12 @@ export const SUMMARY = "GET /invites/{code}/summary";
 export const INVITE = "GET /invites/{code}";
 export const ANSWERS = "GET /invites/{code}/answers";
 export const LEAVE = "POST /invites/{code}/answers";
-export const SEEN = "POST /invites/{code}/reveal-seen";
+// 가짜 API의 routeKey는 아래 두 경로를 틀로 바꾸지 않는다. 실제 경로로 적는다
+export const SEEN = `POST /invites/${CODE}/reveal-seen`;
 export const SEASONS = "GET /seasons";
-export const REMOVE = "DELETE /answers/{answer_id}";
+/** answers의 둘째 답(World가 차례대로 id를 준다)을 지우는 요청 */
+export const REMOVE_SECOND =
+  "DELETE /answers/00000000-0000-4000-8000-000000000002";
 
 interface Row {
   id: string;
@@ -305,7 +309,7 @@ export class World {
         };
       })(v),
     );
-    this.route(REMOVE, (v, call) => {
+    this.route(REMOVE_SECOND, (v, call) => {
       if (v === null) return unauthorized;
       const i = this.rows.findIndex(
         (r) => r.by.id === v.id && call.path.endsWith(r.id),
@@ -440,7 +444,7 @@ export const skipKeepsake = (p: Page) =>
 
 // --- 다른 탭의 일 ---
 
-/** 다른 탭에서 로그인한다 */
+/** 다른 탭에서 로그인한다. 이 탭이 그것을 알고 세션을 다시 확인할 때까지(web-client-auth.md 2-4) */
 export async function loginElsewhere(
   { world, a, b }: Tabs,
   who: Account,
@@ -448,8 +452,12 @@ export async function loginElsewhere(
   world.next = who;
   if (new URL(b.url(), "http://x").pathname !== "/") await b.goto("/");
   await expect(phoneLogin(b)).toBeVisible();
+  const followed = a.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/auth/me" && r.ok(),
+  );
   await loginByPhone(b);
   await a.bringToFront();
+  await (await followed).finished();
 }
 
 /** 로그인한 다른 탭을 더보기에 둔다 */
@@ -528,12 +536,16 @@ export async function people(sheet: Locator): Promise<Locator> {
   return panel;
 }
 
-/** 시트의 질문 줄 "쓰기"를 눌러 쓴다 */
+/** 시트에서 질문을 골라 쓴다. 공개 후 함께한 사람은 줄을 펼친 뒤 "이 질문에 답 쓰기"를 누른다(flows 07 "펼침" 표) */
 export async function write(p: Page, q: number, body: string): Promise<void> {
   if ((await yardSheet(p).count()) === 0) await openSheet(p);
-  await yardSheet(p)
-    .getByRole("button", { name: `${Q[q] ?? ""}, 쓰기`, exact: true })
-    .click();
+  const row = (name: string) =>
+    yardSheet(p).getByRole("button", { name, exact: true });
+  const question = Q[q] ?? "";
+  await row(`${question}, 쓰기`).or(row(question)).click();
+  const line = yardSheet(p).getByRole("button", { name: WRITE_LINE });
+  await expect(paper(p).or(line)).toBeVisible();
+  if ((await paper(p).count()) === 0) await line.click();
   await expect(paper(p)).toBeEditable();
   await paper(p).fill(body);
 }
@@ -638,9 +650,16 @@ export async function watch(
         document.body.querySelectorAll("button"),
         (el) => el.textContent.trim(),
       );
-      const text = [document.body.textContent, ...labels, ...buttons].join(
-        "\n",
+      const notices = Array.from(
+        document.body.querySelectorAll('[role="status"], [role="alert"]'),
+        (el) => el.textContent.trim(),
       );
+      const text = [
+        document.body.textContent,
+        ...labels,
+        ...buttons,
+        ...notices,
+      ].join("\n");
       for (const [k, re] of left) {
         if (!re.test(text)) continue;
         left.delete(k);
@@ -672,3 +691,6 @@ export const TRACES_OF_A = (body: string): Record<string, string> => ({
   "앞 계정이 받은 함께한 사람": esc(FRIEND.nickname),
 });
 export const TITLE_OR_QUESTION = [TITLE, ...Q].map(esc).join("|");
+
+/** 버튼·알림 하나의 글 전체가 text다(watch의 무늬) */
+export const only = (text: string) => `(^|\\n)${esc(text)}(\\n|$)`;

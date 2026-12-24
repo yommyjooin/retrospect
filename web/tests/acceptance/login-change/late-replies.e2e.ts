@@ -12,7 +12,7 @@ import {
   LEAVE,
   LEFT,
   Q,
-  REMOVE,
+  REMOVE_SECOND,
   SEEN,
   SUMMARY,
   TRACES_OF_A,
@@ -25,6 +25,7 @@ import {
   loginHere,
   logoutElsewhere,
   manage,
+  only,
   openMore,
   openSheet,
   openTabs,
@@ -99,7 +100,8 @@ for (const from of ["first_open", "login_again"] as const) {
       const seen = await watch(t.a, TRACES_OF_A(mine.body));
       if (to !== "logout") {
         await loginElsewhere(t, B);
-        await expect(backArrow(t.a)).toHaveCount(1);
+        // 처음 여는 중이면 아직 불러오는 화면일 수 있다
+        if (from === "login_again") await expect(backArrow(t.a)).toHaveCount(1);
       }
       await expect.poll(() => t.tracker.inFlight()).toBe(old.count());
       old.release();
@@ -138,7 +140,7 @@ for (const revealed of [false, true]) {
     revealed,
     answers: revealed ? [friend] : [friend, mine],
   });
-  const TOLD = { 토스트: LEFT, 띠: LEAVE_FAILED_LINE, 연출: "건너뛰기" };
+  const TOLD = { 토스트: only(LEFT), 띠: LEAVE_FAILED_LINE, 연출: "건너뛰기" };
 
   test(`s10_a_late_leave_success_after_another_account_logs_in_shows_nothing_and_is_not_sent_again__${when}`, async ({
     context,
@@ -181,6 +183,7 @@ for (const revealed of [false, true]) {
     post.release();
     await expect.poll(() => t.world.sent(SUMMARY)).toBe(before + 1);
     await settle(t.a, t.tracker);
+    expect(seen()).toEqual([]);
     await closeAll(t.a);
     const sheet = await openSheet(t.a);
     await expect(
@@ -209,14 +212,14 @@ for (const status of [204, 401] as const) {
       answers: [friend, mine, { q: 1, by: A, body: "하나 더" }],
     });
     if (status === 401)
-      t.world.special.set(REMOVE, () => ({
+      t.world.special.set(REMOVE_SECOND, () => ({
         status: 401,
         body: { error: "unauthorized" },
       }));
     await openMore(t);
     await t.a.bringToFront();
     await openYard(t);
-    const held = t.world.hold(REMOVE);
+    const held = t.world.hold(REMOVE_SECOND);
     const sheet = await openSheet(t.a);
     await sheet
       .getByRole("button", { name: `${Q[0]}, 내 답 보기`, exact: true })

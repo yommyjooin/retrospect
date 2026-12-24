@@ -1,0 +1,47 @@
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #754), 2026-12-25. 상태: 구현 전(앞 시도 01e36065의 코드가 남은 브랜치에서 처음 돌림).
+
+# 인수 테스트: 열어 둔 마당에서 로그인이 바뀔 때 (#754)
+
+이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
+
+명세: `docs/design/flows/login-change-754.md`. PM 결정: Q1-754a A(혼자 시즌은 링크 오류 화면), Q1-754b A(시트와 글은 두고, 연출은 다음 진입). Q1-754c는 범위 밖이다.
+
+실행(`web/`): `npx playwright test tests/acceptance/login-change --project=chromium-390 --workers=1`
+
+## 문장 ↔ 테스트
+
+| 문장 | 테스트 |
+| --- | --- |
+| 1 | `leave-login` `s01_*__{before_reveal,after_reveal_seen}` |
+| 2 | `leave-login` `s02_*__{before_reveal,after_reveal_unseen}` |
+| 3 | `leave-login` `s03_*`. 503 없이 남긴 뒤의 연출·뒤로 가기·토스트 한 번은 `../history-entries/participant-leave-back.e2e.ts` |
+| 4 | `leave-login` `s04_*`. 카카오는 `../history-entries/kakao-leave-unfinished.e2e.ts` |
+| 5 | 여기서 쓰지 않는다. `../history-entries/link-login-reveal-back.e2e.ts` `link_*_reveal_opens_on_the_yard_and_no_toast_shows_during_it_or_on_the_end_scene`, `link_*_reveal_after_login_sends_the_reveal_seen_request_exactly_once` |
+| 6 | `other-tab` `s06_*__{owner,participant}` |
+| 7 | `other-tab` `s07_*` |
+| 8 | `other-tab` `s08_*_over_the_writer_and_leaves_nothing`, `s08_*_over_the_read_sheet` |
+| 9 | `late-replies` `s09_*__{first_open,login_again}__{logout,other_account,other_account_503}` |
+| 10 | `late-replies` `s10_*__{before,after}_reveal` |
+| 11 | `late-replies` `s11_*__{before,after}_reveal` |
+| 12 | `late-replies` `s12_a_late_delete_{204,401}_*` |
+| 13 | `late-replies` `s13_*__{before,after}_reveal`. 함께한 적 없던 사람이 남긴다. 그래야 옛 요약이 덮었을 때 [함께한 사람]이 달라진다 |
+| 14 | `solo` `s14_*__{before,after}_reveal` |
+| 15 | `solo` `s15_*_looks_like_a_fresh_open__{before,after}_reveal`, `s15_*_is_an_entry_and_opens_the_unseen_reveal`("일어난 일" 13) |
+| 16 | `solo` `s16_*__{before,after}_reveal` |
+| 17 | `solo` `s17_*__{my_seasons,summary}_late` |
+| 18 | `solo` `s18_*_then_the_same_account_*__{before,after}_reveal`, `s18_*_then_another_account_*` |
+| 19 | `other-tab` `s19_*` |
+| 20 | `invite-404` `s20_*_link_*__{first,second}_page`, `s20_*_private_*__{first,second}_page`, `s20_*_not_in_my_list_*` |
+| 규칙 1 | `leave-login` `rule1_{owner,participant}_*__{길 9개}`: 새로고침한 모습과 비교 |
+| "일어난 일" 10 | `solo` `row10_*` |
+| "초대 조회 `404`" 표의 나머지 줄 | `invite-404` `table_*` |
+| 링크 시즌 주인의 머리 초대 입구(QA 권고 12-25) | `leave-login` `link_owner_who_logs_in_again_*__{길 9개}` |
+
+"일어난 일" 7·9의 모습과 쓰던 글은 `../auth-check-failure/yard-after-logout.e2e.ts`, `check-failure-followups.e2e.ts` `leave_401_in_yard_*`가 본다. 로그인 전용 화면은 `../auth-late-check`가 본다.
+
+빠진 것(문장에 없고 여기서 보지 않는다): "일어난 일" 12의 링크 시즌, 14, 닉네임 짓기 전 계정, 시즌 요약 실패 토스트, 고치기·나만 보기·질문 보태기의 늦은 응답.
+
+## 방식
+
+- `helpers.ts`의 `World`: 계정이 여럿인 가짜 서버. 응답은 요청이 도착한 때의 계정으로 정한다. `hold`로 붙잡고 풀어 순서를 만든다. `early`면 서버의 일도 풀 때 한다. 고정 시간을 기다리지 않는다.
+- `watch`: 그때부터 화면에 한 번이라도 나타난 글을 적는다. "한 번도 보이지 않는다"는 이것으로 본다.
