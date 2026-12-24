@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.1](https://github.com/yommyjooin/retrospect/compare/v0.13.0...v0.13.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **web:** [#713](https://github.com/yommyjooin/retrospect/issues/713) 없는 /_app 파일은 404로 답하고 올린 뒤 확인 순서를 고침 ([#747](https://github.com/yommyjooin/retrospect/issues/747)) ([138d4e5](https://github.com/yommyjooin/retrospect/commit/138d4e5c1c8330ab4d141fe0ac21eb8a0688f5c8))
+* **web:** [#746](https://github.com/yommyjooin/retrospect/issues/746) 아이폰에서 날짜·시각 줄을 누르면 선택기가 열리게 함 ([#751](https://github.com/yommyjooin/retrospect/issues/751)) ([9194ea5](https://github.com/yommyjooin/retrospect/commit/9194ea5a5bfcb44f16dafa9eab71e79aed9ed5d3))
+
 ## [0.13.0](https://github.com/yommyjooin/retrospect/compare/v0.12.0...v0.13.0) (2026-12-24)
 
 
