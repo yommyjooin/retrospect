@@ -5,7 +5,13 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { judge, listAssets } from '../../scripts/verify-deploy.mjs';
+import {
+	buildMismatch,
+	entryPaths,
+	judge,
+	listAssets,
+	missingCheckAllowed
+} from '../../scripts/verify-deploy.mjs';
 
 const web = new URL('../..', import.meta.url).pathname;
 
@@ -63,5 +69,58 @@ describe('verify-deploy listAssets', () => {
 		writeFileSync(join(dir, '_app', 'immutable', 'b.txt'), '');
 		writeFileSync(join(dir, '_app', 'version.json'), '{}');
 		expect(listAssets(dir)).toEqual(['/_app/immutable/a.css', '/_app/immutable/nodes/1.x.js']);
+	});
+});
+
+describe('verify-deploy 같은 빌드인가', () => {
+	const html = (a: string, s: string) =>
+		`<link href="/_app/immutable/entry/start.${s}.js"><script>import("/_app/immutable/entry/app.${a}.js")</script>`;
+	it('entryPaths는 start·app 이름을 중복 없이 센다', () => {
+		expect(entryPaths(html('A1', 'S1'))).toEqual([
+			'/_app/immutable/entry/app.A1.js',
+			'/_app/immutable/entry/start.S1.js'
+		]);
+	});
+	it('version이 다르면 다르다', () => {
+		const h = html('A1', 'S1');
+		expect(buildMismatch({ wantVersion: 'v1', gotVersion: 'v0', wantHtml: h, gotHtml: h })).toMatch(
+			/version/
+		);
+		expect(
+			buildMismatch({ wantVersion: 'v1', gotVersion: undefined, wantHtml: h, gotHtml: h })
+		).not.toBeNull();
+	});
+	it('version이 같아도 시작 파일 이름이 다르면 다르다(같은 커밋을 다른 환경 변수로 다시 빌드)', () => {
+		expect(
+			buildMismatch({
+				wantVersion: 'v1',
+				gotVersion: 'v1',
+				wantHtml: html('A1', 'S1'),
+				gotHtml: html('A2', 'S1')
+			})
+		).toMatch(/시작 파일 이름/);
+		expect(
+			buildMismatch({
+				wantVersion: 'v1',
+				gotVersion: 'v1',
+				wantHtml: html('A1', 'S1'),
+				gotHtml: null
+			})
+		).not.toBeNull();
+	});
+	it('같으면 null', () => {
+		const h = html('A1', 'S1');
+		expect(
+			buildMismatch({ wantVersion: 'v1', gotVersion: 'v1', wantHtml: h, gotHtml: h })
+		).toBeNull();
+	});
+});
+
+describe('verify-deploy 없는 이름 404 확인은 운영 도메인에 거절', () => {
+	it('배포별 주소와 로컬만 된다', () => {
+		expect(missingCheckAllowed('https://1a2b3c4d.retrospect-web.pages.dev')).toBe(true);
+		expect(missingCheckAllowed('http://127.0.0.1:8788')).toBe(true);
+		expect(missingCheckAllowed('https://retrospect.dogu.im')).toBe(false);
+		expect(missingCheckAllowed('https://retrospect-web.pages.dev')).toBe(false);
 	});
 });
