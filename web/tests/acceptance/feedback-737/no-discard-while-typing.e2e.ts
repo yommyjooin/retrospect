@@ -42,11 +42,22 @@ async function openRead(page: Page): Promise<() => Promise<number>> {
   return watchAppearances(page, DISCARD_TITLE);
 }
 
-/** 글 칸을 손가락으로 눌러 고치기로 간다(03 #691 "들어가기": 짧은 누름) */
+/**
+ * 글 칸을 손가락으로 눌러 고치기로 간다(03 #691 "들어가기": 짧은 누름).
+ * 커서는 누른 자리에 놓인다(03 "커서 자리"). 이 파일은 기준 글 뒤에 이어 치므로 커서를 글 끝으로 옮긴다.
+ */
 async function tapIntoEdit(page: Page): Promise<void> {
-  await tapOn(page, textBox(page), { dx: 24, dy: 12 });
+  await tapOn(textBox(page), { dx: 24, dy: 12 });
   await expect(paper(page), "글 칸을 누르면 입력칸에 포커스").toBeFocused();
+  await expect(paper(page), "글을 쓸 수 있다").toBeEditable();
+  await caretToEnd(page);
 }
+
+const caretToEnd = (page: Page) =>
+  paper(page).evaluate((el) => {
+    const t = el as HTMLTextAreaElement;
+    t.setSelectionRange(t.value.length, t.value.length);
+  });
 
 /**
  * 입력칸 값을 차례로 바꾼다. 한 번의 페이지 작업(한 틈) 안에서 바꾼다: 사이에 그리기·다른 일이 끼지 않는다.
@@ -137,10 +148,40 @@ async function setValuesOneByOne(page: Page, values: string[]): Promise<void> {
   }
 }
 
+/**
+ * 같은 순서를 값마다 브라우저 작업(task) 하나로 나눠 보낸다. 키 입력은 저마다 다른 작업으로 온다.
+ * 작업 사이에 기록 이동(뒤로 가기)의 결과가 끼어들 수 있어 고치기 전 코드에서 확인 시트가 떴다(README "F6 멈춤의 원인").
+ * setTimeout 0은 작업을 나누는 것이지 기다림이 아니다.
+ */
+async function setValuesTaskByTask(
+  page: Page,
+  values: string[],
+): Promise<void> {
+  await paper(page).evaluate(async (el, values) => {
+    const t = el as HTMLTextAreaElement;
+    for (const v of values) {
+      t.value = v;
+      t.setSelectionRange(v.length, v.length);
+      t.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertText",
+          isComposing: false,
+          data: v.slice(-1),
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }, values);
+}
+
+/** deviceHas는 IndexedDB를 JSON 글로 본다: 줄바꿈은 두 글자(역슬래시와 n)로 적혀 있다 */
+const asStored = (text: string) => JSON.stringify(text).slice(1, -1);
+
 /** 쓰던 글 0.5초 저장(03 "쓰던 글 저장")이 끝나 기기에 text가 생길 때까지 기다린다. 시트가 떴다면 그 사이에 뜬다 */
 async function settleOn(page: Page, text: string): Promise<void> {
   await expect
-    .poll(() => deviceHas(page, text), {
+    .poll(() => deviceHas(page, asStored(text)), {
       message: `쓰던 글 저장: ${text}`,
       timeout: 10_000,
     })
@@ -177,7 +218,7 @@ test.describe("typing in edit mode never opens the leave confirmation (F6)", () 
     await expect(discardSheet(page), "입력 뒤 확인 시트 0").toHaveCount(0);
     await expect(saveIn(page), '머리 알약 "저장" 1').toHaveCount(1);
     // 빈 곳 누름: 글쓰기 안의 질문 글(누르는 것이 아님)을 손가락으로 누른다. 포커스가 입력칸 밖으로 나간다(키보드 내림)
-    await tapOn(page, writer(page).getByText(q(0).text).first());
+    await tapOn(writer(page).getByText(q(0).text).first());
     await page.evaluate(() =>
       (document.activeElement as HTMLElement | null)?.blur(),
     );
@@ -267,6 +308,37 @@ test.describe("typing in edit mode never opens the leave confirmation (F6)", () 
       await setValuesOneByOne(page, [BASE]);
     }
   });
+
+  test("value_flips_one_browser_task_each_never_open_the_confirmation", async ({
+    page,
+  }) => {
+    // 고치기 전 코드에서 확인 시트가 뜨는 것을 본 순서(WebKit은 첫 되풀이, Chromium은 몇 번째). 한 되풀이에 조합 차례를 5번 잇는다
+    const seen = await openRead(page);
+    await tapIntoEdit(page);
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const end = `라${"마".repeat(round)}`;
+      const steps = Array.from({ length: 5 }, () =>
+        hangulSteps(BASE, end),
+      ).flatMap((x, i) => (i === 0 ? x : [BASE, ...x]));
+      await setValuesTaskByTask(page, steps);
+      // 시트가 떴으면 저장을 기다리지 않고 바로 센다(실패 이유가 "시트가 떴다"로 남게)
+      await expect
+        .poll(
+          async () =>
+            (await seen()) > 0 ||
+            (await deviceHas(page, asStored(`${BASE}한${end}`))),
+          { timeout: 10_000 },
+        )
+        .toBe(true);
+      expect(
+        await seen(),
+        `${round + 1}번째 되풀이: 확인 시트가 뜨지 않는다`,
+      ).toBe(0);
+      await expect(discardSheet(page)).toHaveCount(0);
+      await expect(paper(page)).toHaveValue(`${BASE}한${end}`);
+      await setValuesTaskByTask(page, [BASE]);
+    }
+  });
 });
 
 // "열지 않는 것" 표 줄마다: 고치기(바뀐 글 있음)에서 그 일을 한 뒤 시트가 한 번도 뜨지 않는다. 고치기에 머물고 글은 그대로다.
@@ -276,8 +348,8 @@ const KEEPS: { id: string; row: string; act: Act }[] = [
     id: "tap_field_again",
     row: "글 칸 누름(다시 누름)",
     act: async (page) => {
-      await tapOn(page, paper(page), { dx: 30, dy: 14 });
-      await tapOn(page, paper(page), { dx: 60, dy: 14 });
+      await tapOn(paper(page), { dx: 30, dy: 14 });
+      await tapOn(paper(page), { dx: 60, dy: 14 });
     },
   },
   {
@@ -408,7 +480,7 @@ const KEEPS: { id: string; row: string; act: Act }[] = [
     id: "focus_leaves_field",
     row: "포커스가 입력칸 밖으로 나감(빈 곳 누름)",
     act: async (page) => {
-      await tapOn(page, writer(page).getByText(q(0).text).first());
+      await tapOn(writer(page).getByText(q(0).text).first());
       await page.evaluate(() =>
         (document.activeElement as HTMLElement | null)?.blur(),
       );
