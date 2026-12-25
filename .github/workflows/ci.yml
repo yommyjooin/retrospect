@@ -521,6 +521,10 @@ jobs:
           done
           # 남기기 401 뒤 다른 계정(#757)
           grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          # 열어 둔 마당에서 로그인이 바뀜(#754)
+          for f in invite-404 late-replies leave-login other-tab owner-of-text solo; do
+            grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 둘러보기 말풍선(#462)
           for f in before after; do
             grep -q "acceptance/yard-tour/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -632,6 +636,9 @@ jobs:
           tests/acceptance/date-time-desktop
           tests/acceptance/date-time-touch
           tests/acceptance/leave-other-account
+          tests/acceptance/login-change/leave-login.e2e.ts
+          tests/acceptance/login-change/other-tab.e2e.ts
+          tests/acceptance/login-change/owner-of-text.e2e.ts
           tests/acceptance/yard-tour
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts
