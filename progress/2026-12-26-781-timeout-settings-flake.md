@@ -13,3 +13,7 @@
 - **남은 일**: 없음. 가지 이름의 774는 잘못 적은 번호다(그대로 둔다).
 - **막힌 것**: 없음.
 - **다음 시작점**: `server/tests/acceptance/test_db_engine.py`의 `hold_back_timeouts`.
+
+## QA
+
+- 통과(ea2ae9dc, qa-reviewer). 21개 통과, 뮤테이션으로 값·길이 바뀐 구현을 잡음. 참고: 실제 세션에서 도는 가장 작은 statement_timeout은 900ms다.
