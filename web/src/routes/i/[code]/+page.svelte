@@ -1600,9 +1600,9 @@
 				return;
 			}
 		}
-		// 로그인 알림이 정한 글 주인 판단의 결과를 받는다(상태를 다시 읽지 않는다: 닫는 중이면 상태는 이미 비어 있다). 다른 계정의 글이거나 글쓰기가 닫혔으면 보내지 않는다
-		const other = await orphanDecision;
-		if (other || orphan !== null || !writer) {
+		// 로그인 알림이 정한 글 주인 판단이 끝나기를 기다린다. 다른 계정의 글이면 보내지 않는다: 닫는 중이면 `orphan`이 남았거나(`leaveOtherAccount`가 아직) 눌린 동작이 이미 비워졌다(`pending`, 같은 쪽에서 바로 비움)
+		await orphanDecision;
+		if (pending !== action || orphan !== null) {
 			busy = false;
 			pending = null;
 			return;
@@ -2022,10 +2022,7 @@
 	 */
 	async function leaveOtherAccount(opts: { toast: boolean; keepSheet: boolean }) {
 		orphan = null;
-		if (!writer || !season) {
-			orphanDecision = Promise.resolve(false);
-			return;
-		}
+		if (!writer || !season) return;
 		const code = season.code;
 		const qid = writer.question.id;
 		pending = null;
@@ -2040,8 +2037,6 @@
 		else backToYard();
 		await refreshViewer(code, true, true);
 		if (opts.toast) notice(authMessages.loggedIn);
-		// 이 판단은 끝났다: 다음 글쓰기가 옛 결과를 물려받지 않게 한다
-		orphanDecision = Promise.resolve(false);
 	}
 
 	/**
@@ -2062,7 +2057,7 @@
 	});
 
 	/** 로그인 알림에서 정한 글의 주인 판단. `afterLogin`이 이것이 끝나기를 기다린다(순서에 기대지 않는다) */
-	let orphanDecision: Promise<boolean> = Promise.resolve(false);
+	let orphanDecision: Promise<void> = Promise.resolve();
 
 	/**
 	 * 지금 이 탭이 아는 계정(userId)이 글쓰기의 글 주인이 아니면 true. 저장소의 정리 결과(`droppedByLogin`, 메모리의 사실)와 열린 답의 주인을 본다.
@@ -2085,14 +2080,10 @@
 			// 쓰기의 401로 세션을 잃은 줄 알던 탭이면(`lostSession`) 이 탭은 이미 로그인 전 모습이다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
 			if (replaced === true && !sessionLost) showLoggedOutLook(true);
 			sessionLost = false;
-			if (!writer) {
-				orphanDecision = Promise.resolve(false);
-				return;
-			}
+			if (!writer) return;
 			const toast = from === 'this-tab';
 			orphanDecision = textIsOtherAccounts(userId).then((other) => {
 				if (other) orphan = { toast, keepSheet: from === 'other-tab' };
-				return other;
 			});
 		})
 	);
@@ -2110,8 +2101,8 @@
 	async function afterLogin() {
 		const a = pending;
 		// 로그인 알림이 정한 글의 주인 판단을 기다린다(알림과 이 호출의 순서에 기대지 않는다)
-		const other = await orphanDecision;
-		if (other || orphan !== null) {
+		await orphanDecision;
+		if (orphan !== null) {
 			// 시트를 닫으면 글쓰기까지 닫는 효과가 이어서 한다. 보내지 않는다
 			pending = null;
 			if (page.state.login !== undefined) history.back();
