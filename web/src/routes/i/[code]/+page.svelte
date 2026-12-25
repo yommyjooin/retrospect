@@ -542,8 +542,10 @@
 	});
 
 	/** 처음 남긴 직후 연출(#411): 다시 보기와 같게 기록 하나로 연다. 쌓은 기록이 다 돌아간 뒤에 쌓는다. 본 기록은 연 순간 한 번 */
-	async function openRevealAfterLeave(code: string, newcomer = false) {
+	async function openRevealAfterLeave(code: string, newcomer = false, ticket?: string) {
 		if (!(await yardIdle()) || season?.code !== code) return;
+		// 기다리는 사이 로그인이 바뀌었으면 연출도 본 기록도 없다(보낸 계정의 일이다)
+		if (ticket !== undefined && ticket !== data.ticket()) return;
 		firstRevealLive = true;
 		revealWithoutMe = newcomer;
 		void pushState('', { reveal: true });
@@ -587,10 +589,11 @@
 	 * 기념품 도착 장면(#489, flows 8 Q8-1·11 도착 장면 표). 그 시즌에서 함께한 사람(요약 `is_participant`)이고 이 기기에 그 해 "장면 봄" 키가 없으면
 	 * 키를 적고 장면을 띄운다(적지 못하면 띄우지 않는다). 띄웠으면 true. 설정이 꺼져 있으면(대비책) 늘 false.
 	 */
-	async function showArrival(): Promise<boolean> {
+	async function showArrival(ticket?: string): Promise<boolean> {
 		if (arrival !== null || !revealed || season === null || viewer?.isParticipant !== true) return false;
 		const year = seoulYear(season.revealAt);
 		if (!(await claimKeepsakeScene(year))) return false;
+		if (ticket !== undefined && ticket !== data.ticket()) return false;
 		arrival = { year };
 		return true;
 	}
@@ -1601,7 +1604,7 @@
 			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
 		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
-		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지(공개 뒤 요약을 기다리는 동안 포함) 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
+		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
 		if (!(sent.kind === 'done' && sent.value.kind === 'done')) busy = false;
 		if (sent.kind === 'blocked') {
 			pending = null;
@@ -1621,7 +1624,7 @@
 			if (pending === action) pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
 			const leftQuestionId = sentQid;
-			// 남긴 순간 쓰던 글은 지운다: 요약을 기다리는 동안 기기에 남지 않게 한다
+			// 남긴 순간 쓰던 글은 지운다(로그인 표와 상관없이: 보낸 계정의 글이다). 글쓰기를 닫기 전에 끝내 요약·목록을 받는 동안 기기에 남지 않게 한다
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
 			const store = await drafts();
 			if (sentView === 'edit') {
@@ -1630,6 +1633,8 @@
 				if (sentLoaded) await store.discard({ code, questionId: sentQid });
 			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
 			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
+			// 글 지우기를 기다리는 사이 로그인이 바뀌었다: 보낸 계정의 일은 끝났다. 화면·토스트·연출은 지금 계정의 것이라 건드리지 않는다(#754 10·11)
+			if (sentTicket !== data.ticket()) return;
 			// 연출을 열지는 서버의 요약이 정한다(#754 3절): 새 답을 남겼고 공개 뒤이고 연출을 봤는지 모르면, 글쓰기는 main처럼 바로 닫고(마당으로)
 			// 요약은 닫은 뒤에 받는다. 마당이 그대로 비어 있을 때만 연출을 연다. 사람이 다른 것을 열었거나 요약을 못 받으면 "남겼어요"만 하고 다음 진입에 연다
 			const canReadBefore = canRead;
@@ -1667,6 +1672,8 @@
 			let summaryOk = false;
 			if (needSummary) summaryOk = await refreshViewer(code, true);
 			else await refreshViewer(season.code, true);
+			// 요약을 기다리는 사이 로그인이 바뀌었다: canRead·viewer는 지금 계정의 값이다. 토스트·연출·도착 장면·본 기록 모두 없다
+			if (sentTicket !== data.ticket()) return;
 			const untouched = yardOpens === opensAtClose;
 			const unseenNow = summaryOk && canRead && viewer !== null && !viewer.revealSeen;
 			const newcomer = knownNewcomer || (needSummary && unseenNow);
@@ -1683,10 +1690,10 @@
 				arrivalAfterReveal = true;
 				// 로그인 직전엔 읽는 사람이 아니었어도, 공개 전부터 답이 있던 함께한 사람·주인은 걸어오는 사람 안에 둔다(안내·내 불빛 있음)
 				const first = !viewer.isOwner && [...viewer.answered].every((id) => id === leftQuestionId);
-				await openRevealAfterLeave(code, first);
+				await openRevealAfterLeave(code, first, sentTicket);
 			} else {
 				notice(doneNotice(action.kind));
-				await showArrival();
+				await showArrival(sentTicket);
 			}
 			return;
 		}
