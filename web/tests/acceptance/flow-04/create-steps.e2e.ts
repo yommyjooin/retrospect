@@ -173,7 +173,7 @@ test.describe('step 2: questions', () => {
 		await page.keyboard.insertText(limit);
 		await page.keyboard.insertText('🎄');
 		await expect(field).toHaveValue(limit);
-		await page.getByRole('button', { name: '더하기', exact: true }).click();
+		await page.getByRole('button', { name: '추가하기', exact: true }).click();
 		await expect(field).toHaveCount(0);
 		await next(page).click();
 		await seasonNameField(page).fill('우리 연말');
@@ -194,7 +194,7 @@ test.describe('step 2: questions', () => {
 		await expect(zoneAddRow(page, '오늘')).toBeVisible();
 		await addQuestion(page, '마지막으로 더한 질문은?');
 		// 30개: 더하기 줄 셋을 지우고 문장(흐린 버튼 없음, 남은 개수 없음)
-		await expect(page.getByRole('button', { name: /질문 더하기/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /에 질문 추가하기$/ })).toHaveCount(0);
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toBeVisible();
 		const text = await visibleText(page);
 		expect(text).not.toMatch(/30\s*\/\s*30|\d+\s*개\s*남/);

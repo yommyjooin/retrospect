@@ -361,7 +361,7 @@ test.describe('adding a question in manage', () => {
 		await expect(field).toBeVisible();
 		return field;
 	}
-	const add = (page: Page) => page.getByRole('button', { name: '더하기', exact: true });
+	const add = (page: Page) => page.getByRole('button', { name: '추가하기', exact: true });
 	const addCalls = (api: FakeApi) => api.callsTo('POST /seasons/{id}/questions');
 
 	test('an_empty_question_sends_nothing_and_shows_the_empty_question_line', async ({ page }) => {
@@ -394,7 +394,7 @@ test.describe('adding a question in manage', () => {
 		await addQuestion(page, '서른째 질문은?');
 		expect(addCalls(api)).toHaveLength(1);
 		// 30개가 되면 더하기 줄 대신 문장(흐린 버튼 없음)
-		await expect(page.getByRole('button', { name: /질문 더하기/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /에 질문 추가하기$/ })).toHaveCount(0);
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toBeVisible();
 	});
 

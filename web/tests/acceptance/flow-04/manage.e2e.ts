@@ -226,7 +226,7 @@ test('archived_question_is_shown_again_with_twenty_nine_visible', async ({ page 
 	// 계약 #280: archived는 다른 키와 함께 보내지 않는다(함께면 400 invalid_body)
 	expect(calls[0]?.body).toEqual({ archived: false });
 	// 30개가 됐다: 더하기 줄이 없다
-	await expect(page.getByRole('button', { name: /질문 더하기/ })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /에 질문 추가하기$/ })).toHaveCount(0);
 });
 
 test.describe('closing and deleting the season', () => {

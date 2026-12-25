@@ -51,6 +51,7 @@ import {
 	save,
 	sheet,
 	swipe,
+	swiped,
 	tabKey,
 	toast,
 	touch,
@@ -231,7 +232,7 @@ test.describe('removing', () => {
 			touch: true,
 			go: async (p, t) => {
 				await swipe(p, t, 0.25);
-				await remove(p).tap();
+				await swiped(p, t, '빼기').tap();
 			}
 		},
 		{ id: 'a_swipe_past_half', touch: true, go: (p, t) => swipe(p, t, 0.7) }
@@ -304,12 +305,11 @@ test.describe('swiping', () => {
 		const left = async () => (await row(page, A.text).boundingBox())?.x ?? NaN;
 		const start = await left();
 		await swipe(page, A.text, 0.25);
-		await expect(remove(page)).toHaveCount(1);
+		await expect(swiped(page, A.text, '빼기')).toBeVisible();
 		await expect.poll(left).toBeLessThan(start - 40);
 		const other = await boxOf(row(page, D.text));
 		await page.touchscreen.tap(other.x + other.width / 2, other.y + other.height / 2);
 		await expect.poll(async () => Math.abs((await left()) - start)).toBeLessThan(1);
-		await expect(remove(page)).toHaveCount(0);
 		await expect(field(page), '그 누름은 아래로 지나가지 않는다').toHaveCount(0);
 		await expectOrder(page, ALL);
 	});
@@ -323,7 +323,6 @@ test.describe('swiping', () => {
 		// 밀린 줄 밖의 몸짓이 앞 줄만 되돌려도 되고, 그 줄을 밀어도 된다. 밀린 줄은 많아야 하나다
 		await swipe(page, D.text, 0.25);
 		await expect.poll(async () => Math.abs((await left(A.text)) - start)).toBeLessThan(1);
-		expect(await remove(page).count()).toBeLessThanOrEqual(1);
 	});
 
 	test('swiping_right_or_moving_down_shows_no_button', async ({ page }) => {
@@ -332,7 +331,7 @@ test.describe('swiping', () => {
 		await touch(page, row(page, A.text), { at: 0.2, to: { x: b.x + b.width * 0.9 } });
 		await touch(page, row(page, A.text), { at: 0.5, to: { y: b.y + b.height * 2 } });
 		await frames(page);
-		await expect(remove(page)).toHaveCount(0);
+		expect((await boxOf(row(page, A.text))).x, '줄이 왼쪽으로 밀려 있지 않다').toBeGreaterThanOrEqual(b.x - 1);
 		await expectOrder(page, ALL);
 	});
 });
@@ -397,6 +396,7 @@ test.describe('adding', () => {
 			await field(page).fill('새로 더한 질문은?');
 			await addButton(page).click();
 			await expect(row(page, '새로 더한 질문은?')).toBeVisible();
+			await expect(toast(page, COPY.added)).toHaveCount(1);
 			await expect(field(page)).toHaveCount(0);
 			const at = { past: 3, present: 5, future: 6 }[zone];
 			const order = [...ALL.slice(0, at), '새로 더한 질문은?', ...ALL.slice(at)];

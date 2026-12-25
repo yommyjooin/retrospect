@@ -30,6 +30,7 @@ import {
 	save,
 	sheet,
 	swipe,
+	swiped,
 	writes
 } from '../flow-04/question-list';
 
@@ -52,7 +53,9 @@ const press = (page: Page, how: How, p: { x: number; y: number }) =>
 /** 답을 늦춰 둘째 누름이 요청 중에 오게 한다 */
 const slow = (api: FakeApi, key: string) => api.on(key, (c, a) => ({ ...a.defaultReply(c), delayMs: 400 }));
 async function pressTwice(page: Page, how: How, target: Locator): Promise<void> {
-	const at = center(await boxOf(target));
+	// 만들기의 고정된 "다음" 띠에 가리지 않게 화면 가운데로 옮긴 뒤 좌표를 잰다
+	await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+	const at = center(await restingBox(page, target));
 	if (how === 'mouse') return page.mouse.dblclick(at.x, at.y);
 	await press(page, how, at);
 	await press(page, how, at);
@@ -92,7 +95,7 @@ for (const size of WIDTHS) {
 			test.skip(browserName !== 'chromium', CHROMIUM_TOUCH);
 			const api = await openManage(page);
 			await swipe(page, A.text, 0.25);
-			const at = center(await restingBox(page, del(page)));
+			const at = center(await restingBox(page, swiped(page, A.text, '지우기')));
 			await press(page, 'tap', at);
 			await restingBox(page, inSheet(confirm(page), '지우기'));
 			await press(page, 'tap', at);
@@ -153,11 +156,12 @@ for (const size of WIDTHS) {
 				[B.text, '보관하기']
 			] as const) {
 				await swipe(page, text, 0.25);
-				const b = await restingBox(page, inList(page, name));
+				const b = await restingBox(page, swiped(page, text, name));
+				const start = (await boxOf(row(page, text))).x;
 				expect(b.x, name).toBeGreaterThanOrEqual(size.width / 2 - 0.5);
 				// 밀린 줄 밖을 눌러 되돌린다
 				await page.touchscreen.tap(size.width / 2, 4);
-				await expect(inList(page, name)).toHaveCount(0);
+				await expect.poll(async () => (await boxOf(row(page, text))).x).toBeGreaterThan(start + 40);
 			}
 		});
 	});

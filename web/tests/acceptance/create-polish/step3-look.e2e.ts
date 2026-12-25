@@ -1,6 +1,6 @@
 // #675 1절: 3단계 "공개일 · 시즌 이름"의 모양. 2단계·관리의 더하기 줄은 edit-create·edit-manage가 본다(#737 안 A).
-// 명세: flows 10 "3단계 모양"(누르는 상자의 그림자, 질문 다듬기 줄의 그림자, 칩 자리, 질문 더하기 단추, 3개일 때, 0개일 때,
-// "공개일 질문 목록"(편집 모드가 없다), flows 05 확정 표("작은 보조 버튼 '+ 질문 더하기'").
+// 명세: flows 10 "3단계 모양"(누르는 상자의 그림자, 질문 다듬기 줄의 그림자, 칩 자리, 질문 추가하기 단추, 3개일 때, 0개일 때,
+// "공개일 질문 목록"(편집 모드가 없다), flows 05 확정 표("작은 보조 버튼 '+ 질문 추가하기'").
 // 대표 12-22 #675 "1절 R2"와 공개일 질문 묶음 안 B.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installApi } from "../flow-04/fake-api";
@@ -23,7 +23,7 @@ const DATE_TEXT = "12월 25일 금요일";
 const TIME_TEXT = "저녁 7시";
 const REVEAL_HEAD = "공개일 질문";
 const addReveal = (p: Page) =>
-  p.getByRole("button", { name: "질문 더하기", exact: true });
+  p.getByRole("button", { name: "질문 추가하기", exact: true });
 
 /**
  * 글 anchor가 든 줄 상자의 모든 요소(::before·::after 포함)의 box-shadow와 filter drop-shadow.
@@ -146,7 +146,7 @@ test.describe("step 3 look", () => {
     const btn = addReveal(page);
     await expect(
       btn,
-      '읽는 이름은 정확히 "질문 더하기"("+"는 읽지 않는다)',
+      '읽는 이름은 정확히 "질문 추가하기"("+"는 읽지 않는다)',
     ).toHaveCount(1);
     await expect(btn).toContainText("+");
     await expectSmallAddButton(btn, questionCard(page, REVEAL_Q_YEAR_END));
@@ -162,7 +162,7 @@ test.describe("step 3 look", () => {
       await addReveal(page).click();
       await dialog(page).getByRole("textbox").fill(t);
       await dialog(page)
-        .getByRole("button", { name: /^(더하기|저장|이대로 두기)$/ })
+        .getByRole("button", { name: /^(추가하기|저장|이대로 두기)$/ })
         .click();
       await expect(dialog(page)).toHaveCount(0);
     }

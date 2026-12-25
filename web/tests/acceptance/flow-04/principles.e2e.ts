@@ -41,7 +41,7 @@ test('every_create_step_and_the_invite_sheet_meet_touch_text_and_no_placeholder_
 	await expect(page.getByRole('button', { name: '접기', exact: true })).toBeVisible();
 	await check(page, '2단계 열린 줄');
 	await zoneAddRow(page, '오늘').click();
-	await expect(page.getByRole('button', { name: '더하기', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: '추가하기', exact: true })).toBeVisible();
 	await check(page, '2단계 더하기 칸');
 	await page.getByRole('button', { name: '취소', exact: true }).click();
 	await next(page).click();

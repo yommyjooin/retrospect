@@ -3,7 +3,7 @@
 // 셀렉터는 역할·접근 가능한 이름·명세 문구만 쓴다. 가안 문구는 아래 COPY 한 곳에만 둔다(content-writer가 바꾸면 여기만 고친다).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { installApi, q, type FakeApi, type SeedSeason, type Zone } from './fake-api';
-import { manageRow, setYearEndQuestions, toStep2 } from './helpers';
+import { escapeRe, manageRow, setYearEndQuestions, toStep2 } from './helpers';
 
 // --- 문구 ---
 export const COPY = {
@@ -38,14 +38,16 @@ export const COPY = {
 	discardLine: '쓴 글은 사라져요.',
 	lastTitle: '마지막 질문은 뺄 수 없어요',
 	saveFailed: '저장하지 못했어요. 쓴 글은 그대로 있어요. 잠시 뒤에 다시 해 주세요.',
-	/** 16 더하기 줄의 읽는 이름(가안) */
-	addRow: (zone: Zone) => `${ZONE_NAME[zone]}에 질문 더하기`,
+	/** 16 더하기 줄의 읽는 이름 */
+	addRow: (zone: Zone) => `${ZONE_NAME[zone]}에 질문 추가하기`,
+	/** 17 더한 뒤 스크린리더 알림 */
+	added: '질문을 추가했어요',
 	removed: '질문을 뺐어요',
 	archived: '질문을 보관했어요',
 	deleted: '질문을 지웠어요',
 	stale: '지금은 바꿀 수 없어요. 화면을 다시 열어 주세요.',
 	onlyAnswer: '이 질문에만 답을 남긴 사람이 있어요.',
-	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.',
+	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 추가할 수 있어요.',
 	thirtyUndoManage: '질문이 30개라, 하나를 빼야 다시 보이게 할 수 있어요.',
 	emptyQuestion: '질문을 적어 주세요.'
 } as const;
@@ -111,14 +113,29 @@ export const row = (p: Page, text: string) => p.getByRole('button', { name: `${t
 const OUTSIDE = ':not(dialog *):not([role="dialog"] *):not([role="alertdialog"] *)';
 export const inList = (p: Page, name: string | RegExp) =>
 	p.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name }).and(p.locator(OUTSIDE));
+/** 밀린 줄의 단추. 읽는 이름은 명세에 없다: 보이는 글만이거나 앞에 질문 글이 붙어도 된다 */
+export const swiped = (p: Page, text: string, name: '빼기' | '지우기' | '보관하기') =>
+	inList(p, new RegExp(`^(${escapeRe(text)}\\s*)?${name}$`));
+/** 열린 줄의 글 칸(잠겨서 읽기만 하는 칸도) */
+const anyField = (p: Page) => p.locator('textarea').and(p.locator(OUTSIDE));
+/** 질문이 목록에 남아 있다: 닫힌 줄이거나 열린 줄이다 */
+export const expectKept = async (p: Page, text: string) => {
+	await expect
+		.poll(async () => {
+			if ((await row(p, text).count()) === 1) return true;
+			const open = await anyField(p).evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
+			return open.includes(text) || (await p.getByText(text, { exact: true }).count()) > 0;
+		})
+		.toBe(true);
+};
 /** 열린 글 칸. 한 화면에 하나다(고칠 수 없는 칸은 세지 않는다) */
 export const field = (p: Page) => p.locator('textarea:not([readonly]):not([disabled])').and(p.locator(OUTSIDE));
 export const zoneRadio = (p: Page, zone: Zone) => p.getByRole('radio', { name: ZONE_NAME[zone], exact: true });
 export const fold = (p: Page) => inList(p, '접기');
 export const save = (p: Page) => inList(p, '저장');
 export const addRow = (p: Page, zone: Zone) => p.getByRole('button', { name: COPY.addRow(zone), exact: true });
-export const addRows = (p: Page) => p.getByRole('button', { name: /에 질문 더하기$/ });
-export const addButton = (p: Page) => inList(p, '더하기');
+export const addRows = (p: Page) => p.getByRole('button', { name: /에 질문 추가하기$/ });
+export const addButton = (p: Page) => inList(p, '추가하기');
 export const undo = (p: Page) => p.getByRole('button', { name: '되돌리기', exact: true });
 export const showAgain = (p: Page) => p.getByRole('button', { name: /다시 보이기/ });
 
@@ -159,8 +176,8 @@ export async function shownOrder(page: Page, texts: string[]): Promise<string[]>
 		const closed = row(page, t);
 		const plain = page.getByText(t, { exact: true });
 		let box = (await closed.count()) === 1 ? await closed.boundingBox() : null;
-		if (!box && (await field(page).count()) === 1 && (await field(page).inputValue()) === t) {
-			box = await field(page).boundingBox();
+		if (!box && (await anyField(page).count()) === 1 && (await anyField(page).inputValue()) === t) {
+			box = await anyField(page).boundingBox();
 		}
 		if (!box && (await plain.count()) > 0) box = await plain.first().boundingBox();
 		if (!box) return [];

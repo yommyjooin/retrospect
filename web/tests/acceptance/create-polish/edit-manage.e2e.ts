@@ -27,6 +27,7 @@ import {
 	bodies,
 	boxOf,
 	deletes,
+	expectKept,
 	expectOrder,
 	field,
 	fold,
@@ -44,6 +45,7 @@ import {
 	sheet,
 	showAgain,
 	swipe,
+	swiped,
 	toast,
 	undo,
 	writes,
@@ -268,7 +270,7 @@ test.describe('deleting', () => {
 			touch: true,
 			go: async (p) => {
 				await swipe(p, A.text, 0.25);
-				await del(p).tap();
+				await swiped(p, A.text, '지우기').tap();
 			}
 		}
 	];
@@ -310,8 +312,8 @@ test.describe('deleting', () => {
 		test.skip(browserName !== 'chromium', CHROMIUM_TOUCH);
 		const api = await openManage(page);
 		await swipe(page, F.text, 0.25);
-		await expect(archive(page)).toHaveCount(0);
-		await del(page).tap();
+		await expect(swiped(page, F.text, '보관하기')).toHaveCount(0);
+		await swiped(page, F.text, '지우기').tap();
 		await inSheet(confirm(page), '지우기').click();
 		await expect(addRow(page, 'future'), '구역이 비면 그 구역의 더하기 줄').toBeFocused();
 		expect(deletes(api)).toHaveLength(1);
@@ -329,7 +331,7 @@ test.describe('deleting', () => {
 			await expect(confirm(page)).toHaveCount(0);
 			await expect(line ? toast(page, line) : anyNotice(page)).toHaveCount(1);
 			await expect(undo(page)).toHaveCount(0);
-			await expect(page.getByText(B.text, { exact: true }).first()).toBeVisible();
+			await expectKept(page, B.text);
 		});
 	}
 });
@@ -343,8 +345,8 @@ test.describe('archiving', () => {
 			touch: true,
 			go: async (p) => {
 				await swipe(p, B.text, 0.25);
-				await expect(del(p), '답이 달린 줄에는 보관하기만').toHaveCount(0);
-				await archive(p).tap();
+				await expect(swiped(p, B.text, '지우기'), '답이 달린 줄에는 보관하기만').toHaveCount(0);
+				await swiped(p, B.text, '보관하기').tap();
 			}
 		}
 	];
@@ -381,7 +383,7 @@ test.describe('archiving', () => {
 		await archiveFromOpenRow(page, B.text);
 		await expect(toast(page, COPY.onlyAnswer)).toHaveCount(1);
 		await expect(undo(page)).toHaveCount(0);
-		await expect(page.getByText(B.text, { exact: true }).first()).toBeVisible();
+		await expectKept(page, B.text);
 		await expect(anyNotice(page)).not.toContainText('귤껍질');
 	});
 
@@ -476,6 +478,7 @@ test.describe('adding', () => {
 		await field(page).fill('새로 더한 질문은?');
 		await addButton(page).click();
 		await expect(row(page, '새로 더한 질문은?')).toBeVisible();
+		await expect(toast(page, COPY.added)).toHaveCount(1);
 		await expect(field(page)).toHaveCount(0);
 		expect(bodies(adds(api))).toEqual([{ text: '새로 더한 질문은?', zone: 'past' }]);
 		await expectOrder(page, [...ALL.slice(0, 3), '새로 더한 질문은?', ...ALL.slice(3)]);
