@@ -190,6 +190,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 		if (res.status === 404) return { kind: 'not_found' };
 		return { kind: 'offline' };
 	}
+	// 본문이 비었거나 모양이 틀린 200은 받지 못한 것이다(예외로 새어 다시 받기가 끝없이 도는 것을 막는다, #293)
+	if (!res.data || !res.data.viewer || !res.data.season) return { kind: 'offline' };
 	const s = res.data.summary;
 	return {
 		kind: 'ok',

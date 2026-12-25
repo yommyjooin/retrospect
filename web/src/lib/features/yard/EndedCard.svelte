@@ -6,6 +6,7 @@
   ←는 두지 않는다(PM 12-26).
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { messages } from './messages';
 
 	type Props = {
@@ -18,13 +19,16 @@
 	};
 
 	let { title, chip, loggedIn, onseasons, onlogin }: Props = $props();
+	let heading = $state<HTMLHeadingElement>();
+	// 카드가 나타나면 제목으로 초점을 둔다(남기기 거절로 카드가 되어 눌렀던 단추가 사라져도 <body>로 떨어지지 않게, #293)
+	onMount(() => heading?.focus());
 </script>
 
 <main class="screen surface-paper">
 	<div class="card">
 		<p class="name">{title}</p>
 		<p class="chip">{chip}</p>
-		<h1>{messages.endedTitle}</h1>
+		<h1 bind:this={heading} tabindex="-1">{messages.endedTitle}</h1>
 		<p class="line">{messages.endedLine}</p>
 		{#if loggedIn}
 			<button type="button" class="btn" onclick={onseasons}>{messages.endedToSeasons}</button>
@@ -67,6 +71,7 @@
 		font: var(--t-meta);
 	}
 	h1 {
+		outline: none;
 		margin-top: 8px;
 		font: var(--t-screen);
 	}

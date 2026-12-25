@@ -15,7 +15,7 @@
   남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다(코드는 /me/diary 응답에 있다). 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -162,6 +162,25 @@
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
 	const writerOpen = $derived(page.state.writer !== undefined && writer !== null);
+	// 글쓰기가 닫혔는데 초점이 문서 바탕으로 떨어졌다(열었던 메뉴 줄이 사라졌다): 그 답의 ⋯로 돌려준다(#293)
+	let wasWriterOpen = false;
+	let lastWriterAnswer = '';
+	$effect(() => {
+		const open = writerOpen;
+		const id = writer?.found.answer.id ?? '';
+		untrack(() => {
+			if (open) lastWriterAnswer = id;
+			if (wasWriterOpen && !open) {
+				const target = lastWriterAnswer;
+				void tick().then(() => {
+					const a = document.activeElement;
+					if (a === null || a === document.body)
+						document.querySelector<HTMLElement>(`[data-answer-id="${target}"].dm-more`)?.focus({ preventScroll: true });
+				});
+			}
+			wasWriterOpen = open;
+		});
+	});
 
 	// 글쓰기 위 확인 창은 글쓰기가 닫히면(뒤로 가기 포함) 같이 닫는다
 	$effect(() => {
@@ -365,7 +384,8 @@
 		if (!w || busy) return;
 		failedBand = false;
 		const { found } = w;
-		const res = await run(found.answer.id, { body, is_private: false }, found.answer.body);
+		// 지난 시즌은 본문을 고칠 수 없다(409 season_past): 본문 없이 {is_private: false}만 보낸다. 보이는 글은 서버의 내 답이다(#293)
+		const res = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body);
 		settle(res, (r) => void wroteDone(found, r, answerMessages.leftAgain), () => (failedBand = true));
 	}
 

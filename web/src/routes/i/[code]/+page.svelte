@@ -177,16 +177,29 @@
 	/** 공개 후 마당 가운데 말풍선(첫 진입 안내) */
 	let center = $state<CenterBubble | null>(null);
 	/** 지난 시즌(서버 stage, #293). 웹이 날짜를 세지 않는다 */
-	const past = $derived(season?.past === true);
+	const past = $derived(season?.past === true || viewer?.seasonPast === true);
 	/** 본문을 고칠 수 없다: 닫힌 시즌 또는 지난 시즌(판단은 answer `lock.ts` 한 곳) */
-	const bodyIsLocked = $derived(season !== null && bodyLocked(season));
+	const bodyIsLocked = $derived(season !== null && bodyLocked({ closed: season.closed, past }));
 	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
 	/**
-	 * "이 시즌은 끝났어요" 카드(#293, flows 9 분기표): 지난 시즌인데 읽는 사람이 아니다(함께하지 않은 사람, 로그인 안 한 사람).
-	 * 요약을 받기 전에는 `view`가 'loading'이라 카드도 마당도 그리지 않는다. 마당은 한 번도 그리지 않는다
+	 * 이 마당이 지금 무엇을 그리는가(#293, flows 9 분기표): 그리는 갈래는 이 한 곳에서만 정한다. 질문·답이 드는 부품(읽기 시트·질문 시트·글쓰기·넘겨보기·마당)은
+	 * 'yard'일 때만 그리고(브라우저 앞으로 가기의 기록 상태가 남아 있어도 같다), 'ended'에서는 카드와 로그인 시트뿐이다.
+	 * 지난 시즌이면: 로그인 안 함 → 카드(요약이 없는 것이 정상). 로그인함 × 요약 없음 → 받는 중(로그인이 바뀐 직후 포함)은 불러오는 중,
+	 * 못 받았으면 불러오기 실패(404는 링크 오류). 요약이 있으면 함께한 사람·주인은 마당, 아니면 카드. 카드는 요약을 받은 뒤에만 그린다
 	 */
-	const endedCard = $derived(past && !canRead);
+	const shown = $derived.by((): View | 'ended' => {
+		if (view !== 'yard' || season === null || !past) return view;
+		if (data.ticket() === 'anon') return 'ended';
+		if (viewer === null) {
+			if (data.stale || data.loading) return 'loading';
+			return data.lastSummary === 'not_found' ? 'link_error' : 'load_failed';
+		}
+		return canRead ? 'yard' : 'ended';
+	});
+	const endedCard = $derived(shown === 'ended');
+	/** 요약을 못 받아 불러오기 실패가 된 까닭 줄(`failure`는 진입 실패의 것) */
+	const shownFailure = $derived<LoadFailure>(view === 'load_failed' ? failure : data.lastSummary === 'offline' ? 'no_response' : 'server');
 	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
 	let firstRevealLive = $state(false);
 	/** 방금 처음 남긴 사람의 연출(#411): 서버 participants에는 이미 내가 있지만 걸어오는 사람에서 나를 뺀다(안내·내 불빛 없음, reveal-spec 6-3). 닫으면 끈다 */
@@ -351,17 +364,9 @@
 	let enterRun = 0;
 	let entering: { raw: string; ticket: string } | null = null;
 
-	/** 이 계정의 요약을 받았다. 로그인 안 한 사람은 요약이 없는 것이 정상이다(#293) */
-	const summaryHere = () => data.ticket() === 'anon' || viewer !== null;
-	/** 요약을 못 받은 까닭에 맞는 화면: 404는 링크 오류, 그 밖은 불러오기 실패(`failure`를 정한다) */
-	function summaryFailureView(): 'link_error' | 'load_failed' {
-		if (data.lastSummary === 'not_found') return 'link_error';
-		failure = data.lastSummary === 'offline' ? 'no_response' : 'server';
-		return 'load_failed';
-	}
-
 	async function enter(raw: string): Promise<void> {
 		const run = ++enterRun;
+		pastSaid = false;
 		entering = null; // 세션 확인을 기다리는 동안은 로그인이 바뀌어도 이 열기가 그 확인을 기다린다
 		view = 'loading';
 		tourKind = null;
@@ -443,11 +448,6 @@
 		}
 		entering = null;
 		firstReveal = false;
-		// 지난 시즌: 로그인한 사람의 요약을 받지 못하면 카드로 대신하지 않고 불러오기 실패 화면이다(#293, 로그인 안 한 사람은 요약이 없다)
-		if (res.value.past && !summaryHere()) {
-			view = summaryFailureView();
-			return;
-		}
 		if (revealed) {
 			bubble = null;
 			// 둘러보기 공개 후 판(#462): 연출이 열리는 진입·닫힌 시즌의 함께하지 않은 사람에게는 없다. 뜨는 진입에는 첫 진입 안내가 없다
@@ -686,7 +686,8 @@
 		const ok = await data.refresh(code, { revealed, join: true });
 		if (ok || ticket !== data.ticket() || season?.code !== code) return;
 		if (data.lastSummary === 'not_found') view = 'link_error';
-		else if (data.lastSummary === 'offline' && !failedBand && !alreadyBand && toast === null) {
+		// 지난 시즌은 `shown`이 불러오기 실패 화면을 그린다(토스트로 겹치지 않는다, #293)
+		else if (!past && data.lastSummary === 'offline' && !failedBand && !alreadyBand && toast === null) {
 			retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'summary' };
 		}
 	}
@@ -698,9 +699,11 @@
 	 */
 	$effect(() => {
 		const now = loginTicket();
-		if (now === 'anon' || writeHold || !data.stale) return;
+		// 받는 중인지도 추적한다: 받던 요청이 로그인이 또 바뀌어 버려졌으면(아직 값이 앞 계정 것) 끝나는 때 다시 받는다. 지난 시즌 화면은 요약이 올 때까지 불러오는 중이다(#293)
+		const receiving = data.loading;
+		if (now === 'anon' || writeHold || !data.stale || receiving) return;
 		untrack(() => {
-			if (source !== 'invite' || view !== 'yard' || entering !== null || season === null || data.loading) return;
+			if (source !== 'invite' || view !== 'yard' || entering !== null || season === null) return;
 			void receiveSummary(season.code);
 		});
 	});
@@ -981,7 +984,7 @@
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
 		const code = season.code;
-		const closed = bodyLocked(season);
+		const closed = bodyLocked({ closed: season.closed, past });
 		// 한 질문에 내 답이 둘 이상이면 누른 그 답(answerId). 없으면 그 질문의 첫 내 답
 		const own = (answerId === null ? undefined : myAnswers.find((a) => a.id === answerId && a.questionId === questionId)) ?? myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
@@ -1007,7 +1010,8 @@
 			}
 		}
 		if (own === null || view === 'new') {
-			const draft = closed ? null : await store.load({ code, questionId });
+			// 새 답의 쓰던 글은 닫힌 시즌만 건드리지 않는다. 지난 시즌에서 남기기로 돌아온 길(카카오)은 쓰던 글을 보내 서버 거절(season_past)을 받는다(#293)
+			const draft = season.closed ? null : await store.load({ code, questionId });
 			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '', temp: false, loaded: false };
 		}
 		// 임시 저장된 글(#458): 새 답 쓰던 글 칸의 글. 30일이 지났으면 지운다(마지막으로 고친 때부터, 03 "지워지는 때")
@@ -1550,6 +1554,41 @@
 		openReadLogin();
 	}
 
+	/**
+	 * 남기기·저장이 409 season_past로 거절됐다(flows 9 "전환 순간의 경계", #293): 마당이 지난 시즌 모양이 된다. 토스트는 전환 하나에 한 번이다(이미 지난 시즌으로 알았으면 다시 말하지 않는다).
+	 * 쓰던 글·고치던 글은 기기에 남고 다시 보내지 않는다. 열려 있는 글쓰기가 새 답이면 마당까지 돌아가고, 내 답 고치기면 서버 본문 읽기 전용으로 둔다.
+	 * 함께한 사람이 아니게 되면(나만 보는 답뿐, 함께하지 않은 사람) 쌓은 기록을 돌아가 카드가 보인다
+	 */
+	/** 지난 시즌이 되었다는 토스트를 이 마당에서 이미 말했다(거절이 여럿 와도 한 번, `enter`가 지운다) */
+	let pastSaid = false;
+	async function becamePast(sentView: 'new' | 'read' | 'edit') {
+		if (!season) return;
+		const code = season.code;
+		const first = !pastSaid;
+		pastSaid = true;
+		pending = null;
+		season = { ...season, past: true };
+		revealed = true;
+		if (first) notice(sentView === 'edit' ? answerMessages.pastOnEdit : answerMessages.pastOnLeave);
+		const own = writer?.mine ?? null;
+		if (writer === null || own === null) {
+			backToYard();
+			await refreshViewer(code, true);
+			return;
+		}
+		if (page.state.login || page.state.confirm) history.back();
+		const qid = writer.question.id;
+		editBase = null;
+		writer = { ...writer, view: 'read', body: own.body, base: own.body };
+		await refreshViewer(code, true);
+		if (endedCard) {
+			backToYard();
+			return;
+		}
+		const fresh = myAnswers.find((a) => a.questionId === qid);
+		if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh, base: fresh.body };
+	}
+
 	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
 	function landAfterLogin(code: string, guard?: { ticket: string; opens: number }) {
 		if (canRead && viewer !== null && !viewer.revealSeen) {
@@ -1568,11 +1607,7 @@
 		backToYard();
 		await refreshViewer(code, true, true);
 		if (guard.ticket !== data.ticket()) return;
-		// 카드에서 로그인한 뒤 요약을 받지 못했다: 카드로 대신하지 않고 불러오기 실패 화면(#293)
-		if (past && !summaryHere()) {
-			view = summaryFailureView();
-			return;
-		}
+		// 요약을 못 받은 때의 화면은 `shown`이 정한다(#293). 여기서는 받은 뒤의 일만
 		if (past) {
 			// 지난 시즌 마당에는 첫 진입 안내가 없다
 			center = null;
@@ -1594,10 +1629,12 @@
 			else openReadLogin('nickname');
 			return;
 		}
-		// 취소(문장 없음)·실패(카카오 실패 문장): 읽기 시트 위에 로그인 시트를 처음부터
+		// 취소(문장 없음)·실패(카카오 실패 문장): 읽기 시트 위에 로그인 시트를 처음부터. 카드(지난 시즌)에는 시트가 없어 카드 위에 로그인 시트만
 		kakaoFailed = o.kind === 'failed';
-		openSheet();
-		await tick();
+		if (!endedCard) {
+			openSheet();
+			await tick();
+		}
 		openReadLogin('intro');
 	}
 
@@ -1890,6 +1927,11 @@
 			}
 			return;
 		}
+		if (res.kind === 'failed' && res.error === 'season_past') {
+			// 어느 글쓰기에서 보낸 요청이든(그 사이 다른 질문 글쓰기로 옮겼어도) 마당이 지난 시즌 모양이 된다(#293)
+			await becamePast(sentView);
+			return;
+		}
 		if (writer?.question.id !== sentQid) {
 			// 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
 			if (res.kind === 'login') {
@@ -1917,33 +1959,6 @@
 				const fresh = myAnswers.find((a) => a.questionId === qid);
 				if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh, base: fresh.body };
 			}
-			return;
-		}
-		if (res.kind === 'failed' && res.error === 'season_past') {
-			// 남기기·저장을 누른 사이 지난 시즌이 됨(#293, flows 9 "전환 순간의 경계"): 토스트 한 번, 마당이 지난 시즌 모양이 된다.
-			// 쓰던 글·고치던 글은 기기에 남고 다시 보내지 않는다. 새 답이면 마당까지 돌아가고, 내 답이면 서버 본문 읽기 전용으로 둔다(함께한 사람이 아니게 되면 카드)
-			pending = null;
-			season = { ...season, past: true };
-			revealed = true;
-			const own = writer.mine;
-			notice(own !== null ? answerMessages.pastOnEdit : answerMessages.pastOnLeave);
-			if (own === null) {
-				backToYard();
-				await refreshViewer(season.code, true);
-				return;
-			}
-			if (page.state.login || page.state.confirm) history.back();
-			const qid = writer.question.id;
-			editBase = null;
-			writer = { ...writer, view: 'read', body: own.body, base: own.body };
-			await refreshViewer(season.code, true);
-			if (endedCard) {
-				// 내 답이 나만 보는 답뿐이라 함께한 사람이 아니다: 쌓은 기록을 돌아가 카드로
-				backToYard();
-				return;
-			}
-			const fresh = myAnswers.find((a) => a.questionId === qid);
-			if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh, base: fresh.body };
 			return;
 		}
 		if (res.kind === 'failed' && res.error === 'last_visible_answer' && page.state.confirm) {
@@ -2093,6 +2108,16 @@
 		if (!o || o.action.kind !== 'hang') return;
 		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
 		if (!q) return; // 그 사이 질문이 없어졌다: 마당만
+		if (endedCard) {
+			// 남기기에서 카카오로 갔다 오는 사이 지난 시즌이 되어 카드가 보인다(#293): 글쓰기는 열지 않고 쓰던 글은 기기에 남는다. 취소·실패면 카드 위에 로그인 시트만,
+			// 로그인했으면 닉네임 짓기가 남았을 때만 시트를 열고 아니면 지난 시즌이 되었다는 토스트 한 번
+			if (o.kind === 'cancelled' || o.kind === 'failed') {
+				kakaoFailed = o.kind === 'failed';
+				openReadLogin('intro');
+			} else if (o.kind === 'in' && !o.nickname) openReadLogin('nickname');
+			else notice(answerMessages.pastOnLeave);
+			return;
+		}
 		// 로그인하면서 앞 계정의 글을 지웠다(#757, 메모리의 사실): 글쓰기를 열지 않고 "로그인했어요"만. 닉네임 짓기가 남았으면 글쓰기를 열고 로그인이 끝날 때(afterLogin) 같은 사실을 본다
 		if (o.kind === 'in') {
 			const store = await drafts();
@@ -2360,14 +2385,14 @@
 	<title>{pageTitle(view === 'link_error' ? screenNames.linkError : view === 'load_failed' ? screenNames.yardFailed : screenNames.yard)}</title>
 </svelte:head>
 
-{#if view === 'loading'}
+{#if shown === 'loading'}
 	<Loading label={seasonMessages.loading} background={SKY} />
-{:else if view === 'link_error'}
+{:else if shown === 'link_error'}
 	<LinkError />
-{:else if view === 'load_failed'}
-	<Offline title={seasonMessages.loadFailedTitle} reason={failure} onretry={() => void enter(page.params.code ?? '')} />
+{:else if shown === 'load_failed'}
+	<Offline title={seasonMessages.loadFailedTitle} reason={shownFailure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
-	{#if endedCard}
+	{#if shown === 'ended'}
 		<EndedCard
 			title={season.title}
 			chip={pastChipText(season.revealAt)}
@@ -2375,7 +2400,8 @@
 			onseasons={() => void goto(resolve('/seasons'))}
 			onlogin={() => void pressReadLogin()}
 		/>
-	{:else if revealed}
+	{:else}
+	{#if revealed}
 		<!-- 연출이 열려 있는 동안 뒤 마당은 두지 않는다(가려져 있고 별 반짝임만 계속 그린다) -->
 		{#if !revealOpen}
 		<RevealedYard
@@ -2626,6 +2652,20 @@
 		/>
 		{/key}
 	{/if}
+	{/if}
+{/if}
+<!-- 카드(지난 시즌) 위에는 로그인 시트만 연다(기록의 목적이 무엇이든). 닫으면 카드다. 로그인이 바뀐 직후 요약을 받는 동안(불러오는 중)도 시트는 그대로다(닉네임 짓기 등) -->
+{#if season && view === 'yard' && past && shown !== 'yard' && page.state.login}
+	{#key loginKey}
+	<LoginSheet
+		start={page.state.login.start}
+		purpose="login"
+		kakao={kakaoForLogin}
+		{kakaoFailed}
+		onclose={closeLogin}
+		ondone={() => void afterReadLogin()}
+	/>
+	{/key}
 {/if}
 {#if arrival}
 	<ArrivalScene kind="keepsake" year={arrival.year} onplace={placeArrival} />

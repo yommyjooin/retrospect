@@ -183,6 +183,15 @@
 			for (const ms of [60, 200]) setTimeout(() => document.activeElement !== target() && target()?.focus(), ms);
 	});
 
+	// 열린 채 본문을 고칠 수 없게 됐다(연 사이 닫힘·지난 시즌, 다이어리): 저장 버튼이 사라지므로 포커스를 이 글쓰기의 닫기 ×로 둔다(<body>로 떨어지지 않게, #293)
+	let seenFixed = untrack(() => bodyFixed);
+	$effect(() => {
+		const f = bodyFixed;
+		if (f === seenFixed) return;
+		seenFixed = f;
+		if (f) untrack(() => closeBtn?.focus());
+	});
+
 	// 읽기 ↔ 고치기: 입력칸 글을 여는 쪽이 준 글로 다시 채운다(나가기 뒤 서버 본문, 불러와 고치기 때 임시 저장된 글).
 	// 바뀐 글이 처음 생겨 고치기로 바뀔 때도 여는 쪽이 방금 입력칸 글을 준다(같은 값).
 	let seenReading = untrack(() => reading);
@@ -336,7 +345,7 @@
 	function leaveAgain() {
 		if (!canShareAgain({ closed }) || busy) return;
 		// 내 답 읽기의 "다시 남기기"는 서버 본문 그대로라 빈 글 검사가 없다(본문 없이 보낸다, 03)
-		if (!reading && blank(messages.empty)) return;
+		if (!reading && !bodyFixed && blank(messages.empty)) return;
 		onleaveagain(body);
 	}
 
