@@ -99,8 +99,8 @@
 	);
 
 	/** 버릴 것이 있으면 확인 시트를 먼저 띄우고, 없으면 바로 한다 */
-	function guard(then: () => void) {
-		if (dirty) discard = { then };
+	function guard(then: () => void, onlyRow?: string) {
+		if (dirty && (onlyRow === undefined || d.openId === onlyRow)) discard = { then };
 		else then();
 	}
 
@@ -325,8 +325,9 @@
 	/** 밀기 단추·열린 줄 단추가 같은 길로 온다 */
 	function runAction(id: string, action: RowAction) {
 		if (action === 'delete') askDelete(id);
-		else if (action === 'remove') doRemove(id);
-		else void doArchive(id);
+		// 고친 글이 있는 줄은 빼기·보관하기 전에 같은 "버리기" 확인을 먼저 묻는다(지우기는 지우기 확인 시트 하나가 묻는다)
+		else if (action === 'remove') guard(() => doRemove(id), id);
+		else guard(() => void doArchive(id), id);
 	}
 
 	/** 같은 구역 안 to번(0부터)으로 옮긴다. 줄은 열린 채 둔다. 단추로 옮겼으면 포커스는 누른 단추(자리가 끝에 닿아 단추가 없어지면 남은 쪽), 끌어 옮겼으면 그 줄 */
@@ -379,8 +380,25 @@
 	/** 끌고 난 뒤 따라오는 click은 줄을 여는 일로 세지 않는다 */
 	let swallowClickAfterDrag = false;
 
+	/**
+	 * 들린 줄이 있는 동안 touchmove의 기본 동작(목록 스크롤)을 막는다. 아이폰 Safari는 터치가 시작된 뒤에 단 touchmove 듣기의
+	 * preventDefault를 듣지 않을 수 있어(WebKit), 목록이 화면에 있는 동안 passive: false로 미리 달아 둔다. 들리지 않았을 때는 아무것도 하지 않아
+	 * 스크롤과 밀기는 그대로다. Svelte의 `on:`·`onxxx`는 touchmove를 passive로 달기 때문에 action으로 단다.
+	 */
+	function holdTouch(node: HTMLElement) {
+		const h = (e: TouchEvent) => {
+			if (drag !== null && e.cancelable) e.preventDefault();
+		};
+		node.addEventListener('touchmove', h, { passive: false });
+		return { destroy: () => node.removeEventListener('touchmove', h) };
+	}
+
+	/** 줄을 누르고 있는(든 줄 포함) pointerId. 하나가 끌기를 맡는 동안 다른 손가락의 누름은 새 들기를 시작하지 못한다 */
+	let dragPointer: number | null = null;
+
 	function onRowDown(r: ListRow, e: PointerEvent) {
 		swallowClickAfterDrag = false;
+		if (dragPointer !== null || drag !== null) return;
 		const ab = abilitiesOf(r, open);
 		if (!ab.movable || !onmove || busy || e.pointerType === 'mouse' || e.button !== 0) return;
 		// 열린 줄은 들지 않는다. 고친 것이 있으면 다른 줄도 들 수 없다(먼저 저장·접기)
@@ -391,14 +409,12 @@
 		const same = rows.filter((x) => x.zone === r.zone);
 		if (same.length < 2) return;
 		const pointerId = e.pointerId;
+		dragPointer = pointerId;
 		const startX = e.clientX;
 		const startY = e.clientY;
 		const from = same.findIndex((x) => x.id === r.id);
 		let lifted = false;
 		let mids: number[] = [];
-		const stopTouch = (t: Event) => {
-			if (t.cancelable) t.preventDefault();
-		};
 		const stopMenu = (c: Event) => c.preventDefault();
 		let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
 			timer = undefined;
@@ -415,7 +431,6 @@
 			} catch {
 				// 이미 끝난 누름이면 잡을 수 없다: 끌기는 시작되지 않는다
 			}
-			window.addEventListener('touchmove', stopTouch, { passive: false });
 		}, LONG_PRESS_MS);
 		li.addEventListener('contextmenu', stopMenu);
 		const clear = () => {
@@ -425,7 +440,7 @@
 			window.removeEventListener('pointerup', up);
 			window.removeEventListener('pointercancel', cancel);
 			window.removeEventListener('keydown', key);
-			window.removeEventListener('touchmove', stopTouch);
+			if (dragPointer === pointerId) dragPointer = null;
 			li.removeEventListener('contextmenu', stopMenu);
 			if (ul.hasPointerCapture?.(pointerId)) ul.releasePointerCapture(pointerId);
 		};
@@ -497,6 +512,8 @@
 
 	/** 시트를 닫으면 포커스는 시트를 연 단추로, 밀기로 열었으면 제자리로 돌아온 닫힌 줄로(flows 10 포커스 6) */
 	function closeConfirm() {
+		// 지우는 요청이 가는 중에는 닫지 못한다(닫혔는데 지워지는 일이 없게): 그대로 두기·닫기·Esc·가림막·끌어내림 모두
+		if (busy) return;
 		const id = confirm?.id ?? null;
 		confirm = null;
 		if (id !== null && d.openId !== id) void tick().then(() => focusRow(id));
@@ -578,7 +595,7 @@
 	}
 </script>
 
-<div class="qrows">
+<div class="qrows" use:holdTouch>
 	{#if note}<p class="note" role="alert">{note}</p>{/if}
 
 		{#each byZone as g (g.zone)}
@@ -712,13 +729,13 @@
 <svelte:window onpointerdown={outsideTap} onpointercancel={() => (swallowOutside = false)} onkeydown={onWindowKey} onclickcapture={outsideClick} />
 
 {#if confirm}
-	<Sheet size="fit" focusTitle title={m.confirmTitle} onclose={closeConfirm}>
+	<Sheet size="fit" focusTitle title={m.confirmTitle} closeDisabled={busy} onclose={closeConfirm}>
 		<div class="sb">
 			{#if confirmLine}<p class="lead">{confirmLine}</p>{/if}
 			{#if confirm.error}<p class="error" role="alert">{confirm.error}</p>{/if}
 			<div class="pair">
 				<button type="button" class="btn danger" aria-disabled={busy} onclick={submitDelete}>{m.del}</button>
-				<button type="button" class="btn line" onclick={closeConfirm}>{m.confirmKeep}</button>
+				<button type="button" class="btn line" aria-disabled={busy ? 'true' : undefined} onclick={closeConfirm}>{m.confirmKeep}</button>
 			</div>
 		</div>
 	</Sheet>
@@ -811,7 +828,8 @@
 	li {
 		transition: transform 120ms ease-out;
 	}
-	li.movable {
+	/* 길게 눌러도 iOS의 글 고르기·확대경·콜아웃이 뜨지 않게: 닫힌 줄에만(열린 줄의 글 칸은 고를 수 있어야 한다) */
+	li.movable .card.main {
 		-webkit-touch-callout: none;
 		-webkit-user-select: none;
 		user-select: none;
