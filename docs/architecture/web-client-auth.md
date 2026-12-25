@@ -106,12 +106,12 @@
 
 ### 2-5. XSS 줄이기 (그대로 유지)
 
-- 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹의 제3자 스크립트는 방문 분석 비콘 하나뿐이다(12-22 #671, `/i/` 문서에는 없음, 6절).
+- 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹의 제3자 스크립트는 방문 분석 비콘 하나뿐이다(12-22 #671, 목록 경로 `/`·`/privacy`에서만, 6절).
 - 모두 코드로 확인한다(`web-client-rules.md` 1-2).
   1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' <API 주소>`(빌드 환경 변수 `VITE_API_BASE_URL`에서 만든다, #658), `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
   2. 확인한 사실(#84, SvelteKit 3.5.0): `csp.mode: 'hash'`이면 fallback `index.html`에 시작 스크립트 해시가 든 `<meta http-equiv="content-security-policy">`가 생긴다. meta는 `frame-ancestors`를 무시한다. 그래서 빌드 단계(`web/scripts/finalize-headers.mjs`)가 같은 해시를 `build/_headers`의 CSP 줄에 넣는다. 지시어 원본은 `web/csp.config.js` 한 곳이다. 앱(Capacitor)은 `_headers`가 없어 meta CSP만 쓴다.
   3. 적용(#84) 지시어: `default-src 'self'`, `script-src 'self'` + 해시, `style-src 'self' 'unsafe-inline'`(Svelte·Vite가 넣는 스타일, 스크립트 아님), `img-src 'self' data: blob:`(장면 굽기), `font-src 'self'`, `connect-src 'self' <API 주소>`(`VITE_API_BASE_URL`, #658), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`(헤더만). 빌드는 글꼴을 `data:` URL로 넣지 않는다(`font-src 'self'`). 개발 서버만 `connect-src`에 `ws:`와 로컬 API 주소를 더한다.
-  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 예외(12-22 #671): 방문 분석 비콘(Cloudflare Web Analytics) 하나. 웹은 `/i/` 문서에 비콘을 싣지 않는다(6절). CSP 예외는 `script-src` 비콘 파일 한 개와 `connect-src` `https://cloudflareinsights.com` 하나다. 광고·위젯도 넣지 않는다.
+  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 예외(12-22 #671): 방문 분석 비콘(Cloudflare Web Analytics) 하나. 웹은 허용 목록(`/`의 로그인 화면, `/privacy`) 밖의 문서에 비콘을 싣지 않는다(6절, #787). CSP 예외는 `script-src` 비콘 파일 한 개와 `connect-src` `https://cloudflareinsights.com` 하나다. 광고·위젯도 넣지 않는다.
   5. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
 
 ### 2-6. 민감한 값 규칙
@@ -201,7 +201,7 @@
 
 - 결정(대표 12-05): 웹에 제3자 측정 스크립트를 싣지 않는다. 화면 보기와 웹 속도(Web Vitals)는 웹이 우리 API로 보내고, 서버가 오류 보고(7절)와 같은 길로 GCP Cloud Logging에 남긴다.
 - 이유: 초대 링크는 주소 자체가 들어오는 열쇠다(능력 URL). W3C "Good Practices for Capability URLs"는 그런 페이지에 믿을 수 없는 제3자 스크립트를 두지 말라고 한다. 시즌 화면이 모두 `/i/{code}` 아래다. Cloudflare Web Analytics는 쿼리는 남기지 않지만 경로를 보내고 가리는 설정이 없다(PM 확인 12-05).
-- 결정(대표 12-22, #671): 방문 분석용으로 Cloudflare Web Analytics 비콘 하나를 더한다. 위 "싣지 않는다"의 예외는 이것 하나다. 조건 셋: `/i/` 문서에서는 싣지 않는다. `spa: false`로 이동 보고를 끈다. 비콘을 실은 문서는 `/i/`로 클라이언트 이동하지 않고 문서를 새로 연다(`beforeNavigate`). 비콘은 `spa: false`여도 탭을 숨길 때 그 순간의 경로를 보내기 때문이다(비콘 코드 2026.10.1). 그래서 초대 코드가 비콘 요청으로 나가지 않는다. 구현 `lib/platform/analytics.ts`, 운영 절차 `docs/ops/analytics.md`. 우리 API로 보내는 화면 보기·Web Vitals는 그대로 둔다.
+- 결정(대표 12-22, #671): 방문 분석용으로 Cloudflare Web Analytics 비콘 하나를 더한다. 위 "싣지 않는다"의 예외는 이것 하나다. 조건(12-26 #787로 `/i/`만 막던 것을 허용 목록으로 바꿈): 비콘은 로그인하지 않은 것이 확인되고(401) 웹 첫 주소 화면이 보인 `/`와 `/privacy`에서만 싣는다. 그 밖은 모두 막는다. 목록 밖 경로에 있었던 문서(처음 연 경로, 앱 안 이동, 우리 출처의 앞 주소)에서도 싣지 않는다. `spa: false`로 이동 보고를 끈다. 비콘을 실은 문서는 목록 밖으로 클라이언트 이동하지 않고 문서를 새로 연다(링크·`goto`는 `beforeNavigate`, 뒤로·앞으로는 `popstate`). 떠날 때의 보고는 비콘보다 먼저 건 `visibilitychange` 캡처 리스너가 목록 밖 주소일 때 막는다. 비콘은 `spa: false`여도 탭을 숨길 때 그 순간의 경로를 보내기 때문이다(비콘 코드 2026.10.1). 그래서 초대 코드가 비콘 요청으로 나가지 않는다. 구현 `lib/platform/analytics.ts`, 운영 절차 `docs/ops/analytics.md`. 우리 API로 보내는 화면 보기·Web Vitals는 그대로 둔다.
 - 결정: 행동 지표(초대 링크 열기 → 답 걸기 등)는 서버 이벤트로 센다(6-1).
 - 결정: 보호 규칙.
   1. 보내는 주소는 경로 틀(route id)이다. 예: `/i/[code]/write/[questionId]`. 실제 코드·id·쿼리·해시는 보내지 않는다(2-6 5).

@@ -142,6 +142,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/analytics/invite-leak.e2e.ts');
+		expect(e2e).toContain('acceptance/analytics/allowlist.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
@@ -483,6 +484,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/past-season-yard-293/ended-card.e2e.ts',
 			'tests/acceptance/past-season-yard-293/summary-missing.e2e.ts',
 			'tests/acceptance/past-season-yard-293/turned-past.e2e.ts',
+			'tests/acceptance/analytics',
 			'tests/acceptance/login-change/leave-login.e2e.ts',
 			'tests/acceptance/login-change/other-tab.e2e.ts',
 			'tests/acceptance/login-change/owner-of-text.e2e.ts',

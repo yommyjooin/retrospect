@@ -373,6 +373,7 @@ jobs:
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/analytics/invite-leak.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/analytics/allowlist.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
           for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed solo-summary-retry; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -663,6 +664,7 @@ jobs:
           tests/acceptance/past-season-yard-293/ended-card.e2e.ts
           tests/acceptance/past-season-yard-293/summary-missing.e2e.ts
           tests/acceptance/past-season-yard-293/turned-past.e2e.ts
+          tests/acceptance/analytics
           tests/acceptance/login-change/leave-login.e2e.ts
           tests/acceptance/login-change/other-tab.e2e.ts
           tests/acceptance/login-change/owner-of-text.e2e.ts

@@ -14,7 +14,7 @@
 | 결정 | 날짜 | 출처 |
 |---|---|---|
 | 웹에 제3자 측정·오류 스크립트를 싣지 않는다 | 12-05 D-6, D-9 | `web-client-rules.md` 5절 |
-| 예외: 방문 분석용 Cloudflare Web Analytics 비콘 하나. 수동 스니펫, `spa: false`, `/i/` 문서에는 싣지 않는다, 비콘 문서에서 `/i/`로는 문서를 새로 연다 | 12-22 대표 "응", #671 | `web-client-auth.md` 6절, `docs/ops/analytics.md` |
+| 예외: 방문 분석용 Cloudflare Web Analytics 비콘 하나. 수동 스니펫, `spa: false`, 로그인 전 `/`와 `/privacy`에서만 싣는다(허용 목록, 12-26 #787), 비콘 문서에서 목록 밖으로는 문서를 새로 연다 | 12-22 대표 "응", #671 | `web-client-auth.md` 6절, `docs/ops/analytics.md` |
 | 화면 보기·Web Vitals·클라이언트 오류는 웹이 우리 API로 보낸다. 서버가 GCP Cloud Logging에 남긴다 | 12-05 D-6, D-9 E1 | 같은 곳 |
 | 행동 지표는 서버가 이미 받는 요청에서 이벤트로 남긴다. 웹은 이벤트용 요청을 따로 보내지 않는다 | 12-05 D-6 | `web-client-auth.md` 6-1 |
 | 클라이언트 보고는 로그인 없이 받는다. 웹은 `credentials: 'omit'`로 보낸다 | 12-05 D-9 | `web-client-auth.md` 4절, 8절 12 |
