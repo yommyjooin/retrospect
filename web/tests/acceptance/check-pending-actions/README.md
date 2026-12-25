@@ -10,7 +10,7 @@
 
 | 명령(`web/`)                                                                                             | 하는 일                        |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `npx playwright test tests/acceptance/check-pending-actions --project=chromium-390 --project=webkit-390` | 이 폴더 e2e(브라우저마다 31개) |
+| `npx playwright test tests/acceptance/check-pending-actions --project=chromium-390 --project=webkit-390` | 이 폴더 e2e(브라우저마다 43개) |
 
 ## 확인 중인 마당을 만드는 길
 
@@ -65,6 +65,17 @@
 | 세션 확인이 실패한 뒤 다시 확인하는 갈래에서 닫아도 남기지 않는다 | `closing_the_writer_after_a_failed_check_is_retried_*__closed_during_{check,summary}` |
 | 닫고 새로 연 글쓰기에서 요약이 오기 전에 누르면 그 글만 한 번 남는다 | `leave_pressed_again_after_closing_while_the_summary_is_still_awaited_*__{another_question,same_question}` |
 
+## 기다리는 동안 친 글과 닫은 읽기 시트(2026-12-26, #742 #626)
+
+근거는 `03-answer.md` "빈 상태, 로딩, 오류" 표 "남기는 중" 줄과 1-C "위 줄에서 기다리는 동안 읽기 시트를 닫음" 줄이다.
+
+| 문장 | 시험 |
+| --- | --- |
+| 새 답도 기다리는 동안(세션 확인, 요약, 남기기 응답) 글을 받지 않는다. 포커스는 입력칸 그대로다. 남은 글은 화면의 글이다 | `typing-while-waiting` `typing_after_leave_is_pressed_*__typed_during_{check,summary,post}` |
+| 실패 띠, 로그인 시트를 닫음, 닉네임 짓기를 닫음 뒤에는 다시 글을 받는다. 이어 쓴 글은 기기에 남고 다음 "남기기"로 한 번 남는다(끊김 띠는 기기까지만 본다) | `typing-while-waiting` `the_text_box_takes_input_again_*_after_{check_cut_band,post_503_band,login_sheet_closed,naming_closed}` |
+| 확인 중에 읽기 시트를 닫으면(×, Esc, 뒤로) `401`이어도 로그인 시트가 열리지 않는다. 다시 연 시트에서도 같다 | `read-sheet-login-while-checking` `closing_the_read_sheet_while_waiting_opens_no_login_sheet_*__{close_button,escape,browser_back}`, `the_read_sheet_opened_again_after_closing_*` |
+| 위 × 로그인함: 마당이 로그인한 사람으로 바뀐다 | `read-sheet-login-while-checking` `closing_the_read_sheet_while_waiting_still_turns_the_yard_*` |
+
 ## 변형(2026-12-21, 커밋하지 않은 사본, chromium-390)
 
 사본에 시험용 고침(도는 확인을 기다림, 기다린 확인의 결과로 갈래, 실패면 띠·토스트, 글쓰기가 닫혔으면 아무것도 안 함)을 넣으면 이 폴더와 `../manage-login`의 52개(두 브라우저)가 모두 통과한다. 그 고침에서 하나씩 틀리게 했다. 결과는 `../manage-login/README.md` "변형" 표에 함께 적었다.
@@ -76,3 +87,5 @@
 3. 첫 길에서 마당이 그려질 때 A의 상태가 `unknown`인지 `out`인지(첫 확인의 늦은 401을 버렸는지)는 화면에서 가를 수 없다. 표는 두 경우를 같게 다룬다(넓힌 줄 1). 시험은 둘을 가르지 않는다.
 4. 다른 탭 로그인(11)의 셋째 확인이 둘째 확인보다 먼저 끝나는 순서는 보지 않았다. 시험은 둘째·셋째에 차례로 서버 상태로 답한다.
 5. 기다리는 동안 페이지를 떠남(중단) 줄은 시험하지 않았다(Chromium은 떠날 때 문서를 함께 내린다, `../auth-check-failure/README.md` "Chromium과 중단").
+6. 로그인 전 모습에서 다시 확인이 끊겨 띠가 나온 뒤 "남기기"를 다시 누름: 1-C는 "세션 확인 실패 상태: 시트 전에 다시 확인"이라 적는다. 로그인 전 모습(앞 확인 `401`)도 그 상태로 치는지 분명하지 않다. 508c8f44는 다시 확인하지 않고 로그인 시트를 연다. 시험하지 않는다.
+7. 읽기 시트를 닫은 뒤 확인이 실패(끊김·`5xx`)했을 때 "마당을 본 뒤 네트워크 끊김" 토스트를 보이는지는 줄에 없다. 시험하지 않는다.

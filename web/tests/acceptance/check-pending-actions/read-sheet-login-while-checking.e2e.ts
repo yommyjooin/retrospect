@@ -8,7 +8,7 @@
 // B가 로그인한 뒤 A의 가짜 서버도 로그인 상태로 두는 것으로 흉내 낸다. 로그인 알림(BroadcastChannel)은 브라우저가 진짜로 보낸다.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { ME, SEEN_AT, standardSeeds } from "../flow-03/fake-api";
-import { readSheet, readTree } from "../flow-03/helpers";
+import { outsiderTree, readSheet, readTree } from "../flow-03/helpers";
 import {
   installReadSheetApi,
   loggedInToast,
@@ -18,9 +18,10 @@ import {
   openLoginFromLink,
   phoneLogin as sheetPhoneLogin,
   phoneLoginInSheet,
+  sheetCloseIn,
   watchLoginToast,
 } from "../read-sheet-login/helpers";
-import { holdChecks, type HeldChecks } from "./helpers";
+import { holdChecks, settle, trackApi, type HeldChecks } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -117,5 +118,67 @@ test.describe("read sheet login button while the session check is running (flows
     await expect(toastRetry(a).first()).toBeVisible();
     await expect(sheetPhoneLogin(a.getByRole("dialog"))).toHaveCount(0);
     expect(checks.count(), "다시 확인을 더 보내지 않는다").toBe(1);
+  });
+
+  // 1-C "위 줄에서 기다리는 동안 읽기 시트를 닫음" 줄(PM 12-26)
+  const CLOSE: Record<string, (a: Page) => Promise<unknown>> = {
+    close_button: (a) => sheetCloseIn(readSheet(a)).click(),
+    escape: (a) => readSheet(a).press("Escape"),
+    browser_back: (a) => a.evaluate(() => history.back()),
+  };
+  for (const how of Object.keys(CLOSE)) {
+    test(`closing_the_read_sheet_while_waiting_opens_no_login_sheet_and_keeps_the_yard_when_the_check_is_401__${how}`, async ({
+      context,
+    }) => {
+      const { a, apiA, checks, toasts } = await readSheetWithRecheck(context);
+      const tracker = trackApi(a);
+      await pressAndExpectWaiting(a, checks);
+      await CLOSE[how]?.(a);
+      await expect(readSheet(a)).toHaveCount(0);
+      apiA.loggedIn = false;
+      await checks.answer(0, 401);
+      await settle(a, tracker);
+      await expect(a.getByRole("dialog")).toHaveCount(0);
+      await expect(outsiderTree(a)).toBeVisible();
+      expect(toasts()).toBe(0);
+      // 앞 누름을 잊었다. 다시 열어 누르면 로그인 시트가 열린다
+      checks.stop();
+      await outsiderTree(a).click({ force: true });
+      await loginLink(readSheet(a)).click();
+      await expect(sheetPhoneLogin(loginSheet(a))).toBeVisible();
+    });
+  }
+
+  test("the_read_sheet_opened_again_after_closing_is_not_followed_by_a_login_sheet_when_the_check_is_401", async ({
+    context,
+  }) => {
+    const { a, apiA, checks } = await readSheetWithRecheck(context);
+    const tracker = trackApi(a);
+    await pressAndExpectWaiting(a, checks);
+    await CLOSE["close_button"]?.(a);
+    await expect(readSheet(a)).toHaveCount(0);
+    await outsiderTree(a).click({ force: true });
+    await expect(readSheet(a)).toBeVisible();
+    apiA.loggedIn = false;
+    await checks.answer(0, 401);
+    await settle(a, tracker);
+    await expect(sheetPhoneLogin(a.getByRole("dialog"))).toHaveCount(0);
+    await expect(readSheet(a)).toBeVisible();
+  });
+
+  test("closing_the_read_sheet_while_waiting_still_turns_the_yard_into_the_logged_in_look_without_sheet_or_toast", async ({
+    context,
+  }) => {
+    const { a, checks, toasts } = await readSheetWithRecheck(context);
+    const tracker = trackApi(a);
+    await pressAndExpectWaiting(a, checks);
+    await CLOSE["close_button"]?.(a);
+    await expect(readSheet(a)).toHaveCount(0);
+    await checks.answer(0, "server");
+    await expect(readTree(a)).toBeVisible();
+    await settle(a, tracker);
+    await expect(readTree(a)).toBeVisible();
+    await expect(a.getByRole("dialog")).toHaveCount(0);
+    expect(toasts()).toBe(0);
   });
 });
