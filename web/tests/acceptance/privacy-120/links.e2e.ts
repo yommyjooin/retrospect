@@ -29,6 +29,7 @@ import {
 import { accountDeleteLink, logoutRow } from '../more-logout/helpers';
 import { expectReallyVisible } from '../visible';
 import {
+	NAME,
 	PRIVACY,
 	ageLine,
 	box,
@@ -39,6 +40,7 @@ import {
 	pathOf,
 	pressHeight,
 	privacyLink,
+	sheetPrivacyLink,
 	trackPaths,
 	underlined
 } from './helpers';
@@ -46,12 +48,12 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 14세 줄 하나와 링크 하나가 보인다 */
-async function expectBoth(scope: Page | Locator): Promise<void> {
+async function expectBoth(scope: Page | Locator, link: Locator = privacyLink(scope)): Promise<void> {
 	await expect(ageLine(scope)).toHaveCount(1);
 	await expect(ageLine(scope)).toBeVisible();
-	await expect(privacyLink(scope)).toHaveCount(1);
-	await expect(privacyLink(scope)).toBeVisible();
-	await expect(privacyLink(scope)).toHaveAttribute('href', PRIVACY);
+	await expect(link).toHaveCount(1);
+	await expect(link).toBeVisible();
+	await expect(link).toHaveAttribute('href', PRIVACY);
 }
 
 async function expectPlainAgeLine(page: Page): Promise<void> {
@@ -136,10 +138,11 @@ test.describe('login sheet first step', () => {
 		await page.goto('/seasons/new');
 		await expectSheetFor(page, BOTH_ON);
 		const sheet = dialog(page);
-		await expectBoth(sheet);
+		await expectBoth(sheet, sheetPrivacyLink(sheet));
+		expect((await sheetPrivacyLink(sheet).innerText()).trim()).toBe(NAME);
 		await expectPlainAgeLine(page);
 		await expectReallyVisible(ageLine(sheet));
-		await expectReallyVisible(privacyLink(sheet));
+		await expectReallyVisible(sheetPrivacyLink(sheet));
 		const parts = sheetParts(page);
 		const end = Math.max(
 			(await box(parts.phone)).bottom,
@@ -147,9 +150,9 @@ test.describe('login sheet first step', () => {
 			(await box(parts.notice)).bottom
 		);
 		expect((await box(ageLine(sheet))).top).toBeGreaterThanOrEqual(end - 1);
-		expect((await box(privacyLink(sheet))).top).toBeGreaterThanOrEqual(end - 1);
-		expect(await pressHeight(privacyLink(sheet))).toBeGreaterThanOrEqual(44);
-		expect(await underlined(privacyLink(sheet))).toBe(true);
+		expect((await box(sheetPrivacyLink(sheet))).top).toBeGreaterThanOrEqual(end - 1);
+		expect(await pressHeight(sheetPrivacyLink(sheet))).toBeGreaterThanOrEqual(44);
+		expect(await underlined(sheetPrivacyLink(sheet))).toBe(true);
 	});
 
 	test('s03_both_are_there_before_the_login_methods_arrive_and_when_both_are_off', async ({ page, context }) => {
@@ -157,22 +160,22 @@ test.describe('login sheet first step', () => {
 		const gate = api.hold(METHODS);
 		await page.goto('/seasons/new');
 		await expect.poll(() => gate.held).toBe(1);
-		await expectBoth(dialog(page));
+		await expectBoth(dialog(page), sheetPrivacyLink(dialog(page)));
 		await expectNoParts(sheetParts(page), 'pending sheet');
 		gate.release(ok(BOTH_OFF));
 		await expectSheetFor(page, BOTH_OFF);
-		await expectBoth(dialog(page));
+		await expectBoth(dialog(page), sheetPrivacyLink(dialog(page)));
 	});
 
 	test('s04_login_takes_the_same_two_presses_and_the_later_steps_have_neither', async ({ page, context }) => {
 		const api = await install(context, page, { isNewUser: true });
 		const neither = async () => {
 			await expect(ageLine(dialog(page))).toHaveCount(0);
-			await expect(privacyLink(dialog(page))).toHaveCount(0);
+			await expect(dialog(page).getByRole('link', { name: /개인정보 처리방침/ })).toHaveCount(0);
 			await expect(consentControls(page)).toHaveCount(0);
 		};
 		await page.goto('/seasons/new');
-		await expectBoth(dialog(page));
+		await expectBoth(dialog(page), sheetPrivacyLink(dialog(page)));
 		await phoneLogin(dialog(page)).click();
 		await expect(phoneField(page)).toBeVisible();
 		await neither();

@@ -20,7 +20,7 @@ import {
 	writeAndAskLogin,
 	type Tabs
 } from '../login-change/helpers';
-import { back, expectPolicy, pathOf, privacyLink } from './helpers';
+import { back, expectPolicy, pathOf, sheetPrivacyLink } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -43,7 +43,7 @@ async function writeThenSheet(context: BrowserContext): Promise<Tabs> {
 
 async function openPolicyTab(t: Tabs, context: BrowserContext): Promise<Page> {
 	const opened = context.waitForEvent('page');
-	await privacyLink(loginSheet(t.a)).click();
+	await sheetPrivacyLink(loginSheet(t.a)).click();
 	const policy = await opened;
 	await expectPolicy(policy);
 	return policy;
@@ -80,8 +80,8 @@ test('s06_back_in_the_new_tab_goes_to_the_first_address_and_the_yard_tab_stays',
 
 test('the_new_tab_knows_it_came_from_an_invite_so_the_visit_beacon_can_stay_off', async ({ context }) => {
 	const t = await writeThenSheet(context);
-	await expect(privacyLink(loginSheet(t.a))).toHaveAttribute('target', '_blank');
-	expect((await privacyLink(loginSheet(t.a)).getAttribute('rel')) ?? '').not.toContain('noreferrer');
+	await expect(sheetPrivacyLink(loginSheet(t.a))).toHaveAttribute('target', '_blank');
+	expect((await sheetPrivacyLink(loginSheet(t.a)).getAttribute('rel')) ?? '').not.toContain('noreferrer');
 	const policy = await openPolicyTab(t, context);
 	expect(new URL(await policy.evaluate(() => document.referrer)).pathname).toBe(YARD);
 });

@@ -73,8 +73,13 @@ test.describe('logged-out first address screen', () => {
 		await installApi(page);
 		await page.goto('/');
 		await expect(phoneLogin(page)).toBeVisible();
-		// 사람 수·답 수·시즌 수·공개까지 남은 날 같은 숫자가 없다
-		expect(await visibleText(page)).not.toMatch(/[0-9０-９]/);
+		// 사람 수·답 수·시즌 수·공개까지 남은 날 같은 숫자가 없다.
+		// 예외는 14세 줄 하나다(#120, 대표 결정 12-21). 줄 전체가 이 문장과 같은 것 한 줄만 뺀다
+		const lines = (await visibleText(page)).split('\n').map((l) => l.trim());
+		const age = lines.indexOf('만 14세 이상만 쓸 수 있어요.');
+		expect(age, '14세 줄').toBeGreaterThanOrEqual(0);
+		lines.splice(age, 1);
+		expect(lines.join('\n')).not.toMatch(/[0-9０-９]/);
 	});
 
 	test('logged_out_root_calls_no_api_but_get_auth_me', async ({ page }) => {

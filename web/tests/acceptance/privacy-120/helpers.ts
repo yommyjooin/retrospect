@@ -6,7 +6,7 @@
 // - 시행일 줄: 한 요소의 글 전체가 "시행일 2026년 1월 2일" 모양이다(쌍점 없음). 화면 이름 바로 다음이다.
 // - 머리 ←: 이름이 정확히 "뒤로"인 button이나 link. 화면 위 56px 안이다.
 // - 링크(세 자리): `a`, 이름이 정확히 "개인정보 처리방침"(더보기 줄은 끝에 "›"가 붙어도 된다), 주소 `/privacy`.
-//   시트의 링크는 읽어 주는 이름이 "개인정보 처리방침, 새 탭에서 열려요"여도 된다(docs/content/privacy-120-copy.md).
+//   시트의 링크는 읽어 주는 이름이 정확히 "개인정보 처리방침, 새 탭에서 열려요"고, 보이는 글은 "개인정보 처리방침"이다(docs/content/privacy-120-copy.md).
 //   웹 첫 주소와 더보기는 같은 탭(target 없음), 로그인 시트 4-1은 새 탭(target="_blank", rel에 noreferrer 없음).
 // - 14세 줄: "만 14세"가 든 글 한 줄. 문구 후보 둘이 모두 맞는다.
 // - 로그인 시트는 role="dialog"다.
@@ -60,7 +60,10 @@ export const bodyText = async (p: Page) => squeeze((await main(p).textContent())
 export const squeeze = (s: string) => s.replace(/\s+/g, '');
 
 // --- 링크와 14세 줄 ---
-export const privacyLink = (scope: Page | Locator) => scope.getByRole('link', { name: /^개인정보 처리방침(\s*›|, 새 탭에서 열려요)?$/ });
+export const privacyLink = (scope: Page | Locator) => scope.getByRole('link', { name: /^개인정보 처리방침(\s*›)?$/ });
+/** 로그인 시트 4-1의 링크. 새 탭으로 열리는 자리만 이름이 다르다 */
+export const sheetPrivacyLink = (scope: Page | Locator) =>
+	scope.getByRole('link', { name: '개인정보 처리방침, 새 탭에서 열려요', exact: true });
 export const ageLine = (scope: Page | Locator) => scope.getByText(/만 14세/);
 /** 동의 칸으로 볼 수 있는 것 */
 export const consentControls = (p: Page) =>
