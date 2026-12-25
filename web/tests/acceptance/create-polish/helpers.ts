@@ -1,7 +1,6 @@
 // #675 시즌 만들기 다듬기 인수 테스트의 손잡이. 셀렉터는 역할·접근 가능한 이름·글만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 가짜 API와 단계 손잡이는 흐름 04 것을 쓴다(../flow-04/fake-api.ts, helpers.ts).
 import { expect, type Locator, type Page } from "@playwright/test";
-import { SEASON_OPTIONS, type FakeApi } from "../flow-04/fake-api";
 import { escapeRe } from "../flow-04/helpers";
 
 // --- 질문 다듬기의 편집 모드(flows 10 "질문 다듬기의 편집 모드") ---
@@ -94,21 +93,7 @@ export const THIRTY: { text: string; zone: "past" | "present" | "future" }[] =
     zone: i < 10 ? "past" : i < 20 ? "present" : "future",
   }));
 
-/** 연말 회고 세트의 공개 전 질문을 바꾼다(GET /season-options) */
-export function setYearEndQuestions(
-  api: FakeApi,
-  questions: { text: string; zone: "past" | "present" | "future" }[],
-) {
-  api.on("GET /season-options", () => ({
-    status: 200,
-    body: {
-      ...SEASON_OPTIONS,
-      question_sets: SEASON_OPTIONS.question_sets.map((x) =>
-        x.key === "year_end" ? { ...x, questions } : x,
-      ),
-    },
-  }));
-}
+export { setYearEndQuestions } from "../flow-04/helpers";
 
 // --- 모양 재기 ---
 

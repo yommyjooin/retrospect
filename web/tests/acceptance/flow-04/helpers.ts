@@ -1,7 +1,7 @@
 // 흐름 04 화면을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·명세의 입력 속성만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 흐름 01 helpers.ts에서 필요한 것만 옮겨 왔다(흐름 01 파일은 고치지 않는다).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { NOW, type Call, type FakeApi, type Zone } from './fake-api';
+import { NOW, SEASON_OPTIONS, type Call, type FakeApi, type Zone } from './fake-api';
 
 export const PHONE_DIGITS = '01012345678';
 
@@ -14,8 +14,26 @@ export interface SetQuestion {
 	text: string;
 	zone: Zone;
 }
-/** 연말 회고 기본 1–6번(christmas-2026.md). 1–4 지난날, 5 오늘, 6 다가올 날 */
+/** 연말 회고 기본 1–12번(christmas-2026.md, 12-25 대표 #768). 1–5 지난날, 6–8 오늘, 9–12 다가올 날 */
 export const YEAR_END: SetQuestion[] = [
+	{ text: '올해 나를 신나게 한 작은 물건이나 장소는? 혹은 최고의 소비는?', zone: 'past' },
+	{ text: '작년의 나라면 안 했을 일, 올해 해 본 것은?', zone: 'past' },
+	{ text: '올해 나를 가장 성장하게 한 사건과 그렇게 생각한 이유는?', zone: 'past' },
+	{ text: '함께한 사람 가운데 한 사람을 떠올린다면, 그 사람이 성장했다고 느꼈던 부분과 이유는?', zone: 'past' },
+	{ text: '우리가 함께했던 시간 중 가장 좋았던 것은?', zone: 'past' },
+	{ text: '요즘 하루 중 기다려지는 일이 있나요?', zone: 'present' },
+	{ text: '1년 전 나를 오늘의 내가 만난다면 어떤 말을 해 주고 싶나요?', zone: 'present' },
+	{ text: '올해의 나는, 내가 추구하는 삶에 얼마나 가까워졌나요?', zone: 'present' },
+	{ text: '내년 크리스마스, 어디서 누구와 무엇을 하고 있을까요?', zone: 'future' },
+	{ text: '내년에 만들고 싶은 습관이나 이루고 싶은 것이 있나요?', zone: 'future' },
+	{ text: '내년에 내가 해 봤으면 하는 한 가지? 완전 새로운 시도 한 가지!', zone: 'future' },
+	{ text: '내년 목표는?', zone: 'future' }
+];
+/**
+ * 질문 수와 구역이 정해진 작은 세트: 지난날 넷, 오늘 하나, 다가올 날 하나. 순서 바꾸기·편집 모드처럼 구역마다의 질문 수에 기대는 시험이
+ * 콘텐츠와 상관없이 쓴다. setYearEndQuestions로 연말 회고 자리에 넣는다. 문장은 예시다
+ */
+export const SMALL_SET: SetQuestion[] = [
 	{ text: '올해 나를 신나게 한 작은 물건이나 장소는?', zone: 'past' },
 	{ text: '올해의 나에게 이름을 붙인다면?', zone: 'past' },
 	{ text: '올해 나에게 주는 상은?', zone: 'past' },
@@ -32,6 +50,17 @@ export const RELATIONSHIP: SetQuestion[] = [
 	{ text: '사람들이 나를 떠올릴 때 같이 떠오를 물건은?', zone: 'present' },
 	{ text: '곁에 있는 사람과 같이 가 보고 싶은 곳은?', zone: 'future' }
 ];
+/** 연말 회고 세트의 공개 전 질문을 바꾼다(GET /season-options). 화면을 열기 전에 부른다 */
+export function setYearEndQuestions(api: FakeApi, questions: SetQuestion[]): void {
+	api.on('GET /season-options', () => ({
+		status: 200,
+		body: {
+			...SEASON_OPTIONS,
+			question_sets: SEASON_OPTIONS.question_sets.map((x) => (x.key === 'year_end' ? { ...x, questions } : x))
+		}
+	}));
+}
+
 /** 공개일 질문 기본 문장(flows 7 표, 12-04·12-06 13차) */
 export const REVEAL_Q_YEAR_END = '지금 이 답들을 읽는 기분은?';
 export const REVEAL_Q_RELATIONSHIP = '이 답들을 읽고 새로 알게 된 것은?';

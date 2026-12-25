@@ -108,7 +108,7 @@ test.describe('step 1: question set cards', () => {
 });
 
 test.describe('step 2: questions', () => {
-	test('year_end_set_fills_its_six_questions_in_order', async ({ page }) => {
+	test('year_end_set_fills_its_twelve_questions_in_order', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
 		for (const x of YEAR_END) await expect(page.getByText(x.text, { exact: true })).toBeVisible();
@@ -161,14 +161,11 @@ test.describe('step 2: questions', () => {
 		await expect.poll(() => api.callsTo('POST /seasons').length).toBe(1);
 		const before = beforeOf(lastCreateBody(api));
 		expect(before.map((x) => x.text)).toEqual([
-			YEAR_END[0]?.text,
-			YEAR_END[1]?.text,
-			YEAR_END[2]?.text,
-			YEAR_END[3]?.text,
+			...YEAR_END.filter((x) => x.zone === 'past').map((x) => x.text),
 			'지난날에 더한 질문은?',
-			YEAR_END[4]?.text,
+			...YEAR_END.filter((x) => x.zone === 'present').map((x) => x.text),
 			'오늘 더한 질문은?',
-			YEAR_END[5]?.text
+			...YEAR_END.filter((x) => x.zone === 'future').map((x) => x.text)
 		]);
 		expect(before.find((x) => x.text === '오늘 더한 질문은?')?.zone).toBe('present');
 		expect(before.find((x) => x.text === '지난날에 더한 질문은?')?.zone).toBe('past');
@@ -200,16 +197,16 @@ test.describe('step 2: questions', () => {
 		test.setTimeout(120_000);
 		await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
-		for (let i = 1; i <= 23; i += 1) await addQuestion(page, `더한 질문 ${i}번은?`);
+		for (let i = 1; i <= 29 - YEAR_END.length; i += 1) await addQuestion(page, `더한 질문 ${i}번은?`);
 		// 29개: 버튼이 있다
 		await expect(addQuestionButton(page)).toBeVisible();
-		await addQuestion(page, '더한 질문 24번은?');
+		await addQuestion(page, '마지막으로 더한 질문은?');
 		// 30개: 버튼을 지우고 문장(흐린 버튼 없음, 남은 개수 없음)
 		await expect(addQuestionButton(page)).toHaveCount(0);
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toBeVisible();
 		const text = await visibleText(page);
 		expect(text).not.toMatch(/30\s*\/\s*30|\d+\s*개\s*남/);
-		await removeQuestion(page, '더한 질문 24번은?');
+		await removeQuestion(page, '마지막으로 더한 질문은?');
 		await expect(addQuestionButton(page)).toBeVisible();
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toHaveCount(0);
 	});

@@ -31,14 +31,9 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-const [P1, , , P4, , NEXT_Q] = YEAR_END.map((x) => x.text) as [
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-];
+const P1 = YEAR_END[0]?.text ?? "";
+const P4 = YEAR_END[3]?.text ?? "";
+const LAST_Q = YEAR_END.at(-1)?.text ?? "";
 
 const summary = (p: Page) =>
   p.locator("dl").filter({ has: p.locator("dt", { hasText: "시즌 이름" }) });
@@ -173,8 +168,8 @@ test.describe("step 4 summary", () => {
     page,
   }) => {
     await open4(page);
-    // 연말 회고: 공개 전 6개 + 공개일 질문 1개 → "외 5개"(공개일 질문은 세지 않는다)
-    expect(await flat(dd(page, "질문"))).toBe(`${P1} 외 5개`);
+    // 연말 회고: 공개 전 12개 + 공개일 질문 1개 → "외 11개"(공개일 질문은 세지 않는다)
+    expect(await flat(dd(page, "질문"))).toBe(`${P1} 외 11개`);
   });
 
   test("summary_questions_follow_the_step2_order_and_count", async ({
@@ -186,14 +181,14 @@ test.describe("step 4 summary", () => {
     await expect(doneButton(page)).toBeVisible();
     await handle(page, P4).focus();
     for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowUp");
-    await minus(page, NEXT_Q).click();
-    await expect(page.getByText(NEXT_Q, { exact: true })).toHaveCount(0);
+    await minus(page, LAST_Q).click();
+    await expect(page.getByText(LAST_Q, { exact: true })).toHaveCount(0);
     await next(page).click();
     await step3To4(page);
     expect(
       await flat(dd(page, "질문")),
       "첫 질문 = 2단계 순서의 첫 질문, 외 N = 질문 수 − 1",
-    ).toBe(`${P4} 외 4개`);
+    ).toBe(`${P4} 외 10개`);
   });
 
   test("summary_with_one_question_has_no_others_count", async ({ page }) => {

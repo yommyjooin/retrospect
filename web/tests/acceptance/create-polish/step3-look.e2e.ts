@@ -251,7 +251,7 @@ test.describe("question tidying add button", () => {
     await expect(addQuestionButton(page)).toContainText("+");
     await expectSmallAddButton(
       addQuestionButton(page),
-      questionCard(page, YEAR_END[5]?.text ?? ""),
+      questionCard(page, YEAR_END.at(-1)?.text ?? ""),
     );
   });
 
