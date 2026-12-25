@@ -21,6 +21,8 @@ export type DrawOptions = {
 	 * 같은 씨앗이면 같은 그림이다. 없으면 1.
 	 */
 	backSeed?: number;
+	/** 하늘 별을 살아 있는 마당 값으로 그린다(띠 별이 더 많고 장면 별 24개가 반짝인다, #737 F7a·#765). 없으면 공개 후(`after_reveal`)만. 사람 그림은 `phase`가 정한다 */
+	living?: boolean;
 };
 
 /** 이 단계에서 그리는 사람의 상태: 공개 전 waiting, 공개 후 standing(31명 이상 마당 눈길, #282) */
@@ -114,11 +116,13 @@ export function drawScene(
 	const r1 = Math.max(CANVAS_H, Math.ceil((geom.pixelHeight - Y0) / D));
 
 	const open = input.phase === 'after_reveal';
+	// 별 값(띠 별 수·장면 별 반짝)은 사람 그림과 따로 정한다(#765)
+	const living = opts.living ?? open;
 	const base = sceneCanvasGrid(input, geom, opts.backSeed);
 	// 공개 후 마당(#737 F7a): 장면 안 하늘 별 46개 가운데 앞 24개가 띠 별과 같이 반짝인다
-	const yard = open && !opts.reducedMotion ? twinkleScene(base, twinkleBeat(opts.time, false)) : base;
+	const yard = living && !opts.reducedMotion ? twinkleScene(base, twinkleBeat(opts.time, false)) : base;
 	const bandRows = -r0;
-	const band = bandRows > 0 ? bandGrid(`${bandRows}:${open ? 1 : 0}`) : null;
+	const band = bandRows > 0 ? bandGrid(`${bandRows}:${living ? 1 : 0}`) : null;
 	const bandPainted =
 		band && !opts.reducedMotion ? twinkle(band.grid, band.stars, twinkleBeat(opts.time, false)) : band?.grid;
 	const foreRows = r1 - CANVAS_H;

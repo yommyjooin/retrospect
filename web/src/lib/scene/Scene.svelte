@@ -38,9 +38,11 @@
 		paused?: boolean;
 		/** 공개 후 마당의 눈 내림(#737 F7a): 'both' 두 겹, 'back' 뒤 겹만(느린 기기가 앞 겹을 끔), 없으면 없음. 움직임 줄이기에서는 어느 쪽이든 그리지 않는다 */
 		snow?: 'both' | 'back';
+		/** 하늘 별을 살아 있는 마당 값으로(#765). 없으면 공개 후 마당만 */
+		living?: boolean;
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, paused = false, snow }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false, onSize, paused = false, snow, living }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -61,7 +63,7 @@
 		if (!canvas || !ctx) return;
 		if (canvas.width !== g.pixelWidth) canvas.width = g.pixelWidth;
 		if (canvas.height !== g.pixelHeight) canvas.height = g.pixelHeight;
-		drawScene(ctx, scene, g, { reducedMotion, time, backSeed });
+		drawScene(ctx, scene, g, { reducedMotion, time, backSeed, living });
 	}
 
 	// --- 트리 가장자리 선(#691): 키보드 초점일 때만 ---
