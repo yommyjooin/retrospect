@@ -5,7 +5,7 @@
 // 링크 복사와 같은 방법(클립보드 API, 막히면 복사 대체)으로 주소를 복사하고 시트 안 토스트 "링크를 복사했어요".
 // 복사도 실패하면 시트 안 copyFailed("복사하지 못했어요. 길게 눌러 직접 복사해 주세요."). 결과마다 토스트는 많아야 하나.
 // 공유 창이 열린 동안 다시 누르면 무시한다. 시트는 그대로.
-// 이 파일의 기기는 링크 공유(canShare가 파일에 false, ../flow-04/share-device.ts)다. 파일 공유는 ../invite-card/가 본다.
+// #766: 공유는 늘 {text, url}이고 글은 보내는 사람의 닉네임으로 시작한다. 글 전체는 ../invite-card/share.e2e.ts가 본다.
 // 명세: docs/design/flows/00-common-states.md 0-15 "공유 결과 표(#357)", invite-card-737.md "공유" 표,
 // docs/architecture/web-client.md 플랫폼 `share`.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -104,6 +104,8 @@ test.describe('non-owner invite sheet: device share sheet results (#357)', () =>
 		const calls = await deviceShareCalls(page);
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.url ?? '').toMatch(INVITE_URL);
+		// #766: 시즌 주인이 아니라 보내는 사람(나)의 닉네임이다
+		expect((calls[0]?.text ?? '').split('\n')[0]).toBe('털실님의 회고 초대장이 도착했어요.');
 		expect(await deviceCopies(page)).toEqual([]);
 		await expectSheetStays(page, sheet);
 		expect(errors).toEqual([]);
