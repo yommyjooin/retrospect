@@ -512,6 +512,9 @@
 	let idleWaiters: { low: number; done: (idle: boolean) => void }[] = [];
 	/** 이 화면이 마당까지 되돌리는 중이다(`backToYard`가 켜고, 기록이 비면 끈다). 사람이 연 기록은 되돌리는 중이 아니다 */
 	let unwinding = false;
+	/** 마당 위에 기록이 새로 쌓인 횟수(비어 있다가 열림). 사람이 다른 것을 열었는지 본다 */
+	let yardOpens = 0;
+	let lastDepth = 0;
 	function yardIdle(): Promise<boolean> {
 		const depth = stackDepth(page.state);
 		if (depth === 0) return Promise.resolve(true);
@@ -523,6 +526,8 @@
 		const depth = stackDepth(page.state);
 		untrack(() => {
 			if (depth === 0) unwinding = false;
+			if (depth > 0 && lastDepth === 0) yardOpens += 1;
+			lastDepth = depth;
 			idleWaiters = idleWaiters.filter((w) => {
 				if (depth === 0) w.done(true);
 				else if (depth !== w.low) w.done(false);
@@ -647,11 +652,6 @@
 			const code = season.code;
 			const ticket = data.ticket();
 			void data.refresh(code, { revealed, join: true }).then((ok) => {
-				const reopen = reopenReveal;
-				reopenReveal = false;
-				if (ok && reopen && ticket === data.ticket() && canRead && viewer !== null && !viewer.revealSeen && page.state.reveal === undefined && !firstReveal) {
-					openFirstReveal(code);
-				}
 				if (ok || ticket !== data.ticket() || season?.code !== code) return;
 				// 요약 404는 링크 오류 화면, 끊김·5xx는 토스트 + 다시 시도(명세 "새 모습을 받는 동안"). 남기기 실패 띠·토스트가 있으면 겹치지 않는다
 				if (data.lastSummary === 'not_found') view = 'link_error';
@@ -1630,14 +1630,11 @@
 				if (sentLoaded) await store.discard({ code, questionId: sentQid });
 			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
 			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
-			// 연출을 열지는 서버의 요약이 정한다(#754 3절): 새 답을 남겼고 공개 뒤이고 연출을 봤는지 모르면 요약을 받아 보고 정한다.
-			// 연출을 이미 연 마당(firstReveal)이거나 본 줄 아는 사람(revealSeen)이면 기다리지 않고 바로 닫는다. 요약을 못 받으면 "남겼어요"만 하고 다음 진입에 연다
+			// 연출을 열지는 서버의 요약이 정한다(#754 3절): 새 답을 남겼고 공개 뒤이고 연출을 봤는지 모르면, 글쓰기는 main처럼 바로 닫고(마당으로)
+			// 요약은 닫은 뒤에 받는다. 마당이 그대로 비어 있을 때만 연출을 연다. 사람이 다른 것을 열었거나 요약을 못 받으면 "남겼어요"만 하고 다음 진입에 연다
 			const canReadBefore = canRead;
-			const waitSummary = revealed && action.kind === 'leave' && !firstReveal && viewer?.revealSeen !== true;
-			const summaryOk = waitSummary ? await refreshViewer(code, true) : false;
-			const unseenNow = summaryOk && canRead && viewer !== null && !viewer.revealSeen;
-			const newcomer =
-				revealed && action.kind === 'leave' && (waitSummary ? summaryOk : true) && (!canReadBefore || revealAfterLeave || unseenNow);
+			const needSummary = revealed && action.kind === 'leave' && !firstReveal && viewer?.revealSeen !== true;
+			const knownNewcomer = revealed && action.kind === 'leave' && (!canReadBefore || revealAfterLeave);
 			revealAfterLeave = false;
 			if (!stillHere) {
 				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
@@ -1648,17 +1645,18 @@
 			}
 			replaceNext = null;
 			editBase = null;
-			// 공개 뒤 처음 남기는 사람의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
+			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)의 연출은 마당에서 열리니 시트까지 돌아간다. 그 밖은 글쓰기만 닫고 연 시트로(#737 F4)
 			// 나만 보기(확인 시트) 성공도 연 시트에 머문다(대표 12-24 Q3-737c B). 공개 뒤 나만 보기로 함께한 사람이 아니게 되면 시트는 그대로 두고
 			// 남의 답은 화면에서 거둔다(canRead가 false가 되어 읽기 시트가 남의 답을 그리지 않는다. 서버도 이미 본문을 주지 않는다)
-			const toSheet = !newcomer && page.state.sheet !== undefined && !firstReveal;
+			const toSheet = !knownNewcomer && !needSummary && page.state.sheet !== undefined && !firstReveal;
 			if (toSheet) {
 				restoreQ = leftQuestionId;
 				backToSheet();
 			} else backToYard();
 			busy = false; // 글쓰기가 닫혔다: 이어지는 요약·목록 받기는 다음 글을 막지 않는다
-			// 연출을 아직 안 본 함께한 사람은 들어올 때 이미 연출이 열려 있다: 토스트는 연출을 닫을 때(번호 경로와 같다)
-			if (!newcomer) {
+			const opensAtClose = yardOpens;
+			// 토스트는 연출이 열리면 닫을 때, 아니면 지금(요약을 기다리면 결과가 난 뒤 한 번)
+			if (!knownNewcomer && !needSummary) {
 				if (firstReveal) heldNotice = doneNotice(action.kind);
 				else notice(doneNotice(action.kind));
 			}
@@ -1666,18 +1664,29 @@
 				if (toSheet) sparkleWaiting = true;
 				else meSparkle += 1;
 			}
-			if (!summaryOk) await refreshViewer(season.code, true);
-			if (newcomer) {
-				if (canRead && viewer !== null && !viewer.revealSeen) {
-					heldNotice = doneNotice(action.kind);
-					arrivalAfterReveal = true;
-					// 로그인 직전엔 읽는 사람이 아니었어도, 공개 전부터 답이 있던 함께한 사람·주인은 걸어오는 사람 안에 둔다(안내·내 불빛 있음)
-					const first = !viewer.isOwner && [...viewer.answered].every((id) => id === leftQuestionId);
-					await openRevealAfterLeave(season.code, first);
-				} else {
-					notice(doneNotice(action.kind));
-					await showArrival();
-				}
+			let summaryOk = false;
+			if (needSummary) summaryOk = await refreshViewer(code, true);
+			else await refreshViewer(season.code, true);
+			const untouched = yardOpens === opensAtClose;
+			const unseenNow = summaryOk && canRead && viewer !== null && !viewer.revealSeen;
+			const newcomer = knownNewcomer || (needSummary && unseenNow);
+			if (!newcomer) {
+				if (needSummary) notice(doneNotice(action.kind));
+				return;
+			}
+			if (!untouched) {
+				notice(doneNotice(action.kind));
+				return;
+			}
+			if (canRead && viewer !== null && !viewer.revealSeen) {
+				heldNotice = doneNotice(action.kind);
+				arrivalAfterReveal = true;
+				// 로그인 직전엔 읽는 사람이 아니었어도, 공개 전부터 답이 있던 함께한 사람·주인은 걸어오는 사람 안에 둔다(안내·내 불빛 있음)
+				const first = !viewer.isOwner && [...viewer.answered].every((id) => id === leftQuestionId);
+				await openRevealAfterLeave(code, first);
+			} else {
+				notice(doneNotice(action.kind));
+				await showArrival();
 			}
 			return;
 		}
@@ -1881,6 +1890,8 @@
 		// 돌아온 뒤 계정의 기존 답(writer.mine)으로 고치기(edit)를 만들면 그 답을 덮어쓴다(#402). 이미 답이 있으면 서버 409가 띠가 된다(#458)
 		pending = headAction(writer.body, true);
 		// 앞 계정의 글이라서 지운 자리: 닉네임 짓기가 끝나면 글쓰기를 닫는다(`afterLogin`이 이 표를 본다)
+		// 로그인 시트(닉네임 짓기)가 열릴 때까지는 글쓰기를 닫지 않는다: 시트가 아직 없는 이 순간에 닫으면 닉네임 짓기가 사라진다(상태로 정한다)
+		if (o.kind !== 'in' || !o.nickname) loginOpening = true;
 		if (kakaoOther) orphan = { toast: true, keepSheet: false };
 		if (o.kind === 'cancelled' || o.kind === 'failed') {
 			kakaoFailed = o.kind === 'failed';
@@ -1898,8 +1909,6 @@
 	 */
 	/** 쓰기의 401로 세션을 잃은 줄 알았다(로그인 상태는 그대로 두고 시트만 연 때). 다음 로그인 알림이 14가 아니라 15로 다루게 한다 */
 	let sessionLost = false;
-	/** 14로 보던 연출을 닫았다: 새 계정이 연출을 안 봤으면 요약을 받은 뒤 연다 */
-	let reopenReveal = false;
 	async function lostSession() {
 		sessionLost = true;
 		// 로그인 전 상태로 바꾸지 않는다: 로그인 시트를 닫고 다시 누르면 보내 보고 서버의 401로 다시 시트를 연다(03 #506 "로그인 시트를 닫음")
@@ -1975,16 +1984,9 @@
 
 	$effect(() =>
 		onDraftsLogin(({ userId, from, replaced }) => {
-			// 이 탭이 로그인한 줄 알던 계정과 다른 계정이 됐다(14). 이 탭이 이미 로그인 전 모습이면(쓰기의 401이 세션을 잃었다고 알림) 15다: 시트는 두고 앞 계정의 화면 상태만 비운다.
-			// 14는 보던 연출·시트·넘겨보기를 모두 닫고 새 계정의 마당으로 다시 연다(연출은 새 계정의 요약이 정한다)
-			if (replaced === true) {
-				if (sessionLost) showAccountReplaced();
-				else {
-					// 보던 연출은 앞 계정의 것이다: 닫고, 새 계정이 연출을 안 봤으면 새 계정의 요약을 받은 뒤 다시 연다(로그인 효과)
-					reopenReveal = firstReveal || page.state.reveal !== undefined;
-					showLoggedOutLook(true);
-				}
-			}
+			// 이 탭이 로그인한 줄 알던 계정과 다른 계정이 됐다(14, 알게 된 길과 상관없다, 명세 62줄): 글쓰기까지 모두 닫고 보던 연출도 닫는다. 새로 열지 않는다(다음 진입).
+			// 쓰기의 401로 세션을 잃은 줄 알던 탭이면(`lostSession`) 이 탭은 이미 로그인 전 모습이다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
+			if (replaced === true && !sessionLost) showLoggedOutLook(true);
 			sessionLost = false;
 			if (!writer) return;
 			const toast = from === 'this-tab';
@@ -1995,9 +1997,11 @@
 	);
 
 	/** 글 주인이 다르다고 정해졌다: 로그인 시트가 닫혀 있으면 글쓰기를 닫는다 */
+	let loginOpening = false;
 	$effect(() => {
 		const o = orphan;
-		if (o === null || page.state.login !== undefined) return;
+		if (page.state.login !== undefined) loginOpening = false;
+		if (o === null || page.state.login !== undefined || loginOpening) return;
 		untrack(() => void leaveOtherAccount(o));
 	});
 
@@ -2063,16 +2067,6 @@
 		writer = null;
 		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
 		if (!leavingForFirstAddress()) backToYard();
-	}
-
-	/** 로그아웃을 모른 채 다른 탭이 다른 계정으로 로그인했다(#754 14, 다른 탭 알림 길): 시트는 두고 앞 계정에 묶인 화면 상태만 비운다 */
-	function showAccountReplaced() {
-		resetListDraft(listDraft);
-		center = null;
-		firstReveal = false;
-		tourOn = false;
-		replaceNext = null;
-		editBase = null;
 	}
 
 	let seenTabLogouts = auth.tabLogouts;
