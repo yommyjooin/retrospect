@@ -50,7 +50,8 @@
 | 계정 정보는 계정이 있는 동안, 삭제 때 지움 | `server/app/features/accounts/service.py:1280-1282`, 사실표 7절 |
 | 세션 30일, 정리 작업이 만료 1일 뒤 지움, 로그아웃·삭제 때 바로 | `server/app/jobs/cleanup.py:39,106`, 사실표 1절 세션 토큰 |
 | 정리 작업은 하루 한 번 | PM 12-26(12-22 확인), `docs/ops/deploy.md:361-362,639` |
-| 답: 지우면 지움. 다른 사람에게 보이는 내 답이 그 시즌에 하나뿐이면 못 지움, 다른 답을 하나 더 남기면 지울 수 있음, 혼자 시즌·지운 시즌은 규칙 없음. 닫힌·지운 시즌·질문의 답은 고칠 수 없고 지울 수 있음 | `server/app/features/answers/rules.py:96-115`(`hide_problem`), `server/app/features/answers/service.py:1082-1093` |
+| 답: 지우면 지움. 다른 사람에게 보이는 내 답이 그 시즌에 하나뿐이면 못 지움, 다른 답을 하나 더 남기면 지울 수 있음, 혼자 시즌·지운 시즌은 규칙 없음. 닫힌 시즌은 답을 더 남길 수 없어(`season_closed`) 시즌을 다시 열거나 계정을 삭제해야 지울 수 있음. 닫힌·지운 시즌·질문의 답은 고칠 수 없고 지울 수 있음 | `server/app/features/answers/rules.py:96-115`(`hide_problem`), `server/app/features/answers/service.py:929-931,1082-1093` |
+| 보탠 사람이 지우면 지움 | `server/app/features/seasons/service.py:1740-1764` |
 | 잡아 둔 기록은 30일 뒤 남이 그 이름·얼굴을 쓰면 지워질 수 있음 | `server/app/features/accounts/service.py:411-422`(`_HOLD_SQL`) |
 | 한마디: 지우면 지움, 답·계정이 지워지면 함께 | 사실표 3절 한마디, `server/app/db/models.py:427-432` |
 | 지운 시즌의 제목·질문·주인의 답은 주인이 계정을 삭제할 때까지 | `server/app/features/seasons/service.py:1396-1397`, `docs/product/requirements/retention.md` 4번(계정 삭제 때 남의 답 없는 시즌은 지움) |
@@ -96,6 +97,7 @@
 | 사람 정보는 닉네임·얼굴, 카카오 회원번호는 안 보임 | `AGENTS.md` "지켜야 할 원칙", 사실표 1절 카카오 회원번호(해시만 저장) |
 | 트리 장식 얼굴은 참여자·시즌 주인에게 | QA 12-26 지적(`server/app/features/answers/service.py` 시즌 요약). content-writer는 이 줄을 다시 읽지 않았다 |
 | 아지트는 공개된 함께한 시즌만, 지운 시즌·혼자 시즌 제외 | `server/app/features/azits/service.py:247-261`(`_joint_where`) |
+| 기념품은 그 사람의 나만 보기가 아닌 답이 있는 공개된 시즌의 해·종류. 함께하지 않은 시즌·혼자 시즌·지운 시즌도 든다(시즌 종류를 거르는 조건이 없음) | `server/app/features/azits/service.py:151-181`(`list_keepsakes`) |
 | 보탠 사람 닉네임은 함께한 사람·시즌 주인에게만 | `docs/architecture/contracts/seasons.md:585-587`, `docs/architecture/contracts/answers.md:519,531` |
 | 공개 전 답 서버 비공개, 공개 뒤 참여자·주인만, 나만 보기는 작성자만 | `docs/architecture/contracts/answers.md:25-33` |
 | 한마디·말풍선·기념품·트리 장식 | 사실표 3절, `docs/architecture/contracts/comments.md:79-80`, `docs/architecture/contracts/azits.md:92,125-132,194,231` |
@@ -132,6 +134,7 @@
 |---|---|
 | 쿠키 두 개와 속성·기간 | `server/app/features/auth/web_session.py:29-30,79-89`, `server/app/features/auth/kakao_state.py:7-13,37-58` |
 | 기기 저장소 항목과 들어 있는 것(`draft:`: 본문·계정 고유 번호·고친 시각·이름에 초대 코드, `seen:` 일부에 초대 코드, `kakaoReturn`: 돌아갈 주소·초대 코드·질문 번호) | 사실표 6절, `web/src/lib/platform/types.ts:21-30`, `web/src/lib/features/answer/draft.ts:60`, `web/src/lib/features/yard/bubbles.ts:12-13`, `web/src/lib/platform/web/tab.ts:23-30` |
+| `iconDraft`: 후보 얼굴 목록, 커서, 계정 고유 번호(`ownerUserId`) | `web/src/lib/platform/types.ts:47-52` |
 | `draft:` 지우기: 30일 지난 글은 그 브라우저에서 서비스를 열면(시작 때) 지움, 다른 계정으로 로그인하면 앞 계정의 글을 지움 | `web/src/lib/features/answer/drafts.ts:25-31` |
 | `sveltekit:…` 임시 저장소: 화면 상태, 입력하던 초대 코드 | QA 12-26(운영 번들 키 이름), `web/src/lib/features/season/CodeEntry.svelte:28-33`. 저장된 값은 열어 보지 않음 |
 | 측정용 쿠키·기기 id 없음 | 사실표 "없음을 확인한 것" |
@@ -150,4 +153,5 @@
 | 안전성 조치 | 사실표 1절(해시·쿠키 속성), `docs/architecture/contracts/answers.md:25-33` |
 | 보호책임자 장예진, 운영자, ask.retrospect@gmail.com | 결정(12-21) |
 | 구제 기관 3곳의 누리집·전화 | 조사 1절(개인정보위 안내와 각 기관 누리집 대조) |
-| 개정 7일 전 알림, 중대한 변경은 개정 전 | 결정(12-21) |
+| 알리는 방법: "이 화면에 시행 7일 전에 올려 알립니다". 중대한 변경은 개정 전에 알림 | 결정(12-21 "서비스 안 공지")의 지금 되는 모양. 앱에 공지 자리가 없음(`docs/design/flows/privacy-120.md` Q-120b). PM 12-26 지시 |
+| Web Analytics 전송 시점: 화면을 열거나 떠날 때 | `docs/ops/analytics.md` "방식" 4(불러오기가 끝날 때와 탭을 숨길 때 보고) |
