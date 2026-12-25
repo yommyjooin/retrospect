@@ -478,7 +478,7 @@ async function openManageQuestions(
 	await page.goto(`/i/${api.season.invite_code}/manage`);
 	await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
 	await manageRow(page, '질문').click();
-	await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
 	if (edit) await enterEdit(page);
 	return api;
 }
@@ -558,7 +558,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 				.catch(() => false)
 		)
 			await manageRow(page, '질문').click();
-		await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
 		await expectOrder(page, [C.text, A.text, B.text, D.text, E.text, F.text], '다시 열어도 옮긴 차례');
 	});
 
