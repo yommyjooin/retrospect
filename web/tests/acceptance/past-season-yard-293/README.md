@@ -75,6 +75,37 @@
 | 다른 질문으로 옮긴 뒤 앞 요청의 거절이 옴: 토스트 한 번, 지난 시즌 모양, 두 글 모두 기기에 | `card-only` "the refusal of an answer arrives after moving …" 둘 |
 | 거절된 나만 보는 답을 이어서 다시 보이기: `{is_private:false}`만 | `turned-past`, `other-screens` `a_private_answer_whose_edit_was_refused_…` |
 
+### 전환을 아는 때 × 열려 있는 것
+
+화면은 전환을 셋으로 안다: 요약을 다시 받음, 서버의 거절, 다른 탭의 로그인 변화(요약을 다시 받음 + 열린 것을 닫는 규칙). 뜻이 다른 칸만 시험한다. 이름만 적은 시험은 `became-past-while-open`에 있다.
+
+| 열려 있는 것 | 요약 | 거절 | 다른 탭 |
+|---|---|---|---|
+| 공개 전에 연 마당 | `making_my_answer_private_turns_it_into_the_past_yard_…` | `a_refused_new_answer_turns_it_…`, `…_of_a_person_who_did_not_join_…` | 뺌 1 |
+| 로그인: 번호·인증번호 단계 | 뺌 2 | 뺌 3 | `login_of_a_member_closes_the_code_step_…` |
+| 로그인: 닉네임 단계 | `a_new_account_goes_from_phone_to_nickname_…` 셋, `the_nickname_field_keeps_the_focus_…` 둘 | `turned-past` `a_new_account_keeps_its_name_…` | 뺌 4 |
+| 확인 창 | `making_my_answer_private_…`(창을 누른 뒤) | 뺌 6 | `logout_closes_the_open_confirm_window_…` |
+| 글쓰기 | `a_summary_after_a_saved_answer_that_says_past_…` | `turned-past` `refused_*`, `card-only` "arrives after moving …" 둘 | `login_of_a_person_who_did_not_join_closes_the_open_writer_…` |
+| 읽기 시트 | `summary-missing` "the read sheet login finds a live session …" 둘 | `with_the_read_sheet_open_…` | `card-only` `read_sheet_is_gone_…` |
+| 넘겨보기 | 뺌 5 | `with_the_flip_open_…` | `card-only` `flip_is_gone_…` |
+
+뺀 칸:
+
+1. 요약을 다시 받는 길이 공개 전 마당 × 요약과 같다. 열린 것을 닫는 규칙은 아래 줄들이 본다.
+2. 이 단계에서는 이 탭이 요약을 받지 않는다. 로그인이 끝나야 받는다.
+3. 로그인하기 전에는 거절될 요청이 나가지 않는다.
+4. 시트를 닫는 규칙이 번호·인증번호 단계와 같다.
+5. 넘겨보기를 연 채 요약을 다시 받는 동작이 없다. 늦게 온 요약은 글쓰기 줄과 같은 길이다.
+6. 남기기를 보내는 동안에는 "나만 보기로 바꾸기"가 확인 창을 열지 않는다(지금 동작, 명세는 ❓Q3-448a). 나만 보기와 지우기는 지난 시즌이 거절하지 않는다.
+
+다른 탭 로그아웃만으로는 화면이 새 단계를 받지 않는다. 공개 후에 연 마당은 로그인 전 공개 후 모습이 되고, 다음에 받은 단계에서 바뀐다("마당을 연 채 전환 시각이 지남"). 그래서 로그아웃 줄의 시험은 지난 시즌 마당에서 시작한다.
+
+| 명세 | 시험 |
+|---|---|
+| 요약을 받지 못하면 불러오기 실패 화면(1-3): 탭 제목도 그 화면의 이름(`../page-titles`) | "the tab title of the failed screen" 셋 |
+| 로그인 시트가 닫히면 초점이 `<body>`가 아님 | `the_nickname_field_…`, `a_member_who_logs_in_from_the_card_…`, `login_of_a_member_closes_the_code_step_…` |
+| 카드에서 브라우저 뒤로 한 번이면 연 곳으로 감(PM 12-26) | "one browser back from the card …" 셋 |
+
 ### 그 밖
 
 | 명세 | 시험 |
