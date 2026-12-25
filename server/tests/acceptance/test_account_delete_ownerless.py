@@ -263,8 +263,8 @@ def test_after_reveal_only_participants_can_answer_the_after_reveal_question(
     assert_error(r, 403, "not_participant")
     item = dapi.answer(ow.p1, ow.code, ow.q_after, "참여자의 공개 뒤 답")
     assert item["is_mine"] is True
-    clock.set(ow.reveal + timedelta(days=365))
-    dapi.relogin(ow.p2)  # 세션은 30일이라 다시 로그인
+    # #293: 주인 없는 시즌도 지난 시즌(공개 14일 뒤) 전까지만 받는다.
+    clock.set(ow.reveal + timedelta(days=14) - ONE_US)
     dapi.answer(ow.p2, ow.code, ow.q_after, "한참 뒤 답")
 
 

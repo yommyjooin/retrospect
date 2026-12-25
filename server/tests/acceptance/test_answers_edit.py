@@ -452,7 +452,8 @@ def test_patch_and_delete_succeed_one_microsecond_before_reveal(
 AT_AND_AFTER_REVEAL = [
     pytest.param(lambda w: w.reveal, id="at-reveal"),
     pytest.param(lambda w: w.reveal + ONE_US, id="1us-after"),
-    pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+    # #293: 본문 고치기는 지난 시즌 전까지다(기본 전환 간격 14일).
+    pytest.param(lambda w: w.reveal + timedelta(days=14) - ONE_US, id="1us-before-past"),
 ]
 
 
@@ -495,7 +496,7 @@ async def test_delete_succeeds_at_and_after_reveal(
     "when",
     [
         pytest.param(lambda w: w.reveal, id="at-reveal"),
-        pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+        pytest.param(lambda w: w.reveal + timedelta(days=14) - ONE_US, id="1us-before-past"),
         pytest.param(lambda w: w.reveal - ONE_US, id="clock-back-1us-before"),
         pytest.param(lambda w: w.reveal - timedelta(days=1), id="clock-back-1-day-before"),
     ],
@@ -533,18 +534,20 @@ def test_after_reveal_patch_still_checks_body_rules_in_order(
 # ---------------------------------------------------------------- 성질
 
 
-def test_editing_my_answer_is_allowed_at_any_time_before_or_after_reveal(
+def test_editing_my_answer_is_allowed_at_any_time_until_the_past_time(
     aapi: AnswerApi, ew: EditWorld, clock: FakeClock
 ) -> None:
     start = clock.now
     span = int((ew.reveal - start + timedelta(days=20)) / ONE_US)
     reveal_offset = int((ew.reveal - start) / ONE_US)
+    past_at = ew.reveal + timedelta(days=14)  # #293: 기본 전환 간격
+    past_offset = int((past_at - start) / ONE_US)
     state = {"body": ew.mine["body"]}
 
     @given(
         offset=st.one_of(
             st.integers(0, span),
-            st.sampled_from([reveal_offset - 1, reveal_offset, reveal_offset + 1]),
+            st.sampled_from([e + d for e in (reveal_offset, past_offset) for d in (-1, 0, 1)]),
         )
     )
     @settings(
@@ -553,11 +556,14 @@ def test_editing_my_answer_is_allowed_at_any_time_before_or_after_reveal(
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )
     def check(offset: int) -> None:
-        clock.set(start + offset * ONE_US)
+        now = clock.set(start + offset * ONE_US)
         new = f"시각 {offset}"
         r = aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": new})
-        assert patched(r)["body"] == new
-        state["body"] = new
+        if now >= past_at:
+            assert_error(r, 409, "season_past")
+        else:
+            assert patched(r)["body"] == new
+            state["body"] = new
         clock.set(ew.reveal)
         mine = [a for a in aapi.answers_all(ew.me, ew.code) if a["is_mine"]]
         assert [a["body"] for a in mine] == [state["body"]]

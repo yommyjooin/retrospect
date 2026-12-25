@@ -101,7 +101,7 @@ def test_season_detail_keys_are_exactly_the_old_keys_plus_closed_and_others_answ
         )
 
 
-def test_invite_season_keys_are_exactly_the_old_keys_plus_closed(aapi: AnswerApi) -> None:
+def test_invite_season_keys_are_exactly_the_old_keys_plus_closed_and_stage(aapi: AnswerApi) -> None:
     w = make_mw(aapi)
     got = aapi.invite(w.code).json()["season"]
     assert set(got) == INVITE_SEASON_KEYS
@@ -115,6 +115,7 @@ def test_invite_season_keys_are_exactly_the_old_keys_plus_closed(aapi: AnswerApi
         "people_count",
         "owner_nickname",
         "closed",
+        "stage",  # #293
     } == INVITE_SEASON_KEYS
     for q in got["questions"]:
         assert set(q) == {"id", "position", "text", "answer_phase", "zone"}  # #295
