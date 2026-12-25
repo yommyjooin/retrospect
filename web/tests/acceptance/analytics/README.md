@@ -1,10 +1,10 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #671, #787), 2026-12-26. 상태: #787 구현 전(실패가 정상).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #671, #787), 2026-12-26. 상태: 구현됨. 모든 시험이 통과해야 한다.
 
 # 인수 테스트: 방문 분석 비콘이 싣는 경로
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: 이슈 #787과 PM 확정 규칙(12-26 2차: 싣는 곳은 웹 첫 주소 화면과 `/privacy`뿐), `docs/ops/analytics.md` "방식", `docs/architecture/web-client-rules.md` 1-2 "측정 요청", `docs/design/flows/01-entry.md` 1-C(로그인 끝 → 시즌 탭 + 토스트, 뒤로 → `/` 앞 페이지), `11-azit-diary.md`(다이어리 화면 순서 5, "다시 부르기").
+명세: 이슈 #787과 PM 확정 규칙(12-26 2차: 싣는 곳은 웹 첫 주소 화면과 `/privacy`뿐. 3차: 새로 연 문서에서만), `docs/ops/analytics.md` "방식", `docs/architecture/web-client-rules.md` 1-2 "측정 요청", `docs/design/flows/01-entry.md` 1-C(로그인 끝 → 시즌 탭 + 토스트, 뒤로 → `/` 앞 페이지), `11-azit-diary.md`(다이어리 화면 순서 5, "다시 부르기").
 
 ## 실행
 
@@ -18,7 +18,8 @@
 - 실어도 되는 경로는 `routes.ts`의 `ALLOWED_PATHS`에 있다. 줄을 더하는 것은 "이 주소를 밖으로 보내도 된다"는 결정이다.
 - `routes.ts`는 `web/src/routes`의 폴더 이름만 읽는다. 새 라우트는 저절로 시험에 든다. 매개변수가 있으면 늘 막힌다. 고정 경로도 목록에 없으면 막힌다.
 - 가짜 비콘은 load와 탭 숨김 때 `location.pathname`과 `document.referrer`를 `sessionStorage`에 적는다. 문서를 떠날 때 브라우저가 내는 `visibilitychange`도 적는다. 네트워크로 보내지 않는다. Cloudflare 주소로 가는 요청은 모두 가로챈다.
-- 뒤로·앞으로 가기는 앱 코드가 돌기 전에 주소가 먼저 바뀐다. 그 상태로 문서를 떠나면 비콘이 바뀐 주소를 보고한다. 이 보고도 시험이 잡는다.
+- 앱 안 기록의 뒤로·앞으로 가기는 앱 코드가 돌기 전에 주소가 먼저 바뀐다. 그 상태로 문서를 떠나면 비콘이 바뀐 주소를 보고한다. 새로 연 문서에서만 실으면 비콘 문서에 그런 기록이 없다.
+- 로그인 토스트는 나타날 때마다 경로를 탭에 적는다(`watchToast`). 잠깐 떴다 사라진 것도 센다.
 - 비콘 스크립트가 문서에 들어온 순간 로그인 버튼이 보이는지 `MutationObserver`로 적는다(`screenAtBeacon`).
 
 ## 명세와 테스트
@@ -36,8 +37,11 @@
 | 우리 출처의 앞 문서가 목록 밖이면 싣지 않는다. 다른 사이트는 막지 않는다 | `document_opened_from_an_invite_document_does_not_load_the_beacon`, `document_opened_from_the_first_address_loads_the_beacon_again`, `visit_from_another_site_loads_the_beacon` |
 | 비콘 문서에서 링크·goto → 새 문서 | `link_from_the_first_address_to_*`, `link_pressed_before_the_beacon_file_arrives_also_opens_a_new_document`, `invite-leak.e2e.ts` |
 | 비콘 문서에서 로그인 → 시즌 탭 + 토스트, 뒤로는 `/` 앞 페이지 | `logging_in_opens_the_season_tab_in_a_new_document_with_its_toast`, `browser_back_after_logging_in_goes_to_the_page_before_the_first_address` |
-| 비콘 문서에서 뒤로·앞으로(새로고침 뒤 같은 기록) | `back_to_an_invite_path_…`, `forward_to_an_invite_path_…` |
-| 앞 이동이 끝나기 전의 뒤로 | `second_back_while_the_first_is_still_moving_opens_a_new_document` |
+| 새로고침·뒤로·앞으로로 열린 문서에서는 `/`여도 싣지 않는다 | `reloaded_first_address_does_not_load_the_beacon`, `first_address_reached_again_by_browser_back_or_forward_does_not_load_the_beacon` |
+| 새로고침 뒤 같은 기록의 뒤로·앞으로 | `back_to_the_yard_after_a_reload_keeps_the_history_order_without_the_beacon` |
+| 앞 이동이 끝나기 전의 뒤로 | `second_back_while_the_first_is_still_moving_reaches_the_yard_without_the_beacon` |
+| 비콘 파일이 늦고 다음 문서가 느릴 때 | `beacon_file_arriving_after_back_…`, `beacon_file_arriving_after_a_link_…` |
+| 로그인 토스트는 다음 문서에서 한 번만 | `toast_is_shown_once_and_not_again_after_a_reload`, `…_after_moving_to_other_tabs`, `toast_does_not_come_late_on_another_screen_when_the_next_document_failed_to_open` |
 | `/` 안의 화면 이동은 앱 안 이동 그대로 | `screens_on_the_first_address_open_and_close_in_the_same_document` |
 | 시즌 탭·아지트·다이어리·더보기 이동은 앱 안 이동 그대로 | `tabs_rooms_and_seasons_never_open_a_new_document_or_load_the_beacon` |
 | 다이어리 스크롤 자리, 다시 부르지 않기 | `*_to_the_diary_list_keeps_its_scroll_place_and_does_not_ask_again` |

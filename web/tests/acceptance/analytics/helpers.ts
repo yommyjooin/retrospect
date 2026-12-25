@@ -15,11 +15,15 @@ export interface Report {
 	referrer: string;
 }
 
+/** 가짜 비콘이 보고할 때 콘솔에 쓰는 글 */
+export const REPORTED = '__test_beacon_reported';
+
 const FAKE_BEACON = `(() => {
 const report = (why) => {
 	const all = JSON.parse(sessionStorage.getItem('${REPORTS_KEY}') ?? '[]');
 	all.push({ why, location: location.pathname, referrer: document.referrer });
 	sessionStorage.setItem('${REPORTS_KEY}', JSON.stringify(all));
+	console.debug('${REPORTED}');
 };
 if (document.readyState === 'complete') report('load'); else window.addEventListener('load', () => report('load'));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') report('hidden'); }, true);

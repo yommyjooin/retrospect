@@ -31,6 +31,7 @@ import {
 	expectOnlyListedPathsReported,
 	hideTab,
 	installBeacon,
+	REPORTED,
 	pathOf,
 	reports,
 	screenAtBeacon,
@@ -259,78 +260,182 @@ test.describe('leaving the first address with the beacon', () => {
 	});
 });
 
-test.describe('browser back and forward', () => {
-	/** 기록: 없는 초대 링크, 마당, `/`. 앱 안 이동으로 온 `/`를 새로 고쳐 비콘 문서로 만든다 */
-	async function yardThenFirstAddress(page: Page) {
-		const s = await setup(page);
+// PM 확정 12-26 3차: 새로 연 문서(navigation type이 navigate)에서만 싣는다. 새로고침·뒤로·앞으로로 열린 문서에서는 `/`여도 싣지 않는다.
+// 그래서 비콘 문서 안에 목록 밖 주소의 앱 안 기록이 있을 수 없다. 기록을 오가는 순서는 그대로 돌려 본다.
+test.describe('documents opened by reload, back or forward', () => {
+	/** 기록: 없는 초대 링크, 마당, `/`(마당에서 앱 안 이동으로 옴). `/`를 새로 고친다 */
+	async function reloadFirstAddressReachedFromYard(page: Page) {
 		await page.goto(BROKEN_LINK);
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		await moveInApp(page, '/');
 		await expectLanding(page);
-		return s;
-	}
-	async function reloadIntoBeacon(page: Page) {
 		await page.reload();
 		await expectLanding(page);
-		await expectBeaconRan(page);
 	}
 
-	test('back_to_an_invite_path_opens_a_new_document_and_keeps_the_history_order', async ({ page }) => {
-		await yardThenFirstAddress(page);
-		await reloadIntoBeacon(page);
-		const docs = (await documents(page)).length;
-		await page.goBack();
-		await expect.poll(async () => (await documents(page)).length, '마당은 새 문서다').toBe(docs + 1);
-		expect(pathOf(page)).toBe(YARD_PATH);
-		await expect(tree(page)).toBeVisible();
+	test('reloaded_first_address_does_not_load_the_beacon', async ({ page }) => {
+		const { beacon } = await openLandingWithBeacon(page);
+		await page.reload();
+		await expectLanding(page);
 		await expectNoBeaconHere(page);
 		await hideTab(page);
-		await expectOnlyListedPathsReported(page);
-		// 한 번 더 뒤로: 브라우저 기록 그대로 마당 앞의 화면이다
-		await page.goBack();
-		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
+		expect(beacon.requests).toHaveLength(1);
 		await expectOnlyListedPathsReported(page);
 	});
 
-	test('forward_to_an_invite_path_opens_a_new_document', async ({ page }) => {
-		await yardThenFirstAddress(page);
-		await moveInApp(page, YARD_PATH);
+	test('first_address_reached_again_by_browser_back_or_forward_does_not_load_the_beacon', async ({ page }) => {
+		const { beacon } = await setup(page);
+		await page.goto(BROKEN_LINK);
+		await page.goto('/');
+		await expectLanding(page);
+		await expectBeaconRan(page);
+		await clickAppLink(page, YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		await page.goBack();
 		await expectLanding(page);
-		await reloadIntoBeacon(page);
-		const docs = (await documents(page)).length;
+		await expectNoBeaconHere(page);
+		await page.goBack();
+		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
 		await page.goForward();
-		await expect.poll(async () => (await documents(page)).length, '마당은 새 문서다').toBe(docs + 1);
-		expect(pathOf(page)).toBe(YARD_PATH);
-		await expect(tree(page)).toBeVisible();
+		await expectLanding(page);
 		await expectNoBeaconHere(page);
 		await hideTab(page);
+		expect(beacon.requests).toHaveLength(1);
 		await expectOnlyListedPathsReported(page);
+	});
+
+	test('back_to_the_yard_after_a_reload_keeps_the_history_order_without_the_beacon', async ({ page }) => {
+		const { beacon } = await setup(page);
+		await reloadFirstAddressReachedFromYard(page);
 		await page.goBack();
-		await expect.poll(() => pathOf(page)).toBe('/');
-		await expectOnlyListedPathsReported(page);
+		await expect.poll(() => pathOf(page)).toBe(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await page.goForward();
+		await expectLanding(page);
+		await page.goBack();
+		await expect.poll(() => pathOf(page)).toBe(YARD_PATH);
+		await page.goBack();
+		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
+		await expectNeverLoaded(page, beacon);
 	});
 
 	// 앞 이동이 아직 끝나지 않았을 때 다시 누른 뒤로. SvelteKit은 이동 중에 시작한 이동에 beforeNavigate를 부르지 않을 때가 있다
 	// (@sveltejs/kit 3.5.0 client.js `if (!is_navigating)`와 그 주석)
-	test('second_back_while_the_first_is_still_moving_opens_a_new_document', async ({ page }) => {
-		await yardThenFirstAddress(page);
+	test('second_back_while_the_first_is_still_moving_reaches_the_yard_without_the_beacon', async ({ page }) => {
+		const { beacon } = await setup(page);
+		await page.goto(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await moveInApp(page, '/');
+		await expectLanding(page);
 		await clickAppLink(page, '/?step=1');
 		await expect.poll(() => new URL(page.url()).search).toBe('?step=1');
-		await reloadIntoBeacon(page);
-		const docs = (await documents(page)).length;
+		await page.reload();
+		await expectLanding(page);
 		await page.evaluate(() => {
 			window.addEventListener('popstate', () => history.back(), { once: true });
 			history.back();
 		});
-		await expect.poll(async () => (await documents(page)).length, '마당은 새 문서다').toBe(docs + 1);
-		expect(pathOf(page)).toBe(YARD_PATH);
+		await expect.poll(() => pathOf(page)).toBe(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await expectNeverLoaded(page, beacon);
+	});
+
+	// QA가 24f1f94a에서 재현한 길: 주소는 뒤로를 누른 순간 마당으로 바뀌고, 느린 새 문서를 기다리는 동안 늦게 온 비콘이 그 주소를 보고했다
+	test('beacon_file_arriving_after_back_while_the_next_document_is_slow_does_not_report_the_invite_path', async ({
+		page
+	}) => {
+		const { beacon } = await setup(page);
+		await page.goto(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await moveInApp(page, '/');
+		await expectLanding(page);
+		const releaseBeacon = beacon.hold();
+		await page.reload({ waitUntil: 'commit' });
+		await expectLanding(page);
+		const releaseDocument = await holdDocument(page, YARD_PATH);
+		await page.evaluate(() => history.back());
+		await expect.poll(() => pathOf(page)).toBe(YARD_PATH);
+		// 비콘을 요청했다면 그 보고까지 기다린 뒤 문서를 놓는다. 요청하지 않는 것이 맞고, 그때는 기다릴 것이 없다.
+		// 문서를 기다리는 동안 page.evaluate는 답하지 않아 콘솔로 안다
+		const reported = beacon.requests.length > 0 ? page.waitForEvent('console', (m) => m.text() === REPORTED) : undefined;
+		releaseBeacon();
+		await reported;
+		releaseDocument();
+		await expect(tree(page)).toBeVisible();
+		await expectOnlyListedPathsReported(page);
+		await expectNeverLoaded(page, beacon);
+	});
+
+	test('beacon_file_arriving_after_a_link_while_the_next_document_is_slow_reports_only_the_first_address', async ({
+		page
+	}) => {
+		const { beacon } = await setup(page);
+		const releaseBeacon = beacon.hold();
+		await page.goto('/', { waitUntil: 'commit' });
+		await expect.poll(() => beacon.requests.length).toBe(1);
+		const releaseDocument = await holdDocument(page, YARD_PATH);
+		await clickAppLink(page, YARD_PATH);
+		releaseBeacon();
+		releaseDocument();
 		await expect(tree(page)).toBeVisible();
 		await expectNoBeaconHere(page);
-		await hideTab(page);
 		await expectOnlyListedPathsReported(page);
+	});
+});
+
+test.describe('the logged-in toast carried to the next document', () => {
+	/** 비콘 문서에서 로그인해 시즌 탭(새 문서)에서 토스트를 본다 */
+	async function logInAndSeeToast(page: Page) {
+		await watchToast(page);
+		const { api } = await openLandingWithBeacon(page, { isNewUser: false });
+		await phoneLoginFromLanding(page, api);
+		await expectSeasonTab(page);
+		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
+	}
+
+	test('toast_is_shown_once_and_not_again_after_a_reload', async ({ page }) => {
+		await logInAndSeeToast(page);
+		await page.reload();
+		await expectSeasonTab(page);
+		await page.waitForLoadState('networkidle');
+		expect(await toastSeen(page)).toEqual(['/seasons']);
+	});
+
+	test('toast_is_shown_once_and_not_again_after_moving_to_other_tabs', async ({ page }) => {
+		await logInAndSeeToast(page);
+		await expect(statusWith(page, exactly(LOGGED_IN_TOAST)), '스스로 사라진다').toHaveCount(0, { timeout: 15_000 });
+		for (const path of ['/more', '/diary', '/seasons']) await moveInApp(page, path);
+		await page.goto('/more');
+		await expect(diary.tabBar(page)).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		expect(await toastSeen(page)).toEqual(['/seasons']);
+	});
+
+	test('toast_does_not_come_late_on_another_screen_when_the_next_document_failed_to_open', async ({ page }) => {
+		await watchToast(page);
+		const { api } = await openLandingWithBeacon(page, { isNewUser: false });
+		let failed = 0;
+		await page.route(
+			(u) => u.pathname === '/seasons',
+			async (route) => {
+				if (route.request().resourceType() !== 'document' || failed > 0) return route.fallback();
+				failed += 1;
+				return route.abort('internetdisconnected');
+			}
+		);
+		await phoneLoginFromLanding(page, api);
+		await expect.poll(() => failed, '시즌 탭 문서가 열리지 않았다').toBe(1);
+		// 실패 화면이 자리 잡는 동안 새 이동이 끊길 수 있어 될 때까지 연다
+		await expect(async () => {
+			await page.goto('/more');
+		}).toPass();
+		await expect(diary.tabBar(page)).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		await moveInApp(page, '/seasons');
+		await expectSeasonTab(page);
+		// 로그인한 그 화면(`/`)에서 보이는 것은 늦게 뜬 것이 아니다
+		expect((await toastSeen(page)).filter((p) => p !== '/')).toEqual([]);
 	});
 });
 
@@ -387,3 +492,38 @@ function manySeasons(): SeedSeason[] {
 		answers: [{ question: `${k + 1}번 모임에서 떠올린 장면은?`, body: '창가의 귤' }]
 	}));
 }
+
+/** 그 경로의 문서 응답을 붙잡는다. 돌려준 함수를 부르면 놓는다 */
+async function holdDocument(page: Page, path: string): Promise<() => void> {
+	let release = () => {};
+	const gate = new Promise<void>((r) => (release = r));
+	await page.route(
+		(u) => decodeURIComponent(u.pathname) === path,
+		async (route) => {
+			if (route.request().resourceType() === 'document') await gate;
+			await route.fallback().catch(() => undefined);
+		}
+	);
+	return release;
+}
+
+const TOAST_KEY = '__test_toast_seen';
+/** "로그인했어요" 토스트가 나타날 때마다(없다가 생김) 그때의 경로를 탭에 적는다. 잠깐 떴다 사라진 것도 센다 */
+async function watchToast(page: Page): Promise<void> {
+	await page.addInitScript(
+		({ key, text }) => {
+			let shown = false;
+			new MutationObserver(() => {
+				const now = Array.from(document.querySelectorAll('[role="status"]')).some((e) => e.textContent?.trim() === text);
+				if (now && !shown) {
+					const seen = JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[];
+					sessionStorage.setItem(key, JSON.stringify([...seen, location.pathname]));
+				}
+				shown = now;
+			}).observe(document, { childList: true, subtree: true, characterData: true });
+		},
+		{ key: TOAST_KEY, text: LOGGED_IN_TOAST }
+	);
+}
+const toastSeen = (page: Page) =>
+	page.evaluate((k) => JSON.parse(sessionStorage.getItem(k) ?? '[]') as string[], TOAST_KEY);
