@@ -13,6 +13,7 @@
 	import { goKakao } from './kakao';
 	import KakaoButton from './KakaoButton.svelte';
 	import { messages } from './messages';
+	import { privacyMessages } from './privacy';
 
 	type Props = {
 		/** 휴대폰 번호로 로그인: 로그인 시트를 번호 입력부터 연다 */
@@ -76,6 +77,17 @@
 		</section>
 		<div class="after">
 			<button type="button" class="tlink" onclick={oncode}>{messages.landingCode}</button>
+		</div>
+		<!-- 14세 줄 + 처리방침 링크(#120). 로그인 방법을 받기 전에도 있다. 체크 칸·동의 창 없음. 같은 탭에서 연다. 카카오로 떠나는 중에는 이동하지 않는다 -->
+		<div class="fine">
+			<p class="note">{privacyMessages.age}</p>
+			<a
+				class="tlink"
+				href={resolve('/privacy')}
+				onclick={(e) => {
+					if (leaving) e.preventDefault();
+				}}>{privacyMessages.link}</a
+			>
 		</div>
 	</div>
 </main>
@@ -185,5 +197,14 @@
 	}
 	.tlink {
 		padding: 0 16px;
+	}
+	.fine {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding-bottom: 20px;
+	}
+	.fine .note {
+		margin-top: 0;
 	}
 </style>

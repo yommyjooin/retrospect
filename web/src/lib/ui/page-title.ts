@@ -31,6 +31,8 @@ export const screenNames = {
 	profileEdit: '프로필 수정',
 	/** `/more/delete` */
 	accountDelete: '계정 삭제',
+	/** `/privacy` 개인정보 처리방침(#120). 누구나, 서버를 부르지 않는다 */
+	privacy: '개인정보 처리방침',
 	/** `/auth/kakao` 카카오에서 돌아온 뒤 기다림 */
 	kakaoReturn: '카카오 로그인'
 } as const;

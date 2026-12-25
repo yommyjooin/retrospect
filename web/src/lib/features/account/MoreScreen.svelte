@@ -228,6 +228,13 @@
 				<span class="chev" aria-hidden="true">›</span>
 			</button>
 		</div>
+		<!-- 처리방침(#120): 로그아웃 줄 다음, 계정 삭제 앞. 같은 탭, 밑줄 없음(다른 줄과 같다) -->
+		<div class="card second">
+			<a class="row" href={resolve('/privacy')}>
+				<span class="tx">{moreMessages.privacyRow}</span>
+				<span class="chev" aria-hidden="true">›</span>
+			</a>
+		</div>
 		<div class="dzone">
 			<a class="tlink danger" href={resolve('/more/delete')}>{moreMessages.deleteLink}</a>
 		</div>

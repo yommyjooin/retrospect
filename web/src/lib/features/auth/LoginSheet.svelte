@@ -23,6 +23,7 @@
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { getPlatform } from '#lib/platform/index.js';
 	import { PersonIcon, describePerson } from '#lib/scene/index.js';
 	import BackButton from '#lib/ui/BackButton.svelte';
@@ -39,6 +40,7 @@
 	import { goKakao, type KakaoAction } from './kakao';
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
+	import { privacyMessages } from './privacy';
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
 	import { canAutoVerify, expiredLine, otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
@@ -526,6 +528,17 @@
 					<p class="note">{messages.loginUnavailable}</p>
 				{/if}
 			{/if}
+			<!-- 14세 줄 + 처리방침 링크(#120). 로그인 방법을 받기 전에도 있다. 체크 칸·동의 창 없음. 쓰던 글이 남도록 새 탭으로 연다(privacy-120.md) -->
+			<div class="fine">
+				<p class="note">{privacyMessages.age}</p>
+				<a
+					class="tlink"
+					href={resolve('/privacy')}
+					target="_blank"
+					rel="noopener"
+					aria-label={privacyMessages.linkNewTab}>{privacyMessages.link}</a
+				>
+			</div>
 		{:else if step === 'phone'}
 			<p class="lead note-size">{messages.phoneTrust}</p>
 			<form class="form" onsubmit={submitPhone} novalidate>
@@ -667,6 +680,12 @@
 	.note {
 		font: var(--t-note);
 		color: var(--tx-sub);
+	}
+	.fine {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
 	}
 	.meta {
 		font: var(--t-meta);

@@ -1,6 +1,7 @@
 // features/auth: 다른 기능과 routes가 쓰는 이름만 여기서 내보낸다(web-client.md 2-1).
 export { startSession } from './session';
 export { messages as authMessages } from './messages';
+export { privacyMessages } from './privacy';
 export { screenViewed } from './screen-view';
 // 방문 분석 비콘을 실은 문서가 /i/로 클라이언트 이동하지 않게 하는 훅(#671). 루트 레이아웃이 beforeNavigate에 건다.
 export { guardInviteNavigation } from '#lib/platform/analytics.js';

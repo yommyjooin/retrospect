@@ -5,6 +5,7 @@ import { msw } from 'msw/vite';
 import { loadEnv } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { apiOrigin, buildDirectives, directives } from './csp.config.js';
+import { privacyPolicy } from './privacy-policy.config.js';
 
 /** csp.config.js는 JS라 값이 string[]이다. SvelteKit의 지시어 타입으로 본다. */
 type KitConfig = NonNullable<Parameters<typeof sveltekit>[0]>;
@@ -77,7 +78,9 @@ export default defineConfig(({ command, mode }) => {
 				}
 			}),
 			// 모의 API worker는 개발 서버에서만 준다. 운영 빌드는 virtual:msw를 import하지 않아 worker를 내보내지 않는다.
-			msw()
+			msw(),
+			// 처리방침 본문(#120): docs/legal/privacy-policy.md를 읽어 `virtual:privacy-policy`로 준다(privacy-policy.config.js)
+			privacyPolicy()
 		],
 		build: {
 			// 작은 글꼴 조각도 data: URL로 넣지 않고 파일로 둔다(CSP font-src 'self').

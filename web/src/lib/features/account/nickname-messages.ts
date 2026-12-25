@@ -13,6 +13,8 @@ export const moreMessages = {
 		onlyMe: '나에게만 보여요'
 	},
 	logoutRow: '로그아웃',
+	/** 처리방침 줄(#120, 14세 줄은 없다). 글은 처리방침 링크와 같다 */
+	privacyRow: '개인정보 처리방침',
 	deleteLink: '계정 삭제'
 } as const;
 
