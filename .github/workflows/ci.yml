@@ -404,6 +404,10 @@ jobs:
           for f in sections card; do
             grep -q "acceptance/past-season-tab-293/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 지난 시즌의 마당·끝난 시즌 카드·다이어리·관리(#293)
+          for f in account-switch ended-card my-answer other-screens turned-past yard; do
+            grep -q "acceptance/past-season-yard-293/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483, 마당 길 #544)
           for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer two-step bookshelf action-menu yard-link yard-back; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
