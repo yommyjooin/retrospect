@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cardLabel, chipText, sortByNearest, type SeasonCard } from './list';
+import { cardLabel, chipText, sortByNearest, sortPast, type SeasonCard } from './list';
 
 const card = (title: string, revealAt: string, extra: Partial<SeasonCard> = {}): SeasonCard => ({
 	code: 'AAAA-AAAA',
 	title,
 	revealAt,
 	revealed: false,
+	past: false,
 	owner: false,
 	closed: false,
 	...extra
@@ -34,6 +35,19 @@ describe('season tab list', () => {
 		expect(cardLabel(card('겨울', '2026-12-24T15:00:00Z', { closed: true, owner: true }))).toBe(
 			'겨울, 12월 25일 공개 예정, 답 받기 멈춤, 내가 만듦'
 		);
+	});
+
+	it('past_card_chip_is_the_date_with_gongae_and_has_no_closed_mark', () => {
+		const past = card('겨울', '2026-12-24T15:00:00Z', { past: true, revealed: true, closed: true, owner: true });
+		expect(chipText(past)).toBe('12월 25일 공개');
+		expect(cardLabel(past)).toBe('겨울, 12월 25일 공개, 내가 만듦');
+	});
+
+	it('past_sorts_later_reveal_first_and_keeps_received_order_on_ties', () => {
+		const a = card('a', '2026-12-01T00:00:00Z');
+		const b = card('b', '2026-12-20T00:00:00Z');
+		const c = card('c', '2026-12-01T00:00:00Z');
+		expect(sortPast([a, b, c]).map((x) => x.title)).toEqual(['b', 'a', 'c']);
 	});
 
 	it('sorts_by_distance_to_now_and_keeps_received_order_on_ties', () => {
