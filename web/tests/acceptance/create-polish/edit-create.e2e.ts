@@ -10,7 +10,7 @@ import {
   STEP2,
   STEP3,
   THIRTY_LINE,
-  YEAR_END,
+  SMALL_SET,
   addQuestion,
   addQuestionButton,
   alertWith,
@@ -48,7 +48,7 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-const [P1, P2, P3, P4, NOW_Q, NEXT_Q] = YEAR_END.map((x) => x.text) as [
+const [P1, P2, P3, P4, NOW_Q, NEXT_Q] = SMALL_SET.map((x) => x.text) as [
   string,
   string,
   string,
@@ -76,6 +76,7 @@ const expectOrder = (page: Page, texts: string[], msg?: string) =>
 
 async function openStep2(page: Page, set = "연말 회고"): Promise<FakeApi> {
   const api = await installApi(page, { loggedIn: true });
+  setYearEndQuestions(api, SMALL_SET);
   await toStep2(page, set);
   return api;
 }
@@ -621,6 +622,7 @@ test.describe("create step 2: properties", () => {
   }) => {
     test.setTimeout(240_000);
     const api = await installApi(page, { loggedIn: true });
+    setYearEndQuestions(api, SMALL_SET);
     await fc.assert(
       fc.asyncProperty(
         fc.shuffledSubarray([0, 1, 2, 3, 4, 5], { minLength: 1, maxLength: 5 }),

@@ -13,7 +13,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installApi, q, type FakeApi, type SeedSeason } from './fake-api';
 import {
-	YEAR_END,
+	SMALL_SET,
 	addQuestion,
 	beforeOf,
 	createButton,
@@ -24,6 +24,7 @@ import {
 	next,
 	questionCard,
 	seasonNameField,
+	setYearEndQuestions,
 	toStep2
 } from './helpers';
 
@@ -145,14 +146,15 @@ const overlaps = (
 	b: { x: number; y: number; width: number; height: number }
 ) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-// --- 시즌 만들기 2단계(연말 회고: 지난날 넷, 오늘 하나, 다가올 날 하나) ---
+// --- 시즌 만들기 2단계(작은 세트: 지난날 넷, 오늘 하나, 다가올 날 하나) ---
 
-const [P1, P2, P3, P4, NOW_Q, NEXT_Q] = YEAR_END.map((x) => x.text) as [string, string, string, string, string, string];
+const [P1, P2, P3, P4, NOW_Q, NEXT_Q] = SMALL_SET.map((x) => x.text) as [string, string, string, string, string, string];
 const PAST = [P1, P2, P3, P4];
 const ALL_CREATE = [P1, P2, P3, P4, NOW_Q, NEXT_Q];
 
 async function openCreateStep2(page: Page, { edit = true }: { edit?: boolean } = {}): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true });
+	setYearEndQuestions(api, SMALL_SET);
 	await toStep2(page, '연말 회고');
 	await expectOrder(page, ALL_CREATE);
 	if (edit) await enterEdit(page);
@@ -476,7 +478,7 @@ async function openManageQuestions(
 	await page.goto(`/i/${api.season.invite_code}/manage`);
 	await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
 	await manageRow(page, '질문').click();
-	await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
 	if (edit) await enterEdit(page);
 	return api;
 }
@@ -556,7 +558,7 @@ test.describe('manage tidy questions: question order by handle', () => {
 				.catch(() => false)
 		)
 			await manageRow(page, '질문').click();
-		await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
 		await expectOrder(page, [C.text, A.text, B.text, D.text, E.text, F.text], '다시 열어도 옮긴 차례');
 	});
 

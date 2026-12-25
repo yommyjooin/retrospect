@@ -244,7 +244,7 @@ test.describe('who can enter', () => {
 test.describe('tidying questions', () => {
 	async function openQuestions(page: Page): Promise<void> {
 		await manageRow(page, '질문').click();
-		await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
 	}
 
 	test('deleting_a_question_asks_first_and_keep_sends_nothing', async ({ page }) => {

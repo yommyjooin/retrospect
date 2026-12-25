@@ -16,14 +16,17 @@ export const MAKING = '초대장을 만드는 중';
 export const CARD_HEAD = '초대장';
 /** 카드 큰 문장(문구 (1) 안 A) */
 export const BIG_LINE = '질문에 답을 남기고, 함께 돌아봐요';
-/** 공유 글(문구 (3) 추천안 1) */
-export const SHARE_TEXT = '질문에 답을 남기고 함께 돌아봐요. 하나만 남겨도 괜찮아요.';
+/** 닉네임을 모를 때의 공유 글 첫 줄(#766) */
+export const SHARE_HEAD_PLAIN = '회고 초대장이 도착했어요.';
+/** 닫힌 시즌의 공유 글(#766에서도 그대로) */
+export const SHARE_CLOSED = '회고에 초대할게요';
+/** 공유 글(#766 "공유 글" 표). day가 null이면 공개 후: 둘째 줄은 "‘{시즌 이름}’"뿐이다(쉼표와 마침표 없음) */
+export const shareText = (nickname: string | null, title: string, day: string | null) =>
+	`${nickname === null ? SHARE_HEAD_PLAIN : `${nickname}님의 ${SHARE_HEAD_PLAIN}`}\n‘${title}’${day === null ? '' : `, ${day}${DATE_TAIL}.`}`;
 /** 보내는 사람 줄 꼬리(문구 (2)) */
 export const SENDER_TAIL = '님이 초대했어요';
 /** 날짜 줄 꼬리(문구 (2)) */
 export const DATE_TAIL = '에 함께 열어요';
-/** 파일 이름(카드 만들기 6) */
-export const FILE_NAME = 'retrospect-invite.png';
 /** 시트 안 토스트(0-15 linkCopied·copyFailed) */
 export const LINK_COPIED = '링크를 복사했어요';
 export const COPY_FAILED = /^복사하지 못했어요\.\s*길게 눌러 직접 복사해 주세요\.$/;
