@@ -7,7 +7,7 @@ import { christmasCard, type CardTheme } from './invite-card-theme';
 
 export const CARD_W = 1200;
 export const CARD_H = 900;
-/** 파일 이름에 시즌 이름·닉네임·초대 코드를 넣지 않는다(받는 앱에 보일 수 있다) */
+/** 엽서 파일 이름. 이제 보내지 않고 시트 안 그림으로만 쓴다(#766). 그래도 시즌 이름·닉네임·초대 코드는 넣지 않는다 */
 export const CARD_FILE = 'retrospect-invite.png';
 /** 글꼴 기다림 상한(명세 "카드 만들기" 3). 넘으면 대체 글꼴로 그린다 */
 export const FONT_WAIT_MS = 3000;

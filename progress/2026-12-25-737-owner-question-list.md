@@ -105,3 +105,10 @@
 - `QuestionRows`: 열린 줄 동작 단추를 오른쪽 모음으로(DOM 순서 저장→접기→지우기, 보이는 순서는 CSS order), 확인 시트 셋은 단추 한 줄·위험 단추 왼쪽·`focusTitle`, 옮김 알림 "{글}: {앞}번째에서 {뒤}번째로 옮겼어요.", `labels`(더하기 줄 글), `ondelete` 선택, `focusRowById`·`focusAdd` 내보냄. 안내 한 줄은 `finePointer()`로 터치/마우스 글을 고른다(문구 가안은 `owner-messages.ts`).
 - 확인: check·lint·vitest 1423, `contribute-737` chromium-390 109건 통과. 만들기 2단계 390폭을 손으로 돌림(안내 한 줄, 12줄, 눌러 열기, 아래로 옮기기, 접기, 길게 눌러 끌기로 순서 바뀜, 밀어 빼기 + 되돌리기, 구역 끝 더하기 모두 동작).
 - 남은 것: 마지막 질문 시트 주인용/참여자용, 보관 설명 한 줄, 실패 토스트(`onfail`), 가장자리 자동 스크롤 없음(명세에 없음, 위·아래로 옮기기가 대신), 5·6단계, td 시험 커밋 뒤 맞춤.
+
+## 진행(12-25, 커밋 순서 5·6: 관리 이사와 죽은 코드 정리)
+- `ManageSeason` 질문 보기는 `QuestionRows` 어댑터다. `call()`이 서버 응답(`ManageResult`)을 `ContributeResult`로 옮긴다(거절 코드 → `failOf`). 밀면 답 없음 "지우기"·답 있음 "보관하기", 열린 줄에는 "보관하기"·"지우기"·옮기기(`ListRow.actions` 신설). 보관 토스트는 열린 시즌만 "되돌리기"(`canUnarchive`: 닫힘·지난 시즌 아님), "보관한 질문" 묶음의 "다시 보이기"도 같다. 지우기는 200 + 시즌 전체를 그대로 `s`로 받는다. 마지막 보이는 질문은 `guardLast`/`onlast`로 안내 시트("시즌 지우기로" + "그대로 두기", 단추 한 줄·`focusTitle`). 보관·지우기·옮기기 실패는 `onfail` 토스트, [저장]·[더하기] 실패는 칸 아래. `QuestionRows`에 `onfail`·`ondelete`(선택)·`ListRow.archiveNote`·`deleteLine`, 열린 줄 단추 자리(오른쪽 반 칸 격자), `showLast()` 추가. 새 실패 종류 `holds_last_answer`·`refused`.
+- 지움: `ReorderList.svelte`, 편집 모드 문구(`edit`·`editDone`·`removeName`·`handleName`·`liftedHint`·`editTitle`·`addTitle`·`lockedTitle` 등), 관리의 질문 고치기·더하기·지우기 시트, `QuestionEditSheet`의 구역·잠금 길(공개일 질문 전용), `.qcard` 등 스타일. QA 권고: `InviteSheet`의 읽는 곳 없는 `card.file`, `CARD_FILE` 주석.
+- 문서: `docs/engineering/frontend.md`, `docs/architecture/web-client.md` 1-2 4번.
+- 확인: check·lint·vitest 통과, `contribute-737` chromium-390 109건, 손으로 관리(M1NE-AAAA) 390폭: 열기·옮기기(`{zone_index}` 하나)·보관+되돌리기·지우기 확인 시트·지움이 동작하고 "지우기"가 가운데 선(195px)의 오른쪽(222px)이다. td 시험은 아직 커밋 전이라 flow-04·create-polish·season-manage-copy는 못 돌림.
+- 남은 것: td 시험 커밋 뒤 맞춤(flow-04, create-polish, feedback-737/season-manage-copy, contribute-737), 320·1280폭과 WebKit 두 번 누름 확인.

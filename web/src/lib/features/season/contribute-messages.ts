@@ -47,6 +47,8 @@ export const contributeMessages = {
 	actionName: { delete: '지우기', remove: '빼기', archive: '보관하기' },
 	/** 밀어서 드러나는 단추 */
 	swipeName: { delete: '지우기', remove: '빼기', archive: '보관' },
+	/** 옮기기 실패(끊김·5xx) 토스트(문구 10, 가안) */
+	moveFail: '순서를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.',
 	moveUp: '위로 옮기기',
 	moveDown: '아래로 옮기기',
 	/** 스크린리더: 옮긴 뒤 */
@@ -74,6 +76,10 @@ export const contributeMessages = {
 				return '질문을 적어 주세요.';
 			case 'too_many':
 				return '질문은 30개까지 둘 수 있어요.';
+			case 'holds_last_answer':
+				return '이 질문에만 답을 남긴 사람이 있어요.';
+			case 'refused':
+				return '지금은 바꿀 수 없어요. 화면을 다시 열어 주세요.';
 			case 'gone':
 				return '이 질문은 이제 고칠 수 없어요';
 			case 'unauthorized':

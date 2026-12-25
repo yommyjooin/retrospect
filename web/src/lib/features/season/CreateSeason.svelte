@@ -4,7 +4,7 @@
   2 질문 목록(`QuestionRows`: 구역마다 줄·구역 끝 "＋ 질문 더하기", 줄을 눌러 그 자리에서 고치기, 밀어서 빼기, 길게 눌러 끌기, 1–30개·200자, 0개로 다음이면 오류)
   3 공개일 · 시즌 이름(터치 기기는 기기 선택기, 컴퓨터는 달력·시각 목록 #461, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자·미리 채움·지우기 ×·31자부터 "n/40" #675, 공개일 질문 0–3개)
   4 누가 들어올까요?(링크가 있는 사람 / 나만) + 요약 "이렇게 만들어요"(종이 카드, #675) → 시즌 만들기
-  - 2단계 편집 모드(#675 5절): 평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡]. − 는 바로 빼고 "되돌리기" 토스트(원래 구역·자리로).
+  - 2단계 "빼기"는 바로 빠지고 "되돌리기" 토스트(원래 구역·자리로). 편집 모드는 없다(12-24 #737 안 A).
   - 진행 막대·단계 번호 없음(원칙). 바탕은 모두 종이, 머리는 1단계 빈칸 · ×, 2–4단계 ← · ×.
   - 단계와 시트는 이 화면 안 상태다(기록을 쌓지 않는다). 만든 뒤 이 주소는 마당으로 바뀐다(replaceState).
   - 만들기 실패는 시트(적은 내용 유지, 다시 만들기), 하루 20개는 길이로("{N}시간쯤", 시각 없음). 저절로 다시 보내지 않는다.
@@ -533,7 +533,6 @@
 		title={m.addRevealTitle}
 		line={m.revealQuestionLine}
 		text=""
-		zone={null}
 		submit={m.add}
 		onsubmit={addReveal}
 		onclose={closeSheet}
@@ -544,7 +543,6 @@
 		title={m.revealQuestionLabel}
 		line={m.revealQuestionLine}
 		text={q.text}
-		zone={null}
 		submit={m.keep}
 		onsubmit={(text: string) => editReveal(q, text)}
 		onclose={closeSheet}
@@ -833,7 +831,7 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 다듬기 줄(.qbtn)도 평평하다 */
+		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 줄(`QuestionRows`)은 따로 그린다 */
 		box-shadow: none;
 		cursor: pointer;
 	}

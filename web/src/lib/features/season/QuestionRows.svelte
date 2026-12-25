@@ -44,9 +44,11 @@
 		/** 이 줄이 마지막 보이는 공개 전 질문이면 true: 확인 없이 `onlast`를 부른다(주인의 안내 시트) */
 		guardLast?: (id: string) => boolean;
 		onlast?: () => void;
+		/** 보관·지우기·옮기기 실패를 토스트로 알린다(주인). 없으면 줄 안·목록 위 한 줄 */
+		onfail?: (text: string) => void;
 	};
 
-	let { rows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast }: Props = $props();
+	let { rows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast, onfail }: Props = $props();
 	const L = $derived({ addRow: labels?.addRow ?? m.addRow, addRowName: labels?.addRowName ?? m.addRowName, add: labels?.add ?? m.add, full: labels?.full ?? m.thirty });
 	const adding = $derived(canAdd ?? open);
 
@@ -65,6 +67,7 @@
 	let revealedId = $state<string | null>(null);
 	let confirm = $state<{ id: string; error: string | null } | null>(null);
 	let lastSheet = $state(false);
+	const confirmLine = $derived(confirm ? (rows.find((r) => r.id === confirm?.id)?.deleteLine ?? null) : null);
 	let discard = $state<{ then: () => void } | null>(null);
 	let hotId = $state<string | null>(null);
 	let announce = $state('');
@@ -227,6 +230,12 @@
 		void focusRow(r.id);
 	}
 
+	/** 마지막 질문 안내: 주인은 부르는 쪽 시트("시즌 지우기로"), 참여자는 이 부품의 시트 */
+	function showLast() {
+		if (onlast) onlast();
+		else lastSheet = true;
+	}
+
 	/** 마지막 보이는 공개 전 질문이면 확인 없이 안내 시트(주인). 맞으면 true */
 	function lastGuarded(id: string): boolean {
 		if (!guardLast?.(id)) return false;
@@ -237,7 +246,7 @@
 
 	function askDelete(id: string) {
 		const r = rows.find((x) => x.id === id);
-		if (busy || !r || abilitiesOf(r, open).action !== 'delete') return;
+		if (busy || !r || !abilitiesOf(r, open).actions.includes('delete')) return;
 		if (lastGuarded(id)) return;
 		revealedId = null;
 		confirm = { id, error: null };
@@ -246,7 +255,7 @@
 	/** 빼기(만들기): 바로 빠진다. 열린 줄·밀린 줄 상태를 접고 뒤는 부르는 쪽이 한다 */
 	function doRemove(id: string) {
 		const r = rows.find((x) => x.id === id);
-		if (busy || !r || abilitiesOf(r, open).action !== 'remove') return;
+		if (busy || !r || !abilitiesOf(r, open).actions.includes('remove')) return;
 		revealedId = null;
 		if (d.openId === id) {
 			d.openId = null;
@@ -258,7 +267,7 @@
 	/** 보관하기(관리): 바로 보관한다. 거절은 줄 안(열려 있으면) 또는 목록 위 한 줄로 알린다 */
 	async function doArchive(id: string) {
 		const r = rows.find((x) => x.id === id);
-		if (busy || !r || abilitiesOf(r, open).action !== 'archive' || !onarchive) return;
+		if (busy || !r || !abilitiesOf(r, open).actions.includes('archive') || !onarchive) return;
 		if (lastGuarded(id)) return;
 		revealedId = null;
 		const near = neighborOf(id);
@@ -276,7 +285,8 @@
 			else if (near) document.getElementById(`${uid}-add-${near.zone}`)?.focus();
 			return;
 		}
-		if (res.kind === 'last_question') lastSheet = true;
+		if (res.kind === 'last_question') showLast();
+		else if (onfail) onfail(m.fail(res.kind));
 		else if (d.openId === id) fieldError = { key: id, text: m.fail(res.kind) };
 		else note = m.fail(res.kind);
 	}
@@ -303,8 +313,10 @@
 		if (d.sending !== ticket) return;
 		d.sending = null;
 		if (!res.ok) {
-			if (d.openId === id) fieldError = { key: id, text: m.fail(res.kind) };
-			else note = m.fail(res.kind);
+			const text = res.kind === 'failed' ? m.moveFail : m.fail(res.kind);
+			if (onfail) onfail(text);
+			else if (d.openId === id) fieldError = { key: id, text };
+			else note = text;
 			return;
 		}
 		announce = m.moved(r.text, at + 1, to + 1);
@@ -447,11 +459,11 @@
 	async function submitDelete() {
 		const c = confirm;
 		if (busy || c === null) return;
+		if (!ondelete) return;
 		const near = neighborOf(c.id);
 		const ticket = nextTicket();
 		d.sending = ticket;
 		note = null;
-		if (!ondelete) return;
 		const res = await ondelete(c.id);
 		if (d.sending !== ticket) return;
 		d.sending = null;
@@ -469,7 +481,10 @@
 		}
 		if (res.kind === 'last_question') {
 			confirm = null;
-			lastSheet = true;
+			showLast();
+		} else if (onfail) {
+			confirm = null;
+			onfail(m.fail(res.kind));
 		} else if (res.kind === 'failed' || res.kind === 'unauthorized') {
 			confirm = { id: c.id, error: m.fail(res.kind) };
 		} else {
@@ -550,26 +565,29 @@
 								{#if reason}<p class="by lock">{reason}</p>{/if}
 								{#if ab.zone}<ZonePicker bind:value={d.draftZone} label={m.zoneLabel} />{/if}
 								{#if fieldError?.key === r.id}<p class="error" id="{uid}-e-{r.id}" role="alert">{fieldError.text}</p>{/if}
-								<!-- Tab 순서는 저장 → 접기 → 지우기·빼기·보관하기 → 옮기기, 보이는 자리는 동작 접기 저장 오른쪽 모음(CSS order, 시트를 여는 단추는 가운데 선 오른쪽) -->
-								<div class="acts end">
+								<!-- 단추 자리: 시트를 여는 단추(보관하기·지우기·접기)는 오른쪽 반 칸, 저장·옮기기는 왼쪽 반 칸(#732 두 번 누름). Tab 순서는 저장 → 접기 → 보관하기·지우기 → 옮기기 -->
+								{#if r.archiveNote && ab.actions.includes('archive')}<p class="by">{r.archiveNote}</p>{/if}
+								<div class="acts grid" class:two={ab.movable && zoneCount > 1}>
 									{#if ab.text || ab.zone}
 										<button type="button" class="pill go sv" disabled={busy} onclick={submitSave}>{m.save}</button>
 									{/if}
-									<button type="button" class="link fd" disabled={busy} onclick={fold}>{m.fold}</button>
-									{#if ab.action}
-										<button type="button" class="link err del" disabled={busy} onclick={() => runAction(r.id, ab.action!)}>{m.actionName[ab.action]}</button>
+									<span class="rt">
+										<button type="button" class="link fd" disabled={busy} onclick={fold}>{m.fold}</button>
+										{#each ab.actions as act (act)}
+											<button type="button" class="link err del" disabled={busy} onclick={() => runAction(r.id, act)}>{m.actionName[act]}</button>
+										{/each}
+									</span>
+									{#if ab.movable && zoneCount > 1}
+										<span class="mv">
+											{#if at > 0}
+												<button type="button" class="link" id="{uid}-mv-up-{r.id}" disabled={busy} onclick={() => moveBy(r.id, -1)}>{m.moveUp}</button>
+											{/if}
+											{#if at < zoneCount - 1}
+												<button type="button" class="link" id="{uid}-mv-down-{r.id}" disabled={busy} onclick={() => moveBy(r.id, 1)}>{m.moveDown}</button>
+											{/if}
+										</span>
 									{/if}
 								</div>
-								{#if ab.movable && zoneCount > 1}
-									<div class="mv">
-										{#if at > 0}
-											<button type="button" class="link" id="{uid}-mv-up-{r.id}" disabled={busy} onclick={() => moveBy(r.id, -1)}>{m.moveUp}</button>
-										{/if}
-										{#if at < zoneCount - 1}
-											<button type="button" class="link" id="{uid}-mv-down-{r.id}" disabled={busy} onclick={() => moveBy(r.id, 1)}>{m.moveDown}</button>
-										{/if}
-									</div>
-								{/if}
 							</div>
 						{:else if ab.openable}
 							<SwipeRow
@@ -640,6 +658,7 @@
 {#if confirm}
 	<Sheet size="fit" focusTitle title={m.confirmTitle} onclose={() => (confirm = null)}>
 		<div class="sb">
+			{#if confirmLine}<p class="lead">{confirmLine}</p>{/if}
 			{#if confirm.error}<p class="error" role="alert">{confirm.error}</p>{/if}
 			<div class="pair">
 				<button type="button" class="btn danger" aria-disabled={busy} onclick={submitDelete}>{m.del}</button>
@@ -800,19 +819,30 @@
 		justify-content: space-between;
 		gap: 8px;
 	}
-	.del {
-		order: 1;
-	}
-	.fd {
-		order: 2;
+	.acts.grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 8px 12px;
+		align-items: start;
 	}
 	.sv {
-		order: 3;
+		grid-column: 1;
+		justify-self: start;
 	}
-	.acts.end {
-		justify-content: flex-end;
+	.rt {
+		grid-column: 2;
+		grid-row: 1;
+		display: flex;
 		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
 		gap: 8px 12px;
+	}
+	.acts.two .rt {
+		grid-row: 1 / span 2;
+	}
+	.fd {
+		order: 9;
 	}
 	.pair {
 		display: flex;
@@ -827,6 +857,7 @@
 		overflow-wrap: anywhere;
 	}
 	.mv {
+		grid-column: 1;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;

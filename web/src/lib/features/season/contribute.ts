@@ -59,6 +59,10 @@ export type ContributeFail =
 	/** 그사이 답이 달렸다 */
 	| 'locked'
 	| 'last_question'
+	/** 이 질문에만 답을 남긴 사람이 있어 보관·지우기가 막혔다(주인) */
+	| 'holds_last_answer'
+	/** 서버가 거절했다(시즌이 바뀜): 화면을 다시 열어야 한다(주인) */
+	| 'refused'
 	/** 그 질문이 없다(주인이 보관·지움, 다른 기기에서 지움) */
 	| 'gone'
 	| 'unauthorized'
