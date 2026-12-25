@@ -831,7 +831,8 @@
 	li:has(button.card.main:active) {
 		transform: translateY(var(--btn-press-y, 2px));
 	}
-	.addz:active:not(:disabled) {
+	.addz:active:not(:disabled),
+	.pill:active:not(:disabled) {
 		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.tx {
