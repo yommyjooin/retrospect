@@ -2,7 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { auth, guardInviteNavigation, screenViewed } from '#lib/features/auth/index.js';
+	import { auth, carryNoticeToNewDocument, guardNavigation, noteNavigation, screenViewed, takeCarriedNotice } from '#lib/features/auth/index.js';
+	import { notice, showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import '#lib/ui/global.css';
 	import { watchKeyboard } from '#lib/ui/viewport.js';
 	import type { LayoutProps } from './$types';
@@ -24,12 +25,21 @@
 		if (NEEDS_LOGIN.test(page.url.pathname)) void goto(resolve('/'), { replaceState: true, state: {} });
 	});
 
-	// 방문 분석 비콘이 실린 문서는 초대 경로로 클라이언트 이동하지 않는다(#671). 비콘이 탭을 숨길 때 그 순간의 주소를 보내기 때문이다.
-	beforeNavigate((nav) => guardInviteNavigation(nav));
+	// 방문 분석 비콘이 실린 문서는 목록(`/`, `/privacy`) 밖으로 클라이언트 이동하지 않고 문서를 새로 연다(#671, #787).
+	// 비콘이 탭을 숨길 때 그 순간의 주소를 보내기 때문이다. 새 문서에서도 보일 토스트는 이 탭에 맡겨 둔다.
+	beforeNavigate((nav) =>
+		guardNavigation(nav, (url) => {
+			carryNoticeToNewDocument(notice.text);
+			location.assign(url);
+		})
+	);
+	const carried = takeCarriedNotice();
+	if (carried !== null) showNotice(carried);
 
 	// 화면 보기(#193, web-client-auth.md 6절): 경로 틀만, 한 화면에 한 번. 시트(shallow 기록)·replaceState는 새 화면이 아니다
 	// (afterNavigate가 돌지 않는다). 실제 주소·쿼리·해시는 보내지 않는다.
 	afterNavigate(({ to }) => {
+		if (to !== null) noteNavigation(to.url.pathname);
 		if (to !== null) screenViewed(to.route.id, to.url.pathname);
 	});
 </script>

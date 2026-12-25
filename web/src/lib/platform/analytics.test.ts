@@ -1,24 +1,39 @@
-// 방문 분석 비콘(#671): 초대 경로에서는 싣지 않고, 화면 이동 보고(spa)를 끈다.
-import { describe, expect, it } from 'vitest';
-import { afterEach } from 'vitest';
-import { beaconAttrs, setBeaconLoadedForTest, guardInviteNavigation, resolveToken, shouldLoadBeacon, type EnvInput } from './analytics';
+// 방문 분석 비콘(#671, #787): 목록 경로(`/`, `/privacy`)에서만 싣고, 화면 이동 보고(spa)를 끈다.
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+	beaconAttrs,
+	guardNavigation,
+	isListedPath,
+	leaveToNewDocument,
+	resetAnalyticsForTest,
+	resolveToken,
+	shouldLoadBeacon,
+	type EnvInput
+} from './analytics';
 
-const base = { token: 'tok', pathname: '/seasons', referrer: '', skip: false };
+const base = { token: 'tok', pathname: '/privacy', referrer: '', origin: 'https://retrospect.dogu.im', skip: false };
+const own = 'https://retrospect.dogu.im';
 
 describe('shouldLoadBeacon', () => {
-	it('일반 화면에서는 싣는다', () => {
+	it('목록 경로에서는 싣는다', () => {
 		expect(shouldLoadBeacon(base)).toBe(true);
 		expect(shouldLoadBeacon({ ...base, pathname: '/' })).toBe(true);
 	});
-	it.each(['/i/7K3M-Q9TD', '/i/7K3M-Q9TD/manage', '/i/', '/i'])('초대 경로 %s에서는 싣지 않는다', (pathname) => {
-		expect(shouldLoadBeacon({ ...base, pathname })).toBe(false);
+	it.each(['/seasons', '/info', '/diary', '/more', '/azit/가람', '/i/7K3M-Q9TD', '/i', '/privacy/x', '/privacy/', '/PRIVACY', '//privacy', ''])(
+		'목록 밖 경로 %s에서는 싣지 않는다',
+		(pathname) => {
+			expect(shouldLoadBeacon({ ...base, pathname })).toBe(false);
+			expect(isListedPath(pathname)).toBe(false);
+		}
+	);
+	it('앞 문서가 우리 출처의 목록 밖 경로이면 싣지 않는다(referrer로 코드가 나가지 않게)', () => {
+		expect(shouldLoadBeacon({ ...base, referrer: `${own}/i/7K3M-Q9TD` })).toBe(false);
+		expect(shouldLoadBeacon({ ...base, referrer: `${own}/azit/가람` })).toBe(false);
+		expect(shouldLoadBeacon({ ...base, referrer: `${own}/` })).toBe(true);
+		expect(shouldLoadBeacon({ ...base, referrer: `${own}/privacy` })).toBe(true);
 	});
-	it('/i로 시작하는 다른 경로는 초대 경로가 아니다', () => {
-		expect(shouldLoadBeacon({ ...base, pathname: '/info' })).toBe(true);
-	});
-	it('앞 화면이 초대 경로이면 싣지 않는다(referrer로 코드가 나가지 않게)', () => {
-		expect(shouldLoadBeacon({ ...base, referrer: 'https://retrospect.dogu.im/i/7K3M-Q9TD' })).toBe(false);
-		expect(shouldLoadBeacon({ ...base, referrer: 'https://kakao.example/x' })).toBe(true);
+	it('다른 사이트의 referrer는 막지 않는다', () => {
+		expect(shouldLoadBeacon({ ...base, referrer: 'https://kakao.example/i/x' })).toBe(true);
 		expect(shouldLoadBeacon({ ...base, referrer: 'not a url' })).toBe(true);
 	});
 	it('토큰이 없거나 건너뛰는 환경이면 싣지 않는다', () => {
@@ -65,14 +80,7 @@ describe('resolveToken', () => {
 	});
 });
 
-describe('초대 경로 대소문자', () => {
-	it('/I/CODE도 초대 경로다', () => {
-		expect(shouldLoadBeacon({ ...base, pathname: '/I/7K3M-Q9TD' })).toBe(false);
-		expect(shouldLoadBeacon({ ...base, referrer: 'https://x.test/I/ABCD' })).toBe(false);
-	});
-});
-
-describe('guardInviteNavigation', () => {
+describe('guardNavigation', () => {
 	const mk = (path: string, type = 'link') => {
 		const calls = { cancel: 0, assigned: [] as string[] };
 		return {
@@ -81,35 +89,40 @@ describe('guardInviteNavigation', () => {
 			assign: (u: string) => void calls.assigned.push(u)
 		};
 	};
-	it('비콘을 싣지 않았으면 아무것도 하지 않는다', () => {
-		const t = mk('/i/ABCD');
-		guardInviteNavigation(t.nav, t.assign);
+	afterEach(() => resetAnalyticsForTest());
+	it('비콘을 싣지 않았으면 막지 않는다', () => {
+		const t = mk('/azit/가람');
+		guardNavigation(t.nav, t.assign);
 		expect(t.calls).toEqual({ cancel: 0, assigned: [] });
 	});
-	it('비콘을 실었으면 초대 경로 이동을 막고 문서를 새로 연다', () => {
-		setBeaconLoadedForTest(true);
-		const t = mk('/i/ABCD-EFGH');
-		guardInviteNavigation(t.nav, t.assign);
-		expect(t.calls).toEqual({ cancel: 1, assigned: ['https://x.test/i/ABCD-EFGH'] });
+	it.each(['/i/ABCD-EFGH', '/I/ABCD-EFGH', '/seasons', '/azit/가람', '/info', '/privacy/x'])(
+		'비콘을 실었으면 목록 밖 %s로의 이동을 막고 문서를 새로 연다',
+		(path) => {
+			resetAnalyticsForTest({ loaded: true });
+			const t = mk(path);
+			guardNavigation(t.nav, t.assign);
+			expect(t.calls).toEqual({ cancel: 1, assigned: [new URL(path, 'https://x.test').href] });
+		}
+	);
+	it('목록 안(`/`, `/privacy`) 이동과 문서를 떠나는 이동, 뒤로·앞으로는 건드리지 않는다', () => {
+		resetAnalyticsForTest({ loaded: true });
+		const a = mk('/?step=1');
+		guardNavigation(a.nav, a.assign);
+		const b = mk('/privacy');
+		guardNavigation(b.nav, b.assign);
+		const c = mk('/seasons', 'leave');
+		guardNavigation(c.nav, c.assign);
+		const d = mk('/seasons', 'popstate');
+		guardNavigation(d.nav, d.assign);
+		const e = { to: null, type: 'link', cancel: () => expect.unreachable() };
+		guardNavigation(e, () => expect.unreachable());
+		expect([a.calls, b.calls, c.calls, d.calls]).toEqual(Array.from({ length: 4 }, () => ({ cancel: 0, assigned: [] })));
 	});
-	it('대소문자가 달라도 막는다', () => {
-		setBeaconLoadedForTest(true);
-		const t = mk('/I/ABCD-EFGH');
-		guardInviteNavigation(t.nav, t.assign);
-		expect(t.calls.cancel).toBe(1);
+});
+
+describe('leaveToNewDocument', () => {
+	afterEach(() => resetAnalyticsForTest());
+	it('비콘을 싣지 않았으면 열지 않는다', () => {
+		expect(leaveToNewDocument('/seasons', true)).toBe(false);
 	});
-	it('초대 경로가 아니거나 문서를 떠나는 이동이면 건드리지 않는다', () => {
-		setBeaconLoadedForTest(true);
-		const a = mk('/seasons');
-		guardInviteNavigation(a.nav, a.assign);
-		const b = mk('/i/ABCD', 'leave');
-		guardInviteNavigation(b.nav, b.assign);
-		const c = { to: null, type: 'link', cancel: () => expect.unreachable() };
-		guardInviteNavigation(c, () => expect.unreachable());
-		expect([a.calls, b.calls]).toEqual([
-			{ cancel: 0, assigned: [] },
-			{ cancel: 0, assigned: [] }
-		]);
-	});
-	afterEach(() => setBeaconLoadedForTest(false));
 });

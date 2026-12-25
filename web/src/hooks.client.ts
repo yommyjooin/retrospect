@@ -57,8 +57,9 @@ function forgetStateOnFreshVisit(): void {
 export const init: ClientInit = async () => {
 	forgetStateOnFreshVisit();
 	startClientReports();
-	// 방문 분석 비콘(#671). /i/ 화면에서는 싣지 않는다.
-	startAnalytics();
+	// 방문 분석 비콘(#671, #787). 목록 경로(`/privacy`)에서만 싣는다. `/`는 로그인 화면이 보인 뒤 그 화면이 싣는다.
+	// 떠날 때 비콘의 보고를 막으면 모아 둔 클라이언트 보고를 먼저 보낸다.
+	startAnalytics({ onLeave: flushReports });
 	// 개발 서버에서만 모의 API를 켠다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다(tests/rules/build-output.test.ts).
 	if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === '1') {
 		const { network } = await import('virtual:msw');

@@ -2,8 +2,16 @@
 export { startSession } from './session';
 export { messages as authMessages } from './messages';
 export { screenViewed } from './screen-view';
-// 방문 분석 비콘을 실은 문서가 /i/로 클라이언트 이동하지 않게 하는 훅(#671). 루트 레이아웃이 beforeNavigate에 건다.
-export { guardInviteNavigation } from '#lib/platform/analytics.js';
+// 방문 분석 비콘(#671, #787): 허용 목록 밖으로 클라이언트 이동하지 않게 하는 훅(루트 레이아웃이 beforeNavigate에 건다)과 웹 첫 주소의 신호.
+export {
+	beaconLoaded,
+	carryNoticeToNewDocument,
+	guardNavigation,
+	leaveToNewDocument,
+	noteNavigation,
+	signalFirstAddressShown,
+	takeCarriedNotice
+} from '#lib/platform/analytics.js';
 export {
 	auth,
 	checkSession,

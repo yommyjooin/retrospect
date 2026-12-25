@@ -71,4 +71,5 @@
 - 이유(3): 비콘은 `spa: false`여도 load와 탭 숨김 때 그 순간의 경로를 보낸다(비콘 코드 2026.10.1).
 - CSP 예외: `script-src`에 비콘 파일 한 개, `connect-src`에 `https://cloudflareinsights.com` 하나. `Referrer-Policy: same-origin`은 그대로다.
 - 구현 `web/src/lib/platform/analytics.ts`. 운영 절차와 가정 `docs/ops/analytics.md`.
+- 개정 12-26 (#787, PM 결정): 조건 1·3을 허용 목록으로 바꾼다. 비콘은 로그인하지 않은 것이 확인되고 웹 첫 주소 화면이 보인 `/`와 `/privacy`에서만 싣고, 그 밖은 모두 막는다(닉네임·시즌 id가 든 경로도 `/i/` 말고 더 있었다). 목록 밖 경로에 있었던 문서에서는 싣지 않고, 비콘 문서는 목록 밖으로 문서를 새로 열며, 떠날 때의 보고는 목록 밖 주소면 막는다. 위 1·3의 `/i/`는 이 개정으로 "목록 밖"으로 읽는다. 자세한 것은 `docs/ops/analytics.md`.
 - 다시 볼 조건: 첫 배포 뒤 `cdn-cgi/rum` 요청에 `/i/`가 보이면 비콘을 끈다(`VITE_CWA_TOKEN` 없이 다시 올림). CORS 오류로 `Referrer-Policy`를 바꿔야 하면 초대 코드 노출을 다시 본다.

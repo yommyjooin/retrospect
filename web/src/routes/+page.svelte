@@ -23,6 +23,8 @@
 	import {
 		auth,
 		type AuthStatus,
+		leaveToNewDocument,
+		signalFirstAddressShown,
 		Landing,
 		LoginSheet,
 		recheckSession,
@@ -33,6 +35,7 @@
 	import Loading from '#lib/ui/Loading.svelte';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
+	import { notice } from '#lib/ui/notice/notice.svelte.js';
 
 	let pushed = false;
 	/** 로그인을 마쳐 시트를 닫는 중(history.back 처리 전) */
@@ -79,12 +82,28 @@
 		announceTimer = setTimeout(() => (announce = text), 0);
 	});
 
+	/**
+	 * 이 화면에서 기록을 바꿔 넣으며 가는 이동. 방문 분석 비콘이 실려 있으면 문서를 새로 열고(기록은 바꿔 넣는다) 보이던 토스트를 새 문서에 넘긴다(#787).
+	 * 비콘이 없으면 앱 안 이동 그대로다.
+	 */
+	function replaceTo(path: '/seasons' | '/seasons/new') {
+		const to = resolve(path);
+		if (leaveToNewDocument(to, true, notice.text)) return;
+		void goto(to, { replaceState: true });
+	}
+
+	// 방문 분석 비콘(#787): 로그인하지 않은 것이 확인되고(401, 세션 확인 중·실패 아님) 웹 첫 주소 화면(Landing)이 그려진 뒤에만 싣는다.
+	// $effect는 화면을 그린 뒤에 돈다. 확인 실패 때도 로그인 버튼은 보이므로 버튼이 아니라 세션 상태를 본다.
+	$effect(() => {
+		if (view === 'landing' && auth.status === 'out' && !auth.checkFailed) signalFirstAddressShown();
+	});
+
 	/** 로그인한 사람은 /seasons로(replace). 로그인 시트가 열려 있는 동안(닉네임 짓기·끝 처리)과 /seasons/new로 가는 중에는 기다린다 */
 	let leaving = false;
 	function toSeasonTab() {
 		if (leaving) return;
 		leaving = true;
-		void goto(resolve('/seasons'), { replaceState: true });
+		replaceTo('/seasons');
 	}
 	$effect(() => {
 		if (closing && !login) closing = false;
@@ -96,7 +115,7 @@
 		if (o.action.kind === 'create') {
 			if (o.kind === 'in' && o.nickname) {
 				leaving = true;
-				void goto(resolve('/seasons/new'), { replaceState: true });
+				replaceTo('/seasons/new');
 				return;
 			}
 			openSheet({ start: o.kind === 'in' ? 'nickname' : 'intro', purpose: 'create' });
@@ -174,7 +193,7 @@
 		if (login?.purpose === 'create') {
 			pushed = false;
 			leaving = true;
-			void goto(resolve('/seasons/new'), { replaceState: true });
+			replaceTo('/seasons/new');
 			return;
 		}
 		showLoginNotice();
