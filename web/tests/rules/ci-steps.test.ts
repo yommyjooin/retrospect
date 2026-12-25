@@ -175,6 +175,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 열어 둔 마당에서 로그인이 바뀜(#754) 여섯 파일
 		const loginChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/login-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(loginChange?.[1]?.split(' ').sort()).toEqual(['invite-404', 'late-replies', 'leave-login', 'other-tab', 'owner-of-text', 'solo']);
+		// 세션 확인 중 남기기·읽기 시트 로그인(#626) 네 파일
+		const pendingActions = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/check-pending-actions\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(pendingActions?.[1]?.split(' ').sort()).toEqual(['close-while-waiting', 'leave-while-checking', 'read-sheet-login-while-checking', 'typing-while-waiting']);
+		// 시즌 관리의 로그인 갈래(#623), 같은 라우트에서 주소 인자만 바뀜(#625)
+		expect(e2e).toContain('grep -q "acceptance/manage-login/manage-401.e2e.ts"');
+		expect(e2e).toContain('grep -q "acceptance/same-route-params/param-change.e2e.ts"');
 		// 초대장 보내기(#737) 다섯 파일
 		const inviteCard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-card\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(inviteCard?.[1]?.split(' ').sort()).toEqual(['card', 'entries', 'og', 'session', 'share']);

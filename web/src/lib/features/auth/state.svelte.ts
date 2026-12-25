@@ -149,14 +149,17 @@ interface CheckMark {
 	from?: LoginFrom;
 	screen: boolean;
 	failed: boolean;
+	/** 이 확인이 실패로 끝났다(상태가 `unknown`이 아니어도 적는다. `awaitRunningCheck`가 읽는다, #626) */
+	lost: boolean;
 }
-let current: CheckMark = { screen: false, failed: false };
+let current: CheckMark = { screen: false, failed: false, lost: false };
 
 /** 실패한 확인의 결과를 어느 화면이 받았나. 받지 않은 실패는 늦게 붙은 첫 화면이 그대로 받는다(새 확인으로 덮지 않는다) */
 let failureSeen = false;
 
 /** 세션 확인이 실패로 끝났다(응답 없음·5xx·20초). 로그인했는지 모르니 `status`는 그대로 두고 화면이 가를 표시만 올린다(계약 12) */
 function failCheck(mark: CheckMark): void {
+	mark.lost = true;
 	if (auth.status !== 'unknown') return;
 	auth.checkFailed = true;
 	if (!mark.failed) failureSeen = mark.screen;
@@ -226,7 +229,7 @@ const screenWait = new WeakMap<Promise<void>, Promise<void>>();
  */
 function check(screen: boolean, from?: LoginFrom): Promise<void> {
 	const sent = ++stateGen;
-	const mark: CheckMark = { screen, failed: false, ...(from !== undefined && { from }) };
+	const mark: CheckMark = { screen, failed: false, lost: false, ...(from !== undefined && { from }) };
 	current = mark;
 	const work = runCheck(sent, mark);
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -239,8 +242,18 @@ function check(screen: boolean, from?: LoginFrom): Promise<void> {
 	screenWait.set(work, Promise.race([work, deadline]));
 	const stop = () => clearTimeout(timer);
 	work.then(stop, stop);
+	// 도는 확인을 가장 새 것 하나만 기억한다(`awaitRunningCheck`가 새 요청 없이 기다린다, #626)
+	running = work;
+	const done = () => {
+		if (running === work) running = null;
+	};
+	work.then(done, done);
 	return work;
 }
+
+/** 지금 도는 가장 새 세션 확인. 없으면 null */
+let running: Promise<void> | null = null;
+const runningCheck = (): Promise<void> | null => running;
 
 /** GET /auth/me로 세션을 확인한다. 한 번만 보낸다(다시 보려면 recheckSession) */
 export function checkSession(): Promise<void> {
@@ -262,6 +275,30 @@ export function settleSession(): Promise<void> {
 	// 아직 도는 확인을 기다린다: 이 확인의 실패는 이 화면이 받는다
 	if (auth.status === 'unknown') current.screen = true;
 	return checkSession();
+}
+
+/** 세션 확인이 지금 도는 중인가(#626). 로그인 전 모습에서 다른 탭 로그인 알림의 다시 확인도 센다 */
+export const isCheckRunning = (): boolean => running !== null;
+
+/**
+ * 로그인이 필요한 동작이 세션 확인 중(`unknown`, 실패 아님)이거나 다른 탭 로그인의 다시 확인이 도는 중에 눌렸다(#626, flows 01-entry 1-C "세션 확인 중 × 로그인이 필요한 동작").
+ * 도는 확인이 있으면 새 `GET /auth/me`를 보내지 않고 그 확인(다른 탭 로그인이 시작한 새 확인까지)이 끝나기를 기다린다. 도는 확인이 없으면 새로 확인한다.
+ * 기다림에 새 20초 시계를 걸지 않는다: 기다린 확인의 20초(`screenWait`)가 끝이다. 끝: 로그인함 `in`, 401 `out`, 확인 실패 `failed`(그 동작의 끊김 규칙, 다시 확인하지 않는다).
+ */
+export async function awaitRunningCheck(): Promise<'in' | 'out' | 'failed'> {
+	if (!runningCheck()) await recheckSession();
+	else {
+		// 이 확인의 실패는 이 동작이 받는다(`settleSession`과 같다)
+		current.screen = true;
+		for (let waiting = runningCheck(); waiting && auth.status !== 'in'; waiting = runningCheck()) {
+			await (screenWait.get(waiting) ?? waiting);
+			if (runningCheck() === waiting) break;
+		}
+	}
+	if (auth.status === 'in') return 'in';
+	// 실패 먼저: 실패로 끝난 확인을 로그인 전으로 읽지 않는다(`unknown`인데 정하지 못한 중단도 실패 갈래)
+	if (current.lost || auth.checkFailed || auth.status === 'unknown') return 'failed';
+	return 'out';
 }
 
 /** 다른 탭의 로그인·로그아웃 알림을 받으면 다시 확인한다(web-client-auth.md 2-4) */
