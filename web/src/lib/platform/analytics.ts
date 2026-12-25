@@ -219,9 +219,8 @@ function insertBeacon(t: string): void {
 			if (isListedPath(location.pathname)) return;
 			event.stopImmediatePropagation();
 			// 아직 도착하지 않은 비콘 파일이 새 문서가 오기 전에 와서 목록 밖 주소를 보고하지 못하게 이 문서의 불러오기를 멈춘다(`window.stop()`).
-			// 아직 돌지 않은 비콘 스크립트 요소도 떼 둔다(표준 DOM). 그리고 같은 주소의 문서를 새로 연다.
+			// 그리고 같은 주소의 문서를 새로 연다.
 			window.stop();
-			document.querySelector('script[data-cf-beacon]')?.remove();
 			location.reload();
 		},
 		true
