@@ -510,3 +510,15 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 		expect([...paths].sort()).toEqual([...expected].sort());
 	});
 });
+
+// 처리방침 원본만 바꾼 PR에서도 빌드와 화면 시험이 돈다(#120)
+it('처리방침 원본이 web과 e2e 경로 필터에 모두 있다', () => {
+	const changes = job('changes');
+	const e2eAt = changes.indexOf('\n            e2e:\n');
+	const webAt = changes.indexOf('\n            web:\n');
+	expect(webAt).toBeGreaterThan(-1);
+	expect(e2eAt).toBeGreaterThan(webAt);
+	const source = "- 'docs/legal/privacy-policy.md'";
+	expect(changes.slice(webAt, e2eAt)).toContain(source);
+	expect(changes.slice(e2eAt)).toContain(source);
+});
