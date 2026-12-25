@@ -1,5 +1,7 @@
 // 로그인이 바뀐 뒤 늦게 온 응답(#754 "응답 규칙", 문장 9–13). 순서는 붙잡기와 풀기로 만든다.
 import { expect, test, type Page } from "@playwright/test";
+import { skipButton } from "../flow-03-reveal/helpers";
+import { letFramesPass } from "../invite-card/card-device";
 import { myAnswerTextBox } from "../flow-01/helpers";
 import { privateSheet, saveButton, toPrivateLink } from "../flow-02/helpers";
 import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
@@ -345,6 +347,63 @@ for (const status of [204, 401] as const) {
     // B로 계속 쓸 수 있다: 다시 불러와도 로그인되어 있다
     await t.a.reload();
     await expect(backArrow(t.a)).toHaveCount(1);
+  });
+}
+
+// --- 앞 계정이 처음 남긴 뒤의 요약이 로그인이 바뀐 다음에 온다(QA D17). 연출과 "남겼어요"는 그 계정의 것이다 ---
+
+for (const to of ["logout", "other_account"] as const) {
+  test(`the_late_summary_after_the_first_answer_of_the_previous_account_opens_no_reveal_and_no_toast__${to}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, {
+      loggedIn: A,
+      owner: HOST,
+      revealed: true,
+      answers: [friend, { q: 2, by: B, body: "다른 계정이 남긴 답" }],
+    });
+    await openMore(t);
+    await t.a.bringToFront();
+    await openYard(t);
+    await write(t.a, 1, NEW);
+    const late = t.world.hold(
+      SUMMARY,
+      () => t.world.account?.id === A.id && t.world.sent(LEAVE) > 0,
+    );
+    await leaveButton(t.a).click();
+    await expect
+      .poll(late.count, "앞 계정이 남긴 뒤의 요약이 붙잡혀 있다")
+      .toBeGreaterThan(0);
+    await logoutElsewhere(t);
+    await expect(backArrow(t.a)).toHaveCount(0);
+    if (to === "other_account") {
+      await loginElsewhere(t, B);
+      await expect(backArrow(t.a)).toHaveCount(1);
+    }
+    await expect(tree(t.a)).toBeVisible();
+    // B의 요약까지 모두 왔다. 앞 계정의 요약은 앱이 끊었어도 된다
+    await expect
+      .poll(() => t.tracker.inFlight())
+      .toBeLessThanOrEqual(late.count());
+    const seen = await watch(t.a, { 토스트: only(LEFT), 연출: "건너뛰기" });
+    late.release();
+    await settle(t.a, t.tracker);
+    await letFramesPass(t.a);
+    await t.a.clock.runFor(1000);
+    expect(seen()).toEqual([]);
+    expect(t.world.sent(SEEN)).toBe(0);
+    await expect(tree(t.a)).toBeVisible();
+    await t.a.reload();
+    if (to === "other_account") {
+      await expect(skipButton(t.a)).toBeVisible();
+      await expect.poll(() => t.world.sent(SEEN)).toBe(1);
+    } else {
+      await expect(tree(t.a)).toBeVisible();
+      await settle(t.a, t.tracker);
+      expect(seen()).toEqual([]);
+      expect(t.world.sent(SEEN)).toBe(0);
+    }
+    expect(t.world.sent(LEAVE)).toBe(1);
   });
 }
 

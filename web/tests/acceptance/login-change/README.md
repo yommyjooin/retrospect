@@ -41,6 +41,15 @@
 | 28 | `owner-of-text` `s28_*` |
 | 29 | `owner-of-text` `s29_*` |
 | "글의 주인" 아래 줄: 16에서 같은 계정으로 정해짐 | `owner-of-text` `row16_*` |
+| 32와, 남긴 뒤의 요약이 늦은 사이 "남기기"를 다시 누름(PM 12-25) | `leave-login` `leaving_twice_*__summary_{200,503}` |
+| 남긴 뒤의 요약과 답 목록이 늦어도 다음 질문의 답이 간다(QA 12-25) | `leave-login` `the_next_answer_*__{before_reveal,after_reveal_seen}` |
+| 30 | `leave-login` `writing_another_question_*__{second_answer,summary,closing_the_writer}_first` |
+| 31 | `late-replies` `the_late_summary_after_the_first_answer_*__{logout,other_account}` |
+| 33과 "요약을 기다리는 사이" 표의 "로그인이 바뀌었다" 줄 | `leave-login` `s33_*__{opens_the_sheet,opens_and_closes_the_sheet,another_account_logs_in_elsewhere}` |
+| "일어난 일" 14(이 탭이 세션이 끝난 것을 모름) | `other-tab` `row14_*__{reveal,sheet}_open__{profile_first,summary_first}`, `row14_*__writer_open__profile_first` |
+| 21에서 멈춘 것이 초대 조회 | `late-replies` `opening_yard_asks_the_invite_again_*__{logout,other_account}` |
+| "새 모습을 받는 동안" 표: 요약 `503` | `other-tab` `summary_503_*`. "남겼어요"가 있을 때 토스트를 겹치지 않는 것은 보지 않는다 |
+| "새 모습을 받는 동안" 표: 요약 `404` | `other-tab` `summary_404_*__{after_logout,unnoticed_session_end}` |
 | 규칙 1                                                               | `leave-login` `rule1_{owner,participant}_*__{길 9개}`: 새로고침한 모습과 비교                                                                                                                                                     |
 | "일어난 일" 10                                                       | `solo` `row10_*`                                                                                                                                                                                                                  |
 | "일어난 일" 15 × 다른 질문에 쓰던 글(앞 계정의 글은 지움, 주인 없는 글은 남음. PM 12-25) | `owner-of-text` `row15_drafts_of_the_previous_account_*`, `row15_a_draft_written_before_any_login_*` |
@@ -55,9 +64,7 @@
 
 ## 시험 없음 (PM 2026-12-25)
 
-- "일어난 일" 14(세션 확인이 다른 계정을 알려 줌)
 - 닉네임 짓기 전 계정
-- 시즌 요약 실패 토스트
 - 질문 보태기의 늦은 응답
 
 ## 방식
