@@ -643,6 +643,20 @@
 	}
 
 	/**
+	 * 로그인한 계정의 요약을 받는다(로그인 효과와 토스트의 "다시 시도하기"가 함께 쓴다). 못 받으면: 404는 링크 오류 화면, 끊김·5xx는 토스트 + 다시 시도
+	 * (명세 "새 모습을 받는 동안"). 로그인 표가 바뀌었으면 아무것도 하지 않는다. 남기기 실패 띠·토스트가 있으면 겹치지 않는다
+	 */
+	async function receiveSummary(code: string) {
+		const ticket = data.ticket();
+		const ok = await data.refresh(code, { revealed, join: true });
+		if (ok || ticket !== data.ticket() || season?.code !== code) return;
+		if (data.lastSummary === 'not_found') view = 'link_error';
+		else if (data.lastSummary === 'offline' && !failedBand && !alreadyBand && toast === null) {
+			retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'summary' };
+		}
+	}
+
+	/**
 	 * 로그인 효과(#754): 로그인했고 마당 값이 지금 계정으로 받은 것이 아니면 요약과 내 답을 받는다. 로그인 시트를 연 채 다른 탭에서 로그인한 때,
 	 * 읽기 시트 로그인, 남기기 실패 뒤, 계정 바뀜이 모두 이 하나다. 연출은 열지 않는다(다음 진입에 연다).
 	 * 혼자 시즌은 `reResolveMine`이 한다. 열고 있는 중(`entering`)은 열기가 받는다
@@ -652,16 +666,7 @@
 		if (now === 'anon' || writeHold || !data.stale) return;
 		untrack(() => {
 			if (source !== 'invite' || view !== 'yard' || entering !== null || season === null || data.loading) return;
-			const code = season.code;
-			const ticket = data.ticket();
-			void data.refresh(code, { revealed, join: true }).then((ok) => {
-				if (ok || ticket !== data.ticket() || season?.code !== code) return;
-				// 요약 404는 링크 오류 화면, 끊김·5xx는 토스트 + 다시 시도(명세 "새 모습을 받는 동안"). 남기기 실패 띠·토스트가 있으면 겹치지 않는다
-				if (data.lastSummary === 'not_found') view = 'link_error';
-				else if (data.lastSummary === 'offline' && !failedBand && !alreadyBand && toast === null) {
-					retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'summary' };
-				}
-			});
+			void receiveSummary(season.code);
 		});
 	});
 
@@ -2399,7 +2404,13 @@
 	key={retryToast?.key}
 	action={{
 		label: commonMessages.retry,
-		onclick: () => (retryToast?.retry === 'summary' && season ? void refreshViewer(season.code, false) : void pressReadLogin())
+		onclick: () => {
+			// 누르는 순간 닫는다(누른 버튼에 포커스가 남아 시간이 멈추므로 부르는 쪽이 닫는다). 다시 실패하면 새 key로 다시 나온다
+			const summary = retryToast?.retry === 'summary';
+			retryToast = null;
+			if (summary && season) void receiveSummary(season.code);
+			else void pressReadLogin();
+		}
 	}}
 	onhide={() => (retryToast = null)}
 />
