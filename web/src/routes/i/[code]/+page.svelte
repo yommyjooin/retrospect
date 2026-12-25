@@ -2447,7 +2447,7 @@
 	<title>{pageTitle(shown === 'link_error' ? screenNames.linkError : shown === 'load_failed' ? screenNames.yardFailed : screenNames.yard)}</title>
 </svelte:head>
 
-<div class="branch" inert={loginShown}>
+<div class="branch">
 {#if shown === 'loading'}
 	<Loading label={seasonMessages.loading} background={SKY} />
 {:else if shown === 'link_error'}
@@ -2709,7 +2709,7 @@
 </div>
 <!--
   로그인 시트는 갈래(`shown`) 밖의 이 한 곳에만 둔다(#293): 마당·카드·불러오는 중·실패 화면이 뒤에서 바뀌어도 같은 인스턴스가 이어져 단계(닉네임 짓기 등)를 잃지 않는다.
-  시트가 열린 동안 갈래 전체(뒤에 새로 그려진 화면 포함)는 inert다
+  시트가 열린 동안 갈래 전체(뒤에 새로 그려진 화면 포함)는 inert다: `Sheet`가 옆 요소인 `.branch`를 스스로 inert로 만들고 닫을 때 풀며 연 단추로 초점을 돌려준다(우리는 inert를 따로 걸지 않는다)
 -->
 {#if loginShown && page.state.login}
 	{#key loginKey}
@@ -2744,7 +2744,7 @@
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 
 <style>
-	/* 갈래 전체를 감싸는 한 곳(로그인 시트가 열린 동안 inert). 배치에는 끼지 않는다 */
+	/* 갈래 전체를 감싸는 한 곳(로그인 시트가 `Sheet`의 옆 요소 inert로 갈래 전체를 막는다). 배치에는 끼지 않는다 */
 	.branch {
 		display: contents;
 	}
