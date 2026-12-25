@@ -1443,19 +1443,27 @@
 	}
 
 	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
-	function landAfterLogin(code: string) {
-		if (canRead && viewer !== null && !viewer.revealSeen) void openRevealAfterLeave(code);
-		else notice(authMessages.loggedIn);
+	function landAfterLogin(code: string, guard?: { ticket: string; opens: number }) {
+		if (canRead && viewer !== null && !viewer.revealSeen) {
+			// 기다리는 사이 사람이 마당 위에 무언가를 열었다(다시 닫았어도): 이번엔 연출도 토스트도 없다. 다음 진입에 연다(명세 33)
+			if (guard !== undefined && yardOpens !== guard.opens) return;
+			void openRevealAfterLeave(code, false, guard?.ticket);
+		} else notice(authMessages.loggedIn);
 	}
 
 	/** 읽기 시트의 로그인 시트가 끝났다(로그인 + 닉네임 있음): 기록을 돌아가 요약을 다시 받고 계정에 맞는 마당으로 */
 	async function afterReadLogin() {
 		if (!season) return;
 		const code = season.code;
+		// 로그인이 끝난 순간의 표와 마당 위 기록 수: 기다림마다 뒤에서 견준다. 달라졌으면 말풍선·연출·토스트·본 기록이 모두 없다(명세 33)
+		const guard = { ticket: data.ticket(), opens: yardOpens };
 		backToYard();
 		await refreshViewer(code, true, true);
-		center = await revealedEntryBubble(code, { canRead, hasAnswer: mine.size > 0 });
-		landAfterLogin(code);
+		if (guard.ticket !== data.ticket()) return;
+		const bubble = await revealedEntryBubble(code, { canRead, hasAnswer: mine.size > 0 });
+		if (guard.ticket !== data.ticket()) return;
+		center = bubble;
+		landAfterLogin(code, guard);
 	}
 
 	/** 카카오에서 돌아옴(읽기 시트의 로그인 링크에서 시작한 그냥 로그인, 04 "돌아갈 곳"). 들어올 때 요약은 이미 받았다 */
