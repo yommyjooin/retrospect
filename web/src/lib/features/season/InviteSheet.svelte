@@ -1,7 +1,7 @@
 <!--
   초대 시트(flows 0-15, invite-card-737.md, flow-04-season.md 5-1·5-2, a4-season #14). 모든 입구(만든 직후, 마당 머리 공유, [함께한 사람] 맨 아래, 관리)가 같은 시트다.
   위에서 아래로 초대장 카드 미리보기(닫힌 시즌은 없음) → 안내 문장 → 주 버튼 "초대장 보내기"(카드 없으면 "공유하기") → 링크 + 복사 → 초대 코드 + 복사. 사람 수·답 수를 보이지 않는다(12-04 Q2-5).
-  카드(1200×900 PNG)는 시트가 열릴 때 미리 만든다. 누른 뒤 만들면 기기 공유 창이 거절할 수 있어서다(transient activation). 만드는 중에 누르면 카드 없이 보낸다.
+  카드(1200×900 PNG)는 시트가 열릴 때 미리 만들어 미리보기로만 보인다. 공유는 그림 파일 없이 글과 주소만 보낸다(#766). 카드가 만드는 중·준비됨·실패 어느 때 눌러도 같은 글이다.
   공유 창이 없으면 초대 링크를 복사하고 링크 복사와 같은 토스트를 띄운다. 사용자가 공유 창을 닫으면('cancelled') 아무것도 띄우지 않는다. 카카오 SDK·카카오톡 전용 버튼은 없다(#291).
   복사 알림은 시트 안 토스트(시트 밖 알림은 시트가 열린 동안 가려진다).
 -->
@@ -14,7 +14,7 @@
 	import { copyText } from './copy';
 	import { christmasCard } from './invite-card-theme';
 	import { cardPlan, makeInviteCard, type CardInput } from './invite-card';
-	import { inviteMessages as m } from './owner-messages';
+	import { inviteMessages as m, inviteShareText } from './owner-messages';
 	import { inviteUrl, shareInvite } from './share';
 
 	let {
@@ -62,6 +62,9 @@
 	});
 	const withCard = $derived(card.phase === 'making' || card.phase === 'ready');
 
+	/** 공유 글: 닫힌 시즌은 지금 글, 그 밖은 엽서와 같은 날짜 줄(공개 뒤에는 날짜 줄 없음) */
+	const shareText = plan.hasCard ? inviteShareText(input.sender?.nickname ?? null, input.title, plan.showDate ? plan.dateLine : null) : m.shareText;
+
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
@@ -77,8 +80,8 @@
 		if (sharing) return;
 		sharing = true;
 		try {
-			// 눌렀을 때 이미 있는 카드만 쓴다. 만드는 중이면 기다리지 않고 카드 없이 보낸다(공유는 누름 바로 뒤에 불러야 한다)
-			const res = await shareInvite(code, plan.hasCard ? m.cardShareText : m.shareText, card.phase === 'ready' ? card.file : null);
+			// 늘 글과 주소만 보낸다(그림 파일은 보내지 않는다, #766). 카드가 만드는 중이든 준비됐든 실패했든 같은 글이다
+			const res = await shareInvite(code, shareText);
 			if (res === 'copied') notice(m.linkCopied);
 			else if (res === 'failed') notice(m.copyFailed);
 		} finally {

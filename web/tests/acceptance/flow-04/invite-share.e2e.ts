@@ -5,8 +5,8 @@
 // 16-C "초대 시트의 카카오톡 공유", 시안 flow-04-season 5-1, `docs/architecture/web-client.md` 플랫폼 `share`.
 // navigator.share·클립보드는 브라우저 API 경계에서 가짜로 갈아 끼운다(installApi의 복사 기록 뒤에 심는다).
 // #737(invite-card-737.md "0-15에서 바뀌는 것"): 시트 맨 위에 초대장 카드, 그 아래 주 단추는 카드 준비됨이면 "초대장 보내기".
-// 이 파일은 카드 준비됨 × 링크 공유(canShare가 파일에 false) 줄, 곧 "공유" 표의 "준비됨 | 링크 공유 | (0-15 표의 모든 줄)"을 본다.
-// 파일 공유·카드 실패·닫힌 시즌은 ../invite-card/가 본다.
+// #766: 엽서 그림은 보내지 않는다. 공유는 늘 {text, url}이라 이 파일이 0-15 공유 결과 표의 줄을 본다.
+// 공유 글 두 줄, files가 없는 것, 카드 실패, 닫힌 시즌은 ../invite-card/가 본다.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NEW_CODE, copiedTexts, installApi, type FakeApi } from './fake-api';
 import { createButton, inviteSheet, manageButton, shareButton, toStep4 } from './helpers';

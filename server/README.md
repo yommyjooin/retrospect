@@ -240,7 +240,7 @@ curl -X PATCH localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorization
 
 질문 세트 데이터(`GET /season-options`, #295): `app/content/question_sets.json` 한 파일이다. 세트를 바꿀 때는 이
 파일만 고친다(원본 문서는 `docs/content/questions/`, 바꾸면 계약 표와 같은 PR에서). 서버는 `app.features.seasons.api`를
-읽을 때 한 번 읽고 검사한다: 세트 key와 순서, 질문 10개 이하, 질문 글 규칙, 구역 값과 순서(지난날 → 오늘 → 다가올 날),
+읽을 때 한 번 읽고 검사한다: 세트 key와 순서, 질문 30개 이하(#768), 질문 글 규칙, 구역 값과 순서(지난날 → 오늘 → 다가올 날),
 `available`과 `reveal_question`의 짝, `default_reveal_time` 형식, `time_zone` 이름. 틀리면 `ValueError`로 서버가 뜨지
 않는다(오류 문구에는 세트 key와 순번만 담는다). DB 표로 옮기는 것은 #335다.
 

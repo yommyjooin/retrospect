@@ -5,9 +5,11 @@
 
 # 인수 테스트: 초대장 보내기 (#737)
 
+#766(2026-12-25 대표 "엽서 이미지를 카톡에 보내는걸 빼줘", 명세 b4cd1530): 공유는 늘 `{text, url}`만 보낸다. 엽서 그림은 시트 미리보기로만 남는다. T2·T3·T7은 없어졌고 T21–T27·N9가 새로 생겼다. 이 변경은 `acceptance-change`다.
+
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: `docs/design/flows/invite-card-737.md`(967ded3c, 시험 문장 T1–T20·N1–N8, 분기표), 요구사항 `docs/product/requirements/invite-card.md`, 문구 `docs/content/737-invite-card-copy.md`(추천안). ❓는 기본값으로 시험한다: Q0-737c B(링크는 공유 글 끝, `url` 키 없음), Q0-737a B(주인 아닌 사람 입구도 초대 시트 + 카드), Q0-737d A(공유 창이 없으면 링크만 복사, 내려받기 없음), Q0-737b A(공개 후 날짜 줄 없음), Q0-737e(계정 삭제 접힌 목록의 "이미 보낸 초대장"은 `../contribute-737/delete-kept-list.e2e.ts`가 본다).
+명세: `docs/design/flows/invite-card-737.md`(967ded3c, #766은 b4cd1530, 시험 문장 T1–T27·N1–N9, 분기표), 요구사항 `docs/product/requirements/invite-card.md`, 문구 `docs/content/737-invite-card-copy.md`(추천안). ❓는 기본값으로 시험한다: Q0-737a B(주인 아닌 사람 입구도 초대 시트 + 카드), Q0-737d A(공유 창이 없으면 링크만 복사, 내려받기 없음), Q0-737b A(공개 후 날짜 줄 없음), Q0-737e(계정 삭제 접힌 목록의 "이미 보낸 초대장"은 `../contribute-737/delete-kept-list.e2e.ts`가 본다).
 
 ## 실행
 
@@ -25,7 +27,7 @@
   - 같은 글을 바로 다시 그린 것(그림자 등)은 하나로 보고, 그린 순서대로 공백 없이 이어 붙여 "들었다·없다"를 본다. 시즌 이름 줄·보내는 사람 줄은 다른 글과 겹치지 않는 글자로 만든 값(`TITLE_40`, `NICK_20`)을 쓰고 세로 자리(6px 안)로 묶어 줄을 센다.
   - 고장(`armFault`): `getContext('2d')`가 null, `toBlob`이 null, `fillText`가 예외. 마당이 열린 뒤 "1200×900이거나 문서에 붙지 않은 캔버스"에만 건다.
   - `document.fonts.load`를 적고, `fonts: 'hang'`이면 끝나지 않게 둔다. 3초 상한은 `stopClock`(정해 둔 시각 NOW + 10분에 `page.clock.pauseAt`. 지금을 읽지 않는다) 뒤 `runFor(2_900)`·`runFor(200)`으로 본다.
-  - `navigator.share`·`canShare`: `files`(파일 공유) / `linkOnly`(파일이 든 데이터에만 false, 링크 공유) / `none`. 결과 resolve·abort·notAllowed·pending. 공유 부름의 키·글·파일(이름·type·PNG 서명·가로세로)과 부른 순간 카드 `img`가 있었는지를 적는다.
+  - `navigator.share`·`canShare`: `files`(파일 공유) / `linkOnly`(파일이 든 데이터에만 false, 링크 공유) / `none`. 결과 resolve·abort·notAllowed·pending. 공유 부름의 키·글·파일(이름·type·PNG 서명·가로세로)과 부른 순간 카드 `img`가 있었는지를 적는다. `files` 기기에서도 앱이 파일을 넘기지 않는지 본다(#766).
   - 클립보드 ok·fail(클립보드 API와 복사 대체 둘 다). `URL.createObjectURL`·`revokeObjectURL`, `a[download]` 누름, `sendBeacon`, 토스트(`role=status·alert`, MutationObserver로 잠깐 뜬 것도)를 적는다.
 - "더 일어나지 않는다"는 결과를 기록으로 확인한 뒤 화면이 20번 그리게 두고(`letFramesPass`) 본다. 다음 동작을 시간으로 기다리지 않는다.
 - 셀렉터: 시트 `dialog` 이름 "초대장 보내기", 카드 `img`(이름에 "초대장"), 만드는 중 `role=status` "초대장을 만드는 중", 주 단추 "초대장 보내기"/"공유하기", 보조 "링크 복사"·"코드 복사".
@@ -35,17 +37,14 @@
 | 번호 | 테스트                                                                                                                                                                                                                                                          |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1   | `card.e2e.ts` `owner_before_reveal_sheet_shows_the_card_img_with_alt_nickname_title_and_reveal_day`                                                                                                                                                             |
-| T2   | `share.e2e.ts` `send_shares_one_png_file_named_retrospect_invite_with_text_and_link_and_no_url_key`(파일 하나, `File`, `image/png`, PNG 서명, 1200×900, 이름)                                                                                                   |
-| T3   | 같은 테스트(`text` = 공유 글 + `\n` + 초대 링크, `url` 키 없음)                                                                                                                                                                                                 |
 | T4   | `share.e2e.ts` `abort_error_shows_no_toast_copies_nothing_downloads_nothing_and_keeps_the_sheet`                                                                                                                                                                |
 | T5   | `share.e2e.ts` `not_allowed_error_copies_the_invite_link_once_and_shows_one_link_copied_toast`                                                                                                                                                                  |
 | T6   | `share.e2e.ts` `not_allowed_error_and_a_failed_copy_show_one_copy_failed_toast`                                                                                                                                                                                 |
-| T7   | `share.e2e.ts` `when_files_cannot_be_shared_send_shares_text_and_url_without_files`                                                                                                                                                                             |
 | T8   | `share.e2e.ts` `without_a_share_sheet_send_copies_the_link_shows_link_copied_and_downloads_nothing`                                                                                                                                                             |
-| T9   | `share.e2e.ts` `pressing_send_while_making_shares_text_and_url_without_files_right_away`, `pressing_send_while_making_without_a_share_sheet_copies_the_link_right_away`                                                                                         |
+| T9   | `share.e2e.ts` `pressing_send_while_making_shares_the_same_text_and_url_right_away`, `pressing_send_while_making_without_a_share_sheet_copies_the_link_right_away`                                                                                         |
 | T10  | `share.e2e.ts` `second_press_while_open_is_ignored_share_is_called_once__{resolve,abort,notAllowed}`                                                                                                                                                            |
 | T11  | `card.e2e.ts` `card_failure_hides_the_card_place_names_the_main_button_share_and_shows_no_toast__toBlobNull`                                                                                                                                                    |
-| T12  | `entries.e2e.ts` `closed_season_entry_keeps_its_name_but_draws_no_card_and_shares_without_the_answer_sentence`                                                                                                                                                  |
+| T12  | `entries.e2e.ts` `closed_season_entry_keeps_its_name_but_draws_no_card_and_shares_the_plain_invite_sentence`                                                                                                                                                  |
 | T13  | `card.e2e.ts` `logged_out_card_from_people_tab_has_no_sender_line_and_alt_starts_with_invite_card`, `before_nickname_card_from_head_has_no_sender_line_and_alt_starts_with_invite_card`                                                                         |
 | T14  | `card.e2e.ts` `after_reveal_card_has_no_date_line_and_alt_has_no_reveal_day`                                                                                                                                                                                    |
 | T15  | `card.e2e.ts` `a_40_character_title_takes_at_most_three_lines_ending_with_ellipsis_if_cut`, `a_20_character_nickname_sender_line_takes_at_most_two_lines_ending_with_ellipsis_if_cut`, `every_drawn_text_stays_inside_the_card`                                 |
@@ -54,14 +53,22 @@
 | T18  | `entries.e2e.ts` `non_owner_head_button_opens_the_sheet_with_a_card_and_does_not_call_share__{not-joined,before-nickname}`, `../flow-02/head-share.e2e.ts` `head_button_opens_the_invite_sheet_without_calling_share__{participant,not-joined,before-nickname}` |
 | T19  | `entries.e2e.ts` `only_me_season_owner_yard_has_no_invite_card_entry`(옛 이름 "초대 링크 보내기"도 없어야 한다. `../flow-02/solo-note.e2e.ts`도 새 이름으로 본다). 지난 시즌 화면은 "빠진 줄" |
 | T20  | `og.e2e.ts` `invite_address_html_has_og_title_description_image_and_site_name`, `og_image_is_a_versioned_png_that_answers_200_with_its_declared_size`                                                                                                           |
+| T21 | `share.e2e.ts` `send_shares_only_the_two_line_text_and_the_invite_url_without_the_image__{files,linkOnly}`, `a_device_with_share_but_no_can_share_gets_the_same_text_and_url` |
+| T22 | `share.e2e.ts` `the_text_reads_exactly_as_the_spec_example`, `a_participant_shares_their_own_nickname_not_the_owners` |
+| T23 | `share.e2e.ts` `a_reveal_day_in_another_year_uses_the_drawn_date_line_with_the_year_and_one_period` |
+| T24 | `share.e2e.ts` `logged_out_text_starts_without_a_nickname`, `before_nickname_text_starts_without_a_nickname` |
+| T25 | `share.e2e.ts` `after_reveal_the_second_line_is_only_the_quoted_title` |
+| T26 | `entries.e2e.ts` `closed_season_entry_keeps_its_name_but_draws_no_card_and_shares_the_plain_invite_sentence` |
+| T27 | `share.e2e.ts` `after_a_card_failure_share_sends_the_same_text_and_url`(시즌 이름 40자), `a_40_character_title_is_in_the_text_in_full` |
 | N1   | `card.e2e.ts` `owner_card_draws_no_question_answer_body_people_count_or_other_nicknames`, `participant_card_never_draws_the_owner_nickname_or_other_people`                                                                                                     |
 | N2   | `card.e2e.ts` `opening_and_closing_the_sheet_sends_no_api_request`                                                                                                                                                                                              |
 | N3   | T5·T6·T8 테스트와 `without_a_share_sheet_a_failed_copy_shows_one_copy_failed_toast`(한 번에 보인 토스트 수 1, 서로 다른 글 1)                                                                                                                                   |
 | N4   | T4 테스트(복사·토스트·`a[download]`·Playwright `download` 없음)                                                                                                                                                                                                 |
-| N5   | `share.e2e.ts` `shared_file_name_has_no_season_title_nickname_or_invite_code`                                                                                                                                                                                   |
+| N5 | `share.e2e.ts` `expectTextAndUrl`을 쓰는 모든 테스트(부름의 키가 `text`·`url` 둘뿐), 닫힌 시즌은 T26 |
 | N6   | `share.e2e.ts` `sharing_twice_shows_no_count_and_sends_no_request_or_beacon`                                                                                                                                                                                    |
 | N7   | `card.e2e.ts` `card_draws_only_same_origin_pictures`                                                                                                                                                                                                            |
 | N8   | `og.e2e.ts` `og_values_carry_no_season_title_nickname_or_invite_code`                                                                                                                                                                                           |
+| N9 | T21–T27 테스트(글 전체를 글자 그대로 견줌) |
 
 ## 분기표 줄 ↔ 테스트
 
@@ -114,15 +121,15 @@
 
 | 줄                                    | 테스트                                                                                           |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 준비됨 × 파일 공유 × 보냄             | T2·T3                                                                                            |
-| 준비됨 × 파일 공유 × `AbortError`     | T4                                                                                               |
-| 준비됨 × 파일 공유 × 거절 → 복사 성공 | T5                                                                                               |
-| 준비됨 × 파일 공유 × 거절 → 복사 실패 | T6                                                                                               |
-| 준비됨 × 링크 공유(0-15 모든 줄)      | T7, `../flow-04/invite-share.e2e.ts` 전체(가짜 기기가 링크 공유), `../flow-02/head-share.e2e.ts` |
+| 공유 창 × 보냄 | T21 |
+| 준비됨 × 공유 창 × `AbortError`     | T4                                                                                               |
+| 준비됨 × 공유 창 × 거절 → 복사 성공 | T5                                                                                               |
+| 준비됨 × 공유 창 × 거절 → 복사 실패 | T6                                                                                               |
+| 0-15 공유 결과 표의 나머지 줄 | `../flow-04/invite-share.e2e.ts` 전체, `../flow-02/head-share.e2e.ts` |
 | 준비됨 × 공유 창 없음 × 복사 성공     | T8                                                                                               |
 | 준비됨 × 공유 창 없음 × 복사 실패     | `without_a_share_sheet_a_failed_copy_shows_one_copy_failed_toast`                                |
 | 만드는 중 × 어느 길이든               | T9                                                                                               |
-| 실패 또는 없음 × "공유하기"           | `share` `after_a_card_failure_share_sends_no_file`, T12                                          |
+| 실패 또는 없음 × "공유하기"           | `share` `after_a_card_failure_share_sends_the_same_text_and_url`, T12                                          |
 | 열린 동안 다시 누름                   | T10                                                                                              |
 | 보조 "링크 복사"·"코드 복사"          | `link_copy_and_code_copy_copy_the_link_and_the_code_with_their_toasts`                           |
 
@@ -141,6 +148,7 @@
 | 줄                          | 테스트                                        |
 | --------------------------- | --------------------------------------------- |
 | 시즌 이름 40자, 닉네임 20자 | T15                                           |
+| 시트를 연 채 공개 시각이 지남 × 보냄 | `share.e2e.ts` `the_text_keeps_the_date_line_of_the_open_sheet_after_the_reveal_time_passes` |
 | 시트를 닫고 바로 다시 엶    | `the_card_is_made_once_…`(새 주소, 만든 수 2) |
 | 혼자 → 링크로 바꾼 직후     | `switching_only_me_to_link_…`                 |
 | 다른 탭에서 로그아웃 → 다음 카드는 보내는 사람 없음 | `session.e2e.ts` `after_another_tab_logs_out_the_next_card_has_no_sender_line`, `a_late_profile_response_from_before_logout_does_not_put_the_old_nickname_on_the_card`, `after_logging_in_as_another_account_the_card_shows_the_new_nickname_only`(`web-client-auth.md` 세션 세대) |
@@ -158,7 +166,7 @@
 - 얼굴 그리기만 실패: 구현을 보지 않고는 얼굴 그리기만 실패시킬 경계가 없다.
 - T13 "얼굴을 그리지 않는다": 얼굴 그림을 구현과 상관없이 가릴 수 없다. 대신 보내는 사람 있음의 얼굴이 `GET /me/profile` 아이콘을 따른다(`the_sender_face_comes_from_my_profile_icon`)와 보내는 사람 없음의 글·`alt`를 본다.
 - 카드 만들기 7 "앞 만들기가 끝나지 않았으면 그 결과는 버린다": 앞·뒤 결과가 같은 그림이라 화면에서 가를 수 없다.
-- 경계 "시트를 연 채 공개 시각이 지남·다른 기기에서 값이 바뀜·시즌을 닫음", "이미 보낸 초대장", "받는 사람이 링크를 엶", "앱 안 브라우저": 카드는 연 때의 값 그대로라는 줄이다. 공유 창이 없는 앱 안 브라우저는 T8과 같은 길이다. 나머지는 화면 밖(이미 보낸 그림) 또는 기존 흐름(초대 말풍선)이다.
+- 경계 "시트를 연 채 다른 기기에서 값이 바뀜·시즌을 닫음", "이미 보낸 초대장", "받는 사람이 링크를 엶", "앱 안 브라우저": 카드는 연 때의 값 그대로라는 줄이다. 공유 창이 없는 앱 안 브라우저는 T8과 같은 길이다. 나머지는 화면 밖(이미 보낸 그림) 또는 기존 흐름(초대 말풍선)이다.
 
 ## 모호한 점
 

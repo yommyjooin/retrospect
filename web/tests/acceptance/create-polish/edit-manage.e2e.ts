@@ -65,7 +65,7 @@ async function openTidy(page: Page, seed: SeedSeason = {}): Promise<FakeApi> {
   await expect(page.getByRole("heading", { name: "시즌 관리" })).toBeVisible();
   await manageRow(page, "질문").click();
   await expect(
-    page.getByRole("heading", { name: "질문 다듬기" }),
+    page.getByRole("heading", { name: "질문 목록", exact: true }),
   ).toBeVisible();
   return api;
 }
@@ -167,7 +167,7 @@ test.describe("manage tidy: modes", () => {
     )
       await manageRow(page, "질문").click();
     await expect(
-      page.getByRole("heading", { name: "질문 다듬기" }),
+      page.getByRole("heading", { name: "질문 목록", exact: true }),
     ).toBeVisible();
     await expect(editButton(page), "다시 열면 평소 모드").toBeVisible();
     await expect(doneButton(page)).toHaveCount(0);

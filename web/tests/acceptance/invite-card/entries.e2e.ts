@@ -11,6 +11,7 @@ import {
 	REVEAL_DAY,
 	REVEALED_AT,
 	SEND,
+	SHARE_CLOSED,
 	SHARE_PLAIN,
 	TITLE,
 	altWithSender,
@@ -145,7 +146,7 @@ test.describe('entries open the invite sheet with a card', () => {
 });
 
 test.describe('closed season (T12)', () => {
-	test('closed_season_entry_keeps_its_name_but_draws_no_card_and_shares_without_the_answer_sentence', async ({
+	test('closed_season_entry_keeps_its_name_but_draws_no_card_and_shares_the_plain_invite_sentence', async ({
 		page
 	}) => {
 		await prepare(page, { loggedIn: true, seasons: [ownSeason({ closed: true })] }, FILES);
@@ -163,9 +164,10 @@ test.describe('closed season (T12)', () => {
 		await plainShareButton(sheet).click();
 		await sharesReach(page, 1);
 		const call = (await recorded(page)).shares[0];
-		expect(call?.keys ?? []).not.toContain('files');
+		expect([...(call?.keys ?? [])].sort()).toEqual(['text', 'url']);
 		expect(call?.url ?? '').toMatch(inviteUrlRe(CODE));
-		expect(`${call?.title ?? ''} ${call?.text ?? ''}`).not.toContain('답을 남기고');
+		// 닫힌 시즌의 글은 #766에서도 그대로다
+		expect(call?.text).toBe(SHARE_CLOSED);
 		// 시트를 연 뒤에도 카드를 그리지 않았다
 		expect((await recorded(page)).texts).toEqual([]);
 		expect(joinedDrawn((await recorded(page)).texts)).toBe('');

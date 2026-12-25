@@ -8,12 +8,12 @@ export function inviteUrl(origin: string, code: string): string {
 	return new URL(`/i/${encodeURIComponent(code)}`, origin).toString();
 }
 
-/** `card`가 있으면 초대장 카드 파일을 함께 보낸다(#737). 없으면 글과 주소만 */
-export async function shareInvite(code: string, text: string, card?: File | null): Promise<ShareResult> {
+/** 글과 주소만 보낸다. 초대장 그림 파일은 보내지 않는다(#766) */
+export async function shareInvite(code: string, text: string): Promise<ShareResult> {
 	try {
 		const platform = await getPlatform();
 		const url = inviteUrl(location.origin, code);
-		return await platform.share.share(card ? { text, url, files: [card] } : { text, url });
+		return await platform.share.share({ text, url });
 	} catch {
 		return 'failed';
 	}

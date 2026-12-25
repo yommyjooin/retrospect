@@ -328,7 +328,7 @@ test.describe("question sheet lines (#737 copy 21, 29-31)", () => {
   async function openQuestions(page: Page): Promise<void> {
     await manageRow(page, "질문").click();
     await expect(
-      page.getByRole("heading", { name: "질문 다듬기" }),
+      page.getByRole("heading", { name: "질문 목록", exact: true }),
     ).toBeVisible();
   }
 
