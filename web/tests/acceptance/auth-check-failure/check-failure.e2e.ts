@@ -8,6 +8,7 @@
 // 10절 Q10-609b, 시즌 관리는 1-3 연결 끊김 화면).
 import { expect, test, type Page } from "@playwright/test";
 import {
+  NOW,
   OWNER_NICKNAME,
   YARD_LOAD_FAILED,
   draftKeys,
@@ -179,7 +180,7 @@ test.describe("check failure is not logout on login-required screens (contract 1
   }) => {
     await installSharedApi(page.context(), { loggedIn: true, seasons: [{}] });
     const tracker = trackApi(page);
-    await page.clock.install();
+    await page.clock.install({ time: NOW });
     const h = await hang(page, "/auth/me");
     await page.goto("/seasons");
     await h.arrived;
@@ -199,7 +200,7 @@ test.describe("check failure is not logout on login-required screens (contract 1
     page,
   }) => {
     await installSharedApi(page.context(), { loggedIn: true, seasons: [{}] });
-    await page.clock.install();
+    await page.clock.install({ time: NOW });
     const h = await hang(page, "/auth/me");
     await page.goto("/more");
     await h.arrived;
@@ -312,7 +313,7 @@ test.describe("web first address draws at once on check failure (contract 12, fl
     page,
   }) => {
     await installSharedApi(page.context(), { loggedIn: true, seasons: [{}] });
-    await page.clock.install();
+    await page.clock.install({ time: NOW });
     const h = await hang(page, "/auth/me");
     await page.goto("/");
     await h.arrived;

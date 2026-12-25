@@ -16,6 +16,7 @@ import {
   leaveButton,
   logoutRow,
   meInYard,
+  NOW,
   OWNER_NICKNAME,
   paper,
   pathname,
@@ -41,7 +42,7 @@ async function timedOutCheck(page: Page, where: string) {
     seasons: [{}],
   });
   serveEmptyDiary(api);
-  await page.clock.install();
+  await page.clock.install({ time: NOW });
   const h = await hang(page, "/auth/me");
   await page.goto(where);
   await h.arrived;

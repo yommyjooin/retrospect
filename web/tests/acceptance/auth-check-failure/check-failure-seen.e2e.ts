@@ -7,6 +7,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import {
   API_ORIGIN,
+  NOW,
   OWNER_NICKNAME,
   expectFirstAddress,
   failNext,
@@ -112,7 +113,7 @@ test.describe("a seen check failure makes the next screen check again (contract 
     page,
   }) => {
     const api = await seasonsApi(page);
-    await page.clock.install();
+    await page.clock.install({ time: NOW });
     const h = await hangThenCut(page);
     await page.goto("/seasons");
     await h.arrived;
@@ -296,7 +297,7 @@ test.describe("more seen check failures (contract 12 apply line, QA 6th)", () =>
         else await route.fallback();
       },
     );
-    await page.clock.install();
+    await page.clock.install({ time: NOW });
     const h = await hangThenCut(page);
     await page.goto("/seasons", { waitUntil: "commit" });
     await h.arrived;
