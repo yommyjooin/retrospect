@@ -157,7 +157,8 @@ test.describe('reduced motion (24)', () => {
 		await expect(page.locator(SNOW).filter({ visible: true })).toHaveCount(0);
 		await expect(pauseButton(page)).toHaveCount(0);
 		await expect(playButton(page)).toHaveCount(0);
-		expect(await figureBox(page), '정지 토끼와 발자국').not.toBeNull();
+		// 크기 알림(ResizeObserver)은 진짜 시간에 오고 그리기는 멈춘 시계의 다음 프레임이다. 알림이 늦으면 앞에서 보낸 시계로는 그려지지 않는다
+		expect(await runUntil(page, async () => (await figureBox(page)) !== null, 3_000), '정지 토끼와 발자국').not.toBeNull();
 		const clip = await viewportClip(page);
 		const first = await shot(page, clip, '', { scale: 'css' });
 		for (const ms of [5_000, 8_000, 29_000]) {
