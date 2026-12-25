@@ -1412,6 +1412,23 @@
 		page.state.writer !== undefined && writer !== null && writer.question.id === page.state.writer.questionId
 	);
 
+	/**
+	 * 글쓰기가 닫힌 횟수. `act()`가 누른 때의 값을 쥐고, 기다린 뒤 달라졌으면 그 글쓰기는 닫힌 것이다: 같은 질문을 다시 열어도 앞 누름은 나가지 않는다(flows 1-C "기다리는 동안 글쓰기를 닫음").
+	 * 글쓰기를 여닫을 때마다 새로 생기는 것이 따로 없어서 닫음을 센다(닫을 때 `pending`을 비우면 로그인 시트·닉네임 짓기로 이어지는 흐름이 깨진다)
+	 */
+	let writerClosedCount = 0;
+	$effect(() => {
+		if (writerOpen) return;
+		untrack(() => {
+			writerClosedCount++;
+			// 기다리는 사이 글쓰기를 닫았다: 그 누름은 버려진 것이다. 새 글쓰기의 남기기가 눌리도록 "남기는 중"을 푼다(그 누름은 깨어나도 보내지 않는다, `act`의 `closed()`)
+			if (waitingSince !== null && busy) {
+				busy = false;
+				pending = null;
+			}
+		});
+	});
+
 	// --- 남기기·고쳐 남기기·저장·다시 남기기·나만 보기 ---
 	let pending = $state.raw<AnswerAction | null>(null);
 	/** 로그인 시트를 새로 열어야 할 때(또 401) 올린다: 시트가 처음 단계부터 다시 시작한다 */
@@ -1563,10 +1580,27 @@
 			: { kind: 'edit', answerId: own.id, body };
 	}
 
+	/** 마지막으로 누른 `act()`의 번호와, 그 누름이 기다리는 사이(보내기 전)인지(아니면 `null`) */
+	let actSeq = 0;
+	let waitingSince: number | null = null;
+
 	async function act(action: AnswerAction | null) {
-		if (busy || !action) return;
+		if (!action) return;
+		if (busy) return;
 		busy = true; // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
 		pending = action;
+		const me = ++actSeq;
+		const openedAt = writerClosedCount;
+		waitingSince = openedAt;
+		/** 누른 뒤 글쓰기가 닫혔다(다른 질문을 열었거나 같은 질문을 다시 열었어도)거나 새 누름이 이어받았다: 보내지 않고 글은 기기에 남는다 */
+		const closed = () => actSeq !== me || !writerOpen || writerClosedCount !== openedAt;
+		/** 이 누름이 끝났다. 새 누름이 이어받았다면 그쪽의 상태를 건드리지 않는다 */
+		const release = () => {
+			if (actSeq !== me) return;
+			waitingSince = null;
+			busy = false;
+			pending = null;
+		};
 		// 보내기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 하지 못해도 글이 남는다
 		await (await drafts()).flush();
 		// 세션 확인 중(실패 아님)에 눌렀다(#626): 도는 확인을 기다린다(새 확인 없음). 실패는 다른 갈래보다 먼저 적용한다: 띠, 다시 확인을 보내지 않는다
@@ -1574,11 +1608,15 @@
 			const end = await waitForCheck(true);
 			if (end === 'stop') {
 				// 다른 탭 로그아웃은 `showLoggedOutLook`이 글쓰기·보낼 것을 이미 정리했다. 닫은 글쓰기는 쓴 글만 기기에 남긴다
-				busy = false;
-				pending = null;
+				release();
+				return;
+			}
+			if (closed()) {
+				release();
 				return;
 			}
 			if (end === 'failed') {
+				waitingSince = null;
 				busy = false;
 				alreadyBand = false;
 				failedBand = true;
@@ -1592,8 +1630,9 @@
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in' && season) {
 				await refreshViewer(season.code, true, true);
-			} else if (auth.status === 'unknown') {
+			} else if (auth.status === 'unknown' && !closed()) {
 				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
+				waitingSince = null;
 				busy = false;
 				alreadyBand = false;
 				failedBand = true;
@@ -1602,11 +1641,11 @@
 		}
 		// 로그인 알림이 정한 글 주인 판단이 끝나기를 기다린다. 다른 계정의 글이면 보내지 않는다: 닫는 중이면 `orphan`이 남았거나(`leaveOtherAccount`가 아직) 눌린 동작이 이미 비워졌다(`pending`, 같은 쪽에서 바로 비움)
 		await orphanDecision;
-		if (pending !== action || orphan !== null) {
-			busy = false;
-			pending = null;
+		if (closed() || pending !== action || orphan !== null) {
+			release();
 			return;
 		}
+		waitingSince = null;
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
 			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
