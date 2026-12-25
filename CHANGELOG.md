@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.0](https://github.com/yommyjooin/retrospect/compare/v0.15.0...v0.16.0) (2026-12-25)
+
+
+### Features
+
+* **web:** [#737](https://github.com/yommyjooin/retrospect/issues/737) 시즌 주인의 질문을 목록에서 바로 고치고 밀어서 보관함 ([#778](https://github.com/yommyjooin/retrospect/issues/778)) ([f97dc83](https://github.com/yommyjooin/retrospect/commit/f97dc83b508f49e4729903a8b87094cba1de502f))
+* **web:** [#765](https://github.com/yommyjooin/retrospect/issues/765) 공개 전 마당에도 눈·별·동물의 움직임을 켬 ([#776](https://github.com/yommyjooin/retrospect/issues/776)) ([6ec70e6](https://github.com/yommyjooin/retrospect/commit/6ec70e68c5d0232baedead5d8fc5775a1be56637))
+
 ## [0.15.0](https://github.com/yommyjooin/retrospect/compare/v0.14.0...v0.15.0) (2026-12-25)
 
 
