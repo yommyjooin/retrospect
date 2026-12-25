@@ -52,6 +52,21 @@ def is_past_season(
     return now >= past_season_at(reveal_at, interval)
 
 
+def season_stage(
+    reveal_at: datetime,
+    now: datetime,
+    *,
+    roster_fixed_at: datetime | None,
+    past_season_interval: timedelta,
+) -> str:
+    """시즌 단계(#293): 공개가 아니면 `before_reveal`, 전환 시각 전이면 `revealed`, 그 뒤 `past`.
+
+    닫힌 시즌인지는 보지 않는다(단계를 바꾸지 않는다)."""
+    if not is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at):
+        return "before_reveal"
+    return "past" if is_past_season(reveal_at, now, interval=past_season_interval) else "revealed"
+
+
 def question_text_key(text: str) -> str:
     """질문 비교 키(Q5-17): 공백(`str.isspace()`)과 유니코드 범주 `P`·`Z`로 시작하는 글자를
     모두 지운 글. 대소문자는 바꾸지 않는다. 키가 같은 두 글은 같은 글이다(빈 키끼리도 같다)."""

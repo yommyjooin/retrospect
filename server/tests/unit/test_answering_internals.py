@@ -448,6 +448,7 @@ def test_every_refusal_code_has_a_status() -> None:
         "solo_season",
         "season_deleted",
         "season_closed",
+        "season_past",
         "question_deleted",
         "question_archived",
         "not_found",

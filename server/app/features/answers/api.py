@@ -91,6 +91,7 @@ _STATUS: Final = {
     "solo_season": 409,
     "season_deleted": 409,
     "season_closed": 409,
+    "season_past": 409,
     "question_deleted": 409,
     "question_archived": 409,
 }
@@ -461,7 +462,7 @@ async def list_page(request: Request, code: str) -> Response:
         **NOT_FOUND_DOC,
         409: {
             "description": "`nickname_required`, `question_not_open`, `already_answered`, "
-            "`season_full`, `season_closed`"
+            "`season_full`, `season_closed`, `season_past`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -584,7 +585,7 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
         **NOT_FOUND_DOC,
         409: {
             "description": "`season_deleted`, `question_deleted`, `question_archived`, "
-            "`season_closed`, `solo_season`, `last_visible_answer`"
+            "`season_closed`, `season_past`, `solo_season`, `last_visible_answer`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -691,6 +692,7 @@ _DiaryAnswerDoc = create_model(
     created_at=(datetime, ...),
     is_private=(bool, ...),
 )
+_DiaryStage = Literal["before_reveal", "revealed", "past"]
 _DiarySeasonDoc = create_model(
     "DiarySeason",
     __config__=CLOSED,
@@ -698,6 +700,10 @@ _DiarySeasonDoc = create_model(
     title=(str, ...),
     reveal_at=(datetime, ...),
     revealed=(bool, ...),
+    stage=(
+        _DiaryStage,
+        Field(description="시즌 단계(#293). 닫힌 시즌·지운 시즌도 같게 계산한다"),
+    ),
     is_solo=(bool, ...),
     is_deleted=(bool, ...),
     is_closed=(bool, Field(description="닫힌 시즌이면 true(#322)")),
