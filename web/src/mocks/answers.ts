@@ -20,7 +20,7 @@
 // - GET /invites/{code}/answers의 author_nickname은 계약대로 그 사람의 답만 거른다(빈 값·두 번·형식 틀림 400 invalid_nickname, 모르는 닉네임은 빈 목록). 내 링크 시즌(POST /seasons로 만든 시즌)의 답 목록·남기기는 그 시즌의 질문만 본다. (#501)
 import { http, HttpResponse } from 'msw';
 import { lookupKey } from './azit-key';
-import { joinedAnswers, myJoinedByCode, ownedQuestion, ownedQuestionIds, seasonGate } from './seasons';
+import { joinedAnswers, myJoinedByCode, ownedQuestion, ownedQuestionIds, seasonGate, stageOf } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
 import { apiUrl } from './apiUrl';
 
@@ -267,11 +267,13 @@ export const answerHandlers = [
 			created_at: a.created_at,
 			is_private: a.is_private
 		}));
+		const reveal = new Date(Date.now() + 14 * 86_400_000).toISOString();
 		const mock = {
 			id: '5e1a0000-0000-4000-8000-000000000001',
 			title: '우리들의 크리스마스',
-			reveal_at: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+			reveal_at: reveal,
 			revealed: false,
+			stage: stageOf(reveal),
 			is_solo: false,
 			is_deleted: false,
 			is_closed: false,
@@ -283,6 +285,7 @@ export const answerHandlers = [
 			title: s.title,
 			reveal_at: s.reveal_at,
 			revealed: isRevealed(s),
+			stage: stageOf(s.reveal_at),
 			is_solo: false,
 			is_deleted: s.deleted === true,
 			is_closed: s.closed,
