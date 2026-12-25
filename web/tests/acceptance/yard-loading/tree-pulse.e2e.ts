@@ -301,9 +301,9 @@ async function pressTreeThenTapOutside(
   for (let t = 0; t < 2_000 && !(await readSheet(page).isVisible()); t += 100)
     await page.clock.runFor(100);
   await expect(readSheet(page)).toBeVisible();
-  // 바깥 누름은 시계가 흐르는 채로 한다: 시트가 다 올라오기(상자가 멈춤)와 닫힘을 조건으로 기다리고, 닫힌 뒤 다시 멈춘다
+  // 바깥 누름은 시계가 흐르는 채로 한다: 시트가 다 올라오기(움직임이 끝남)와 닫힘을 조건으로 기다리고, 닫힌 뒤 다시 멈춘다
   await page.clock.resume();
-  const at = await outsidePoint(page, readSheet(page));
+  const at = await outsidePoint(readSheet(page));
   if (how === "touch") await page.touchscreen.tap(at.x, at.y);
   else await page.mouse.click(at.x, at.y);
   await expect(readSheet(page), "바깥을 누르면 닫힌다").toBeHidden();

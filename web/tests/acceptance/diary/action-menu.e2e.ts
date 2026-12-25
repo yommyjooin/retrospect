@@ -6,6 +6,7 @@
 // design/current/action-menu-1216.md 안 ① "위치"·"닫는 법"·"접근성", 2차 "모바일 다듬은 안 ①" 1–7, "지우기 확인 (두 안에 맞춘 모양)",
 // WAI-ARIA 메뉴 버튼 패턴(같은 문서 사례 표).
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { whenStill } from "../when-still";
 import type { FakeApi, SeedSeason } from "./fake-api";
 import {
   DELETE_LINE,
@@ -58,29 +59,14 @@ async function box(l: Locator): Promise<Box> {
   if (!b) throw new Error("요소가 보이지 않는다");
   return b;
 }
-/**
- * 자리가 멈춘 뒤의 상자(R2): 두 애니메이션 프레임 사이에 0.5px 넘게 움직이지 않을 때까지 잰다.
- * 열리는 움직임 중간을 재지 않으려는 것이고, 기대 값은 바꾸지 않는다.
- */
-async function stableBox(page: Page, l: Locator): Promise<Box> {
-  let prev = await box(l);
-  for (let i = 0; i < 40; i += 1) {
-    await page.evaluate(
-      () =>
-        new Promise<void>((r) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => r())),
-        ),
-    );
-    const now = await box(l);
-    const same =
-      Math.abs(now.x - prev.x) <= 0.5 &&
-      Math.abs(now.y - prev.y) <= 0.5 &&
-      Math.abs(now.width - prev.width) <= 0.5 &&
-      Math.abs(now.height - prev.height) <= 0.5;
-    if (same) return now;
-    prev = now;
-  }
-  throw new Error("메뉴 자리가 멈추지 않는다");
+/** 움직임이 끝난 순간의 상자(R2, ../when-still.ts). 열리는 움직임 중간을 재지 않으려는 것이고, 기대 값은 바꾸지 않는다. */
+async function stableBox(l: Locator): Promise<Box> {
+  const b = await whenStill(l, (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  if (b.width === 0 || b.height === 0) throw new Error("요소가 보이지 않는다");
+  return b;
 }
 function viewport(page: Page): { w: number; h: number } {
   const v = page.viewportSize();
@@ -122,7 +108,7 @@ async function placeMoreButton(
     }, d);
     await page.waitForTimeout(150);
   }
-  const b = await stableBox(page, btn);
+  const b = await stableBox(btn);
   expect(Math.abs(b.y - y), `⋯를 y=${y}에 두지 못했다(y=${b.y})`).toBeLessThan(
     6,
   );
@@ -160,7 +146,7 @@ test.describe("menu shape and place", () => {
     const q = QS[2] ?? "";
     const k = await placeMoreButton(page, q, 150);
     const menu = await openActions(page, q);
-    const m = await stableBox(page, menu);
+    const m = await stableBox(menu);
     const { w, h } = viewport(page);
     // ⋯ 아래로 열린다(아래 자리가 있다)
     expect(m.y, "⋯ 아래").toBeGreaterThanOrEqual(k.y + k.height - 4);
@@ -190,7 +176,7 @@ test.describe("menu shape and place", () => {
     const { h } = viewport(page);
     const k = await placeMoreButton(page, q, h - 90 - 48);
     const menu = await openActions(page, q);
-    const m = await stableBox(page, menu);
+    const m = await stableBox(menu);
     expect(m.y + m.height, "⋯ 위").toBeLessThanOrEqual(k.y + 4);
     expect(k.y - (m.y + m.height), "⋯ 바로 위").toBeLessThanOrEqual(24);
     expect(m.x).toBeLessThanOrEqual(k.x + k.width);
@@ -207,7 +193,7 @@ test.describe("menu shape and place", () => {
     // 아래 자리가 넉넉한 곳에서 메뉴 높이를 잰다
     const q0 = QS[2] ?? "";
     await placeMoreButton(page, q0, 150);
-    const H = (await stableBox(page, await openActions(page, q0))).height;
+    const H = (await stableBox(await openActions(page, q0))).height;
     await page.keyboard.press("Escape");
     await expect(actionMenu(page)).toHaveCount(0);
     // 아래 자리 = 메뉴 높이 + 28(메뉴 높이 이상, 메뉴 높이 + 56 미만)
@@ -217,7 +203,7 @@ test.describe("menu shape and place", () => {
     const below = h - (k.y + k.height);
     expect(below, "아래 자리").toBeGreaterThanOrEqual(H + 4);
     expect(below, "아래 자리").toBeLessThan(H + 56 - 4);
-    const m = await stableBox(page, await openActions(page, q));
+    const m = await stableBox(await openActions(page, q));
     expect(m.y + m.height, "⋯ 위").toBeLessThanOrEqual(k.y + 4);
     expect(k.y - (m.y + m.height), "⋯ 바로 위").toBeLessThanOrEqual(24);
     expectInsideScreen(page, m);
@@ -293,7 +279,7 @@ test.describe("closing the menu", () => {
     await openActions(page, QS[0] ?? "");
     // #568: 목록 카드가 높아져(4줄 흐림 + 아래 띠) n번째 카드의 가운데가 화면 밖일 수 있다.
     // 누르는 점은 화면 안, 메뉴 밖, 아래 탭 위(위 줄 테스트가 따로 본다)에 고른다. 화면 왼쪽 끝 12px, 메뉴 아래(자리가 없으면 위) 40px
-    const m = await stableBox(page, actionMenu(page));
+    const m = await stableBox(actionMenu(page));
     const vh = page.viewportSize()?.height ?? 0;
     const tabTop = (await box(tabItem(page, "시즌"))).y;
     const below = m.y + m.height + 40;
