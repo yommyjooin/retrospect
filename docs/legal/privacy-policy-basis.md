@@ -136,6 +136,7 @@
 | 기기 저장소 항목과 들어 있는 것(`draft:`: 본문·계정 고유 번호·고친 시각·이름에 초대 코드, `seen:` 일부에 초대 코드, `kakaoReturn`: 돌아갈 주소·초대 코드·질문 번호) | 사실표 6절, `web/src/lib/platform/types.ts:21-30`, `web/src/lib/features/answer/draft.ts:60`, `web/src/lib/features/yard/bubbles.ts:12-13`, `web/src/lib/platform/web/tab.ts:23-30` |
 | `iconDraft`: 후보 얼굴 목록, 커서, 계정 고유 번호(`ownerUserId`) | `web/src/lib/platform/types.ts:47-52` |
 | `draft:` 지우기: 30일 지난 글은 그 브라우저에서 서비스를 열면(시작 때) 지움, 다른 계정으로 로그인하면 앞 계정의 글을 지움 | `web/src/lib/features/answer/drafts.ts:25-31` |
+| `analytics:carried-notice`(이 탭의 임시 저장소): 로그인 뒤 한 번 보여 줄 안내 글. 첫 화면에서 로그인해 새 문서로 넘어갈 때 쓰고, 보여 주면 바로 지우고, 아니면 탭을 닫을 때 사라짐. #787 배포 뒤 참이 되는 줄 | PM 12-26(`retro-cwa` 24f1f94a), `web/src/lib/platform/analytics.ts` `CARRY_KEY`·`carryNoticeToNewDocument`·`takeCarriedNotice`(읽음) |
 | `sveltekit:…` 임시 저장소: 화면 상태, 입력하던 초대 코드 | QA 12-26(운영 번들 키 이름), `web/src/lib/features/season/CodeEntry.svelte:28-33`. 저장된 값은 열어 보지 않음 |
 | 측정용 쿠키·기기 id 없음 | 사실표 "없음을 확인한 것" |
 | Web Analytics는 쿠키·기기 저장소 없음 | 조사 3-1(`cloudflare.com/web-analytics/`) |
