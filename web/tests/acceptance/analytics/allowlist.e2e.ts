@@ -340,6 +340,41 @@ test.describe('a tab that has been outside the list', () => {
 		await expectNeverLoaded(page, beacon);
 	});
 
+	// noopener 새 탭은 sessionStorage를 물려받지 않아 탭의 표시가 없다. 앞 문서(referrer)만 어디서 왔는지 말한다
+	for (const { from, path, expected } of [
+		{ from: 'the_yard', path: YARD_PATH, expected: 'does_not_load' },
+		{ from: 'the_first_address', path: '/', expected: 'loads' }
+	]) {
+		test(`first_address_in_a_noopener_tab_opened_from_${from}_${expected}_the_beacon`, async ({ page, context }) => {
+			const { beacon } = await setup(page);
+			// 새 탭은 열리자마자 시작하므로 시험용 토큰을 문맥 전체에 둔다
+			await context.addInitScript(() => {
+				(globalThis as { __cwaToken?: string }).__cwaToken = 'e2e-token';
+			});
+			await page.goto(path);
+			if (path === '/') await expectBeaconRan(page);
+			else await expect(tree(page)).toBeVisible();
+			const before = beacon.requests.length;
+			const opened = context.waitForEvent('page');
+			await page.evaluate(() => {
+				const a = document.createElement('a');
+				a.href = '/';
+				a.target = '_blank';
+				a.rel = 'noopener';
+				document.body.appendChild(a);
+				a.click();
+			});
+			const tab = await opened;
+			await expectLanding(tab);
+			expect(new URL(await tab.evaluate(() => document.referrer)).pathname, '앞 문서').toBe(path);
+			if (expected === 'loads') await expect.poll(() => beacon.requests.length).toBe(before + 1);
+			else {
+				await expectNoBeaconHere(tab);
+				expect(beacon.requests).toEqual([]);
+			}
+		});
+	}
+
 	// QA가 90fa3b87에서 찾은 길: 같은 주소를 새로 열면 브라우저는 기록을 바꿔 넣고, 앞의 마당 기록은 새 문서와 이어진 채 남는다
 	for (const how of ['assign', 'replace', 'document_link', 'address_bar'] as const) {
 		for (const file of ['on_time', 'late'] as const) {

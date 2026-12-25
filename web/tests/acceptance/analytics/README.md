@@ -35,7 +35,7 @@
 | 그 밖의 모든 경로에서 싣지 않는다(로그인 전·뒤) | `logged_out_document_*`·`logged_in_document_*_does_not_load_the_beacon`, `every_fixed_route_outside_the_list_does_not_load_the_beacon`, `path_*_does_not_load_the_beacon`, `any_extra_segment_below_a_listed_path_does_not_load_the_beacon` |
 | 끝 `/`·대소문자가 달라도 새지 않는다 | 라우트 시험이 네 모양을 함께 본다, `*_azit_upper_case_*`, `*_azit_trailing_slash_*` |
 | 목록 밖에 있던 문서는 `/`에 와도 싣지 않는다 | `document_that_was_an_invite_yard_does_not_load_the_beacon_on_the_first_address`, `login_screen_after_logging_out_does_not_load_the_beacon`, `logged_out_document_*`(`/`로 옮겨지는 라우트) |
-| 우리 출처의 앞 문서가 목록 밖이면 싣지 않는다. 다른 사이트는 막지 않는다 | `document_opened_from_an_invite_document_does_not_load_the_beacon`, `document_opened_from_the_first_address_loads_the_beacon_again`, `visit_from_another_site_loads_the_beacon` |
+| 우리 출처의 앞 문서가 목록 밖이면 싣지 않는다. 다른 사이트는 막지 않는다 | `document_opened_from_an_invite_document_does_not_load_the_beacon`, `first_address_in_a_noopener_tab_opened_from_*`(탭의 표시가 없는 새 탭), `document_opened_from_the_first_address_loads_the_beacon_again`, `visit_from_another_site_loads_the_beacon` |
 | 비콘 문서에서 링크·goto → 새 문서 | `link_from_the_first_address_to_*`, `link_pressed_before_the_beacon_file_arrives_also_opens_a_new_document`, `invite-leak.e2e.ts` |
 | 비콘 문서에서 로그인 → 시즌 탭 + 토스트, 뒤로는 `/` 앞 페이지 | `logging_in_opens_the_season_tab_in_a_new_document_with_its_toast`, `browser_back_after_logging_in_goes_to_the_page_before_the_first_address` |
 | 목록 안에만 있던 탭의 새로고침: 싣는지는 정하지 않았다. 새지 않는다 | `reload_in_a_tab_that_stayed_on_the_first_address_reports_only_that_address` |
