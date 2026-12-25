@@ -279,6 +279,14 @@ export async function restingBox(page: Page, l: Locator): Promise<Box> {
 		.toBe(true);
 	return boxOf(l);
 }
+/**
+ * 화면 가운데에 놓고 스크롤이 멈춘 뒤의 상자. 좌표로 누르는 도우미는 모두 이것으로 잰다. scrollIntoViewIfNeeded는
+ * 붙박이 머리 띠나 아래 고정 버튼에 가린 줄도 "보인다"고 보고 움직이지 않아, 누름이 그 띠에 떨어진다(#778, 360폭)
+ */
+export async function centered(page: Page, l: Locator): Promise<Box> {
+	await l.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+	return restingBox(page, l);
+}
 /** 화면이 n번 그려질 때까지(앞 누름의 일이 화면에 다 나타난 뒤 "없음"을 본다) */
 export const frames = (page: Page, n = 10) =>
 	page.evaluate(
@@ -347,8 +355,7 @@ export interface Touch {
 	cancel?: boolean;
 }
 export async function touch(page: Page, target: Locator, o: Touch = {}): Promise<void> {
-	await target.scrollIntoViewIfNeeded();
-	const b = await boxOf(target);
+	const b = await centered(page, target);
 	const x = b.x + b.width * (o.at ?? 0.5);
 	const y = b.y + b.height / 2;
 	const end = { x: o.to?.x ?? x, y: o.to?.y ?? y };
@@ -376,7 +383,7 @@ export async function twoFingerDrag(
 	between: () => Promise<void>
 ): Promise<void> {
 	const [a, to, b] = [
-		await boxOf(row(page, first.text)),
+		await centered(page, row(page, first.text)),
 		await boxOf(row(page, first.after)),
 		await boxOf(row(page, second.text))
 	];
@@ -406,20 +413,21 @@ export async function twoFingerDrag(
 }
 /** 줄을 왼쪽으로 민다. part는 줄 폭에 대한 비율(0.25 = 단추가 드러난 채 머묾, 0.7 = 절반을 넘김) */
 export async function swipe(page: Page, text: string, part: number): Promise<void> {
-	await row(page, text).scrollIntoViewIfNeeded();
-	const b = await boxOf(row(page, text));
+	const b = await centered(page, row(page, text));
 	const x = b.x + b.width * 0.85;
 	await touch(page, row(page, text), { at: 0.85, to: { x: Math.max(2, x - b.width * part) } });
 }
 /** 길게 눌러 들고 목표 줄의 아래쪽 끝(after) 또는 위쪽 끝(before)까지 끌어 놓는다 */
 export async function drag(page: Page, text: string, side: 'before' | 'after', target: string, o: Touch = {}) {
+	// 든 줄을 먼저 가운데에 놓고 목표를 잰다. 목표를 먼저 재면 스크롤된 만큼 어긋난다
+	await centered(page, row(page, text));
 	const t = await boxOf(row(page, target));
 	const y = side === 'after' ? t.y + t.height * 0.85 : t.y + t.height * 0.15;
 	await touch(page, row(page, text), { holdMs: LONG, ...o, to: { y } });
 }
 /** 마우스로 줄을 누른 채(holdMs) (dx, dy)만큼 끌어 놓는다 */
 export async function mouseDrag(page: Page, text: string, d: { dx?: number; dy?: number; holdMs?: number }) {
-	const b = await boxOf(row(page, text));
+	const b = await centered(page, row(page, text));
 	const x = b.x + b.width / 2;
 	const y = b.y + b.height / 2;
 	await page.mouse.move(x, y);

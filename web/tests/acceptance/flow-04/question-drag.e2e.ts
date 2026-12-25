@@ -26,6 +26,7 @@ import {
 	anySwiped,
 	bodies,
 	boxOf,
+	centered,
 	drag,
 	expectOrder,
 	field,
@@ -151,7 +152,7 @@ for (const where of WHERE) {
 
 		test(`${where}_dropping_at_the_same_place_or_losing_the_finger_changes_nothing`, async ({ page }) => {
 			const api = await open(page, where);
-			const b = await boxOf(row(page, B.text));
+			const b = await centered(page, row(page, B.text));
 			await touch(page, row(page, B.text), { holdMs: LONG, to: { y: b.y + b.height / 2 + 3 } });
 			await drag(page, A.text, 'after', C.text, { cancel: true });
 			await frames(page);

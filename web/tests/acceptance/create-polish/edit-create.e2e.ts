@@ -40,6 +40,7 @@ import {
 	anySheet,
 	anySwiped,
 	boxOf,
+	centered,
 	browserBack,
 	expectExactHistoryMove,
 	expectOrder,
@@ -511,7 +512,7 @@ test.describe('swiping', () => {
 
 	test('swiping_right_or_moving_down_shows_no_button', async ({ page }) => {
 		await openCreate(page);
-		const b = await boxOf(row(page, A.text));
+		const b = await centered(page, row(page, A.text));
 		await touch(page, row(page, A.text), { at: 0.2, to: { x: b.x + b.width * 0.9 } });
 		await touch(page, row(page, A.text), { at: 0.5, to: { y: b.y + b.height * 2 } });
 		await frames(page);

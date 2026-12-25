@@ -6,6 +6,7 @@ import { installApi, type FakeApi, type FakeApiOptions, type Zone, type ZonedQue
 import { BEFORE_REVEAL_NOW, pinDeviceClock } from '../flow-01/helpers';
 import { allTextAndLabels, escapeRe, openSheet, openYard, questionSheet } from '../flow-02/helpers';
 import { seedMine } from '../feedback-737/helpers';
+import { centered } from '../flow-04/question-list';
 
 export { escapeRe, questionSheet };
 
@@ -162,9 +163,7 @@ export const questionWrites = (api: FakeApi) =>
 
 /** 손가락으로 줄을 옆으로 민다(Chromium CDP 터치). dx는 줄 폭에 대한 비율. holdMs는 길게 누름 */
 export async function touch(page: Page, target: Locator, o: { dx?: number; holdMs?: number }): Promise<void> {
-	await target.scrollIntoViewIfNeeded();
-	const b = await target.boundingBox();
-	if (!b) throw new Error('민 줄의 상자가 없다');
+	const b = await centered(page, target);
 	const width = page.viewportSize()?.width ?? b.width;
 	const y = b.y + b.height / 2;
 	const x = b.x + b.width * 0.8;
@@ -187,9 +186,7 @@ export async function touch(page: Page, target: Locator, o: { dx?: number; holdM
 
 /** 같은 자리를 잇달아 두 번 누른다. 첫 누름에 단추가 사라져도 둘째 누름은 그 자리로 간다 */
 export async function pressTwice(page: Page, target: Locator, how: 'tap' | 'mouse'): Promise<void> {
-	await target.scrollIntoViewIfNeeded();
-	const b = await target.boundingBox();
-	if (!b) throw new Error('누를 단추의 상자가 없다');
+	const b = await centered(page, target);
 	const x = b.x + b.width / 2;
 	const y = b.y + b.height / 2;
 	if (how === 'mouse') {
