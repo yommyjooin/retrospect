@@ -1586,13 +1586,6 @@
 			}
 			if (auth.status === 'in' && season) {
 				await refreshViewer(season.code, true, true);
-				// 로그인 알림이 정한 글 주인 판단을 기다린 뒤, 글쓰기가 아직 열려 있고 같은 주인의 글일 때만 보낸다(순서에 기대지 않는다)
-				await orphanDecision;
-				if (orphan !== null || !writer) {
-					busy = false;
-					pending = null;
-					return;
-				}
 			}
 		} else if (auth.status === 'unknown' && auth.checkFailed) {
 			// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
@@ -1606,6 +1599,13 @@
 				failedBand = true;
 				return;
 			}
+		}
+		// 로그인 알림이 정한 글 주인 판단의 결과를 받는다(상태를 다시 읽지 않는다: 닫는 중이면 상태는 이미 비어 있다). 다른 계정의 글이거나 글쓰기가 닫혔으면 보내지 않는다
+		const other = await orphanDecision;
+		if (other || orphan !== null || !writer) {
+			busy = false;
+			pending = null;
+			return;
 		}
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
@@ -2022,7 +2022,10 @@
 	 */
 	async function leaveOtherAccount(opts: { toast: boolean; keepSheet: boolean }) {
 		orphan = null;
-		if (!writer || !season) return;
+		if (!writer || !season) {
+			orphanDecision = Promise.resolve(false);
+			return;
+		}
 		const code = season.code;
 		const qid = writer.question.id;
 		pending = null;
@@ -2037,6 +2040,8 @@
 		else backToYard();
 		await refreshViewer(code, true, true);
 		if (opts.toast) notice(authMessages.loggedIn);
+		// 이 판단은 끝났다: 다음 글쓰기가 옛 결과를 물려받지 않게 한다
+		orphanDecision = Promise.resolve(false);
 	}
 
 	/**
@@ -2057,7 +2062,7 @@
 	});
 
 	/** 로그인 알림에서 정한 글의 주인 판단. `afterLogin`이 이것이 끝나기를 기다린다(순서에 기대지 않는다) */
-	let orphanDecision: Promise<void> = Promise.resolve();
+	let orphanDecision: Promise<boolean> = Promise.resolve(false);
 
 	/**
 	 * 지금 이 탭이 아는 계정(userId)이 글쓰기의 글 주인이 아니면 true. 저장소의 정리 결과(`droppedByLogin`, 메모리의 사실)와 열린 답의 주인을 본다.
@@ -2080,10 +2085,14 @@
 			// 쓰기의 401로 세션을 잃은 줄 알던 탭이면(`lostSession`) 이 탭은 이미 로그인 전 모습이다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
 			if (replaced === true && !sessionLost) showLoggedOutLook(true);
 			sessionLost = false;
-			if (!writer) return;
+			if (!writer) {
+				orphanDecision = Promise.resolve(false);
+				return;
+			}
 			const toast = from === 'this-tab';
 			orphanDecision = textIsOtherAccounts(userId).then((other) => {
 				if (other) orphan = { toast, keepSheet: from === 'other-tab' };
+				return other;
 			});
 		})
 	);
@@ -2101,8 +2110,8 @@
 	async function afterLogin() {
 		const a = pending;
 		// 로그인 알림이 정한 글의 주인 판단을 기다린다(알림과 이 호출의 순서에 기대지 않는다)
-		await orphanDecision;
-		if (orphan !== null) {
+		const other = await orphanDecision;
+		if (other || orphan !== null) {
 			// 시트를 닫으면 글쓰기까지 닫는 효과가 이어서 한다. 보내지 않는다
 			pending = null;
 			if (page.state.login !== undefined) history.back();
