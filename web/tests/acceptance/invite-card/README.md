@@ -24,7 +24,7 @@
   - 캔버스 `fillText`·`strokeText`·`drawImage`·`toBlob`을 감싸 적는다. 카드 캔버스는 1200×900(카드 만들기 4)이다. "그린 글"은 카드 캔버스가 받은 글이다. 글마다 `measureText` 너비와 `getTransform`으로 카드 안 자리를 잰다.
   - 같은 글을 바로 다시 그린 것(그림자 등)은 하나로 보고, 그린 순서대로 공백 없이 이어 붙여 "들었다·없다"를 본다. 시즌 이름 줄·보내는 사람 줄은 다른 글과 겹치지 않는 글자로 만든 값(`TITLE_40`, `NICK_20`)을 쓰고 세로 자리(6px 안)로 묶어 줄을 센다.
   - 고장(`armFault`): `getContext('2d')`가 null, `toBlob`이 null, `fillText`가 예외. 마당이 열린 뒤 "1200×900이거나 문서에 붙지 않은 캔버스"에만 건다.
-  - `document.fonts.load`를 적고, `fonts: 'hang'`이면 끝나지 않게 둔다. 3초 상한은 `page.clock.pauseAt` 뒤 `runFor(2_900)`·`runFor(200)`으로 본다.
+  - `document.fonts.load`를 적고, `fonts: 'hang'`이면 끝나지 않게 둔다. 3초 상한은 `stopClock`(정해 둔 시각 NOW + 10분에 `page.clock.pauseAt`. 지금을 읽지 않는다) 뒤 `runFor(2_900)`·`runFor(200)`으로 본다.
   - `navigator.share`·`canShare`: `files`(파일 공유) / `linkOnly`(파일이 든 데이터에만 false, 링크 공유) / `none`. 결과 resolve·abort·notAllowed·pending. 공유 부름의 키·글·파일(이름·type·PNG 서명·가로세로)과 부른 순간 카드 `img`가 있었는지를 적는다.
   - 클립보드 ok·fail(클립보드 API와 복사 대체 둘 다). `URL.createObjectURL`·`revokeObjectURL`, `a[download]` 누름, `sendBeacon`, 토스트(`role=status·alert`, MutationObserver로 잠깐 뜬 것도)를 적는다.
 - "더 일어나지 않는다"는 결과를 기록으로 확인한 뒤 화면이 20번 그리게 두고(`letFramesPass`) 본다. 다음 동작을 시간으로 기다리지 않는다.

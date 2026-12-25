@@ -257,13 +257,14 @@ async function phoneLoginHere(a: Page): Promise<void> {
 /** 트리 → 첫 질문 쓰기 */
 async function writeFirst(a: Page): Promise<void> {
 	await tree(a).click({ force: true });
-	const write = peopleSheet(a).getByRole('button', { name: /쓰기$/ }).first();
-	// 로그인한 주인은 공개 후 질문 줄을 펼친 뒤 "이 질문에 답 쓰기"를 누른다(flows 07 "펼침" 표)
-	const question = peopleSheet(a).getByRole('button', { name: /\?(, 쓰기)?$/ }).first();
-	await expect(question).toBeVisible();
-	if ((await write.count()) === 0) await question.click();
-	await write.click();
-	await a.locator('textarea').fill(BODY);
+	// 질문 줄을 한 번 누르면 글쓰기가 열리거나, 공개 후 함께한 사람에게는 줄이 펼쳐진다(flows 07 "펼침" 표).
+	// 펼쳐졌으면 맨 아래 "이 질문에 답 쓰기"를 누른다. 어느 쪽인지는 누른 뒤의 화면으로 가른다
+	const paper = a.locator('textarea');
+	const line = peopleSheet(a).getByRole('button', { name: /^이 질문에 답 쓰기/ }).first();
+	await peopleSheet(a).getByRole('button', { name: /\?(, 쓰기)?$/ }).first().click();
+	await expect(paper.or(line)).toBeVisible();
+	if ((await paper.count()) === 0) await line.click();
+	await paper.fill(BODY);
 }
 
 /** 트리 → 첫 질문 쓰기 → 남기기 → 로그인. 남기기 요청이 갈 때까지 */
