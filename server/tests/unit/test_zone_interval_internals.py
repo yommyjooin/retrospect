@@ -370,3 +370,14 @@ def test_the_error_names_the_set_and_never_the_text(tmp_path: Path) -> None:
     with pytest.raises(ValueError) as info:
         _load_season_options(_write(tmp_path, data))
     assert "year_end[1]" in str(info.value) and "비밀" not in str(info.value)
+
+
+def test_a_set_of_exactly_thirty_questions_starts_the_server(tmp_path: Path) -> None:
+    """상한은 30이다(#768, `POST /seasons`의 공개 전 질문 상한). 30개는 통과하고 31개는 위
+    `thirty-one`이 막는다."""
+    zones = ["past"] * 10 + ["present"] * 10 + ["future"] * 10
+    data = _break_set(
+        "year_end", questions=[{"text": f"질문 {n}", "zone": z} for n, z in enumerate(zones)]
+    )
+    options = _load_season_options(_write(tmp_path, data))
+    assert len(options["question_sets"][0]["questions"]) == 30
