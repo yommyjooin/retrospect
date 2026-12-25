@@ -162,9 +162,14 @@ test.describe('the body is the source document', () => {
 
 	test('s09_no_placeholder_or_draft_mark_is_left', async ({ page }) => {
 		const text = await bodyText(page);
-		for (const mark of ['〔', '〕', '[대표확인', '(초안)', '사실확인표']) expect(text).not.toContain(mark);
+		for (const mark of ['〔', '〕', '[대표확인', '(초안)', '사실확인표', '본문끝', '대표용']) expect(text).not.toContain(mark);
 		// 원본의 표기 기호가 글로 나오지 않는다
 		expect(text).not.toMatch(/\*\*|\|-{3}|\]\(|##/);
+	});
+
+	test('the_effective_date_is_filled_in', async ({ page }) => {
+		// 게시 조건 3(Q-120a). 원본의 "00일"을 게시 PR이 채우면 통과한다
+		expect(await bodyText(page)).not.toMatch(/월00일/);
 	});
 
 	test('section_headings_are_those_of_the_source_in_the_same_order', async ({ page }) => {

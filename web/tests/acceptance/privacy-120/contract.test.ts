@@ -34,10 +34,11 @@ describe('content security policy', () => {
 });
 
 describe('reading the source document', () => {
-	it('drops_marks_notes_and_everything_from_the_fact_table_on', () => {
+	it('reads_only_the_body_and_drops_marks_and_the_date_line', () => {
 		const md = [
-			'# 이름 (초안)',
 			'> 읽는 법',
+			'# 이름',
+			'시행일: 2026년 1월 2일',
 			'---',
 			'## 1. 목적〔1〕',
 			'글 **굵게** [이름](https://a.test)〔2〕〔3〕',
@@ -46,7 +47,8 @@ describe('reading the source document', () => {
 			'| 가 | 나 |',
 			'|---|---|',
 			'| 다〔4〕 | 라 |',
-			'## 사실 확인 표',
+			'<!-- 본문 끝 -->',
+			'## 확인 필요',
 			'- 셋'
 		].join('\n');
 		expect(parsePolicy(md)).toEqual({

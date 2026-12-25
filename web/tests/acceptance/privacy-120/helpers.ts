@@ -6,6 +6,7 @@
 // - 시행일 줄: 한 요소의 글 전체가 "시행일 2026년 1월 2일" 모양이다(쌍점 없음). 화면 이름 바로 다음이다.
 // - 머리 ←: 이름이 정확히 "뒤로"인 button이나 link. 화면 위 56px 안이다.
 // - 링크(세 자리): `a`, 이름이 정확히 "개인정보 처리방침"(더보기 줄은 끝에 "›"가 붙어도 된다), 주소 `/privacy`.
+//   시트의 링크는 읽어 주는 이름이 "개인정보 처리방침, 새 탭에서 열려요"여도 된다(docs/content/privacy-120-copy.md).
 //   웹 첫 주소와 더보기는 같은 탭(target 없음), 로그인 시트 4-1은 새 탭(target="_blank", rel에 noreferrer 없음).
 // - 14세 줄: "만 14세"가 든 글 한 줄. 문구 후보 둘이 모두 맞는다.
 // - 로그인 시트는 role="dialog"다.
@@ -28,7 +29,8 @@ export const pathOf = (p: Page) => new URL(p.url()).pathname;
 export const main = (p: Page) => p.getByRole('main');
 const TITLE_RE = /(^|\s)개인정보 처리방침$/;
 export const screenTitle = (p: Page) => p.getByRole('heading', { name: TITLE_RE });
-const DATE = String.raw`(20\d\d)년 (1[0-2]|[1-9])월 (3[01]|[12]\d|[1-9])일`;
+// 원본의 날짜는 게시 PR이 채울 때까지 "00일"이다. 여기서는 받고, page.e2e.ts의 시험 하나만 그것을 막는다
+const DATE = String.raw`(20\d\d)년 (1[0-2]|[1-9])월 (3[01]|[12]\d|[1-9]|00)일`;
 export const dateLine = (p: Page) => main(p).getByText(new RegExp(String.raw`^\s*시행일 ${DATE}\s*$`));
 export const back = (p: Page) =>
 	p.getByRole('button', { name: '뒤로', exact: true }).or(p.getByRole('link', { name: '뒤로', exact: true }));
@@ -58,7 +60,7 @@ export const bodyText = async (p: Page) => squeeze((await main(p).textContent())
 export const squeeze = (s: string) => s.replace(/\s+/g, '');
 
 // --- 링크와 14세 줄 ---
-export const privacyLink = (scope: Page | Locator) => scope.getByRole('link', { name: /^개인정보 처리방침(\s*›)?$/ });
+export const privacyLink = (scope: Page | Locator) => scope.getByRole('link', { name: /^개인정보 처리방침(\s*›|, 새 탭에서 열려요)?$/ });
 export const ageLine = (scope: Page | Locator) => scope.getByText(/만 14세/);
 /** 동의 칸으로 볼 수 있는 것 */
 export const consentControls = (p: Page) =>
@@ -145,12 +147,13 @@ const plain = (s: string) =>
 		.replace(/\\([\\`*_[\]()|~-])/g, '$1')
 		.trim();
 
-/** 게시할 부분: "사실 확인 표" 앞까지에서 머리의 읽는 법(>)과 가로줄을 뺀 것 */
+/** 게시할 부분: 첫 `# ` 제목 다음부터 "본문 끝" 표시 줄 앞까지. 맨 위 시행일 줄은 따로 보므로 뺀다(dateLine) */
 export function parsePolicy(raw: string): PolicySource {
-	const end = raw.search(/^## 사실 확인 표\s*$/m);
+	const body = /^# .*\n([\s\S]*?)^<!-- 본문 끝 -->\s*$/m.exec(raw)?.[1];
+	if (body === undefined) throw new Error('처리방침 원본에서 본문의 처음이나 끝을 찾지 못했다');
 	const out: PolicySource = { headings: [], listItems: [], paragraphs: [], tables: [] };
 	let inTable = false;
-	for (const line of (end < 0 ? raw : raw.slice(0, end)).split('\n')) {
+	for (const line of body.split('\n')) {
 		const row = /^\s*\|(.*)\|\s*$/.exec(line);
 		if (row) {
 			if (!inTable) out.tables.push([]);
@@ -163,7 +166,7 @@ export function parsePolicy(raw: string): PolicySource {
 		const heading = /^(#{2,6})\s+(.*)$/.exec(line);
 		const item = /^\s*(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
 		if (heading) out.headings.push({ level: heading[1]?.length ?? 0, text: plain(heading[2] ?? '') });
-		else if (/^(#\s|>|\s*$|-{3,}\s*$)/.test(line)) continue;
+		else if (/^(>|\s*$|-{3,}\s*$|시행일:)/.test(line)) continue;
 		else if (item) out.listItems.push(plain(item[1] ?? ''));
 		else out.paragraphs.push(plain(line));
 	}
