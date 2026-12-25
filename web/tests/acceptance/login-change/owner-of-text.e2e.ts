@@ -40,6 +40,7 @@ import {
   endSessionOnServer,
   leaveButton,
   loginElsewhere,
+  loginHere,
   newcomer,
   only,
   openSheet,
@@ -461,6 +462,16 @@ async function delayHistoryBack(p: Page): Promise<() => Promise<void>> {
     );
 }
 
+/** 다른 탭에서 인증번호까지 넣는다. 닉네임이 없는 계정은 시즌 탭으로 가지 않으므로 그 뒤 화면을 기다리지 않는다 */
+async function enterCodeElsewhere({ b }: Tabs): Promise<void> {
+  await b.goto("/");
+  await b.bringToFront();
+  await phoneLogin(b).click();
+  await phoneField(b).fill("01012345678");
+  await requestCode(b).click();
+  await otpField(b).fill("123456");
+}
+
 // "일어난 일" 15 × 01-entry 1-C "로그인 전 모습 × 다른 탭 로그인 알림의 다시 확인이 도는 중 × '남기기'"(#626).
 // 응답의 순서와 상관없이 결과는 같다:
 // summary_first 요약이 바로 온다. summary_late 요약이 가장 늦게 온다. writer_closes_late 요약이 바로 오고 글쓰기가 닫히는 일이 더 늦다
@@ -493,12 +504,7 @@ for (const who of ["another_account", "new_account", "same_account"] as const) {
             ? B
             : newcomer(t);
       const held = holdNext(t.world.api, "GET /auth/me", { page: t.a });
-      await t.b.goto("/");
-      await t.b.bringToFront();
-      await phoneLogin(t.b).click();
-      await phoneField(t.b).fill("01012345678");
-      await requestCode(t.b).click();
-      await otpField(t.b).fill("123456");
+      await enterCodeElsewhere(t);
       await held.arrived;
       await t.a.bringToFront();
       const first = order !== "summary_late";
@@ -548,6 +554,66 @@ for (const who of ["another_account", "new_account", "same_account"] as const) {
         expect(t.world.sent(LEAVE)).toBe(1);
         expect(left()).toBe(0);
       }
+    });
+  }
+}
+
+const OF_B = "새로 로그인한 계정이 쓴 글이다";
+
+// "일어난 일" 12·15 뒤, 지금 계정의 요약이 아직 오지 않은 사이에 새로 쓴 글("글의 주인" 표: 로그인한 채 쓴 글은 그 계정의 것이다).
+// 앞 글이 막힌 일이 새 글까지 막지 않는다. 요약을 기다린 뒤에 보내도 된다
+for (const way of ["this_tab", "other_tab"] as const) {
+  for (const who of ["another_account", "new_account"] as const) {
+    test(`row${way === "this_tab" ? "12" : "15"}_new_text_written_before_the_late_summary_is_left_once_as_the_account_that_logged_in__${way}__${who}`, async ({
+      context,
+    }) => {
+      const t = await openTabs(context, linkSeason());
+      const left = await watchStatusText(t.a, "__leftNew626", LEFT);
+      await openYard(t);
+      await leaveMeets401(t);
+      const late = t.world.hold(SUMMARY);
+      const account = who === "another_account" ? B : newcomer(t);
+      if (way === "this_tab") {
+        await loginHere(t, account);
+        if (who === "new_account") {
+          await expect(nicknameField(t.a)).toBeVisible();
+          await sheetCloseIn(loginSheet(t.a)).click();
+        }
+        await expect(t.a.getByRole("dialog")).toHaveCount(0);
+      } else {
+        await closeLoginSheet(t);
+        t.world.next = account;
+        await enterCodeElsewhere(t);
+        await t.a.bringToFront();
+        await expect(paper(t.a)).toHaveCount(0);
+        await expect(yardSheet(t.a)).toBeVisible();
+      }
+      await expect.poll(late.count).toBeGreaterThan(0);
+
+      await openWriter(t.a, 1);
+      await expect(paper(t.a)).toHaveValue("");
+      await paper(t.a).fill(OF_B);
+      await leaveButton(t.a).click();
+      await letFramesPass(t.a);
+      late.release();
+
+      if (who === "new_account") {
+        await expect(nicknameField(t.a)).toBeVisible();
+        await expect(paper(t.a)).toHaveValue(OF_B);
+        expect(t.world.sent(LEAVE)).toBe(1);
+        await nicknameField(t.a).fill(NEW_NAME);
+        await nicknameConfirm(t.a).click();
+      }
+      await expect.poll(() => authorsOf(t, OF_B)).toEqual([account.id]);
+      await expect(toast(t.a, LEFT)).toBeVisible();
+      await expect(paper(t.a)).toHaveCount(0);
+      await settle(t.a, t.tracker);
+      expect(authorsOf(t, OF_B)).toEqual([account.id]);
+      expect(authorsOf(t, BODY)).toEqual([]);
+      expect(t.world.sent(LEAVE)).toBe(2);
+      expect(left()).toBe(1);
+      await expect(phoneLogin(t.a)).toHaveCount(0);
+      expect(await localStorageText(t.a)).not.toContain(BODY);
     });
   }
 }

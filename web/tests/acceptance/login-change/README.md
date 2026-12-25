@@ -41,6 +41,7 @@
 | 28 | `owner-of-text` `s28_*` |
 | 29 | `owner-of-text` `s29_*` |
 | "일어난 일" 15 × `01-entry.md` 1-C "로그인 전 모습 × 다른 탭 로그인 알림의 다시 확인이 도는 중 × '남기기'"(#626). 다른 계정(닉네임 있음·없음)이면 보내지 않고, 같은 계정이면 한 번만 남는다 | `owner-of-text` `row15_leave_pressed_during_the_recheck_after_the_401_*__{another_account,new_account,same_account}__{summary_first,summary_late,writer_closes_late}` |
+| "일어난 일" 12·15 뒤 지금 계정의 요약이 늦은 사이에 새로 쓴 글은 그 계정의 답으로 한 번 남는다. 닉네임이 없으면 닉네임 짓기가 먼저 열리고 글은 그대로다(PM 12-26, #626 QA) | `owner-of-text` `row12_new_text_written_before_the_late_summary_*__this_tab__{another_account,new_account}`, `row15_new_text_written_before_the_late_summary_*__other_tab__{another_account,new_account}` |
 | "글의 주인" 아래 줄: 16에서 같은 계정으로 정해짐 | `owner-of-text` `row16_*` |
 | 32와, 남긴 뒤의 요약이 늦은 사이 "남기기"를 다시 누름(PM 12-25) | `leave-login` `leaving_twice_*__summary_{200,503}` |
 | 남긴 뒤의 요약과 답 목록이 늦어도 다음 질문의 답이 간다(QA 12-25) | `leave-login` `the_next_answer_*__{before_reveal,after_reveal_seen}` |
