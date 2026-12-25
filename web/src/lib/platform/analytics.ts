@@ -2,7 +2,9 @@
 // 비콘(beacon.min.js 2026.10.1)은 `spa: false`여도 불러오기가 끝날 때와 탭을 숨길 때(visibilitychange) 그 순간의
 // `window.location.pathname`을 보낸다(docs/ops/analytics.md "방식"). 닉네임·초대 코드가 든 주소가 나가지 않게 허용 목록으로 막는다.
 // 1. 비콘은 목록 경로(`/`, `/privacy`)에서만 싣는다. `/`는 로그인하지 않은 것이 확인되고 웹 첫 주소 화면이 보인 뒤(signalFirstAddressShown).
-// 2. 새로고침·뒤로·앞으로로 열린 문서는 싣지 않는다(같은 문서 기록에 목록 밖 주소가 남아 있을 수 있다). 목록 밖 경로에 있었던 문서(처음 연 경로, 앱 안 이동, 우리 출처의 referrer)는 싣지 않는다.
+// 2. 이 탭이 목록 밖 경로에 있었던 적이 있으면(탭 표시, sessionStorage) 이 탭에서는 싣지 않는다. 앞 기록이 모두 목록 안이면 같은 문서 기록에
+//    목록 밖 주소가 있을 수 없다(새로고침·같은 주소 열기·뒤로·앞으로·탭 복제·카카오 왕복을 한 규칙이 덮는다). 읽기·쓰기가 안 되면 싣지 않는다.
+//    앞 문서가 우리 출처의 목록 밖이면(새 탭에서 열린 경우 탭 표시가 없다) 비콘이 referrer를 보내므로 싣지 않는다.
 // 3. 비콘을 실은 문서는 목록 밖으로 클라이언트 이동하지 않고 문서를 새로 연다(링크·goto: beforeNavigate, 뒤로·앞으로: popstate).
 // 4. 떠날 때(visibilitychange)의 보고가 목록 밖 주소를 보내지 않게, 비콘보다 먼저 건 window 캡처 리스너가 그 이벤트를 막는다.
 // `spa: false`로 이동 보고는 끈다. 떠날 때의 보고를 끄거나 경로를 바꾸는 공식 설정은 없다(공식 FAQ: 탭이 hidden이 될 때 보낸다).
@@ -78,8 +80,34 @@ function isNative(): boolean {
 }
 
 let loaded = false;
-/** 이 문서가 목록 밖 경로에 있었던 적이 있다(처음 연 경로, 앱 안 이동, 우리 출처의 referrer). 한 번 true면 이 문서는 비콘을 싣지 않는다. */
-let closedSeen = false;
+/** 탭 표시: 이 탭이 목록 밖 경로에 있었던 적이 있다. 값은 '1' 하나, 주소는 적지 않는다. 탭을 닫으면 사라진다. 토큰이 없는 빌드는 읽지도 쓰지도 않는다. */
+const TAB_MARK_KEY = 'analytics:tab-left-list';
+const TAB_PROBE_KEY = 'analytics:tab-probe';
+/** 표시를 쓰지 못했다(저장소 차단·가득 참). 이 문서는 싣지 않는다. */
+let markFailed = false;
+
+function markTab(): void {
+	try {
+		sessionStorage.setItem(TAB_MARK_KEY, '1');
+	} catch {
+		markFailed = true;
+	}
+}
+
+/**
+ * 표시가 없다고 확실히 읽었고 쓸 수 있을 때만 true. 읽기나 쓰기가 실패하면 false.
+ * 쓸 수 없으면 나중에 목록 밖으로 갈 때 표시를 남기지 못하므로 처음부터 싣지 않는다(쓰기 시험은 표시와 다른 키로 하고 바로 지운다).
+ */
+function tabNeverLeftList(): boolean {
+	try {
+		if (sessionStorage.getItem(TAB_MARK_KEY) !== null) return false;
+		sessionStorage.setItem(TAB_PROBE_KEY, '1');
+		sessionStorage.removeItem(TAB_PROBE_KEY);
+		return true;
+	} catch {
+		return false;
+	}
+}
 let token: string | undefined;
 let onLeave: (() => void) | undefined;
 
@@ -91,14 +119,14 @@ export function beaconLoaded(): boolean {
 /** 시험에서만: 상태를 처음으로 돌린다. */
 export function resetAnalyticsForTest(state: { loaded?: boolean } = {}): void {
 	loaded = state.loaded ?? false;
-	closedSeen = false;
+	markFailed = false;
 	token = undefined;
 	onLeave = undefined;
 }
 
-/** 이 문서가 `pathname`을 거쳤다. 목록 밖이면 이 문서는 더 이상 비콘을 싣지 않는다. 앱 안 이동마다(이동 전·후) 부른다. */
+/** 이 탭이 `pathname`에 간다(간 적 있다). 목록 밖이면 탭 표시를 남긴다. 앱 안 이동마다(이동 전·후) 부른다. 토큰이 없으면 아무것도 하지 않는다. */
 export function noteNavigation(pathname: string): void {
-	if (!isListedPath(pathname)) closedSeen = true;
+	if (token && !isListedPath(pathname)) markTab();
 }
 
 interface NavLike {
@@ -137,7 +165,7 @@ export function leaveToNewDocument(path: string, replace: boolean, carryNotice: 
 
 /**
  * 이 문서가 새로 연 문서(링크·주소 입력·`location.assign`/`replace`)인가. 새로고침(`reload`)·뒤로·앞으로(`back_forward`)·값 없음은 아니다.
- * 같은 문서 기록(pushState)에 목록 밖 주소가 남아 있을 수 있는 것은 새로고침하거나 되돌아온 문서뿐이다. 그런 문서는 비콘을 싣지 않는다(#787).
+ * 맡긴 토스트는 이렇게 새로 연 문서에서만 쓴다(새로고침·뒤로로 되돌아온 문서에는 뜨지 않는다, #787). 비콘을 싣는 조건은 탭 표시다.
  */
 export function openedAsNewDocument(): boolean {
 	const entry: PerformanceNavigationTiming | undefined = performance.getEntriesByType('navigation')[0];
@@ -190,7 +218,9 @@ function insertBeacon(t: string): void {
 		(event) => {
 			if (isListedPath(location.pathname)) return;
 			event.stopImmediatePropagation();
-			// 아직 돌지 않은 비콘 스크립트는 떼 둔다(표준 DOM). 이미 가져오는 중이면 못 막을 수 있어 첫 방어는 새로 연 문서만 싣는 것이다
+			// 아직 도착하지 않은 비콘 파일이 새 문서가 오기 전에 와서 목록 밖 주소를 보고하지 못하게 이 문서의 불러오기를 멈춘다(`window.stop()`).
+			// 아직 돌지 않은 비콘 스크립트 요소도 떼 둔다(표준 DOM). 그리고 같은 주소의 문서를 새로 연다.
+			window.stop();
 			document.querySelector('script[data-cf-beacon]')?.remove();
 			location.reload();
 		},
@@ -206,7 +236,7 @@ function insertBeacon(t: string): void {
 }
 
 function tryLoad(): void {
-	if (loaded || closedSeen || !token || !openedAsNewDocument()) return;
+	if (loaded || markFailed || !token || !tabNeverLeftList()) return;
 	if (!shouldLoadBeacon({ token, pathname: location.pathname, referrer: document.referrer, origin: location.origin, skip: false })) return;
 	insertBeacon(token);
 }
@@ -233,6 +263,5 @@ export function startAnalytics(options: { onLeave?: () => void } = {}): void {
 		demoToken: (globalThis as { __cwaToken?: string }).__cwaToken
 	});
 	noteNavigation(location.pathname);
-	if (referrerWasClosed(document.referrer, location.origin)) closedSeen = true;
 	if (location.pathname !== '/') tryLoad();
 }

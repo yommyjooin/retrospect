@@ -4,5 +4,6 @@
 - **결정**: 공식 설정으로는 떠날 때 보고의 경로를 바꿀 수 없다(공식 FAQ: 탭이 hidden일 때 보냄). 그래서 비콘보다 먼저 건 window 캡처 `visibilitychange` 리스너로 목록 밖 주소의 보고를 막는다. 뒤로·앞으로는 `popstate`에서 `location.reload()`(`beforeNavigate`는 이동 중 popstate에 안 불린다). 타이머로 상태를 짐작하지 않는다. CSP는 넓히지 않았다.
 - **남은 일**: 인수 시험 중 `page.reload()`로 비콘을 얻는 것은 td-787이 `goto`/`location.assign`으로 고친다. `/privacy` 라우트(#120)가 오면 `/` ↔ `/privacy` 앱 안 이동 시험. 처리방침 8·9절은 건드리지 않았다(PM).
 - **QA 반려 뒤(12-26)**: 새로고침·뒤로로 연 문서(`performance` 탐색 type이 `navigate`가 아님)는 비콘을 싣지 않는다. 로그인 토스트는 열 주소와 함께 맡기고 바로 다음 문서가 쓰든 안 쓰든 지운다. 탭 저장소 차단에도 던지지 않는다.
+- **QA 재검수 뒤(12-26)**: 첫 방어를 탭 표시(`sessionStorage` `analytics:tab-left-list`)로 바꿨다. navigation type 조건과 문서 안 `closedSeen`은 없앴다(referrer 조건은 새 탭 `noopener` 때문에 남김). 토스트의 navigate 조건은 그대로다.
 - **막힌 것**: 없음. 비콘의 떠날 때 보고는 document `visibilitychange` 하나로 확인됐다(QA).
 - **다음 시작점**: 배포 뒤 `docs/ops/analytics.md` "켠 뒤 확인" 3번.
