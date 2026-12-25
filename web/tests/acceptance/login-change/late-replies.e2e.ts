@@ -39,6 +39,7 @@ import {
   watch,
   write,
   type Tabs,
+  INVITE,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -155,6 +156,50 @@ for (const to of ["logout", "other_account", "same_account_again"] as const) {
     await settle(t.a, t.tracker);
     expect(seen()).toEqual([]);
     await expect(manage(t.a)).toHaveCount(to === "same_account_again" ? 1 : 0);
+  });
+}
+
+// 문장 21에서 멈춘 것이 초대 조회일 때. 아직 응답이 없는 초대 조회도 다시 부른다
+for (const to of ["logout", "other_account"] as const) {
+  test(`opening_yard_asks_the_invite_again_when_the_login_changes_while_it_is_stuck__${to}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, {
+      loggedIn: A,
+      revealed: true,
+      answers: [friend, mine, { q: 0, by: B, body: "다른 계정이 남긴 답" }],
+      seen: [A, B],
+    });
+    await openMore(t);
+    let opening = true;
+    const old = t.world.hold(INVITE, () => opening);
+    await t.a.bringToFront();
+    await t.a.goto(YARD);
+    await expect.poll(old.count).toBeGreaterThan(0);
+    opening = false;
+    await logoutElsewhere(t);
+    if (to === "other_account") await loginElsewhere(t, B);
+    // 앞 초대 조회는 아직 붙잡혀 있다
+    await expect(tree(t.a)).toBeVisible();
+    await expect(backArrow(t.a)).toHaveCount(to === "logout" ? 0 : 1);
+    const seen = await watch(t.a, {
+      "앞 계정의 [관리]": only("관리"),
+      '앞 계정이 "(나)"로': `${A.nickname}\\s*\\(나\\)`,
+    });
+    const check = async () => {
+      const panel = await people(await openSheet(t.a));
+      if (to === "other_account")
+        await expect(panel).toContainText(
+          new RegExp(`${B.nickname}\\s*\\(나\\)`),
+        );
+      await closeAll(t.a);
+    };
+    await check();
+    old.release();
+    await settle(t.a, t.tracker);
+    await check();
+    await expect(manage(t.a)).toHaveCount(0);
+    expect(seen()).toEqual([]);
   });
 }
 

@@ -401,6 +401,17 @@ for (const way of ["phone", "kakao"] as const) {
 
 const NEW_NAME = "새사람";
 
+/** 열린 닉네임 짓기 시트를 닫는다 */
+async function closeNaming(
+  t: Yard,
+  how: "close_button" | "browser_back",
+): Promise<void> {
+  const naming = t.a.getByRole("dialog").filter({ has: nicknameField(t.a) });
+  if (how === "close_button") await sheetCloseIn(naming).click();
+  else await t.a.goBack();
+  await expect(nicknameField(t.a)).toHaveCount(0);
+}
+
 /** 번호로 로그인한 새 계정이 닉네임 짓기 시트를 닫는다 */
 async function loginAndCloseNaming(
   t: Yard,
@@ -408,10 +419,7 @@ async function loginAndCloseNaming(
 ): Promise<void> {
   await loginHere(t, newcomer(t));
   await expect(nicknameField(t.a)).toBeVisible();
-  const naming = t.a.getByRole("dialog").filter({ has: nicknameField(t.a) });
-  if (how === "close_button") await sheetCloseIn(naming).click();
-  else await t.a.goBack();
-  await expect(nicknameField(t.a)).toHaveCount(0);
+  await closeNaming(t, how);
 }
 
 async function leaveWithNewName(t: Yard): Promise<void> {
@@ -460,6 +468,57 @@ for (const how of ["close_button", "browser_back"] as const) {
     expect(t.world.sent(LEAVE)).toBe(1);
   });
 }
+
+/** 닉네임 짓기의 주 버튼. 이어 보낼 것이 없으면 이름이 다를 수 있다(4-B, Q4-7) */
+async function finishNaming(t: Yard): Promise<void> {
+  await nicknameField(t.a).fill(NEW_NAME);
+  await t.a.getByRole("button", { name: /^이 이름으로 / }).click();
+  await expect(nicknameField(t.a)).toHaveCount(0);
+}
+
+for (const how of ["finished", "close_button", "browser_back"] as const) {
+  test(`leave_401_then_kakao_login_as_a_new_account_shows_naming_and_sends_nothing__naming_${how}`, async ({
+    context,
+  }) => {
+    const t = await openTab(context, {
+      loggedIn: A,
+      owner: HOST,
+      answers: [friend, ofA],
+    });
+    await openYard(t);
+    await leaveMeets401(t);
+    // 돌아온 문서부터 본다
+    const seen = await watch(
+      t.a,
+      { "앞 계정의 글": esc(BODY), 남겼어요: only(LEFT) },
+      { fromStart: true },
+    );
+    await WAYS.kakao(t, newcomer(t));
+    await expect(nicknameField(t.a)).toBeVisible();
+    if (how === "finished") await finishNaming(t);
+    else await closeNaming(t, how);
+    await expectNothingLeft(t);
+    expect(await localStorageText(t.a)).not.toContain(BODY);
+    expect(seen()).toEqual([]);
+  });
+}
+
+test("text_written_before_any_login_is_left_once_by_a_new_kakao_account_after_naming", async ({
+  context,
+}) => {
+  const t = await openTab(context, { owner: HOST, answers: [friend] });
+  await openYard(t);
+  await writeAndAskLogin(t.a, 1, BODY);
+  await WAYS.kakao(t, newcomer(t));
+  await expect(nicknameField(t.a)).toBeVisible();
+  expect(t.world.sent(LEAVE)).toBe(0);
+  await finishNaming(t);
+  await expect(toast(t.a, LEFT)).toBeVisible();
+  await settle(t.a, t.tracker);
+  expect(authorsOf(t, BODY)).toEqual([NEW_NAME]);
+  expect(t.world.sent(LEAVE)).toBe(1);
+  expect(await draftKeys(t.a)).toEqual([]);
+});
 
 test("first_visitor_leaves_once_with_phone_login_when_the_device_store_cannot_be_listed", async ({
   context,
