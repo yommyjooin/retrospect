@@ -86,3 +86,17 @@ export const nextTicket = (): number => ++ticketSeq;
 export function resetListDraft(d: ListDraft): void {
 	Object.assign(d, createListDraft());
 }
+
+/** 길게 눌러 든 줄을 들기까지 누르고 있는 시간(ms). 이 시간 동안 움직이면 스크롤이다(제스처 문턱이지 상태를 짐작하는 타이머가 아니다) */
+export const LONG_PRESS_MS = 400;
+/** 이만큼 움직이면 누르기가 아니다(px) */
+export const MOVE_SLOP = 8;
+
+/**
+ * 길게 눌러 끈 줄이 놓일 같은 구역 안 자리(0부터). `mids`는 구역 줄들의 세로 가운데(화면 좌표), `from`은 든 줄의 자리, `dy`는 끈 거리.
+ * 든 줄이 아닌 줄 중 가운데가 든 줄의 지금 가운데보다 위인 줄의 수가 새 자리다.
+ */
+export function dropIndex(mids: readonly number[], from: number, dy: number): number {
+	const own = mids[from] ?? 0;
+	return mids.filter((mid, k) => k !== from && mid < own + dy).length;
+}

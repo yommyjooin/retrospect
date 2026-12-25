@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abilitiesOf, type ListRow } from './question-list';
+import { abilitiesOf, dropIndex, type ListRow } from './question-list';
 
 const base: ListRow = { id: 'q', text: '글', zone: 'past', note: null, kind: 'plain' };
 
@@ -17,5 +17,20 @@ describe('abilitiesOf: 줄이 하는 일(#737 안 A)', () => {
 		expect(
 			abilitiesOf({ ...base, kind: 'owner', textEditable: true, zoneEditable: true, action: 'archive', movable: true }, false)
 		).toEqual({ openable: true, text: true, zone: true, action: 'archive', movable: true });
+	});
+});
+
+describe('dropIndex: 끈 줄이 놓일 자리(#737 안 A)', () => {
+	const mids = [100, 200, 300, 400];
+	it('조금 끌면 제자리, 다음 줄의 가운데를 넘으면 그 자리', () => {
+		expect(dropIndex(mids, 1, 20)).toBe(1);
+		expect(dropIndex(mids, 1, 110)).toBe(2);
+		expect(dropIndex(mids, 1, 250)).toBe(3);
+		expect(dropIndex(mids, 1, 5000)).toBe(3);
+	});
+	it('위로 끌면 위 줄의 가운데를 넘을 때 그 자리, 맨 위에서 멈춘다', () => {
+		expect(dropIndex(mids, 2, -20)).toBe(2);
+		expect(dropIndex(mids, 2, -110)).toBe(1);
+		expect(dropIndex(mids, 2, -5000)).toBe(0);
 	});
 });

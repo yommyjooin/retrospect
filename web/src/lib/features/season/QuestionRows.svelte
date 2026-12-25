@@ -15,7 +15,7 @@
 	import { contributeMessages as m } from './contribute-messages';
 	import type { ZoneWire } from './manage-wire';
 	import { zoneNames } from './owner-messages';
-	import { abilitiesOf, nextTicket, type ListDraft, type ListRow, type RowAction } from './question-list';
+	import { abilitiesOf, dropIndex, LONG_PRESS_MS, MOVE_SLOP, nextTicket, type ListDraft, type ListRow, type RowAction } from './question-list';
 	import { ZONES } from './question-sets';
 	import SwipeRow from './SwipeRow.svelte';
 	import ZonePicker from './ZonePicker.svelte';
@@ -277,14 +277,13 @@
 		else void doArchive(id);
 	}
 
-	/** 같은 구역 안에서 한 칸 옮긴다. 줄은 열린 채, 포커스는 누른 단추(자리가 끝에 닿아 단추가 없어지면 남은 쪽)에 남는다 */
-	async function moveBy(id: string, delta: -1 | 1) {
+	/** 같은 구역 안 to번(0부터)으로 옮긴다. 줄은 열린 채 둔다. 단추로 옮겼으면 포커스는 누른 단추(자리가 끝에 닿아 단추가 없어지면 남은 쪽), 끌어 옮겼으면 그 줄 */
+	async function moveTo(id: string, to: number, by: 'up' | 'down' | 'drag') {
 		const r = rows.find((x) => x.id === id);
 		if (busy || !r || !onmove || !abilitiesOf(r, open).movable) return;
 		const same = rows.filter((x) => x.zone === r.zone);
 		const at = same.findIndex((x) => x.id === id);
-		const to = at + delta;
-		if (to < 0 || to >= same.length) return;
+		if (to < 0 || to >= same.length || to === at) return;
 		const ticket = nextTicket();
 		d.sending = ticket;
 		note = null;
@@ -299,13 +298,129 @@
 		}
 		announce = m.moved(to + 1);
 		await tick();
-		const after = rows.filter((x) => x.zone === r.zone);
-		const now = after.findIndex((x) => x.id === id);
-		const want = delta < 0 ? 'up' : 'down';
-		const other = want === 'up' ? 'down' : 'up';
-		const el = document.getElementById(`${uid}-mv-${want}-${id}`) ?? document.getElementById(`${uid}-mv-${other}-${id}`);
+		const other = by === 'up' ? 'down' : 'up';
+		const el = by === 'drag' ? null : (document.getElementById(`${uid}-mv-${by}-${id}`) ?? document.getElementById(`${uid}-mv-${other}-${id}`));
 		if (el) el.focus();
-		else if (now >= 0) void focusRow(id);
+		else void focusRow(id);
+	}
+
+	function moveBy(id: string, delta: -1 | 1) {
+		const r = rows.find((x) => x.id === id);
+		if (!r) return;
+		const at = rows.filter((x) => x.zone === r.zone).findIndex((x) => x.id === id);
+		void moveTo(id, at + delta, delta < 0 ? 'up' : 'down');
+	}
+
+	// --- 길게 눌러 끌기(터치·펜만, 같은 구역 안에서만) ---
+	type Drag = { id: string; zone: ZoneWire; dy: number; from: number; target: number; height: number };
+	let drag = $state<Drag | null>(null);
+	/** 끌고 난 뒤 따라오는 click은 줄을 여는 일로 세지 않는다 */
+	let swallowClickAfterDrag = false;
+
+	function onRowDown(r: ListRow, e: PointerEvent) {
+		swallowClickAfterDrag = false;
+		const ab = abilitiesOf(r, open);
+		if (!ab.movable || !onmove || busy || e.pointerType === 'mouse' || e.button !== 0) return;
+		// 열린 줄은 들지 않는다. 고친 것이 있으면 다른 줄도 들 수 없다(먼저 저장·접기)
+		if (d.openId === r.id || dirty) return;
+		const li = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+		const ul = li?.parentElement;
+		if (!li || !(ul instanceof HTMLElement)) return;
+		const same = rows.filter((x) => x.zone === r.zone);
+		if (same.length < 2) return;
+		const pointerId = e.pointerId;
+		const startX = e.clientX;
+		const startY = e.clientY;
+		const from = same.findIndex((x) => x.id === r.id);
+		let lifted = false;
+		let mids: number[] = [];
+		const stopTouch = (t: Event) => {
+			if (t.cancelable) t.preventDefault();
+		};
+		const stopMenu = (c: Event) => c.preventDefault();
+		let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(() => {
+			timer = undefined;
+			lifted = true;
+			revealedId = null;
+			mids = same.map((x) => {
+				const rect = ul.querySelector(`[data-li="${x.id}"]`)?.getBoundingClientRect();
+				return rect ? rect.top + rect.height / 2 : 0;
+			});
+			const h = li.getBoundingClientRect().height + 8;
+			drag = { id: r.id, zone: r.zone, dy: 0, from, target: from, height: h };
+			try {
+				ul.setPointerCapture(pointerId);
+			} catch {
+				// 이미 끝난 누름이면 잡을 수 없다: 끌기는 시작되지 않는다
+			}
+			window.addEventListener('touchmove', stopTouch, { passive: false });
+		}, LONG_PRESS_MS);
+		li.addEventListener('contextmenu', stopMenu);
+		const clear = () => {
+			clearTimeout(timer);
+			timer = undefined;
+			window.removeEventListener('pointermove', move);
+			window.removeEventListener('pointerup', up);
+			window.removeEventListener('pointercancel', cancel);
+			window.removeEventListener('keydown', key);
+			window.removeEventListener('touchmove', stopTouch);
+			li.removeEventListener('contextmenu', stopMenu);
+			if (ul.hasPointerCapture?.(pointerId)) ul.releasePointerCapture(pointerId);
+		};
+		const move = (ev: PointerEvent) => {
+			if (ev.pointerId !== pointerId) return;
+			const dx = ev.clientX - startX;
+			const dy = ev.clientY - startY;
+			if (!lifted) {
+				// 들기 전에 움직이면 스크롤이거나 밀기다: 이 누름은 끌기가 아니다
+				if (Math.hypot(dx, dy) >= MOVE_SLOP) clear();
+				return;
+			}
+			if (ev.cancelable) ev.preventDefault();
+			drag = { id: r.id, zone: r.zone, dy, from, target: dropIndex(mids, from, dy), height: drag?.height ?? 0 };
+		};
+		const finish = (cancelled: boolean) => {
+			const dd = drag;
+			clear();
+			drag = null;
+			if (!lifted) return;
+			swallowClickAfterDrag = true;
+			if (cancelled || dd === null || dd.target === dd.from) return;
+			void moveTo(r.id, dd.target, 'drag');
+		};
+		const up = (ev: PointerEvent) => {
+			if (ev.pointerId === pointerId) finish(false);
+		};
+		const cancel = (ev: PointerEvent) => {
+			if (ev.pointerId === pointerId) finish(true);
+		};
+		const key = (ev: KeyboardEvent) => {
+			if (ev.key === 'Escape') finish(true);
+		};
+		window.addEventListener('pointermove', move, { passive: false });
+		window.addEventListener('pointerup', up);
+		window.addEventListener('pointercancel', cancel);
+		window.addEventListener('keydown', key);
+	}
+
+	/** 끌고 난 뒤의 click은 아래 단추로 지나가지 않는다 */
+	function dragClick(e: MouseEvent) {
+		if (!swallowClickAfterDrag) return;
+		swallowClickAfterDrag = false;
+		if (e.detail === 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	/** 끄는 동안 다른 줄이 비켜 서는 거리(든 줄의 높이 + 간격) */
+	function shiftOf(id: string, zone: ZoneWire): number {
+		const g = drag;
+		if (!g || g.zone !== zone || g.id === id) return 0;
+		const same = rows.filter((x) => x.zone === zone);
+		const i = same.findIndex((x) => x.id === id);
+		if (g.target > g.from && i > g.from && i <= g.target) return -g.height;
+		if (g.target < g.from && i >= g.target && i < g.from) return g.height;
+		return 0;
 	}
 
 	/** 지운 뒤 포커스: 같은 구역 다음 줄, 없으면 앞 줄, 구역이 비면 그 구역의 더하기 줄 */
@@ -392,7 +507,15 @@
 			<ul class="rows" aria-labelledby="{uid}-z-{g.zone}">
 				{#each g.rows as r (r.id)}
 					{@const ab = abilitiesOf(r, open)}
-					<li class:hot={hotId === r.id}>
+					<li
+						class:hot={hotId === r.id}
+						class:lifted={drag?.id === r.id}
+						class:movable={ab.movable}
+						data-li={r.id}
+						style:transform={drag?.id === r.id ? `translateY(${drag.dy}px)` : shiftOf(r.id, g.zone) !== 0 ? `translateY(${shiftOf(r.id, g.zone)}px)` : undefined}
+						onpointerdown={(e) => onRowDown(r, e)}
+						onclickcapture={dragClick}
+					>
 						{#if d.openId === r.id}
 							{@const reason = r.lockReason ?? null}
 							{@const zoneCount = rows.filter((x) => x.zone === r.zone).length}
@@ -430,10 +553,10 @@
 								{#if ab.movable && zoneCount > 1}
 									<div class="mv">
 										{#if at > 0}
-											<button type="button" class="link" id="{uid}-mv-up-{r.id}" disabled={busy} onclick={() => void moveBy(r.id, -1)}>{m.moveUp}</button>
+											<button type="button" class="link" id="{uid}-mv-up-{r.id}" disabled={busy} onclick={() => moveBy(r.id, -1)}>{m.moveUp}</button>
 										{/if}
 										{#if at < zoneCount - 1}
-											<button type="button" class="link" id="{uid}-mv-down-{r.id}" disabled={busy} onclick={() => void moveBy(r.id, 1)}>{m.moveDown}</button>
+											<button type="button" class="link" id="{uid}-mv-down-{r.id}" disabled={busy} onclick={() => moveBy(r.id, 1)}>{m.moveDown}</button>
 										{/if}
 									</div>
 								{/if}
@@ -595,6 +718,26 @@
 	}
 	li.hot .card {
 		animation: hot 1200ms ease-out;
+	}
+	li {
+		transition: transform 120ms ease-out;
+	}
+	li.movable {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	li.lifted {
+		position: relative;
+		z-index: 2;
+		transition: none;
+		box-shadow: 0 6px 0 var(--ink);
+		border-radius: 12px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		li {
+			transition: none;
+		}
 	}
 	@keyframes hot {
 		from {

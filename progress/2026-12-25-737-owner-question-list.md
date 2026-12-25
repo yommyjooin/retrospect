@@ -92,3 +92,9 @@
 ## 10. 지금 막힌 것
 
 없다. 8의 1·3·8은 코딩 전에 답을 받으면 덜 되돌린다(막지는 않는다).
+
+## 진행 (12-25, 커밋 순서 1–3)
+
+- 1/3 `1c7b2751`: `OwnedQuestion.addedByNickname`(서버가 이미 주던 `added_by_nickname`), 모의 API 보탠 질문 한 줄, 단위 시험.
+- 2/3 `dd12015e`: `QuestionRows.svelte`를 `QuestionList`에서 뽑았다(줄·구역·더하기·확인 시트·요청 표). `QuestionList`는 머리·제목·안내만 남은 덮개다. 줄 능력은 `question-list.ts`의 `abilitiesOf`(kind `owner`와 `textEditable`·`zoneEditable`·`lockReason`·`action`·`movable`), 새 props `canAdd`·`onremove`·`onarchive`·`onmove`·`guardLast`·`onlast`. 결과 모양은 메모의 `ListResult`를 만들지 않고 기존 `ContributeResult`/`ContributeFail`(`last_question`·`locked`·`gone`·`failed` 등이 이미 있다)을 그대로 쓴다. 참여자 화면은 `contribute-737` 110건 그대로 통과.
+- 3/3: 길게 눌러 끌기를 `QuestionRows` 안에 넣었다(`LongPressDrag`를 따로 뽑지 않고 줄 묶음의 포인터 핸들러로 두었다: 끌 줄·구역·열린 줄 상태를 이미 이 부품이 가진다). 터치·펜만, 같은 구역 안만, `LONG_PRESS_MS = 400`·`MOVE_SLOP = 8` 상수, 자리 계산 `dropIndex`(단위 시험), Esc·`pointercancel`이면 요청 없음, 끌고 난 뒤 click은 삼킨다. 들기 전에 움직이면 스크롤·밀기로 보고 끌기를 포기한다. 아직 어느 화면도 `movable` 줄을 주지 않아 끌기는 화면에서 안 보인다(4번 이후에 e2e로 확인한다). 가장자리 자동 스크롤은 없다.
