@@ -671,3 +671,20 @@
 - URL: https://medium.com/kitfox-games/designing-for-coziness-d33d2519a59e · https://www.gamesradar.com/video-game-animals-stray-ghost-of-tsushima
 - 가져올 점: 배경 동물은 "있는 것만으로" 세계가 살아 있게 한다. 안전·부드러움·풍성함이 아늑함이다. 우리는 눌러야 하는 것이 아니라 보는 것만으로 되는 배경으로 둔다.
 - 피할 점: 동물 행동을 많이 관리하는 큰 시스템(우리는 규칙표 하나). 소리로 알리기(소리 없음). 배경에 목표·수집을 붙이는 것.
+
+## 12-25 #771 머리 앱 아이콘 (누르면 메인으로)
+
+### R-1. NN/g "Homepage links" (로고는 홈 링크라는 관례)
+- URL: https://nngroup.com/articles/homepage-links/
+- 가져올 점: 로고를 누르면 홈으로 가는 것은 사람들이 배운 관례다. 단 모든 사람이 아는 것은 아니니 로고만 믿지 않고 접근 이름("첫 화면으로"·"아지트로")을 붙인다.
+- 피할 점: 글자처럼 보이는 로고, 자리가 제각각인 로고(찾기 어렵다). 우리는 화면마다 같은 자리와 같은 모양으로 둔다.
+
+### R-2. Salt Design System "App header"
+- URL: https://saltdesignsystem.com/salt/patterns/app-header
+- 가져올 점: 앱 머리의 브랜드 표식은 늘 제품의 홈으로 가고, 작은 화면에서는 자리를 줄이는 방법을 따로 정한다.
+- 피할 점: 앱 이름 글자까지 함께 두는 폭. 390에서 마당 이름 자리를 잡아먹는다.
+
+### R-3. Dynatrace Strato "AppHeader"
+- URL: https://developer.dynatrace.com/design/components/layouts/AppHeader/usage/
+- 가져올 점: 아이콘과 이름을 하나의 눌림 요소로 묶어 홈에 연결한다(우리는 아이콘만 두되 눌림 하나, 접근 이름 하나).
+- 피할 점: 개수·상태 배지를 아이콘에 붙이는 것(알림 점·숫자는 우리 원칙과 부딪힌다).

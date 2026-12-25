@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>머리 앱 아이콘 시안 (#771)</title>
+<link rel="stylesheet" href="../../current/a4-base.css">
+<style>
+html,body{margin:0}
+body{background:#26202E;padding:24px 16px 56px;font-family:var(--f-body)}
+.doc-head{max-width:1300px;margin:0 auto 20px;color:#F4EFE6}
+.doc-head h1{font:26px/1.3 var(--f-title);color:#fff;text-shadow:2px 2px 0 #000}
+.doc-head p{font-size:15px;line-height:1.6;max-width:860px;color:#E6E0D6;margin-top:6px}
+.opt{max-width:1300px;margin:36px auto 0}
+.opt>h2{font:20px/1.4 var(--f-title);color:#F5C842;margin-bottom:4px}
+.opt>p{font-size:14px;line-height:1.6;color:#DDD6CB;max-width:860px;margin-bottom:16px}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px}
+.shot{display:flex;flex-direction:column;gap:8px;width:390px}
+.shot>h3{font:15px/1.4 var(--f-pixel);color:#fff}
+.shot>.cap{font-size:13px;line-height:1.55;color:#DDD6CB}
+.phone{height:560px;box-shadow:0 0 0 2px #000,0 14px 34px rgba(0,0,0,.45)}
+.wide{width:1280px;max-width:100%}
+.wide .stage{width:1280px;height:560px;background:#16101c;display:flex;justify-content:center;box-shadow:0 0 0 2px #000}
+.wide .phone{width:480px;height:560px;box-shadow:none}
+button{font-family:inherit;color:inherit;cursor:pointer}
+/* 머리 공통 */
+.hd{position:relative;flex:none;min-height:56px;display:flex;align-items:center;gap:2px;padding:4px 8px;z-index:2}
+.hd h1{flex:1;min-width:0;font:var(--t-scene);color:var(--tx);text-shadow:var(--title-shadow);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all}
+.hd.out{padding-left:18px}
+.hd.out.hasHome{padding-left:4px}
+.ib{flex:none;width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:var(--tx);padding:0}
+.ib:focus-visible,.home:focus-visible{outline:3px solid var(--focus);outline-offset:-3px;border-radius:8px}
+.tb{flex:none;min-width:48px;height:48px;padding:0 10px;background:none;border:0;font:var(--t-button-s);color:var(--tx)}
+/* 앱 아이콘 단추: 눌림 48x48, 그림 32(favicon 16칸 x 2), 1px 먹 테두리를 모양 따라 */
+.home{flex:none;width:48px;height:48px;display:grid;place-items:center;background:none;border:0;padding:0}
+.home img{width:32px;height:32px;image-rendering:pixelated;display:block;
+  filter:drop-shadow(1px 0 0 var(--ink)) drop-shadow(-1px 0 0 var(--ink)) drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink))}
+.home.end{margin-right:-12px}
+.home.start{margin-left:0}
+.chip{margin:4px 0 0 18px;padding:4px 12px;background:#fff;color:var(--ink);border-radius:999px;font:var(--t-meta)}
+.scene{position:absolute;inset:0;background:linear-gradient(#0C1230 0 55%,#DDE7F0 55%)}
+.tree{position:absolute;left:50%;bottom:34%;transform:translateX(-50%);width:120px;height:170px;background:
+ linear-gradient(#2F8A4E,#2F8A4E) 50% 0/24px 30px no-repeat,
+ linear-gradient(#2F8A4E,#2F8A4E) 50% 36px/60px 36px no-repeat,
+ linear-gradient(#2F8A4E,#2F8A4E) 50% 78px/90px 40px no-repeat,
+ linear-gradient(#2F8A4E,#2F8A4E) 50% 124px/120px 30px no-repeat,
+ linear-gradient(#4B3216,#4B3216) 50% 100%/18px 16px no-repeat}
+.top{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:flex-start}
+.top .hd{align-self:stretch}
+/* 탭 */
+.phone .tabs{position:absolute;left:0;right:0;bottom:0}
+.phone .tabs a span.i{width:20px;height:20px;background:currentColor;opacity:.8;display:block}
+.pg{flex:1;padding:0 var(--pad);overflow:hidden}
+.pg .row{height:56px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);display:flex;align-items:center;padding:0 16px;margin-top:10px;font:var(--t-row)}
+.btnrow{display:flex;gap:8px;margin-top:8px}
+.btnrow .b{flex:1;height:48px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);font:var(--t-button-s)}
+.btnrow .b.m{background:var(--cta);color:var(--cta-ink)}
+/* 종이 */
+.pp{display:flex;flex-direction:column}
+.pp h1.sc{font:var(--t-screen);color:var(--tx);padding:0 var(--pad);margin:4px 0 8px}
+.fld{margin:0 var(--pad);display:flex;flex-direction:column;gap:6px}
+.fld label{font:var(--t-label)}
+.fld .in{height:56px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:0 14px;display:flex;align-items:center;font:var(--t-input)}
+.fld .in.ph{color:var(--meta)}
+.pill{flex:none;height:48px;padding:0 12px;border:0;background:none}
+.pill i{display:block;height:36px;line-height:32px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--cta-ink);font:var(--t-button-s);font-style:normal}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;border-top:2px solid var(--ink);padding:20px var(--pad) 28px;display:flex;flex-direction:column;gap:12px;z-index:5}
+.sheet h4{font:var(--t-title)}
+.sheet p{font:var(--t-note);color:var(--sub)}
+.dim{position:absolute;inset:0;background:rgba(12,18,48,.55);z-index:4}
+.sheet .b{height:52px;border-radius:12px;border:2px solid var(--ink);font:var(--t-button);background:var(--paper);color:var(--ink)}
+.sheet .b.m{background:var(--cta);color:var(--cta-ink)}
+.mark{position:absolute;z-index:6;border:2px dashed #FF3D81;border-radius:8px;pointer-events:none}
+</style>
+</head>
+<body>
+<header class="doc-head"><h1>머리 앱 아이콘 시안 (#771)</h1><p>대표 12-25: "앱 아이콘을 헤더에 넣어서 그거 누르면 항상 메인페이지로" · "일단 지금은 로그인했으면 아지트로". 로그인한 사람은 <b>/azit</b>, 로그인하지 않은 사람은 <b>/</b>. 아이콘은 앱 아이콘(favicon)을 그대로 쓴다: 그림 32, 누르는 곳 48×48. 점선 분홍 상자는 누르는 곳 48×48 표시(시안용). 설명은 header-icon.md.</p></header>
+<main id="main"></main>
+<script>
+(function(){
+"use strict";
+var FAV='../../../web/static/favicon.svg';
+var BACK='<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor"/></svg>';
+var SHARE='<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 1h1v5H4zM3 2h1v1H3zM2 3h1v1H2zM5 2h1v1H5zM6 3h1v1H6zM1 5h1v3H1zM7 5h1v3H7zM2 7h5v1H2z" fill="currentColor"/></svg>';
+var X='<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 1h2v1H1zM2 2h2v1H2zM3 3h3v1H3zM2 4h2v1H2zM1 5h2v1H1zM5 2h2v1H5zM6 1h2v1H6zM5 4h2v1H5zM6 5h2v1H6z" fill="currentColor"/></svg>';
+function home(pos,loggedIn,mark){return '<button type="button" class="home '+pos+'" aria-label="'+(loggedIn?'내 아지트로':'첫 화면으로')+'"><img src="'+FAV+'" alt=""></button>'+(mark?'':'');}
+function ib(label,svg){return '<button type="button" class="ib" aria-label="'+label+'">'+svg+'</button>';}
+var LONG='달빛아래서책읽는고양이하루일기장 연말 모임';
+var TABS=function(on){var t=[['azit','아지트'],['diary','다이어리'],['seasons','시즌'],['more','더보기']];return '<nav class="tabs" aria-label="아래 탭">'+t.map(function(x){return '<a href="#" class="'+(x[0]===on?'on':'')+'"><span class="i" aria-hidden="true"></span>'+x[1]+'</a>';}).join('')+'</nav>';};
+function ph(cls,inner,theme){return '<div class="phone '+(theme||'theme-fir')+' '+cls+'">'+inner+'</div>';}
+function shot(t,cap,html){return '<div class="shot"><h3>'+t+'</h3>'+html+'<p class="cap">'+cap+'</p></div>';}
+/* 마당 */
+function yardOut(opt){var left=opt==='B',right=opt==='A';
+ return ph('','<div class="scene"></div><div class="tree"></div><div class="top"><header class="hd out'+(left?' hasHome':'')+'">'+(left?home('start',false):'')+'<h1>연말 모임 트리</h1>'+(right?home('end',false):'')+'</header><p class="chip">12월 25일 공개 예정</p></div>');}
+function yardIn(opt){return ph('','<div class="scene"></div><div class="tree"></div><div class="top"><header class="hd">'+ib('시즌 목록으로',BACK)+'<h1>연말 모임 트리</h1>'+ib('초대 링크 보내기',SHARE)+(opt==='A'?home('end',true):'')+'</header><p class="chip">12월 25일 공개 예정</p></div>'+TABS('seasons'));}
+function yardOwner(opt,long){return ph('','<div class="scene"></div><div class="tree"></div><div class="top"><header class="hd">'+ib('시즌 목록으로',BACK)+'<h1>'+(long?LONG:'연말 모임 트리')+'</h1>'+ib('초대 링크 보내기',SHARE)+'<button type="button" class="tb">관리</button>'+(opt==='A'?home('end',true):'')+'</header><p class="chip">12월 25일 공개 예정</p></div>'+TABS('seasons'));}
+/* 탭 화면 */
+function tab(opt,which){var names={seasons:'시즌',diary:'다이어리',more:'더보기',azit:'나의 아지트'};
+ var paper=which==='diary'||which==='more';var showHome=opt==='A'&&which!=='azit';
+ var body=which==='seasons'?'<div class="btnrow"><button class="b m" type="button">새 시즌 만들기</button><button class="b" type="button">초대 코드로 들어가기</button></div><div class="row">연말 모임 트리</div><div class="row">우리 가족 회고</div>':'<div class="row">'+(which==='diary'?'지난 시즌 카드':which==='more'?'프로필 수정':'아지트 방')+'</div>';
+ return ph(paper?'paper':'','<header class="hd" style="padding:0 var(--pad)"><h1 style="display:block">'+names[which]+'</h1>'+(showHome?home('end',true):'')+'</header><div class="pg">'+body+'</div>'+TABS(which),paper?'theme-fir':'theme-fir');}
+/* 종이 화면 */
+function create1(opt,typed){var left=opt==='B';
+ return ph('paper pp','<header class="hd" style="padding:0 8px">'+(left?home('start',true).replace('내 아지트로','내 아지트로'):'<span style="width:48px;margin-left:-12px"></span>')+'<span style="flex:1"></span>'+(opt==='A'?home('end',true):'')+'</header><h1 class="sc">새 시즌 만들기</h1><div class="fld"><label>시즌 이름</label><div class="in'+(typed?'':' ph')+'">'+(typed?'우리 가족 2026':'예) 연말 모임')+'</div></div>');}
+function manage(opt){return ph('paper pp','<header class="hd" style="padding:0 8px">'+ib('마당으로',BACK).replace('class="ib"','class="ib" style="margin-left:-12px"')+'<span style="flex:1"></span>'+(opt==='A'?home('end',true):'')+'</header><h1 class="sc">시즌 관리</h1><div class="fld"><label>시즌 이름</label><div class="in">연말 모임 트리</div></div><div class="fld" style="margin-top:14px"><label>질문</label><div class="in">올해 가장 잘한 일은 무엇인가요?</div></div>');}
+function write(){return ph('paper pp','<header class="hd" style="padding:0 8px">'+ib('닫기',X).replace('class="ib"','class="ib" style="margin-left:-12px"')+'<span style="flex:1;font:var(--t-title);text-align:center">내 답</span><button type="button" class="pill" aria-label="남기기"><i>남기기</i></button></header><div class="fld"><label>올해 가장 잘한 일은 무엇인가요?</label><div class="in" style="height:160px;align-items:flex-start;padding-top:12px">작년보다 천천히 걷는 법을 배웠어요.</div></div>');}
+function draftSheet(opt){var base=create1(opt,true);var sheet='<div class="dim"></div><div class="sheet"><h4>만들던 시즌을 두고 나갈까요?</h4><p>적어 둔 이름은 사라져요.</p><button class="b m" type="button">이어서 하기</button><button class="b" type="button">나가기</button></div>';
+ return base.replace(/<\/div>$/,sheet+'</div>');}
+function marks(){/* 누르는 곳 표시: 로드 뒤 .home 위치에 */}
+var A=[
+ shot('A1 로그인 전 마당','머리 오른쪽 끝에 아이콘. 이름은 왼쪽 18에서 그대로 시작한다. ←·공유가 없는 화면이라 단추는 이것 하나. 누르면 첫 화면(/).',yardOut('A')),
+ shot('A2 로그인 뒤 마당','← 이름 공유 [아이콘]. 오른쪽 끝에 늘 같은 자리. 누르면 내 아지트(/azit).',yardIn('A')),
+ shot('A3 시즌 주인 마당(이름 길 때)','← 이름 공유 관리 [아이콘]. 이름이 가장 좁아진 경우: 두 줄까지 보이고 넘으면 …(지금보다 폭 48 줄어든다).',yardOwner('A',true)),
+ shot('A4 시즌 탭','탭 첫 화면 규칙(system.md 4-1)대로 오른쪽 끝 48×48. 제목 위치 x 20·y 14.25는 그대로. 아래 탭이 이미 아지트를 갖고 있어 겹치는 길이다.',tab('A','seasons')),
+ shot('A5 다이어리(종이)','같은 자리, 종이 위에서도 1px 먹 테두리로 가장자리가 선다.',tab('A','diary')),
+ shot('A6 시즌 만들기 1단계','← 자리는 비어 있다(지금 그대로). 오른쪽 끝에 아이콘.',create1('A',false)),
+ shot('A7 시즌 관리','← [오른쪽 끝] 아이콘.',manage('A')),
+ shot('A8 쓰던 글이 있을 때','아이콘을 누르면 ←·×와 같은 "나가기 확인"이 먼저 뜬다. 바로 나가지 않는다.',draftSheet('A')),
+ shot('A9 글쓰기(내 답)','아이콘 없음. 닫기 ×와 "남기기" 알약뿐(한 화면에 알약 하나, system.md 4절). 쓰던 글을 잃을 길을 하나 더 만들지 않는다.',write())
+];
+var B=[
+ shot('B1 로그인 전 마당','← 자리(왼쪽 끝)에 아이콘. 로그인 전에는 ←가 없으니 왼쪽 "나가는 길"은 늘 하나다. 이름은 단추 오른쪽에서 시작(x 56). 누르면 첫 화면(/).',yardOut('B')),
+ shot('B2 로그인 뒤 마당','아이콘 없음. ←(시즌 목록)와 아래 탭 아지트가 이미 있다.',yardIn('B')),
+ shot('B3 시즌 주인 마당(이름 길 때)','아이콘 없음. 머리는 지금 그대로(이름 폭 그대로 넉넉).',yardOwner('B',true)),
+ shot('B4 시즌 탭','아이콘 없음. 아래 탭 "아지트"가 같은 일을 한다.',tab('B','seasons')),
+ shot('B5 시즌 만들기 1단계','← 자리가 비어 있는 화면이라 그 자리에 아이콘. (탭이 없고 ←도 없는 유일한 로그인 화면)',create1('B',false)),
+ shot('B6 시즌 관리','아이콘 없음. ← 로 마당에 돌아가면 아래 탭이 있다.',manage('B')),
+ shot('B7 쓰던 글이 있을 때(시즌 만들기)','아이콘을 누르면 같은 "나가기 확인"이 먼저 뜬다.',draftSheet('B'))
+];
+function wideShot(t,cap,html){return '<div class="shot wide"><h3>'+t+'</h3><div class="stage">'+html+'</div><p class="cap">'+cap+'</p></div>';}
+var W=[wideShot('1280 · A1 로그인 전 마당','가운데 한 칸 480(system.md 10-1) 안에서 오른쪽 끝. 칸 밖에는 아무것도 없다.',yardOut('A')),
+ wideShot('1280 · B1 로그인 전 마당','칸 안 왼쪽 끝. 칸 밖은 비어 있다.',yardOut('B'))];
+document.getElementById('main').innerHTML=
+ '<section class="opt"><h2>안 A · 오른쪽 끝 "어디서나"</h2><p>머리 오른쪽 끝(다른 단추 오른쪽)에 늘 같은 자리. 탭 화면·마당·시즌 만들기·시즌 관리에 둔다. 글쓰기에는 없다. 아지트 탭에는 없다(눌러도 같은 곳이라 죽은 단추가 된다).</p><div class="board">'+A.join('')+'</div></section>'+
+ '<section class="opt"><h2>안 B · 왼쪽 끝 "길이 없는 곳에만"</h2><p>아래 탭도 ←도 없는 화면(로그인 전 마당, 시즌 만들기 1단계)에서만 ← 자리에 둔다. 나머지는 이미 아지트로 가는 길이 있어 두지 않는다.</p><div class="board">'+B.join('')+'</div></section>'+
+ '<section class="opt"><h2>1280 넓은 화면</h2><div class="board">'+W.join('')+'</div></section>';
+/* 누르는 곳 표시 */
+document.querySelectorAll('.home').forEach(function(h){var p=h.closest('.phone');var r=h.getBoundingClientRect(),q=p.getBoundingClientRect();var m=document.createElement('div');m.className='mark';m.style.cssText='left:'+(r.left-q.left)+'px;top:'+(r.top-q.top)+'px;width:'+r.width+'px;height:'+r.height+'px';p.appendChild(m);});
+})();
+</script>
+</body>
+</html>
