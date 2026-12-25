@@ -16,6 +16,7 @@ import {
 	failedAlert,
 	listHeading,
 	newSeason,
+	pastHeading,
 	pathOf,
 	phoneLogin,
 	retryButton,
@@ -49,11 +50,17 @@ test.describe('empty season tab', () => {
 		await expectReallyVisible(emptyLine(page));
 	});
 
-	test('only_past_seasons_empty_line_is_really_visible', async ({ page }) => {
-		await installApi(page, { pages: [[seasonIn('지난 겨울', codeOf(1), -30 * DAY, false)]] });
+	// #293(acceptance-change): 앞 판 `only_past_seasons_empty_line_is_really_visible`. 지난 시즌만 있는 사람에게도 시즌이 있다
+	test('only_past_seasons_heading_and_card_are_really_visible_instead_of_the_empty_line', async ({ page }) => {
+		const now = Date.parse('2027-01-10T12:00:00+09:00');
+		await page.clock.install({ time: new Date(now) });
+		const old = seasonIn('지난 겨울', codeOf(1), -30 * DAY, false, now);
+		await installApi(page, { pages: [[old]] });
 		await page.goto('/seasons');
-		await expect(emptyLine(page)).toBeVisible();
-		await expectReallyVisible(emptyLine(page));
+		await expect(card(page, old, now)).toBeVisible();
+		await expectReallyVisible(pastHeading(page));
+		await expectReallyVisible(page.getByText(old.title, { exact: true }));
+		await expect(page.getByText(EMPTY_LINE)).toHaveCount(0);
 	});
 
 	test('empty_line_is_not_shown_when_there_are_cards', async ({ page }) => {
@@ -296,17 +303,21 @@ test.describe('season tab partial page failure', () => {
 });
 
 test.describe('season tab with only past seasons', () => {
-	// PM 정리 14: past 시즌만 있는 계정은 빈 상태
-	test('only_past_seasons_shows_the_empty_state', async ({ page }) => {
-		const old = seasonIn('지난 가을 소풍', codeOf(0), -20 * DAY, false);
-		const older = seasonIn('털모자 클럽', codeOf(1), -40 * DAY, true);
+	// #293(acceptance-change): 앞 판 `only_past_seasons_shows_the_empty_state`(PM 정리 14)를 flows 14 "지난 시즌 구역" 셋째 줄이 덮었다
+	test('only_past_seasons_shows_the_past_section_and_not_the_empty_state', async ({ page }) => {
+		const now = Date.parse('2027-01-10T12:00:00+09:00');
+		await page.clock.install({ time: new Date(now) });
+		const old = seasonIn('지난 가을 소풍', codeOf(0), -20 * DAY, false, now);
+		const older = seasonIn('털모자 클럽', codeOf(1), -40 * DAY, true, now);
 		await installApi(page, { pages: [[old], [older]] });
 		await page.goto('/seasons');
-		await expect(emptyLine(page)).toBeVisible();
+		await expect(card(page, old, now)).toBeVisible();
+		await expect(card(page, older, now)).toBeVisible();
+		await expect(pastHeading(page)).toBeVisible();
+		await expect(listHeading(page)).toHaveCount(0);
+		await expect(page.getByText(EMPTY_LINE)).toHaveCount(0);
 		await expect(newSeason(page)).toBeVisible();
 		await expect(enterByCode(page)).toBeVisible();
-		expect(await cardCodesInOrder(page)).toEqual([]);
-		await expect(page.getByText(old.title)).toHaveCount(0);
 		await expect(failedAlert(page)).toHaveCount(0);
 	});
 });

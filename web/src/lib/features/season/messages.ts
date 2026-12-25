@@ -24,6 +24,8 @@ export const messages = {
 	tab: {
 		title: '시즌',
 		listHeading: '참여 중',
+		/** #293 1-A */
+		pastHeading: '지난 시즌',
 		empty: '답을 남기거나 만든 시즌이 여기에 모여요.',
 		loadFailed: '시즌을 불러오지 못했어요',
 		loading: '불러오는 중'

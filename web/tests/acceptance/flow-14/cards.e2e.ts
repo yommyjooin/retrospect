@@ -18,6 +18,7 @@ import {
 	expectedOrder,
 	listHeading,
 	openSeasonTab,
+	pastHeading,
 	pathOf,
 	tabBar,
 	upcomingChip,
@@ -27,13 +28,13 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 서버가 준 순서(created_at 내림차순이라 공개일과 상관없다) */
-function mixedSeasons() {
-	const A = seasonIn('눈사람 비밀 모임', codeOf(0), 10 * DAY, true); // 내가 주인, 공개 전
-	const E = seasonIn('지난 가을 소풍', codeOf(1), -20 * DAY, false); // 답한 시즌, 지난 시즌
-	const B = seasonIn('우리들의 크리스마스', codeOf(2), -3 * DAY, false); // 답한 시즌, 공개 완료
-	const F = seasonIn('털모자 클럽', codeOf(3), -40 * DAY, true); // 내가 주인, 지난 시즌
-	const C = seasonIn('겨울 산책', codeOf(4), 2 * DAY, false); // 답한 시즌, 공개 전
-	const D = seasonIn('귤 까먹기 모임', codeOf(5), -12 * DAY, true); // 내가 주인, 공개 완료(14일 안)
+function mixedSeasons(now = Date.now()) {
+	const A = seasonIn('눈사람 비밀 모임', codeOf(0), 10 * DAY, true, now); // 내가 주인, 공개 전
+	const E = seasonIn('지난 가을 소풍', codeOf(1), -20 * DAY, false, now); // 답한 시즌, 지난 시즌
+	const B = seasonIn('우리들의 크리스마스', codeOf(2), -3 * DAY, false, now); // 답한 시즌, 공개 완료
+	const F = seasonIn('털모자 클럽', codeOf(3), -40 * DAY, true, now); // 내가 주인, 지난 시즌
+	const C = seasonIn('겨울 산책', codeOf(4), 2 * DAY, false, now); // 답한 시즌, 공개 전
+	const D = seasonIn('귤 까먹기 모임', codeOf(5), -12 * DAY, true, now); // 내가 주인, 공개 완료(14일 안)
 	return { A, B, C, D, E, F, received: [A, E, B, F, C, D] };
 }
 
@@ -71,27 +72,30 @@ test.describe('season tab cards', () => {
 		await expect(card(page, s.B)).not.toContainText('공개 예정');
 		await expect(card(page, s.D)).toContainText(REVEALED_CHIP);
 		await expect(card(page, s.D)).toContainText(OWNER_CHIP);
-		// 주인 표시는 주인 시즌 둘(A, D)에만
-		await expect(page.getByText(OWNER_CHIP, { exact: true })).toHaveCount(2);
+		// 주인 표시는 주인 시즌 셋(A, D, 지난 시즌 F #293)에만
+		await expect(page.getByText(OWNER_CHIP, { exact: true })).toHaveCount(3);
 	});
 
-	test('past_seasons_are_not_shown_on_the_season_tab', async ({ page }) => {
-		const s = mixedSeasons();
+	// #293(acceptance-change): 앞 판 `past_seasons_are_not_shown_on_the_season_tab`. 지난 시즌은 "지난 시즌" 구역에 보인다.
+	// 구역·순서·칩의 자세한 시험은 ../past-season-tab-293
+	test('past_seasons_are_shown_on_the_season_tab_with_the_past_chip', async ({ page }) => {
+		const now = Date.parse('2027-01-10T12:00:00+09:00');
+		await page.clock.install({ time: new Date(now) });
+		const s = mixedSeasons(now);
 		await installApi(page, { pages: [s.received] });
-		await openSeasonTab(page, s.C);
-		await expect(page.getByText(s.E.title)).toHaveCount(0);
-		await expect(page.getByText(s.F.title)).toHaveCount(0);
-		const codes = await cardCodesInOrder(page);
-		expect(codes).not.toContain(normalizeInviteCode(s.E.code));
-		expect(codes).not.toContain(normalizeInviteCode(s.F.code));
+		await page.goto('/seasons');
+		await expect(card(page, s.C, now)).toBeVisible();
+		await expect(pastHeading(page)).toBeVisible();
+		await expect(page.getByRole('link', { name: '지난 가을 소풍, 2026년 12월 21일 공개', exact: true })).toBeVisible();
+		await expect(page.getByRole('link', { name: '털모자 클럽, 2026년 12월 1일 공개, 내가 만듦', exact: true })).toBeVisible();
 	});
 
 	test('cards_are_ordered_by_distance_between_reveal_at_and_now', async ({ page }) => {
 		const s = mixedSeasons();
 		await installApi(page, { pages: [s.received] });
 		await openSeasonTab(page, s.C);
-		// 2일 뒤, 3일 전, 10일 뒤, 12일 전
-		expect(await cardCodesInOrder(page)).toEqual(codesOf([s.C, s.B, s.A, s.D]));
+		// 참여 중: 2일 뒤, 3일 전, 10일 뒤, 12일 전. 그 아래 지난 시즌(#293): 20일 전, 40일 전
+		expect(await cardCodesInOrder(page)).toEqual(codesOf([s.C, s.B, s.A, s.D, s.E, s.F]));
 	});
 
 	test('seasons_with_the_same_reveal_at_keep_the_received_order', async ({ page }) => {

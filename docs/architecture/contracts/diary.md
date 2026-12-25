@@ -54,6 +54,7 @@
   "title": str,              // Season.title (시즌 이름)
   "reveal_at": str,          // Season.reveal_at
   "revealed": bool,          // clock() >= reveal_at
+  "stage": str,              // "before_reveal" | "revealed" | "past" (#293)
   "is_solo": bool,           // Season.visibility == "private" (요청 때 값)
   "is_deleted": bool,        // Season.deleted_at IS NOT NULL
   "is_closed": bool,         // Season.closed_at IS NOT NULL (#322)
@@ -63,6 +64,7 @@
 ```
 
 - `revealed`는 공개 시각만 본다. 명단이 고정됐어도(`roster_fixed_at` 있음) `clock() < reveal_at`이면 `false`다. (12-15 #420) 마지막 보이는 답 판정(아래)에는 `revealed`를 쓰지 않는다.
+- (#293) `stage`는 `GET /seasons`의 `stage`(seasons 계약)와 같은 규칙·같은 함수로 정한다. 닫힌 시즌과 지운 시즌도 같게 계산한다. 명단이 고정된 시즌은 `revealed`가 `false`여도 `stage`가 `"revealed"`일 수 있다. 화면은 `"past"`인 묶음의 답에 "고치기"를 두지 않는다(`PATCH`의 `409 season_past`).
 - `answers`는 그 시즌의 보는 계정의 답 전부다(나만 보는 답 포함). 빈 배열이 아니다.
 - 묶음에 시즌 주인 닉네임, 함께한 사람의 수·닉네임·아이콘, `deleted_at` 시각, `closed_at` 시각, `roster_fixed_at`이 없다. ~~초대 코드도 없다.~~ (#544) 초대 코드는 아래 "초대 코드 (#544)" 규칙으로 준다.
 
@@ -202,7 +204,7 @@
 - 닫힌 시즌 × 마지막 보이는 답(공개 전후, 12-15 #420): 닫힌 S에서 A의 보이는 답이 하나면 공개 전(`reveal_at - 1µs`)에도 공개 후에도 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`(닫히지 않은 시즌과 같다).
 - (12-15 #420) 공개 전 마지막 보이는 답: 링크 시즌 S, `clock() = reveal_at - 1µs`, A의 보이는 답이 하나뿐인 묶음(`revealed: false`). 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`. `{"body"}` → `200`. 혼자 시즌 묶음의 하나뿐인 답 `DELETE` → `204`.
 - 지운 시즌 × 닫힌 시즌(Q-322a 정함 12-14 대표): O가 주인인 링크 시즌 T. 공개 전에 O와 다른 계정 C가 T에 답한다. O가 T를 닫는다. C가 자기 답을 모두 지운다. O가 T를 지운다(남의 답 행이 없어 지우기가 된다, flows 10-C, seasons 계약 `DELETE /seasons/{season_id}`). O의 다이어리에서 T 묶음은 `is_deleted: true`, `is_closed: true`이고 맨 아래 무리에 있다.
-- 키: `DiarySeason`의 키는 정확히 아홉 개(`id`, `title`, `reveal_at`, `revealed`, `is_solo`, `is_deleted`, `is_closed`, `invite_code`, `answers`)다(#544에서 여덟 → 아홉). `DiaryAnswer`의 키는 그대로 여덟 개다. `question_state`가 위 세 값 밖의 값이면 계약 위반이다.
+- 키: `DiarySeason`의 키는 정확히 열 개(`id`, `title`, `reveal_at`, `revealed`, `stage`, `is_solo`, `is_deleted`, `is_closed`, `invite_code`, `answers`)다(#544에서 여덟 → 아홉, #293에서 아홉 → 열). `DiaryAnswer`의 키는 그대로 여덟 개다. `question_state`가 위 세 값 밖의 값이면 계약 위반이다.
 - 오류 본문은 `{"error": "<코드>"}` 하나의 키다. 이 엔드포인트의 오류 코드: `invalid_limit`, `invalid_cursor`, `unauthorized`, `unavailable`.
 
 ## 대표 확인 (#322)
