@@ -19,7 +19,7 @@
 |---|---|
 | 카카오 로그인, 계정 삭제 때 카카오로 다시 확인 | 사실표 5절 카카오 로그인, `server/app/features/accounts/service.py:1207-1222` |
 | 시즌·질문·답·한마디·아지트를 보여 줌 | 사실표 3절 |
-| 시즌 만든 사람 닉네임·제목·공개 전 질문은 초대 링크를 연 누구에게나 | 사실표 2절 "시즌 만든 사람의 닉네임", `docs/architecture/contracts/seasons.md:107,115` |
+| 초대 링크를 연 사람에게 보이는 것은 7절에 적음 | 7절 행 참고 |
 | 광고·광고 업체 도구 없음 | 사실표 "없음을 확인한 것" 광고·외부 분석 스크립트 |
 
 ## 2절 항목
@@ -36,9 +36,10 @@
 | 잡아 둔 닉네임·얼굴 30일, 닉네임 비교 값 포함 | 사실표 2절 잡아 둔 이름·아이콘, `server/app/db/models.py:541`, `server/app/features/accounts/service.py:389` |
 | 얼굴 후보·닉네임 제안 요청 기록(시각) | 사실표 2절, `server/app/db/models.py:531-546,587-602` |
 | 공개일 연출을 본 기록, 얼굴 장식 명단 | 사실표 3절 연출 본 기록·얼굴 장식 명단, `server/app/db/models.py:366-422` |
-| 이용 기록 항목 | 사실표 4절 요청 로그·행동 이벤트·클라이언트 보고 |
-| 이용 기록에 닉네임·계정 고유 번호 없음, 일반 기록에 인증 정보 없음 | 사실표 4절·"없음을 확인한 것" 로그의 계정 id, `server/app/logs.py:56-67`, `server/app/main.py:625-632` |
-| IP 60초·메모리만, User-Agent 원문 없음 | 사실표 4절 IP·User-Agent, `server/app/features/client_reports/api.py:79-81,158-191,321-353` |
+| 이용 기록 항목 | 사실표 4절 요청 로그·행동 이벤트 |
+| 화면 보기·성능·오류 보고 항목: 플랫폼, 웹 버전(`build`), 브라우저·큰 버전·OS, 로그인 여부, 성능 값, 오류의 `source`·메시지·스택, API 주소 형식·결과 코드·요청 번호 | `server/app/features/client_reports/api.py:480-488,507-560,569` (QA 12-26 지적 반영) |
+| 닉네임·계정 고유 번호는 일부러 적지 않음. 웹 오류 메시지는 거른 뒤에도 글자가 남을 수 있어 11절을 가리킴 | `server/app/logs.py:56-67`, `server/app/main.py:625-632`, `server/app/features/client_reports/api.py:520-521` |
+| IP 60초·메모리만, 대상은 화면 보기·성능·오류 보고. 오래된 기록은 다음 보고 때(또는 서버가 꺼질 때) 버림. User-Agent 원문 없음 | `server/app/features/client_reports/api.py:79-81,158-191,321-353` (`_Window.admit`은 보고가 올 때만 지움) |
 | Cloud Run 기본 요청 로그는 제외 필터로 저장 안 함, 쌓인 것은 30일 | PM 12-26(제외 필터 적용됨, `_Default` 30일) |
 | 처리 근거 제15조 제1항 제4호 하나, 동의 항목 없음 | 결정(12-21) |
 
@@ -49,7 +50,8 @@
 | 계정 정보는 계정이 있는 동안, 삭제 때 지움 | `server/app/features/accounts/service.py:1280-1282`, 사실표 7절 |
 | 세션 30일, 정리 작업이 만료 1일 뒤 지움, 로그아웃·삭제 때 바로 | `server/app/jobs/cleanup.py:39,106`, 사실표 1절 세션 토큰 |
 | 정리 작업은 하루 한 번 | PM 12-26(12-22 확인), `docs/ops/deploy.md:361-362,639` |
-| 답: 지우면 지움, 한 답 규칙, 닫힌·지운 시즌·질문의 답 | 사실표 3절 답 행, `server/app/features/answers/service.py:1082-1093` |
+| 답: 지우면 지움. 다른 사람에게 보이는 내 답이 그 시즌에 하나뿐이면 못 지움, 다른 답을 하나 더 남기면 지울 수 있음, 혼자 시즌·지운 시즌은 규칙 없음. 닫힌·지운 시즌·질문의 답은 고칠 수 없고 지울 수 있음 | `server/app/features/answers/rules.py:96-115`(`hide_problem`), `server/app/features/answers/service.py:1082-1093` |
+| 잡아 둔 기록은 30일 뒤 남이 그 이름·얼굴을 쓰면 지워질 수 있음 | `server/app/features/accounts/service.py:411-422`(`_HOLD_SQL`) |
 | 한마디: 지우면 지움, 답·계정이 지워지면 함께 | 사실표 3절 한마디, `server/app/db/models.py:427-432` |
 | 지운 시즌의 제목·질문·주인의 답은 주인이 계정을 삭제할 때까지 | `server/app/features/seasons/service.py:1396-1397`, `docs/product/requirements/retention.md` 4번(계정 삭제 때 남의 답 없는 시즌은 지움) |
 | 지운 질문의 글은 시즌이 있는 동안 | `docs/product/requirements/retention.md` 5번, `docs/architecture/contracts/seasons.md:308` |
@@ -89,8 +91,11 @@
 
 | 본문 사실 | 근거 |
 |---|---|
-| 함께한 사람에게 닉네임·얼굴만 | `AGENTS.md` "지켜야 할 원칙" |
-| 참여자가 보탠 공개 전 질문의 글은 초대 링크를 연 누구에게나 | `docs/architecture/contracts/seasons.md:587`(`InviteSeason`은 바뀌지 않음), `docs/product/requirements/participant-questions.md` Q-737-4 이유 |
+| 참여자 = 다른 사람에게 보이는 답을 남긴 사람. 공개일 뒤에 남긴 사람도 포함 | `server/app/features/answers/rules.py:31-40,64-72` |
+| 초대 링크를 연 누구에게나: 주인 닉네임, 제목, 공개일, 함께한 사람 수, 닫힘 여부, 공개일 전 질문 글(보탠 질문 포함). 공개 뒤 공개일 질문 글 | `server/app/features/seasons/api.py:549-567`, `server/app/features/seasons/service.py:475,791`(QA 인용), `docs/architecture/contracts/seasons.md:587` |
+| 사람 정보는 닉네임·얼굴, 카카오 회원번호는 안 보임 | `AGENTS.md` "지켜야 할 원칙", 사실표 1절 카카오 회원번호(해시만 저장) |
+| 트리 장식 얼굴은 참여자·시즌 주인에게 | QA 12-26 지적(`server/app/features/answers/service.py` 시즌 요약). content-writer는 이 줄을 다시 읽지 않았다 |
+| 아지트는 공개된 함께한 시즌만, 지운 시즌·혼자 시즌 제외 | `server/app/features/azits/service.py:247-261`(`_joint_where`) |
 | 보탠 사람 닉네임은 함께한 사람·시즌 주인에게만 | `docs/architecture/contracts/seasons.md:585-587`, `docs/architecture/contracts/answers.md:519,531` |
 | 공개 전 답 서버 비공개, 공개 뒤 참여자·주인만, 나만 보기는 작성자만 | `docs/architecture/contracts/answers.md:25-33` |
 | 한마디·말풍선·기념품·트리 장식 | 사실표 3절, `docs/architecture/contracts/comments.md:79-80`, `docs/architecture/contracts/azits.md:92,125-132,194,231` |
@@ -103,8 +108,12 @@
 | Cloudflare: 웹 화면·API 요청 전달, IP 등 통신 정보를 다룸 | 사실표 5절 API 앞단·웹 호스팅, 조사 3-2(한국 부속서) |
 | Cloudflare 보관은 정해진 날 수 없음 | 조사 3-2 보관 기간(Cloudflare 정책 문장) |
 | Worker 요청 기록·추적 끔, 실패 때만 `{event, reason}` 한 줄 | PM 12-26(Worker 요청 기록 끔), `infra/worker/wrangler.toml`, 결정(12-21), `docs/ops/logging.md` "Worker 로그 (#647)" |
-| Web Analytics: 항목, `/i/` 제외, 원본 7일·줄여 보관·조회 6개월 | `docs/ops/analytics.md` "처리방침에 쓸 사실", 조사 3-1, PM 12-26(운영에서 켜짐) |
+| Web Analytics: 항목, 원본 7일·줄여 보관·조회 6개월 | `docs/ops/analytics.md` "처리방침에 쓸 사실", 조사 3-1, PM 12-26(운영에서 켜짐) |
+| Web Analytics는 "주소에 이용자 정보가 들어가지 않는 화면"에서만 보냄. 보내는 값은 "처음 불러온 주소"가 아니라 "화면 주소" | PM 12-26(#787 고친 뒤의 사실). 지금 코드는 `/i/`만 막는다(`web/src/lib/platform/analytics.ts:2-3,22,33-38`, QA 12-26). #787 배포 뒤에 게시 |
+| Worker 요청 기록·추적 끔, 실패 땐 이유 한 줄 | 위 행과 같음. 본문은 서버 내부 말을 쉬운 말로 바꿈 |
 | 카카오는 위탁 아님 | 결정(12-21) |
+| 응답에 NEL·`Report-To: cf-nel`이 붙고 브라우저가 실패 보고를 nel.cloudflare.com으로 보낼 수 있음 | PM 12-26(운영 두 주소 응답 헤더, success_fraction 0.0, max_age 604800). 보고 내용은 미확인 |
+| 로그인하지 않은 요청 셋에 Set-Cookie 없음(10절은 서비스가 직접 쓰는 것만 적음) | PM 12-26(웹 첫 화면, `/health`, `/auth/methods` 응답) |
 
 ## 9절 국외 이전
 
@@ -122,7 +131,9 @@
 | 본문 사실 | 근거 |
 |---|---|
 | 쿠키 두 개와 속성·기간 | `server/app/features/auth/web_session.py:29-30,79-89`, `server/app/features/auth/kakao_state.py:7-13,37-58` |
-| 기기 저장소 항목 | 사실표 6절 |
+| 기기 저장소 항목과 들어 있는 것(`draft:`: 본문·계정 고유 번호·고친 시각·이름에 초대 코드, `seen:` 일부에 초대 코드, `kakaoReturn`: 돌아갈 주소·초대 코드·질문 번호) | 사실표 6절, `web/src/lib/platform/types.ts:21-30`, `web/src/lib/features/answer/draft.ts:60`, `web/src/lib/features/yard/bubbles.ts:12-13`, `web/src/lib/platform/web/tab.ts:23-30` |
+| `draft:` 지우기: 30일 지난 글은 그 브라우저에서 서비스를 열면(시작 때) 지움, 다른 계정으로 로그인하면 앞 계정의 글을 지움 | `web/src/lib/features/answer/drafts.ts:25-31` |
+| `sveltekit:…` 임시 저장소: 화면 상태, 입력하던 초대 코드 | QA 12-26(운영 번들 키 이름), `web/src/lib/features/season/CodeEntry.svelte:28-33`. 저장된 값은 열어 보지 않음 |
 | 측정용 쿠키·기기 id 없음 | 사실표 "없음을 확인한 것" |
 | Web Analytics는 쿠키·기기 저장소 없음 | 조사 3-1(`cloudflare.com/web-analytics/`) |
 | 브라우저 경로 5개 | 조사 2절(확인 표시가 있는 것만. Firefox·삼성 인터넷 제외) |
@@ -134,7 +145,8 @@
 |---|---|
 | 행태정보 기록 항목, 끄는 설정 없음 | 사실표 4절 클라이언트 보고, 결정(12-21), `docs/product/requirements/measurement-and-errors.md:255-260` |
 | 시각·시즌 번호·요청 번호로 이어질 수 있음, 웹 오류 메시지 거르기 | `server/app/features/client_reports/api.py:126-138,409-416,477-505` |
-| 앱에서 할 수 있는 일(바꾸기·고치기·지우기·보탠 질문 고치기) | 사실표 2·3절, `docs/architecture/contracts/seasons.md` "질문 보태기 (#737)" |
+| 앱에서 할 수 있는 일(바꾸기·고치기·지우기) | 사실표 2·3절 |
+| 보탠 질문 고치기·지우기 조건: 공개일 전, 시즌 열림, 보태기 마감 전, 답 없음, 마지막 남은 질문은 못 지움 | `server/app/features/seasons/service.py:1577-1586,1740-1763` |
 | 안전성 조치 | 사실표 1절(해시·쿠키 속성), `docs/architecture/contracts/answers.md:25-33` |
 | 보호책임자 장예진, 운영자, ask.retrospect@gmail.com | 결정(12-21) |
 | 구제 기관 3곳의 누리집·전화 | 조사 1절(개인정보위 안내와 각 기관 누리집 대조) |
