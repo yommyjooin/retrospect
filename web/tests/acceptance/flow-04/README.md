@@ -282,6 +282,8 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | 38 | (관) `tab_and_the_screen_follow_the_same_button_order`, (만) `tab_goes_text_zone_save_fold_move_then_remove_and_escape_folds` |
 | 39, 40 | (만) `leaving_{an_edited_text,a_changed_zone,a_typed_add_field}_by_{fold,escape,another_row,an_add_row,next,back,quit,browser_back}_asks_once_and_keep_editing_keeps_it`, `quitting_after_a_saved_change_asks_to_discard_and_then_asks_to_stop_making_the_season`, `removing_an_edited_row_asks_first_…` |
 | 41 | (관) `leaving_{an_edited_row,a_typed_add_field}_by_{the_head_arrow,browser_back}_asks_once_and_discard_goes_there` |
+| "저장하지 않은 글이 있을 때"의 "가려던 곳으로 간다" | (만)(관) `discarding_after_browser_{back_two,forward}_lands_on_that_exact_history_entry` |
+| 같은 절의 "마지막 질문은 안내 시트가 먼저" | (관) `{archive,delete}_on_an_edited_last_row_shows_only_the_guide_…`, `swiping_the_last_{unanswered,answered}_row_with_a_typed_add_field_…` |
 | 42 | (관) `archiving_an_edited_row_asks_to_discard_first_…`, `swiping_another_row_to_archive_with_unsaved_text_…` |
 | 43 | (관) `deleting_an_edited_row_shows_only_the_delete_sheet_…`, `deleting_another_row_by_swiping_keeps_the_unsaved_text` |
 | 44 | (만) `leaving_an_unchanged_row_by_…_does_not_ask_to_discard`, (관) `leaving_with_an_unchanged_open_row_asks_nothing` |

@@ -3,7 +3,7 @@
 // 셀렉터는 역할·접근 가능한 이름·명세 문구만 쓴다. 가안 문구는 아래 COPY 한 곳에만 둔다(content-writer가 바꾸면 여기만 고친다).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { installApi, q, type FakeApi, type SeedSeason, type Zone } from './fake-api';
-import { manageRow, setYearEndQuestions, toStep2 } from './helpers';
+import { manageRow, newSeasonEntry, setYearEndQuestions, toStep2 } from './helpers';
 
 // --- 문구 ---
 export const COPY = {
@@ -168,6 +168,51 @@ export async function openAdd(page: Page, zone: Zone): Promise<void> {
 
 /** 브라우저 뒤로. 막힌 이동도 있으므로 이동이 끝나기를 기다리지 않는다 */
 export const browserBack = (p: Page) => p.evaluate(() => history.back());
+
+/** 앱 안의 이동: 화면에 링크를 하나 두고 누른다(어느 화면에 어떤 링크가 있는지에 기대지 않는다) */
+export async function followLink(page: Page, path: string): Promise<void> {
+	await page.evaluate((href) => {
+		const a = document.createElement('a');
+		a.href = href;
+		document.body.append(a);
+		a.click();
+		a.remove();
+	}, path);
+	await expect.poll(() => new URL(page.url()).pathname).toBe(path);
+}
+/**
+ * 방문 기록을 /seasons → /azit → target → /more로 만들고 target으로 돌아와 선다.
+ * 뒤로 두 칸은 /seasons, 앞으로는 /more다
+ */
+export async function standInHistory(page: Page, target: string): Promise<void> {
+	await page.goto('/seasons');
+	// 앱이 켜진 뒤에 누른다. 그 전에 누르면 문서를 새로 열어 앱 안의 이동이 아니다
+	await expect(newSeasonEntry(page).first()).toBeVisible();
+	await page.evaluate(() => ((window as unknown as { __same: boolean }).__same = true));
+	await followLink(page, '/azit');
+	await followLink(page, target);
+	await followLink(page, '/more');
+	await browserBack(page);
+	await expect.poll(() => new URL(page.url()).pathname).toBe(target);
+	expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same), '문서가 하나다').toBe(true);
+}
+/**
+ * 저장하지 않은 글이 있는 채 브라우저로 떠난다: 버리기 확인 → 가려던 바로 그 칸에 선다. 방문 기록에 새 칸이 생기지 않는다
+ */
+export async function expectExactHistoryMove(page: Page, way: 'back_two' | 'forward', target: string) {
+	const path = () => new URL(page.url()).pathname;
+	const length = () => page.evaluate(() => history.length);
+	const go = (n: number) => page.evaluate((d) => history.go(d), n);
+	const before = await length();
+	await go(way === 'back_two' ? -2 : 1);
+	await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
+	await expect.poll(path).toBe(way === 'back_two' ? '/seasons' : '/more');
+	await expect(anySheet(page)).toHaveCount(0);
+	expect(await length(), '방문 기록이 늘지 않는다').toBe(before);
+	// 옆 칸이 그대로다: 새 주소로 간 것이 아니라 그 칸으로 옮겨 섰다
+	await go(way === 'back_two' ? 1 : -1);
+	await expect.poll(path).toBe(way === 'back_two' ? '/azit' : target);
+}
 
 // --- 시트와 알림 ---
 export const sheet = (p: Page, title: string) =>

@@ -41,6 +41,7 @@ import {
 	anySwiped,
 	boxOf,
 	browserBack,
+	expectExactHistoryMove,
 	expectOrder,
 	field,
 	fold,
@@ -54,6 +55,7 @@ import {
 	row,
 	save,
 	sheet,
+	standInHistory,
 	swipe,
 	swiped,
 	tabKey,
@@ -312,6 +314,18 @@ test.describe('unsaved text', () => {
 			await way.leave(page);
 			await way.then(page);
 			await expect(discard(page)).toHaveCount(0);
+		});
+	}
+
+	for (const way of ['back_two', 'forward'] as const) {
+		test(`discarding_after_browser_${way}_lands_on_that_exact_history_entry`, async ({ page }) => {
+			await openCreate(page);
+			await standInHistory(page, '/seasons/new');
+			await setCard(page, '연말 회고').click();
+			await next(page).click();
+			await openRow(page, A.text);
+			await field(page).fill(UNSAVED);
+			await expectExactHistoryMove(page, way, '/seasons/new');
 		});
 	}
 

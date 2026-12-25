@@ -29,6 +29,7 @@ import {
 	bodies,
 	boxOf,
 	browserBack,
+	expectExactHistoryMove,
 	deletes,
 	expectKept,
 	expectOrder,
@@ -48,6 +49,7 @@ import {
 	save,
 	sheet,
 	showAgain,
+	standInHistory,
 	swipe,
 	swiped,
 	tabKey,
@@ -333,6 +335,19 @@ test.describe('open row', () => {
 				expect(writes(api)).toHaveLength(0);
 			});
 		}
+	}
+
+	for (const way of ['back_two', 'forward'] as const) {
+		test(`discarding_after_browser_${way}_lands_on_that_exact_history_entry`, async ({ page }) => {
+			const api = await openManage(page);
+			const target = `/i/${api.season.invite_code}/manage`;
+			await standInHistory(page, target);
+			await manageRow(page, '질문').click();
+			await openRow(page, A.text);
+			await field(page).fill('버리면 안 되는 글은?');
+			await expectExactHistoryMove(page, way, target);
+			expect(writes(api)).toHaveLength(0);
+		});
 	}
 
 	test('leaving_with_an_unchanged_open_row_asks_nothing', async ({ page }) => {
@@ -648,8 +663,10 @@ test.describe('archiving', () => {
 		await field(page).fill('되돌리는 동안 고친 글은?');
 		await undo(page).click();
 		await expect.poll(() => patches(api).length).toBe(2);
+		await expect(save(page), '응답 전에는 [저장]이 꺼져 있다').toBeDisabled();
 		await save(page).evaluate((el) => (el as HTMLButtonElement).click());
 		await frames(page);
+		await expect(alertLine(page), '보내지 않은 저장을 실패했다고 말하지 않는다').toHaveCount(0);
 		expect(bodies(patches(api)), '요청 중에는 [저장]이 보내지 않는다').toEqual([{ archived: true }, { archived: false }]);
 		release();
 		await expect(row(page, B.text)).toBeVisible();
@@ -702,6 +719,46 @@ test.describe('the last visible question', () => {
 			await expect(lastGuide(page)).toHaveCount(0);
 			await expect(row(page, x.text)).toBeFocused();
 			await expect(inList(page, /^(지우기|보관하기)$/)).toHaveCount(0);
+			expect(writes(api)).toHaveLength(0);
+		});
+	}
+
+	for (const [id, press] of [
+		['archive', archive],
+		['delete', del]
+	] as const) {
+		test(`${id}_on_an_edited_last_row_shows_only_the_guide_and_keeps_the_text`, async ({ page }) => {
+			const api = await openManage(page, only);
+			await openRow(page, A.text);
+			await field(page).fill('버리면 안 되는 글은?');
+			await press(page).click();
+			await expect(lastGuide(page)).toBeVisible();
+			await expect(anySheet(page)).toHaveCount(1);
+			await inSheet(lastGuide(page), '그대로 두기').click();
+			await expect(anySheet(page)).toHaveCount(0);
+			await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
+			expect(writes(api)).toHaveLength(0);
+		});
+	}
+
+	for (const [id, x] of [
+		['unanswered', A],
+		['answered', B]
+	] as const) {
+		test(`swiping_the_last_${id}_row_with_a_typed_add_field_shows_only_the_guide_and_keeps_the_text`, async ({
+			page,
+			browserName
+		}) => {
+			test.skip(browserName !== 'chromium', CHROMIUM_TOUCH);
+			const api = await openManage(page, { questions: [{ ...x }, { ...G }] });
+			await openAdd(page, 'future');
+			await field(page).fill('버리면 안 되는 새 글은?');
+			await swipe(page, x.text, 0.7);
+			await expect(lastGuide(page)).toBeVisible();
+			await expect(anySheet(page)).toHaveCount(1);
+			await inSheet(lastGuide(page), '그대로 두기').click();
+			await expect(anySheet(page)).toHaveCount(0);
+			await expect(field(page)).toHaveValue('버리면 안 되는 새 글은?');
 			expect(writes(api)).toHaveLength(0);
 		});
 	}
