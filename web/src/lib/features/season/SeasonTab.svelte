@@ -2,7 +2,7 @@
   시즌 탭(web-client.md 1-2 `/seasons`, flows 14, design/current/flow-14-season-tab.md 14-1–14-4, 이슈 #260).
   위: 제목 "시즌" + 버튼 둘(주 "새 시즌 만들기", 보조 "초대 코드로 들어가기"). 로딩·실패 중에도 쓸 수 있다.
   아래(상태 하나): 불러오는 중(`ScreenDots`: 뷰포트 가운데 점 셋, 보이는 글 없음, 화면 읽기 "불러오는 중". 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
-  빈 상태(눈 마당 + 트리 + 말풍선) / "참여 중" 카드 목록(공개일 가까운 순, 카드 = 링크 하나).
+  빈 상태(눈 마당 + 트리 + 말풍선) / "참여 중" 카드 목록(공개일 가까운 순, 카드 = 링크 하나) + "지난 시즌" 카드 목록(#293, 서버 stage `past`, 공개일 늦은 순, 같은 카드 부품). 둘 다 없을 때만 빈 상태.
   숫자(남은 날·사람 수·답 수·시즌 수)는 그리지 않는다. 닫힌 시즌(`closed`)은 칩 "답 받기 멈춤"(점선 테두리, #360). 401은 onunauthorized(웹 첫 주소로).
   여러 페이지 중 하나라도 실패하면 받은 카드를 버리고 실패 화면. 다시 시도는 첫 페이지부터(PM 정리 13).
   아래 탭 바는 라우트가 얹는다(이 화면은 탭 높이만큼 아래를 비운다).
@@ -95,36 +95,48 @@
 			</Scene>
 		</div>
 	{:else}
+		{@const active = view.cards.filter((c) => !c.past)}
+		{@const past = view.cards.filter((c) => c.past)}
 		<div class="body">
-			<h2 class="sec">{messages.tab.listHeading}</h2>
-			<ul class="list">
-				{#each view.cards as card (card.code)}
-					<li>
-						<a class="card surface-paper" href={href(card.code)} aria-label={cardLabel(card)}>
-							<span class="ic" aria-hidden="true">
-								<svg width="27" height="27" viewBox="0 0 9 9" shape-rendering="crispEdges" focusable="false"
-									><path
-										d="M4 0h1v1H4zM3 1h3v1H3zM2 2h5v1H2zM3 3h3v1H3zM1 4h7v1H1zM2 5h5v1H2zM0 6h9v1H0zM4 7h1v2H4z"
-										fill="currentColor"
-									/></svg
-								>
-							</span>
-							<span class="tx" aria-hidden="true">
-								<b>{card.title}</b>
-								<span class="chips">
-									<span class="chip">{chipText(card)}</span>
-									{#if card.closed}<span class="chip closed">{CLOSED_CHIP}</span>{/if}
-									{#if card.owner}<span class="chip mine">{OWNER_CHIP}</span>{/if}
-								</span>
-							</span>
-							<span class="chev" aria-hidden="true">›</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
+			{#if active.length > 0}
+				<h2 class="sec">{messages.tab.listHeading}</h2>
+				{@render list(active)}
+			{/if}
+			{#if past.length > 0}
+				<h2 class="sec" class:later={active.length > 0}>{messages.tab.pastHeading}</h2>
+				{@render list(past)}
+			{/if}
 		</div>
 	{/if}
 </main>
+
+{#snippet list(cards: SeasonCard[])}
+	<ul class="list">
+		{#each cards as card (card.code)}
+			<li>
+				<a class="card surface-paper" href={href(card.code)} aria-label={cardLabel(card)}>
+					<span class="ic" aria-hidden="true">
+						<svg width="27" height="27" viewBox="0 0 9 9" shape-rendering="crispEdges" focusable="false"
+							><path
+								d="M4 0h1v1H4zM3 1h3v1H3zM2 2h5v1H2zM3 3h3v1H3zM1 4h7v1H1zM2 5h5v1H2zM0 6h9v1H0zM4 7h1v2H4z"
+								fill="currentColor"
+							/></svg
+						>
+					</span>
+					<span class="tx" aria-hidden="true">
+						<b>{card.title}</b>
+						<span class="chips">
+							<span class="chip">{chipText(card)}</span>
+							{#if card.closed && !card.past}<span class="chip closed">{CLOSED_CHIP}</span>{/if}
+							{#if card.owner}<span class="chip mine">{OWNER_CHIP}</span>{/if}
+						</span>
+					</span>
+					<span class="chev" aria-hidden="true">›</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 <style>
 	.tab {
@@ -178,6 +190,9 @@
 		margin: 4px 0 12px;
 		font: var(--t-label);
 		color: var(--tx-sub);
+	}
+	.sec.later {
+		margin-top: 24px;
 	}
 	.list {
 		display: flex;
