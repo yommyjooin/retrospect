@@ -178,6 +178,7 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			return;
 		}
 		const before = auth.userId;
+		const wasIn = auth.status === 'in';
 		if (before !== res.data.user.id) {
 			epoch += 1;
 			clearLists();
@@ -201,7 +202,11 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			auth.status = 'in';
 			auth.checkFailed = false;
 		}
-		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) emitLogin(auth.userId, mark.from ?? 'check');
+		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
+			// 다른 탭 알림 길에서는 이 탭이 로그아웃을 모른 채 다른 계정이 된 것인지도 싣는다(#754 14)
+			if (mark.from === 'other-tab') emitLogin(auth.userId, 'other-tab', { replaced: wasIn && before !== null && before !== auth.userId });
+			else emitLogin(auth.userId, mark.from ?? 'check');
+		}
 		unannounced = null;
 	} catch (error) {
 		// 취소된 요청(AbortError)은 중단이다: 상태를 바꾸지 않는다

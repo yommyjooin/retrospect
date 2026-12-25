@@ -8,7 +8,7 @@ import { createDraftStore, type DraftStore } from './draft';
 let store: Promise<DraftStore> | null = null;
 
 /** 로그인을 알게 됐고, 저장소가 메모리로 아는 다른 계정의 글을 이미 정리했다(#754) */
-export type DraftsLogin = { readonly userId: string; readonly from: LoginFrom };
+export type DraftsLogin = { readonly userId: string; readonly from: LoginFrom; readonly replaced?: boolean };
 const afterLogin = new Set<(e: DraftsLogin) => void>();
 
 /**
@@ -25,9 +25,9 @@ export function drafts(): Promise<DraftStore> {
 	store ??= getPlatform().then((platform) => {
 		const s = createDraftStore({ storage: platform.storage, lifecycle: platform.lifecycle });
 		void s.purgeExpired();
-		onLogin((userId, from) => {
+		onLogin((userId, from, extra) => {
 			void s.onLogin(userId).catch(() => undefined);
-			for (const l of [...afterLogin]) l({ userId, from });
+			for (const l of [...afterLogin]) l({ userId, from, replaced: extra?.replaced });
 		});
 		onLogout(() => void s.clearAll());
 		return s;

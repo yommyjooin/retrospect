@@ -347,10 +347,13 @@
 			return;
 		}
 		data.reset();
-		const [res] = await Promise.all([loadInvite(code), checkSession()]);
+		const invite = loadInvite(code);
+		await checkSession();
 		if (run !== enterRun) return;
-		// 세션 확인이 끝나 로그인을 알았다: 이 열기가 기준으로 삼는 표를 갱신한다
+		// 세션 확인이 끝나 로그인을 알았다: 이 열기가 기준으로 삼는 표다. 초대 조회가 아직 멈춰 있어도 로그인이 바뀌면 효과가 다시 연다(문장 21)
 		entering = { raw, ticket: data.ticket() };
+		const res = await invite;
+		if (run !== enterRun) return;
 		source = 'invite';
 		gone = null;
 		if (res.kind === 'not_found') {
@@ -503,7 +506,7 @@
 
 	/**
 	 * 쌓인 기록이 모두 돌아가 마당만 보일 때까지 기다린다(#754). 신호는 기록의 변화다(시계로 짐작하지 않는다).
-	 * 기다리는 사이 사람이 더 깊은 곳으로 들어가면(시트를 다시 열기 등) 거짓으로 끝나 연출을 열지 않는다: 사람이 연 화면 위에 연출을 얹지 않는다.
+	 * 기록이 곧바로 비지 않고 다른 모양이 되면(사람이 시트를 열거나 닫아 중간에 머묾) 거짓으로 끝나 연출을 열지 않는다: 사람이 연 화면 위에 나중에 연출을 얹지 않는다.
 	 * 이 화면이 닫혀도 거짓으로 끝난다
 	 */
 	let idleWaiters: { low: number; done: (idle: boolean) => void }[] = [];
@@ -517,11 +520,8 @@
 		untrack(() => {
 			idleWaiters = idleWaiters.filter((w) => {
 				if (depth === 0) w.done(true);
-				else if (depth > w.low) w.done(false);
-				else {
-					w.low = depth;
-					return true;
-				}
+				else if (depth !== w.low) w.done(false);
+				else return true;
 				return false;
 			});
 		});
@@ -639,7 +639,16 @@
 		if (now === 'anon' || writeHold || !data.stale) return;
 		untrack(() => {
 			if (source !== 'invite' || view !== 'yard' || entering !== null || season === null || data.loading) return;
-			void data.refresh(season.code, { revealed, join: true });
+			const code = season.code;
+			const ticket = data.ticket();
+			void data.refresh(code, { revealed, join: true }).then((ok) => {
+				if (ok || ticket !== data.ticket() || season?.code !== code) return;
+				// 요약 404는 링크 오류 화면, 끊김·5xx는 토스트 + 다시 시도(명세 "새 모습을 받는 동안"). 남기기 실패 띠·토스트가 있으면 겹치지 않는다
+				if (data.lastSummary === 'not_found') view = 'link_error';
+				else if (data.lastSummary === 'offline' && !failedBand && !alreadyBand && toast === null) {
+					retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'summary' };
+				}
+			});
 		});
 	});
 
@@ -1394,7 +1403,7 @@
 	}
 
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
-	let retryToast = $state<{ text: string; key: number } | null>(null);
+	let retryToast = $state<{ text: string; key: number; retry?: 'summary' } | null>(null);
 	async function pressReadLogin() {
 		if (auth.status === 'unknown' && auth.checkFailed && season) {
 			const code = season.code;
@@ -1908,13 +1917,13 @@
 	let orphan = $state<{ toast: boolean; keepSheet: boolean } | null>(null);
 	/** 이 글쓰기를 연 때의 계정(없으면 null). 내 답 읽기·고치기의 주인이다: 그 답은 이 계정의 것이다("글의 주인" 표) */
 	let writerOwner: string | null = null;
-	let writerWasOpen = false;
+	let writerKey = '';
 	$effect(() => {
-		const open = writer !== null;
+		// 글쓰기가 바뀌었다(열림, 다른 질문, 다른 답으로 바뀜): 그때의 계정이 주인이다. 닫으면 잊는다
+		const key = writer === null ? '' : `${writer.question.id}|${writer.mine?.id ?? ''}`;
 		untrack(() => {
-			if (open && !writerWasOpen) writerOwner = auth.userId;
-			else if (!open) writerOwner = null;
-			writerWasOpen = open;
+			if (key !== writerKey) writerOwner = key === '' ? null : (auth.status === 'in' ? auth.userId : writerOwner);
+			writerKey = key;
 		});
 	});
 
@@ -1937,10 +1946,15 @@
 	}
 
 	$effect(() =>
-		onDraftsLogin(({ userId, from }) => {
+		onDraftsLogin(({ userId, from, replaced }) => {
 			// 세션 확인이 로그아웃을 모른 채 다른 계정을 알려 줬다(14): 앞 계정의 것을 모두 없애고(로그아웃 모습) 지금 계정을 받는다. 글은 아래가 가른다
+			// 로그아웃을 모른 채(이 탭이 계속 로그인 상태였다) 다른 계정이 됐다: 알게 된 길이 다른 탭의 로그인 알림이어도 14다(15가 아니다). 이 탭의 로그인(12)은 아니다
 			const previous = data.accountId;
-			if (from === 'check' && previous !== null && previous !== userId) showLoggedOutLook(true);
+			if (previous !== null && previous !== userId) {
+				if (from === 'check') showLoggedOutLook(true);
+				// 다른 탭의 로그인으로 알게 됐다: 15와 같게 열린 시트는 두고(글쓰기만 아래가 가른다) 앞 계정의 화면 상태만 비운다. 연출은 새 계정의 요약이 다시 정한다
+				else if (from === 'other-tab' && replaced === true) showAccountReplaced();
+			}
 			if (!writer) return;
 			const toast = from === 'this-tab';
 			orphanDecision = textIsOtherAccounts(userId).then((other) => {
@@ -2018,6 +2032,16 @@
 		writer = null;
 		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
 		if (!leavingForFirstAddress()) backToYard();
+	}
+
+	/** 로그아웃을 모른 채 다른 탭이 다른 계정으로 로그인했다(#754 14, 다른 탭 알림 길): 시트는 두고 앞 계정에 묶인 화면 상태만 비운다 */
+	function showAccountReplaced() {
+		resetListDraft(listDraft);
+		center = null;
+		firstReveal = false;
+		tourOn = false;
+		replaceNext = null;
+		editBase = null;
 	}
 
 	let seenTabLogouts = auth.tabLogouts;
@@ -2341,7 +2365,10 @@
 <ActionToast
 	text={retryToast?.text ?? null}
 	key={retryToast?.key}
-	action={{ label: commonMessages.retry, onclick: () => void pressReadLogin() }}
+	action={{
+		label: commonMessages.retry,
+		onclick: () => (retryToast?.retry === 'summary' && season ? void refreshViewer(season.code, false) : void pressReadLogin())
+	}}
 	onhide={() => (retryToast = null)}
 />
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />

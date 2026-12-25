@@ -41,6 +41,7 @@ export class YardData {
 	#inflight: { readonly ticket: string; readonly promise: Promise<boolean> } | null = null;
 	/** 가장 늦게 나간 `refresh`의 순서 */
 	#lastRefresh = 0;
+	#lastSummary: 'ok' | 'offline' | 'not_found' | 'unauthorized' | null = null;
 	readonly #loaders: YardLoaders;
 
 	constructor(loaders: YardLoaders) {
@@ -128,6 +129,11 @@ export class YardData {
 		return this.#box.ticket !== loginTicket();
 	}
 
+	/** 마지막으로 쓴 `refresh`의 요약 결과. 못 받은 까닭을 화면이 가른다(끊김은 토스트, 404는 링크 오류 화면) */
+	get lastSummary(): 'ok' | 'offline' | 'not_found' | 'unauthorized' | null {
+		return this.#lastSummary;
+	}
+
 	/** 지금 로그인 표로 나간 `refresh`가 돌고 있다 */
 	get loading(): boolean {
 		return this.#inflight !== null && this.#inflight.ticket === loginTicket();
@@ -149,6 +155,7 @@ export class YardData {
 		const keep = opts.keep === true;
 		const v = await this.#loaders.loadViewer(code);
 		if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
+		this.#lastSummary = v.kind === 'ok' ? 'ok' : v.kind === 'offline' ? 'offline' : v.kind;
 		if (v.kind === 'unauthorized') {
 			markLoggedOut();
 			return false;
