@@ -136,6 +136,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/analytics/invite-leak.e2e.ts');
+		expect(e2e).toContain('acceptance/analytics/allowlist.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
