@@ -46,6 +46,11 @@
 | 연출을 안 본 함께한 사람: 한 번 | `yard` `a_member_who_has_not_seen_the_reveal_gets_it_once` |
 | 요약을 받는 중은 불러오기, 실패는 실패 화면 | `ended-card` "while the summary is not here" 여섯 |
 
+| 카드일 때 질문·답·닉네임이 어떤 길로도 DOM에 없음 | `card-only`: 카카오 취소·실패·성공, 거절 뒤 앞으로·뒤로·새로고침, 열려 있던 읽기 시트·넘겨보기 뒤 다른 탭 로그아웃, 나만 보는 답을 연 채 새로고침, 기기 시계가 공개일보다 늦음 |
+| 로그인했고 요약이 없으면 불러오기, 못 받으면 실패 화면. 카드는 한 프레임도 없음 | `summary-missing`: 카드에서 로그인, 카드의 로그인을 눌렀는데 이미 로그인됨, 남기기 로그인 사이 전환, 다른 탭 로그인(저마다 `503`과 끊김) |
+| 읽기 시트의 로그인을 눌렀는데 이미 로그인됨 × 받은 요약의 단계가 past | `summary-missing` "the read sheet login finds a live session …" 둘 |
+| 카드에 ← 없음 | `helpers.ts` `expectEndedCard`(카드를 보는 모든 시험) |
+
 ### 지난 시즌의 답 동작
 
 | 명세 | 시험 |
@@ -65,6 +70,11 @@
 | 로그인·닉네임 짓기 사이 | `turned-past` "while logging in to leave" 셋 |
 | 응답이 끊겼지만 저장됨 | `turned-past` `an_answer_saved_before_the_reply_was_lost_…` |
 
+| 거절로 카드가 되면 초점이 카드 제목 | `card-only` `focus_is_on_the_card_title*` 둘, `refused_edit_shows_the_card_…` |
+| 내 답이 나만 보는 답뿐인 사람의 고치기 거절: 카드 + 토스트 한 번 | `card-only` `refused_edit_shows_the_card_with_one_sentence_…` |
+| 다른 질문으로 옮긴 뒤 앞 요청의 거절이 옴: 토스트 한 번, 지난 시즌 모양, 두 글 모두 기기에 | `card-only` "the refusal of an answer arrives after moving …" 둘 |
+| 거절된 나만 보는 답을 이어서 다시 보이기: `{is_private:false}`만 | `turned-past`, `other-screens` `a_private_answer_whose_edit_was_refused_…` |
+
 ### 그 밖
 
 | 명세 | 시험 |
@@ -78,5 +88,5 @@
 
 - 요청이 전환 시각 앞뒤에 닿는 때, 두 기기에서 간격 바꾸기: 서버 시험.
 - 시즌 탭을 연 채 전환됨: `../past-season-tab-293`.
-- 카드와 칩의 그림(색, 여백), 카드의 ← 유무(명세에 없다).
-- 지난 시즌에서 "함께한 사람에게도 보이기" 뒤의 토스트 글, 로그인 사이 전환 때 카드와 함께 뜨는 토스트(명세에 없다).
+- 카드와 칩의 그림(색, 여백).
+- 지난 시즌에서 "함께한 사람에게도 보이기" 뒤의 토스트 글(명세에 없다).

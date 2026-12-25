@@ -33,7 +33,7 @@ import { installApi as installManage, type SeedSeason } from '../flow-04/fake-ap
 import { closeSeason } from '../flow-04/helpers';
 import { markTourSeen } from '../tour-seen';
 import { cardButton, onePage } from '../season-view/helpers';
-import { PAST_ON_EDIT, SHARE_AGAIN, runTimers, withSeasonKeys, type Stage } from './helpers';
+import { PAST_ON_EDIT, SHARE_AGAIN, expectFocusSomewhere, runTimers, shareAgain, withSeasonKeys, type Stage } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -129,6 +129,26 @@ test.describe('diary answer actions', () => {
 		await runTimers(page);
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(1);
 		expect(api.answer(QB1).body).toBe(BB1);
+	});
+
+	test('a_private_answer_whose_edit_was_refused_can_be_shown_again_without_the_refused_text', async ({ page }) => {
+		const { api, setStage } = await openDiarySeason(page, 'revealed', [book(TWO)]);
+		await chooseAction(page, QB2, ROW_EDIT);
+		await paper(page).fill('거절될 글');
+		setStage('past');
+		await saveButton(page).click();
+		await expect(toast(page, PAST_ON_EDIT)).toBeVisible();
+		await expectReadOnlyWriter(page, BB2);
+		await expectFocusSomewhere(page);
+		await shareAgain(page).click();
+		await expect.poll(() => api.answer(QB2).is_private).toBe(false);
+		await runTimers(page);
+		expect(api.callsTo('PATCH /answers/{answer_id}').map((c) => c.body)).toEqual([
+			{ body: '거절될 글' },
+			{ is_private: false }
+		]);
+		expect(api.answer(QB2).body).toBe(BB2);
+		await expectFocusSomewhere(page);
 	});
 
 	test('a_past_yard_opened_from_the_diary_goes_back_to_the_diary', async ({ page }) => {

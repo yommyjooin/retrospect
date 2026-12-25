@@ -40,6 +40,9 @@ import {
 	writeLines
 } from '../flow-03/helpers';
 import { installReadSheetApi, type ReadSheetLoginOptions } from '../read-sheet-login/helpers';
+import { DISCONNECTED_TITLE } from '../flow-01c/helpers';
+import { watch } from '../login-change/helpers';
+import { YARD_LOADING_TEXT } from '../yard-loading/helpers';
 import { tour } from '../yard-tour/helpers';
 
 export type Stage = 'before_reveal' | 'revealed' | 'past';
@@ -241,6 +244,87 @@ export async function watchShown(page: Page, patterns: Record<string, string>): 
 	return () => [...seen];
 }
 
+/** 끝난 시즌 카드에 있으면 안 되는 글: 질문, 답, 닉네임 */
+const SECRETS = [
+	...QUESTIONS.map((x) => x.text),
+	...Object.values(BODY),
+	...PRIVATE_BODIES_OF_OTHERS,
+	SECRET,
+	'솔방울',
+	'하늘',
+	'가람',
+	'눈오리',
+	'다온'
+];
+const escapeForRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** watchShown에 넣는 무늬: 카드에 있으면 안 되는 글이 한 프레임이라도 나타남 */
+export const LEAKS: Record<string, string> = { leak: SECRETS.map(escapeForRe).join('|') };
+
+/** 지금부터 이 문서에 무늬가 한 번이라도 나타나는지 본다(watchShown과 달리 문서가 열린 뒤에 부른다) */
+export const watchFromNow = (page: Page, patterns: Record<string, string>) => watch(page, patterns);
+
+/** 카드만 있다: 시트·글쓰기·넘겨보기가 없고 시즌의 글이 DOM에 없다 */
+export async function expectOnlyCard(page: Page, who: Who, now?: string): Promise<void> {
+	await expectEndedCard(page, who, now);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.locator('textarea')).toHaveCount(0);
+	await expectNothingOfTheSeason(page);
+}
+
+/** 브라우저 "앞으로"·"뒤로"를 하고(갈 곳이 없으면 그대로) 요청과 그리기가 끝날 때까지 기다린다 */
+export async function travel(page: Page, to: 'forward' | 'back'): Promise<void> {
+	const tracker = trackApi(page);
+	await (to === 'forward' ? page.goForward() : page.goBack());
+	await settle(page, tracker);
+}
+
+export type Failure = 'unavailable' | 'cut';
+export const FAILURES: Failure[] = ['unavailable', 'cut'];
+export const failureReply = (f: Failure): Reply =>
+	f === 'cut' ? { status: 0, abort: true } : { status: 503, body: { error: 'unavailable' } };
+
+export interface MissingSummary {
+	/** 붙잡은 요약 요청 수 */
+	count: () => number;
+	/** 붙잡은 요약과 그 뒤의 요약이 모두 실패한다 */
+	fail: (f: Failure) => void;
+	/** 다시 평소 응답 */
+	heal: () => void;
+}
+/** 지금부터 요약의 응답을 붙잡는다. fail을 부르면 붙잡은 것부터 실패한다 */
+export function missSummary(api: FakeApi): MissingSummary {
+	const usual = api.overrides.get(SUMMARY);
+	let failure: Failure | null = null;
+	let release!: () => void;
+	const gate = new Promise<void>((done) => (release = done));
+	let n = 0;
+	api.on(SUMMARY, async (c, a) => {
+		n += 1;
+		await gate;
+		return failure === null ? usual?.(c, a) : failureReply(failure);
+	});
+	return {
+		count: () => n,
+		fail: (f) => {
+			failure = f;
+			release();
+		},
+		heal: () => (failure = null)
+	};
+}
+
+export const loadingYard = (p: Page) => p.getByText(YARD_LOADING_TEXT);
+export const failedYard = (p: Page) => p.getByText(DISCONNECTED_TITLE, { exact: true });
+export const retryYard = (p: Page) => p.getByRole('button', { name: '다시 시도하기', exact: true });
+
+/** 초점이 문서 바탕(<body>)에 떨어지지 않았다 */
+export const expectFocusSomewhere = (p: Page) =>
+	expect
+		.poll(() => p.evaluate(() => document.activeElement !== null && document.activeElement !== document.body), {
+			message: '초점이 <body>가 아니다'
+		})
+		.toBe(true);
+
 /** 페이지보다 먼저 심는다. 이 글의 상태 알림이 새로 나타난 횟수를 센다 */
 export async function countNotices(page: Page, text: string): Promise<() => number> {
 	let n = 0;
@@ -308,6 +392,8 @@ export async function expectEndedCard(page: Page, who: Who, now?: string): Promi
 	await expect(cardLogin(page)).toHaveCount(who === 'logged_in' ? 0 : 1);
 	await expect(anyTree(page)).toHaveCount(0);
 	await expect(inviteButtons(page)).toHaveCount(0);
+	// 카드에는 ←를 두지 않는다(09절, PM 12-26)
+	await expect(page.getByRole('button', { name: /^(뒤로|.*(목록|시즌)으로)$/ })).toHaveCount(0);
 }
 
 /** 카드 화면의 글, 이름, DOM 어디에도 질문·답·닉네임·사람 수가 없다 */

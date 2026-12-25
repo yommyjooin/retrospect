@@ -33,11 +33,13 @@ import {
 	YARD_PATH,
 	countNotices,
 	expectEndedCard,
+	expectFocusSomewhere,
 	expectPastYard,
 	installYard,
 	mine,
 	runTimers,
-	setSeason
+	setSeason,
+	shareAgain
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -137,6 +139,24 @@ test.describe('saving my answer', () => {
 	}
 });
 
+test('a_private_answer_whose_edit_was_refused_can_be_shown_again_without_the_refused_text', async ({ page }) => {
+	const api = await installYard(page, { ...MEMBER_WITH_PRIVATE, stage: 'revealed' });
+	await openYard(page);
+	await openReadSheet(page);
+	await openMyCardEditor(page, q(1), BODY.meQ1);
+	await replaceText(page, DRAFT);
+	setSeason(api, { stage: 'past' });
+	await saveButton(page).click();
+	await expect(toast(page, PAST_ON_EDIT)).toBeVisible();
+	await expectReadOnlyWriter(page, BODY.meQ1);
+	await expectFocusSomewhere(page);
+	await shareAgain(page).click();
+	await expect.poll(() => mine(api, q(1))?.is_private).toBe(false);
+	await runTimers(page);
+	expect(patchBodies(api)).toEqual([{ body: DRAFT }, { is_private: false }]);
+	expect(mine(api, q(1))?.body).toBe(BODY.meQ1);
+});
+
 test.describe('while logging in to leave', () => {
 	/** 로그인 안 한 사람이 공개 후 마당에서 새 답을 쓰고 남기기를 눌러 로그인 시트까지 간다 */
 	async function writeThenLogin(page: Page): Promise<void> {
@@ -152,6 +172,7 @@ test.describe('while logging in to leave', () => {
 		await writeThenLogin(page);
 		setSeason(api, { stage: 'past' });
 		await phoneLoginInSheet(page);
+		await expect(toast(page, PAST_ON_LEAVE)).toBeVisible();
 		await expectEndedCard(page, 'logged_in');
 		await expect(paper(page)).toHaveCount(0);
 		await runTimers(page);
@@ -168,6 +189,7 @@ test.describe('while logging in to leave', () => {
 		await nicknameField(page).fill('새벽별');
 		setSeason(api, { stage: 'past' });
 		await leaveWithName(page).click();
+		await expect(toast(page, PAST_ON_LEAVE)).toBeVisible();
 		await expectEndedCard(page, 'logged_in');
 		await runTimers(page);
 		expect(api.nickname).toBe('새벽별');
