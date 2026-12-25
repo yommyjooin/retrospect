@@ -1451,20 +1451,36 @@
 
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
 	let retryToast = $state<{ text: string; key: number; retry?: 'summary' } | null>(null);
-	let readLoginWaiting = false;
+	/** 읽기 시트의 로그인 링크가 확인을 기다리는 중(없으면 `null`). 읽기 시트를 닫으면 취소한다: 확인 결과로 로그인 시트를 열지 않는다(flows 1-C, #626) */
+	let readWait: AbortController | null = null;
+	$effect(() => {
+		if (sheetOpen) return;
+		untrack(() => {
+			readWait?.abort();
+			readWait = null;
+		});
+	});
 	async function pressReadLogin() {
+		const fromSheet = sheetOpen;
+		/** 누른 읽기 시트가 닫혔다(취소 effect보다 먼저 깰 때를 위해 바로도 본다) */
+		const closedSince = (press: AbortController) => press.signal.aborted || (fromSheet && !sheetOpen);
 		if (mustWaitForCheck() && season) {
-			// 세션 확인 중(#626): 도는 확인을 기다린다. 로그인함 → 시트 없이 마당을 다시 받음, 401 → 로그인 시트, 실패 → 토스트 + 다시 시도
-			if (readLoginWaiting) return;
-			readLoginWaiting = true;
+			// 세션 확인 중(#626): 도는 확인을 기다린다. 로그인함 → 시트 없이 마당을 다시 받음, 401 → 로그인 시트, 실패 → 토스트 + 다시 시도. 그 사이 시트를 닫으면 로그인함일 때만 마당을 다시 받는다
+			if (readWait) return;
+			const press = new AbortController();
+			readWait = press;
 			const code = season.code;
 			let end: 'stay' | 'failed' | 'stop';
 			try {
 				end = await waitForCheck(false);
 			} finally {
-				readLoginWaiting = false;
+				if (readWait === press) readWait = null;
 			}
 			if (end === 'stop') return;
+			if (closedSince(press)) {
+				if (auth.status === 'in') await refreshViewer(code, true, true);
+				return;
+			}
 			if (end === 'failed') {
 				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
 				return;
@@ -1475,11 +1491,19 @@
 			}
 		} else if (auth.status === 'unknown' && auth.checkFailed && season) {
 			const code = season.code;
-			await recheckSession();
+			if (readWait) return;
+			const press = new AbortController();
+			readWait = press;
+			try {
+				await recheckSession();
+			} finally {
+				if (readWait === press) readWait = null;
+			}
 			if ((auth.status as AuthStatus) === 'in') {
 				await refreshViewer(code, true, true);
 				return;
 			}
+			if (closedSince(press)) return;
 			if (auth.status === 'unknown') {
 				// 다시 확인도 실패: 로그인 시트 없이 토스트 + 다시 시도(1-A "마당을 본 뒤 네트워크 끊김")
 				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
