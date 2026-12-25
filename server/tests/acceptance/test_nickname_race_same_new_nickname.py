@@ -89,10 +89,11 @@ async def _wait_for[T](
     what: str,
     probe: Callable[[], Awaitable[T | None]],
     fail_if: Callable[[], str | None] = lambda: None,
+    last_seen: Callable[[], str] = lambda: "",
 ) -> T:
     """`probe()`가 None이 아닌 값을 돌려줄 때까지 기다린다.
 
-    상한(`WAIT_LIMIT`)을 넘거나 `fail_if()`가 이유를 돌려주면 실패한다.
+    상한(`WAIT_LIMIT`)을 넘거나 `fail_if()`가 이유를 돌려주면 `last_seen()`을 붙여 실패한다.
     """
     deadline = time.monotonic() + WAIT_LIMIT
     while True:
@@ -101,9 +102,9 @@ async def _wait_for[T](
             return found
         reason = fail_if()
         if reason is not None:
-            pytest.fail(f"{what}을(를) 기다리는 중 실패: {reason}")
+            pytest.fail(f"{what}을(를) 기다리는 중 실패: {reason}{last_seen()}")
         if time.monotonic() > deadline:
-            pytest.fail(f"{WAIT_LIMIT}초 안에 {what} 상태가 되지 않았다")
+            pytest.fail(f"{WAIT_LIMIT}초 안에 {what} 상태가 되지 않았다{last_seen()}")
         await asyncio.sleep(POLL)
 
 
@@ -253,25 +254,35 @@ async def test_another_account_asking_for_the_same_key_while_the_first_is_uncomm
         # (a) second의 백엔드가 first의 백엔드 때문에 Lock 대기 중.
         # (b) second가 이미 `409 nickname_taken`으로 끝났고 first는 아직 테스트 잠금을 기다린다
         #     (계약상 나중 요청의 올바른 응답이다). 그 밖의 이른 응답(200, 503 등)은 실패.
+        # `wait_event_type`은 잠금 줄에 선 것보다 조금 늦게 채워진다. `pg_stat_activity`는 열끼리
+        # 맞추지 않으므로(문서 "ephemeral discrepancies") `Lock`이 될 때까지 다시 본다(#760).
+        blocked: list[tuple[int, str | None]] = []
+
         async def second_overlapped() -> str | None:
+            nonlocal blocked
             blocked = [
                 p for p in await _backends_blocked_by(auth_db, first_pid) if p[0] != holder_pid
             ]
             if blocked:
                 assert len(blocked) == 1, f"first 때문에 기다리는 백엔드는 second 하나뿐: {blocked}"
-                assert blocked[0][1] == "Lock", blocked
+                if blocked[0][1] != "Lock":
+                    return None
                 assert not second_f.done(), _response_or_none(second_f)
                 return "waiting"
-            if second_f.done():
-                r = second_f.result()
-                if r.status_code == 409 and r.json() == {"error": "nickname_taken"}:
-                    return "answered-409"
-            return None
+            return "answered-409" if second_answered_409() else None
+
+        def second_answered_409() -> bool:
+            if not second_f.done() or second_f.exception() is not None:
+                return False
+            r = second_f.result()
+            return r.status_code == 409 and r.json() == {"error": "nickname_taken"}
 
         overlap = await _wait_for(
             "나중 요청이 먼저 보낸 요청의 백엔드 때문에 기다리거나 409로 끝난",
             second_overlapped,
-            lambda: _response_or_none(second_f),
+            # probe 직후에 온 409는 실패가 아니다. 다음 probe가 (b)로 센다.
+            lambda: None if second_answered_409() else _response_or_none(second_f),
+            lambda: f" (마지막으로 본 (pid, wait_event_type): {blocked})",
         )
         assert overlap in {"waiting", "answered-409"}
         # 겹침 증거: 이 시점에 first는 끝나지 않았고 여전히 테스트 잠금을 기다린다.

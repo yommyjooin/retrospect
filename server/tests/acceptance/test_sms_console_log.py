@@ -13,13 +13,13 @@
 검색하는 곳: 모든 로거의 모든 레벨(DEBUG 포함) 기록과 stdout/stderr(fd 수준). 기록에서는 포맷한
 메시지, `msg`, `args`, 예외·스택 글, `extra=`로 붙은 필드를 본다. 로깅 모듈이 채우는 표준 속성
 (파일 경로, 줄 번호, 스레드·태스크 이름 등)은 번호와 무관한 숫자라서 4자리 검색에서 뺀다.
+번호와 우연히 겹치는 값(잠금 키, 객체 주소 등)은 `support_number_leaks`가 가린다(#760).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import secrets
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -32,22 +32,25 @@ from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 # isort: split
-from app.security.phone import mask_phone
 from app.sms import ConsoleSender
 from tests.acceptance.support import (
     FakeClock,
     create_auth_app,
-    dashed,
     e164,
     extract_code,
-    intl,
     new_phone,
 )
 from tests.acceptance.support_errors import LogSpy, spy_logs
-from tests.acceptance.support_log_leaks import (
-    STANDARD_RECORD_ATTRS,
-    assert_no_int_codes,
-    mask_random_log_values,
+from tests.acceptance.support_log_leaks import assert_no_int_codes
+from tests.acceptance.support_number_leaks import (
+    LOCK_NAMESPACE_PHONE,
+    Piece,
+    assert_no_last_four,
+    assert_no_number_part,
+    masked_text,
+    output_pieces,
+    phone_lock_keys,
+    record_pieces,
 )
 from tests.acceptance.support_solapi import (
     OK_BODY,
@@ -67,74 +70,10 @@ from tests.acceptance.support_solapi import (
 # ---------------------------------------------------------------- 검사 도구
 
 
-def number_runs(to_e164: str) -> set[str]:
-    """계약이 막는 것: `to_e164`의 숫자 4자 이상 연속 부분. 4자짜리만 찾으면 더 긴 것도 걸린다."""
-    digits = "".join(c for c in to_e164 if c.isdigit())
-    assert len(digits) >= 4
-    return {digits[i : i + 4] for i in range(len(digits) - 3)}
-
-
-def named_forms(to_e164: str) -> dict[str, str]:
-    """계약 문장에 이름이 나온 형식. 실패 메시지에서 어느 형식인지 보이게 한다."""
-    national = "0" + to_e164.removeprefix("+82")
-    return {
-        "e164": to_e164,
-        "e164-no-plus": to_e164.removeprefix("+"),
-        "national": national,
-        "national-dashed": dashed(national),
-        "intl-spaced": intl(national),
-        "mask_phone": mask_phone(to_e164),
-        "last-4": to_e164[-4:],
-    }
-
-
-# 다른 로거(예: DB 드라이버의 DEBUG)가 남기는 해시(16진수 수십 자). 무작위 글자라 번호 끝 4자리가
-# 우연히 들어갈 수 있다. 32자 이상 16진수 덩어리만 표식으로 바꾼다. 번호(12자리 이하 숫자)는
-# 이 모양이 아니므로 가려지지 않는다.
-_LONG_HEX = re.compile(r"[0-9a-fA-F]{32,}")
-
-
-def mask_random_blobs(text: str) -> str:
-    return _LONG_HEX.sub("<hex>", mask_random_log_values(text))
-
-
-def record_search_text(record: logging.LogRecord) -> str:
-    """기록에서 검색할 글: 포맷한 메시지(예외·스택 포함), `msg`, `args`, `extra=` 필드.
-
-    표준 `LogRecord` 속성(경로, 줄 번호, 시각, 스레드·태스크 이름)은 빼고, `msg`·`args`·예외 글은
-    다시 넣는다. 계약이 정한 무작위 값(요청 id, 시각, 지속 시간)은 가린다.
-    """
-    formatted = logging.Formatter("%(name)s %(levelname)s %(message)s").format(record)
-    extras = {k: v for k, v in record.__dict__.items() if k not in STANDARD_RECORD_ATTRS}
-    parts = [
-        formatted,
-        repr(record.msg),
-        repr(record.args),
-        record.exc_text or "",
-        record.stack_info or "",
-        repr(extras),
-    ]
-    return mask_random_blobs("\n".join(parts))
-
-
-def output_text(out: str, err: str) -> str:
-    return mask_random_blobs(out + "\n" + err)
-
-
-def find_number_parts(text: str, to_e164: str) -> list[str]:
-    found = [f"{name}={form!r}" for name, form in named_forms(to_e164).items() if form in text]
-    found += [f"run={run!r}" for run in sorted(number_runs(to_e164)) if run in text]
-    return found
-
-
-def assert_no_number_part(where: str, text: str, to_e164: str) -> None:
-    found = find_number_parts(text, to_e164)
-    assert found == [], f"{where}에 번호의 부분이 남음: {found}"
-
-
-def assert_no_text_or_code(where: str, text: str, body: str, code: str) -> None:
-    assert body not in text, f"{where}에 본문이 남음"
-    assert code not in text, f"{where}에 인증번호가 남음"
+def assert_no_text_or_code(where: str, pieces: Iterable[Piece], body: str, code: str) -> None:
+    pieces = list(pieces)
+    assert all(body not in p.raw for p in pieces), f"{where}에 본문이 남음"
+    assert code not in masked_text(pieces), f"{where}에 인증번호가 남음"
 
 
 def otp_text(code: str) -> str:
@@ -153,9 +92,18 @@ def debug_caplog(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
         yield
 
 
-def all_log_text(spy: LogSpy, caplog_records: Iterable[logging.LogRecord]) -> str:
-    records = list(spy.records) + list(caplog_records)
-    return "\n".join(record_search_text(r) for r in records)
+def exposed_pieces(
+    spy: LogSpy,
+    out: str,
+    err: str,
+    caplog_records: Iterable[logging.LogRecord] = (),
+    *,
+    ports: Iterable[int] = (),
+) -> list[Piece]:
+    """모든 로거의 기록과 stdout/stderr. 우연히 겹치는 값은 `support_number_leaks`가 가린다."""
+    ports = list(ports)
+    records = [*spy.records, *caplog_records]
+    return record_pieces(records, ports=ports) + output_pieces(out, err, ports=ports)
 
 
 def send_console(sender: ConsoleSender, to: str, text: str) -> None:
@@ -183,8 +131,7 @@ def test_console_sender_send_leaves_no_four_digit_run_of_the_number_in_logs_or_o
     with spy_logs() as spy, debug_caplog(caplog):
         send_console(ConsoleSender(), to, text)
     out, err = capfd.readouterr()
-    assert_no_number_part("로그", all_log_text(spy, caplog.records), to)
-    assert_no_number_part("stdout/stderr", output_text(out, err), to)
+    assert_no_number_part(exposed_pieces(spy, out, err, caplog.records), to)
 
 
 def test_console_sender_send_does_not_log_the_masked_number_or_its_last_four_digits(
@@ -195,9 +142,8 @@ def test_console_sender_send_does_not_log_the_masked_number_or_its_last_four_dig
     with spy_logs() as spy, debug_caplog(caplog):
         send_console(ConsoleSender(), to, otp_text(new_code()))
     out, err = capfd.readouterr()
-    exposed = all_log_text(spy, caplog.records) + "\n" + output_text(out, err)
-    assert mask_phone(to) not in exposed, "mask_phone 결과가 로그·출력에 남음"
-    assert to[-4:] not in exposed, "끝 4자리가 로그·출력에 남음"
+    exposed = exposed_pieces(spy, out, err, caplog.records)
+    assert_no_last_four(exposed, to)
 
 
 def test_console_sender_send_logs_neither_the_text_nor_the_code_in_it(
@@ -210,8 +156,7 @@ def test_console_sender_send_logs_neither_the_text_nor_the_code_in_it(
     with spy_logs() as spy, debug_caplog(caplog):
         send_console(ConsoleSender(), to, text)
     out, err = capfd.readouterr()
-    assert_no_text_or_code("로그", all_log_text(spy, caplog.records), text, code)
-    assert_no_text_or_code("stdout/stderr", output_text(out, err), text, code)
+    assert_no_text_or_code("로그·출력", exposed_pieces(spy, out, err, caplog.records), text, code)
     assert_no_int_codes(spy.records, [code])
 
 
@@ -225,9 +170,9 @@ def test_console_sender_sending_twice_logs_no_part_of_either_number(
         send_console(sender, first, otp_text(new_code()))
         send_console(sender, second, otp_text(new_code()))
     out, err = capfd.readouterr()
-    exposed = all_log_text(spy, caplog.records) + "\n" + output_text(out, err)
-    assert_no_number_part("로그·출력(첫 번호)", exposed, first)
-    assert_no_number_part("로그·출력(둘째 번호)", exposed, second)
+    exposed = exposed_pieces(spy, out, err, caplog.records)
+    assert_no_number_part(exposed, first)
+    assert_no_number_part(exposed, second)
 
 
 def test_console_sender_still_keeps_the_number_and_text_unchanged_in_sent() -> None:
@@ -253,6 +198,8 @@ _CODE = st.integers(min_value=0, max_value=999_999).map(lambda n: f"{n:06d}")
 @example(subscriber="12345678", code="482913")
 @example(subscriber="00000000", code="000000")
 @example(subscriber="82108210", code="821082")
+@example(subscriber="00048200", code="000000")  # #760: CI에서 객체 주소와 겹친 두 번호
+@example(subscriber="70100000", code="000000")
 def test_for_any_plus8210_number_console_sender_logs_no_part_of_the_number_nor_the_code(
     caplog: pytest.LogCaptureFixture,
     capfd: pytest.CaptureFixture[str],
@@ -266,8 +213,8 @@ def test_for_any_plus8210_number_console_sender_logs_no_part_of_the_number_nor_t
     with spy_logs() as spy, debug_caplog(caplog):
         send_console(sender, to, text)
     out, err = capfd.readouterr()
-    exposed = all_log_text(spy, caplog.records) + "\n" + output_text(out, err)
-    assert_no_number_part("로그·출력", exposed, to)
+    exposed = exposed_pieces(spy, out, err, caplog.records)
+    assert_no_number_part(exposed, to)
     assert_no_text_or_code("로그·출력", exposed, text, code)
     assert sender.sent == [(to, text)]
 
@@ -325,10 +272,10 @@ def test_console_default_app_otp_request_leaves_no_part_of_the_number_in_app_sms
     assert r.status_code == 202, r.text
     assert [t for t, _ in sent_of(console_spy)] == [to], "진짜 ConsoleSender로 보내야 한다"
     records = [r for r in [*spy.records, *caplog.records] if r.name == "app.sms"]
-    text = "\n".join(record_search_text(r) for r in records)
-    assert_no_number_part("app.sms 기록", text, to)
+    pieces = record_pieces(records)
+    assert_no_number_part(pieces, to)
     (_, body) = sent_of(console_spy)[0]
-    assert_no_text_or_code("app.sms 기록", text, body, extract_code(body))
+    assert_no_text_or_code("app.sms 기록", pieces, body, extract_code(body))
 
 
 @pytest.mark.parametrize("value", list(CONSOLE_VALUES.values()), ids=list(CONSOLE_VALUES))
@@ -350,11 +297,43 @@ def test_console_default_app_otp_request_leaves_no_last_four_digits_in_any_log_o
     out, err = capfd.readouterr()
     assert r.status_code == 202, r.text
     assert [t for t, _ in sent_of(console_spy)] == [to]
-    exposed = all_log_text(spy, caplog.records) + "\n" + output_text(out, err)
-    assert mask_phone(to) not in exposed, "mask_phone 결과가 로그·출력에 남음"
-    assert to[-4:] not in exposed, "번호 끝 4자리가 로그·출력에 남음"
+    exposed = exposed_pieces(spy, out, err, caplog.records)
+    assert_no_last_four(exposed, to)
+    # 번호 잠금의 키는 phone_hash에서 나온다(overview). 비었으면 기록 모양이 바뀐 것이다
+    keys = phone_lock_keys(spy.records)
+    assert keys and all(keys.values()), "번호 잠금의 키가 phone_hash에서 나오지 않음"
     (_, body) = sent_of(console_spy)[0]
     assert_no_text_or_code("로그·출력", exposed, body, extract_code(body))
+
+
+# 끝 네 자리가 로그의 무관한 값과 반드시 겹치는 번호(#760). 고치기 전에는 늘 실패했다.
+COLLIDING_TAILS: dict[str, str] = {
+    "lock-namespace-head": str(LOCK_NAMESPACE_PHONE)[:4],
+    "lock-namespace-tail": str(LOCK_NAMESPACE_PHONE)[-4:],
+    "clock-year": f"{FakeClock().now.year:04d}",
+}
+
+
+@pytest.mark.parametrize("tail", list(COLLIDING_TAILS.values()), ids=list(COLLIDING_TAILS))
+def test_a_number_that_collides_with_a_lock_key_or_the_clock_year_is_not_a_leak(
+    auth_db: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capfd: pytest.CaptureFixture[str],
+    tail: str,
+) -> None:
+    monkeypatch.setenv("SMS_SENDER", "console")
+    phone = "0105555" + tail
+    capfd.readouterr()
+    app = create_auth_app(clock=FakeClock())
+    with spy_logs() as spy, debug_caplog(caplog), TestClient(app) as client:
+        r = client.post("/auth/otp/request", json={"phone": phone})
+    out, err = capfd.readouterr()
+    assert r.status_code == 202, r.text
+    exposed = exposed_pieces(spy, out, err, caplog.records)
+    # 헛되이 통과하지 않는다: 가리기 전 글에는 그 네 자리가 정말 있다
+    assert any(tail in p.raw for p in exposed)
+    assert_no_last_four(exposed, e164(phone))
 
 
 def test_console_default_app_still_lets_a_local_developer_read_the_code_from_sent(
@@ -391,6 +370,12 @@ def fake() -> Iterator[FakeSolapi]:
         server.close()
 
 
+def port_of(server: FakeSolapi) -> int:
+    port = httpx.URL(server.url).port
+    assert port is not None
+    return port
+
+
 def _solapi(**kw: Any) -> Any:
     return make_sender(new_key(32), new_key(40), new_sender_number(), **kw)
 
@@ -404,9 +389,8 @@ def test_a_successful_solapi_send_logs_no_masked_number_and_no_last_four_digits(
     with spy_logs() as spy:
         assert outcome(_solapi(base_url=fake.url), to, otp_text(new_code())) is None
     out, err = capfd.readouterr()
-    exposed = all_log_text(spy, []) + "\n" + output_text(out, err)
-    assert mask_phone(to) not in exposed, "mask_phone 결과가 로그·출력에 남음"
-    assert to[-4:] not in exposed, "끝 4자리가 로그·출력에 남음"
+    exposed = exposed_pieces(spy, out, err, ports=[port_of(fake)])
+    assert_no_last_four(exposed, to)
 
 
 @pytest.mark.parametrize("reason", ["connect", "timeout", "http_status", "rejected", "transport"])
@@ -429,6 +413,5 @@ def test_a_failed_solapi_send_logs_no_masked_number_and_no_last_four_digits(
     out, errout = capfd.readouterr()
     assert err is not None
     assert getattr(err, "reason", None) == reason
-    exposed = all_log_text(spy, []) + "\n" + output_text(out, errout)
-    assert mask_phone(to) not in exposed, "mask_phone 결과가 로그·출력에 남음"
-    assert to[-4:] not in exposed, "끝 4자리가 로그·출력에 남음"
+    exposed = exposed_pieces(spy, out, errout)
+    assert_no_last_four(exposed, to)
