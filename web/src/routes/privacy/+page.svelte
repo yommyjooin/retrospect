@@ -119,26 +119,45 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	/* 표만 옆으로 민다. 화면 전체는 밀리지 않는다 */
+	/* 표만 옆으로 민다. 화면 전체는 밀리지 않는다. 스크롤 상자는 키보드가 닿으므로 초점 테두리를 보인다 */
 	.policy :global(.table) {
 		max-width: 100%;
 		overflow-x: auto;
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
 	}
+	.policy :global(.table:focus-visible) {
+		outline: 3px solid var(--cta);
+		outline-offset: 2px;
+	}
 	.policy :global(table) {
 		border-collapse: collapse;
-		min-width: 480px;
 		width: 100%;
+	}
+	/* 칸이 넷 이상인 표: 칸마다 읽을 폭을 지키고, 모자라면 표가 옆으로 길어진다. 긴 칸은 20em까지 넓어진다 */
+	.policy :global(table.wide) {
+		width: max-content;
+		min-width: 100%;
 	}
 	.policy :global(th),
 	.policy :global(td) {
+		min-width: 6em;
+		max-width: 20em;
 		padding: 8px 10px;
 		border-top: 1px solid var(--hair);
 		text-align: left;
 		vertical-align: top;
 		font: var(--t-note);
 		word-break: keep-all;
+	}
+	.policy :global(table:not(.wide) th),
+	.policy :global(table:not(.wide) td) {
+		min-width: 4em;
+		max-width: none;
+	}
+	/* 긴 주소·메일·코드만 꺾는다 */
+	.policy :global(td a),
+	.policy :global(td code) {
 		overflow-wrap: anywhere;
 	}
 	.policy :global(thead th) {

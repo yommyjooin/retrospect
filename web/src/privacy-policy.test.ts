@@ -28,9 +28,37 @@ describe('renderPolicy', () => {
 	it('escapes_html_and_opens_only_http_links_in_a_new_tab', () => {
 		expect(inline('<script>x</script>')).toBe('&lt;script&gt;x&lt;/script&gt;');
 		expect(inline('[a](https://x.test)')).toBe('<a href="https://x.test" target="_blank" rel="noopener">a</a>');
-		expect(inline('[a](javascript:x)')).toBe('a');
+		expect(() => inline('[a](javascript:x)')).toThrow(/링크 주소/);
 		expect(inline('문의 a.b@c.test')).toBe('문의 <a href="mailto:a.b@c.test">a.b@c.test</a>');
 		expect(inline('`**x**`')).toBe('<code>**x**</code>');
+	});
+
+	it('names_each_table_box_after_the_heading_above_it_and_makes_it_reachable', () => {
+		const t = '| 가 | 나 | 다 | 라 |\n|---|---|---|---|\n| 1 | 2 | 3 | 4 |';
+		const out = renderPolicy(md(`## 첫째\n\n${t}\n\n**아래**\n\n${t}`));
+		expect(out.html).toContain('role="region" aria-label="첫째"');
+		expect(out.html).toContain('aria-label="첫째, 아래"');
+		expect(out.html.match(/tabindex="0"/g)).toHaveLength(2);
+		expect(out.html).toContain('<table class="wide">');
+		expect(renderPolicy(md('## 둘\n\n| 가 | 나 |\n|---|---|\n| 1 | 2 |')).html).toContain('<table>');
+	});
+
+	it.each([
+		['1) 번호'],
+		['+ 더하기'],
+		['##### 다섯'],
+		['*기울임*'],
+		['_기울임_'],
+		['~~지움~~'],
+		['[a][1]'],
+		['[a](/privacy)'],
+		['[a](#x)'],
+		['![그림](https://x.test/a.png)'],
+		['- 하나\n\t- 탭'],
+		['- 하나\n   - 세 칸'],
+		['문단 `닫지 않은']
+	])('stops_on_%j', (body) => {
+		expect(() => renderPolicy(md(body))).toThrow(/처리방침 원본 \d+줄/);
 	});
 
 	it('stops_on_a_shape_it_does_not_read', () => {

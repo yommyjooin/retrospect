@@ -21,7 +21,7 @@ const escapeHtml = (s) =>
 function anchor(text, url) {
 	if (/^https?:\/\//.test(url)) return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${text}</a>`;
 	if (/^mailto:/.test(url)) return `<a href="${escapeHtml(url)}">${text}</a>`;
-	return text;
+	throw new Error(`읽지 않는 링크 주소다(http, https, mailto만): ${url}`);
 }
 
 /**
@@ -43,8 +43,16 @@ export function inline(src) {
 	s = escapeHtml(s)
 		.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
 		.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, (m) => anchor(m, `mailto:${m}`));
+	if (/!\[/.test(src)) throw new Error(`그림은 읽지 않는다 (${src.slice(0, 30)})`);
+	// 읽지 않는 마크다운 기호가 남았다: 기호째 화면에 나오지 않게 멈춘다
+	const left = /\*|~~|`|\[[^\]]*\]\[|(?:^|[\s(])_[^_\s]|__/.exec(s.replace(/<strong>|<\/strong>/g, '').replace(/<a [^>]*>|<\/a>/g, ''));
+	if (left) throw new Error(`읽지 않는 글 모양이다: ${left[0].trim() || '_'} (${src.slice(0, 30)})`);
 	return s.replace(/\uE000(\d+)\uE000/g, (_, i) => held[Number(i)] ?? '');
 }
+
+/** 제목·문단의 글 모양을 걷어 낸 글(표 이름용) */
+/** @param {string} s */
+const plainText = (s) => s.replace(/\\(.)/g, '$1').replace(/\*\*|`/g, '').trim();
 
 /** 표 한 줄 `| a | b |`을 칸으로. 이스케이프한 \| 는 칸 나눔이 아니다 */
 /** @param {string} line */
@@ -86,11 +94,30 @@ export function renderPolicy(raw) {
 	const fail = (/** @type {number} */ i, /** @type {string} */ why) => {
 		throw new Error(`처리방침 원본 ${firstLine + i}줄: ${why}`);
 	};
+	/** 줄 번호를 붙여 글 모양을 읽는다 */
+	const il = (/** @type {string} */ text, /** @type {number} */ i) => {
+		try {
+			return inline(text);
+		} catch (e) {
+			return fail(i, e instanceof Error ? e.message : String(e));
+		}
+	};
+	/** 표를 감싸는 칸의 이름: 그 표 위의 제목. 같은 이름이 또 나오면 바로 위 문단의 글을 붙여 가른다 */
+	const tableNames = new Set();
+	let lastHeading = '';
+	let lastPara = '';
+	const tableName = () => {
+		let n = lastHeading;
+		if (tableNames.has(n)) n = `${n}, ${lastPara}`;
+		tableNames.add(n);
+		return n;
+	};
 
 	for (let i = 0; i < lines.length; i += 1) {
 		const line = lines[i] ?? '';
 		const date = /^시행일:\s*(.+)$/.exec(line);
 		const heading = /^(#{2,4})\s+(.+)$/.exec(line);
+		if (/^#{5,}\s/.test(line)) fail(i, '제목은 ####까지만 읽는다');
 		const item = /^(\s*)[-*]\s+(.*)$/.exec(line);
 		if (date && effectiveDate === '' && out.length === 0) {
 			effectiveDate = (date[1] ?? '').trim();
@@ -99,7 +126,9 @@ export function renderPolicy(raw) {
 		if (line.trim() === '') {
 			continue; // 목록 사이 빈 줄은 목록을 끊지 않는다. 다음 줄이 목록이 아닐 때 닫는다
 		}
+		if (/^\t/.test(line)) fail(i, '탭으로 들여쓴 줄은 읽지 않는다(칸 두 개로 들여쓴다)');
 		if (item) {
+			if ((item[1] ?? '').length % 2 !== 0) fail(i, '목록은 두 칸씩 들여쓴다');
 			const indent = Math.floor((item[1] ?? '').length / 2);
 			if (indent > open.length) fail(i, '목록이 두 단계 이상 한꺼번에 들어갔다');
 			if (indent === open.length) {
@@ -109,32 +138,38 @@ export function renderPolicy(raw) {
 				closeLists(indent + 1);
 				out.push('</li><li>');
 			}
-			out.push(inline(item[2] ?? ''));
+			out.push(il(item[2] ?? '', i));
 			continue;
 		}
 		if (/^\s/.test(line)) fail(i, '들여쓴 글은 목록 줄만 읽는다');
 		closeLists(0);
 		if (heading) {
 			const level = heading[1]?.length ?? 2;
-			out.push(`<h${level}>${inline(heading[2] ?? '')}</h${level}>`);
+			out.push(`<h${level}>${il(heading[2] ?? '', i)}</h${level}>`);
+			lastHeading = plainText(heading[2] ?? '');
+			lastPara = '';
 		} else if (/^---+\s*$/.test(line)) {
 			out.push('<hr>');
 		} else if (/^\|/.test(line)) {
 			const rows = [];
+			const startAt = i;
 			while (i < lines.length && /^\|/.test(lines[i] ?? '')) rows.push(cells(lines[i++] ?? ''));
 			i -= 1;
 			const sep = rows[1];
 			if (!sep || !sep.every((c) => /^:?-+:?$/.test(c))) fail(i, '표의 둘째 줄은 |---| 구분줄이어야 한다');
 			const [head = [], , ...body] = rows;
 			const row = (/** @type {string[]} */ r, /** @type {string} */ tag) =>
-				`<tr>${r.map((c) => `<${tag}>${inline(c)}</${tag}>`).join('')}</tr>`;
+				`<tr>${r.map((c) => `<${tag}>${il(c, startAt)}</${tag}>`).join('')}</tr>`;
+			// 칸 수가 넷 이상이면 칸마다 읽을 폭을 지키고 옆으로 민다(wide). 그 밖은 화면 폭에 맞춘다
+			// 스크롤 상자는 키보드가 닿고(tabindex) 이름이 있다(region + 그 표 위 제목)
 			out.push(
-				`<div class="table"><table><thead>${row(head, 'th')}</thead><tbody>${body.map((r) => row(r, 'td')).join('')}</tbody></table></div>`
+				`<div class="table" tabindex="0" role="region" aria-label="${escapeHtml(tableName())}"><table${head.length >= 4 ? ' class="wide"' : ''}><thead>${row(head, 'th')}</thead><tbody>${body.map((r) => row(r, 'td')).join('')}</tbody></table></div>`
 			);
-		} else if (/^(>|```|<)/.test(line) || /^\d+\.\s/.test(line)) {
+		} else if (/^(>|```|<|\+\s)/.test(line) || /^\d+[.)]\s/.test(line)) {
 			fail(i, `읽지 않는 모양이다: ${line.slice(0, 20)}`);
 		} else {
-			out.push(`<p>${inline(line)}</p>`);
+			out.push(`<p>${il(line, i)}</p>`);
+			lastPara = plainText(line);
 		}
 	}
 	closeLists(0);
