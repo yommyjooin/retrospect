@@ -38,4 +38,4 @@
 | 부록. 결정 대조표 (v3) | [`flows/appendix-decisions.md`](flows/appendix-decisions.md) | 466 |
 | 초대장 보내기 (#737, 0-15에 더함) | [`flows/invite-card-737.md`](flows/invite-card-737.md) | 381 |
 | 열어 둔 마당에서 로그인이 바뀔 때 (#754) | [`flows/login-change-754.md`](flows/login-change-754.md) | 196 |
-| 개인정보 처리방침 화면과 링크 (#120, 1-C·4·12에 더함) | [`flows/privacy-120.md`](flows/privacy-120.md) | 132 |
+| 개인정보 처리방침 화면과 링크 (#120, 1-C·4·12에 더함) | [`flows/privacy-120.md`](flows/privacy-120.md) | 148 |
