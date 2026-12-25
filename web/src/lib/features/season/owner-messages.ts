@@ -22,7 +22,7 @@ export const createMessages = {
 	/** 정함(12-06 12차 보충) */
 	preparing: '준비 중',
 	/** 2단계 */
-	step2Title: '질문 다듬기',
+	step2Title: '질문 목록',
 	step2Line: '위에서부터 차례로 보여요.',
 	addQuestion: '질문 더하기',
 	/** 질문 다듬기 편집 모드(#675 5절, content-writer 확정 전 가안): 단추 글자, − 의 이름, 토스트 */
@@ -166,7 +166,7 @@ export const manageMessages = {
 	toLink: '이제 링크로 들어올 수 있어요',
 	toPrivate: '이제 나만 보는 시즌이에요',
 	/** 질문 다듬기(관리) */
-	questionsTitle: '질문 다듬기',
+	questionsTitle: '질문 목록',
 	lockedTitle: '질문 보관·지우기',
 	lockedAnswered: '답이 달린 질문이라 글은 고칠 수 없어요.',
 	lockedRevealed: '공개된 뒤라 고칠 수 없어요.',
