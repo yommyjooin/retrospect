@@ -32,7 +32,9 @@
 		onadd: (zone: ZoneWire, text: string) => Promise<ContributeResult>;
 		onsave: (id: string, patch: { text?: string; zone?: ZoneWire }) => Promise<ContributeResult>;
 		/** 지우기(확인 시트를 거친 뒤) */
-		ondelete: (id: string) => Promise<ContributeResult>;
+		ondelete?: (id: string) => Promise<ContributeResult>;
+		/** 더하기 줄·칸 단추와 30개 문장을 참여자와 다르게 쓸 때(주인 화면) */
+		labels?: { addRow?: string; addRowName?: (zone: string) => string; add?: string; full?: string };
 		/** 빼기: 바로 빠진다(만들기). 되돌리기 토스트·포커스는 부르는 쪽이 한다 */
 		onremove?: (id: string) => void;
 		/** 보관하기: 바로 보관한다(관리) */
@@ -44,7 +46,8 @@
 		onlast?: () => void;
 	};
 
-	let { rows, open, canAdd, draft, onadd, onsave, ondelete, onremove, onarchive, onmove, guardLast, onlast }: Props = $props();
+	let { rows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast }: Props = $props();
+	const L = $derived({ addRow: labels?.addRow ?? m.addRow, addRowName: labels?.addRowName ?? m.addRowName, add: labels?.add ?? m.add, full: labels?.full ?? m.thirty });
 	const adding = $derived(canAdd ?? open);
 
 	const uid = $props.id();
@@ -144,6 +147,14 @@
 	export function leave(then: () => void) {
 		if (busy) return;
 		guard(then);
+	}
+	/** 그 줄로 포커스(요청·되돌리기 뒤 부르는 쪽이 쓴다) */
+	export function focusRowById(id: string) {
+		void focusRow(id);
+	}
+	/** 그 구역 더하기 줄로 포커스 */
+	export function focusAdd(zone: ZoneWire) {
+		void tick().then(() => document.getElementById(`${uid}-add-${zone}`)?.focus());
 	}
 	/** 요청 중인가(←·다음 같은 바깥 단추가 꺼질 때) */
 	export function isBusy(): boolean {
@@ -296,7 +307,7 @@
 			else note = m.fail(res.kind);
 			return;
 		}
-		announce = m.moved(to + 1);
+		announce = m.moved(r.text, at + 1, to + 1);
 		await tick();
 		const other = by === 'up' ? 'down' : 'up';
 		const el = by === 'drag' ? null : (document.getElementById(`${uid}-mv-${by}-${id}`) ?? document.getElementById(`${uid}-mv-${other}-${id}`));
@@ -440,6 +451,7 @@
 		const ticket = nextTicket();
 		d.sending = ticket;
 		note = null;
+		if (!ondelete) return;
 		const res = await ondelete(c.id);
 		if (d.sending !== ticket) return;
 		d.sending = null;
@@ -538,14 +550,12 @@
 								{#if reason}<p class="by lock">{reason}</p>{/if}
 								{#if ab.zone}<ZonePicker bind:value={d.draftZone} label={m.zoneLabel} />{/if}
 								{#if fieldError?.key === r.id}<p class="error" id="{uid}-e-{r.id}" role="alert">{fieldError.text}</p>{/if}
-								<!-- Tab 순서는 저장 → 접기 → 옮기기 → 지우기·빼기·보관하기, 보이는 자리는 동작 · 접기 저장(CSS order) -->
-								<div class="acts">
-									<span class="right">
-										{#if ab.text || ab.zone}
-											<button type="button" class="pill go" disabled={busy} onclick={submitSave}>{m.save}</button>
-										{/if}
-										<button type="button" class="link" disabled={busy} onclick={fold}>{m.fold}</button>
-									</span>
+								<!-- Tab 순서는 저장 → 접기 → 지우기·빼기·보관하기 → 옮기기, 보이는 자리는 동작 접기 저장 오른쪽 모음(CSS order, 시트를 여는 단추는 가운데 선 오른쪽) -->
+								<div class="acts end">
+									{#if ab.text || ab.zone}
+										<button type="button" class="pill go sv" disabled={busy} onclick={submitSave}>{m.save}</button>
+									{/if}
+									<button type="button" class="link fd" disabled={busy} onclick={fold}>{m.fold}</button>
 									{#if ab.action}
 										<button type="button" class="link err del" disabled={busy} onclick={() => runAction(r.id, ab.action!)}>{m.actionName[ab.action]}</button>
 									{/if}
@@ -586,7 +596,7 @@
 				{/each}
 			</ul>
 			{#if d.addZone === g.zone}
-				<div class="card addbox" role="group" aria-label={m.addRowName(zoneNames[g.zone])}>
+				<div class="card addbox" role="group" aria-label={L.addRowName(zoneNames[g.zone])}>
 					<textarea
 						id="{uid}-a-{g.zone}"
 						rows="3"
@@ -609,7 +619,7 @@
 					{#if fieldError?.key === `add:${g.zone}`}<p class="error" id="{uid}-e-add-{g.zone}" role="alert">{fieldError.text}</p>{/if}
 					<div class="acts">
 						<button type="button" class="link" disabled={busy} onclick={cancelAdd}>{m.cancel}</button>
-						{#if adding}<button type="button" class="pill go" disabled={busy} onclick={submitAdd}>{m.add}</button>{/if}
+						{#if adding}<button type="button" class="pill go" disabled={busy} onclick={submitAdd}>{L.add}</button>{/if}
 					</div>
 				</div>
 			{:else if adding && !full}
@@ -617,46 +627,50 @@
 					type="button"
 					class="addz"
 					id="{uid}-add-{g.zone}"
-					aria-label={m.addRowName(zoneNames[g.zone])}
-					onclick={() => startAdd(g.zone)}><span aria-hidden="true">＋</span> {m.addRow}</button
+					aria-label={L.addRowName(zoneNames[g.zone])}
+					onclick={() => startAdd(g.zone)}><span aria-hidden="true">＋</span> {L.addRow}</button
 				>
 			{/if}
 		{/each}
-		{#if adding && full}<p class="thirty">{m.thirty}</p>{/if}
+		{#if adding && full}<p class="thirty">{L.full}</p>{/if}
 	<p class="sr-only" role="status">{announce}</p>
 </div>
 <svelte:window onpointerdown={outsideTap} onpointercancel={() => (swallowOutside = false)} onkeydown={() => (swallowOutside = false)} onclickcapture={outsideClick} />
 
 {#if confirm}
-	<Sheet size="fit" title={m.confirmTitle} onclose={() => (confirm = null)}>
+	<Sheet size="fit" focusTitle title={m.confirmTitle} onclose={() => (confirm = null)}>
 		<div class="sb">
 			{#if confirm.error}<p class="error" role="alert">{confirm.error}</p>{/if}
-			<button type="button" class="btn danger" aria-disabled={busy} onclick={submitDelete}>{m.del}</button>
-			<button type="button" class="btn line" onclick={() => (confirm = null)}>{m.confirmKeep}</button>
+			<div class="pair">
+				<button type="button" class="btn danger" aria-disabled={busy} onclick={submitDelete}>{m.del}</button>
+				<button type="button" class="btn line" onclick={() => (confirm = null)}>{m.confirmKeep}</button>
+			</div>
 		</div>
 	</Sheet>
 {:else if lastSheet}
-	<Sheet size="fit" title={m.lastTitle} onclose={() => (lastSheet = false)}>
+	<Sheet size="fit" focusTitle title={m.lastTitle} onclose={() => (lastSheet = false)}>
 		<div class="sb">
 			<p class="lead">{m.lastLine}</p>
 			<button type="button" class="btn line" onclick={() => (lastSheet = false)}>{m.lastClose}</button>
 		</div>
 	</Sheet>
 {:else if discard}
-	<Sheet size="fit" title={m.discardTitle} onclose={() => (discard = null)}>
+	<Sheet size="fit" focusTitle title={m.discardTitle} onclose={() => (discard = null)}>
 		<div class="sb">
 			<p class="lead">{m.discardLine}</p>
-			<button
-				type="button"
-				class="btn danger"
-				onclick={() => {
-					const next = discard?.then;
-					discard = null;
-					clearEdit();
-					next?.();
-				}}>{m.discard}</button
-			>
-			<button type="button" class="btn line" onclick={() => (discard = null)}>{m.keepEditing}</button>
+			<div class="pair">
+				<button
+					type="button"
+					class="btn danger"
+					onclick={() => {
+						const next = discard?.then;
+						discard = null;
+						clearEdit();
+						next?.();
+					}}>{m.discard}</button
+				>
+				<button type="button" class="btn line" onclick={() => (discard = null)}>{m.keepEditing}</button>
+			</div>
 		</div>
 	</Sheet>
 {/if}
@@ -787,17 +801,34 @@
 		gap: 8px;
 	}
 	.del {
-		order: -1;
+		order: 1;
+	}
+	.fd {
+		order: 2;
+	}
+	.sv {
+		order: 3;
+	}
+	.acts.end {
+		justify-content: flex-end;
+		flex-wrap: wrap;
+		gap: 8px 12px;
+	}
+	.pair {
+		display: flex;
+		gap: 8px;
+	}
+	.pair .btn {
+		flex: 1;
+		min-width: 0;
+		height: auto;
+		min-height: 48px;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.mv {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
-	}
-	.right {
-		flex-direction: row-reverse;
-		display: flex;
-		align-items: center;
 		gap: 4px;
 	}
 	.link {

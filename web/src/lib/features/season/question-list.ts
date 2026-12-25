@@ -100,3 +100,6 @@ export function dropIndex(mids: readonly number[], from: number, dy: number): nu
 	const own = mids[from] ?? 0;
 	return mids.filter((mid, k) => k !== from && mid < own + dy).length;
 }
+
+/** 마우스를 쓰는 컴퓨터인가. 안내 글만 고른다(몸짓은 누른 것의 `pointerType`으로 가른다, flows 10 "마우스") */
+export const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;

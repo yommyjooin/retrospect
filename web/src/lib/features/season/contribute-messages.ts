@@ -50,7 +50,7 @@ export const contributeMessages = {
 	moveUp: '위로 옮기기',
 	moveDown: '아래로 옮기기',
 	/** 스크린리더: 옮긴 뒤 */
-	moved: (n: number): string => `${n}번째로 옮겼어요`,
+	moved: (text: string, from: number, to: number): string => `${text}: ${from}번째에서 ${to}번째로 옮겼어요.`,
 	/** 확인 시트(5절 "지울 때 확인 시트", 답이 없으므로 설명 줄 없음) */
 	confirmTitle: '이 질문을 지울까요?',
 	confirmKeep: '그대로 두기',

@@ -98,3 +98,10 @@
 - 1/3 `1c7b2751`: `OwnedQuestion.addedByNickname`(서버가 이미 주던 `added_by_nickname`), 모의 API 보탠 질문 한 줄, 단위 시험.
 - 2/3 `dd12015e`: `QuestionRows.svelte`를 `QuestionList`에서 뽑았다(줄·구역·더하기·확인 시트·요청 표). `QuestionList`는 머리·제목·안내만 남은 덮개다. 줄 능력은 `question-list.ts`의 `abilitiesOf`(kind `owner`와 `textEditable`·`zoneEditable`·`lockReason`·`action`·`movable`), 새 props `canAdd`·`onremove`·`onarchive`·`onmove`·`guardLast`·`onlast`. 결과 모양은 메모의 `ListResult`를 만들지 않고 기존 `ContributeResult`/`ContributeFail`(`last_question`·`locked`·`gone`·`failed` 등이 이미 있다)을 그대로 쓴다. 참여자 화면은 `contribute-737` 110건 그대로 통과.
 - 3/3: 길게 눌러 끌기를 `QuestionRows` 안에 넣었다(`LongPressDrag`를 따로 뽑지 않고 줄 묶음의 포인터 핸들러로 두었다: 끌 줄·구역·열린 줄 상태를 이미 이 부품이 가진다). 터치·펜만, 같은 구역 안만, `LONG_PRESS_MS = 400`·`MOVE_SLOP = 8` 상수, 자리 계산 `dropIndex`(단위 시험), Esc·`pointercancel`이면 요청 없음, 끌고 난 뒤 click은 삼킨다. 들기 전에 움직이면 스크롤·밀기로 보고 끌기를 포기한다. 아직 어느 화면도 `movable` 줄을 주지 않아 끌기는 화면에서 안 보인다(4번 이후에 e2e로 확인한다). 가장자리 자동 스크롤은 없다.
+
+## 진행(12-25, 커밋 순서 4: 만들기 2단계 이사)
+- `CreateSeason` 2단계는 `QuestionRows`를 쓴다. 기기 안 초안(`questions`)을 고치는 어댑터: 더하기(`insertAtZoneEnd`)·저장(`replaceQuestion`)·옮기기(`moveToZoneIndex`)·빼기(`removeQuestion`, 토스트 되돌리기). 편집 모드·`ReorderList`·질문 고치기/더하기 시트는 이 화면에서 뺐다(파일 삭제는 6단계).
+- 2단계에서 [다음]·← 앞에 고친 열린 줄이 있으면 "버리기/계속 고치기" 확인(`guardStep`).
+- `QuestionRows`: 열린 줄 동작 단추를 오른쪽 모음으로(DOM 순서 저장→접기→지우기, 보이는 순서는 CSS order), 확인 시트 셋은 단추 한 줄·위험 단추 왼쪽·`focusTitle`, 옮김 알림 "{글}: {앞}번째에서 {뒤}번째로 옮겼어요.", `labels`(더하기 줄 글), `ondelete` 선택, `focusRowById`·`focusAdd` 내보냄. 안내 한 줄은 `finePointer()`로 터치/마우스 글을 고른다(문구 가안은 `owner-messages.ts`).
+- 확인: check·lint·vitest 1423, `contribute-737` chromium-390 109건 통과. 만들기 2단계 390폭을 손으로 돌림(안내 한 줄, 12줄, 눌러 열기, 아래로 옮기기, 접기, 길게 눌러 끌기로 순서 바뀜, 밀어 빼기 + 되돌리기, 구역 끝 더하기 모두 동작).
+- 남은 것: 마지막 질문 시트 주인용/참여자용, 보관 설명 한 줄, 실패 토스트(`onfail`), 가장자리 자동 스크롤 없음(명세에 없음, 위·아래로 옮기기가 대신), 5·6단계, td 시험 커밋 뒤 맞춤.

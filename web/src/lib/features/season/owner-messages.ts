@@ -25,6 +25,10 @@ export const createMessages = {
 	step2Title: '질문 목록',
 	step2Line: '위에서부터 차례로 보여요.',
 	addQuestion: '질문 더하기',
+	/** 안내 한 줄(flows 10 "문구" 1, 가안). 터치와 마우스가 다르다 */
+	listHintTouch: '줄을 누르면 고칠 수 있어요. 밀면 빼고, 길게 눌러 끌면 순서를 바꿔요.',
+	listHintMouse: '줄을 누르면 고치고, 옮기고, 뺄 수 있어요.',
+	addRowName: (zone: string) => `${zone}에 질문 더하기`,
 	/** 질문 다듬기 편집 모드(#675 5절, content-writer 확정 전 가안): 단추 글자, − 의 이름, 토스트 */
 	edit: '편집',
 	editDone: '완료',
