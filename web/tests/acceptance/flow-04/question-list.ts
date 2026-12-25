@@ -181,8 +181,8 @@ export async function followLink(page: Page, path: string): Promise<void> {
 	await expect.poll(() => new URL(page.url()).pathname).toBe(path);
 }
 /**
- * 방문 기록을 /seasons → /azit → target → /more로 만들고 target으로 돌아와 선다.
- * 뒤로 두 칸은 /seasons, 앞으로는 /more다
+ * 방문 기록을 /seasons → /azit → target → /more → /diary로 만들고 target으로 돌아와 선다.
+ * 뒤로 두 칸은 /seasons, 앞으로는 /more다. /diary가 있어야 앞으로 간 것과 새로 간 것(뒤 칸이 지워짐)이 갈린다
  */
 export async function standInHistory(page: Page, target: string): Promise<void> {
 	await page.goto('/seasons');
@@ -192,7 +192,8 @@ export async function standInHistory(page: Page, target: string): Promise<void> 
 	await followLink(page, '/azit');
 	await followLink(page, target);
 	await followLink(page, '/more');
-	await browserBack(page);
+	await followLink(page, '/diary');
+	await page.evaluate(() => history.go(-2));
 	await expect.poll(() => new URL(page.url()).pathname).toBe(target);
 	expect(await page.evaluate(() => (window as unknown as { __same?: boolean }).__same), '문서가 하나다').toBe(true);
 }
@@ -208,7 +209,7 @@ export async function expectExactHistoryMove(page: Page, way: 'back_two' | 'forw
 	await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
 	await expect.poll(path).toBe(way === 'back_two' ? '/seasons' : '/more');
 	await expect(anySheet(page)).toHaveCount(0);
-	expect(await length(), '방문 기록이 늘지 않는다').toBe(before);
+	expect(await length(), '방문 기록이 늘거나 줄지 않는다').toBe(before);
 	// 옆 칸이 그대로다: 새 주소로 간 것이 아니라 그 칸으로 옮겨 섰다
 	await go(way === 'back_two' ? 1 : -1);
 	await expect.poll(path).toBe(way === 'back_two' ? '/azit' : target);
