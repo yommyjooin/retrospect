@@ -1546,6 +1546,7 @@
 		} finally {
 			actionInFlight = false;
 			writeTicket = null;
+			busy = false;
 		}
 	}
 
@@ -1570,7 +1571,8 @@
 			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
 		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
-		busy = false;
+		// 남기기가 성공하면 보내는 중은 끝까지(요약을 받고 시트를 닫을 때까지, `send`가 푼다) 이어진다: 그사이 "남기기"가 또 가지 않게
+		if (!(sent.kind === 'done' && sent.value.kind === 'done')) busy = false;
 		if (sent.kind === 'blocked') {
 			pending = null;
 			orphan = { toast: false, keepSheet: true };
@@ -1589,6 +1591,15 @@
 			if (pending === action) pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
 			const leftQuestionId = sentQid;
+			// 남긴 순간 쓰던 글은 지운다: 요약을 기다리는 동안 기기에 남지 않게 한다
+			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
+			const store = await drafts();
+			if (sentView === 'edit') {
+				await store.discard({ code, questionId: sentQid, edit: true });
+				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
+				if (sentLoaded) await store.discard({ code, questionId: sentQid });
+			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
+			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			// 연출을 열지는 서버의 요약이 정한다(#754 3절): 새 답을 남겼고 공개 뒤이고 연출을 봤는지 모르면 요약을 받아 보고 정한다.
 			// 연출을 이미 연 마당(firstReveal)이거나 본 줄 아는 사람(revealSeen)이면 기다리지 않고 바로 닫는다. 요약을 못 받으면 "남겼어요"만 하고 다음 진입에 연다
 			const canReadBefore = canRead;
@@ -1598,14 +1609,6 @@
 			const newcomer =
 				revealed && action.kind === 'leave' && (waitSummary ? summaryOk : true) && (!canReadBefore || revealAfterLeave || unseenNow);
 			revealAfterLeave = false;
-			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
-			const store = await drafts();
-			if (sentView === 'edit') {
-				await store.discard({ code, questionId: sentQid, edit: true });
-				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (sentLoaded) await store.discard({ code, questionId: sentQid });
-			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
-			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			if (!stillHere) {
 				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
 				notice(doneNotice(action.kind));
