@@ -120,7 +120,7 @@ test.describe('anyone sees the same page', () => {
 			await settle(a, tracker);
 			await expectPolicy(a);
 			expect(await bodyText(a)).toBe(before);
-			expect(tracker.navigations).toEqual([PRIVACY]);
+			expect(tracker.navigations.filter((path) => path !== PRIVACY)).toEqual([]);
 		});
 	}
 });

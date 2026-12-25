@@ -2,7 +2,7 @@
 // 명세: docs/design/flows/privacy-120.md "4-1의 링크를 새 탭으로 여는 이유", 분기표, "시험할 문장" 5·6
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { localStorageText } from '../auth-check-failure/helpers';
-import { settle } from '../auth-late-check/helpers';
+import { phoneLogin, settle } from '../auth-late-check/helpers';
 import { expectLanding } from '../flow-01c/helpers';
 import {
 	A,
@@ -20,10 +20,12 @@ import {
 	writeAndAskLogin,
 	type Tabs
 } from '../login-change/helpers';
-import { loginSheet } from '../read-sheet-login/helpers';
 import { back, expectPolicy, pathOf, privacyLink } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+/** 글쓰기도 dialog라서 로그인 버튼이 있는 것으로 고른다 */
+const loginSheet = (p: Page) => p.getByRole('dialog').filter({ has: phoneLogin(p) });
 
 const BODY = '로그인하기 전에 쓴 새 답이다';
 

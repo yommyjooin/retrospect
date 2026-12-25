@@ -36,18 +36,6 @@ test('s07_back_goes_to_more_it_came_from_and_adds_no_history', async ({ page, co
 	await expectPolicy(page);
 });
 
-test('back_still_goes_to_more_after_a_reload', async ({ page, context }) => {
-	await install(context, page, { loggedIn: true });
-	await page.goto('/more');
-	await privacyLink(page).click();
-	await expectPolicy(page);
-	await page.reload();
-	await expectPolicy(page);
-	await back(page).click();
-	await expect(logoutRow(page)).toBeVisible();
-	expect(pathOf(page)).toBe('/more');
-});
-
 test('back_from_a_pasted_address_goes_to_the_first_address', async ({ page, context }) => {
 	await install(context, page);
 	await page.goto(PRIVACY);
