@@ -41,7 +41,7 @@
 | 새로고침 뒤 같은 기록의 뒤로·앞으로 | `back_to_the_yard_after_a_reload_keeps_the_history_order_without_the_beacon` |
 | 앞 이동이 끝나기 전의 뒤로 | `second_back_while_the_first_is_still_moving_reaches_the_yard_without_the_beacon` |
 | 비콘 파일이 늦고 다음 문서가 느릴 때 | `beacon_file_arriving_after_back_…`, `beacon_file_arriving_after_a_link_…` |
-| 로그인 토스트는 다음 문서에서 한 번만 | `toast_is_shown_once_and_not_again_after_a_reload`, `…_after_moving_to_other_tabs`, `toast_does_not_come_late_on_another_screen_when_the_next_document_failed_to_open` |
+| 로그인 토스트는 다음 문서에서 한 번만 | `toast_is_shown_once_and_not_again_after_a_reload`, `…_after_moving_to_other_tabs`, `…_when_the_season_tab_is_opened_anew`, `toast_does_not_come_late_on_another_screen_when_the_next_document_failed_to_open` |
 | `/` 안의 화면 이동은 앱 안 이동 그대로 | `screens_on_the_first_address_open_and_close_in_the_same_document` |
 | 시즌 탭·아지트·다이어리·더보기 이동은 앱 안 이동 그대로 | `tabs_rooms_and_seasons_never_open_a_new_document_or_load_the_beacon` |
 | 다이어리 스크롤 자리, 다시 부르지 않기 | `*_to_the_diary_list_keeps_its_scroll_place_and_does_not_ask_again` |

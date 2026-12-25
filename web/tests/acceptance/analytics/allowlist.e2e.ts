@@ -402,6 +402,17 @@ test.describe('the logged-in toast carried to the next document', () => {
 		expect(await toastSeen(page)).toEqual(['/seasons']);
 	});
 
+	test('toast_is_shown_once_and_not_again_when_the_season_tab_is_opened_anew', async ({ page }) => {
+		await logInAndSeeToast(page);
+		for (const path of ['/more', '/seasons']) {
+			await page.goto(path);
+			await expect(diary.tabBar(page)).toBeVisible();
+			await page.waitForLoadState('networkidle');
+		}
+		await expectSeasonTab(page);
+		expect(await toastSeen(page)).toEqual(['/seasons']);
+	});
+
 	test('toast_is_shown_once_and_not_again_after_moving_to_other_tabs', async ({ page }) => {
 		await logInAndSeeToast(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST)), '스스로 사라진다').toHaveCount(0, { timeout: 15_000 });
@@ -434,6 +445,9 @@ test.describe('the logged-in toast carried to the next document', () => {
 		await page.waitForLoadState('networkidle');
 		await moveInApp(page, '/seasons');
 		await expectSeasonTab(page);
+		await page.goto('/seasons');
+		await expectSeasonTab(page);
+		await page.waitForLoadState('networkidle');
 		// 로그인한 그 화면(`/`)에서 보이는 것은 늦게 뜬 것이 아니다
 		expect((await toastSeen(page)).filter((p) => p !== '/')).toEqual([]);
 	});
