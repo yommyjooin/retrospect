@@ -19,3 +19,8 @@
 
 ## 남은 일 / 웹이 알아야 할 것
 - 웹: `stage`를 읽고 지난 시즌 묶음에서 "고치기"·새 답 쓰기를 숨긴다. 다이어리 `REFUSALS`와 마당 오류 처리에 `season_past`를 더한다(지금 웹 0.16.0은 일반 실패로 처리한다).
+
+## QA 뒤 마무리
+- `npm run api:types` 결과(`web/src/lib/api/openapi.json`, `schema.d.ts`)를 커밋했다. 이 두 파일만 web/을 썼다.
+- `SeasonView.stage` 기본값은 None이다. 안 채우고 응답을 만들면 `ValueError`(단위 시험 있음).
+- `npm run check`: 오류 2개, 모두 `web/src/lib/features/diary/model.test.ts` 184·185줄(시험 데이터에 필수 키 `stage`가 없다). web 담당 몫.

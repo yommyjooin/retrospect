@@ -532,16 +532,23 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
     }
 
 
+def _stage(view: service.SeasonView) -> str:
+    """시즌 단계. 채우지 않은 뷰로 응답을 만들면 조용히 틀린 값이 나가지 않고 오류로 드러난다."""
+    if view.stage is None:
+        raise ValueError("SeasonView.stage was not filled")
+    return view.stage
+
+
 def _season_item(view: service._ListedSeason) -> dict[str, Any]:
     """계약 `OwnedSeasonItem`(주인) 또는 `JoinedSeasonItem`(답한 시즌). 키는 각 모양뿐이다."""
     if view.is_owner:
-        return {**_season_detail(view), "is_owner": True, "stage": view.stage}
+        return {**_season_detail(view), "is_owner": True, "stage": _stage(view)}
     return {
         "invite_code": view.shown_invite_code,
         "title": view.title,
         "object_type": view.object_type,
         "reveal_at": iso(view.reveal_at),
-        "stage": view.stage,
+        "stage": _stage(view),
         "closed": view.closed,
         "is_owner": False,
     }
@@ -561,7 +568,7 @@ def invite_season(
         "theme": view.theme,
         "object_type": view.object_type,
         "reveal_at": iso(view.reveal_at),
-        "stage": view.stage,
+        "stage": _stage(view),
         "questions": _questions(view),
         "closed": view.closed,
         "people_count": people_count,

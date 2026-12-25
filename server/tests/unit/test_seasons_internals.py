@@ -123,8 +123,16 @@ def test_lock_key_is_a_stable_int4() -> None:
 
 
 def test_invite_season_has_no_id_owner_visibility_or_created_at() -> None:
-    v = service.SeasonView(uuid.uuid4(), "t", None, "tree", "private", T0, T0, "K7MQXP2R", ())
+    unfilled = service.SeasonView(
+        uuid.uuid4(), "t", None, "tree", "private", T0, T0, "K7MQXP2R", ()
+    )
+    with pytest.raises(
+        ValueError
+    ):  # #293: 단계를 채우지 않은 뷰는 조용히 틀린 값을 내보내지 않는다
+        invite_season(unfilled, 3, "주인")
+    v = replace(unfilled, stage="revealed")
     shown = invite_season(v, 3, "주인")
+    assert shown["stage"] == "revealed"
     assert shown["invite_code"] == "K7MQ-XP2R"
     assert shown["people_count"] == 3
     assert shown["owner_nickname"] == "주인"

@@ -71,8 +71,6 @@ _CREATE_WINDOW: Final = timedelta(seconds=86400)
 _CREATE_LIMIT: Final = 20
 _INVITE_CODE_ATTEMPTS: Final = 5
 _OPEN_BY_INVITE: Final = ("link", "public")
-# 시즌 단계(`GET /seasons`, #257).
-_STAGE_BEFORE_REVEAL: Final = "before_reveal"
 
 # 열람 범위("누가", #172). 이 API로 고를 수 있는 값은 링크 시즌과 혼자 시즌뿐이다.
 _LINK: Final = "link"
@@ -192,7 +190,7 @@ class SeasonView:
     contribute_deadline: datetime | None = (
         None  # #737: 시즌 주인이 정한 보태기 마감. None = 공개 때까지
     )
-    stage: str = _STAGE_BEFORE_REVEAL  # #293: `view_of`와 시즌 목록이 채운다(`season_stage`)
+    stage: str | None = None  # #293: `view_of`와 시즌 목록이 채운다(`season_stage`). 안 채우면 None
 
     @property
     def contribute_closes_at(self) -> datetime:
