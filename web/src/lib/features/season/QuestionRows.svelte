@@ -337,6 +337,8 @@
 	/** 밀기 단추·열린 줄 단추가 같은 길로 온다 */
 	function runAction(id: string, action: RowAction) {
 		if (action === 'delete') askDelete(id);
+		// 마지막 질문이면 안내 시트가 먼저다(잃는 글이 없다). 만들기는 `guardLast`가 없어 막지 않는다
+		else if (lastGuarded(id)) return;
 		// 고친 글이 있는 줄은 빼기·보관하기 전에 같은 "버리기" 확인을 먼저 묻는다(지우기는 지우기 확인 시트 하나가 묻는다)
 		else if (action === 'remove') guard(() => doRemove(id));
 		else guard(() => void doArchive(id));
@@ -478,10 +480,10 @@
 			void moveTo(r.id, dd.target, 'drag');
 		};
 		const up = (ev: PointerEvent) => {
-				if (ev.pointerId === pointerId) finish(false);
+			if (ev.pointerId === pointerId) finish(false);
 		};
 		const cancel = (ev: PointerEvent) => {
-				if (ev.pointerId === pointerId) finish(true);
+			if (ev.pointerId === pointerId) finish(true);
 		};
 		const key = (ev: KeyboardEvent) => {
 			if (ev.key === 'Escape') finish(true);
