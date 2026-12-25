@@ -25,6 +25,8 @@
 	import { nextPick, SPARKLE_MS } from './sparkle';
 	import Tour from './Tour.svelte';
 	import { beforeSteps, pickTarget, type Target } from './tour';
+	import YardMotion from './YardMotion.svelte';
+	import { createYardMotion } from './yard-motion.svelte';
 	import YardTop from './YardTop.svelte';
 
 	type Props = {
@@ -56,6 +58,8 @@
 		ontourend?: (focusTree: boolean) => void;
 		/** 머리를 바꿔 끼운다(시즌 주인 머리 OwnerHead, #171). 없으면 기본 머리 */
 		head?: Snippet;
+		/** 큰 시트(질문 시트·글쓰기·로그인·질문 추가하기·초대·확인)가 마당을 덮고 있다: 움직임이 선다(#765) */
+		covered?: boolean;
 	};
 
 	let {
@@ -75,8 +79,12 @@
 		newAnswers = false,
 		tour = false,
 		ontourend = () => {},
-		head
+		head,
+		covered = false
 	}: Props = $props();
+
+	/** 공개 전 마당도 공개 후 마당과 같은 움직임(눈·별·사건·"정지")을 쓴다(#765). 사람 그림은 뒷모습 그대로다 */
+	const motion = createYardMotion(() => covered);
 
 	const SEATS = 10;
 	const HINT_MS = 2500;
@@ -261,7 +269,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:this={yardEl}>
-	<Scene {input} {onTree} {onPerson} {onSize}>
+	<Scene {input} paused={motion.held} snow={motion.snow} living {onTree} {onPerson} {onSize}>
 		{#snippet overlay(g: SceneGeom)}
 			{#each flashes as f (f.id)}
 				{@const at = flashPlace(g, f.target)}
@@ -320,6 +328,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
+	<YardMotion {motion} />
 	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {backLabel} {oninvite} {canInvite} />
 </div>
 
