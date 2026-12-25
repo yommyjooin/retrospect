@@ -226,7 +226,7 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 
 ### #737 시즌 주인의 질문 목록 (2026-12-25, test-designer)
 
-명세: `docs/design/flows/10-season-manage.md` "질문 목록 (만들기 2단계·관리, 12-24 #737 안 A)", 문구 표, 시험 1–35. 문구 `docs/content/737f-season-manage-copy.md`. 계약 `seasons.md`.
+명세: `docs/design/flows/10-season-manage.md` "질문 목록 (만들기 2단계·관리, 12-24 #737 안 A)", 문구 표, 시험 1–38. 문구 `docs/content/737f-season-manage-copy.md`. 계약 `seasons.md`.
 파일: 순서 = `question-drag.e2e.ts`(순), 만들기 = `../create-polish/edit-create.e2e.ts`(만), 관리 = `../create-polish/edit-manage.e2e.ts`(관), 두 번 누름 = `../create-polish/list-double-press.e2e.ts`(두). 만들기와 관리에서 같은 성질은 `create_`·`manage_`로 나란히 돈다.
 
 구현이 맞춰야 할 공개 이름:
@@ -238,7 +238,7 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | 구역 | `radio` "지난날"·"오늘"·"다가올 날". 공개 후·닫힌·지난 시즌은 누를 수 있는 radio가 없다 | 만들기·관리의 앞 이름 그대로 |
 | 열린 줄 단추 | "저장", "접기", "위로 옮기기"·"아래로 옮기기"(가안), 만들기 "빼기", 관리 "보관하기"·"지우기" | 정함·가안 |
 | 더하기 줄 | `button` "{구역}에 질문 추가하기" → "추가하기"·"취소". 더한 뒤 `role=status` "질문을 추가했어요" | 문구 표 16 |
-| 밀린 줄의 단추 | 보이는 글 "빼기"·"지우기"·"보관하기". 읽는 이름 앞에 질문 글이 붙어도 된다. 밀지 않은 줄에서는 읽히지 않는다 | 이름은 TD, 읽히지 않음은 정함(밀기의 대안) |
+| 밀린 줄의 단추 | `button` "{질문 글} 빼기"·"{질문 글} 지우기"·"{질문 글} 보관하기". 밀리지 않은 동안 접근성 트리와 Tab에 없다 | 정함(시험 37) |
 | 시트 | `dialog` 또는 `alertdialog`, 이름은 "이 질문을 지울까요?"·"고친 내용을 버릴까요?"·"마지막 질문은 뺄 수 없어요" | 문구 표 |
 | 토스트·옮김 알림 | `role=status` 또는 `role=alert`. 칸 아래 오류는 `role=alert` | 앞 규칙 그대로 |
 
@@ -277,6 +277,9 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | 32 | (두) "one request for two presses" 묶음 |
 | 33 | (관) `the_past_add_row_sends_text_and_zone_once_…`, `a_refused_add_keeps_the_field_and_the_text_with_one_line__…`, (만) `the_add_row_of_…` |
 | 34 | (만) `thirty_rows_have_no_add_row_…`, (관) `thirty_visible_questions_have_no_add_row_…` |
+| 36 | (만) `the_last_add_field_and_its_buttons_are_not_covered__{390,320}`, `the_last_open_row_and_its_buttons_are_not_covered__{390,320}` |
+| 37 | (만) `closed_rows_expose_no_remove_button_to_the_tree_or_to_tab`, 밀면 있음은 `…_by_the_swiped_button_…` |
+| 38 | (관) `tab_and_the_screen_follow_the_same_button_order`, (만) `tab_goes_text_zone_save_fold_move_then_remove_and_escape_folds` |
 
 없애거나 바꾼 옛 시험:
 

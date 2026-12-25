@@ -24,6 +24,7 @@ import {
 	adds,
 	alertLine,
 	anySheet,
+	anySwiped,
 	bodies,
 	boxOf,
 	deletes,
@@ -46,6 +47,8 @@ import {
 	showAgain,
 	swipe,
 	swiped,
+	tabKey,
+	tabStops,
 	toast,
 	undo,
 	writes,
@@ -119,6 +122,26 @@ test.describe('open row', () => {
 		const line = await boxOf(page.getByText(COPY.archiveOpen, { exact: true }));
 		for (const b of [archive(page), del(page)]) {
 			expect(line.y + line.height, '보관 설명은 단추 위').toBeLessThanOrEqual((await boxOf(b)).y + 0.5);
+		}
+	});
+
+	test('tab_and_the_screen_follow_the_same_button_order', async ({ page, browserName }) => {
+		const middle = q('지난날 가운데 질문은?', 'past');
+		await openManage(page, { questions: [{ ...A }, middle, { ...C }, { ...D }] });
+		await expect(anySwiped(page), '닫힌 줄만 있으면 밀기 단추가 읽히지 않는다').toHaveCount(0);
+		await openRow(page, middle.text);
+		await expect(field(page)).toBeFocused();
+		const stops = await tabStops(page, tabKey(browserName), 10);
+		const from = stops.indexOf('저장');
+		expect(from, '글 칸과 [저장] 사이에 구역 고르기').toBeGreaterThan(0);
+		expect(stops.slice(from, from + 6)).toEqual(['저장', '접기', COPY.up, COPY.down, '보관하기', '지우기']);
+		const saveBox = await boxOf(save(page));
+		expect(saveBox.x + saveBox.width).toBeLessThanOrEqual((await boxOf(fold(page))).x + 0.5);
+		for (const move of [COPY.up, COPY.down]) {
+			const m = await boxOf(inList(page, move));
+			for (const b of [archive(page), del(page)]) {
+				expect(m.x + m.width, `${move}: 보관하기·지우기의 왼쪽`).toBeLessThanOrEqual((await boxOf(b)).x + 0.5);
+			}
 		}
 	});
 

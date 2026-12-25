@@ -3,7 +3,7 @@
 // 셀렉터는 역할·접근 가능한 이름·명세 문구만 쓴다. 가안 문구는 아래 COPY 한 곳에만 둔다(content-writer가 바꾸면 여기만 고친다).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { installApi, q, type FakeApi, type SeedSeason, type Zone } from './fake-api';
-import { escapeRe, manageRow, setYearEndQuestions, toStep2 } from './helpers';
+import { manageRow, setYearEndQuestions, toStep2 } from './helpers';
 
 // --- 문구 ---
 export const COPY = {
@@ -113,9 +113,24 @@ export const row = (p: Page, text: string) => p.getByRole('button', { name: `${t
 const OUTSIDE = ':not(dialog *):not([role="dialog"] *):not([role="alertdialog"] *)';
 export const inList = (p: Page, name: string | RegExp) =>
 	p.getByRole('button', typeof name === 'string' ? { name, exact: true } : { name }).and(p.locator(OUTSIDE));
-/** 밀린 줄의 단추. 읽는 이름은 명세에 없다: 보이는 글만이거나 앞에 질문 글이 붙어도 된다 */
+/** 밀린 줄의 단추. 밀리지 않은 동안에는 접근성 트리에 없다(시험 37) */
 export const swiped = (p: Page, text: string, name: '빼기' | '지우기' | '보관하기') =>
-	inList(p, new RegExp(`^(${escapeRe(text)}\\s*)?${name}$`));
+	inList(p, `${text} ${name}`);
+export const anySwiped = (p: Page) => p.getByRole('button', { name: /\s(빼기|지우기|보관하기)$/ }).and(p.locator(OUTSIDE));
+/** Tab으로 지나는 곳의 읽는 이름을 from부터 n개 모은다 */
+export async function tabStops(page: Page, key: string, n: number): Promise<string[]> {
+	const out: string[] = [];
+	for (let i = 0; i < n; i += 1) {
+		await page.keyboard.press(key);
+		out.push(
+			await page.evaluate(() => {
+				const a = document.activeElement;
+				return (a?.getAttribute('aria-label') ?? a?.textContent ?? '').trim();
+			})
+		);
+	}
+	return out;
+}
 /** 열린 줄의 글 칸(잠겨서 읽기만 하는 칸도) */
 const anyField = (p: Page) => p.locator('textarea').and(p.locator(OUTSIDE));
 /** 질문이 목록에 남아 있다: 닫힌 줄이거나 열린 줄이다 */

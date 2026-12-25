@@ -3,7 +3,7 @@
 // 시험 4·5·17·18·22·23·32–35, 분기표 "질문 0개로 다음". 만들기의 질문은 이 화면 안 초안이라 요청이 없다.
 // 순서는 ../flow-04/question-drag.e2e.ts, 두 번 누름의 자리는 list-double-press.e2e.ts가 본다.
 import fc from 'fast-check';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { FakeApi } from '../flow-04/fake-api';
 import {
 	STEP1,
@@ -37,6 +37,7 @@ import {
 	addRows,
 	alertLine,
 	anySheet,
+	anySwiped,
 	boxOf,
 	expectOrder,
 	field,
@@ -47,12 +48,14 @@ import {
 	openAdd,
 	openCreate,
 	openRow,
+	restingBox,
 	row,
 	save,
 	sheet,
 	swipe,
 	swiped,
 	tabKey,
+	tabStops,
 	toast,
 	touch,
 	undo,
@@ -130,14 +133,10 @@ test.describe('open row', () => {
 		await row(page, B.text).focus();
 		await page.keyboard.press('Space');
 		await expect(field(page)).toBeFocused();
-		const stops: string[] = [];
-		for (let i = 0; i < 9 && stops.at(-1) !== '빼기'; i += 1) {
-			await page.keyboard.press(tabKey(browserName));
-			stops.push(await page.evaluate(() => document.activeElement?.textContent.trim() ?? ''));
-		}
+		const stops = await tabStops(page, tabKey(browserName), 9);
 		const from = stops.indexOf('저장');
 		expect(from, '글 칸과 [저장] 사이에 구역 고르기').toBeGreaterThan(0);
-		expect(stops.slice(from)).toEqual(['저장', '접기', COPY.up, COPY.down, '빼기']);
+		expect(stops.slice(from, from + 5)).toEqual(['저장', '접기', COPY.up, COPY.down, '빼기']);
 		await page.keyboard.press('Escape');
 		await expect(field(page)).toHaveCount(0);
 		await expect(row(page, B.text)).toBeFocused();
@@ -296,6 +295,46 @@ test.describe('removing', () => {
 		await expect(undo(page)).toHaveCount(0);
 	});
 });
+
+test('closed_rows_expose_no_remove_button_to_the_tree_or_to_tab', async ({ page, browserName }) => {
+	await openCreate(page);
+	await expect(anySwiped(page)).toHaveCount(0);
+	await row(page, A.text).focus();
+	expect(await tabStops(page, tabKey(browserName), 3)).toEqual([
+		`${B.text}, 열기`,
+		`${C.text}, 열기`,
+		COPY.addRow('past')
+	]);
+});
+
+for (const width of [390, 320]) {
+	test.describe(`above the fixed next button at ${width}`, () => {
+		test.use({ viewport: { width, height: width === 320 ? 640 : 844 } });
+
+		const above = async (page: Page, parts: Locator[]) => {
+			// 스크롤이 멈춘 뒤 잰다
+			for (const x of parts) {
+				await expect
+					.poll(async () => {
+						const b = await restingBox(page, x);
+						return b.y + b.height - (await boxOf(next(page))).y;
+					})
+					.toBeLessThanOrEqual(0.5);
+			}
+		};
+		test(`the_last_add_field_and_its_buttons_are_not_covered__${width}`, async ({ page }) => {
+			await openCreate(page);
+			await openAdd(page, 'future');
+			await above(page, [field(page), addButton(page), inList(page, '취소')]);
+		});
+
+		test(`the_last_open_row_and_its_buttons_are_not_covered__${width}`, async ({ page }) => {
+			await openCreate(page);
+			await openRow(page, F.text);
+			await above(page, [save(page), fold(page), remove(page)]);
+		});
+	});
+}
 
 test.describe('swiping', () => {
 	test.skip(({ browserName }) => browserName !== 'chromium', CHROMIUM_TOUCH);
