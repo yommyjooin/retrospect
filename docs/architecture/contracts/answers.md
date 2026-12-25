@@ -122,7 +122,7 @@
 - 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다. 세션 쿠키 인증, CSRF `403`(준비 안 됨 `503` 바로 뒤), CORS, 캐시 금지는 auth 계약 "웹 세션"을 따른다(#80).
 - 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다 먼저다. 순서: 준비 안 됨 `503` → 쿠키 출처의 CSRF `403`(auth 계약 "웹 세션") → 헤더 없음·형식 틀림 `401` → naive `clock` `503` → 세션 조회(DB) 실패는 `503`, 모르는·만료된 토큰은 `401` → 그 뒤 엔드포인트별 검사. 따라서 형식이 맞는 토큰이 있으면 형식이 틀린 초대 코드나 UUID가 아닌 `answer_id`도 naive `clock`이면 `503`, 세션 조회 중 DB 오류면 `503`이다. "DB를 거치지 않고 `404`"는 초대 코드로 시즌을 찾는 SELECT를 하지 않는다는 뜻이다.
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_change_unavailable`, `nickname_required`, `invalid_icon`, `icon_taken`, `icon_change_unavailable`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_not_open`, `not_participant`, `not_revealed`, `already_answered`, `season_full`, `last_visible_answer`, `solo_season`, `season_deleted`, `season_closed`, `question_archived`, `question_deleted`, `unauthorized`, `forbidden`, `not_found`, `unavailable`. (#76 3덩어리에서 `question_closed`, `answer_locked`는 없어졌다. 이 계약의 어느 응답에도 나오지 않는다.)
+- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_change_unavailable`, `nickname_required`, `invalid_icon`, `icon_taken`, `icon_change_unavailable`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_not_open`, `not_participant`, `not_revealed`, `already_answered`, `season_full`, `last_visible_answer`, `solo_season`, `season_deleted`, `season_past`, `season_closed`, `question_archived`, `question_deleted`, `unauthorized`, `forbidden`, `not_found`, `unavailable`. (#76 3덩어리에서 `question_closed`, `answer_locked`는 없어졌다. 이 계약의 어느 응답에도 나오지 않는다.)
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
 - 금지 글자: U+0000과 짝 없는 서로게이트(U+D800–U+DFFF). 닉네임과 답 본문에 들어 있으면 그 필드의 `400`이다.
 - 시각 필드는 seasons 계약과 같은 ISO 8601 + UTC 오프셋 문자열.
@@ -378,7 +378,7 @@
   4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
   5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
   6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
-  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 받는다(#76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`). 고정된 시즌(#173)은 공개로 보고, 이 판단은 시즌 잠금 아래에서 한다. 그래서 고정된 시즌의 공개 뒤 질문은 `clock() < reveal_at`이어도 받고, 공개 전 질문도 받는다(12-10 대표 결정 A: 명단 고정 뒤의 쓰기는 명단을 바꾸지 않는다, `contracts/reveal-job.md`).
+  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 지난 시즌 전까지 받는다(#293은 6a가 먼저 거절한다. #76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`). 고정된 시즌(#173)은 공개로 보고, 이 판단은 시즌 잠금 아래에서 한다. 그래서 고정된 시즌의 공개 뒤 질문은 `clock() < reveal_at`이어도 받고, 공개 전 질문도 받는다(12-10 대표 결정 A: 명단 고정 뒤의 쓰기는 명단을 바꾸지 않는다, `contracts/reveal-job.md`).
   8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`(`write_problem`).
   9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`(나만 보는 답이어도. 화면은 다시 남기기·고치기로 연다).
   10. 이 시즌의 답이 이미 1000개면 `409 season_full`(나만 보는 답도 센다).
@@ -465,7 +465,7 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 - 답 목록(`GET /invites/{code}/answers`): 보이는 질문에 달린 답만 준다(보는 계정의 답도 같다). `question_id`가 보관한 질문·지운 질문이면 `400 invalid_question`(이 시즌의 질문이 아닌 경우와 같다). 보관한 질문·지운 질문에 달린 답의 본문은 이 요청의 어느 SELECT 결과 행에도 없다(보는 계정의 답 포함).
 - 답 작성(`POST /invites/{code}/answers`):
   - 5단계: `question_id`가 보관한 질문·지운 질문이면 `400 invalid_question`.
-  - 6단계 다음(6a): 닫힌 시즌이면 `409 season_closed`. 이 판단은 시즌 잠금 아래에서 읽은 `closed_at`으로 한다.
+  - 6단계 다음(6a): 지난 시즌이면 `409 season_past`(#293, 아래 "지난 시즌 (#293)"). 아니고 닫힌 시즌이면 `409 season_closed`. 이 판단은 시즌 잠금 아래에서 읽은 `closed_at`으로 한다.
 - `PATCH /answers/{answer_id}`(#353이 바꿈. 전에는 닫힌 시즌에서 `body` 키가 있으면 언제나 `409 season_closed`였고, 질문 상태로 거절하지 않았다. #426이 ⑤b를 다시 바꿈: 닫힌 시즌에서 `body` 키가 있으면 다시 언제나 `409 season_closed`):
   - ⑤a 질문 상태(Q-322b 정함 12-14 대표, 원문 "추천대로"): 그 답의 질문이 지운 질문이면 `409 question_deleted`다. 요청 키(`body`, `is_private: true`, `is_private: false`)와 상관없다. 지운 질문의 답은 지우기(`DELETE`)만 된다.
   - ⑤a 질문 상태: 그 답의 질문이 보관한 질문이고, `body` 키가 있거나 `is_private: false`이면 `409 question_archived`다. 보관한 질문의 답은 나만 보기(`{"is_private": true}`만)와 지우기만 된다. 이미 나만 보는 답에 `{"is_private": true}`만 보내면 `200`이다(바뀌는 것 없음).
@@ -488,6 +488,7 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 | ⑤ | 지운 시즌 | `409 season_deleted` |
 | ⑤a | 지운 질문 | `409 question_deleted` |
 | ⑤a | 보관한 질문이고, `body` 키가 있거나 `is_private: false` | `409 question_archived` |
+| ⑤a-2 | 지난 시즌이고 `body` 키가 있음(#293) | `409 season_past` |
 | ⑤b | 닫힌 시즌이고, `is_private: false`이거나 `body` 키가 있음 | `409 season_closed` |
 | ⑥ | `is_private` 키가 있고 `private_change_problem` | `409 solo_season` |
 | ⑦ | `is_private: true`이고 지금 보이는 답이고 `hide_problem` | `409 last_visible_answer` |
@@ -499,6 +500,19 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 - `hide_problem`의 `answer_is_visible`과 `other_visible_count`는 위 보이는 답 정의로 센다. 그래서 보관한 질문의 답은 공개 후에도 언제든 나만 보기·지우기 된다. 지운 질문의 답은 공개 후에도 언제든 지우기 된다(Q0-169j, `PATCH`는 위 ⑤a).
 - 시즌당 답 1000개(`season_full`)는 질문 상태와 상관없이 모든 답 행을 센다.
 - 동시성: 시즌 주인의 질문 보관·지우기(seasons 계약)와 이 계약의 `PATCH`·`DELETE`는 같은 시즌 잠금으로 순서를 세운다(seasons 계약 "보이는 답 0 검사"의 판정).
+
+## 지난 시즌 (#293)
+
+근거: flows 9절(12-03 "답 남기기가 닫힌다"), 대표 결정 12-26(원문 "1. 고칠수없음 2. ㅇㅇ"). 변경 등급: 동작 변경(승인됨). 전에는 지난 시즌에도 새 답과 본문 고치기를 받았다.
+
+- 지난 시즌: `clock() >= past_season_at`. `past_season_at` = `reveal_at` + `past_season_interval`(seasons 계약과 같은 함수). `POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 두 값과, 잠금을 얻은 뒤의 `clock()`으로 판단한다. 그래서 시즌 주인의 전환일 바꾸기의 앞이나 뒤에 일어난 것처럼 끝난다.
+- `POST /invites/{code}/answers`: 6a에서 `409 season_past`. 닫힌 시즌이면서 지난 시즌이면 `season_past`다. 시즌 주인, 혼자 시즌, 나만 보는 답(`is_private: true`), 공개 뒤 질문도 같다. 답 행과 행동 이벤트가 생기지 않는다. 1–6단계의 오류가 먼저다.
+- `PATCH /answers/{answer_id}`: ⑤a 다음 ⑤a-2. 지난 시즌이고 `body` 키가 있으면 `409 season_past`다. `is_private` 값, 그 답의 지금 `is_private`와 상관없다. 거절되면 `body`·`is_private` 모두 그대로다.
+  - `body`가 없는 `{"is_private": true}`와 `{"is_private": false}`는 ⑤a-2에 걸리지 않는다. 뒤 단계는 그대로다: 닫힌 시즌의 `is_private: false`는 `409 season_closed`, 마지막 보이는 답의 나만 보기는 `409 last_visible_answer`.
+- 지난 시즌에도 그대로인 것: `DELETE /answers/{answer_id}`, `GET /invites/{code}/summary`, `GET /invites/{code}/answers`, `POST /invites/{code}/reveal-seen`, 한마디(`contracts/comments.md`), 다이어리.
+- 겹침(인수 테스트가 쓴다): 지난 시즌 × 지운 시즌 → `season_deleted`. 지난 시즌 × 지운 질문 → `question_deleted`. 지난 시즌 × 보관한 질문 × `{"body"}` → `question_archived`. 지난 시즌 × 닫힌 시즌 × `{"body"}` → `season_past`.
+- 경계: `past_season_at` − 1µs에 `POST` `201`, `PATCH {"body"}` `200`. `past_season_at`에 둘 다 `409 season_past`. 간격 30일인 시즌은 공개일 + 14일에도 받는다.
+- 쿼리 수 상한은 바뀌지 않는다. 새 쿼리를 더하지 않는다(시즌 행을 읽는 SELECT에 열만 더한다).
 
 ## 질문 보태기 (#737, 12-24 PM 확정)
 

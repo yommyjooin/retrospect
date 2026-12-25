@@ -13,6 +13,8 @@ export const exactly = (t: string) => new RegExp(`^\\s*${escapeRe(t)}\\s*$`);
 // --- 문구(이슈 #260 PM 정리 5·7·8·9·10, 문구 #285 추천안, 시안 #288 "문구") ---
 export const TAB_TITLE = '시즌 · Retrospect';
 export const LIST_HEADING = '참여 중';
+/** 지난 시즌 구역 머리글(#293, past-season-copy-293.md 1-1 추천 1-A) */
+export const PAST_HEADING = '지난 시즌';
 export const EMPTY_LINE = '답을 남기거나 만든 시즌이 여기에 모여요.';
 export const LOAD_FAILED = '시즌을 불러오지 못했어요';
 export const RETRY = '다시 시도하기';
@@ -32,15 +34,25 @@ export function upcomingChip(revealAt: string, now = Date.now()): string {
 	return `${dayLabel(revealAt, now)} 공개 예정`;
 }
 
-/** 시즌의 공개 칩 글자(시즌 단계로 정한다) */
-export const chipOf = (s: SeasonSeed) => (s.stage === 'revealed' ? REVEALED_CHIP : upcomingChip(s.revealAt));
+/** 지난 시즌 카드의 칩 "{날짜} 공개"(#293, flows 14 "지난 시즌 구역", 날짜는 0-16 규칙) */
+export const pastChip = (revealAt: string, now = Date.now()) => `${dayLabel(revealAt, now)} 공개`;
 
-/** 카드 링크의 접근 이름 "{시즌 이름}, {공개 칩}[, 닫힘][, 내가 만듦]"(시안 접근 가능한 이름, #360 닫힘) */
-export const cardName = (s: SeasonSeed) =>
-	`${s.title}, ${chipOf(s)}${s.closed ? `, ${CLOSED_CHIP}` : ''}${s.owner ? `, ${OWNER_CHIP}` : ''}`;
+/** 시즌의 공개 칩 글자(시즌 단계로 정한다). now는 기기의 지금 */
+export function chipOf(s: SeasonSeed, now = Date.now()): string {
+	if (s.stage === 'past') return pastChip(s.revealAt, now);
+	return s.stage === 'revealed' ? REVEALED_CHIP : upcomingChip(s.revealAt, now);
+}
+
+/** "답 받기 멈춤"이 붙는 카드인가: 닫힌 시즌이고 지난 시즌이 아니다(#293: 지난 시즌은 모두 답을 받지 않아 붙이지 않는다) */
+export const showsClosed = (s: SeasonSeed) => !!s.closed && s.stage !== 'past';
+
+/** 카드 링크의 접근 이름 "{시즌 이름}, {공개 칩}[, 답 받기 멈춤][, 내가 만듦]"(시안 접근 가능한 이름, #360 닫힘) */
+export const cardName = (s: SeasonSeed, now = Date.now()) =>
+	`${s.title}, ${chipOf(s, now)}${showsClosed(s) ? `, ${CLOSED_CHIP}` : ''}${s.owner ? `, ${OWNER_CHIP}` : ''}`;
 
 /** 시즌 하나의 카드: 접근 이름이 정확히 위 형식인 링크 */
-export const card = (p: Page, s: SeasonSeed) => p.getByRole('link', { name: cardName(s), exact: true });
+export const card = (p: Page, s: SeasonSeed, now = Date.now()) =>
+	p.getByRole('link', { name: cardName(s, now), exact: true });
 
 /** 두 버튼(링크나 버튼) */
 const buttonOrLink = (p: Page | Locator, name: string) =>
@@ -59,6 +71,7 @@ export const backButton = (p: Page) => buttonOrLink(p, '뒤로');
 export const phoneLogin = (p: Page) => p.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true });
 
 export const listHeading = (p: Page) => p.getByRole('heading', { name: LIST_HEADING, exact: true });
+export const pastHeading = (p: Page) => p.getByRole('heading', { name: PAST_HEADING, exact: true });
 export const emptyLine = (p: Page) => p.getByText(EMPTY_LINE, { exact: true });
 export const failedAlert = (p: Page) => p.getByRole('alert').filter({ hasText: LOAD_FAILED });
 export const busyStatus = (p: Page) => p.locator('[role="status"][aria-busy="true"]');
@@ -87,16 +100,29 @@ export async function cardCodesInOrder(page: Page): Promise<string[]> {
 		.map((c) => normalizeInviteCode(decodeURIComponent(c)) ?? c);
 }
 
-/**
- * 화면이 보여야 할 카드 순서(PM 정리 3·4): `past`를 빼고 |reveal_at − now| 오름차순, 같으면 받은 순서.
- */
-export function expectedOrder(received: SeasonSeed[], now = Date.now()): SeasonSeed[] {
+/** "참여 중" 구역의 카드 순서(PM 정리 3·4): `past`를 빼고 |reveal_at − now| 오름차순, 같으면 받은 순서 */
+export function expectedActive(received: SeasonSeed[], now = Date.now()): SeasonSeed[] {
 	return received
 		.map((s, i) => ({ s, i, d: Math.abs(Date.parse(s.revealAt) - now) }))
 		.filter((x) => x.s.stage !== 'past')
 		.sort((a, b) => a.d - b.d || a.i - b.i)
 		.map((x) => x.s);
 }
+
+/** "지난 시즌" 구역의 카드 순서(#293): `past`만, 공개일이 늦은 것이 위, 같으면 받은 순서 */
+export function expectedPast(received: SeasonSeed[]): SeasonSeed[] {
+	return received
+		.map((s, i) => ({ s, i, at: Date.parse(s.revealAt) }))
+		.filter((x) => x.s.stage === 'past')
+		.sort((a, b) => b.at - a.at || a.i - b.i)
+		.map((x) => x.s);
+}
+
+/** 화면 전체의 카드 순서: "참여 중" 아래에 "지난 시즌"(flows 14 "지난 시즌 구역" 자리) */
+export const expectedOrder = (received: SeasonSeed[], now = Date.now()): SeasonSeed[] => [
+	...expectedActive(received, now),
+	...expectedPast(received)
+];
 
 export const codesOf = (seasons: SeasonSeed[]) => seasons.map((s) => normalizeInviteCode(s.code) ?? s.code);
 

@@ -312,6 +312,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 - `SeasonDetail`에 키 둘을 더한다: `"closed": bool`(닫힌 시즌이면 `true`), `"others_answered": bool`(남의 답 행이 하나라도 있으면 `true`. 시즌 지우기가 되는지와 같은 값).
 - `SeasonDetail.questions`: 보이는 질문과 보관한 질문을 `position` 오름차순으로 준다. 지운 질문은 주지 않는다. 항목에 키 둘을 더한다: `"archived": bool`(보관한 질문이면 `true`), `"has_answers": bool`(그 질문에 답 행이 하나라도 있으면 `true`. 나만 보는 답도 든다. 개수·쓴 사람은 주지 않는다, flows 5절 "서버").
+- (#293) `InviteSeason`에 `"stage": "before_reveal" | "revealed" | "past"`를 더한다. 값은 `GET /seasons`의 `stage`와 같은 규칙·같은 함수로 정한다(닫힌 시즌도 같다). 초대 코드를 가진 누구에게나 같다. `past_season_at` 시각은 주지 않는다. 답 받는 기간을 고친 뒤의 값은 다음 요청부터 바뀐다.
 - `InviteSeason`에 `"closed": bool`을 더한다. `InviteSeason.questions`는 보이는 질문만 준다(보관한 질문·지운 질문은 `id`도 주지 않는다).
 - 위 두 모양의 "키는 정확히 이것뿐이다" 규칙은 더한 키를 포함해 그대로다.
 - 쿼리 수 상한(`GET /seasons` 4, `/invites/{code}/summary` 8 등)은 그대로다.
@@ -584,7 +585,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 - `SeasonDetail.questions` 항목에 `"added_by_nickname": str | null`을 더한다. 값은 보탠 사람의 지금 `nickname`이다. 보탠 질문이 아니거나 `added_by_user_id`가 `NULL`이면 `null`이다. 항목은 여덟 키다(`id`, `position`, `text`, `answer_phase`, `archived`, `has_answers`, `zone`, `added_by_nickname`).
 - `SeasonDetail`은 시즌 주인만 받는다. 그래서 주인은 보탠 사람 닉네임을 늘 본다(flows 5절 "함께한 사람·시즌 주인에게만").
-- `InviteSeason`은 바뀌지 않는다(보는 사람과 상관없는 모양). `contribute_closes_at`도 없다. 참여자 화면은 answers 계약 `viewer.contribute_closes_at`으로 받는다(보탤 수 없는 사람에게 줄 까닭이 없다). `GET /invites/{code}`의 "결과 행에 시즌 주인이 아닌 계정의 `nickname`이 없다" 규칙은 보탠 사람 닉네임에도 그대로다.
+- `InviteSeason`은 #737로 바뀌지 않는다(보는 사람과 상관없는 모양). `contribute_closes_at`도 없다. 참여자 화면은 answers 계약 `viewer.contribute_closes_at`으로 받는다(보탤 수 없는 사람에게 줄 까닭이 없다). `GET /invites/{code}`의 "결과 행에 시즌 주인이 아닌 계정의 `nickname`이 없다" 규칙은 보탠 사람 닉네임에도 그대로다.
 - 보는 계정별 값(보탠 사람 닉네임, 내 보탠 질문, 잠김, 보탤 수 있나)은 answers 계약 `GET /invites/{code}/summary`가 준다(answers 계약 "질문 보태기 (#737)").
 
 ### 보태기 공통
