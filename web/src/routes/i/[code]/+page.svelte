@@ -166,8 +166,8 @@
 	let tourKind = $state<TourKind | null>(null);
 	let tourOn = $state(false);
 	let tourStarting = false;
-	/** 공개 후 모양으로 그린다(#201). 들어올 때 정한다 */
-	let revealed = $state(false);
+	/** 들어올 때 정한 공개 여부(공개일이 지났거나 지난 시즌, #201) */
+	let revealedAtEntry = $state(false);
 	/** 공개 후 읽을 수 있는 답(읽는 사람만, loadSeasonAnswers) */
 	const readable = $derived(data.readable);
 	/** 공개일 연출(③). 읽는 사람이 연출을 아직 보지 않았을 때 들어오면 마당 앞에 낀다(기록 없음). 다시 보기는 page.state.reveal */
@@ -178,6 +178,8 @@
 	let center = $state<CenterBubble | null>(null);
 	/** 지난 시즌(서버 stage, #293). 웹이 날짜를 세지 않는다 */
 	const past = $derived(season?.past === true || viewer?.seasonPast === true);
+	/** 공개 후 모양으로 그린다(#201). 들어올 때의 값과 지난 시즌(서버 stage)에서 파생한다: 지난 시즌이면 공개된 것이다(#293) */
+	const revealed = $derived(revealedAtEntry || past);
 	/** 본문을 고칠 수 없다: 닫힌 시즌 또는 지난 시즌(판단은 answer `lock.ts` 한 곳) */
 	const bodyIsLocked = $derived(season !== null && bodyLocked({ closed: season.closed, past }));
 	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
@@ -198,6 +200,21 @@
 		return canRead ? 'yard' : 'ended';
 	});
 	const endedCard = $derived(shown === 'ended');
+	/**
+	 * 공개 전 모양으로 열어 둔 마당에서 지난 시즌임을 알게 되면(요약·남기기 거절) 답 목록을 공개 후 것으로 다시 받는다(`refresh`의 revealed, #293).
+	 * 요약이 `revealed` 단계로 온 때(지난 시즌 전)의 동작은 그대로다
+	 */
+	let pastKnown = false;
+	$effect(() => {
+		const nowPast = past;
+		const code = season?.code;
+		untrack(() => {
+			if (nowPast && !pastKnown && !revealedAtEntry && code !== undefined && view === 'yard' && entering === null && auth.status === 'in') {
+				void refreshViewer(code, true);
+			}
+			pastKnown = nowPast;
+		});
+	});
 	/** 요약을 못 받아 불러오기 실패가 된 까닭 줄(`failure`는 진입 실패의 것) */
 	const shownFailure = $derived<LoadFailure>(view === 'load_failed' ? failure : data.lastSummary === 'offline' ? 'no_response' : 'server');
 	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
@@ -389,7 +406,7 @@
 		gone = null;
 		if (res.kind === 'not_found') {
 			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다. 로그인을 안 했으면 목록을 부르지 않는다
-			revealed = false;
+			revealedAtEntry = false;
 			const m = await resolveMine(code, () => run === enterRun);
 			if (run !== enterRun) return;
 			// 불러오는 중에 로그인이 바뀌었다: 앞 계정의 응답은 쓰지 않고 처음부터 다시 연다(#754 "열던 중 계정이 바뀜")
@@ -402,7 +419,7 @@
 			}
 			const ys = m.season;
 			// 혼자 시즌도 공개 뒤에는 링크 시즌과 같은 공개 후 마당·읽기 시트·넘겨보기다(flows 0-3 "그 밖", 12-17 #481 Q7-481c B)
-			revealed = isRevealedAt(ys.revealAt) || ys.past;
+			revealedAtEntry = isRevealedAt(ys.revealAt) || ys.past;
 			resetFold(ys.code, revealed);
 			season = ys;
 			source = m.source;
@@ -435,7 +452,7 @@
 		}
 		season = res.value;
 		entered = res.value.code;
-		revealed = isRevealedAt(res.value.revealAt) || res.value.past;
+		revealedAtEntry = isRevealedAt(res.value.revealAt) || res.value.past;
 		resetFold(res.value.code, revealed);
 		center = null;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
@@ -1568,7 +1585,6 @@
 		pastSaid = true;
 		pending = null;
 		season = { ...season, past: true };
-		revealed = true;
 		if (first) notice(sentView === 'edit' ? answerMessages.pastOnEdit : answerMessages.pastOnLeave);
 		const own = writer?.mine ?? null;
 		if (writer === null || own === null) {
@@ -2354,6 +2370,14 @@
 		return () => (live = false);
 	});
 
+	/** 로그인 시트가 떠 있다: 글쓰기에서 남기려고 연 것·읽기 시트의 로그인, 그리고 마당이 아닌 갈래(카드·불러오는 중·실패)에서 연 로그인(#293) */
+	const loginShown = $derived(
+		season !== null &&
+			view === 'yard' &&
+			page.state.login !== undefined &&
+			((writerOpen && loginAfterWriter) || page.state.login.purpose === 'login' || (past && shown !== 'yard'))
+	);
+
 	// 로그인 시트가 닫혔다(×·Esc·뒤로, 보낸 결과 포함): 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506)
 	let hadLogin = false;
 	$effect(() => {
@@ -2382,9 +2406,10 @@
 {/snippet}
 
 <svelte:head>
-	<title>{pageTitle(view === 'link_error' ? screenNames.linkError : view === 'load_failed' ? screenNames.yardFailed : screenNames.yard)}</title>
+	<title>{pageTitle(shown === 'link_error' ? screenNames.linkError : shown === 'load_failed' ? screenNames.yardFailed : screenNames.yard)}</title>
 </svelte:head>
 
+<div class="branch" inert={loginShown}>
 {#if shown === 'loading'}
 	<Loading label={seasonMessages.loading} background={SKY} />
 {:else if shown === 'link_error'}
@@ -2399,6 +2424,7 @@
 			loggedIn={auth.status === 'in'}
 			onseasons={() => void goto(resolve('/seasons'))}
 			onlogin={() => void pressReadLogin()}
+			covered={loginShown}
 		/>
 	{:else}
 	{#if revealed}
@@ -2640,30 +2666,22 @@
 	{#if page.state.confirm === 'deleteTemp' && deleteAsked && writerOpen && writer?.view === 'read'}
 		<DeleteTempSheet ondelete={() => void deleteTemp()} onkeep={() => history.back()} />
 	{/if}
-	{#if page.state.login && ((writerOpen && loginAfterWriter) || page.state.login.purpose === 'login')}
-		{#key loginKey}
-		<LoginSheet
-			start={page.state.login.start}
-			purpose={page.state.login.purpose === 'login' ? 'login' : 'hang'}
-			kakao={page.state.login.purpose === 'login' ? kakaoForLogin : kakaoFor}
-			{kakaoFailed}
-			onclose={closeLogin}
-			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : () => void afterLogin()}
-		/>
-		{/key}
-	{/if}
 	{/if}
 {/if}
-<!-- 카드(지난 시즌) 위에는 로그인 시트만 연다(기록의 목적이 무엇이든). 닫으면 카드다. 로그인이 바뀐 직후 요약을 받는 동안(불러오는 중)도 시트는 그대로다(닉네임 짓기 등) -->
-{#if season && view === 'yard' && past && shown !== 'yard' && page.state.login}
+</div>
+<!--
+  로그인 시트는 갈래(`shown`) 밖의 이 한 곳에만 둔다(#293): 마당·카드·불러오는 중·실패 화면이 뒤에서 바뀌어도 같은 인스턴스가 이어져 단계(닉네임 짓기 등)를 잃지 않는다.
+  시트가 열린 동안 갈래 전체(뒤에 새로 그려진 화면 포함)는 inert다
+-->
+{#if loginShown && page.state.login}
 	{#key loginKey}
 	<LoginSheet
 		start={page.state.login.start}
-		purpose="login"
-		kakao={kakaoForLogin}
+		purpose={page.state.login.purpose === 'login' ? 'login' : 'hang'}
+		kakao={page.state.login.purpose === 'login' || shown !== 'yard' ? kakaoForLogin : kakaoFor}
 		{kakaoFailed}
 		onclose={closeLogin}
-		ondone={() => void afterReadLogin()}
+		ondone={page.state.login.purpose === 'login' || shown !== 'yard' ? () => void afterReadLogin() : () => void afterLogin()}
 	/>
 	{/key}
 {/if}
@@ -2686,3 +2704,10 @@
 	onhide={() => (retryToast = null)}
 />
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
+
+<style>
+	/* 갈래 전체를 감싸는 한 곳(로그인 시트가 열린 동안 inert). 배치에는 끼지 않는다 */
+	.branch {
+		display: contents;
+	}
+</style>

@@ -6,7 +6,7 @@
   ←는 두지 않는다(PM 12-26).
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { tick } from 'svelte';
 	import { messages } from './messages';
 
 	type Props = {
@@ -16,12 +16,21 @@
 		loggedIn: boolean;
 		onseasons: () => void;
 		onlogin: () => void;
+		/** 로그인 시트 같은 dialog가 위에 떠 있다: 초점을 가져가지 않는다. 닫히면 초점이 갈 곳이 없을 때(문서 바탕) 제목으로 */
+		covered?: boolean;
 	};
 
-	let { title, chip, loggedIn, onseasons, onlogin }: Props = $props();
+	let { title, chip, loggedIn, onseasons, onlogin, covered = false }: Props = $props();
 	let heading = $state<HTMLHeadingElement>();
-	// 카드가 나타나면 제목으로 초점을 둔다(남기기 거절로 카드가 되어 눌렀던 단추가 사라져도 <body>로 떨어지지 않게, #293)
-	onMount(() => heading?.focus());
+	// 카드가 나타나거나 위의 시트가 닫히면 초점을 제목에 둔다. 다른 요소에 초점이 있으면(시트의 입력칸 등) 가져가지 않는다(#293)
+	$effect(() => {
+		if (covered) return;
+		void tick().then(() => {
+			if (covered || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+			const a = document.activeElement;
+			if (a === null || a === document.body) heading?.focus();
+		});
+	});
 </script>
 
 <main class="screen surface-paper">
