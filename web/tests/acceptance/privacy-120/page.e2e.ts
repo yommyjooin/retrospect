@@ -298,6 +298,93 @@ test.describe('narrow screen', () => {
 	}
 });
 
+test.describe('tables on a narrow screen', () => {
+	for (const width of [360, 390]) {
+		test(`no_short_word_is_broken_inside_a_table_cell_at_${width}`, async ({ page, context }) => {
+			await page.setViewportSize({ width, height: 844 });
+			await install(context, page);
+			await page.goto(PRIVACY);
+			await expectPolicy(page);
+			await page.evaluate(() => document.fonts.ready);
+			const r = await main(page).evaluate((root) => {
+				const broken: string[] = [];
+				let checked = 0;
+				for (const cell of root.querySelectorAll('th, td')) {
+					const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+					for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+						for (const chunk of (n.textContent ?? '').matchAll(/\S+/g)) {
+							// 주소·메일·코드 이름은 꺾여도 된다
+							if (/[@/_]|[a-z0-9]\.[a-z0-9]/i.test(chunk[0])) continue;
+							// 문장 부호 옆에서 꺾이는 것은 낱말 중간이 아니다
+							for (const word of chunk[0].matchAll(/[\p{L}\p{N}]+/gu)) {
+								if (word[0].length < 2 || word[0].length > 10) continue;
+								const from = chunk.index + word.index;
+								const range = document.createRange();
+								range.setStart(n, from);
+								range.setEnd(n, from + word[0].length);
+								const rects = Array.from(range.getClientRects()).filter((x) => x.width > 0);
+								if (rects.length === 0) continue;
+								checked += 1;
+								const tops = rects.map((x) => x.top);
+								if (Math.max(...tops) - Math.min(...tops) > 4) broken.push(word[0]);
+							}
+						}
+					}
+				}
+				return { checked, broken };
+			});
+			expect(r.checked, '본 낱말 수').toBeGreaterThan(50);
+			expect(r.broken).toEqual([]);
+		});
+
+		test(`tables_that_scroll_sideways_have_their_own_name_and_move_with_the_arrow_keys_at_${width}`, async ({
+			page,
+			context
+		}) => {
+			await page.setViewportSize({ width, height: 844 });
+			await install(context, page);
+			await page.goto(PRIVACY);
+			await expectPolicy(page);
+			await page.evaluate(() => document.fonts.ready);
+			// 옆으로 밀리는 상자에 차례 번호를 붙인다
+			const count = await main(page).evaluate((root) => {
+				const boxes = Array.from(root.querySelectorAll('*')).filter(
+					(el) =>
+						(el.matches('table') || el.querySelector('table')) &&
+						el.scrollWidth > el.clientWidth + 1 &&
+						/auto|scroll/.test(getComputedStyle(el).overflowX)
+				);
+				boxes.forEach((el, i) => el.setAttribute('data-scroll-120', String(i)));
+				return boxes.length;
+			});
+			// 7칸 표는 이 폭에 다 들어가지 않는다
+			expect(count, '옆으로 밀리는 표').toBeGreaterThan(0);
+			await expect(page.getByRole('region').and(page.locator('[data-scroll-120]'))).toHaveCount(count);
+			const names: string[] = [];
+			for (let i = 0; i < count; i += 1) {
+				const area = page.locator(`[data-scroll-120="${i}"]`);
+				const name = /region "([^"]+)"/.exec(await area.ariaSnapshot())?.[1]?.trim() ?? '';
+				expect(name, `${i}번째 표 상자의 이름`).not.toBe('');
+				names.push(name);
+			}
+			expect(new Set(names).size, names.join(' / ')).toBe(count);
+			// Tab만으로 모든 상자에 차례로 닿고, 닿은 상자가 화살표로 밀린다
+			const reached: string[] = [];
+			const stops = await page.locator('a[href], button, [tabindex]').count();
+			for (let i = 0; i < stops + 2 && reached.length < count; i += 1) {
+				await page.keyboard.press('Tab');
+				const at = await page.evaluate(() => document.activeElement?.getAttribute('data-scroll-120') ?? null);
+				if (at === null) continue;
+				reached.push(at);
+				const area = page.locator(`[data-scroll-120="${at}"]`);
+				await page.keyboard.press('ArrowRight');
+				await expect.poll(() => area.evaluate((el) => el.scrollLeft), names[Number(at)]).toBeGreaterThan(0);
+			}
+			expect(reached).toEqual(Array.from({ length: count }, (_, i) => String(i)));
+		});
+	}
+});
+
 test.describe('links in the body', () => {
 	test('outside_links_open_a_new_tab_and_mail_addresses_open_the_mail_app', async ({ page, context }) => {
 		await install(context, page);

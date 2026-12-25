@@ -56,6 +56,8 @@
 | 서버와 바깥 자원을 부르지 않음, CSP를 넓히지 않음 | `page` `the_page_asks_the_server_for_nothing_and_loads_nothing_from_outside`, `contract` `the_policy_page_widens_no_directive` |
 | 본문은 원본과 같음, 제목 단계, 표 | `page` "the body is the source document" |
 | 시행일에 연도를 늘 씀 | `page` `the_effective_date_keeps_its_year_in_any_year` |
+| 좁은 화면에서 표 칸의 짧은 낱말이 중간에서 꺾이지 않음(PM 12-26 QA) | `page` `no_short_word_is_broken_inside_a_table_cell_at_{360,390}`. 10자 이하 낱말만 본다. 주소·메일·코드 이름은 뺀다 |
+| 옆으로 밀리는 표 상자는 이름이 서로 다른 region이고 Tab과 화살표로 밀림(PM 12-26 QA) | `page` `tables_that_scroll_sideways_*_at_{360,390}` |
 | 바깥 링크는 새 탭, 메일 주소는 메일 앱 | `page` `outside_links_*`. 지금 원본에는 바깥 링크가 없다. 생기면 본다 |
 | ←는 기록을 쌓지 않음, 앱 밖으로 나가지 않음 | `back` 전부 |
 | 새 탭이 앞 주소를 앎(방문 통계) | `new-tab` `the_new_tab_knows_it_came_from_an_invite_*` |
