@@ -510,14 +510,19 @@
 	 * 이 화면이 닫혀도 거짓으로 끝난다
 	 */
 	let idleWaiters: { low: number; done: (idle: boolean) => void }[] = [];
+	/** 이 화면이 마당까지 되돌리는 중이다(`backToYard`가 켜고, 기록이 비면 끈다). 사람이 연 기록은 되돌리는 중이 아니다 */
+	let unwinding = false;
 	function yardIdle(): Promise<boolean> {
 		const depth = stackDepth(page.state);
 		if (depth === 0) return Promise.resolve(true);
+		// 우리가 되돌리는 기록이 아니라 사람이 마당 위에 연 기록이다: 그 사람이 닫을 때 연출을 얹지 않는다(다음 진입에 연다)
+		if (!unwinding) return Promise.resolve(false);
 		return new Promise((done) => idleWaiters.push({ low: depth, done }));
 	}
 	$effect(() => {
 		const depth = stackDepth(page.state);
 		untrack(() => {
+			if (depth === 0) unwinding = false;
 			idleWaiters = idleWaiters.filter((w) => {
 				if (depth === 0) w.done(true);
 				else if (depth !== w.low) w.done(false);
@@ -642,6 +647,11 @@
 			const code = season.code;
 			const ticket = data.ticket();
 			void data.refresh(code, { revealed, join: true }).then((ok) => {
+				const reopen = reopenReveal;
+				reopenReveal = false;
+				if (ok && reopen && ticket === data.ticket() && canRead && viewer !== null && !viewer.revealSeen && page.state.reveal === undefined && !firstReveal) {
+					openFirstReveal(code);
+				}
 				if (ok || ticket !== data.ticket() || season?.code !== code) return;
 				// 요약 404는 링크 오류 화면, 끊김·5xx는 토스트 + 다시 시도(명세 "새 모습을 받는 동안"). 남기기 실패 띠·토스트가 있으면 겹치지 않는다
 				if (data.lastSummary === 'not_found') view = 'link_error';
@@ -841,7 +851,10 @@
 	async function contributeThen(run: (code: string) => Promise<ContributeResult>): Promise<ContributeResult> {
 		const code = season?.code;
 		if (!code) return { ok: false, kind: 'failed' };
-		const res = await run(code);
+		// 보낼 때와 로그인이 달라졌으면(#754 문장 11) 앞 계정의 응답이니 받지 않는다: 목록을 다시 받지도 않는다(새 로그인의 요약이 받는다). 목록은 로그인이 바뀔 때 이미 비워졌다
+		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok });
+		if (sent.kind !== 'done') return { ok: false, kind: 'failed' };
+		const res = sent.value;
 		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
 		return res;
 	}
@@ -1464,7 +1477,10 @@
 			(s.login ? 1 : 0) +
 			(s.confirm ? 1 : 0) +
 			(s.reveal ? 1 : 0);
-		if (depth > 0) history.go(-depth);
+		if (depth > 0) {
+			unwinding = true;
+			history.go(-depth);
+		}
 	}
 
 	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
@@ -1880,7 +1896,12 @@
 	 * 이미 있는 답을 보내다 401(03 #506, 확인된 보냄·글 칸을 눌러 연 고치기 모두): 로그인 시트를 연다. 불러온 고치기는 그 아래 그대로, 글 그대로.
 	 * 바꿔 남기기 확인 시트는 로그인 시트로 바꿔 끼운다(다시 열지 않는다). 로그인 시트가 이미 열려 있었으면(또 401) 처음부터 다시 연다
 	 */
+	/** 쓰기의 401로 세션을 잃은 줄 알았다(로그인 상태는 그대로 두고 시트만 연 때). 다음 로그인 알림이 14가 아니라 15로 다루게 한다 */
+	let sessionLost = false;
+	/** 14로 보던 연출을 닫았다: 새 계정이 연출을 안 봤으면 요약을 받은 뒤 연다 */
+	let reopenReveal = false;
 	async function lostSession() {
+		sessionLost = true;
 		// 로그인 전 상태로 바꾸지 않는다: 로그인 시트를 닫고 다시 누르면 보내 보고 서버의 401로 다시 시트를 연다(03 #506 "로그인 시트를 닫음")
 		await (await drafts()).flush();
 		replaceNext = null;
@@ -1954,14 +1975,17 @@
 
 	$effect(() =>
 		onDraftsLogin(({ userId, from, replaced }) => {
-			// 세션 확인이 로그아웃을 모른 채 다른 계정을 알려 줬다(14): 앞 계정의 것을 모두 없애고(로그아웃 모습) 지금 계정을 받는다. 글은 아래가 가른다
-			// 로그아웃을 모른 채(이 탭이 계속 로그인 상태였다) 다른 계정이 됐다: 알게 된 길이 다른 탭의 로그인 알림이어도 14다(15가 아니다). 이 탭의 로그인(12)은 아니다
-			const previous = data.accountId;
-			if (previous !== null && previous !== userId) {
-				if (from === 'check') showLoggedOutLook(true);
-				// 다른 탭의 로그인으로 알게 됐다: 15와 같게 열린 시트는 두고(글쓰기만 아래가 가른다) 앞 계정의 화면 상태만 비운다. 연출은 새 계정의 요약이 다시 정한다
-				else if (from === 'other-tab' && replaced === true) showAccountReplaced();
+			// 이 탭이 로그인한 줄 알던 계정과 다른 계정이 됐다(14). 이 탭이 이미 로그인 전 모습이면(쓰기의 401이 세션을 잃었다고 알림) 15다: 시트는 두고 앞 계정의 화면 상태만 비운다.
+			// 14는 보던 연출·시트·넘겨보기를 모두 닫고 새 계정의 마당으로 다시 연다(연출은 새 계정의 요약이 정한다)
+			if (replaced === true) {
+				if (sessionLost) showAccountReplaced();
+				else {
+					// 보던 연출은 앞 계정의 것이다: 닫고, 새 계정이 연출을 안 봤으면 새 계정의 요약을 받은 뒤 다시 연다(로그인 효과)
+					reopenReveal = firstReveal || page.state.reveal !== undefined;
+					showLoggedOutLook(true);
+				}
 			}
+			sessionLost = false;
 			if (!writer) return;
 			const toast = from === 'this-tab';
 			orphanDecision = textIsOtherAccounts(userId).then((other) => {

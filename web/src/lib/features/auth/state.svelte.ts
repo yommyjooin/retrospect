@@ -203,8 +203,9 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			auth.checkFailed = false;
 		}
 		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
-			// 다른 탭 알림 길에서는 이 탭이 로그아웃을 모른 채 다른 계정이 된 것인지도 싣는다(#754 14)
-			if (mark.from === 'other-tab') emitLogin(auth.userId, 'other-tab', { replaced: wasIn && before !== null && before !== auth.userId });
+			// 이 탭이 로그인한 줄 알던 계정(앞 계정)과 다른 계정이 됐으면 알림에 싣는다(#754 14). 길(다른 탭·세션 확인)과 상관없다.
+			// 앞 계정은 요약 응답이 아니라 여기서 userId를 바꾸기 직전 값이다
+			if (wasIn && before !== null && before !== auth.userId) emitLogin(auth.userId, mark.from ?? 'check', { replaced: true });
 			else emitLogin(auth.userId, mark.from ?? 'check');
 		}
 		unannounced = null;
