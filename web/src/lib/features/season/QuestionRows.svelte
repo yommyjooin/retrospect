@@ -873,6 +873,8 @@
 	.mv {
 		grid-column: 1;
 		grid-row: 2;
+		justify-self: start;
+		text-align: left;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;
