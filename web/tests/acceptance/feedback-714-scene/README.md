@@ -11,7 +11,7 @@
 - `docs/design/flows/11-azit-diary.md` "아지트 방 F2·F3·F4 (12-22 #714)" F3·F4, "기념품 카드 누름 (12-22 #691)". PM 판단 Q11-714k A(방 → 카드 반대 방향 없음). `docs/product/requirements/azit.md`.
 - 시안 `design/explorations/1222-714/azit-714-r2.md` R1-C, R2(요소·고르는 규칙·자리·성능 예산), R5 F3·F4.
 
-범위 밖: F2 걷는 사람(1/8 이후), 살아 있는 마당 2·3단계, 공개 전 마당의 살아 있는 마당(Q2-714j A).
+범위 밖: F2 걷는 사람(1/8 이후), 살아 있는 마당 2·3단계. 공개 전 마당의 살아 있는 마당(#765, Q2-714j B)은 `../before-reveal-motion/`에 있다.
 
 ## 실행
 
@@ -51,8 +51,8 @@
 | 끝 장면·공개 후 마당 | 내 "나" 고리 | `[data-me-ring]` 요소(하나 이상). 트리 공 둘레 칸 고리 + 반짝 점, 31명 이상은 눈길 내 사람 발밑 고리. 이 요소(와 자손)만 보이게 하면 고리와 반짝 점만 그려진다. `aria-hidden` 안, 글자 없음. 연출 4단계 고리(`[data-reveal-me-mark]`, 1차 묶음)와 같은 요소여도 된다(두 속성) | TD. 06 "트리 얼굴 공의 '나'", "31명 이상" 줄 |
 | 끝 장면·공개 후 마당(15명 이하·16–30명) | 내 얼굴 공 | `[data-me-ball]` 요소 하나. 요소 상자(테두리 상자)가 둥근 얼굴 공의 정사각 상자와 같다. 고리·고리 줄·이름표를 상자에 넣지 않는다(가운데가 한쪽으로 쏠린다) | TD. 06 "가로·세로 맞춤" |
 | 공개 후 마당(15명 이하) | 내 공 버튼 | 이름 "{닉네임}(나)" 그대로. 화면에 "나" 글자 없음. 주황 테두리 없음(남의 공 버튼과 같은 테두리·outline·그림자) | 06 "모양"·"접근성" |
-| 공개 후 마당 | 살아 있는 마당 층 | `[data-living-yard]` 요소 모두(땅 띠·하늘 띠 캔버스 등). 움직이는 그림·발자국·움직임 줄이기 정지 그림을 여기에만 그린다. `aria-hidden` 안, 글자 없음, 누름을 받지 않는다(`pointer-events: none` 등). 공개 전 마당에는 없다 | TD. 07 "누름" 줄, 시안 R2 성능 예산 |
-| 공개 후 마당 | 멈춤 단추 | `button`, 움직일 때 이름 정확히 "정지", 멈춘 뒤 "재생". `aria-pressed` 없음. 누르는 상자 48×48 이상. 이름이 바뀌어도 초점이 그 단추에 남는다. 공개 전 마당에는 없다 | 대표 12-23, PM 12-22 Q7-714n A |
+| 공개 후 마당 | 살아 있는 마당 층 | `[data-living-yard]` 요소 모두(땅 띠·하늘 띠 캔버스 등). 움직이는 그림·발자국·움직임 줄이기 정지 그림을 여기에만 그린다. `aria-hidden` 안, 글자 없음, 누름을 받지 않는다(`pointer-events: none` 등). 공개 전 마당에도 같은 것이 있다(#765) | TD. 07 "누름" 줄, 시안 R2 성능 예산 |
+| 공개 후 마당 | 멈춤 단추 | `button`, 움직일 때 이름 정확히 "정지", 멈춘 뒤 "재생". `aria-pressed` 없음. 누르는 상자 48×48 이상. 이름이 바뀌어도 초점이 그 단추에 남는다. 공개 전 마당에도 같은 것이 있다(#765) | 대표 12-23, PM 12-22 Q7-714n A |
 | 아지트 방(내 방·남의 방) | 창 | `[data-azit-window]` 요소 하나(창밖 그림). `data-time` = `dawn`·`day`·`dusk`·`night`, `data-snow` = `falls`·`sometimes`·`none`. 이 요소만 보이게 하면 창밖 그림만, 숨기면 창밖 그림만 빠진다 | TD. 11 F3 |
 | `src/lib/scene/motion/living-yard.ts` | `createLivingYard(input)` | `input = { seed, width, height, blocked }`(CSS px, 마당 장면 상자 기준) → `{ castAt(t), slots(untilMs), frame(t), still() }`. 출연진 값 `'rabbit' \| 'snowball_kids' \| 'shooting_star'`. `slots` = `{ start, kind \| null }[]`(null = 쉼). `frame(t)` = `{ moving: { layer: 'ground' \| 'sky', kind, box }[], footprints: box[] }`. `still()` = `{ figure, footprints }`. 씨앗 말고는 `Math.random`·시계를 쓰지 않는다 | TD. 07 씨앗·출연진·사건 차례·오래 머묾·동시에 움직이는 것·발자국·금지 구역·움직임 줄이기 줄, 시안 R2 "`motion/`에 순서표 짜는 순수 함수" |
 | `src/lib/features/azit/window-view.ts` | `windowView(at: Date)` | → `{ time, snow }`(값은 위 창과 같다). `at`의 지역 시각·지역 월로 정한다 | TD. 11 F3 |
@@ -100,7 +100,7 @@
 | 시험 5: 움직이는 것 위를 누르면 아래가 눌린다(트리 → 읽기 시트) | `no_point_of_a_living_layer_takes_a_press`, `pressing_on_a_moving_figure_reaches_the_thing_below_it`, `pressing_the_tree_through_the_living_layers_opens_the_read_sheet` |
 | 누름: 모두 `aria-hidden`, 숫자 없음 | `the_after_reveal_yard_has_living_layers_hidden_from_screen_readers` |
 | 어디서: 공개 후 마당(움직임이 있다) | `something_in_the_after_reveal_yard_moves_within_45s` |
-| 어디서: 공개 전 마당은 지금 그대로(Q2-714j A) | `the_yard_before_reveal_has_no_living_layers_and_no_stop_button` |
+| 어디서: 공개 전 마당에도 있다(Q2-714j B, #765) | `the_yard_before_reveal_has_living_layers_and_a_stop_button_too` |
 | 멈춤: 큰 시트가 덮음 | `living_yard_holds_still_while_the_read_sheet_covers_it` |
 | 시험 6: 움직임 줄이기에서 시간이 지나도 장면 그림이 같다 | `with_reduced_motion_the_yard_picture_stays_the_same_over_time` |
 | 움직임 줄이기: 출연진 하나 정지 그림 + 발자국 두세 개, 방문마다 다름 | `with_reduced_motion_one_still_figure_and_footprints_are_drawn`, `the_still_picture_has_one_cast_member_and_two_or_three_footprints`, `the_still_picture_avoids_blocked_zones_and_stays_inside`, `the_still_picture_is_the_same_for_the_same_seed_and_can_differ_between_visits` |
@@ -116,7 +116,7 @@
 | 다시 누르면 이어진다, 이름 "정지" | `pressing_play_resumes_the_living_yard_and_the_name_returns_to_stop` |
 | 키보드로도(단추 기본 동작), 이름이 바뀌어도 초점이 남음 | `the_stop_button_works_from_the_keyboard_and_keeps_focus_when_its_name_changes` |
 | 다시 누를 때까지 그 방문 동안 | `the_stop_lasts_for_the_visit_and_a_new_visit_moves_again` |
-| 공개 전 마당에는 없음 | `living-yard.e2e.ts` `the_yard_before_reveal_has_no_living_layers_and_no_stop_button` |
+| 공개 전 마당에도 있음(#765) | `living-yard.e2e.ts` `the_yard_before_reveal_has_living_layers_and_a_stop_button_too` |
 
 ### 23. 아지트 방 창밖 F3 (`window-view.test.ts` 순수 함수, `azit-window.e2e.ts`)
 
