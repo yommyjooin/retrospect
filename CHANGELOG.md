@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.14.0](https://github.com/yommyjooin/retrospect/compare/v0.13.1...v0.14.0) (2026-12-25)
+
+
+### Features
+
+* **web:** [#737](https://github.com/yommyjooin/retrospect/issues/737) 초대장 보내기: 엽서 그림과 링크, 링크 미리보기 ([#756](https://github.com/yommyjooin/retrospect/issues/756)) ([4d1c362](https://github.com/yommyjooin/retrospect/commit/4d1c3624bb22f77632882054190bcd25278adb91))
+
+
+### Bug Fixes
+
+* **web:** [#754](https://github.com/yommyjooin/retrospect/issues/754) 열어 둔 마당에서 로그인이 바뀌면 그 자리에서 지금 계정의 모습으로 바꿈 ([#762](https://github.com/yommyjooin/retrospect/issues/762)) ([81f4e68](https://github.com/yommyjooin/retrospect/commit/81f4e6823659beee37301d2ffefa1f5f64fd1763))
+* **web:** [#757](https://github.com/yommyjooin/retrospect/issues/757) 남기기 401 뒤 다른 계정으로 로그인하면 앞 사람의 글을 보내지 않음 ([#759](https://github.com/yommyjooin/retrospect/issues/759)) ([1662310](https://github.com/yommyjooin/retrospect/commit/16623104b049f7c6cbde68565b0050bd702daaf7))
+
 ## [0.13.1](https://github.com/yommyjooin/retrospect/compare/v0.13.0...v0.13.1) (2026-12-24)
 
 
