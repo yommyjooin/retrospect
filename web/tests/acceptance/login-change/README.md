@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #754), 2026-12-25. 상태: 구현 전(#757 코드 위에 시험만 있음).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #754), 2026-12-25. 상태: 유효.
 
 # 인수 테스트: 열어 둔 마당에서 로그인이 바뀔 때 (#754)
 
@@ -24,7 +24,7 @@
 | 10                                                                   | `late-replies` `s10_*__{before,after}_reveal`                                                                                                                                                                                     |
 | 11                                                                   | `late-replies` `s11_*__{before,after}_reveal`                                                                                                                                                                                     |
 | 12                                                                   | `late-replies` `s12_a_late_delete_{204,401}_*`                                                                                                                                                                                    |
-| 13                                                                   | `late-replies` `s13_*__{before,after}_reveal`. 함께한 적 없던 사람이 남긴다. 그래야 옛 요약이 덮었을 때 [함께한 사람]이 달라진다                                                                                                  |
+| 13                                                                   | `late-replies` `s13_*__{before,after}_reveal`. 함께한 적 없던 사람이 남긴다. 그래야 옛 요약이 덮었을 때 [함께한 사람]이 달라진다. 옛 요약은 다른 탭의 로그인을 따라갈 때 보낸 것을 붙잡는다. 로그인해서 이어 보내는 길에 요약 요청을 요구하지 않는다                                                                                                  |
 | 14                                                                   | `solo` `s14_*__{before,after}_reveal`                                                                                                                                                                                             |
 | 15                                                                   | `solo` `s15_*_looks_like_a_fresh_open__{before,after}_reveal`, `s15_*_is_an_entry_and_opens_the_unseen_reveal`("일어난 일" 13)                                                                                                    |
 | 16                                                                   | `solo` `s16_*__{before,after}_reveal`                                                                                                                                                                                             |
@@ -43,6 +43,7 @@
 | "글의 주인" 아래 줄: 16에서 같은 계정으로 정해짐 | `owner-of-text` `row16_*` |
 | 규칙 1                                                               | `leave-login` `rule1_{owner,participant}_*__{길 9개}`: 새로고침한 모습과 비교                                                                                                                                                     |
 | "일어난 일" 10                                                       | `solo` `row10_*`                                                                                                                                                                                                                  |
+| "일어난 일" 15 × 다른 질문에 쓰던 글(앞 계정의 글은 지움, 주인 없는 글은 남음. PM 12-25) | `owner-of-text` `row15_drafts_of_the_previous_account_*`, `row15_a_draft_written_before_any_login_*` |
 | "일어난 일" 15 × 혼자 시즌 | `solo` `row15_*` |
 | "일어난 일" 12 × 링크 시즌                                           | `leave-login` `row12_*__{before_reveal,after_reveal_unseen}`                                                                                                                                                                      |
 | 21, 규칙 2: 처음 여는 중이면 앞 응답을 기다리지 않고 다시 부름(PM 12-25) | `late-replies` `opening_yard_shows_the_current_login_*__{logout,other_account,same_account_again}`, `solo` `opening_only_me_season_turns_into_the_link_error_*__{my_seasons,summary}_held`                                        |

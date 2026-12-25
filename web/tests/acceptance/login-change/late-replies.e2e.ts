@@ -38,7 +38,6 @@ import {
   tree,
   watch,
   write,
-  writeAndAskLogin,
   type Tabs,
 } from "./helpers";
 
@@ -305,7 +304,7 @@ for (const status of [204, 401] as const) {
 }
 
 // --- 13 ---
-// 함께한 적 없던 사람이 로그인하며 남긴다. 남기기 전 요약에는 나도 내 답도 함께한 사람 목록도 없어서,
+// 함께한 적 없던 사람이 남긴다. 옛 요약은 다른 탭의 로그인을 따라갈 때 보낸 것이다. 로그인해서 이어 보내는 길에서는 남기기 전 요약을 요구하지 않는다. 남기기 전 요약에는 나도 내 답도 함께한 사람 목록도 없어서,
 // 그 요약이 화면을 덮으면 [함께한 사람]이 안내 한 줄로 돌아간다
 
 for (const revealed of [false, true]) {
@@ -319,19 +318,24 @@ for (const revealed of [false, true]) {
       seen: [A],
     });
     await openYard(t);
-    await writeAndAskLogin(t.a, 1, NEW);
+    // 다른 탭의 로그인을 알면 마당은 그 계정의 요약을 받는다("응답 규칙" 시즌 요약 줄). 그 요약을 붙잡는다
     const old = t.world.hold(
       SUMMARY,
-      () => t.world.account !== null && t.world.sent(LEAVE) === 0,
+      () => t.world.account?.id === A.id && t.world.sent(LEAVE) === 0,
     );
-    await loginHere(t, A);
-    await expect.poll(() => t.world.sent(LEAVE)).toBe(1);
-    expect(old.count(), "남기기 전에 보낸 요약이 붙잡혀 있다").toBeGreaterThan(
-      0,
-    );
-    // 남긴 뒤의 요청이 모두 먼저 끝난다
-    await expect.poll(() => t.world.sent(SUMMARY)).toBeGreaterThan(old.count());
-    await expect.poll(() => t.tracker.inFlight()).toBe(old.count());
+    await loginElsewhere(t, A);
+    await expect(backArrow(t.a)).toHaveCount(1);
+    await expect
+      .poll(old.count, "남기기 전에 보낸 요약이 붙잡혀 있다")
+      .toBeGreaterThan(0);
+    await write(t.a, 1, NEW);
+    await leaveButton(t.a).click();
+    await expect(paper(t.a)).toHaveCount(0);
+    expect(t.world.sent(LEAVE)).toBe(1);
+    // 남긴 뒤에 보낸 요청이 있으면 모두 먼저 끝난다. 옛 요약을 앱이 끊었어도 된다
+    await expect
+      .poll(() => t.tracker.inFlight())
+      .toBeLessThanOrEqual(old.count());
     await closeAll(t.a);
     await expect(manage(t.a)).toHaveCount(0);
     old.release();

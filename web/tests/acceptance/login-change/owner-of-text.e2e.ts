@@ -41,6 +41,7 @@ import {
   only,
   openSheet,
   openTabs,
+  openWriter,
   openYard,
   paper,
   people,
@@ -116,7 +117,7 @@ async function expectOldTextGone(t: Tabs, texts: string[]): Promise<void> {
 /** 그 질문의 글쓰기를 다시 열면 빈 칸이다 */
 async function expectEmptyWriter(t: Tabs, q: number): Promise<void> {
   await closeAll(t.a);
-  await write(t.a, q, "");
+  await openWriter(t.a, q);
   await expect(paper(t.a)).toHaveValue("");
 }
 
@@ -204,6 +205,57 @@ test("s25_the_unseen_reveal_of_the_account_logged_in_elsewhere_waits_for_the_nex
   await t.a.reload();
   await expect(skipButton(t.a)).toBeVisible();
   await expect.poll(() => t.world.sent(SEEN)).toBe(1);
+});
+
+const OTHER_DRAFT = "앞 계정이 다른 질문에 쓰던 글이다";
+
+test("row15_drafts_of_the_previous_account_on_other_questions_are_erased_too", async ({
+  context,
+}) => {
+  const t = await openTabs(
+    context,
+    linkSeason({ answers: [friend, ofA, { ...ofB, q: 0 }] }),
+  );
+  await openYard(t);
+  await write(t.a, 2, OTHER_DRAFT);
+  await expect.poll(() => localStorageText(t.a)).toContain(OTHER_DRAFT);
+  await closeAll(t.a);
+  await leaveMeets401(t);
+  await closeLoginSheet(t);
+  await loginElsewhere(t, B);
+  await expectOldTextGone(t, [BODY, OTHER_DRAFT]);
+  await expectEmptyWriter(t, 2);
+  await expectEmptyWriter(t, 1);
+  expect(t.world.sent(LEAVE)).toBe(1);
+});
+
+test("row15_a_draft_written_before_any_login_on_another_question_stays", async ({
+  context,
+}) => {
+  const t = await openTabs(
+    context,
+    linkSeason({ loggedIn: null, answers: [friend, ofA, { ...ofB, q: 0 }] }),
+  );
+  await openYard(t);
+  await write(t.a, 2, OWN);
+  await expect.poll(() => localStorageText(t.a)).toContain(OWN);
+  await closeAll(t.a);
+  await loginElsewhere(t, A);
+  await expect(backArrow(t.a)).toHaveCount(1);
+  await settle(t.a, t.tracker);
+  await leaveMeets401(t);
+  await closeLoginSheet(t);
+  await loginElsewhere(t, B);
+  await expect(paper(t.a)).toHaveCount(0);
+  await settle(t.a, t.tracker);
+  await t.a.clock.runFor(1000);
+  const kept = await localStorageText(t.a);
+  expect(kept).not.toContain(BODY);
+  expect(kept).toContain(OWN);
+  await closeAll(t.a);
+  await openWriter(t.a, 2);
+  await expect(paper(t.a)).toHaveValue(OWN);
+  expect(t.world.sent(LEAVE)).toBe(1);
 });
 
 /** 인증번호를 확인했고 GET /me/profile이 멈춘 사이 로그인 시트를 닫는다. 그 뒤 응답이 온다 */

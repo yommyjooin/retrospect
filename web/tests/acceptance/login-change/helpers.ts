@@ -577,8 +577,8 @@ export async function people(sheet: Locator): Promise<Locator> {
   return panel;
 }
 
-/** 시트에서 질문을 골라 쓴다. 공개 후 함께한 사람은 줄을 펼친 뒤 "이 질문에 답 쓰기"를 누른다(flows 07 "펼침" 표) */
-export async function write(p: Page, q: number, body: string): Promise<void> {
+/** 시트에서 질문을 골라 글쓰기를 연다. 공개 후 함께한 사람은 줄을 펼친 뒤 "이 질문에 답 쓰기"를 누른다(flows 07 "펼침" 표) */
+export async function openWriter(p: Page, q: number): Promise<void> {
   if ((await yardSheet(p).count()) === 0) await openSheet(p);
   const row = (name: string) =>
     yardSheet(p).getByRole("button", { name, exact: true });
@@ -588,6 +588,10 @@ export async function write(p: Page, q: number, body: string): Promise<void> {
   await expect(paper(p).or(line)).toBeVisible();
   if ((await paper(p).count()) === 0) await line.click();
   await expect(paper(p)).toBeEditable();
+}
+
+export async function write(p: Page, q: number, body: string): Promise<void> {
+  await openWriter(p, q);
   await paper(p).fill(body);
 }
 
