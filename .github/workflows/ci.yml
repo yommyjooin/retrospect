@@ -406,7 +406,7 @@ jobs:
             grep -q "acceptance/past-season-tab-293/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 지난 시즌의 마당·끝난 시즌 카드·다이어리·관리(#293)
-          for f in account-switch card-only ended-card my-answer other-screens summary-missing turned-past yard; do
+          for f in account-switch became-past-while-open card-only ended-card my-answer other-screens summary-missing turned-past yard; do
             grep -q "acceptance/past-season-yard-293/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483, 마당 길 #544)
@@ -660,6 +660,7 @@ jobs:
           tests/acceptance/date-time-desktop
           tests/acceptance/date-time-touch
           tests/acceptance/leave-other-account
+          tests/acceptance/past-season-yard-293/became-past-while-open.e2e.ts
           tests/acceptance/past-season-yard-293/card-only.e2e.ts
           tests/acceptance/past-season-yard-293/ended-card.e2e.ts
           tests/acceptance/past-season-yard-293/summary-missing.e2e.ts
