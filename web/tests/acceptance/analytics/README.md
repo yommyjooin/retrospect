@@ -4,7 +4,7 @@
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: 이슈 #787과 PM 확정 규칙(12-26 2차: 싣는 곳은 웹 첫 주소 화면과 `/privacy`뿐. 3차: 새로 연 문서에서만), `docs/ops/analytics.md` "방식", `docs/architecture/web-client-rules.md` 1-2 "측정 요청", `docs/design/flows/01-entry.md` 1-C(로그인 끝 → 시즌 탭 + 토스트, 뒤로 → `/` 앞 페이지), `11-azit-diary.md`(다이어리 화면 순서 5, "다시 부르기").
+명세: 이슈 #787과 PM 확정 규칙(12-26 2차: 싣는 곳은 웹 첫 주소 화면과 `/privacy`뿐. 4차: 목록 밖에 있었던 적이 있는 탭에서는 싣지 않는다), `docs/ops/analytics.md` "방식", `docs/architecture/web-client-rules.md` 1-2 "측정 요청", `docs/design/flows/01-entry.md` 1-C(로그인 끝 → 시즌 탭 + 토스트, 뒤로 → `/` 앞 페이지), `11-azit-diary.md`(다이어리 화면 순서 5, "다시 부르기").
 
 ## 실행
 
@@ -18,7 +18,8 @@
 - 실어도 되는 경로는 `routes.ts`의 `ALLOWED_PATHS`에 있다. 줄을 더하는 것은 "이 주소를 밖으로 보내도 된다"는 결정이다.
 - `routes.ts`는 `web/src/routes`의 폴더 이름만 읽는다. 새 라우트는 저절로 시험에 든다. 매개변수가 있으면 늘 막힌다. 고정 경로도 목록에 없으면 막힌다.
 - 가짜 비콘은 load와 탭 숨김 때 `location.pathname`과 `document.referrer`를 `sessionStorage`에 적는다. 문서를 떠날 때 브라우저가 내는 `visibilitychange`도 적는다. 네트워크로 보내지 않는다. Cloudflare 주소로 가는 요청은 모두 가로챈다.
-- 앱 안 기록의 뒤로·앞으로 가기는 앱 코드가 돌기 전에 주소가 먼저 바뀐다. 그 상태로 문서를 떠나면 비콘이 바뀐 주소를 보고한다. 새로 연 문서에서만 실으면 비콘 문서에 그런 기록이 없다.
+- 앱 안 기록의 뒤로·앞으로 가기는 앱 코드가 돌기 전에 주소가 먼저 바뀐다. 그 상태로 문서를 떠나거나 늦은 비콘 파일이 돌면 비콘이 바뀐 주소를 보고한다. 새로고침하거나 같은 주소를 새로 열어도 앞의 앱 안 기록은 새 문서와 이어진 채 남는다. 그래서 문서가 열린 방법이 아니라 탭의 표시로 막는다.
+- 둘째 방어는 탭의 표시를 지운 상태에서 본다(`forgetTabOnNextDocument`). 어느 방어가 막았는지는 가르지 않고, 새지 않는지만 본다.
 - 로그인 토스트는 나타날 때마다 경로를 탭에 적는다(`watchToast`). 잠깐 떴다 사라진 것도 센다.
 - 비콘 스크립트가 문서에 들어온 순간 로그인 버튼이 보이는지 `MutationObserver`로 적는다(`screenAtBeacon`).
 
@@ -37,7 +38,12 @@
 | 우리 출처의 앞 문서가 목록 밖이면 싣지 않는다. 다른 사이트는 막지 않는다 | `document_opened_from_an_invite_document_does_not_load_the_beacon`, `document_opened_from_the_first_address_loads_the_beacon_again`, `visit_from_another_site_loads_the_beacon` |
 | 비콘 문서에서 링크·goto → 새 문서 | `link_from_the_first_address_to_*`, `link_pressed_before_the_beacon_file_arrives_also_opens_a_new_document`, `invite-leak.e2e.ts` |
 | 비콘 문서에서 로그인 → 시즌 탭 + 토스트, 뒤로는 `/` 앞 페이지 | `logging_in_opens_the_season_tab_in_a_new_document_with_its_toast`, `browser_back_after_logging_in_goes_to_the_page_before_the_first_address` |
-| 새로고침·뒤로·앞으로로 열린 문서에서는 `/`여도 싣지 않는다 | `reloaded_first_address_does_not_load_the_beacon`, `first_address_reached_again_by_browser_back_or_forward_does_not_load_the_beacon` |
+| 목록 안에만 있던 탭의 새로고침: 싣는지는 정하지 않았다. 새지 않는다 | `reload_in_a_tab_that_stayed_on_the_first_address_reports_only_that_address` |
+| 목록 밖에 갔다 돌아온 `/`에서는 싣지 않는다 | `first_address_reached_from_the_yard_by_*`, `first_address_after_cancelling_kakao_does_not_load_the_beacon`, `login_screen_after_logging_out_does_not_load_the_beacon` |
+| 다른 새 탭의 `/`에서는 싣는다 | `another_new_tab_still_loads_the_beacon` |
+| 같은 주소를 새로 연 뒤의 뒤로(비콘 파일이 제때·늦게) | `same_address_opened_anew_by_*` |
+| 표시에 주소·코드·닉네임이 없다. sessionStorage를 못 쓰면 싣지 않는다 | `the_mark_kept_in_the_tab_holds_no_address_code_or_nickname`, `first_address_does_not_load_the_beacon_when_session_storage_blocks_*` |
+| 둘째 방어(표시가 사라졌을 때) | `back_to_the_yard_opens_a_new_document_and_reports_only_the_first_address`, `beacon_file_arriving_after_back_while_the_yard_document_is_slow_reports_nothing` |
 | 새로고침 뒤 같은 기록의 뒤로·앞으로 | `back_to_the_yard_after_a_reload_keeps_the_history_order_without_the_beacon` |
 | 앞 이동이 끝나기 전의 뒤로 | `second_back_while_the_first_is_still_moving_reaches_the_yard_without_the_beacon` |
 | 비콘 파일이 늦고 다음 문서가 느릴 때 | `beacon_file_arriving_after_back_…`, `beacon_file_arriving_after_a_link_…` |

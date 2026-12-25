@@ -8,7 +8,14 @@ import * as azit from '../azit-visit/helpers';
 import { installApi as installAzitApi } from '../azit-visit/fake-api';
 import * as diary from '../diary/helpers';
 import type { SeedSeason } from '../diary/fake-api';
-import { installApi as installLandingApi, type FakeApi, type FakeApiOptions } from '../flow-01c/fake-api';
+import {
+	CODE,
+	CODE_NORMAL,
+	KAKAO_STATE,
+	installApi as installLandingApi,
+	type FakeApi,
+	type FakeApiOptions
+} from '../flow-01c/fake-api';
 import {
 	BROKEN_LINK,
 	LOGGED_IN_TOAST,
@@ -18,6 +25,7 @@ import {
 	exactly,
 	expectLanding,
 	expectSeasonTab,
+	kakaoLogin,
 	phoneLoginFromLanding,
 	statusWith,
 	tree
@@ -248,21 +256,24 @@ test.describe('leaving the first address with the beacon', () => {
 
 	test('browser_back_after_logging_in_goes_to_the_page_before_the_first_address', async ({ page }) => {
 		const { api } = await setup(page, { isNewUser: false });
-		await page.goto(BROKEN_LINK);
+		// 앞 페이지도 목록 안이어야 `/`가 비콘 문서다. /privacy는 #120 전에는 없는 화면이지만 주소와 기록은 같다
+		await page.goto('/privacy');
+		await page.waitForLoadState('networkidle');
+		const before = (await reports(page)).length;
 		await page.goto('/');
 		await expectLanding(page);
-		await expectBeaconRan(page);
+		await expectBeaconRan(page, before);
 		await phoneLoginFromLanding(page, api);
 		await expectSeasonTab(page);
 		await page.goBack();
-		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
+		await expect.poll(() => pathOf(page)).toBe('/privacy');
 		await expectOnlyListedPathsReported(page);
 	});
 });
 
-// PM 확정 12-26 3차: 새로 연 문서(navigation type이 navigate)에서만 싣는다. 새로고침·뒤로·앞으로로 열린 문서에서는 `/`여도 싣지 않는다.
-// 그래서 비콘 문서 안에 목록 밖 주소의 앱 안 기록이 있을 수 없다. 기록을 오가는 순서는 그대로 돌려 본다.
-test.describe('documents opened by reload, back or forward', () => {
+// PM 확정 12-26 4차: 이 탭이 목록 밖 경로에 있었던 적이 있으면 이 탭에서는 싣지 않는다(sessionStorage 표시).
+// 앞 문서의 앱 안 기록은 새로고침이나 같은 주소를 새로 연 뒤에도 같은 문서에 남는다. 그래서 문서가 열린 방법으로는 막을 수 없다.
+test.describe('a tab that has been outside the list', () => {
 	/** 기록: 없는 초대 링크, 마당, `/`(마당에서 앱 안 이동으로 옴). `/`를 새로 고친다 */
 	async function reloadFirstAddressReachedFromYard(page: Page) {
 		await page.goto(BROKEN_LINK);
@@ -274,9 +285,41 @@ test.describe('documents opened by reload, back or forward', () => {
 		await expectLanding(page);
 	}
 
-	test('reloaded_first_address_does_not_load_the_beacon', async ({ page }) => {
-		const { beacon } = await openLandingWithBeacon(page);
+	test('reload_in_a_tab_that_stayed_on_the_first_address_reports_only_that_address', async ({ page }) => {
+		// 이때 싣는지는 정하지 않았다. 새지 않는 것만 본다
+		await openLandingWithBeacon(page);
 		await page.reload();
+		await expectLanding(page);
+		await page.waitForLoadState('networkidle');
+		await clickAppLink(page, YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await expectNoBeaconHere(page);
+		await hideTab(page);
+		await expectOnlyListedPathsReported(page);
+	});
+
+	for (const how of ['browser_back', 'link', 'new_document'] as const) {
+		test(`first_address_reached_from_the_yard_by_${how}_does_not_load_the_beacon`, async ({ page }) => {
+			const { beacon } = await openLandingWithBeacon(page);
+			await clickAppLink(page, YARD_PATH);
+			await expect(tree(page)).toBeVisible();
+			if (how === 'browser_back') await page.goBack();
+			else if (how === 'link') await clickAppLink(page, '/');
+			else await page.goto('/');
+			await expectLanding(page);
+			await expectNoBeaconHere(page);
+			await hideTab(page);
+			expect(beacon.requests, '처음 연 `/`의 요청 하나뿐').toHaveLength(1);
+			await expectOnlyListedPathsReported(page);
+		});
+	}
+
+	test('first_address_after_cancelling_kakao_does_not_load_the_beacon', async ({ page }) => {
+		const { beacon, api } = await openLandingWithBeacon(page);
+		api.kakaoBack = { error: 'access_denied', state: KAKAO_STATE };
+		await kakaoLogin(page).click();
+		// 카카오가 돌려보낸 /auth/kakao 문서를 지나 `/`로 온다
+		await expect.poll(async () => (await documents(page)).at(-1)).toBe('/auth/kakao');
 		await expectLanding(page);
 		await expectNoBeaconHere(page);
 		await hideTab(page);
@@ -284,26 +327,78 @@ test.describe('documents opened by reload, back or forward', () => {
 		await expectOnlyListedPathsReported(page);
 	});
 
-	test('first_address_reached_again_by_browser_back_or_forward_does_not_load_the_beacon', async ({ page }) => {
+	test('another_new_tab_still_loads_the_beacon', async ({ page, context }) => {
 		const { beacon } = await setup(page);
-		await page.goto(BROKEN_LINK);
-		await page.goto('/');
-		await expectLanding(page);
-		await expectBeaconRan(page);
-		await clickAppLink(page, YARD_PATH);
+		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
-		await page.goBack();
-		await expectLanding(page);
-		await expectNoBeaconHere(page);
-		await page.goBack();
-		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
-		await page.goForward();
-		await expectLanding(page);
-		await expectNoBeaconHere(page);
-		await hideTab(page);
-		expect(beacon.requests).toHaveLength(1);
-		await expectOnlyListedPathsReported(page);
+		const other = await context.newPage();
+		const otherBeacon = await installBeacon(other);
+		await other.goto('/');
+		await expectLanding(other);
+		await expectBeaconRan(other);
+		expect(otherBeacon.requests).toHaveLength(1);
+		await expectNeverLoaded(page, beacon);
 	});
+
+	// QA가 90fa3b87에서 찾은 길: 같은 주소를 새로 열면 브라우저는 기록을 바꿔 넣고, 앞의 마당 기록은 새 문서와 이어진 채 남는다
+	for (const how of ['assign', 'replace', 'document_link', 'address_bar'] as const) {
+		for (const file of ['on_time', 'late'] as const) {
+			test(`same_address_opened_anew_by_${how}_then_back_with_the_beacon_file_${file}_reports_no_invite_path`, async ({
+				page
+			}) => {
+				const { beacon } = await setup(page);
+				await page.goto(YARD_PATH);
+				await expect(tree(page)).toBeVisible();
+				await moveInApp(page, '/');
+				await expectLanding(page);
+				const releaseBeacon = file === 'late' ? beacon.hold() : () => {};
+				await openSameAddress(page, how);
+				await goBackOverSlowDocument(page, beacon, releaseBeacon);
+				await expectOnlyListedPathsReported(page);
+				await expectNeverLoaded(page, beacon);
+			});
+		}
+	}
+
+	test('the_mark_kept_in_the_tab_holds_no_address_code_or_nickname', async ({ page }) => {
+		await setup(page, { loggedIn: true });
+		await page.goto(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await moveInApp(page, ROOM);
+		await moveInApp(page, '/seasons');
+		const kept = await page.evaluate(() =>
+			Object.entries({ ...sessionStorage }).filter(([k]) => !k.startsWith('__test_') && !k.startsWith('sveltekit:'))
+		);
+		expect(kept.length, '표시가 있다').toBeGreaterThan(0);
+		const text = decodeURIComponent(JSON.stringify(kept)).toUpperCase();
+		for (const secret of [CODE, CODE_NORMAL, azit.O, '/I/', '/AZIT', '/SEASONS']) expect(text).not.toContain(secret);
+	});
+
+	for (const mode of ['reading', 'writing'] as const) {
+		test(`first_address_does_not_load_the_beacon_when_session_storage_blocks_${mode}`, async ({ page }) => {
+			const { beacon } = await setup(page);
+			await page.addInitScript((m) => {
+				const denied = () => {
+					throw new DOMException('denied', 'SecurityError');
+				};
+				// sessionStorage 자체가 던지면 비콘과 상관없이 앱이 500 화면이 된다(토큰이 없어도 같다). 그래서 읽기·쓰기 함수만 막는다
+				const own = window.sessionStorage;
+				const name = m === 'reading' ? 'getItem' : 'setItem';
+				const real = Object.getOwnPropertyDescriptor(Storage.prototype, name)?.value as (...a: string[]) => unknown;
+				Object.defineProperty(Storage.prototype, name, {
+					configurable: true,
+					value(this: Storage, ...args: string[]) {
+						if (this === own) denied();
+						return real.apply(this, args);
+					}
+				});
+			}, mode);
+			await page.goto('/');
+			await expectLanding(page);
+			await expectNoBeaconHere(page);
+			expect(beacon.requests).toEqual([]);
+		});
+	}
 
 	test('back_to_the_yard_after_a_reload_keeps_the_history_order_without_the_beacon', async ({ page }) => {
 		const { beacon } = await setup(page);
@@ -353,16 +448,7 @@ test.describe('documents opened by reload, back or forward', () => {
 		const releaseBeacon = beacon.hold();
 		await page.reload({ waitUntil: 'commit' });
 		await expectLanding(page);
-		const releaseDocument = await holdDocument(page, YARD_PATH);
-		await page.evaluate(() => history.back());
-		await expect.poll(() => pathOf(page)).toBe(YARD_PATH);
-		// 비콘을 요청했다면 그 보고까지 기다린 뒤 문서를 놓는다. 요청하지 않는 것이 맞고, 그때는 기다릴 것이 없다.
-		// 문서를 기다리는 동안 page.evaluate는 답하지 않아 콘솔로 안다
-		const reported = beacon.requests.length > 0 ? page.waitForEvent('console', (m) => m.text() === REPORTED) : undefined;
-		releaseBeacon();
-		await reported;
-		releaseDocument();
-		await expect(tree(page)).toBeVisible();
+		await goBackOverSlowDocument(page, beacon, releaseBeacon);
 		await expectOnlyListedPathsReported(page);
 		await expectNeverLoaded(page, beacon);
 	});
@@ -380,6 +466,43 @@ test.describe('documents opened by reload, back or forward', () => {
 		releaseDocument();
 		await expect(tree(page)).toBeVisible();
 		await expectNoBeaconHere(page);
+		await expectOnlyListedPathsReported(page);
+	});
+});
+
+// 첫 방어(탭의 표시)가 사라진 상태를 만든다: 마당에 있었던 탭의 sessionStorage를 지우고 `/`를 새로 연다.
+// 비콘 문서에 마당 기록이 이어져 있다. 이때도 둘째 방어(뒤로 갈 때 새 문서, 떠날 때 보고 막음, 늦은 파일 막음)가 새지 않게 한다.
+test.describe('second defence when the mark is lost', () => {
+	async function beaconDocumentWithYardHistory(page: Page, hold = false) {
+		const { beacon } = await setup(page);
+		await page.goto(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		await moveInApp(page, '/');
+		await expectLanding(page);
+		await forgetTabOnNextDocument(page);
+		const release = hold ? beacon.hold() : () => {};
+		await openSameAddress(page, 'assign');
+		await expect.poll(() => beacon.requests.length, '표시가 없어 비콘을 싣는다').toBe(1);
+		return { beacon, release };
+	}
+
+	test('back_to_the_yard_opens_a_new_document_and_reports_only_the_first_address', async ({ page }) => {
+		await beaconDocumentWithYardHistory(page);
+		await expectBeaconRan(page);
+		const docs = (await documents(page)).length;
+		await page.goBack();
+		await expect.poll(async () => (await documents(page)).length, '마당은 새 문서다').toBe(docs + 1);
+		await expect(tree(page)).toBeVisible();
+		await expectNoBeaconHere(page);
+		await hideTab(page);
+		await expectOnlyListedPathsReported(page);
+	});
+
+	test('beacon_file_arriving_after_back_while_the_yard_document_is_slow_reports_nothing', async ({ page }) => {
+		const { beacon, release } = await beaconDocumentWithYardHistory(page, true);
+		await goBackOverSlowDocument(page, beacon, release);
+		await expectNoBeaconHere(page);
+		await hideTab(page);
 		await expectOnlyListedPathsReported(page);
 	});
 });
@@ -505,6 +628,63 @@ function manySeasons(): SeedSeason[] {
 		revealAt: new Date(base - (k + 1) * 86_400_000).toISOString(),
 		answers: [{ question: `${k + 1}번 모임에서 떠올린 장면은?`, body: '창가의 귤' }]
 	}));
+}
+
+/** 지금 주소 `/`를 새 문서로 연다 */
+async function openSameAddress(page: Page, how: 'assign' | 'replace' | 'document_link' | 'address_bar'): Promise<void> {
+	const before = (await documents(page)).length;
+	if (how === 'address_bar') await page.goto('/', { waitUntil: 'commit' });
+	else
+		await page.evaluate((h) => {
+			if (h === 'assign') location.assign('/');
+			else if (h === 'replace') location.replace('/');
+			else {
+				const a = document.createElement('a');
+				a.href = '/';
+				a.setAttribute('data-sveltekit-reload', '');
+				document.body.appendChild(a);
+				a.click();
+			}
+		}, how);
+	await expect.poll(async () => (await documents(page)).length).toBe(before + 1);
+	await expectLanding(page);
+}
+
+/**
+ * 뒤로 눌러 마당에 간다. 마당 문서의 응답은 늦게 온다. 붙잡은 비콘 파일은 마당으로 가기 시작한 뒤에 놓는다.
+ * 비콘을 요청한 문서면 늦은 파일의 보고가 나오거나 요청이 끊길 때까지 문서를 붙잡아 둔다. 새지 않는 구현은 둘 다 없을 수 있어
+ * 2초로 끊는다. 문서를 기다리는 동안 page.evaluate는 답하지 않아 콘솔로 안다
+ */
+async function goBackOverSlowDocument(page: Page, beacon: Beacon, releaseBeacon: () => void): Promise<void> {
+	let asked = false;
+	page.on('request', (q) => {
+		if (q.isNavigationRequest() && new URL(q.url()).pathname === YARD_PATH) asked = true;
+	});
+	const releaseDocument = await holdDocument(page, YARD_PATH);
+	await page.evaluate(() => void setTimeout(() => history.back()));
+	// 앱 안 이동이면 주소가 바뀌고, 문서를 새로 여는 구현이면 문서를 부른다(그동안 주소를 `/`로 되돌려 두어도 된다)
+	await expect.poll(() => asked || pathOf(page) === YARD_PATH, '마당으로 간다').toBe(true);
+	const settled =
+		beacon.requests.length === 0
+			? undefined
+			: Promise.race([
+					page.waitForEvent('console', { predicate: (m) => m.text() === REPORTED, timeout: 2_000 }).catch(() => null),
+					page.waitForEvent('requestfailed', { predicate: (q) => beacon.requests.includes(q), timeout: 2_000 }).catch(() => null)
+				]);
+	releaseBeacon();
+	await settled;
+	releaseDocument();
+	await expect(tree(page)).toBeVisible();
+}
+
+/** 다음에 열리는 문서 하나에서, 앱이 시작하기 전에 시험용 키 말고 sessionStorage를 비운다 */
+async function forgetTabOnNextDocument(page: Page): Promise<void> {
+	await page.evaluate(() => sessionStorage.setItem('__test_forget', '1'));
+	await page.addInitScript(() => {
+		if (sessionStorage.getItem('__test_forget') === null) return;
+		for (const k of Object.keys(sessionStorage))
+			if (!k.startsWith('__test_') || k === '__test_forget') sessionStorage.removeItem(k);
+	});
 }
 
 /** 그 경로의 문서 응답을 붙잡는다. 돌려준 함수를 부르면 놓는다 */
