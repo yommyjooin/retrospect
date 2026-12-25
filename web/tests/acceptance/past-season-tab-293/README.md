@@ -32,6 +32,7 @@
 | 순서: 같으면 받은 순서 | `past_seasons_with_the_same_reveal_at_keep_the_received_order_across_pages` |
 | 여러 쪽(`next_cursor`), 한 쪽이라도 실패하면 버림 | `a_past_season_only_on_the_last_page_is_shown_in_order`, `while_a_later_page_is_loading_…`, `failure_on_a_later_page_…` |
 | 연 채 전환됨: 다음 불러오기에서 옮겨 감 | `the_card_moves_to_the_past_section_on_the_next_load` |
+| 다른 탭에 갔다 돌아오면 다시 받기 전에 바로 보임(목록 캐시 #714 R4) | `only_past_seasons_are_back_at_once_…`, `active_and_past_seasons_are_back_at_once_…` |
 | 칩 "{날짜} 공개", 0-16 날짜 | `past_chip_*` 여섯 |
 | 내가 주인이면 "내가 만듦", 읽는 이름 | `screen_reader_name_is_title_then_chip_and_owner_mark_only_on_my_season` |
 | 칩은 하나("공개 예정"·"공개 완료"·"지난 시즌" 칩 없음) | `past_card_has_no_upcoming_revealed_or_past_season_chip` |

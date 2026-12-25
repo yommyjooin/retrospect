@@ -19,6 +19,17 @@ import {
 	pastHeading,
 	retryButton
 } from '../flow-14/helpers';
+import {
+	expectHeld,
+	fmtFrames,
+	goMore,
+	goTab,
+	installWorld,
+	onListScreen,
+	readFrames,
+	seasonCard,
+	startFrames
+} from '../feedback-714b/world';
 import { expectReallyVisible } from '../visible';
 import { NOW_MS, openTab, season, sections, sectionsOf } from './helpers';
 
@@ -232,4 +243,39 @@ test.describe('when a season becomes past', () => {
 		await expect(card(page, after, NOW_MS)).toBeVisible();
 		await expect.poll(() => sectionsOf(page)).toEqual(sections([w], [after]));
 	});
+});
+
+test.describe('coming back to the season tab', () => {
+	// 목록 캐시(#714 R4)는 지난 시즌에도 같다: 다시 받기 전에 받아 둔 목록이 바로 보인다. 자료는 ../feedback-714b의 세계를 쓴다
+	for (const [id, active] of [
+		['only_past_seasons', []],
+		['active_and_past_seasons', [walk()]]
+	] as const) {
+		test(`${id}_are_back_at_once_before_the_list_is_received_again`, async ({ page }) => {
+			const past = season('지난 털실 모임', codeOf(6), 'past', '2026-11-01T19:00:00+09:00');
+			const w = await installWorld(page);
+			w.seasons.A = [past, ...active];
+			await page.goto('/seasons');
+			await expect(seasonCard(page, past.title)).toBeVisible();
+			await goMore(page);
+			const hold = w.hold('GET /seasons');
+			await startFrames(page, [past.title, EMPTY_LINE, '로그아웃']);
+			await goTab(page, '시즌', '/seasons');
+			await expectHeld(hold, 'GET /seasons');
+			// 응답은 아직 붙잡혀 있다
+			await expect(seasonCard(page, past.title)).toBeVisible();
+			await expect.poll(() => sectionsOf(page)).toEqual(sections([...active], [past]));
+			const frames = onListScreen(await readFrames(page), '/seasons');
+			expect(frames.length).toBeGreaterThan(0);
+			// 떠나는 화면(더보기)이 사라진 첫 프레임부터 지난 시즌이 있고, 불러오기 점도 빈 상태 문장도 없다
+			expect(
+				frames.filter(
+					(f) => f.dots > 0 || f.spoken || f.has.includes(EMPTY_LINE) || (!f.has.includes('로그아웃') && !f.has.includes(past.title))
+				),
+				fmtFrames(frames)
+			).toEqual([]);
+			hold.open();
+			await expect(seasonCard(page, past.title)).toBeVisible();
+		});
+	}
 });
