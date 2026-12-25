@@ -1,10 +1,10 @@
 <!--
   시즌 만들기 4단계(flows 10 "단계", flow-04-season.md 1-1–4-5, 시안 flow-04-season.html).
   1 무엇을 돌아볼까요?(질문 세트 카드 넷, n일 챌린지는 "준비 중"으로 누를 수 없음, 테마 칸)
-  2 질문 다듬기(구역 머리글로 묶은 카드, 고치기 시트, 맨 아래 "질문 더하기" → 구역 시트, 1–30개·200자, 0개로 다음이면 오류)
+  2 질문 목록(`QuestionRows`: 구역마다 줄·구역 끝 "＋ 질문 추가하기", 줄을 눌러 그 자리에서 고치기, 밀어서 빼기, 길게 눌러 끌기, 1–30개·200자, 0개로 다음이면 오류)
   3 공개일 · 시즌 이름(터치 기기는 기기 선택기, 컴퓨터는 달력·시각 목록 #461, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자·미리 채움·지우기 ×·31자부터 "n/40" #675, 공개일 질문 0–3개)
   4 누가 들어올까요?(링크가 있는 사람 / 나만) + 요약 "이렇게 만들어요"(종이 카드, #675) → 시즌 만들기
-  - 2단계 편집 모드(#675 5절): 평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡]. − 는 바로 빼고 "되돌리기" 토스트(원래 구역·자리로).
+  - 2단계 "빼기"는 바로 빠지고 "되돌리기" 토스트(원래 구역·자리로). 편집 모드는 없다(12-24 #737 안 A).
   - 진행 막대·단계 번호 없음(원칙). 바탕은 모두 종이, 머리는 1단계 빈칸 · ×, 2–4단계 ← · ×.
   - 단계와 시트는 이 화면 안 상태다(기록을 쌓지 않는다). 만든 뒤 이 주소는 마당으로 바뀐다(replaceState).
   - 만들기 실패는 시트(적은 내용 유지, 다시 만들기), 하루 20개는 길이로("{N}시간쯤", 시각 없음). 저절로 다시 보내지 않는다.
@@ -12,6 +12,7 @@
 <script lang="ts">
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { tick, untrack } from 'svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
@@ -22,6 +23,7 @@
 		defaultTitle,
 		draftQuestion,
 		draftRevealQuestion,
+		hasSameQuestion,
 		insertAtZoneEnd,
 		insertAtZoneIndex,
 		moveToZoneIndex,
@@ -29,7 +31,6 @@
 		REVEAL_QUESTION_MAX,
 		questionsOf,
 		replaceQuestion,
-		rowAfterRemoval,
 		revealIsFuture,
 		TITLE_MAX,
 		type CreateResult,
@@ -39,11 +40,13 @@
 	} from './create';
 	import type { SeasonOptionsWire } from '#lib/api/index.js';
 	import type { CreateSeasonBodyWire, VisibilityWire, ZoneWire } from './manage-wire';
-	import { createMessages as m, visibilityNames, zoneNames } from './owner-messages';
+	import { createMessages as m, visibilityNames } from './owner-messages';
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
-	import ReorderList from './ReorderList.svelte';
+	import QuestionRows from './QuestionRows.svelte';
 	import SetArt from './SetArt.svelte';
-	import { isAvailable, questionSetCopy, ZONES, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
+	import { createListDraft, finePointer, resetListDraft, type ListRow } from './question-list';
+	import type { ContributeResult } from './contribute';
+	import { isAvailable, questionSetCopy, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
 	import { radioKeydown } from './radio';
 	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, seoulDate, timeLabel } from './when';
 	import DateTimeRows from './DateTimeRows.svelte';
@@ -115,6 +118,7 @@
 		// 세트를 바꾸면 질문은 새 세트로. 주인이 고친 공개일 질문은 그대로(시안 3-1R, 디자이너)
 		questions = questionsOf(option);
 		questionsTouched = false;
+		resetListDraft(listDraft);
 		if (!revealQuestionsTouched) revealQuestions = [draftRevealQuestion(option.reveal_question)];
 	}
 
@@ -127,7 +131,7 @@
 	async function show(next: Step) {
 		step = next;
 		titleError = '';
-		editing = false;
+		resetListDraft(listDraft);
 		dropToast();
 		await tick();
 		main?.scrollTo({ top: 0 });
@@ -140,7 +144,7 @@
 			if (questions.length === 0) {
 				zeroError = true;
 				await tick();
-				document.getElementById('add-question')?.scrollIntoView({ block: 'center' });
+				list?.focusAdd('past');
 				return;
 			}
 			await show(3);
@@ -164,14 +168,36 @@
 	 */
 	const isRepeatPress = (e: MouseEvent) => e.detail >= 2;
 
+	/** 2단계에서 고친 열린 줄·쓴 칸이 있으면 떠나기 전에 확인 시트("버리기"/"계속 고치기") */
+	function guardStep(then: () => void) {
+		if (step === 2 && list) list.leave(then);
+		else then();
+	}
+
+	/** 버리지 않은 글(고친 열린 줄·쓴 더하기 칸)이 있나. ×·←·다음·브라우저 뒤로·탭 이동이 모두 이 값 하나를 본다 */
+	const unsaved = () => step === 2 && (list?.isDirty() ?? false);
+
+	// 브라우저 뒤로·탭 이동·다른 주소로 가는 모든 화면 안 이동: 버리지 않은 글이 있으면 막고 "버리기/계속 고치기"를 묻는다
+	let leavingConfirmed = false;
+	beforeNavigate((nav) => {
+		if (leavingConfirmed || nav.willUnload || nav.to === null || !unsaved()) return;
+		nav.cancel();
+		const to = nav.to.url;
+		const delta = nav.type === 'popstate' ? nav.delta : undefined;
+		list?.leave(() => {
+			leavingConfirmed = true;
+			if (delta) history.go(delta);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- 막은 이동의 주소 그대로(이미 resolve를 거친 `nav.to.url`)
+			else void goto(to);
+		});
+	});
+
 	function back() {
-		if (step > 1) void show((step - 1) as Step);
+		if (step > 1) guardStep(() => void show((step - 1) as Step));
 	}
 
 	// --- 시트 ---
 	type SheetState =
-		| { kind: 'add' }
-		| { kind: 'edit'; q: DraftQuestion }
 		| { kind: 'addReveal' }
 		| { kind: 'editReveal'; q: DraftRevealQuestion }
 		| { kind: 'failed' }
@@ -183,33 +209,63 @@
 	const closeSheet = () => (sheet = null);
 
 	function quit() {
-		editing = false;
-		if (written) sheet = { kind: 'quit' };
-		else onquit();
+		// 버릴 글을 "버리기"로 버린 뒤에는 적은 내용(written)이 있을 때만 그만두기 확인이 이어진다(확인을 두 번 묻지 않는다)
+		guardStep(() => {
+			if (written) sheet = { kind: 'quit' };
+			else onquit();
+		});
 	}
 
-	let highlight = $state<number | null>(null);
+	// --- 질문 목록(2단계, 12-24 #737 안 A): 줄·더하기·옮기기는 `QuestionRows`, 이 화면은 기기 안 초안(`questions`)을 고친다 ---
+	const listDraft = $state(createListDraft());
+	let list = $state<{
+		leave: (then: () => void) => void;
+		isBusy: () => boolean;
+		isDirty: () => boolean;
+		focusRowById: (id: string) => void;
+		focusAdd: (zone: ZoneWire) => void;
+	}>();
+	const rows = $derived(
+		questions.map(
+			(q): ListRow => ({
+				id: String(q.key),
+				text: q.text,
+				zone: q.zone,
+				note: null,
+				kind: 'owner',
+				textEditable: true,
+				zoneEditable: true,
+				action: 'remove',
+				movable: true
+			})
+		)
+	);
 
-	function addDone(text: string, zone: ZoneWire | null) {
-		const q = draftQuestion(text, zone ?? 'present');
+	function listAdd(zone: ZoneWire, text: string): Promise<ContributeResult> {
+		if (hasSameQuestion(questions, text)) return Promise.resolve({ ok: false, kind: 'duplicate' });
+		const q = draftQuestion(text, zone);
 		questions = insertAtZoneEnd(questions, q);
 		questionsTouched = true;
 		zeroError = false;
-		sheet = null;
-		highlight = q.key;
-		setTimeout(() => {
-			if (highlight === q.key) highlight = null;
-		}, 1400);
+		return Promise.resolve({ ok: true, questionId: String(q.key) });
 	}
 
-	function editDone(key: number, text: string, zone: ZoneWire | null) {
-		questions = replaceQuestion(questions, key, text, zone ?? 'present');
+	function listSave(id: string, patch: { text?: string; zone?: ZoneWire }): Promise<ContributeResult> {
+		const old = questions.find((x) => x.key === Number(id));
+		if (old && patch.text !== undefined && hasSameQuestion(questions, patch.text, old.key)) return Promise.resolve({ ok: false, kind: 'duplicate' });
+		if (old) {
+			questions = replaceQuestion(questions, old.key, patch.text ?? old.text, patch.zone ?? old.zone);
+			questionsTouched = true;
+		}
+		return Promise.resolve({ ok: true });
+	}
+
+	function listMove(id: string, toIndex: number): Promise<ContributeResult> {
+		questions = moveToZoneIndex(questions, Number(id), toIndex);
 		questionsTouched = true;
-		sheet = null;
+		return Promise.resolve({ ok: true });
 	}
 
-	// --- 질문 다듬기 편집 모드와 빼기·되돌리기(#675 5절) ---
-	let editing = $state(false);
 	let toast = $state<{ text: string; key: number; undo: boolean } | null>(null);
 	let toastKey = 0;
 	/** 되돌릴 수 있는 마지막 빼기: 그 질문과 구역 안 자리 */
@@ -224,16 +280,6 @@
 		removed = null;
 	}
 
-	function focusRow(key: number | 'add', kind: 'minus' | 'text') {
-		void tick().then(() => {
-			const el =
-				key === 'add'
-					? document.getElementById('add-question')
-					: main?.querySelector<HTMLElement>(kind === 'minus' ? `[data-minus="${key}"]` : `[data-qtext="${key}"]`);
-			el?.focus();
-		});
-	}
-
 	/** 만들기 중 빼기는 확인 없이 바로(저장 전이라 남는 것이 없다). 되돌리기 토스트가 뜬다 */
 	function removeQuestion(key: number) {
 		const q = questions.find((x) => x.key === key);
@@ -241,14 +287,13 @@
 		const index = questions.filter((x) => x.zone === q.zone).findIndex((x) => x.key === key);
 		questions = questions.filter((x) => x.key !== key);
 		questionsTouched = true;
-		sheet = null;
 		removed = { q, index };
 		showToast(m.removedToast, true);
-		const target = rowAfterRemoval(questions, (x) => x.zone, q.zone, index);
-		if (questions.length === 0) {
-			editing = false;
-			focusRow('add', 'text');
-		} else if (target) focusRow(target.key, editing ? 'minus' : 'text');
+		// 같은 구역 다음 줄, 없으면 앞 줄, 구역이 비면 그 구역의 더하기 줄(flows 10 포커스 4)
+		const same = questions.filter((x) => x.zone === q.zone);
+		const target = same[index] ?? same[index - 1];
+		if (target) list?.focusRowById(String(target.key));
+		else list?.focusAdd(q.zone);
 	}
 
 	function undoRemove() {
@@ -263,13 +308,7 @@
 		questionsTouched = true;
 		zeroError = false;
 		toast = null;
-		focusRow(r.q.key, editing ? 'minus' : 'text');
-	}
-
-	function move(key: string | number, toIndex: number): boolean {
-		questions = moveToZoneIndex(questions, Number(key), toIndex);
-		questionsTouched = true;
-		return true;
+		list?.focusRowById(String(r.q.key));
 	}
 
 	function addReveal(text: string) {
@@ -333,7 +372,6 @@
 		void create(true);
 	}
 
-	const grouped = $derived(ZONES.map((z) => ({ zone: z, list: questions.filter((q) => q.zone === z) })));
 </script>
 
 <div class="flow surface-paper paper-screen">
@@ -395,49 +433,18 @@
 			</div>
 		{:else if step === 2}
 			<div class="qlist">
-				{#each grouped as g, gi (g.zone)}
-					<section class="zone" aria-labelledby="zone-{g.zone}">
-						<div class="zhead">
-							<h2 class="zh" id="zone-{g.zone}">{zoneNames[g.zone]}</h2>
-							{#if gi === 0 && questions.length > 0}
-								<button type="button" class="btn ghost" onclick={() => (editing = !editing)}
-									>{editing ? m.editDone : m.edit}</button
-								>
-							{/if}
-						</div>
-						<ReorderList
-							items={g.list}
-							keyOf={(q: DraftQuestion) => q.key}
-							labelOf={(q: DraftQuestion) => q.text}
-							onmove={move}
-							{editing}
-							removeName={(q: DraftQuestion) => m.removeName(q.text)}
-							onremove={(q: DraftQuestion) => removeQuestion(q.key)}
-						>
-							{#snippet card(q: DraftQuestion)}
-								<button
-									type="button"
-									class="qbtn"
-									class:hl={highlight === q.key}
-									data-qtext={q.key}
-									onclick={() => (sheet = { kind: 'edit', q })}
-								>
-									<span class="qt">{q.text}</span>
-									<span class="arr" aria-hidden="true">›</span>
-								</button>
-							{/snippet}
-						</ReorderList>
-					</section>
-				{/each}
-				{#if editing}
-					<!-- 편집 모드는 빼기와 순서만 한다: 더하기도 30개 문장도 없다 -->
-				{:else if questions.length < QUESTION_MAX}
-					<button type="button" id="add-question" class="btn line sm addq" onclick={() => (sheet = { kind: 'add' })}
-						><span aria-hidden="true">+</span> {m.addQuestion}</button
-					>
-				{:else}
-					<p class="thirty">{m.thirty}</p>
-				{/if}
+				<p class="hint">{finePointer() ? m.listHintMouse : m.listHintTouch}</p>
+				<QuestionRows
+					bind:this={list}
+					{rows}
+					open
+					draft={listDraft}
+					onadd={listAdd}
+					onsave={listSave}
+					onmove={listMove}
+					onremove={(id: string) => removeQuestion(Number(id))}
+					labels={{ addRow: m.addQuestion, addRowName: m.addRowName, add: m.add, full: m.thirty }}
+				/>
 				{#if zeroError}<p class="error" role="alert">{m.noQuestions}</p>{/if}
 			</div>
 		{:else if step === 3}
@@ -530,7 +537,7 @@
 
 	<BottomAction>
 		{#if step < 4}
-			<button type="button" class="btn primary" onclick={(e) => !isRepeatPress(e) && next()}>{m.next}</button>
+			<button type="button" class="btn primary" onclick={(e) => !isRepeatPress(e) && guardStep(() => void next())}>{m.next}</button>
 		{:else}
 			<button type="button" class="btn primary" disabled={busy} onclick={(e) => !isRepeatPress(e) && create()}
 				>{busy ? m.creating : m.create}</button
@@ -547,36 +554,11 @@
 	duration={5000}
 />
 
-{#if sheet?.kind === 'add'}
-	<QuestionEditSheet
-		title={m.addTitle}
-		text=""
-		zone="present"
-		zoneLabel={m.addZoneLabel}
-		submit={m.add}
-		onsubmit={addDone}
-		onclose={closeSheet}
-	/>
-{:else if sheet?.kind === 'edit'}
-	{@const q = sheet.q}
-	<QuestionEditSheet
-		title={m.editTitle}
-		text={q.text}
-		zone={q.zone}
-		submit={m.keep}
-		onsubmit={(text: string, zone: ZoneWire | null) => editDone(q.key, text, zone)}
-		onclose={closeSheet}
-	>
-		{#snippet actions()}
-			<button type="button" class="btn dl" onclick={() => removeQuestion(q.key)}>{m.remove}</button>
-		{/snippet}
-	</QuestionEditSheet>
-{:else if sheet?.kind === 'addReveal'}
+{#if sheet?.kind === 'addReveal'}
 	<QuestionEditSheet
 		title={m.addRevealTitle}
 		line={m.revealQuestionLine}
 		text=""
-		zone={null}
 		submit={m.add}
 		onsubmit={addReveal}
 		onclose={closeSheet}
@@ -587,7 +569,6 @@
 		title={m.revealQuestionLabel}
 		line={m.revealQuestionLine}
 		text={q.text}
-		zone={null}
 		submit={m.keep}
 		onsubmit={(text: string) => editReveal(q, text)}
 		onclose={closeSheet}
@@ -768,46 +749,15 @@
 		font: var(--t-button-s);
 	}
 	.qlist {
+		/* 열린 줄이 아래 고정 "다음" 단추에 가리지 않게 스크롤할 여유 */
+		--rows-bottom: 104px;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 	}
-	.zhead {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		margin-bottom: 8px;
-	}
-	.zh {
-		font: var(--t-label);
-		color: var(--tx);
-	}
-	.addq {
-		align-self: flex-start;
-	}
-	.zhead .btn.ghost {
-		width: auto;
-		padding: 0 4px;
-	}
-	.qbtn {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 56px;
-		padding: 10px 12px;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
-		background: #fff;
-		transition: background 300ms;
-		color: var(--ink);
-		text-align: left;
-		cursor: pointer;
-	}
-	.qbtn:active:not(:disabled) {
-		transform: translateY(var(--btn-press-y, 2px));
+	.hint {
+		font: var(--t-meta);
+		color: var(--meta);
 	}
 	.qt {
 		flex: 1;
@@ -819,12 +769,8 @@
 		font: var(--t-row);
 		color: var(--sub);
 	}
-	.qbtn.hl {
-		background: var(--cta-soft);
-	}
-	.thirty {
-		font: var(--t-body);
-		color: var(--tx);
+	.addq {
+		align-self: flex-start;
 	}
 	.error {
 		font: var(--t-error);
@@ -916,7 +862,7 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 다듬기 줄(.qbtn)도 평평하다 */
+		/* 3단계 누르는 상자는 평평하다(그림자 없음, #675 1절). 질문 줄(`QuestionRows`)은 따로 그린다 */
 		box-shadow: none;
 		cursor: pointer;
 	}

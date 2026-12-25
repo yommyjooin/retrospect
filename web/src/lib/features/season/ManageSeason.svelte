@@ -3,12 +3,12 @@
   - 시즌 정보 줄: 시즌 이름 / 질문 / 공개일 / 공개일 질문 / 답 받는 기간 / 누가. 고칠 수 없는 줄은 버튼이 아니고 값만 보인다(흐린 버튼 없음).
   - 초대장 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
   - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "답 받기 멈추기" / 멈춘 공개 전 "답 다시 받기".
-  - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
-    평소 줄은 [글 ›], "편집"을 누르면 [−][글][≡](#675 5절). − 는 답 없는 질문이면 지우기 확인 시트, 답이 달린 질문이면 바로 보관(+ "되돌리기" 토스트).
+  - 질문 목록(관리)은 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
+    모드 없이 `QuestionRows` 한 부품이다: 줄을 눌러 그 자리에서 고치고, 밀면(터치) 단추 하나, 길게 눌러 끌면 순서(12-24 #737 안 A). "보관하기"는 바로 보관(+ "되돌리기" 토스트), "지우기"는 확인 시트.
   - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { azitPathOf } from '#lib/features/azit/index.js';
@@ -16,7 +16,7 @@
 	import { commonMessages } from '#lib/ui/messages.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
-	import { QUESTION_MAX, rowAfterRemoval, TITLE_MAX } from './create';
+	import { QUESTION_MAX, TITLE_MAX } from './create';
 	import DateTimeRows from './DateTimeRows.svelte';
 	import DeadlineSheet from './DeadlineSheet.svelte';
 	import { chosenDeadline, deadlineRequestValue, deadlineValueText } from './contribute-deadline';
@@ -46,10 +46,12 @@
 		type OwnedQuestion,
 		type OwnedSeason
 	} from './owner';
-	import { createMessages as cm, manageMessages as m, visibilityNames, zoneNames } from './owner-messages';
+	import { createMessages as cm, manageMessages as m, visibilityNames } from './owner-messages';
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
-	import ReorderList from './ReorderList.svelte';
-	import { ZONES } from './question-sets';
+	import QuestionRows from './QuestionRows.svelte';
+	import { createListDraft, finePointer, resetListDraft, type ListRow } from './question-list';
+	import type { ContributeFail, ContributeResult } from './contribute';
+	import { contributeMessages } from './contribute-messages';
 	import { dayLabel as plainDay } from '#lib/ui/day.js';
 	import { DAY_MS, HOUR_MS, dateRange, dayLabel, seoulDate, timeLabel, toIso } from './when';
 	import WhoCards from './WhoCards.svelte';
@@ -91,44 +93,53 @@
 	const revealQuestions = $derived(s.questions.filter((q) => q.phase === 'after_reveal'));
 	const visible = $derived(visibleBefore(s));
 	const archived = $derived(s.questions.filter((q) => q.phase === 'before_reveal' && q.archived));
-	const grouped = $derived(
-		ZONES.map((z) => ({ zone: z, list: visible.filter((q) => (q.zone ?? 'present') === z) })).filter(
-			(g) => g.list.length > 0
-		)
-	);
-
 	let view = $state<'main' | 'questions'>('main');
 
-	// --- 질문 다듬기 편집 모드(#675 5절) ---
-	let editing = $state(false);
-	let undoToast = $state<{ text: string; key: number } | null>(null);
+	// --- 질문 목록(12-24 #737 안 A): 줄·더하기·옮기기·밀기는 `QuestionRows`, 이 화면은 서버에 보낸다 ---
+	let undoToast = $state<{ text: string; key: number; undo: boolean } | null>(null);
 	let undoKey = 0;
 	/** 되돌릴 수 있는 마지막 보관 */
 	let archivedId: string | null = null;
-	let body = $state<HTMLElement>();
+	const listDraft = $state(createListDraft());
+	let list = $state<{
+		leave: (then: () => void) => void;
+		isBusy: () => boolean;
+		isDirty: () => boolean;
+		focusRowById: (id: string) => void;
+	}>();
+	/** 버리지 않은 글(고친 열린 줄·쓴 더하기 칸)이 있나. ←·브라우저 뒤로·탭 이동이 모두 이 값 하나를 본다 */
+	const unsaved = () => view === 'questions' && (list?.isDirty() ?? false);
+	let leavingConfirmed = false;
+	beforeNavigate((nav) => {
+		if (leavingConfirmed || nav.willUnload || nav.to === null || !unsaved()) return;
+		nav.cancel();
+		const to = nav.to.url;
+		const delta = nav.type === 'popstate' ? nav.delta : undefined;
+		list?.leave(() => {
+			leavingConfirmed = true;
+			if (delta) history.go(delta);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- 막은 이동의 주소 그대로(이미 resolve를 거친 `nav.to.url`)
+			else void goto(to);
+		});
+	});
+	/** 지난 시즌: 전환일이 지났다(서버 409 season_past) */
+	const passed = $derived(nowMs >= Date.parse(s.transitionAt));
+	/** 다시 보이기·보관 되돌리기가 되는 시즌(열린 시즌, 공개 전·후) */
+	const canUnarchive = $derived(!s.closed && !passed);
 
 	function dropUndo() {
 		undoToast = null;
 		archivedId = null;
 	}
 	function openQuestions() {
-		editing = false;
 		dropUndo();
+		resetListDraft(listDraft);
 		view = 'questions';
 	}
 	function leaveQuestions() {
-		editing = false;
 		dropUndo();
+		resetListDraft(listDraft);
 		view = 'main';
-	}
-	function toggleEditing() {
-		if (busy) return;
-		editing = !editing;
-	}
-	function focusRow(id: string, kind: 'minus' | 'text') {
-		void tick().then(() => {
-			body?.querySelector<HTMLElement>(kind === 'minus' ? `[data-minus="${id}"]` : `[data-qtext="${id}"]`)?.focus();
-		});
 	}
 
 	type SheetState =
@@ -139,9 +150,6 @@
 		| { kind: 'revealQuestion'; q: OwnedQuestion }
 		| { kind: 'who' }
 		| { kind: 'invite' }
-		| { kind: 'question'; q: OwnedQuestion }
-		| { kind: 'add' }
-		| { kind: 'deleteQuestion'; q: OwnedQuestion }
 		| { kind: 'last' }
 		| { kind: 'close'; instead: boolean }
 		| { kind: 'reopen' }
@@ -312,21 +320,6 @@
 		}
 	}
 
-	async function saveQuestion(q: OwnedQuestion, text: string, zone: ZoneWire | null) {
-		const changedText = !q.hasAnswers && text !== q.text ? { text } : null;
-		const changedZone = zone !== null && zone !== q.zone ? { zone } : null;
-		const body = changedText && changedZone ? { ...changedText, ...changedZone } : changedText ?? changedZone;
-		if (!body) {
-			close();
-			return;
-		}
-		const ok = await run(() => patchQuestion(s.id, q.id, body), questionRefusal);
-		if (ok) {
-			close();
-			showNotice(m.savedQuestion);
-		}
-	}
-
 	function questionRefusal(code: string): string {
 		if (code === 'question_locked') return m.lockedAnswered;
 		if (code === 'duplicate_question') return m.duplicateQuestion;
@@ -334,131 +327,140 @@
 		return m.refused;
 	}
 
-	/** ≡로 놓은 자리(구역 안 toIndex번, 0부터)를 저장한다. 차례가 그대로면 보내지 않는다. 실패면 목록은 저장된 차례 그대로이고 한 줄로 알린다 */
-	async function moveQuestion(q: OwnedQuestion, toIndex: number): Promise<boolean> {
-		if (!rules.addQuestions || busy) return false;
-		const zone = grouped.find((g) => g.zone === (q.zone ?? 'present'));
-		if (!zone || zone.list.findIndex((x) => x.id === q.id) === toIndex) return false;
-		const ok = await run(() => patchQuestion(s.id, q.id, { zone_index: toIndex + 1 }), questionRefusal);
-		if (!ok && error) showNotice(error);
-		return ok;
-	}
-
-	async function addOne(text: string, zone: ZoneWire | null) {
-		const ok = await run(() => addQuestion(s.id, { text, zone: zone ?? 'present' }), questionRefusal);
-		if (ok) {
-			close();
-			showNotice(m.addedQuestion);
+	// --- 질문 목록 어댑터: 서버 응답을 `QuestionRows`의 결과로 옮긴다 ---
+	/** `mode`: 거절 글을 한 일에 맞춘다. 추가는 "지금은 질문을 추가할 수 없어요.", 저장·옮기기는 공개·멈춤 글(flows 10 문구 18–20) */
+	function failOf(code: string, mode: 'add' | 'edit' | 'other'): ContributeFail {
+		switch (code) {
+			// 그사이 시즌이 공개·닫힘·지남: 한 일이 무엇이든 "지금은 바꿀 수 없어요. 화면을 다시 열어 주세요."(flows 10 경계)
+			case 'season_revealed':
+				return mode === 'add' ? 'closed' : mode === 'edit' ? 'revealed' : 'refused';
+			case 'season_closed':
+				return mode === 'add' ? 'closed' : mode === 'edit' ? 'stopped' : 'refused';
+			case 'season_past':
+				return 'refused';
+			case 'duplicate_question':
+				return 'duplicate';
+			case 'too_many_questions':
+				return 'too_many';
+			case 'question_locked':
+				return 'locked';
+			case 'last_question':
+				return 'last_question';
+			case 'question_holds_last_visible_answer':
+				return 'holds_last_answer';
+			case 'invalid_question_text':
+				return 'invalid_text';
+			case 'question_text_blocked':
+				return 'blocked';
+			default:
+				return 'refused';
 		}
 	}
 
-	async function archive(q: OwnedQuestion) {
-		if (visible.length <= 1) {
-			// 마지막 질문은 보관도 안내 시트로(❓Q5-13 추천)
-			open({ kind: 'last' });
-			return;
+	/** 요청 하나. 성공이면 시즌을 바꾼다. 거절은 코드를 줄 쪽 말로, 시즌이 바뀐 거절이면 다시 받는다 */
+	async function call(req: () => Promise<ManageResult>, mode: 'add' | 'edit' | 'other' = 'other'): Promise<ContributeResult> {
+		if (busy) return { ok: false, kind: 'failed' };
+		busy = true;
+		const res = await req();
+		busy = false;
+		nowMs = Date.now();
+		if (res.kind === 'ok') {
+			s = res.season;
+			return { ok: true };
 		}
-		let refusal: string | undefined;
-		const ok = await run(() => patchQuestion(s.id, q.id, { archived: true }), (code) => {
-			refusal = code;
-			if (code === 'question_holds_last_visible_answer' || code === 'last_question') return '';
-			return questionRefusal(code);
-		});
-		if (ok) {
-			close();
-			showNotice(m.archived);
-		} else if (refusal === 'last_question') open({ kind: 'last' });
-		else if (refusal === 'question_holds_last_visible_answer') showNotice(m.holdsLastAnswer);
+		if (res.kind === 'unauthorized') {
+			onunauthorized();
+			return { ok: false, kind: 'unauthorized' };
+		}
+		if (res.kind === 'refused') {
+			if (['season_revealed', 'season_closed', 'season_past', 'question_locked'].includes(res.code)) void reload();
+			return { ok: false, kind: failOf(res.code, mode) };
+		}
+		return { ok: false, kind: 'failed' };
 	}
 
+	async function listAdd(zone: ZoneWire, text: string): Promise<ContributeResult> {
+		const before = new Set(s.questions.map((q) => q.id));
+		const res = await call(() => addQuestion(s.id, { text, zone }), 'add');
+		if (!res.ok) return res;
+		return { ok: true, questionId: s.questions.find((q) => !before.has(q.id))?.id };
+	}
+
+	/** 바뀐 키만 보낸다: `{text}`, `{zone}`, `{text, zone}` 가운데 하나 */
+	function listSave(id: string, patch: { text?: string; zone?: ZoneWire }): Promise<ContributeResult> {
+		const { text, zone } = patch;
+		if (text !== undefined && zone !== undefined) return call(() => patchQuestion(s.id, id, { text, zone }), 'edit');
+		if (text !== undefined) return call(() => patchQuestion(s.id, id, { text }), 'edit');
+		if (zone !== undefined) return call(() => patchQuestion(s.id, id, { zone }), 'edit');
+		return Promise.resolve({ ok: true });
+	}
+
+	/** 구역 안 toIndex번(0부터)으로. 서버는 그 구역의 보이는 질문 가운데 1부터 센다. 글·구역은 보내지 않는다 */
+	const listMove = (id: string, toIndex: number): Promise<ContributeResult> =>
+		call(() => patchQuestion(s.id, id, { zone_index: toIndex + 1 }), 'edit');
+
+	/** 보관: 열린 시즌이면 "되돌리기" 토스트, 닫힌·지난 시즌이면 글만 */
+	async function listArchive(id: string): Promise<ContributeResult> {
+		const res = await call(() => patchQuestion(s.id, id, { archived: true }));
+		if (!res.ok) return res;
+		archivedId = canUnarchive ? id : null;
+		undoKey += 1;
+		undoToast = { text: m.archived, key: undoKey, undo: canUnarchive };
+		return res;
+	}
+
+	async function listDelete(id: string): Promise<ContributeResult> {
+		const res = await call(() => deleteQuestion(s.id, id));
+		if (res.ok) showNotice(m.deletedQuestion);
+		return res;
+	}
+
+	/** "보관한 질문" 묶음의 "다시 보이기"(열린 시즌만) */
 	async function unarchive(q: OwnedQuestion) {
-		error = '';
-		const ok = await run(
-			() => patchQuestion(s.id, q.id, { archived: false }),
-			(code) => (code === 'too_many_questions' ? m.archiveThirty : m.refused)
-		);
-		showNotice(ok ? m.unarchived : error || commonMessages.serverLine);
-	}
-
-	// --- 편집 모드의 − (#675 5절) ---
-	/** 뺀 뒤 포커스를 받을 줄의 id(뺀 줄을 뺀 목록 기준) */
-	function focusAfterRemoval(q: OwnedQuestion): string | null {
-		const zone = q.zone ?? 'present';
-		const index = visible.filter((x) => (x.zone ?? 'present') === zone).findIndex((x) => x.id === q.id);
-		const rest = visible.filter((x) => x.id !== q.id);
-		return rowAfterRemoval(rest, (x) => x.zone ?? 'present', zone, index)?.id ?? null;
-	}
-
-	/** −: 마지막 보이는 공개 전 질문이면 안내 시트, 답이 달렸으면 바로 보관, 아니면 지우기 확인 시트. 요청 중에는 아무 일도 없다 */
-	function pressMinus(q: OwnedQuestion) {
-		if (busy) return;
-		if (visible.length <= 1) open({ kind: 'last' });
-		else if (q.hasAnswers) void archiveByMinus(q);
-		else open({ kind: 'deleteQuestion', q });
-	}
-
-	async function archiveByMinus(q: OwnedQuestion) {
-		const target = focusAfterRemoval(q);
-		let refusal: string | undefined;
-		const ok = await run(
-			() => patchQuestion(s.id, q.id, { archived: true }),
-			(code) => {
-				refusal = code;
-				if (code === 'question_holds_last_visible_answer' || code === 'last_question') return '';
-				return questionRefusal(code);
-			}
-		);
-		if (ok) {
-			archivedId = q.id;
-			undoKey += 1;
-			undoToast = { text: m.archived, key: undoKey };
-			if (target) focusRow(target, editing ? 'minus' : 'text');
-		} else if (refusal === 'last_question') open({ kind: 'last' });
-		else if (refusal === 'question_holds_last_visible_answer') showNotice(m.holdsLastAnswer);
-		else {
-			showNotice(error || commonMessages.serverLine);
-			error = '';
-		}
+		const res = await call(() => patchQuestion(s.id, q.id, { archived: false }));
+		showNotice(res.ok ? m.unarchived : res.kind === 'too_many' ? m.archiveThirty : res.kind === 'failed' ? commonMessages.serverLine : m.refused);
 	}
 
 	async function undoArchive() {
 		const id = archivedId;
 		if (!id || busy) return;
 		dropUndo();
-		const ok = await run(
-			() => patchQuestion(s.id, id, { archived: false }),
-			(code) => (code === 'too_many_questions' ? m.archiveThirty : m.refused)
-		);
-		if (ok) focusRow(id, editing ? 'minus' : 'text');
-		else {
-			showNotice(error || commonMessages.serverLine);
-			error = '';
-		}
+		const res = await call(() => patchQuestion(s.id, id, { archived: false }));
+		if (res.ok) list?.focusRowById(id);
+		else showNotice(res.kind === 'too_many' ? m.archiveThirty : res.kind === 'failed' ? commonMessages.serverLine : m.refused);
 	}
 
-	function askDelete(q: OwnedQuestion) {
-		if (q.phase === 'before_reveal' && visible.length <= 1 && !q.archived) open({ kind: 'last' });
-		else open({ kind: 'deleteQuestion', q });
-	}
-
-	async function confirmDeleteQuestion(q: OwnedQuestion) {
-		if (busy) return;
-		busy = true;
-		const target = focusAfterRemoval(q);
-		const res = await deleteQuestion(s.id, q.id);
-		busy = false;
-		if (res.kind === 'ok') {
-			s = res.season;
-			close();
-			showNotice(m.deletedQuestion);
-			if (editing && target) focusRow(target, 'minus');
-		} else if (res.kind === 'unauthorized') onunauthorized();
-		else if (res.kind === 'refused' && res.code === 'last_question') open({ kind: 'last' });
-		else if (res.kind === 'refused' && res.code === 'question_holds_last_visible_answer') {
-			close();
-			showNotice(m.holdsLastAnswer);
-		} else error = res.kind === 'refused' ? m.refused : failLine(res);
-	}
+	const questionRows = $derived(
+		visible.map((q): ListRow => {
+			const textOk = questionEditable(s, q, nowMs) && q.addedByNickname === null;
+			return {
+				id: q.id,
+				text: q.text,
+				zone: q.zone ?? 'present',
+				note: q.addedByNickname ? contributeMessages.by(q.addedByNickname) : null,
+				kind: 'owner',
+				textEditable: textOk,
+				zoneEditable: rules.addQuestions,
+				lockReason: textOk
+					? null
+					: revealed
+						? m.lockedRevealed
+						: s.closed
+							? m.lockedClosed
+							: q.addedByNickname
+								? m.lockedAdded
+								: m.lockedAnswered,
+				action: q.hasAnswers ? 'archive' : 'delete',
+				actions: ['archive', 'delete'],
+				archiveNote: s.closed || passed ? m.archiveLineClosed : m.archiveLine,
+				deleteLine: q.hasAnswers ? m.deleteQuestionLine : m.deleteQuestionLineEmpty,
+				movable: rules.addQuestions
+			};
+		})
+	);
+	const listHint = $derived(
+		!rules.addQuestions ? m.listHintClosed : finePointer() ? m.listHintMouse : m.listHintTouch
+	);
 
 	// --- 닫기·다시 열기·지우기(10-C) ---
 	async function confirmClose() {
@@ -603,58 +605,36 @@
 			</div>
 		</main>
 	{:else}
-		<BackHead label={m.info} onclick={leaveQuestions} sticky><h1>{m.questionsTitle}</h1></BackHead>
-		<main class="body" class:toasting={undoToast !== null} bind:this={body}>
-			{#each grouped as g, gi (g.zone)}
-				<section class="zone" aria-labelledby="mz-{g.zone}">
-					<div class="zhead">
-						<h2 class="label" id="mz-{g.zone}">{zoneNames[g.zone]}</h2>
-						{#if gi === 0}
-							<button type="button" class="btn ghost" aria-disabled={busy} onclick={toggleEditing}
-								>{editing ? cm.editDone : cm.edit}</button
-							>
-						{/if}
-					</div>
-					<ReorderList
-						items={g.list}
-						keyOf={(q: OwnedQuestion) => q.id}
-						labelOf={(q: OwnedQuestion) => q.text}
-						enabled={rules.addQuestions}
-						{editing}
-						removeName={(q: OwnedQuestion) => (q.hasAnswers ? m.archiveName(q.text) : cm.removeName(q.text))}
-						onremove={pressMinus}
-						{busy}
-						onmove={(id: string | number, to: number) => {
-							const q = g.list.find((x: OwnedQuestion) => x.id === id);
-							return q ? moveQuestion(q, to) : false;
-						}}
-					>
-						{#snippet card(q: OwnedQuestion)}
-							<button type="button" class="qcard" data-qtext={q.id} onclick={() => open({ kind: 'question', q })}>
-								<span class="qt">{q.text}</span>
-								<span class="arr" aria-hidden="true"></span>
-							</button>
-						{/snippet}
-					</ReorderList>
-				</section>
-			{/each}
-			{#if rules.addQuestions && !editing}
-				{#if visible.length < QUESTION_MAX}
-					<button type="button" class="btn line sm addq" onclick={() => open({ kind: 'add' })}
-						><span aria-hidden="true">+</span> {cm.addQuestion}</button
-					>
-				{:else}
-					<p class="note strong">{cm.thirty}</p>
-				{/if}
-			{/if}
-			{#if archived.length > 0 && !editing}
+		<BackHead label={m.info} onclick={() => (list ? list.leave(leaveQuestions) : leaveQuestions())} disabled={list?.isBusy() ?? false} sticky
+			><h1>{m.questionsTitle}</h1></BackHead
+		>
+		<main class="body" class:toasting={undoToast !== null}>
+			<p class="note">{listHint}</p>
+			<QuestionRows
+				bind:this={list}
+				rows={questionRows}
+				open={rules.addQuestions}
+				canAdd={rules.addQuestions}
+				draft={listDraft}
+				onadd={listAdd}
+				onsave={listSave}
+				ondelete={listDelete}
+				onarchive={listArchive}
+				onmove={listMove}
+				guardLast={() => visible.length <= 1}
+				onlast={() => open({ kind: 'last' })}
+				onfail={showNotice}
+				busyOutside={busy}
+				labels={{ addRow: cm.addQuestion, addRowName: cm.addRowName, add: cm.add, full: cm.thirty }}
+			/>
+			{#if archived.length > 0}
 				<section class="zone" aria-labelledby="mz-archived">
 					<h2 class="label" id="mz-archived">{m.archivedLabel}</h2>
 					<ul class="qs">
 						{#each archived as q (q.id)}
 							<li class="arch">
 								<span class="qt">{q.text}</span>
-								{#if visible.length < QUESTION_MAX}
+								{#if canUnarchive && visible.length < QUESTION_MAX}
 									<button type="button" class="btn line sm" disabled={busy} onclick={() => unarchive(q)}
 										>{m.unarchive}</button
 									>
@@ -662,7 +642,7 @@
 							</li>
 						{/each}
 					</ul>
-					{#if visible.length >= QUESTION_MAX}<p class="note">{m.archiveThirty}</p>{/if}
+					{#if canUnarchive && visible.length >= QUESTION_MAX}<p class="note">{m.archiveThirty}</p>{/if}
 				</section>
 			{/if}
 		</main>
@@ -672,7 +652,7 @@
 <ActionToast
 	text={undoToast?.text ?? null}
 	key={undoToast?.key}
-	action={undoToast ? { label: cm.undo, onclick: undoArchive } : undefined}
+	action={undoToast?.undo ? { label: cm.undo, onclick: undoArchive } : undefined}
 	onhide={dropUndo}
 	duration={5000}
 />
@@ -736,7 +716,6 @@
 		title={m.revealQuestionSheet}
 		line={cm.revealQuestionLine}
 		text={q.text}
-		zone={null}
 		submit={m.save}
 		{busy}
 		{error}
@@ -753,58 +732,14 @@
 	</Sheet>
 {:else if sheet?.kind === 'invite'}
 	<InviteSheet code={s.code} title={s.title} revealAt={s.revealAt} closed={s.closed} onclose={close} />
-{:else if sheet?.kind === 'add'}
-	<QuestionEditSheet
-		title={cm.addTitle}
-		text=""
-		zone="present"
-		zoneLabel={cm.addZoneLabel}
-		submit={cm.add}
-		{busy}
-		{error}
-		onsubmit={addOne}
-		onclose={close}
-	/>
-{:else if sheet?.kind === 'question'}
-	{@const q = sheet.q}
-	{@const editable = questionEditable(s, q, nowMs)}
-	{@const canChangeZone = rules.addQuestions}
-	<QuestionEditSheet
-		title={canChangeZone ? cm.editTitle : m.lockedTitle}
-		text={q.text}
-		zone={canChangeZone ? (q.zone ?? 'present') : null}
-		{editable}
-		lockedLine={revealed ? m.lockedRevealed : s.closed ? m.lockedClosed : m.lockedAnswered}
-		submit={canChangeZone ? m.save : undefined}
-		{busy}
-		{error}
-		onsubmit={(text: string, zone: ZoneWire | null) => saveQuestion(q, text, zone)}
-		onclose={close}
-	>
-		{#snippet actions()}
-			<p class="lead">{m.archiveLine}</p>
-			<button type="button" class="btn line" disabled={busy} onclick={() => archive(q)}>{m.archive}</button>
-			<button type="button" class="btn dl" onclick={() => askDelete(q)}>{m.deleteQuestion}</button>
-		{/snippet}
-	</QuestionEditSheet>
-{:else if sheet?.kind === 'deleteQuestion'}
-	{@const q = sheet.q}
-	<Sheet size="fit" title={m.deleteQuestionTitle} onclose={close}>
-		<div class="sb">
-			<p class="lead">{q.hasAnswers ? m.deleteQuestionLine : m.deleteQuestionLineEmpty}</p>
-			{#if error}<p class="error" role="alert">{error}</p>{/if}
-			<button type="button" class="btn danger" disabled={busy} onclick={() => confirmDeleteQuestion(q)}
-				>{m.deleteConfirm}</button
-			>
-			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
-		</div>
-	</Sheet>
 {:else if sheet?.kind === 'last'}
-	<Sheet size="fit" title={m.lastTitle} onclose={close}>
+	<Sheet size="fit" focusTitle title={m.lastTitle} onclose={close}>
 		<div class="sb">
 			<p class="lead">{m.lastLine}</p>
-			<button type="button" class="btn line" onclick={toDeleteSeason}>{m.toDeleteSeason}</button>
-			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+			<div class="pair">
+				<button type="button" class="btn line" onclick={toDeleteSeason}>{m.toDeleteSeason}</button>
+				<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+			</div>
 		</div>
 	</Sheet>
 {:else if sheet?.kind === 'close'}
@@ -870,19 +805,6 @@
 	.label {
 		font: var(--t-label);
 		color: var(--tx);
-	}
-	.zhead {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-	.addq {
-		align-self: flex-start;
-	}
-	.zhead .btn.ghost {
-		width: auto;
-		padding: 0 4px;
 	}
 	.rows {
 		display: flex;
@@ -1000,35 +922,28 @@
 		font: var(--t-note);
 		color: var(--tx-sub);
 	}
-	.note.strong {
-		color: var(--tx);
-	}
 	.bottom {
 		display: flex;
 		justify-content: center;
 		padding-top: 8px;
+	}
+	.pair {
+		display: flex;
+		gap: 8px;
+	}
+	.pair .btn {
+		flex: 1;
+		min-width: 0;
+		height: auto;
+		min-height: 48px;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.qs {
 		list-style: none;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-	}
-	.qcard {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		width: 100%;
-		min-height: 56px;
-		padding: 10px 12px;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
-		background: #fff;
-		color: var(--ink);
-		text-align: left;
-		cursor: pointer;
 	}
 	.qt {
 		overflow-wrap: anywhere;

@@ -178,9 +178,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 공개 전 마당의 움직임(#765) 네 파일
 		const beforeMotion = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/before-reveal-motion\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(beforeMotion?.[1]?.split(' ').sort()).toEqual(['sheets-and-bubbles', 'small-screen', 'stars', 'who-and-stop']);
-		// 시즌 만들기 다듬기(#675) 여섯 파일
+		// 시즌 만들기 다듬기(#675) 일곱 파일
 		const createPolish = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/create-polish\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'season-name', 'step3-look', 'summary']);
+		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'list-double-press', 'season-name', 'step3-look', 'summary']);
 		// 둘러보기 말풍선(#462) 두 파일
 		const yardTour = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-tour\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(yardTour?.[1]?.split(' ').sort()).toEqual(['after', 'before']);
@@ -267,11 +267,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드 2개로 나눈다(#595).
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^ {4}runs-on: macos-latest$/m);
-		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/2\)$/m);
+		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/3\)$/m);
 		expect(wk).toMatch(/^ {6}fail-fast: false$/m);
-		expect(wk).toMatch(/^ {8}shard: \[1, 2\]$/m);
+		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3\]$/m);
 		expect(wk).toMatch(
-			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/2 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/3 --reporter=github,json$/m
 		);
 		expect(wk).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
@@ -424,10 +424,10 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 
 	it('web-e2e 작업이 샤드 5개·워커 4개로 돌고 테스트별 시간 JSON을 올린다(#577)', () => {
 		const e2e = job('web-e2e');
-		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/5\)$/m);
-		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5\]$/m);
+		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/7\)$/m);
+		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5, 6, 7\]$/m);
 		expect(e2e).toMatch(
-			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/7 --reporter=github,json$/m
 		);
 		expect(e2e).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n)+)/.exec(e2e)?.[1] ?? '';
@@ -493,6 +493,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/auth-check-failure',
 			'tests/acceptance/answer-menu',
 			'tests/acceptance/create-polish/edit-create.e2e.ts',
+			'tests/acceptance/create-polish/list-double-press.e2e.ts',
 			'tests/acceptance/create-polish/season-name.e2e.ts',
 			'tests/acceptance/yard-loading/tree-focus.e2e.ts',
 			'tests/acceptance/feedback-737',

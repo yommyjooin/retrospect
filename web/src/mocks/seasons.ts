@@ -124,7 +124,7 @@ export const participant = () => state.mine.some((a) => !a.is_private);
 // --- 시즌 만들기·관리(계약 seasons #172·#280·#295·#330, #171·#194·#294) ---
 
 type Zone = 'past' | 'present' | 'future';
-/** SeasonDetail 질문: 정확히 일곱 키(계약 #280 archived·has_answers, #295 zone) */
+/** SeasonDetail 질문: 정확히 여덟 키(계약 #280 archived·has_answers, #295 zone, #737 added_by_nickname) */
 type OwnedQuestion = {
 	id: string;
 	position: number;
@@ -133,6 +133,8 @@ type OwnedQuestion = {
 	zone: Zone | null;
 	archived: boolean;
 	has_answers: boolean;
+	/** 보탠 질문이면 보탠 사람의 지금 닉네임(#737) */
+	added_by_nickname: string | null;
 };
 /** 모의 내부 시즌. 응답은 view()가 SeasonDetail 키만 골라 만든다 */
 type Owned = {
@@ -171,6 +173,7 @@ function q(text: string, zone: Zone | null, o: Partial<OwnedQuestion> = {}): Own
 		zone,
 		archived: false,
 		has_answers: false,
+		added_by_nickname: null,
 		...o
 	};
 }
@@ -194,6 +197,7 @@ function owned(
 		}),
 		q('올해의 나에게 이름을 붙인다면?', 'past'),
 		q('요즘 하루 중 기다려지는 작은 낙은?', 'present'),
+		...(o.others ? [q('요즘 함께 하고 싶은 일은?', 'present', { added_by_nickname: OTHERS[0]!.author_nickname })] : []),
 		q('내년 크리스마스, 어디서 무엇을 먹고 있을까?', 'future'),
 		q('지금 이 답들을 읽는 기분은?', null)
 	].map((x, i) => ({ ...x, position: i + 1 }));

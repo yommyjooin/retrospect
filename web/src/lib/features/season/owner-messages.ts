@@ -24,28 +24,23 @@ export const createMessages = {
 	/** 2단계 */
 	step2Title: '질문 목록',
 	step2Line: '위에서부터 차례로 보여요.',
-	addQuestion: '질문 더하기',
-	/** 질문 다듬기 편집 모드(#675 5절, content-writer 확정 전 가안): 단추 글자, − 의 이름, 토스트 */
-	edit: '편집',
-	editDone: '완료',
-	removeName: (text: string) => `${text} 빼기`,
+	addQuestion: '질문 추가하기',
+	/** 안내 한 줄(flows 10 "문구" 1, 가안). 터치와 마우스가 다르다 */
+	listHintTouch: '줄을 누르면 고칠 수 있어요. 밀면 빼고, 길게 눌러 끌면 순서를 바꿔요.',
+	listHintMouse: '줄을 누르면 고치고, 옮기고, 뺄 수 있어요.',
+	addRowName: (zone: string) => `${zone}에 질문 추가하기`,
+	/** 만들기에서 줄을 빼면(되돌리기 토스트) */
 	removedToast: '질문을 뺐어요',
 	undo: '되돌리기',
 	/** flows 5 확정 표 */
-	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.',
+	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 추가할 수 있어요.',
 	noQuestions: '질문을 하나 이상 두어 주세요.',
-	/** #674 가안(content-writer 확정 전): ≡ 손잡이 이름·들었을 때 안내·옮긴 뒤 알림 */
-	handleName: (text: string, lifted: boolean) => `${text} ${lifted ? '들었어요' : '옮기기'}`,
-	liftedHint: '들었어요. 놓을 질문을 누르세요.',
 	moved: (text: string, from: number, to: number) => `${text}: ${from}번째에서 ${to}번째로 옮겼어요.`,
-	editTitle: '질문 고치기',
-	addTitle: '질문 더하기',
 	zoneLabel: '구역',
-	addZoneLabel: '어디에 더할까요?',
 	questionLabel: '질문',
 	keep: '이대로 두기',
 	remove: '이 질문 빼기',
-	add: '더하기',
+	add: '추가하기',
 	emptyQuestion: '질문을 적어 주세요.',
 	/** 3단계 */
 	step3Title: '공개일 · 시즌 이름',
@@ -57,7 +52,7 @@ export const createMessages = {
 	emptyTitle: '시즌 이름을 적어 주세요.',
 	pastTime: '지금보다 뒤의 때로 골라 주세요.',
 	revealQuestionLabel: '공개일 질문',
-	addRevealTitle: '공개일 질문 더하기',
+	addRevealTitle: '공개일 질문 추가하기',
 	/** 정함(12-04) */
 	revealChip: '공개일에 공개돼요',
 	revealQuestionLine: '공개일에 처음 보이는 질문이에요.',
@@ -161,23 +156,26 @@ export const manageMessages = {
 	savedTransition: '답 받는 기간을 바꿨어요',
 	savedRevealQuestion: '공개일 질문을 고쳤어요',
 	savedQuestion: '질문을 고쳤어요',
-	addedQuestion: '질문을 더했어요',
 	duplicateQuestion: '이미 같은 질문이 있어요.',
 	toLink: '이제 링크로 들어올 수 있어요',
 	toPrivate: '이제 나만 보는 시즌이에요',
-	/** 질문 다듬기(관리) */
+	/** 질문 목록(관리) */
 	questionsTitle: '질문 목록',
-	lockedTitle: '질문 보관·지우기',
 	lockedAnswered: '답이 달린 질문이라 글은 고칠 수 없어요.',
 	lockedRevealed: '공개된 뒤라 고칠 수 없어요.',
 	lockedClosed: '답 받기를 멈춘 시즌이라 고칠 수 없어요.',
 	/** 질문 고치기 시트 보관하기·지우기 단추 위 설명(#737 문구 29) */
 	archiveLine:
 		'보관하면 마당과 질문 목록에서 빠지고, 새 답을 받지 않아요. 이미 남긴 답은 쓴 사람의 다이어리에 남아요. "다시 보이기"로 언제든 되돌릴 수 있어요.',
-	archive: '보관하기',
-	archiveName: (text: string) => `${text} 보관하기`,
-	deleteQuestion: '이 질문 지우기',
-	deleteQuestionTitle: '이 질문을 지울까요?',
+	/** 닫힌 시즌·지난 시즌의 보관 설명(문구 6, 가안): 다시 보이게 할 수 없다 */
+	archiveLineClosed:
+		'보관하면 마당과 질문 목록에서 빠져요. 이미 남긴 답은 쓴 사람의 다이어리에 남아요. 지금은 다시 보이게 할 수 없어요.',
+	/** 까닭 한 줄, 보탠 질문(문구 4, 가안) */
+	lockedAdded: '함께하는 사람이 추가한 질문이라 글은 고칠 수 없어요.',
+	/** 안내 한 줄(문구 2, 가안) */
+	listHintTouch: '줄을 누르면 고칠 수 있어요. 밀면 보관하거나 지우고, 길게 눌러 끌면 순서를 바꿔요.',
+	listHintMouse: '줄을 누르면 고치고, 옮기고, 보관하거나 지울 수 있어요.',
+	listHintClosed: '줄을 누르면 질문을 보관하거나 지울 수 있어요.',
 	deleteQuestionLine: '이 질문에 남긴 답은 쓴 사람의 다이어리에만 남아요. 지우면 되돌릴 수 없어요.',
 	/** 답이 없는 질문(문구 31) */
 	deleteQuestionLineEmpty: '지우면 되돌릴 수 없어요.',

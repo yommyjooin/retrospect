@@ -36,9 +36,8 @@
 		sender: auth.status === 'in' && auth.nickname !== null && auth.icon !== null ? { nickname: auth.nickname, icon: auth.icon } : null
 	}));
 	const plan = cardPlan(input);
-	let card = $state<{ phase: 'none' | 'making' | 'ready' | 'failed'; file: File | null; url: string | null }>({
+	let card = $state<{ phase: 'none' | 'making' | 'ready' | 'failed'; url: string | null }>({
 		phase: plan.hasCard ? 'making' : 'none',
-		file: null,
 		url: null
 	});
 	$effect(() => {
@@ -49,11 +48,11 @@
 			// 시트가 닫힌 뒤 끝난 만들기는 버린다
 			if (!alive) return;
 			if (!file) {
-				card = { phase: 'failed', file: null, url: null };
+				card = { phase: 'failed', url: null };
 				return;
 			}
 			objectUrl = URL.createObjectURL(file);
-			card = { phase: 'ready', file, url: objectUrl };
+			card = { phase: 'ready', url: objectUrl };
 		});
 		return () => {
 			alive = false;

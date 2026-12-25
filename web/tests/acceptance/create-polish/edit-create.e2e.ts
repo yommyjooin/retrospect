@@ -1,653 +1,667 @@
-// #675 5절: 시즌 만들기 2단계 "질문 다듬기"의 평소 모드와 편집 모드.
-// 명세: flows 10 "질문 다듬기의 편집 모드"(공통 상태, 두 모드에서 누를 수 있는 것, "편집" 단추, − 를 누르면(만들기),
-// 되돌리기 토스트, 포커스와 키보드, 경계), 10 단계 표 2단계, 분기표("질문 0개로 다음", "오류가 보인 뒤 질문을 하나 더함"),
-// flows 05 확정 표(평소 줄 [글 ›], 편집 모드에서만 −·≡), 화면 순서 "다른 길". 대표 12-22 #675 "p2 ios 그대로로 해줘".
-// ≡ 동작 자체(들기·놓기·끌기·화살표)는 ../flow-04/question-drag.e2e.ts(#674)가 본다. 여기서는 모드와 −·토스트·포커스를 본다.
-import fc from "fast-check";
-import { expect, test, type Page } from "@playwright/test";
-import { installApi, type FakeApi } from "../flow-04/fake-api";
+// 시즌 만들기 2단계 "질문 목록"(12-24 #737 안 A): 줄 열기·고치기·빼기·더하기·되돌리기, 0개와 30개, 안내 한 줄.
+// 명세: flows 10 "질문 목록 (12-24 #737 안 A)"의 공통 상태·열린 줄·밀기·더하기 줄·안내 한 줄·되돌리기 토스트·포커스·경계 표,
+// 시험 4·5·17·18·22·23·32–35, 분기표 "질문 0개로 다음". 만들기의 질문은 이 화면 안 초안이라 요청이 없다.
+// 순서는 ../flow-04/question-drag.e2e.ts, 두 번 누름의 자리는 list-double-press.e2e.ts가 본다.
+import fc from 'fast-check';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { FakeApi } from '../flow-04/fake-api';
 import {
-  STEP2,
-  STEP3,
-  THIRTY_LINE,
-  SMALL_SET,
-  addQuestion,
-  addQuestionButton,
-  alertWith,
-  beforeOf,
-  createButton,
-  dialog,
-  lastCreateBody,
-  next,
-  seasonNameField,
-  setCard,
-  stepHeading,
-  toStep2,
-} from "../flow-04/helpers";
+	STEP1,
+	STEP2,
+	STEP3,
+	beforeOf,
+	createButton,
+	lastCreateBody,
+	newSeasonEntry,
+	next,
+	seasonNameField,
+	setCard,
+	setYearEndQuestions,
+	stepHeading,
+	toStep2
+} from '../flow-04/helpers';
 import {
-  REMOVED_TOAST,
-  THIRTY,
-  allHandles,
-  allMinus,
-  backButton,
-  boxOf,
-  doneButton,
-  editButton,
-  expectNoDialog,
-  focusInside,
-  handle,
-  isBefore,
-  liftedHandles,
-  minus,
-  rowText,
-  setYearEndQuestions,
-  statusWith,
-  textButton,
-  undoButton,
-} from "./helpers";
+	A,
+	ALL,
+	B,
+	C,
+	CHROMIUM_TOUCH,
+	COPY,
+	D,
+	DESKTOP,
+	E,
+	F,
+	ZONES,
+	ZONE_NAME,
+	addButton,
+	addRow,
+	addRows,
+	alertLine,
+	anySheet,
+	anySwiped,
+	boxOf,
+	centered,
+	browserBack,
+	expectExactHistoryMove,
+	expectOrder,
+	field,
+	fold,
+	frames,
+	inList,
+	inSheet,
+	openAdd,
+	openCreate,
+	openRow,
+	restingBox,
+	row,
+	save,
+	sheet,
+	standInHistory,
+	swipe,
+	swiped,
+	tabKey,
+	tabStops,
+	toast,
+	touch,
+	undo,
+	writes,
+	zoneRadio
+} from '../flow-04/question-list';
+import { THIRTY, backButton, quitButton } from './helpers';
 
-test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-const [P1, P2, P3, P4, NOW_Q, NEXT_Q] = SMALL_SET.map((x) => x.text) as [
-  string,
-  string,
-  string,
-  string,
-  string,
-  string,
-];
-const ALL = [P1, P2, P3, P4, NOW_Q, NEXT_Q];
+const remove = (p: Page) => inList(p, '빼기');
+const discard = (p: Page) => sheet(p, COPY.discardTitle);
 
-async function screenOrder(page: Page, texts: string[]): Promise<string[]> {
-  const ys = await Promise.all(
-    texts.map(async (t) => {
-      const box = await page
-        .getByText(t, { exact: true })
-        .first()
-        .boundingBox();
-      return { t, y: box ? box.y : Number.NaN };
-    }),
-  );
-  if (ys.some((x) => Number.isNaN(x.y))) return [];
-  return ys.sort((a, b) => a.y - b.y).map((x) => x.t);
-}
-const expectOrder = (page: Page, texts: string[], msg?: string) =>
-  expect.poll(() => screenOrder(page, texts), { message: msg }).toEqual(texts);
-
-async function openStep2(page: Page, set = "연말 회고"): Promise<FakeApi> {
-  const api = await installApi(page, { loggedIn: true });
-  setYearEndQuestions(api, SMALL_SET);
-  await toStep2(page, set);
-  return api;
-}
-
-async function enterEdit(page: Page): Promise<void> {
-  await editButton(page).click();
-  await expect(doneButton(page)).toBeVisible();
-}
-
-async function leaveEdit(page: Page): Promise<void> {
-  await doneButton(page).click();
-  await expect(editButton(page)).toBeVisible();
-}
-
-/** 2단계에서 끝까지 가서 만들기 요청의 공개 전 질문 글을 돌려준다 */
 async function finishCreate(page: Page, api: FakeApi): Promise<string[]> {
-  const before = api.callsTo("POST /seasons").length;
-  await next(page).click();
-  await expect(stepHeading(page, STEP3)).toBeVisible();
-  await seasonNameField(page).fill("우리 연말");
-  await next(page).click();
-  await createButton(page).click();
-  await expect.poll(() => api.callsTo("POST /seasons").length).toBe(before + 1);
-  return beforeOf(lastCreateBody(api)).map((x) => x.text);
+	const n = api.callsTo('POST /seasons').length;
+	await next(page).click();
+	await expect(stepHeading(page, STEP3)).toBeVisible();
+	await seasonNameField(page).fill('우리 연말');
+	await next(page).click();
+	await createButton(page).click();
+	await expect.poll(() => api.callsTo('POST /seasons').length).toBe(n + 1);
+	return beforeOf(lastCreateBody(api)).map((x) => x.text);
+}
+async function openThirty(page: Page): Promise<FakeApi> {
+	return openCreate(
+		page,
+		THIRTY.map((x) => ({ ...A, ...x }))
+	);
 }
 
-test.describe("create step 2: normal mode", () => {
-  test("create_normal_rows_are_only_the_question_button_without_minus_or_handle", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    for (const t of ALL)
-      await expect(
-        textButton(page, t),
-        `평소 줄은 [글 ›] 버튼: ${t}`,
-      ).toHaveCount(1);
-    await expect(allMinus(page), "평소 모드에는 − 가 없다").toHaveCount(0);
-    await expect(
-      allHandles(page),
-      '평소 모드에는 ≡ 도 없다(12-22 대표 "평소에는 ≡도 보이지 않는다")',
-    ).toHaveCount(0);
-    await expect(editButton(page)).toHaveCount(1);
-    await expect(doneButton(page)).toHaveCount(0);
-    await expect(addQuestionButton(page)).toBeVisible();
-  });
+test.describe('closed rows', () => {
+	test('every_row_is_one_button_and_there_is_no_edit_mode_handle_or_minus', async ({ page }) => {
+		await openCreate(page);
+		for (const t of ALL) await expect(row(page, t), t).toHaveCount(1);
+		await expectOrder(page, ALL);
+		await expect(page.getByRole('button', { name: /^(편집|완료)$/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /옮기기|들었어요|빼기|보관/ })).toHaveCount(0);
+		await expect(page.getByText(/[≡−▲▼]/)).toHaveCount(0);
+		await expect(field(page)).toHaveCount(0);
+		await expect(addRows(page)).toHaveCount(3);
+	});
 
-  test("create_pressing_a_question_in_normal_mode_opens_its_edit_sheet", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await textButton(page, P2).click();
-    await expect(dialog(page)).toBeVisible();
-    // Q10-675b 기본값 A: 고치기 시트의 "이 질문 빼기"는 그대로 있다
-    await expect(
-      dialog(page).getByRole("button", { name: "이 질문 빼기", exact: true }),
-    ).toBeVisible();
-  });
-
-  test("create_edit_button_is_one_48px_text_button_on_the_top_zone_heading_line_to_its_right", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await expect(
-      editButton(page),
-      "Q10-675a 기본값 A: 화면에 하나",
-    ).toHaveCount(1);
-    const b = await boxOf(editButton(page));
-    const h = await boxOf(page.getByText("지난날", { exact: true }).first());
-    expect(b.height, "높이 48").toBeGreaterThanOrEqual(47.5);
-    expect(b.x, "머리글 오른쪽").toBeGreaterThanOrEqual(h.x + h.width);
-    const bc = b.y + b.height / 2;
-    const hc = h.y + h.height / 2;
-    expect(
-      Math.abs(bc - hc),
-      "맨 위 구역 머리글과 같은 줄",
-    ).toBeLessThanOrEqual(Math.max(b.height, h.height) / 2);
-    // 둘째·셋째 구역 머리글 줄에는 없다
-    const today = await boxOf(page.getByText("오늘", { exact: true }).first());
-    expect(Math.abs(bc - (today.y + today.height / 2))).toBeGreaterThan(
-      today.height,
-    );
-  });
-
-  test("create_edit_button_is_absent_with_zero_questions_and_appears_after_adding_one", async ({
-    page,
-  }) => {
-    await openStep2(page, "직접 짓기");
-    await expect(
-      editButton(page),
-      '보이는 질문이 0개면 "편집"이 없다',
-    ).toHaveCount(0);
-    await addQuestion(page, "직접 지은 질문은?");
-    await expect(editButton(page)).toHaveCount(1);
-  });
+	test('the_guide_line_is_there_after_leaving_and_coming_back', async ({ page }) => {
+		await openCreate(page);
+		const guide = page.getByText(COPY.guideCreateTouch, { exact: true }).or(
+			page.getByText(COPY.guideCreateMouse, { exact: true })
+		);
+		await expect(guide).toHaveCount(1);
+		expect((await boxOf(guide)).y).toBeLessThan((await boxOf(row(page, A.text))).y);
+		await page.goto('about:blank');
+		await toStep2(page, '연말 회고');
+		await expect(guide).toHaveCount(1);
+	});
 });
 
-test.describe("create step 2: edit mode", () => {
-  test("create_pressing_edit_turns_it_into_done_keeps_focus_and_has_no_aria_pressed", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await editButton(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(doneButton(page), '글자가 "완료"로 바뀐다').toHaveCount(1);
-    await expect(editButton(page)).toHaveCount(0);
-    await expect(doneButton(page), "포커스는 그 단추에 남는다").toBeFocused();
-    await expect(
-      doneButton(page),
-      "aria-pressed를 쓰지 않는다",
-    ).not.toHaveAttribute("aria-pressed", /.*/);
-    await page.keyboard.press("Enter");
-    await expect(editButton(page)).toBeFocused();
-    await expect(editButton(page)).not.toHaveAttribute("aria-pressed", /.*/);
-  });
+test.describe('open row', () => {
+	test('the_open_row_has_text_zone_save_fold_move_and_remove_and_only_one_row_is_open', async ({ page }) => {
+		await openCreate(page);
+		await openRow(page, B.text);
+		await expect(field(page)).toHaveValue(B.text);
+		await expect(field(page)).toBeFocused();
+		await expect(zoneRadio(page, 'past')).toBeChecked();
+		for (const name of ['저장', '접기', '빼기', COPY.up, COPY.down]) await expect(inList(page, name), name).toHaveCount(1);
+		await expect(inList(page, /보관하기|지우기/)).toHaveCount(0);
+		await expect(anySheet(page)).toHaveCount(0);
+		// 고치지 않았으면 다른 줄을 바로 연다
+		await row(page, D.text).click();
+		await expect(field(page)).toHaveValue(D.text);
+		await expect(row(page, B.text)).toHaveCount(1);
+		await expect(anySheet(page)).toHaveCount(0);
+	});
 
-  test("create_edit_mode_rows_are_minus_text_handle_and_the_text_is_not_a_button", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    for (const t of ALL) {
-      await expect(minus(page, t), `− : ${t}`).toHaveCount(1);
-      await expect(
-        textButton(page, t),
-        `편집 모드의 글은 버튼이 아니다: ${t}`,
-      ).toHaveCount(0);
-    }
-    // ≡ 는 구역에 둘 이상일 때만(#674): 지난날 넷
-    for (const t of [P1, P2, P3, P4])
-      await expect(handle(page, t)).toHaveCount(1);
-    await expect(handle(page, NOW_Q)).toHaveCount(0);
-    await expect(handle(page, NEXT_Q)).toHaveCount(0);
-    // 읽기 순서: "{글} 빼기 버튼, {글}, {글} 옮기기 버튼"
-    expect(await isBefore(minus(page, P2), rowText(page, P2))).toBe(true);
-    expect(await isBefore(rowText(page, P2), handle(page, P2))).toBe(true);
-    // 자리: − 왼쪽(48×48), ≡ 오른쪽
-    const m = await boxOf(minus(page, P2));
-    const t = await boxOf(rowText(page, P2));
-    const h = await boxOf(handle(page, P2));
-    expect(m.width).toBeGreaterThanOrEqual(47.5);
-    expect(m.height).toBeGreaterThanOrEqual(47.5);
-    expect(m.x + m.width / 2).toBeLessThan(t.x);
-    expect(h.x + h.width / 2).toBeGreaterThan(t.x + t.width / 2);
-  });
+	test('tab_goes_text_zone_save_fold_move_then_remove_and_escape_folds', async ({ page, browserName }) => {
+		await openCreate(page);
+		await row(page, B.text).focus();
+		await page.keyboard.press('Space');
+		await expect(field(page)).toBeFocused();
+		const stops = await tabStops(page, tabKey(browserName), 9);
+		const from = stops.indexOf('저장');
+		expect(from, '글 칸과 [저장] 사이에 구역 고르기').toBeGreaterThan(0);
+		expect(stops.slice(from, from + 5)).toEqual(['저장', '접기', COPY.up, COPY.down, '빼기']);
+		await page.keyboard.press('Escape');
+		await expect(field(page)).toHaveCount(0);
+		await expect(row(page, B.text)).toBeFocused();
+	});
 
-  test("create_pressing_the_text_in_edit_mode_does_nothing", async ({
-    page,
-  }) => {
-    const api = await openStep2(page);
-    await enterEdit(page);
-    await rowText(page, P3).click();
-    await expectNoDialog(page);
-    await expect(doneButton(page), "편집 모드 그대로").toBeVisible();
-    await expectOrder(page, ALL);
-    expect(await finishCreate(page, api)).toEqual(ALL);
-  });
+	test('saving_a_new_text_and_zone_puts_the_row_at_the_end_of_that_zone', async ({ page }) => {
+		const api = await openCreate(page);
+		await openRow(page, A.text);
+		await field(page).fill('고친 첫 질문은?');
+		await zoneRadio(page, 'present').check({ force: true });
+		await save(page).click();
+		await expect(row(page, '고친 첫 질문은?')).toBeFocused();
+		const order = [B.text, C.text, D.text, E.text, '고친 첫 질문은?', F.text];
+		await expectOrder(page, order);
+		expect(await finishCreate(page, api)).toEqual(order);
+	});
 
-  test("create_edit_mode_hides_add_question_and_done_brings_it_back", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    await expect(
-      addQuestionButton(page),
-      '편집 모드에서는 "+ 질문 더하기"가 없다',
-    ).toHaveCount(0);
-    await leaveEdit(page);
-    await expect(addQuestionButton(page)).toBeVisible();
-    await expect(allMinus(page)).toHaveCount(0);
-    await expect(allHandles(page)).toHaveCount(0);
-  });
+	for (const [id, text] of [
+		['blank', '   '],
+		['duplicate', ` ${B.text.replace('?', ' ?')}`]
+	] as const) {
+		test(`saving_a_${id}_text_shows_one_line_and_keeps_the_row_open`, async ({ page }) => {
+			await openCreate(page);
+			await openRow(page, A.text);
+			await field(page).fill(text);
+			await save(page).click();
+			await expect(alertLine(page)).toHaveCount(1);
+			await expect(field(page)).toHaveValue(text);
+		});
+	}
 
-  test("create_done_sends_nothing", async ({ page }) => {
-    const api = await openStep2(page);
-    const n = api.calls.length;
-    await enterEdit(page);
-    await leaveEdit(page);
-    await page.waitForTimeout(200);
-    expect(api.calls.slice(n).filter((c) => c.method !== "GET")).toEqual([]);
-  });
+	test('the_text_field_stops_at_two_hundred_code_points', async ({ page }) => {
+		await openCreate(page);
+		await openRow(page, A.text);
+		await field(page).fill('');
+		const limit = '🎄'.repeat(200);
+		await page.keyboard.insertText(limit);
+		await page.keyboard.insertText('🎄');
+		await expect(field(page)).toHaveValue(limit);
+	});
 });
 
-test.describe("create step 2: minus and undo", () => {
-  test("create_minus_removes_at_once_without_a_sheet_and_shows_an_undo_toast_that_does_not_take_focus", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    await minus(page, P2).click();
-    await expectNoDialog(page);
-    await expect(
-      page.getByText(P2, { exact: true }),
-      "확인 없이 바로 빠진다",
-    ).toHaveCount(0);
-    const toast = statusWith(page, REMOVED_TOAST);
-    await expect(toast, '토스트 role=status "질문을 뺐어요"').toHaveCount(1);
-    await expect(undoButton(page)).toBeVisible();
-    expect(await focusInside(toast), "토스트는 포커스를 가져가지 않는다").toBe(
-      false,
-    );
-    await expect(doneButton(page), "편집 모드 그대로").toBeVisible();
-  });
+// 같은 글 = 서버의 비교 키(seasons 계약 "질문 비교 키"): 공백과 유니코드 P·Z만 지운다. 대소문자와 기호(S)는 남는다
+const KEYS: { id: string; have: string; typed: string; same: boolean }[] = [
+	{ id: 'a_plus_sign', have: '1+1은?', typed: '11은?', same: false },
+	{ id: 'letter_case', have: 'A는?', typed: 'a는?', same: false },
+	{ id: 'a_currency_sign', have: '$5로 산 것은?', typed: '5로 산 것은?', same: false },
+	{ id: 'a_hyphen', have: '1-1은?', typed: '11은?', same: true },
+	{ id: 'a_fullwidth_question_mark', have: '올해의 말은?', typed: '올해의말은？', same: true }
+];
+for (const { id, have, typed, same } of KEYS) {
+	test(`texts_that_differ_only_by_${id}_are_${same ? 'the_same' : 'different'}_when_editing_and_adding`, async ({
+		page
+	}) => {
+		await openCreate(page, [A, { ...B, text: have }]);
+		await openRow(page, A.text);
+		await field(page).fill(typed);
+		await save(page).click();
+		if (same) {
+			await expect(alertLine(page)).toHaveCount(1);
+			await expect(field(page)).toHaveValue(typed);
+			await field(page).fill(A.text);
+			await fold(page).click();
+		} else {
+			await expect(row(page, typed)).toBeVisible();
+			await openRow(page, typed);
+			await remove(page).click();
+			await expect(page.getByText(typed, { exact: true })).toHaveCount(0);
+		}
+		await openAdd(page, 'past');
+		await field(page).fill(typed);
+		await addButton(page).click();
+		if (same) await expect(alertLine(page)).toHaveCount(1);
+		else await expect(row(page, typed)).toBeVisible();
+	});
+}
 
-  test("create_undo_puts_the_question_back_in_its_zone_and_place_and_focuses_its_minus", async ({
-    page,
-  }) => {
-    const api = await openStep2(page);
-    await enterEdit(page);
-    await minus(page, P2).click();
-    await expect(page.getByText(P2, { exact: true })).toHaveCount(0);
-    await undoButton(page).click();
-    await expectOrder(page, ALL, "되돌리면 제자리(12-22 대표)");
-    await expect(
-      minus(page, P2),
-      "포커스는 돌아온 줄의 −(편집 모드)",
-    ).toBeFocused();
-    await expect(undoButton(page)).toHaveCount(0);
-    expect(await finishCreate(page, api)).toEqual(ALL);
-  });
+// 저장하지 않은 글이 있을 때(시험 39·40·44): 고친 글, 바꾼 구역, 글이 있는 더하기 칸
+const UNSAVED = '버리면 안 되는 글은?';
+const KINDS: { id: string; start: (p: Page) => Promise<void>; kept: (p: Page) => Promise<void> }[] = [
+	{
+		id: 'an_edited_text',
+		start: async (p) => {
+			await openRow(p, A.text);
+			await field(p).fill(UNSAVED);
+		},
+		kept: (p) => expect(field(p)).toHaveValue(UNSAVED)
+	},
+	{
+		id: 'a_changed_zone',
+		start: async (p) => {
+			await openRow(p, A.text);
+			await zoneRadio(p, 'future').check({ force: true });
+		},
+		kept: (p) => expect(zoneRadio(p, 'future')).toBeChecked()
+	},
+	{
+		id: 'a_typed_add_field',
+		start: async (p) => {
+			await openAdd(p, 'past');
+			await field(p).fill(UNSAVED);
+		},
+		kept: (p) => expect(field(p)).toHaveValue(UNSAVED)
+	}
+];
+const WAYS: { id: string; rowOnly?: true; leave: (p: Page) => Promise<void>; then: (p: Page) => Promise<void> }[] = [
+	{ id: 'fold', rowOnly: true, leave: (p) => fold(p).click(), then: (p) => expect(row(p, A.text)).toBeFocused() },
+	{
+		id: 'escape',
+		rowOnly: true,
+		leave: async (p) => {
+			await fold(p).focus();
+			await p.keyboard.press('Escape');
+		},
+		then: (p) => expect(row(p, A.text)).toBeFocused()
+	},
+	{ id: 'another_row', leave: (p) => row(p, D.text).click(), then: (p) => expect(field(p)).toHaveValue(D.text) },
+	{ id: 'an_add_row', leave: (p) => addRow(p, 'future').click(), then: (p) => expect(field(p)).toHaveValue('') },
+	{ id: 'next', leave: (p) => next(p).click(), then: (p) => expect(stepHeading(p, STEP3)).toBeVisible() },
+	{ id: 'back', leave: (p) => backButton(p).click(), then: (p) => expect(stepHeading(p, STEP1)).toBeVisible() },
+	{
+		id: 'quit',
+		leave: (p) => quitButton(p).click(),
+		then: async (p) => {
+			// 저장한 적은 내용이 없으면 ×는 그만둘지 묻지 않고 시즌 탭으로 간다
+			await expect(p).toHaveURL(/\/seasons$/);
+			await expect(anySheet(p)).toHaveCount(0);
+		}
+	},
+	{ id: 'browser_back', leave: browserBack, then: (p) => expect(stepHeading(p, STEP2)).toHaveCount(0) }
+];
+/** 앱 안에서 들어온다: 브라우저 뒤로가 앱 안의 이동이 된다 */
+async function openFromSeasons(page: Page): Promise<void> {
+	await openCreate(page);
+	await page.goto('/seasons');
+	await newSeasonEntry(page).first().click();
+	await setCard(page, '연말 회고').click();
+	await next(page).click();
+	await expect(stepHeading(page, STEP2)).toBeVisible();
+}
 
-  test("create_removing_another_row_replaces_the_toast_and_the_first_removal_cannot_be_undone", async ({
-    page,
-  }) => {
-    const api = await openStep2(page);
-    await enterEdit(page);
-    await minus(page, P1).click();
-    await expect(page.getByText(P1, { exact: true })).toHaveCount(0);
-    await minus(page, NOW_Q).click();
-    await expect(page.getByText(NOW_Q, { exact: true })).toHaveCount(0);
-    await expect(
-      statusWith(page, REMOVED_TOAST),
-      "앞 토스트가 사라지고 새 토스트 하나",
-    ).toHaveCount(1);
-    await expect(undoButton(page)).toHaveCount(1);
-    await undoButton(page).click();
-    await expect(rowText(page, NOW_Q)).toBeVisible();
-    await expect(
-      page.getByText(P1, { exact: true }),
-      "앞의 빼기는 되돌릴 수 없다",
-    ).toHaveCount(0);
-    expect(await finishCreate(page, api)).toEqual([P2, P3, P4, NOW_Q, NEXT_Q]);
-  });
+test.describe('unsaved text', () => {
+	for (const kind of KINDS) {
+		for (const way of WAYS.filter((x) => !x.rowOnly || kind.id !== 'a_typed_add_field')) {
+			test(`leaving_${kind.id}_by_${way.id}_asks_once_and_keep_editing_keeps_it`, async ({ page }) => {
+				await openFromSeasons(page);
+				await kind.start(page);
+				await way.leave(page);
+				await expect(discard(page)).toContainText(COPY.discardLine);
+				await expect(anySheet(page)).toHaveCount(1);
+				await inSheet(discard(page), '계속 고치기').click();
+				await expect(anySheet(page)).toHaveCount(0);
+				await expect(stepHeading(page, STEP2)).toBeVisible();
+				await kind.kept(page);
+				await way.leave(page);
+				await inSheet(discard(page), '버리기').click();
+				await way.then(page);
+				await expect(page.getByText(UNSAVED)).toHaveCount(0);
+				if (way.id === 'next') {
+					await backButton(page).click();
+					await expectOrder(page, ALL);
+				}
+			});
+		}
+	}
 
-  test("create_done_keeps_the_toast_and_undo_returns_a_normal_row_with_focus_on_its_text", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    await minus(page, P3).click();
-    await leaveEdit(page);
-    await expect(
-      statusWith(page, REMOVED_TOAST),
-      '"완료"를 눌러도 토스트는 남는다',
-    ).toHaveCount(1);
-    await undoButton(page).click();
-    await expectOrder(page, ALL);
-    await expect(
-      textButton(page, P3),
-      "돌아온 줄은 평소 모드 모양",
-    ).toHaveCount(1);
-    await expect(allMinus(page)).toHaveCount(0);
-    await expect(
-      textButton(page, P3),
-      "포커스는 글 버튼(평소 모드)",
-    ).toBeFocused();
-  });
+	for (const way of WAYS) {
+		test(`leaving_an_unchanged_row_by_${way.id}_does_not_ask_to_discard`, async ({ page }) => {
+			await openFromSeasons(page);
+			await openRow(page, A.text);
+			await way.leave(page);
+			await way.then(page);
+			await expect(discard(page)).toHaveCount(0);
+		});
+	}
 
-  const leaveCases = [
-    { id: "next", heading: STEP3 },
-    { id: "back", heading: "무엇을 돌아볼까요?" },
-  ] as const;
-  for (const { id, heading } of leaveCases) {
-    test(`create_leaving_by_${id}_drops_the_toast_keeps_the_removal_and_comes_back_in_normal_mode`, async ({
-      page,
-    }) => {
-      await openStep2(page);
-      await enterEdit(page);
-      await minus(page, P4).click();
-      await expect(undoButton(page)).toBeVisible();
-      if (id === "next") await next(page).click();
-      else await backButton(page).click();
-      await expect(stepHeading(page, heading)).toBeVisible();
-      await expect(
-        statusWith(page, REMOVED_TOAST),
-        "화면을 떠나면 토스트가 사라진다",
-      ).toHaveCount(0);
-      await expect(undoButton(page)).toHaveCount(0);
-      if (id === "next") await backButton(page).click();
-      else await next(page).click();
-      await expect(stepHeading(page, STEP2)).toBeVisible();
-      await expect(
-        editButton(page),
-        "돌아오면 평소 모드(편집 모드는 기억하지 않는다)",
-      ).toBeVisible();
-      await expect(doneButton(page)).toHaveCount(0);
-      await expect(allMinus(page)).toHaveCount(0);
-      await expect(
-        page.getByText(P4, { exact: true }),
-        "뺀 것은 그대로",
-      ).toHaveCount(0);
-    });
-  }
+	for (const way of ['back_two', 'forward'] as const) {
+		test(`discarding_after_browser_${way}_lands_on_that_exact_history_entry`, async ({ page }) => {
+			await openCreate(page);
+			await standInHistory(page, '/seasons/new');
+			await setCard(page, '연말 회고').click();
+			await next(page).click();
+			await openRow(page, A.text);
+			await field(page).fill(UNSAVED);
+			await expectExactHistoryMove(page, way, '/seasons/new');
+		});
+	}
 
-  test("create_reload_opens_question_tidying_in_normal_mode", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    await page.reload();
-    const step2 = stepHeading(page, STEP2);
-    await expect(
-      step2.or(stepHeading(page, "무엇을 돌아볼까요?")),
-    ).toBeVisible();
-    if (!(await step2.isVisible())) {
-      await setCard(page, "연말 회고").click();
-      await next(page).click();
-      await expect(step2).toBeVisible();
-    }
-    await expect(editButton(page)).toBeVisible();
-    await expect(doneButton(page)).toHaveCount(0);
-  });
+	test('quitting_after_a_saved_change_asks_to_discard_and_then_asks_to_stop_making_the_season', async ({ page }) => {
+		await openFromSeasons(page);
+		await openRow(page, D.text);
+		await field(page).fill('저장한 글은?');
+		await save(page).click();
+		await expect(row(page, '저장한 글은?')).toBeVisible();
+		await openRow(page, A.text);
+		await field(page).fill(UNSAVED);
+		await quitButton(page).click();
+		await inSheet(discard(page), '버리기').click();
+		await expect(sheet(page, COPY.quitTitle)).toBeVisible();
+		await expect(anySheet(page)).toHaveCount(1);
+		await expect(page).toHaveURL(/\/seasons\/new$/);
+	});
+
+	test('removing_an_edited_row_asks_first_and_undo_brings_back_the_saved_text', async ({ page }) => {
+		await openCreate(page);
+		await openRow(page, A.text);
+		await field(page).fill(UNSAVED);
+		await remove(page).click();
+		await inSheet(discard(page), '계속 고치기').click();
+		await expect(field(page)).toHaveValue(UNSAVED);
+		await expect(toast(page, COPY.removed)).toHaveCount(0);
+		await remove(page).click();
+		await inSheet(discard(page), '버리기').click();
+		await expect(toast(page, COPY.removed)).toHaveCount(1);
+		await undo(page).click();
+		await expectOrder(page, ALL);
+		await expect(page.getByText(UNSAVED)).toHaveCount(0);
+	});
 });
 
-test.describe("create step 2: zero and thirty", () => {
-  test("create_removing_the_last_question_ends_edit_mode_shows_add_and_focuses_it_then_next_shows_the_zero_error", async ({
-    page,
-  }) => {
-    const api = await openStep2(page, "직접 짓기");
-    const ONLY = "하나뿐인 질문은?";
-    await addQuestion(page, ONLY);
-    await enterEdit(page);
-    await minus(page, ONLY).click();
-    await expectNoDialog(page);
-    await expect(page.getByText(ONLY, { exact: true })).toHaveCount(0);
-    await expect(doneButton(page), "0개가 되면 편집 모드가 끝난다").toHaveCount(
-      0,
-    );
-    await expect(editButton(page), '"편집" 단추도 없어진다').toHaveCount(0);
-    await expect(addQuestionButton(page)).toBeVisible();
-    await expect(
-      addQuestionButton(page),
-      '줄이 하나도 없으면 포커스는 "+ 질문 더하기"',
-    ).toBeFocused();
-    await expect(statusWith(page, REMOVED_TOAST)).toHaveCount(1);
-    await next(page).click();
-    await expect(alertWith(page), '0개로 "다음": 오류 한 문장').toHaveCount(1);
-    await expect(stepHeading(page, STEP2)).toBeVisible();
-    expect(api.callsTo("POST /seasons")).toHaveLength(0);
-  });
+test.describe('removing', () => {
+	const ways: { id: string; go: (p: Page, t: string) => Promise<void>; touch: boolean }[] = [
+		{
+			id: 'the_open_row',
+			touch: false,
+			go: async (p, t) => {
+				await openRow(p, t);
+				await remove(p).click();
+			}
+		},
+		{
+			id: 'the_swiped_button',
+			touch: true,
+			go: async (p, t) => {
+				await swipe(p, t, 0.25);
+				await swiped(p, t, '빼기').tap();
+			}
+		},
+		{ id: 'a_swipe_past_half', touch: true, go: (p, t) => swipe(p, t, 0.7) }
+	];
+	for (const way of ways) {
+		test(`removing_by_${way.id}_happens_at_once_and_undo_returns_the_row_to_its_place`, async ({ page, browserName }) => {
+			test.skip(way.touch && browserName !== 'chromium', CHROMIUM_TOUCH);
+			const api = await openCreate(page);
+			await way.go(page, B.text);
+			await expect(page.getByText(B.text, { exact: true })).toHaveCount(0);
+			await expect(anySheet(page)).toHaveCount(0);
+			await expect(toast(page, COPY.removed)).toHaveCount(1);
+			// 토스트는 포커스를 가져가지 않는다: 같은 구역 다음 줄로 간다
+			await expect(row(page, C.text)).toBeFocused();
+			await undo(page).click();
+			await expect(row(page, B.text)).toBeFocused();
+			await expectOrder(page, ALL);
+			await expect(undo(page)).toHaveCount(0);
+			expect(writes(api)).toHaveLength(0);
+			expect(await finishCreate(page, api)).toEqual(ALL);
+		});
+	}
 
-  test("create_undo_from_zero_brings_the_row_back_in_normal_mode_and_clears_the_zero_error", async ({
-    page,
-  }) => {
-    await openStep2(page, "직접 짓기");
-    const ONLY = "하나뿐인 질문은?";
-    await addQuestion(page, ONLY);
-    await enterEdit(page);
-    await minus(page, ONLY).click();
-    await next(page).click();
-    await expect(alertWith(page)).toHaveCount(1);
-    await undoButton(page).click();
-    await expect(rowText(page, ONLY)).toBeVisible();
-    await expect(textButton(page, ONLY), "평소 모드 줄").toHaveCount(1);
-    await expect(editButton(page)).toBeVisible();
-    await expect(alertWith(page), "0개 오류가 사라진다").toHaveCount(0);
-    await next(page).click();
-    await expect(stepHeading(page, STEP3)).toBeVisible();
-  });
+	test('after_a_removal_focus_goes_to_the_next_row_then_the_previous_then_the_add_row', async ({ page }) => {
+		await openCreate(page);
+		for (const [text, to] of [
+			[D.text, row(page, E.text)],
+			[E.text, addRow(page, 'present')],
+			[C.text, row(page, B.text)]
+		] as const) {
+			await openRow(page, text);
+			await remove(page).click();
+			await expect(to).toBeFocused();
+		}
+	});
 
-  test("create_thirty_in_edit_mode_hides_the_thirty_line_and_after_one_removal_done_shows_add", async ({
-    page,
-  }) => {
-    const api = await installApi(page, { loggedIn: true });
-    setYearEndQuestions(api, THIRTY);
-    await toStep2(page, "연말 회고");
-    await expect(
-      page.getByText(THIRTY_LINE, { exact: true }),
-      "평소 모드 30개: 30개 문장",
-    ).toBeVisible();
-    await expect(addQuestionButton(page)).toHaveCount(0);
-    await enterEdit(page);
-    await expect(
-      page.getByText(THIRTY_LINE, { exact: true }),
-      "편집 모드: 30개 문장도 숨는다",
-    ).toHaveCount(0);
-    await minus(page, THIRTY[0]?.text ?? "").click();
-    await expect(
-      addQuestionButton(page),
-      "편집 모드에서는 29개여도 더하기가 없다",
-    ).toHaveCount(0);
-    await leaveEdit(page);
-    await expect(
-      addQuestionButton(page),
-      '"완료" 뒤 29개: "+ 질문 더하기"가 돌아온다',
-    ).toBeVisible();
-    await expect(page.getByText(THIRTY_LINE, { exact: true })).toHaveCount(0);
-  });
+	test('a_second_removal_replaces_the_toast_and_only_the_second_can_be_undone', async ({ page }) => {
+		const api = await openCreate(page);
+		for (const x of [A, D]) {
+			await openRow(page, x.text);
+			await remove(page).click();
+			await expect(page.getByText(x.text, { exact: true })).toHaveCount(0);
+		}
+		await expect(toast(page, COPY.removed)).toHaveCount(1);
+		await undo(page).click();
+		await expect(row(page, D.text)).toBeVisible();
+		expect(await finishCreate(page, api)).toEqual([B, C, D, E, F].map((x) => x.text));
+	});
 
-  test("create_undo_with_thirty_visible_is_refused_with_the_thirty_line", async ({
-    page,
-  }) => {
-    const api = await installApi(page, { loggedIn: true });
-    setYearEndQuestions(api, THIRTY);
-    await toStep2(page, "연말 회고");
-    const gone = THIRTY[3]?.text ?? "";
-    await enterEdit(page);
-    await minus(page, gone).click();
-    await leaveEdit(page);
-    await addQuestion(page, "서른째로 더한 질문은?");
-    await expect(
-      undoButton(page),
-      '"완료"·더하기 뒤에도 토스트의 되돌리기가 남아 있어야 이 경계를 볼 수 있다',
-    ).toBeVisible();
-    await undoButton(page).click();
-    await expect(
-      statusWith(page, THIRTY_LINE),
-      "되돌리지 않고 30개 토스트",
-    ).toHaveCount(1);
-    await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
-    const sent = await finishCreate(page, api);
-    expect(sent).toHaveLength(30);
-    expect(sent).not.toContain(gone);
-  });
+	test('leaving_the_step_drops_the_toast_and_keeps_the_removal', async ({ page }) => {
+		await openCreate(page);
+		await openRow(page, A.text);
+		await remove(page).click();
+		await next(page).click();
+		await expect(stepHeading(page, STEP3)).toBeVisible();
+		await expect(undo(page)).toHaveCount(0);
+		await backButton(page).click();
+		await expect(stepHeading(page, STEP2)).toBeVisible();
+		await expect(row(page, B.text)).toBeVisible();
+		await expect(page.getByText(A.text, { exact: true })).toHaveCount(0);
+		await expect(undo(page)).toHaveCount(0);
+	});
 });
 
-test.describe("create step 2: focus and keyboard", () => {
-  test("create_focus_after_minus_goes_to_next_row_then_previous_row_then_next_zone_then_previous_zone", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    // 같은 구역 다음 줄
-    await minus(page, P2).click();
-    await expect(minus(page, P3)).toBeFocused();
-    // 구역 끝 줄: 앞 줄
-    await minus(page, P4).click();
-    await expect(minus(page, P3)).toBeFocused();
-    // 구역이 빔(오늘 하나뿐): 다음 구역 첫 줄
-    await minus(page, NOW_Q).click();
-    await expect(minus(page, NEXT_Q)).toBeFocused();
-    // 마지막 구역이 빔: 앞 구역 끝 줄
-    await minus(page, NEXT_Q).click();
-    await expect(minus(page, P3)).toBeFocused();
-  });
-
-  test("create_tab_order_in_edit_mode_is_done_then_minus_then_handle_row_by_row", async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(
-      browserName !== "chromium",
-      "WebKit은 기본 설정에서 Tab이 단추를 건너뛴다(azit-bubble README 6)",
-    );
-    await openStep2(page);
-    await editButton(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(doneButton(page)).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(minus(page, P1)).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(handle(page, P1)).toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(
-      minus(page, P2),
-      "글은 버튼이 아니라 Tab이 서지 않는다",
-    ).toBeFocused();
-    await handle(page, P4).focus();
-    await page.keyboard.press("Tab");
-    await expect(minus(page, NOW_Q), "다음 구역").toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(minus(page, NEXT_Q), "≡ 없는 줄은 − 다음 줄로").toBeFocused();
-    await page.keyboard.press("Tab");
-    await expect(next(page), '마지막 구역 뒤 "다음"').toBeFocused();
-  });
-
-  test("create_escape_cancels_only_the_lift_and_keeps_edit_mode", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    await handle(page, P2).click();
-    await expect(handle(page, P2)).toHaveAttribute("aria-pressed", "true");
-    await page.keyboard.press("Escape");
-    await expect(liftedHandles(page)).toHaveCount(0);
-    await expect(
-      doneButton(page),
-      "Esc는 편집 모드를 끝내지 않는다",
-    ).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(
-      doneButton(page),
-      "들린 것이 없을 때 Esc도 편집 모드를 끝내지 않는다",
-    ).toBeVisible();
-    await expect(minus(page, P1)).toHaveCount(1);
-  });
-
-  test("create_minus_while_lifted_cancels_the_lift_and_removes", async ({
-    page,
-  }) => {
-    const api = await openStep2(page);
-    await enterEdit(page);
-    await handle(page, P1).click();
-    await expect(handle(page, P1)).toHaveAttribute("aria-pressed", "true");
-    await minus(page, P3).click();
-    await expect(page.getByText(P3, { exact: true })).toHaveCount(0);
-    await expect(liftedHandles(page)).toHaveCount(0);
-    await expectOrder(page, [P1, P2, P4, NOW_Q, NEXT_Q], "들린 줄은 제자리");
-    expect(await finishCreate(page, api)).toEqual([P1, P2, P4, NOW_Q, NEXT_Q]);
-  });
-
-  test("create_done_while_lifted_cancels_the_lift_and_ends_edit_mode", async ({
-    page,
-  }) => {
-    await openStep2(page);
-    await enterEdit(page);
-    await handle(page, P4).click();
-    await leaveEdit(page);
-    await expect(allHandles(page)).toHaveCount(0);
-    await expectOrder(page, ALL);
-    await textButton(page, P1).click();
-    await expect(
-      dialog(page),
-      "평소 모드: 글 누르기 = 고치기 시트",
-    ).toBeVisible();
-  });
-
-  test("create_next_while_lifted_cancels_the_lift_and_goes_on_with_the_same_order", async ({
-    page,
-  }) => {
-    const api = await openStep2(page);
-    await enterEdit(page);
-    await handle(page, P4).click();
-    expect(
-      await finishCreate(page, api),
-      '"다음"은 편집 모드를 끝내고 그 일을 한다',
-    ).toEqual(ALL);
-  });
+test('closed_rows_expose_no_remove_button_to_the_tree_or_to_tab', async ({ page, browserName }) => {
+	await openCreate(page);
+	await expect(anySwiped(page)).toHaveCount(0);
+	await row(page, A.text).focus();
+	expect(await tabStops(page, tabKey(browserName), 3)).toEqual([
+		`${B.text}, 열기`,
+		`${C.text}, 열기`,
+		COPY.addRow('past')
+	]);
 });
 
-test.describe("create step 2: properties", () => {
-  test("create_any_removals_with_an_optional_undo_send_the_remaining_questions_in_their_order", async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    const api = await installApi(page, { loggedIn: true });
-    setYearEndQuestions(api, SMALL_SET);
-    await fc.assert(
-      fc.asyncProperty(
-        fc.shuffledSubarray([0, 1, 2, 3, 4, 5], { minLength: 1, maxLength: 5 }),
-        fc.boolean(),
-        async (picks, undo) => {
-          await toStep2(page, "연말 회고");
-          await enterEdit(page);
-          const removed = picks.map((i) => ALL[i] ?? "");
-          for (const t of removed) {
-            await minus(page, t).click();
-            await expect(page.getByText(t, { exact: true })).toHaveCount(0);
-          }
-          const last = removed.at(-1);
-          if (undo) {
-            await undoButton(page).click();
-            await expect(rowText(page, last ?? "")).toBeVisible();
-          }
-          const want = ALL.filter(
-            (t) => !removed.includes(t) || (undo && t === last),
-          );
-          await expectOrder(page, want);
-          expect(await finishCreate(page, api)).toEqual(want);
-        },
-      ),
-      { numRuns: 6, seed: 675 },
-    );
-  });
+for (const width of [390, 320]) {
+	test.describe(`above the fixed next button at ${width}`, () => {
+		test.use({ viewport: { width, height: width === 320 ? 640 : 844 } });
+
+		const above = async (page: Page, parts: Locator[]) => {
+			// 스크롤이 멈춘 뒤 잰다
+			for (const x of parts) {
+				await expect
+					.poll(async () => {
+						const b = await restingBox(page, x);
+						return b.y + b.height - (await boxOf(next(page))).y;
+					})
+					.toBeLessThanOrEqual(0.5);
+			}
+		};
+		test(`the_last_add_field_and_its_buttons_are_not_covered__${width}`, async ({ page }) => {
+			await openCreate(page);
+			await openAdd(page, 'future');
+			await above(page, [field(page), addButton(page), inList(page, '취소')]);
+		});
+
+		test(`the_last_open_row_and_its_buttons_are_not_covered__${width}`, async ({ page }) => {
+			await openCreate(page);
+			await openRow(page, F.text);
+			await above(page, [save(page), fold(page), remove(page)]);
+		});
+	});
+}
+
+test.describe('swiping', () => {
+	test.skip(({ browserName }) => browserName !== 'chromium', CHROMIUM_TOUCH);
+
+	test('a_small_swipe_shows_the_button_and_pressing_elsewhere_only_puts_the_row_back', async ({ page }) => {
+		await openCreate(page);
+		const left = async () => (await row(page, A.text).boundingBox())?.x ?? NaN;
+		const start = await left();
+		await swipe(page, A.text, 0.25);
+		await expect(swiped(page, A.text, '빼기')).toBeVisible();
+		await expect.poll(left).toBeLessThan(start - 40);
+		const other = await boxOf(row(page, D.text));
+		await page.touchscreen.tap(other.x + other.width / 2, other.y + other.height / 2);
+		await expect.poll(async () => Math.abs((await left()) - start)).toBeLessThan(1);
+		await expect(field(page), '그 누름은 아래로 지나가지 않는다').toHaveCount(0);
+		await expectOrder(page, ALL);
+	});
+
+	test('swiping_another_row_puts_the_first_one_back', async ({ page }) => {
+		await openCreate(page);
+		const left = async (t: string) => (await row(page, t).boundingBox())?.x ?? NaN;
+		const start = await left(A.text);
+		await swipe(page, A.text, 0.25);
+		await expect.poll(() => left(A.text)).toBeLessThan(start - 40);
+		// 밀린 줄 밖의 몸짓이 앞 줄만 되돌려도 되고, 그 줄을 밀어도 된다. 밀린 줄은 많아야 하나다
+		await swipe(page, D.text, 0.25);
+		await expect.poll(async () => Math.abs((await left(A.text)) - start)).toBeLessThan(1);
+	});
+
+	test('swiping_right_or_moving_down_shows_no_button', async ({ page }) => {
+		await openCreate(page);
+		const b = await centered(page, row(page, A.text));
+		await touch(page, row(page, A.text), { at: 0.2, to: { x: b.x + b.width * 0.9 } });
+		await touch(page, row(page, A.text), { at: 0.5, to: { y: b.y + b.height * 2 } });
+		await frames(page);
+		expect((await boxOf(row(page, A.text))).x, '줄이 왼쪽으로 밀려 있지 않다').toBeGreaterThanOrEqual(b.x - 1);
+		await expectOrder(page, ALL);
+	});
+});
+
+test.describe('zero and thirty', () => {
+	test('removing_every_row_leaves_three_add_rows_and_next_shows_one_error_that_undo_clears', async ({ page }) => {
+		await openCreate(page, [A, D]);
+		for (const x of [A, D]) {
+			await openRow(page, x.text);
+			await remove(page).click();
+			await expect(page.getByText(x.text, { exact: true })).toHaveCount(0);
+		}
+		await expect(addRows(page)).toHaveCount(3);
+		for (const z of ZONES) await expect(page.getByText(ZONE_NAME[z], { exact: true }).first()).toBeVisible();
+		await next(page).click();
+		await expect(alertLine(page)).toHaveCount(1);
+		await expect(stepHeading(page, STEP2)).toBeVisible();
+		await undo(page).click();
+		await expect(row(page, D.text)).toBeVisible();
+		await expect(alertLine(page)).toHaveCount(0);
+	});
+
+	test('thirty_rows_have_no_add_row_and_the_sentence_once_and_removing_one_brings_them_back', async ({ page }) => {
+		await openThirty(page);
+		await expect(row(page, THIRTY[29]?.text ?? '')).toBeVisible();
+		await expect(addRows(page)).toHaveCount(0);
+		const line = page.getByText(COPY.thirty, { exact: true });
+		await expect(line).toHaveCount(1);
+		expect((await boxOf(line)).y).toBeGreaterThan((await boxOf(row(page, THIRTY[29]?.text ?? ''))).y);
+		await openRow(page, THIRTY[0]?.text ?? '');
+		await remove(page).click();
+		await expect(addRows(page)).toHaveCount(3);
+		await expect(line).toHaveCount(0);
+	});
+
+	test('undo_with_thirty_shown_is_refused_with_the_thirty_sentence', async ({ page }) => {
+		await openThirty(page);
+		const gone = THIRTY[3]?.text ?? '';
+		await openRow(page, gone);
+		await remove(page).click();
+		await expect(undo(page)).toBeVisible();
+		await openAdd(page, 'future');
+		await field(page).fill('서른째 자리를 채운 질문은?');
+		await addButton(page).click();
+		await expect(row(page, '서른째 자리를 채운 질문은?')).toBeVisible();
+		// 더하기가 토스트를 닫아도 된다(명세에 없다). 남아 있으면 되돌리지 않고 까닭을 말한다
+		if ((await undo(page).count()) > 0) {
+			await undo(page).click();
+			await expect(toast(page, COPY.thirty)).toHaveCount(1);
+		}
+		await expect(page.getByText(gone, { exact: true })).toHaveCount(0);
+	});
+});
+
+test.describe('adding', () => {
+	for (const zone of ZONES) {
+		test(`the_add_row_of_${zone}_opens_a_field_there_and_adds_at_the_end_of_that_zone`, async ({ page }) => {
+			const api = await openCreate(page);
+			await openAdd(page, zone);
+			await expect(page.getByRole('radio'), '구역 고르기가 없다').toHaveCount(0);
+			await expect(anySheet(page)).toHaveCount(0);
+			await field(page).fill('새로 더한 질문은?');
+			await addButton(page).click();
+			await expect(row(page, '새로 더한 질문은?')).toBeVisible();
+			await expect(toast(page, COPY.added)).toHaveCount(1);
+			await expect(field(page)).toHaveCount(0);
+			const at = { past: 3, present: 5, future: 6 }[zone];
+			const order = [...ALL.slice(0, at), '새로 더한 질문은?', ...ALL.slice(at)];
+			await expectOrder(page, order);
+			expect(await finishCreate(page, api)).toEqual(order);
+		});
+	}
+
+	test('a_blank_question_shows_the_line_and_cancel_on_an_empty_field_closes_it', async ({ page }) => {
+		await openCreate(page);
+		await openAdd(page, 'present');
+		await addButton(page).click();
+		await expect(alertLine(page)).toHaveText(COPY.emptyQuestion);
+		await expect(field(page)).toBeVisible();
+		await inList(page, '취소').click();
+		await expect(field(page)).toHaveCount(0);
+		await expect(anySheet(page)).toHaveCount(0);
+		await expectOrder(page, ALL);
+	});
+
+	test('cancel_on_a_typed_field_asks_like_an_edited_row', async ({ page }) => {
+		await openCreate(page);
+		await openAdd(page, 'present');
+		await field(page).fill('쓰다 만 질문은?');
+		await inList(page, '취소').click();
+		await inSheet(discard(page), '계속 고치기').click();
+		await expect(field(page)).toHaveValue('쓰다 만 질문은?');
+		await inList(page, '취소').click();
+		await inSheet(discard(page), '버리기').click();
+		await expect(field(page)).toHaveCount(0);
+		await expectOrder(page, ALL);
+	});
+});
+
+test.describe('computer', () => {
+	test.use(DESKTOP);
+	test('dragging_left_with_a_mouse_reveals_nothing_and_the_guide_names_no_finger_gesture', async ({ page }) => {
+		await openCreate(page);
+		await expect(page.getByText(COPY.guideCreateMouse, { exact: true })).toHaveCount(1);
+		await expect(page.getByText(/밀면|길게/)).toHaveCount(0);
+		const b = await boxOf(row(page, A.text));
+		await page.mouse.move(b.x + b.width * 0.9, b.y + b.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(b.x + b.width * 0.1, b.y + b.height / 2, { steps: 12 });
+		await expect(remove(page), '끄는 동안').toHaveCount(0);
+		await page.mouse.up();
+		// 같은 줄 위에서 놓으면 보통 누름이다: 줄이 열린다. 빠지지 않는다
+		await expect(field(page)).toHaveValue(A.text);
+		await expect(toast(page, COPY.removed)).toHaveCount(0);
+	});
+});
+
+test('any_removals_with_an_optional_undo_send_the_remaining_questions_in_their_order', async ({ page }) => {
+	test.setTimeout(240_000);
+	const api = await openCreate(page);
+	await fc.assert(
+		fc.asyncProperty(
+			fc.shuffledSubarray([0, 1, 2, 3, 4, 5], { minLength: 1, maxLength: 5 }),
+			fc.boolean(),
+			async (picks, back) => {
+				setYearEndQuestions(
+					api,
+					[A, B, C, D, E, F].map((x) => ({ text: x.text, zone: x.zone ?? 'present' }))
+				);
+				await page.goto('/seasons/new');
+				await setCard(page, '연말 회고').click();
+				await next(page).click();
+				await expect(stepHeading(page, STEP2)).toBeVisible();
+				const gone = picks.map((i) => ALL[i] ?? '');
+				for (const t of gone) {
+					await openRow(page, t);
+					await remove(page).click();
+					await expect(page.getByText(t, { exact: true })).toHaveCount(0);
+				}
+				if (back) await undo(page).click();
+				const want = ALL.filter((t) => !gone.includes(t) || (back && t === gone.at(-1)));
+				await expectOrder(page, want);
+				expect(await finishCreate(page, api)).toEqual(want);
+			}
+		),
+		{ numRuns: 6, seed: 737 }
+	);
 });

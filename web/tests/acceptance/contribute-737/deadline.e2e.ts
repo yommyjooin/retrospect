@@ -1,7 +1,7 @@
-// #737 시즌 주인이 "질문 보태기" 마감을 정한다: 만들기 4단계와 시즌 관리. 보탠 질문의 글 고치기 거절.
+// #737 시즌 주인이 "질문 보태기" 마감을 정한다: 만들기 4단계와 시즌 관리.
 // 명세: flows 10 "질문 보태기 마감 정하기" 표·상태·경계·시험 1–9, seasons 계약 "보태기 마감 정하기 (#737)", 문구 737-participant-and-delete-copy.md (1-2).
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { installApi, q, type FakeApi, type SeedSeason } from '../flow-04/fake-api';
+import { installApi, type FakeApi, type SeedSeason } from '../flow-04/fake-api';
 import {
 	STEP3,
 	createButton,
@@ -10,11 +10,9 @@ import {
 	manageRow,
 	next,
 	onlyMeCard,
-	questionCard,
 	setDateTime,
 	stepHeading,
-	toStep4,
-	visibleText
+	toStep4
 } from '../flow-04/helpers';
 import { backButton } from '../create-polish/helpers';
 import { calendar, dateRow, dayButton } from '../date-time-desktop/helpers';
@@ -333,26 +331,5 @@ test.describe('season manage', () => {
 			await expect(row(page)).toContainText(D_VALUE);
 			expect(api.callsTo(PUT)).toHaveLength(1);
 		});
-	});
-
-	test('owner_editing_the_text_of_a_contributed_question_is_refused_without_breaking_the_screen', async ({ page }) => {
-		// 시즌 주인 화면은 지금 그대로다(범위 밖). 서버의 409 question_locked에서 화면이 무너지지 않는지만 본다
-		const added = q('귤껍질의 새 질문은?', 'present', { added_by_nickname: '귤껍질' });
-		const api = await openManage(page, { others: ['귤껍질'], questions: [q('주인 질문은?', 'past'), added] });
-		await manageRow(page, '질문').click();
-		await questionCard(page, added.text).click();
-		const s = page.getByRole('dialog');
-		await expect(s).toBeVisible();
-		const text = s.locator('textarea:not([readonly]):not([disabled])');
-		// 글 칸이 처음부터 잠긴 구현도 받는다. 그때는 보낼 글이 없다
-		if ((await text.count()) > 0) {
-			await text.fill('주인이 바꾼 글은?');
-			await button(s, '저장').click();
-			await expect.poll(() => api.callsTo('PATCH /seasons/{id}/questions/{qid}').length).toBe(1);
-			await expect(alertIn(s)).toHaveCount(1);
-		}
-		await expect(s).toBeVisible();
-		expect(api.season.questions.find((x) => x.id === added.id)?.text).toBe(added.text);
-		expect(await visibleText(page)).not.toMatch(/\bnull\b|\bundefined\b/);
 	});
 });

@@ -12,6 +12,8 @@ import {
   linkCard,
   next,
   onlyMeCard,
+  ownerRow,
+  removeQuestion,
   seasonNameField,
   setDateTime,
   stepHeading,
@@ -19,15 +21,7 @@ import {
   toStep3,
   toStep4,
 } from "../flow-04/helpers";
-import {
-  THIRTY,
-  boxOf,
-  doneButton,
-  editButton,
-  handle,
-  minus,
-  setYearEndQuestions,
-} from "./helpers";
+import { THIRTY, boxOf, setYearEndQuestions } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -177,12 +171,16 @@ test.describe("step 4 summary", () => {
   }) => {
     await installApi(page, { loggedIn: true });
     await toStep2(page);
-    await editButton(page).click();
-    await expect(doneButton(page)).toBeVisible();
-    await handle(page, P4).focus();
-    for (let i = 0; i < 3; i += 1) await page.keyboard.press("ArrowUp");
-    await minus(page, LAST_Q).click();
-    await expect(page.getByText(LAST_Q, { exact: true })).toHaveCount(0);
+    await ownerRow(page, P4).click();
+    for (let place = 3; place >= 1; place -= 1) {
+      await page
+        .getByRole("button", { name: "위로 옮기기", exact: true })
+        .click();
+      await expect(
+        page.getByRole("status").filter({ hasText: `${place}번째로 옮겼어요` }),
+      ).toHaveCount(1);
+    }
+    await removeQuestion(page, LAST_Q);
     await next(page).click();
     await step3To4(page);
     expect(

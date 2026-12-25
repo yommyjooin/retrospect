@@ -4,7 +4,7 @@
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: 커밋 d6e06466 `docs/design/flows/10-season-manage.md` 새 절 "3단계 모양", "고른 선택지 표시", "시즌 이름 칸", "요약 '이렇게 만들어요'", "질문 다듬기의 편집 모드", 분기표("× 그만두기", "시즌 이름 빈 칸으로 다음", "질문 0개로 다음", "오류가 보인 뒤 질문을 하나 더함"), `05-questions.md` 확정 표·화면 순서 "다른 길", `docs/product/requirements/season-create.md` 수용 기준 세 줄(12-22 #675), `docs/design/system.md` `--cta-soft`·`--t-title`.
+명세: 커밋 d6e06466 `docs/design/flows/10-season-manage.md` 새 절 "3단계 모양", "고른 선택지 표시", "시즌 이름 칸", "요약 '이렇게 만들어요'", 분기표("× 그만두기", "시즌 이름 빈 칸으로 다음", "질문 0개로 다음", "오류가 보인 뒤 질문을 하나 더함"), `05-questions.md` 확정 표·화면 순서 "다른 길", `docs/product/requirements/season-create.md` 수용 기준 세 줄(12-22 #675), `docs/design/system.md` `--cta-soft`·`--t-title`.
 대표 결정 12-22: "1절 R2", 2절 안 A, "3절 안A", "4절 ㅇㅋ", 5절 "p2 ios 그대로로 해줘". 새 ❓(Q10-675a–e)는 문서의 기본값 A로 본다.
 
 ## 실행
@@ -12,7 +12,6 @@
 | 명령(`web/`)                                                                                                                           | 하는 일                                |
 | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | `PW_PORT=4675 npx playwright test tests/acceptance/create-polish --project=chromium-390 --project=webkit-390`                          | 이 폴더 전부                           |
-| `PW_PORT=4675 npx playwright test tests/acceptance/create-polish tests/acceptance/flow-04/question-drag.e2e.ts --project=chromium-390` | 편집 모드에 따라 바뀐 #674 시험과 함께 |
 
 - 구현이 없으면 테스트마다 기다림 한도까지 기다린다. `--timeout=10000`이 빠르다.
 - 가짜 API·시계·단계 손잡이는 흐름 04 것을 쓴다(`../flow-04/fake-api.ts`, `../flow-04/helpers.ts`). 지금 = 서울 2026-12-08(화) 10:00.
@@ -25,16 +24,11 @@
 
 | 화면                     | 요소               | 셀렉터                                                                                                                                                                                        | 근거                                           |
 | ------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 질문 다듬기(만들기·관리) | 편집 / 완료        | 버튼 이름 정확히 "편집" ↔ "완료"(같은 단추, 글자만 바뀜). `aria-pressed` 없음. 화면에 하나                                                                                                    | 정함(10 "편집" 단추, Q10-675a A)               |
-| 질문 다듬기              | −                  | 버튼 이름 "{질문 글} 빼기", 관리 × 답이 달린 질문은 "{질문 글} 보관하기"(앞뒤 공백 허용)                                                                                                      | 정함(10 "− 의 읽는 이름", 문구 content-writer) |
-| 질문 다듬기              | ≡                  | #674 그대로: 이름에 질문 글 + "옮기기"(들렸을 때 "들었어요"), 들렸을 때 `aria-pressed="true"`                                                                                                 | flow-04 README #674                            |
-| 질문 다듬기              | 평소 줄            | 이름이 질문 글로 시작하는 버튼(−·≡ 이름은 빼고). 편집 모드에서는 이 버튼이 없다(글은 버튼이 아니다)                                                                                           | 정함(10 "두 모드에서 누를 수 있는 것")         |
-| 질문 다듬기              | 토스트             | `role=status`에 "질문을 뺐어요"(만들기) / "질문을 보관했어요"(관리), 버튼 정확히 "되돌리기"                                                                                                   | 정함(10 "− 를 누르면", 포커스 8)               |
 | 관리                     | 지우기 확인        | `dialog`에 "이 질문을 지울까요?", 버튼 정확히 "지우기"·"그대로 두기"                                                                                                                          | 정함(10), 흐름 04 README                       |
 | 관리                     | 마지막 질문 안내   | `dialog`에 "마지막 질문은 뺄 수 없어요", 이름에 "시즌 지우기"가 든 버튼                                                                                                                       | 정함(10, "지금" 문장)                          |
 | 관리                     | 한 줄 알림         | `role=alert` 또는 `role=status`. 정한 문장: "이 질문에만 답을 남긴 사람이 있어요.", "질문이 30개라, 하나를 빼야 다시 보이게 할 수 있어요.", "지금은 바꿀 수 없어요. 화면을 다시 열어 주세요." | 정함(10 경계·되돌리기 표)                      |
 | 3단계                    | 시즌 이름 칸       | 라벨 "시즌 이름"(흐름 04). 지우기 × = 버튼 정확히 "시즌 이름 지우기". 수 표시 = 글 정확히 "{n}/40"                                                                                            | 정함(10 "칸 동작")                             |
-| 3단계                    | 공개일 질문 더하기 | 버튼 이름 정확히 "질문 더하기"(보이는 글에 "+")                                                                                                                                               | 정함(10 "3단계 모양")                          |
+| 3단계                    | 공개일 질문 추가하기 | 버튼 이름 정확히 "질문 추가하기"(보이는 글에 "+")                                                                                                                                               | 정함(10 "3단계 모양")                          |
 | 4단계                    | 요약               | 글 "이렇게 만들어요", `dl`의 `dt` 정확히 "시즌 이름"·"질문"·"공개일"·"누가"와 바로 뒤 `dd`                                                                                                    | 정함(10 "요약")                                |
 | 만들기                   | 그만두기 ×         | 이름에 "그만두기"가 든 버튼이나 링크(flow-01c와 같음)                                                                                                                                         | 10 헤더                                        |
 | 2–4단계                  | ←                  | 버튼 정확히 "앞 단계로"(reveal-questions.e2e.ts와 같음)                                                                                                                                       | 시안 flow-04                                   |
@@ -51,7 +45,6 @@
 8. 0개 공개일 질문: 머리글 아래부터 단추 위까지 칩 말고 다른 글이 없다.
 9. 시즌 이름 "붙여넣기"는 `keyboard.insertText`로 흉내 낸다(브라우저 편집 명령이라 `maxlength`가 걸린다. `maxlength`만 쓰면 이모지에서 서버와 어긋나는 것을 잡는다, 17 C-675d).
 10. {올해}: 기기 시간대를 서울과 다르게 두고(로스앤젤레스, 키리티마티) 서울 연도를 쓰는지 본다.
-11. 편집 모드 줄 순서(읽기 프로그램): DOM 차례가 − → 글 → ≡ 이다.
 
 ## 파일과 명세 문장
 
@@ -65,7 +58,6 @@
 |                      | `reveal_add_is_gone_with_three_questions_and_no_sentence_replaces_it`                                                                                             | "3개일 때"                                                                                                          |
 |                      | `reveal_zero_shows_only_the_heading_chip_and_button`                                                                                                              | "0개일 때"                                                                                                          |
 |                      | `reveal_question_list_has_no_edit_mode`                                                                                                                           | 공개일 질문 목록 "편집 모드가 없다"                                                                                 |
-|                      | `step2_add_question_is_the_same_small_button`, `manage_add_question_is_the_same_small_button`                                                                     | "2단계 '질문 더하기'"(2단계·관리), flows 05 확정 표                                                                 |
 | `chosen-card.e2e.ts` | `{set_card,who_card,manage_who_sheet}_chosen_card_background_is_cta_soft_and_the_other_is_not`                                                                    | 고른 선택지 표시 "고름"(시험 문장), "안 고름" 종이                                                                  |
 |                      | `{…}_chosen_card_shows_a_check_hidden_from_readers_and_the_other_has_none`                                                                                        | "안 고름"(시험 문장), "스크린리더"(체크 원 aria-hidden)                                                             |
 |                      | `{…}_chosen_and_other_cards_share_the_outline_style_without_focus`                                                                                                | "두 상태 공통"(시험 문장)                                                                                           |
@@ -111,78 +103,12 @@
 |                      | `summary_with_thirty_questions_says_others_29`                                                                                                                    | 30개 경계                                                                                                           |
 |                      | `summary_reveal_value_is_date_weekday_and_time_{default,next_year}`                                                                                               | 공개일 값, "날짜 줄·요약의 글자"                                                                                    |
 |                      | `summary_who_follows_the_chosen_card`                                                                                                                             | 누가 값                                                                                                             |
-| `edit-create.e2e.ts` | 아래 분기표                                                                                                                                                       | 편집 모드(만들기)                                                                                                   |
-| `edit-manage.e2e.ts` | 아래 분기표                                                                                                                                                       | 편집 모드(관리)                                                                                                     |
+| `edit-create.e2e.ts` | `../flow-04/README.md` "#737 시즌 주인의 질문 목록" 표 | flows 10 "질문 목록 (12-24 #737 안 A)"(만들기) |
+| `edit-manage.e2e.ts`, `list-double-press.e2e.ts` | 같은 표 | 같은 절(관리, 두 번 누름) |
 
 ## 분기표 줄 → 테스트
 
-flows 10 "질문 다듬기의 편집 모드"의 표마다 줄을 적는다. (만) = `edit-create.e2e.ts`, (관) = `edit-manage.e2e.ts`.
-
-| 표 · 줄                                                | 테스트                                                                                                                                                                                                                                  |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 공통 상태 · 평소 모드                                  | (만) `create_normal_rows_are_only_the_question_button_without_minus_or_handle`, (관) `manage_normal_mode_has_no_minus_or_handle_and_shows_the_archived_group`                                                                           |
-| 공통 상태 · 편집 모드                                  | (만) `create_edit_mode_rows_are_minus_text_handle_and_the_text_is_not_a_button`, (관) `manage_edit_mode_rows_are_minus_text_handle_and_hide_add_and_the_archived_group`                                                                 |
-| 공통 상태 · 들린 줄                                    | `../flow-04/question-drag.e2e.ts`(#674, 편집 모드 안으로 옮김)                                                                                                                                                                          |
-| 누를 수 있는 것 · 질문 줄의 글                         | (만) `create_pressing_a_question_in_normal_mode_opens_its_edit_sheet`, `create_pressing_the_text_in_edit_mode_does_nothing`; 들린 줄 놓기는 question-drag `create_lift_then_press_…`                                                    |
-| 누를 수 있는 것 · −                                    | (만) `create_edit_mode_rows_…`(왼쪽, 48×48)                                                                                                                                                                                             |
-| 누를 수 있는 것 · ≡                                    | (만) `create_edit_mode_rows_…`(오른쪽, 구역 둘 이상), (관) 단계표 줄들                                                                                                                                                                  |
-| 누를 수 있는 것 · "편집"/"완료"                        | (만) `create_pressing_edit_turns_it_into_done_keeps_focus_and_has_no_aria_pressed`                                                                                                                                                      |
-| 누를 수 있는 것 · "+ 질문 더하기"                      | (만) `create_edit_mode_hides_add_question_and_done_brings_it_back`, `create_thirty_in_edit_mode_hides_the_thirty_line_and_after_one_removal_done_shows_add`                                                                             |
-| 누를 수 있는 것 · 관리 "보관한 질문" 묶음              | (관) `manage_edit_mode_rows_are_minus_text_handle_and_hide_add_and_the_archived_group`                                                                                                                                                  |
-| 누를 수 있는 것 · "다음", ←·×                          | (만) `create_leaving_by_{next,back}_…`, `create_next_while_lifted_cancels_the_lift_and_goes_on_with_the_same_order`                                                                                                                     |
-| "편집" 단추 · 자리                                     | (만) `create_edit_button_is_one_48px_text_button_on_the_top_zone_heading_line_to_its_right`                                                                                                                                             |
-| "편집" 단추 · 0개면 없음                               | (만) `create_edit_button_is_absent_with_zero_questions_and_appears_after_adding_one`                                                                                                                                                    |
-| "편집" 단추 · 모양 높이 48                             | 위 자리 테스트                                                                                                                                                                                                                          |
-| "편집" 단추 · 글자만 바뀜, 포커스, aria-pressed 없음   | (만) `create_pressing_edit_turns_it_into_done_…`                                                                                                                                                                                        |
-| "편집" 단추 · "완료"는 서버에 보내지 않음              | (만) `create_done_sends_nothing`, (관) `manage_done_sends_nothing_and_reopening_starts_in_normal_mode`                                                                                                                                  |
-| − · 만들기                                             | (만) `create_minus_removes_at_once_without_a_sheet_and_shows_an_undo_toast_that_does_not_take_focus`                                                                                                                                    |
-| − · 만들기 × 마지막 1개                                | (만) `create_removing_the_last_question_ends_edit_mode_shows_add_and_focuses_it_then_next_shows_the_zero_error`                                                                                                                         |
-| − · 관리 × 답 없는 질문                                | (관) `manage_minus_on_an_unanswered_question_asks_then_deletes_and_moves_focus_to_the_next_row`, `manage_minus_confirm_keep_sends_nothing_and_returns_focus_to_the_minus`                                                               |
-| − · 관리 × 답이 달린 질문                              | (관) `manage_minus_on_an_answered_question_archives_at_once_with_an_undo_toast`                                                                                                                                                         |
-| − · 관리 × 마지막 보이는 공개 전 질문                  | (관) `manage_minus_on_the_last_visible_question_sends_nothing_and_shows_the_last_question_guide`                                                                                                                                        |
-| − 아래 · 읽는 이름                                     | (관) `manage_minus_names_say_remove_or_archive_by_the_answers_flag`                                                                                                                                                                     |
-| − 아래 · 답 있음·없음은 서버 값                        | (관) 위 두 테스트(시드 `has_answers`만 다름)                                                                                                                                                                                            |
-| − 아래 · "마지막"은 시즌 전체, 보관 안 셈              | (관) `manage_last_question_is_counted_over_the_whole_season_not_the_zone`, `manage_archived_questions_do_not_count_for_the_last_question`                                                                                               |
-| − 아래 · 흐린 상태 없음                                | (관) `manage_minus_on_the_last_visible_question_…`(`toBeEnabled`)                                                                                                                                                                       |
-| − 아래 · 관리 − 는 응답 뒤, 요청 중 −·≡·"완료" 못 누름 | (관) `manage_while_a_minus_request_is_pending_minus_handle_and_done_do_nothing`                                                                                                                                                         |
-| 되돌리기 · 만들기                                      | (만) `create_undo_puts_the_question_back_in_its_zone_and_place_and_focuses_its_minus`                                                                                                                                                   |
-| 되돌리기 · 관리 보관                                   | (관) `manage_undo_of_an_archive_sends_archived_false_and_the_question_returns`                                                                                                                                                          |
-| 되돌리기 · 다른 줄을 뺌                                | (만) `create_removing_another_row_replaces_the_toast_and_the_first_removal_cannot_be_undone`                                                                                                                                            |
-| 되돌리기 · "완료"를 누름                               | (만) `create_done_keeps_the_toast_and_undo_returns_a_normal_row_with_focus_on_its_text`, (관) `manage_undo_after_done_still_works_and_the_returned_row_is_a_normal_row`                                                                 |
-| 되돌리기 · 화면을 떠남                                 | (만) `create_leaving_by_{next,back}_drops_the_toast_keeps_the_removal_and_comes_back_in_normal_mode`                                                                                                                                    |
-| 되돌리기 · 30개(만들기)                                | (만) `create_undo_with_thirty_visible_is_refused_with_the_thirty_line`                                                                                                                                                                  |
-| 되돌리기 · 30개(관리)                                  | (관) `manage_undo_refused_at_thirty_shows_the_thirty_sentence`                                                                                                                                                                          |
-| 되돌리기 · 요청 실패(관리)                             | (관) `manage_undo_request_failure_keeps_it_archived_with_a_line_and_show_again_remains`                                                                                                                                                 |
-| 단계별 · 만들기                                        | (만) `create_edit_mode_rows_…`                                                                                                                                                                                                          |
-| 단계별 · 관리 공개 전 열린 시즌                        | (관) `manage_edit_mode_rows_…`, question-drag 관리 시험                                                                                                                                                                                 |
-| 단계별 · 공개 후 / 닫힌 / 지난                         | (관) `manage_{after_reveal,closed,past}_has_edit_and_rows_are_minus_and_text_without_handle`, `manage_after_reveal_minus_on_an_answered_question_still_archives`                                                                        |
-| 고치기 시트 단추 그대로(Q10-675b A)                    | (만) `create_pressing_a_question_in_normal_mode_opens_its_edit_sheet`, 관리는 `../flow-04/manage.e2e.ts` "tidying questions"(바꾸지 않음)                                                                                               |
-| 포커스 1 · Tab 순서                                    | (만) `create_tab_order_in_edit_mode_is_done_then_minus_then_handle_row_by_row`, question-drag `create_handle_is_reached_by_tab_from_its_minus_before_the_next_row`                                                                      |
-| 포커스 2 · ≡ 키보드                                    | question-drag(#674 그대로)                                                                                                                                                                                                              |
-| 포커스 3 · Esc는 들기만                                | (만) `create_escape_cancels_only_the_lift_and_keeps_edit_mode`                                                                                                                                                                          |
-| 포커스 4 · 들린 채 −·"완료"·"다음"                     | (만) `create_minus_while_lifted_cancels_the_lift_and_removes`, `create_done_while_lifted_cancels_the_lift_and_ends_edit_mode`, `create_next_while_lifted_cancels_the_lift_and_goes_on_with_the_same_order`                              |
-| 포커스 5 · − 뒤 포커스                                 | (만) `create_focus_after_minus_goes_to_next_row_then_previous_row_then_next_zone_then_previous_zone`, 0개는 `create_removing_the_last_question_…`, (관) `manage_minus_on_an_unanswered_question_…`, `manage_last_question_is_counted_…` |
-| 포커스 6 · 시트 닫으면 − 로                            | (관) `manage_minus_confirm_keep_…`, `manage_minus_on_the_last_visible_question_…`                                                                                                                                                       |
-| 포커스 7 · 되돌리기 뒤 포커스                          | (만) `create_undo_puts_…`(−), `create_done_keeps_the_toast_…`(글 버튼), (관) `manage_undo_of_an_archive_…`, `manage_undo_after_done_…`                                                                                                  |
-| 포커스 8 · 토스트 status, 포커스 안 가져감             | (만) `create_minus_removes_at_once_…`, (관) `manage_minus_on_an_answered_question_…`                                                                                                                                                    |
-| 포커스 9 · 글은 버튼이 아님, 읽는 순서                 | (만) `create_edit_mode_rows_…`(DOM 차례)                                                                                                                                                                                                |
-| 경계 · 만들기 마지막 줄을 뺌(0개)                      | (만) `create_removing_the_last_question_ends_edit_mode_…`                                                                                                                                                                               |
-| 경계 · 0개에서 되돌리기                                | (만) `create_undo_from_zero_brings_the_row_back_in_normal_mode_and_clears_the_zero_error`                                                                                                                                               |
-| 경계 · 30개 × 편집 모드                                | (만) `create_thirty_in_edit_mode_hides_the_thirty_line_…`                                                                                                                                                                               |
-| 경계 · 화면을 떠났다 돌아옴                            | (만) `create_leaving_by_{next,back}_…`, (관) `manage_done_sends_nothing_and_reopening_starts_in_normal_mode`                                                                                                                            |
-| 경계 · 새로고침                                        | (만) `create_reload_opens_question_tidying_in_normal_mode`, (관) `manage_done_sends_nothing_and_reopening_…`                                                                                                                            |
-| 경계 · 관리 편집 중 공개 시각이 지남                   | (관) `manage_reveal_passing_during_edit_mode_refuses_the_next_move_but_minus_still_works`                                                                                                                                               |
-| 경계 · 다른 기기에서 보관·지움                         | (관) `manage_minus_refused_because_another_device_changed_the_question_shows_the_reopen_line`                                                                                                                                           |
-| 경계 · 답 없음으로 보였는데 답이 달림                  | (관) `manage_delete_refused_for_holding_someones_only_answer_shows_the_same_line`(마지막 답이면 Q0-170e). 그냥 지워지는 경우는 `manage_minus_on_an_unanswered_question_…`와 같은 요청이라 따로 두지 않음                                |
-| 경계 · 보관이 Q0-170e로 거절                           | (관) `manage_archive_refused_for_holding_someones_only_answer_keeps_the_row_with_a_line_and_no_undo`                                                                                                                                    |
-| 경계 · 관리 − 요청 중 끊김·5xx                         | (관) `manage_archive_failure_keeps_the_row_and_edit_mode_with_one_line`                                                                                                                                                                 |
-| 경계 · 다른 기기에서 빼 이 기기에서 마지막이 됨        | (관) `manage_minus_refused_as_the_last_question_by_the_server_shows_the_last_question_guide`                                                                                                                                            |
-| 10 분기표 · 질문 0개로 "다음"                          | (만) `create_removing_the_last_question_…`                                                                                                                                                                                              |
-| 10 분기표 · 오류가 보인 뒤 하나 더함                   | (만) `create_undo_from_zero_…`(되돌리기로 하나 돌아옴)                                                                                                                                                                                  |
-| 10 분기표 · 시즌 이름 빈 칸으로 다음                   | `season-name.e2e.ts` `empty_name_next_…`, `spaces_only_…`                                                                                                                                                                               |
-| 10 분기표 · × 그만두기                                 | `season-name.e2e.ts` `quit_on_step1_…`, `a_touched_name_counts_as_written_when_quitting`                                                                                                                                                |
-
-빠진 줄: 되돌리기 표 "되돌리기 누름(만들기)"의 "그 사이 줄이 줄어 자리가 없으면 그 구역 끝"은 시험하지 않았다. 토스트가 떠 있는 동안 다른 줄을 빼면 앞 토스트가 사라지므로, 줄이 줄어드는 길은 "완료" 뒤 고치기 시트의 "이 질문 빼기"뿐이다. 그 빼기가 토스트를 바꾸는지 명세에 없다(모호한 점 2).
+`edit-create`·`edit-manage`·`list-double-press`는 12-25에 #737 안 A(시즌 주인의 질문 목록)로 새로 썼다. 문장 ↔ 시험 표와 없앤 시험은 `../flow-04/README.md` "#737 시즌 주인의 질문 목록"에 있다. #675 편집 모드의 분기표는 덮여서 지웠다.
 
 ## 바꾼 기존 시험 (acceptance-change, 2026-12-22)
 
@@ -191,7 +117,7 @@ flows 10 "질문 다듬기의 편집 모드"의 표마다 줄을 적는다. (만
 ## 모호한 점 (PM 확인)
 
 1. 토스트가 저절로 사라지는 시간이 명세에 없다. 시험은 토스트를 띄운 뒤 몇 초 안에 되돌리기를 누른다. `create_undo_with_thirty_visible_is_refused_with_the_thirty_line`은 "완료" → 더하기 시트로 30개를 채우는 동안(약 1–3초) 토스트가 남는다고 본다(그 경계에 닿는 다른 길이 없다). 고치기·더하기 시트를 여는 것이 "화면을 떠남"인지도 명세에 없다. 시험은 떠남이 아니라고 읽었다.
-2. 만들기에서 평소 모드 고치기 시트의 "이 질문 빼기"(Q10-675b A로 남음)가 "질문을 뺐어요" 토스트를 띄우는지 없다.
+2. ~~만들기 고치기 시트의 "이 질문 빼기"와 토스트~~ 12-25 #737 안 A로 없어졌다(열린 줄 "빼기"도 토스트가 뜬다).
 3. 그만두기: "2단계 이상이면 지금 규칙 그대로 확인 시트"는 2단계 이상에 있을 때인지, 2단계 이상을 거쳐 1단계로 돌아온 때도인지 모호하다. 손대지 않은 이름으로 3단계를 다녀와 1단계에서 ×를 누르는 경우는 시험하지 않았다.
 4. 빈 칸 오류가 보인 채 31자를 적으면 오류가 남는지(그래서 "같은 줄이면 오류 왼쪽, 수 오른쪽"이 생기는지) 명세에 없다. 시험은 오류가 왼쪽, 수가 오른쪽인 것만 따로 본다.
 5. 고른 카드의 "눌림" 크기(그림자를 얼마나 줄이고 얼마나 내려앉는지)가 없다. 시험은 "줄고(작아짐)", "0.4px 넘게 내려감"만 본다.
@@ -200,7 +126,7 @@ flows 10 "질문 다듬기의 편집 모드"의 표마다 줄을 적는다. (만
 8. 4단계 화면 제목: flows 10 단계 표는 화면 이름을 "누가"로, 지금 화면 제목은 "누가 들어올까요?"다. 3절은 요약의 이름 칸만 "누가"로 바꿨다. 시험은 요약 `dt`만 본다.
 9. 요약의 테마 줄: ~~연말 회고·관계 회고는 테마가 세트 이름으로 채워져 기본 요약은 다섯 줄이다.~~ 12-21 #675·#730 "테마 칸 없앰"(명세 2698575b)으로 테마 줄이 없다. 요약은 늘 네 줄이다(test-designer 12-23).
 
-## 지금 결과 (2026-12-22, 구현 전)
+## 지난 결과 (2026-12-22, #675 구현 전. 목록 시험은 그 뒤 #737로 새로 씀)
 
 `chromium-390`: 이 폴더 + `question-drag.e2e.ts` + `create-steps.e2e.ts` 178개 중 132개 실패, 46개 통과. `webkit-390`: 179개 중 126개 실패, 8개 건너뜀, 45개 통과. `create-steps.e2e.ts`(고친 빈 이름 시험 포함)는 두 엔진 모두 통과.
 지금도 통과하는 새 시험은 지금 동작이 이미 명세와 같은 것이다: 평소 모드 질문 → 고치기 시트, 직접 짓기의 빈 칸, 한글 45자 붙여넣기 → 40자, 빈 칸·공백 오류, 안내 줄·자리표시자 없음, 1단계 그만두기(이름을 아직 채우지 않음), 손댄 이름 그만두기, 공개일 질문 3개·0개·320 칩, 2단계 줄 그림자, 요약 누르는 곳 없음·1개 질문. 실패는 모두 아직 없는 것(편집 단추, 미리 채우기, ×, 수 표시, 코드 포인트, `--cta-soft` 바탕, 칩 자리, "+", 요약 이름 칸·"외 N개"·`--t-title`·세로 줄, 공개일 질문 줄 그림자)에서 난다.

@@ -4,7 +4,7 @@ const send = vi.fn<(...a: unknown[]) => unknown>();
 vi.mock('#lib/api/index.js', () => ({ send: (...a: unknown[]): unknown => send(...a) }));
 vi.mock('#lib/features/auth/index.js', () => ({ startSession: () => Promise.resolve({}) }));
 
-const { findMySeason, findOwnedSeason } = await import('./owner');
+const { findMySeason, findOwnedSeason, toOwned } = await import('./owner');
 
 const joined = { invite_code: 'ABCD-EFGH', is_owner: false, object_type: 'tree', reveal_at: '2026-12-25T10:00:00Z', stage: 'before_reveal', title: '남의 시즌' };
 const owned = {
@@ -59,5 +59,20 @@ describe('findMySeason: 답한 시즌 항목(#754)', () => {
 		expect(await findMySeason('ABCD-EFGH')).toEqual({ kind: 'failed', reason: 'server' });
 		send.mockResolvedValueOnce({ ok: true, data: { seasons: [], next_cursor: null } });
 		expect(await findMySeason('ABCD-EFGH')).toEqual({ kind: 'not_found' });
+	});
+});
+
+describe('toOwned: 보탠 사람 닉네임(#737)', () => {
+	it('보탠 질문은 닉네임, 주인 질문은 null, 키가 없으면 null', () => {
+		const q = { id: 'q', position: 1, text: '글', answer_phase: 'before_reveal', zone: 'past', archived: false, has_answers: false };
+		const season = toOwned({
+			...owned,
+			questions: [
+				{ ...q, id: 'a', position: 1, added_by_nickname: '소영' },
+				{ ...q, id: 'b', position: 2, added_by_nickname: null },
+				{ ...q, id: 'c', position: 3 }
+			]
+		} as never);
+		expect(season.questions.map((x) => x.addedByNickname)).toEqual(['소영', null, null]);
 	});
 });

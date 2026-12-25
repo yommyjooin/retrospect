@@ -317,8 +317,10 @@ jobs:
   # 워커 4개(#577): 공개 레포 ubuntu 러너는 vCPU 4개인데 Playwright 기본값(코어의 절반)은 2개다.
   # 워커 4개·샤드 4개(PR #580 run 50324797564): 7.9, 9.8, 7.9, 11.4분(job 12분 3초). 테스트별 시간으로 나눠 보면 샤드 5개는 가장 긴 샤드가 약 9분이다.
   # 테스트마다 걸린 시간은 pw-results-N 산출물(JSON)에 남는다. 샤드 균형을 다시 볼 때 쓴다.
+  # 샤드 5 → 7(PR #778): 가장 긴 샤드가 19분(run 51779947652), 다음 run 둘에서 20분 제한에 걸려 취소됐다(51782313223, 51782376923).
+  # 테스트 시간의 합이 259분(51756355344)에서 301분(51779947652)으로 늘었다. 마당 시험만이 아니라 고르게 늘어, #765의 움직임과 러너 속도 차이를 가르지 못했다.
   web-e2e:
-    name: web e2e (${{ matrix.shard }}/5)
+    name: web e2e (${{ matrix.shard }}/7)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
@@ -326,7 +328,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     defaults:
       run:
         working-directory: web
@@ -515,8 +517,8 @@ jobs:
           for f in computer rows; do
             grep -q "acceptance/date-time-touch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 시즌 만들기 다듬기(#675): 질문 다듬기 편집 모드, 시즌 이름 칸, 요약, 고른 카드, 3단계 모양
-          for f in chosen-card edit-create edit-manage season-name step3-look summary; do
+          # 시즌 만들기 다듬기(#675): 질문 목록(#737 안 A, 두 번 누름 #732), 시즌 이름 칸, 요약, 고른 카드, 3단계 모양
+          for f in chosen-card edit-create edit-manage list-double-press season-name step3-look summary; do
             grep -q "acceptance/create-polish/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 공개 전 마당의 움직임(#765)
@@ -576,7 +578,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: |
           nproc
-          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/5 --reporter=github,json
+          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/7 --reporter=github,json
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
         with:
@@ -598,11 +600,12 @@ jobs:
   # macOS 러너에서 돈다. Linux(GTK·WPE) WebKit은 버튼을 누르면 포커스를 옮겨 #304를 재현하지 못한다(버림 PR #413: ubuntu 96 passed, macOS 13 failed).
   # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
   # 샤드 2개(#595 #588): 939개가 보통 11.6–14.6분인데, 느린 러너에서는 19.3분이 걸려 20분 제한에 닿아 취소됐다(main run 50338887552).
-  # 샤드 하나가 약 절반이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
+  # 샤드 3개(PR #778): 2개일 때 보통 15–17분, 느린 때 20분 제한에 걸려 둘 다 취소됐다(run 51782376923).
+  # 샤드 하나가 약 3분의 1이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
   # 남은 위험: 샤드마다 macOS 러너를 받아야 한다. 12-17에 GitHub이 macOS 러너를 약 15분 주지 못해 job이 취소됐다
   # ("capacity constraints", main run 50028741714, 50062122890). 그때는 한 시간대 전체가 부족했다. 다시 나오면 새 이슈(run 번호와 시간대)로 남긴다.
   web-e2e-webkit:
-    name: web e2e (WebKit 390 ${{ matrix.shard }}/2)
+    name: web e2e (WebKit 390 ${{ matrix.shard }}/3)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: macos-latest
@@ -610,7 +613,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: web
@@ -629,7 +632,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: >-
-          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/2 --reporter=github,json
+          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/3 --reporter=github,json
           tests/acceptance/ui/sheet.e2e.ts
           tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts
           tests/acceptance/visible.e2e.ts
@@ -666,6 +669,7 @@ jobs:
           tests/acceptance/auth-check-failure
           tests/acceptance/answer-menu
           tests/acceptance/create-polish/edit-create.e2e.ts
+          tests/acceptance/create-polish/list-double-press.e2e.ts
           tests/acceptance/create-polish/season-name.e2e.ts
           tests/acceptance/yard-loading/tree-focus.e2e.ts
           tests/acceptance/feedback-737

@@ -30,7 +30,7 @@ export const YEAR_END: SetQuestion[] = [
 	{ text: '내년 목표는?', zone: 'future' }
 ];
 /**
- * 질문 수와 구역이 정해진 작은 세트: 지난날 넷, 오늘 하나, 다가올 날 하나. 순서 바꾸기·편집 모드처럼 구역마다의 질문 수에 기대는 시험이
+ * 질문 수와 구역이 정해진 작은 세트: 지난날 넷, 오늘 하나, 다가올 날 하나. 순서 바꾸기처럼 구역마다의 질문 수에 기대는 시험이
  * 콘텐츠와 상관없이 쓴다. setYearEndQuestions로 연말 회고 자리에 넣는다. 문장은 예시다
  */
 export const SMALL_SET: SetQuestion[] = [
@@ -67,7 +67,7 @@ export const REVEAL_Q_RELATIONSHIP = '이 답들을 읽고 새로 알게 된 것
 
 /** 정한 문구 */
 export const LOGIN_LINE_FOR_CREATE = '만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.'; // 12-06 8차 11
-export const THIRTY_LINE = '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.'; // flows 5 확정 표(choices 판 5)
+export const THIRTY_LINE = '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 추가할 수 있어요.'; // flows 5 확정 표(choices 판 5)
 export const REVEAL_CHIP = '공개일에 공개돼요'; // 12-04
 
 // --- 첫 주소·로그인(흐름 01과 같은 이름) ---
@@ -93,16 +93,9 @@ export const next = (p: Page) => p.getByRole('button', { name: '다음', exact: 
 /** 1단계 질문 세트 카드: role=radio, 이름이 카드 이름으로 시작한다(뒤에 작은 줄이 붙어도 된다) */
 export const setCard = (p: Page, name: string) => p.getByRole('radio', { name: new RegExp(`^${escapeRe(name)}`) });
 export const CARD_NAMES = ['연말 회고', 'n일 챌린지', '관계 회고', '직접 짓기'] as const;
-/**
- * 2단계 질문 카드: 이름이 질문 전체로 시작하는 버튼(시안 2-1 "카드 끝 ›").
- * #674: 같은 질문의 ≡ 손잡이(이름에 질문 글 + "옮기기"/"들었어요", question-drag.e2e.ts)는 빼고 찾는다.
- * #675: 편집 모드의 −(이름 "{질문 글} 빼기"·"{질문 글} 보관하기", ../create-polish/)도 빼고 찾는다.
- */
+/** 3단계 공개일 질문 카드: 이름이 질문 전체로 시작하는 버튼. 2단계·관리의 줄은 ownerRow다(12-24 #737 안 A) */
 export const questionCard = (p: Page, text: string) =>
-	p
-		.getByRole('button', { name: new RegExp(`^${escapeRe(text)}(?![\\s\\S]*(옮기기|들었어요|빼기|보관하기))`) })
-		.first();
-export const addQuestionButton = (p: Page) => p.getByRole('button', { name: '질문 더하기', exact: true });
+	p.getByRole('button', { name: new RegExp(`^${escapeRe(text)}`) }).first();
 export const seasonNameField = (p: Page) => p.getByLabel('시즌 이름', { exact: true });
 export const linkCard = (p: Page) => p.getByRole('radio', { name: /^링크가 있는 사람/ });
 export const onlyMeCard = (p: Page) => p.getByRole('radio', { name: /^나만/ });
@@ -135,25 +128,28 @@ export const deleteSeason = (p: Page) => p.getByRole('button', { name: '시즌 �
 export const closeSeason = (p: Page) => p.getByRole('button', { name: '답 받기 멈추기', exact: true });
 export const reopenSeason = (p: Page) => p.getByRole('button', { name: '답 다시 받기', exact: true });
 
-/** 질문 더하기 시트로 하나 더한다. zone을 주면 그 구역을 고른다(기본 오늘) */
-export async function addQuestion(page: Page, text: string, zone?: '지난날' | '오늘' | '다가올 날'): Promise<void> {
-	await addQuestionButton(page).click();
-	const sheet = dialog(page);
-	await expect(sheet).toBeVisible();
-	if (zone) await sheet.getByRole('radio', { name: zone, exact: true }).check({ force: true });
-	await sheet.locator('textarea').fill(text);
-	await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-	await expect(sheet).toHaveCount(0);
-	await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
+/** 시즌 주인 "질문 목록"(12-24 #737 안 A)의 닫힌 줄: 줄 전체가 "{질문 글}, 열기" 단추다. 더 많은 손잡이는 question-list.ts */
+export const ownerRow = (p: Page, text: string) => p.getByRole('button', { name: `${text}, 열기`, exact: true });
+/** 구역마다의 더하기 줄. flows 10 문구 표 16 */
+export const zoneAddRow = (p: Page, zone: '지난날' | '오늘' | '다가올 날') =>
+	p.getByRole('button', { name: `${zone}에 질문 추가하기`, exact: true });
+
+/** 그 구역의 더하기 줄에서 질문 하나를 더한다(기본 오늘). 만들기 2단계와 관리 "질문 목록"이 같다 */
+export async function addQuestion(
+	page: Page,
+	text: string,
+	zone: '지난날' | '오늘' | '다가올 날' = '오늘'
+): Promise<void> {
+	await zoneAddRow(page, zone).click();
+	await page.locator('textarea').fill(text);
+	await page.getByRole('button', { name: '추가하기', exact: true }).click();
+	await expect(ownerRow(page, text)).toBeVisible();
 }
 
-/** 만들기 2단계에서 질문 카드 → 고치기 시트 → "이 질문 빼기" */
+/** 만들기 2단계: 줄을 열고 "빼기" */
 export async function removeQuestion(page: Page, text: string): Promise<void> {
-	await questionCard(page, text).click();
-	const sheet = dialog(page);
-	await expect(sheet).toBeVisible();
-	await sheet.getByRole('button', { name: '이 질문 빼기', exact: true }).click();
-	await expect(sheet).toHaveCount(0);
+	await ownerRow(page, text).click();
+	await page.getByRole('button', { name: '빼기', exact: true }).click();
 	await expect(page.getByText(text, { exact: true })).toHaveCount(0);
 }
 

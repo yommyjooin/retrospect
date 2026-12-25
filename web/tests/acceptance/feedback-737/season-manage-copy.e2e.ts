@@ -1,22 +1,11 @@
 // #737 F 문구(대표 12-24 #730 확정 이름): 시즌 관리 화면의 "답 받는 기간", "답 받기 멈추기", "답 다시 받기", 꼬리표 "답 받기 멈춤",
-// 질문 "보관하기" 설명 줄, 질문 지우기 확인 설명.
+// 질문 줄의 문구(21·29–31)는 ../create-polish/edit-manage.e2e.ts가 본다.
 // 명세: docs/design/flows/10-season-manage.md "화면 이름 (12-24 #730)" 표 1–21·29–31과 아래 줄들, 10-C 화면 순서 2(확인 창 공개 전·후),
 // "절대 일어나지 않는다". 문구 원본 docs/content/737f-season-manage-copy.md A절(다르면 문구 파일이 이긴다).
 // 가짜 API는 ../flow-04/fake-api.ts(시계 2026-12-08 10:00 서울, 공개일 기본 2026-12-25 19:00).
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import {
-  installApi,
-  q,
-  type FakeApi,
-  type SeedSeason,
-} from "../flow-04/fake-api";
-import {
-  dialog,
-  manageRow,
-  questionCard,
-  setDateTime,
-} from "../flow-04/helpers";
-import { settled } from "../my-answer/helpers";
+import { installApi, type FakeApi, type SeedSeason } from "../flow-04/fake-api";
+import { dialog, manageRow, setDateTime } from "../flow-04/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -42,10 +31,6 @@ const COPY = {
   18: "새 답을 다시 남길 수 있어요.",
   19: "답 받기를 다시 시작했어요",
   20: "답 받기 멈춤",
-  21: "답 받기를 멈춘 시즌이라 고칠 수 없어요.",
-  29: '보관하면 마당과 질문 목록에서 빠지고, 새 답을 받지 않아요. 이미 남긴 답은 쓴 사람의 다이어리에 남아요. "다시 보이기"로 언제든 되돌릴 수 있어요.',
-  30: "이 질문에 남긴 답은 쓴 사람의 다이어리에만 남아요. 지우면 되돌릴 수 없어요.",
-  31: "지우면 되돌릴 수 없어요.",
 } as const;
 
 /** 관리 화면에 나오면 안 되는 옛 이름(절대 일어나지 않는다) */
@@ -324,108 +309,4 @@ test.describe("receive answers again (#737 copy 16-20)", () => {
   });
 });
 
-test.describe("question sheet lines (#737 copy 21, 29-31)", () => {
-  async function openQuestions(page: Page): Promise<void> {
-    await manageRow(page, "질문").click();
-    await expect(
-      page.getByRole("heading", { name: "질문 목록", exact: true }),
-    ).toBeVisible();
-  }
-
-  test("the_question_sheet_explains_archiving_above_the_archive_and_delete_buttons", async ({
-    page,
-  }) => {
-    const x = q("보관을 설명할 질문은?", "past");
-    await openManage(page, { questions: [x, q("다른 질문은?", "present")] });
-    await openQuestions(page);
-    await questionCard(page, x.text).click();
-    const sheet = dialog(page);
-    const line = sheet.getByText(COPY[29], { exact: true });
-    await expect(line, "보관하기 설명 한 줄").toBeVisible();
-    const archive = sheet.getByRole("button", { name: /보관하기/ }).first();
-    await expect(archive, '단추 이름 "보관하기" 그대로').toBeVisible();
-    // 시트가 올라오는 중에 재면 두 상자를 잰 때가 달라 어긋난다(WebKit): 움직임이 끝난 뒤 잰다
-    await settled(sheet);
-    const lineBox = await line.boundingBox();
-    const archiveBox = await archive.boundingBox();
-    expect(
-      (lineBox?.y ?? 0) + (lineBox?.height ?? 0),
-      "설명 줄은 단추 위",
-    ).toBeLessThanOrEqual((archiveBox?.y ?? 0) + 0.5);
-  });
-
-  test("archiving_still_happens_at_once_without_a_confirmation", async ({
-    page,
-  }) => {
-    const x = q("바로 보관할 질문은?", "past");
-    await openManage(page, { questions: [x, q("다른 질문은?", "present")] });
-    await openQuestions(page);
-    await questionCard(page, x.text).click();
-    await dialog(page)
-      .getByRole("button", { name: /보관하기/ })
-      .first()
-      .click();
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-    await expect(
-      page
-        .getByRole("status")
-        .filter({ hasText: /질문을 보관했어요/ })
-        .first(),
-      '토스트 "질문을 보관했어요" 그대로',
-    ).toBeVisible();
-  });
-
-  test("deleting_an_answered_question_warns_it_cannot_be_undone", async ({
-    page,
-  }) => {
-    const answered = q("답이 달린 질문은?", "past", { has_answers: true });
-    await openManage(page, {
-      questions: [answered, q("다른 질문은?", "present")],
-    });
-    await openQuestions(page);
-    await questionCard(page, answered.text).click();
-    await dialog(page)
-      .getByRole("button", { name: /지우기/ })
-      .first()
-      .click();
-    const confirm = dialog(page).filter({
-      has: page.getByRole("button", { name: "지우기", exact: true }),
-    });
-    await expect(confirm).toContainText(COPY[30]);
-  });
-
-  test("deleting_an_unanswered_question_warns_it_cannot_be_undone", async ({
-    page,
-  }) => {
-    const fresh = q("아직 답이 없는 질문은?", "past");
-    await openManage(page, {
-      questions: [fresh, q("다른 질문은?", "present")],
-    });
-    await openQuestions(page);
-    await questionCard(page, fresh.text).click();
-    await dialog(page)
-      .getByRole("button", { name: /지우기/ })
-      .first()
-      .click();
-    const confirm = dialog(page).filter({
-      has: page.getByRole("button", { name: "지우기", exact: true }),
-    });
-    await expect(confirm).toContainText(COPY[31]);
-    await expect(confirm).not.toContainText("다이어리에만 남아요");
-  });
-
-  test("a_closed_season_question_sheet_says_editing_is_locked_with_the_new_name", async ({
-    page,
-  }) => {
-    const x = q("잠긴 질문은?", "past");
-    await openManage(page, {
-      closed: true,
-      others: ["귤껍질"],
-      questions: [x, q("다른 질문은?", "present")],
-    });
-    await openQuestions(page);
-    await questionCard(page, x.text).click();
-    await expect(dialog(page)).toContainText(COPY[21]);
-    await expect(dialog(page)).not.toContainText("닫힌 시즌이라");
-  });
-});
+// 문구 21·29–31(질문 줄의 까닭·보관 설명·지우기 확인)은 ../create-polish/edit-manage.e2e.ts가 열린 줄에서 본다(12-24 #737 안 A)
