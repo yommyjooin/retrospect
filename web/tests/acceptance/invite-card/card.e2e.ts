@@ -3,6 +3,7 @@
 // 문구: docs/content/737-invite-card-copy.md (1)(2)(5) 추천안. "그린 글"은 카드 캔버스(1200×900)의 fillText·strokeText가 받은 글이다.
 import { expect, test, type Page } from '@playwright/test';
 import { testIcon } from '../flow-04/fake-api';
+import { expectAbove } from '../same-frame';
 import {
 	armFault,
 	joinedDrawn,
@@ -512,8 +513,6 @@ test.describe('sheet parts (screen order, accessibility)', () => {
 		});
 		expect(result).toEqual({ link: 'ok', code: 'ok' });
 		// 카드 미리보기는 시트 맨 위(0-15에서 바뀌는 것: 시트 맨 위에 카드 자리)
-		const imgBox = await cardImage(sheet).boundingBox();
-		const mainBox = await mainButton(sheet).boundingBox();
-		expect(imgBox && mainBox && imgBox.y < mainBox.y).toBe(true);
+		await expectAbove(cardImage(sheet), mainButton(sheet), '카드 그림이 주 버튼보다 위');
 	});
 });

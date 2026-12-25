@@ -8,6 +8,7 @@
 // 시즌 주인이 답 하나를 남긴 함께한 사람이 되게 한다(나 하나 목록). 공개 후는 연출을 이미 본 것으로 둔다(reveal_seen: true).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installApi, OWNER_ICON, OWNER_NICKNAME, type FakeApi, type SeedSeason } from '../flow-04/fake-api';
+import { expectAbove } from '../same-frame';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -101,9 +102,7 @@ test.describe('solo season people tab before reveal', () => {
 		// 목록은 나 하나, 안내는 그 아래(맨 아래)
 		const me = sheet(page).getByRole('listitem').filter({ hasText: OWNER_NICKNAME });
 		await expect(me).toHaveCount(1);
-		const meBox = await me.boundingBox();
-		const noteBox = await note.boundingBox();
-		expect(meBox && noteBox && noteBox.y > meBox.y, '안내가 나 줄보다 아래').toBe(true);
+		await expectAbove(me, note, '나 줄이 안내보다 위');
 	});
 
 	test('solo_before_reveal_link_row_has_the_set_text_and_screen_reader_name', async ({ page }) => {
@@ -115,9 +114,7 @@ test.describe('solo season people tab before reveal', () => {
 		await expect(link).toContainText(LINK_TEXT);
 		await expect(link).toContainText('›');
 		// 안내 문장 아래에 있다
-		const noteBox = await sheet(page).getByText(SOLO_BEFORE, { exact: true }).boundingBox();
-		const linkBox = await link.boundingBox();
-		expect(noteBox && linkBox && linkBox.y > noteBox.y, '링크 줄이 안내 문장보다 아래').toBe(true);
+		await expectAbove(sheet(page).getByText(SOLO_BEFORE, { exact: true }), link, '안내 문장이 링크 줄보다 위');
 	});
 
 	test('solo_before_reveal_link_row_chevron_is_hidden_from_screen_readers', async ({ page }) => {
