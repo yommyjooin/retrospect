@@ -356,7 +356,7 @@ test.describe('past season transition date', () => {
 test.describe('adding a question in manage', () => {
 	async function openQuestions(page: Page): Promise<void> {
 		await manageRow(page, '질문').click();
-		await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
 	}
 
 	const addCalls = (api: FakeApi) => api.callsTo('POST /seasons/{id}/questions');

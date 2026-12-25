@@ -273,7 +273,7 @@ test.describe("question tidying add button", () => {
     ).toBeVisible();
     await manageRow(page, "질문").click();
     await expect(
-      page.getByRole("heading", { name: "질문 다듬기" }),
+      page.getByRole("heading", { name: "질문 목록", exact: true }),
     ).toBeVisible();
     await expect(addQuestionButton(page)).toContainText("+");
     await expectSmallAddButton(

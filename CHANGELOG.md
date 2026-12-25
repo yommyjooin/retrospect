@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/yommyjooin/retrospect/compare/v0.14.0...v0.15.0) (2026-12-25)
+
+
+### Features
+
+* [#766](https://github.com/yommyjooin/retrospect/issues/766) 초대는 글과 링크만 보내고 [#768](https://github.com/yommyjooin/retrospect/issues/768) 연말 회고 질문을 12개로 바꿈 ([#770](https://github.com/yommyjooin/retrospect/issues/770)) ([f1b01cb](https://github.com/yommyjooin/retrospect/commit/f1b01cb651252bf075b80b67c966318f462f93db))
+
 ## [0.14.0](https://github.com/yommyjooin/retrospect/compare/v0.13.1...v0.14.0) (2026-12-25)
 
 

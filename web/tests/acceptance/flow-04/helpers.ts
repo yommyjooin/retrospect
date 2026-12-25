@@ -87,7 +87,7 @@ export const fixNumber = (p: Page) =>
 // --- 만들기 단계 ---
 export const stepHeading = (p: Page, name: string) => p.getByRole('heading', { name, exact: true });
 export const STEP1 = '무엇을 돌아볼까요?';
-export const STEP2 = '질문 다듬기';
+export const STEP2 = '질문 목록';
 export const STEP3 = '공개일 · 시즌 이름';
 export const next = (p: Page) => p.getByRole('button', { name: '다음', exact: true });
 /** 1단계 질문 세트 카드: role=radio, 이름이 카드 이름으로 시작한다(뒤에 작은 줄이 붙어도 된다) */
