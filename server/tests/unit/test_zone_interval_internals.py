@@ -284,10 +284,9 @@ def test_the_real_data_file_is_valid_and_keeps_the_contract_table() -> None:
     options = _load_season_options(_FILE)
     sets = {s["key"]: s for s in options["question_sets"]}
     assert list(sets) == ["year_end", "n_day_challenge", "relationship", "custom"]
-    assert [q["zone"] for q in sets["year_end"]["questions"]] == ["past"] * 4 + [
-        "present",
-        "future",
-    ]
+    assert [q["zone"] for q in sets["year_end"]["questions"]] == (
+        ["past"] * 5 + ["present"] * 3 + ["future"] * 4
+    )
     assert [q["zone"] for q in sets["relationship"]["questions"]] == (
         ["past"] * 3 + ["present"] * 2 + ["future"]
     )
@@ -342,8 +341,8 @@ _BAD: dict[str, Any] = {
     "empty-text": _break_set("year_end", questions=[{"text": "", "zone": "past"}]),
     "too-long": _break_set("year_end", questions=[{"text": "가" * 201, "zone": "past"}]),
     "forbidden-char": _break_set("year_end", questions=[{"text": "가\x00", "zone": "past"}]),
-    "eleven": _break_set(
-        "year_end", questions=[{"text": f"질문 {n}", "zone": "present"} for n in range(11)]
+    "thirty-one": _break_set(
+        "year_end", questions=[{"text": f"질문 {n}", "zone": "present"} for n in range(31)]
     ),
     "unavailable-with-questions": _break_set(
         "n_day_challenge", questions=[{"text": "가", "zone": "past"}]

@@ -374,7 +374,9 @@ _QUESTION_SETS_FILE: Final = Path(__file__).resolve().parents[2] / "content" / "
 _SET_KEYS: Final = ("year_end", "n_day_challenge", "relationship", "custom")
 _ZONE_ORDER: Final = ("past", "present", "future")
 _HHMM: Final = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
-_SET_QUESTIONS_MAX: Final = 10
+_SET_QUESTIONS_MAX: Final = (
+    service._BEFORE_REVEAL_MAX
+)  # 30(#768): `POST /seasons`의 공개 전 질문 상한
 
 
 def _checked_text(raw: object, where: str) -> str:
