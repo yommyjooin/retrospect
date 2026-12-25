@@ -893,6 +893,11 @@
 	/** #458: 이미 남긴 답이 있어 새 답을 남기지 못했다 */
 	let alreadyBand = $state(false);
 	let busy = $state(false);
+	/** 보내는 중인 글쓰기의 질문(`act`·`sendInner`가 정한다). 입력칸 막음은 그 글쓰기에만 건다: 앞 글쓰기의 응답을 기다리는 사이 연 다른 질문은 글을 받는다(#742). 글쓰기가 아닌 일(`null`)은 새 답이 아닌 모양만 막는다 */
+	let busyQid = $state<string | null>(null);
+	$effect(() => {
+		if (!busy) busyQid = null;
+	});
 	/** 나만 보기 확인 시트 안 실패 한 문장(03 "빈 상태, 로딩, 오류" 나만 보기 실패). 시트가 닫히면 비운다 */
 	let privateFailure = $state<string | null>(null);
 	$effect(() => {
@@ -1611,6 +1616,7 @@
 		if (!action) return;
 		if (busy) return;
 		busy = true; // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
+		busyQid = writer?.question.id ?? null;
 		pending = action;
 		const press = new AbortController();
 		waiting = press;
@@ -1735,6 +1741,7 @@
 		const sentLoaded = writer.loaded;
 		const code = season.code;
 		busy = true;
+		busyQid = sentQid;
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
@@ -2459,6 +2466,7 @@
 				ontempload={() => void loadTemp()}
 				ontempdelete={askDeleteTemp}
 				{busy}
+				locked={busy && (busyQid === null ? writer.mode !== 'new' : busyQid === writer.question.id)}
 				reading={writer.view === 'read'}
 				startEditing={writer.editing === true}
 				editFromRead={writer.view === 'edit'}

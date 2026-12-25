@@ -44,6 +44,8 @@
 		failed: boolean;
 		/** 남기는 중: 머리 알약이 눌린 모양을 지키고 두 번 보내지 않는다. 입력칸도 글을 받지 않는다(새 답 포함, #742) */
 		busy: boolean;
+		/** 입력칸이 글을 받지 않는다(보내는 중인 글쓰기만, #742). 안 주면 새 답이 아닌 모양만 보내는 동안 받지 않는다 */
+		locked?: boolean;
 		onclose: () => void;
 		/** 머리 알약(새 답 "남기기", 고칠 때 "저장") */
 		onhang: (body: string) => void;
@@ -91,6 +93,7 @@
 		mode,
 		failed,
 		busy,
+		locked,
 		onclose,
 		onhang,
 		onprivate,
@@ -118,8 +121,8 @@
 	 * 바뀐 글이 생기면 여는 쪽이 reading을 false로 바꾼다(그때는 이 값과 상관없이 입력칸이 열려 있다).
 	 */
 	let editing = $state(untrack(() => startEditing && reading && !closed));
-	/** 입력칸이 글을 받는다: 닫힌 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 보내는 동안은 어느 모양이든 안 받는다(#742: 누른 때의 글을 보내므로 그 뒤 이어 쓴 글을 잃지 않게) */
-	const editable = $derived(!closed && (reading ? editing : !busy));
+	/** 입력칸이 글을 받는다: 닫힌 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 보내는 동안은 어느 모양이든 안 받는다(#742: 누른 때의 글을 보내므로 그 뒤 이어 쓴 글을 잃지 않게). 보내는 중이 아닌 다른 글쓰기(앞 글쓰기의 응답을 기다리는 새 글쓰기)는 `locked`로 받는다 */
+	const editable = $derived(!closed && (reading ? editing : !(locked ?? (busy && mode !== 'new'))));
 	const readOnly = $derived(!editable);
 	/** 연필·읽기 모양(눌러서 고칠 수 있다): 고칠 수 있는 내 답을 읽는 중 */
 	const canTap = $derived(reading && !closed && !editing);
