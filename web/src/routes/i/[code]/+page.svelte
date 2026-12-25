@@ -1654,6 +1654,20 @@
 		openReadLogin('intro');
 	}
 
+	/**
+	 * 카드가 되었다(거절·새 요약·로그인이 바뀜): 열려 있던 시트·넘겨보기·글쓰기·확인의 기록을 닫아 브라우저 뒤로 한 번이면 마당을 연 곳으로 간다(#293, 명세 09).
+	 * 로그인 시트가 열려 있으면 기록은 둔다: 시트가 닫힌 뒤 남은 기록을 같은 길로 닫는다. 새 깊이 계산은 없다(`backToYard`)
+	 */
+	$effect(() => {
+		if (shown !== 'ended') return;
+		const st = page.state;
+		if (st.login !== undefined) return;
+		if (st.sheet === undefined && st.writer === undefined && st.flip === undefined && st.confirm === undefined && st.reveal === undefined) return;
+		untrack(() => {
+			if (!unwinding) backToYard();
+		});
+	});
+
 	/** 쌓은 기록(시트·넘겨보기·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
 	function backToYard() {
 		const s = page.state;
@@ -1665,7 +1679,8 @@
 			(s.login ? 1 : 0) +
 			(s.confirm ? 1 : 0) +
 			(s.reveal ? 1 : 0);
-		if (depth > 0) {
+		// 이미 되돌리는 중이면(카드가 된 효과와 로그아웃이 함께 부른 때) 두 번 되돌려 마당 앞 화면으로 나가지 않는다
+		if (depth > 0 && !unwinding) {
 			unwinding = true;
 			history.go(-depth);
 		}
@@ -2312,6 +2327,29 @@
 		editBase = fresh.body;
 		history.back();
 	}
+
+	/**
+	 * 로그인 시트가 닫혔는데 연 단추가 사라져(카드 → 마당) 초점이 문서 바탕에 떨어졌으면 마당의 첫 단추로 둔다(#293). 카드면 `EndedCard`가 제목으로 받는다
+	 */
+	let loginWasShown = false;
+	let focusYardNext = false;
+	$effect(() => {
+		const now = loginShown;
+		const here = shown;
+		untrack(() => {
+			if (loginWasShown && !now) focusYardNext = true;
+			loginWasShown = now;
+			if (!focusYardNext || now) return;
+			if (here === 'ended') focusYardNext = false;
+			if (here !== 'yard') return;
+			focusYardNext = false;
+			void tick().then(() => {
+				const a = document.activeElement;
+				if (a === null || a === document.body)
+					document.querySelector<HTMLElement>('.branch button:not([disabled])')?.focus({ preventScroll: true });
+			});
+		});
+	});
 
 	/** 로그인 시트를 닫았다(×·Esc·뒤로). 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506) */
 	function closeLogin() {
