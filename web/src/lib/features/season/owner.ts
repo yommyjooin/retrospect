@@ -29,6 +29,8 @@ export interface OwnedQuestion {
 	readonly archived: boolean;
 	/** 답이 하나 이상 있다(개수 아님) */
 	readonly hasAnswers: boolean;
+	/** 보탠 질문이면 보탠 사람의 지금 닉네임(주인 질문은 null, 계약 seasons #737) */
+	readonly addedByNickname: string | null;
 }
 
 export interface OwnedSeason {
@@ -72,7 +74,8 @@ export function toOwned(w: SeasonDetailWire): OwnedSeason {
 				phase: q.answer_phase,
 				zone: q.zone,
 				archived: q.archived,
-				hasAnswers: q.has_answers
+				hasAnswers: q.has_answers,
+				addedByNickname: q.added_by_nickname ?? null
 			}))
 	};
 }
