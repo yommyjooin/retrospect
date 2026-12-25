@@ -22,6 +22,7 @@ import {
 	inSheet,
 	open,
 	openAdd,
+	openCreate,
 	openManage,
 	openRow,
 	patches,
@@ -146,6 +147,22 @@ for (const size of WIDTHS) {
 			expect(go.x + go.width).toBeLessThanOrEqual(size.width / 2 + 0.5);
 			expect(go.x + go.width).toBeLessThanOrEqual(opener.x);
 			expect(keep.x).toBeGreaterThanOrEqual(go.x + go.width - 0.5);
+		});
+
+		test(`pressing_remove_twice_on_an_edited_new_row_does_not_discard_it__${size.width}`, async ({ page }) => {
+			await openCreate(page);
+			await openRow(page, A.text);
+			await field(page).fill('버리면 안 되는 글은?');
+			const remove = inList(page, '빼기');
+			await remove.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+			const from = await restingBox(page, remove);
+			expect(from.x, '빼기: 가운데 선의 오른쪽').toBeGreaterThanOrEqual(size.width / 2 - 0.5);
+			await press(page, 'mouse', center(from));
+			const discard = await restingBox(page, inSheet(sheet(page, COPY.discardTitle), '버리기'));
+			expect(discard.x + discard.width).toBeLessThanOrEqual(from.x);
+			await press(page, 'mouse', center(from));
+			await frames(page);
+			await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
 		});
 
 		test(`swiped_buttons_are_right_of_the_center__${size.width}`, async ({ page, browserName }) => {

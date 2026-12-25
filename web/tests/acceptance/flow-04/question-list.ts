@@ -45,6 +45,9 @@ export const COPY = {
 	removed: '질문을 뺐어요',
 	archived: '질문을 보관했어요',
 	deleted: '질문을 지웠어요',
+	/** 20 [추가하기]가 공개·닫힘으로 거절됨 */
+	addRefused: '지금은 질문을 추가할 수 없어요.',
+	quitTitle: '시즌 만들기를 그만둘까요?',
 	stale: '지금은 바꿀 수 없어요. 화면을 다시 열어 주세요.',
 	onlyAnswer: '이 질문에만 답을 남긴 사람이 있어요.',
 	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 추가할 수 있어요.',
@@ -163,6 +166,9 @@ export async function openAdd(page: Page, zone: Zone): Promise<void> {
 	await expect(field(page)).toBeVisible();
 }
 
+/** 브라우저 뒤로. 막힌 이동도 있으므로 이동이 끝나기를 기다리지 않는다 */
+export const browserBack = (p: Page) => p.evaluate(() => history.back());
+
 // --- 시트와 알림 ---
 export const sheet = (p: Page, title: string) =>
 	p.getByRole('dialog', { name: title }).or(p.getByRole('alertdialog', { name: title }));
@@ -238,6 +244,49 @@ export const frames = (page: Page, n = 10) =>
 		n
 	);
 
+/** 끝이 있는 움직임(전환·애니메이션)이 모두 끝날 때까지. 시간이 아니라 브라우저의 상태로 기다린다 */
+export const motionDone = (page: Page) =>
+	expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					document
+						.getAnimations()
+						.filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) !== Infinity).length
+			)
+		)
+		.toBe(0);
+/**
+ * 화면이 그려질 때마다 닫힌 줄 first가 second보다 위에 있는지 적는다. 돌려준 함수를 부르면 멈추고 적은 것을 준다.
+ * 잠깐 원래 자리로 갔다가 돌아오는 것은 앞뒤만 보면 놓친다
+ */
+export async function watchAbove(page: Page, first: string, second: string): Promise<() => Promise<boolean[]>> {
+	await page.evaluate(
+		([a, b]) => {
+			const w = window as unknown as { __above: boolean[]; __watch: boolean };
+			w.__above = [];
+			w.__watch = true;
+			const top = (text: string | undefined) =>
+				Array.from(document.querySelectorAll('button'))
+					.find((el) => (el.getAttribute('aria-label') ?? el.textContent).trim() === `${text}, 열기`)
+					?.getBoundingClientRect().top;
+			const step = () => {
+				const [x, y] = [top(a), top(b)];
+				if (x !== undefined && y !== undefined) w.__above.push(x < y);
+				if (w.__watch) requestAnimationFrame(step);
+			};
+			step();
+		},
+		[first, second]
+	);
+	return () =>
+		page.evaluate(() => {
+			const w = window as unknown as { __above: boolean[]; __watch: boolean };
+			w.__watch = false;
+			return w.__above;
+		});
+}
+
 // --- 손가락(Chromium CDP 터치). 기다림은 몸짓 자체다 ---
 /** 길게 누름 문턱 400ms(명세)를 넉넉히 넘긴 누름 */
 export const LONG = 700;
@@ -268,6 +317,45 @@ export async function touch(page: Page, target: Locator, o: Touch = {}): Promise
 		}
 	}
 	await send(o.cancel ? 'touchCancel' : 'touchEnd');
+	await cdp.detach();
+}
+/**
+ * 첫 손가락으로 줄 first를 들고, 그대로 둔 채 둘째 손가락으로 다른 줄에 kind를 한다. 둘째를 떼고 between을 부른 뒤
+ * 첫째를 마저 끌어 놓는다
+ */
+export async function twoFingerDrag(
+	page: Page,
+	first: { text: string; after: string },
+	second: { text: string; kind: 'long_press_and_drag' | 'swipe' | 'tap' },
+	between: () => Promise<void>
+): Promise<void> {
+	const [a, to, b] = [
+		await boxOf(row(page, first.text)),
+		await boxOf(row(page, first.after)),
+		await boxOf(row(page, second.text))
+	];
+	const cdp = await page.context().newCDPSession(page);
+	const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) =>
+		cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+	const y0 = a.y + a.height / 2;
+	const p1 = (part: number) => ({ id: 1, x: a.x + a.width / 2, y: y0 + (to.y + to.height * 0.85 - y0) * part });
+	const p2 = (part: number) => ({
+		id: 2,
+		x: b.x + b.width * (second.kind === 'swipe' ? 0.85 - 0.7 * part : 0.5),
+		y: b.y + b.height * (second.kind === 'long_press_and_drag' ? 0.5 + 1.3 * part : 0.5)
+	});
+	await send('touchStart', [p1(0)]);
+	await page.waitForTimeout(LONG);
+	for (let i = 1; i <= 4; i += 1) await send('touchMove', [p1(i / 16)]);
+	await send('touchStart', [p1(0.25), p2(0)]);
+	if (second.kind === 'long_press_and_drag') await page.waitForTimeout(LONG);
+	if (second.kind !== 'tap') for (let i = 1; i <= 16; i += 1) await send('touchMove', [p1(0.25), p2(i / 16)]);
+	// 떼는 점을 적는다. 프로토콜 문서와 달리 Chromium은 touchEnd에 적은 점을 뗀다(포인터 기록으로 확인, 12-25).
+	// 남는 점을 적으면 첫 손가락이 떨어지고, touchMove에서 점을 빼면 아무것도 떨어지지 않는다
+	await send('touchEnd', [p2(1)]);
+	await between();
+	for (let i = 5; i <= 16; i += 1) await send('touchMove', [p1(i / 16)]);
+	await send('touchEnd', []);
 	await cdp.detach();
 }
 /** 줄을 왼쪽으로 민다. part는 줄 폭에 대한 비율(0.25 = 단추가 드러난 채 머묾, 0.7 = 절반을 넘김) */

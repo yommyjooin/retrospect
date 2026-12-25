@@ -12,6 +12,7 @@ import {
 	beforeOf,
 	createButton,
 	lastCreateBody,
+	newSeasonEntry,
 	next,
 	seasonNameField,
 	setCard,
@@ -39,6 +40,7 @@ import {
 	anySheet,
 	anySwiped,
 	boxOf,
+	browserBack,
 	expectOrder,
 	field,
 	fold,
@@ -62,7 +64,7 @@ import {
 	writes,
 	zoneRadio
 } from '../flow-04/question-list';
-import { THIRTY, backButton } from './helpers';
+import { THIRTY, backButton, quitButton } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -179,40 +181,169 @@ test.describe('open row', () => {
 	});
 });
 
-test.describe('edited open row', () => {
-	const ways: { id: string; leave: (p: Page) => Promise<void>; then: (p: Page) => Promise<void> }[] = [
-		{ id: 'fold', leave: (p) => fold(p).click(), then: (p) => expect(row(p, A.text)).toBeFocused() },
-		{ id: 'escape', leave: (p) => p.keyboard.press('Escape'), then: (p) => expect(row(p, A.text)).toBeFocused() },
-		{ id: 'another_row', leave: (p) => row(p, D.text).click(), then: (p) => expect(field(p)).toHaveValue(D.text) },
-		{ id: 'an_add_row', leave: (p) => addRow(p, 'future').click(), then: (p) => expect(field(p)).toHaveValue('') },
-		{ id: 'next', leave: (p) => next(p).click(), then: (p) => expect(stepHeading(p, STEP3)).toBeVisible() },
-		{ id: 'back', leave: (p) => backButton(p).click(), then: (p) => expect(stepHeading(p, STEP1)).toBeVisible() }
-	];
-	for (const { id, leave, then } of ways) {
-		test(`leaving_an_edited_row_by_${id}_asks_and_keep_editing_keeps_the_text`, async ({ page }) => {
-			await openCreate(page);
+// 같은 글 = 서버의 비교 키(seasons 계약 "질문 비교 키"): 공백과 유니코드 P·Z만 지운다. 대소문자와 기호(S)는 남는다
+const KEYS: { id: string; have: string; typed: string; same: boolean }[] = [
+	{ id: 'a_plus_sign', have: '1+1은?', typed: '11은?', same: false },
+	{ id: 'letter_case', have: 'A는?', typed: 'a는?', same: false },
+	{ id: 'a_currency_sign', have: '$5로 산 것은?', typed: '5로 산 것은?', same: false },
+	{ id: 'a_hyphen', have: '1-1은?', typed: '11은?', same: true },
+	{ id: 'a_fullwidth_question_mark', have: '올해의 말은?', typed: '올해의말은？', same: true }
+];
+for (const { id, have, typed, same } of KEYS) {
+	test(`texts_that_differ_only_by_${id}_are_${same ? 'the_same' : 'different'}_when_editing_and_adding`, async ({
+		page
+	}) => {
+		await openCreate(page, [A, { ...B, text: have }]);
+		await openRow(page, A.text);
+		await field(page).fill(typed);
+		await save(page).click();
+		if (same) {
+			await expect(alertLine(page)).toHaveCount(1);
+			await expect(field(page)).toHaveValue(typed);
+			await field(page).fill(A.text);
+			await fold(page).click();
+		} else {
+			await expect(row(page, typed)).toBeVisible();
+			await openRow(page, typed);
+			await remove(page).click();
+			await expect(page.getByText(typed, { exact: true })).toHaveCount(0);
+		}
+		await openAdd(page, 'past');
+		await field(page).fill(typed);
+		await addButton(page).click();
+		if (same) await expect(alertLine(page)).toHaveCount(1);
+		else await expect(row(page, typed)).toBeVisible();
+	});
+}
+
+// 저장하지 않은 글이 있을 때(시험 39·40·44): 고친 글, 바꾼 구역, 글이 있는 더하기 칸
+const UNSAVED = '버리면 안 되는 글은?';
+const KINDS: { id: string; start: (p: Page) => Promise<void>; kept: (p: Page) => Promise<void> }[] = [
+	{
+		id: 'an_edited_text',
+		start: async (p) => {
+			await openRow(p, A.text);
+			await field(p).fill(UNSAVED);
+		},
+		kept: (p) => expect(field(p)).toHaveValue(UNSAVED)
+	},
+	{
+		id: 'a_changed_zone',
+		start: async (p) => {
+			await openRow(p, A.text);
+			await zoneRadio(p, 'future').check({ force: true });
+		},
+		kept: (p) => expect(zoneRadio(p, 'future')).toBeChecked()
+	},
+	{
+		id: 'a_typed_add_field',
+		start: async (p) => {
+			await openAdd(p, 'past');
+			await field(p).fill(UNSAVED);
+		},
+		kept: (p) => expect(field(p)).toHaveValue(UNSAVED)
+	}
+];
+const WAYS: { id: string; rowOnly?: true; leave: (p: Page) => Promise<void>; then: (p: Page) => Promise<void> }[] = [
+	{ id: 'fold', rowOnly: true, leave: (p) => fold(p).click(), then: (p) => expect(row(p, A.text)).toBeFocused() },
+	{
+		id: 'escape',
+		rowOnly: true,
+		leave: async (p) => {
+			await fold(p).focus();
+			await p.keyboard.press('Escape');
+		},
+		then: (p) => expect(row(p, A.text)).toBeFocused()
+	},
+	{ id: 'another_row', leave: (p) => row(p, D.text).click(), then: (p) => expect(field(p)).toHaveValue(D.text) },
+	{ id: 'an_add_row', leave: (p) => addRow(p, 'future').click(), then: (p) => expect(field(p)).toHaveValue('') },
+	{ id: 'next', leave: (p) => next(p).click(), then: (p) => expect(stepHeading(p, STEP3)).toBeVisible() },
+	{ id: 'back', leave: (p) => backButton(p).click(), then: (p) => expect(stepHeading(p, STEP1)).toBeVisible() },
+	{
+		id: 'quit',
+		leave: (p) => quitButton(p).click(),
+		then: async (p) => {
+			// 저장한 적은 내용이 없으면 ×는 그만둘지 묻지 않고 시즌 탭으로 간다
+			await expect(p).toHaveURL(/\/seasons$/);
+			await expect(anySheet(p)).toHaveCount(0);
+		}
+	},
+	{ id: 'browser_back', leave: browserBack, then: (p) => expect(stepHeading(p, STEP2)).toHaveCount(0) }
+];
+/** 앱 안에서 들어온다: 브라우저 뒤로가 앱 안의 이동이 된다 */
+async function openFromSeasons(page: Page): Promise<void> {
+	await openCreate(page);
+	await page.goto('/seasons');
+	await newSeasonEntry(page).first().click();
+	await setCard(page, '연말 회고').click();
+	await next(page).click();
+	await expect(stepHeading(page, STEP2)).toBeVisible();
+}
+
+test.describe('unsaved text', () => {
+	for (const kind of KINDS) {
+		for (const way of WAYS.filter((x) => !x.rowOnly || kind.id !== 'a_typed_add_field')) {
+			test(`leaving_${kind.id}_by_${way.id}_asks_once_and_keep_editing_keeps_it`, async ({ page }) => {
+				await openFromSeasons(page);
+				await kind.start(page);
+				await way.leave(page);
+				await expect(discard(page)).toContainText(COPY.discardLine);
+				await expect(anySheet(page)).toHaveCount(1);
+				await inSheet(discard(page), '계속 고치기').click();
+				await expect(anySheet(page)).toHaveCount(0);
+				await expect(stepHeading(page, STEP2)).toBeVisible();
+				await kind.kept(page);
+				await way.leave(page);
+				await inSheet(discard(page), '버리기').click();
+				await way.then(page);
+				await expect(page.getByText(UNSAVED)).toHaveCount(0);
+				if (way.id === 'next') {
+					await backButton(page).click();
+					await expectOrder(page, ALL);
+				}
+			});
+		}
+	}
+
+	for (const way of WAYS) {
+		test(`leaving_an_unchanged_row_by_${way.id}_does_not_ask_to_discard`, async ({ page }) => {
+			await openFromSeasons(page);
 			await openRow(page, A.text);
-			await field(page).fill('버리면 안 되는 글은?');
-			await leave(page);
-			await expect(discard(page)).toContainText(COPY.discardLine);
-			await inSheet(discard(page), '계속 고치기').click();
+			await way.leave(page);
+			await way.then(page);
 			await expect(discard(page)).toHaveCount(0);
-			await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
-			await expect(stepHeading(page, STEP2)).toBeVisible();
-			await leave(page);
-			await inSheet(discard(page), '버리기').click();
-			await then(page);
-			await expect(page.getByText('버리면 안 되는 글은?')).toHaveCount(0);
 		});
 	}
 
-	test('changing_only_the_zone_also_asks_before_folding', async ({ page }) => {
+	test('quitting_after_a_saved_change_asks_to_discard_and_then_asks_to_stop_making_the_season', async ({ page }) => {
+		await openFromSeasons(page);
+		await openRow(page, D.text);
+		await field(page).fill('저장한 글은?');
+		await save(page).click();
+		await expect(row(page, '저장한 글은?')).toBeVisible();
+		await openRow(page, A.text);
+		await field(page).fill(UNSAVED);
+		await quitButton(page).click();
+		await inSheet(discard(page), '버리기').click();
+		await expect(sheet(page, COPY.quitTitle)).toBeVisible();
+		await expect(anySheet(page)).toHaveCount(1);
+		await expect(page).toHaveURL(/\/seasons\/new$/);
+	});
+
+	test('removing_an_edited_row_asks_first_and_undo_brings_back_the_saved_text', async ({ page }) => {
 		await openCreate(page);
 		await openRow(page, A.text);
-		await zoneRadio(page, 'future').check({ force: true });
-		await fold(page).click();
+		await field(page).fill(UNSAVED);
+		await remove(page).click();
+		await inSheet(discard(page), '계속 고치기').click();
+		await expect(field(page)).toHaveValue(UNSAVED);
+		await expect(toast(page, COPY.removed)).toHaveCount(0);
+		await remove(page).click();
 		await inSheet(discard(page), '버리기').click();
+		await expect(toast(page, COPY.removed)).toHaveCount(1);
+		await undo(page).click();
 		await expectOrder(page, ALL);
+		await expect(page.getByText(UNSAVED)).toHaveCount(0);
 	});
 });
 

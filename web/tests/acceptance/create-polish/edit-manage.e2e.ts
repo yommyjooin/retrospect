@@ -4,6 +4,7 @@
 // 순서는 ../flow-04/question-drag.e2e.ts, 두 번 누름의 자리는 list-double-press.e2e.ts가 본다.
 import { expect, test, type Page } from '@playwright/test';
 import { q, type FakeApi, type Reply, type SeedSeason } from '../flow-04/fake-api';
+import { manageButton, manageRow } from '../flow-04/helpers';
 import {
 	A,
 	ALL,
@@ -27,6 +28,7 @@ import {
 	anySwiped,
 	bodies,
 	boxOf,
+	browserBack,
 	deletes,
 	expectKept,
 	expectOrder,
@@ -37,6 +39,7 @@ import {
 	inSheet,
 	listHeading,
 	manageHeading,
+	motionDone,
 	openAdd,
 	openManage,
 	openRow,
@@ -69,6 +72,8 @@ const FAILURES: [string, Reply][] = [
 	['server_503', { status: 503, body: { error: 'unavailable' } }],
 	['connection_lost', { status: 0, abort: true }]
 ];
+/** 머리의 ← (이름은 명세에 없다) */
+const headBack = (p: Page) => p.getByRole('banner').getByRole('button').or(p.locator('header button')).first();
 const anyNotice = (p: Page) => p.getByRole('status').or(p.getByRole('alert')).filter({ hasText: /\S/ });
 
 async function deleteFromOpenRow(page: Page, text: string): Promise<void> {
@@ -229,13 +234,65 @@ test.describe('open row', () => {
 		await save(page).click();
 		await expect(page.getByText(COPY.lockedAnswered, { exact: true })).toHaveCount(1);
 		await expect(field(page)).toHaveCount(0);
-		await expect(page.getByText('늦게 고친 글은?')).toHaveCount(0);
+		await expect(page.locator('textarea'), '글은 저장된 글로 돌아간다').toHaveValue(A.text);
 		await expect(zoneRadio(page, 'present'), '고른 구역은 남는다').toBeChecked();
 		await save(page).click();
 		await expect(row(page, A.text)).toBeVisible();
 		expect(bodies(patches(api))).toEqual([{ text: '늦게 고친 글은?', zone: 'present' }, { zone: 'present' }]);
 		await expectOrder(page, [B, C, D, E, A, F].map((x) => x.text));
 	});
+
+	test('after_an_answer_locked_the_edited_text_folding_does_not_ask_to_discard', async ({ page }) => {
+		const api = await openManage(page);
+		await openRow(page, A.text);
+		await field(page).fill('늦게 고친 글은?');
+		const saved = api.season.questions.find((x) => x.id === A.id);
+		if (saved) saved.has_answers = true;
+		await save(page).click();
+		await expect(page.locator('textarea')).toHaveValue(A.text);
+		await expect(page.getByText(COPY.lockedAnswered, { exact: true })).toHaveCount(1);
+		await expect(page.getByText(/답이 생겨서/)).toHaveCount(0);
+		await fold(page).click();
+		await expect(row(page, A.text)).toBeFocused();
+		await expect(anySheet(page)).toHaveCount(0);
+		expect(patches(api)).toHaveLength(1);
+		// 답이 달린 질문도 시즌 주인은 지운다(시험 49)
+		await deleteFromOpenRow(page, A.text);
+		await expect(page.getByText(A.text, { exact: true })).toHaveCount(0);
+		expect(deletes(api)).toHaveLength(1);
+	});
+
+	for (const [error, line] of [
+		['season_revealed', COPY.lockedRevealed],
+		['season_closed', COPY.lockedClosed]
+	] as const) {
+		test(`a_save_refused_by_${error}_locks_the_open_row_says_why_once_and_leaves_without_asking`, async ({ page }) => {
+			const api = await openManage(page);
+			await openRow(page, A.text);
+			await field(page).fill('늦게 도착한 글은?');
+			if (error === 'season_closed') api.season.closed = true;
+			else api.season.reveal_at = '2026-12-08T09:59:00+09:00';
+			await save(page).click();
+			await expect.poll(() => patches(api).length).toBe(1);
+			await expect(page.getByText(line, { exact: true })).toHaveCount(1);
+			await expect(page.locator('textarea'), '글은 저장된 글로 돌아간다').toHaveValue(A.text);
+			await expect(save(page)).toHaveCount(0);
+			await expect(page.getByText(COPY.addRefused)).toHaveCount(0);
+			await headBack(page).click();
+			await expect(manageHeading(page)).toBeVisible();
+			await expect(anySheet(page)).toHaveCount(0);
+		});
+
+		test(`an_add_refused_by_${error}_says_so_under_the_field_and_keeps_the_text`, async ({ page }) => {
+			const api = await openManage(page);
+			await openAdd(page, 'past');
+			await field(page).fill('늦게 도착한 새 글은?');
+			api.on(POST, refuse(error));
+			await addButton(page).click();
+			await expect(alertLine(page)).toHaveText(COPY.addRefused);
+			await expect(field(page)).toHaveValue('늦게 도착한 새 글은?');
+		});
+	}
 
 	test('a_question_removed_on_another_device_shows_the_reopen_line', async ({ page }) => {
 		const api = await openManage(page);
@@ -247,19 +304,63 @@ test.describe('open row', () => {
 		expect(patches(api)).toHaveLength(1);
 	});
 
-	test('leaving_the_screen_with_an_edited_row_asks_first', async ({ page }) => {
-		const api = await openManage(page);
+	for (const [id, start] of [
+		['an_edited_row', (p: Page) => openRow(p, A.text)],
+		['a_typed_add_field', (p: Page) => openAdd(p, 'past')]
+	] as const) {
+		for (const [way, leave] of [
+			['the_head_arrow', (p: Page) => headBack(p).click()],
+			['browser_back', browserBack]
+		] as const) {
+			test(`leaving_${id}_by_${way}_asks_once_and_discard_goes_there`, async ({ page }) => {
+				const api = await openManage(page);
+				// 마당에서 앱 안으로 들어온다: 브라우저 뒤로가 앱 안의 이동이 된다
+				await page.goto(`/i/${api.season.invite_code}`);
+				await manageButton(page).click();
+				await manageRow(page, '질문').click();
+				await expect(listHeading(page)).toBeVisible();
+				await start(page);
+				await field(page).fill('버리면 안 되는 글은?');
+				await leave(page);
+				await expect(sheet(page, COPY.discardTitle)).toBeVisible();
+				await expect(anySheet(page)).toHaveCount(1);
+				await inSheet(sheet(page, COPY.discardTitle), '계속 고치기').click();
+				await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
+				await leave(page);
+				await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
+				await expect(listHeading(page)).toHaveCount(0);
+				if (way === 'the_head_arrow') await expect(manageHeading(page)).toBeVisible();
+				expect(writes(api)).toHaveLength(0);
+			});
+		}
+	}
+
+	test('leaving_with_an_unchanged_open_row_asks_nothing', async ({ page }) => {
+		await openManage(page);
 		await openRow(page, A.text);
-		await field(page).fill('버리면 안 되는 글은?');
-		const back = page.getByRole('banner').getByRole('button').or(page.locator('header button')).first();
-		await back.click();
-		await inSheet(sheet(page, COPY.discardTitle), '계속 고치기').click();
-		await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
-		await back.click();
-		await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
+		await headBack(page).click();
 		await expect(manageHeading(page)).toBeVisible();
-		expect(writes(api)).toHaveLength(0);
+		await expect(anySheet(page)).toHaveCount(0);
 	});
+
+
+	for (const [id, to] of [
+		['another_row', (p: Page) => row(p, D.text)],
+		['another_add_row', (p: Page) => addRow(p, 'future')]
+	] as const) {
+		test(`leaving_a_typed_add_field_for_${id}_asks_and_keep_editing_keeps_the_text`, async ({ page }) => {
+			const api = await openManage(page);
+			await openAdd(page, 'past');
+			await field(page).fill('버리면 안 되는 새 글은?');
+			await to(page).click();
+			await inSheet(sheet(page, COPY.discardTitle), '계속 고치기').click();
+			await expect(field(page)).toHaveValue('버리면 안 되는 새 글은?');
+			await to(page).click();
+			await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
+			await expect(field(page)).toHaveValue(id === 'another_row' ? D.text : '');
+			expect(writes(api)).toHaveLength(0);
+		});
+	}
 
 	test('pressing_another_row_with_an_edited_row_open_asks_and_discard_opens_that_row', async ({ page }) => {
 		const api = await openManage(page);
@@ -320,6 +421,69 @@ test.describe('deleting', () => {
 			await expectOrder(page, ALL.slice(1));
 		});
 	}
+
+	for (const result of ['succeeds', 'fails'] as const) {
+		test(`the_delete_sheet_cannot_be_closed_until_the_answer_and_then_${result}`, async ({ page }) => {
+			const api = await openManage(page);
+			let release = () => {};
+			const opened = new Promise<void>((r) => (release = r));
+			api.on(DELETE, async (c, a) => {
+				await opened;
+				return result === 'fails' ? { status: 503, body: { error: 'unavailable' } } : a.defaultReply(c);
+			});
+			await deleteFromOpenRow(page, A.text);
+			await expect.poll(() => deletes(api).length).toBe(1);
+			// 꺼진 단추도 눌러 본다: 기다리지 않고 바로 누름을 보낸다
+			for (const name of ['그대로 두기', '닫기', '지우기']) {
+				await inSheet(confirm(page), name).evaluateAll((els) => {
+					for (const el of els) (el as HTMLElement).click();
+				});
+			}
+			await page.mouse.click(8, 8);
+			await page.keyboard.press('Escape');
+			await frames(page, 20);
+			await motionDone(page);
+			await expect(confirm(page), '응답 전에는 시트가 닫히지 않는다').toBeVisible();
+			release();
+			await expect(confirm(page)).toHaveCount(0);
+			if (result === 'succeeds') {
+				await expect(toast(page, COPY.deleted)).toHaveCount(1);
+				await expect(page.getByText(A.text, { exact: true })).toHaveCount(0);
+			} else {
+				await expect(anyNotice(page)).toHaveCount(1);
+				await expectKept(page, A.text);
+			}
+			expect(writes(api)).toHaveLength(1);
+		});
+	}
+
+	test('deleting_an_edited_row_shows_only_the_delete_sheet_and_keep_keeps_the_text', async ({ page }) => {
+		const api = await openManage(page);
+		await openRow(page, A.text);
+		await field(page).fill('버리면 안 되는 글은?');
+		await del(page).click();
+		await expect(confirm(page)).toBeVisible();
+		await expect(anySheet(page)).toHaveCount(1);
+		await inSheet(confirm(page), '그대로 두기').click();
+		await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
+		await del(page).click();
+		await inSheet(confirm(page), '지우기').click();
+		await expect(toast(page, COPY.deleted)).toHaveCount(1);
+		await expect(anySheet(page)).toHaveCount(0);
+		expect(writes(api)).toHaveLength(1);
+	});
+
+	test('deleting_another_row_by_swiping_keeps_the_unsaved_text', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', CHROMIUM_TOUCH);
+		const api = await openManage(page);
+		await openRow(page, D.text);
+		await field(page).fill('버리면 안 되는 글은?');
+		await swipe(page, A.text, 0.7);
+		await inSheet(confirm(page), '지우기').click();
+		await expect(page.getByText(A.text, { exact: true })).toHaveCount(0);
+		await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
+		expect(deletes(api)).toHaveLength(1);
+	});
 
 	test('deleting_an_answered_question_from_the_open_row_says_where_the_answers_stay', async ({ page }) => {
 		const api = await openManage(page);
@@ -393,6 +557,40 @@ test.describe('archiving', () => {
 		});
 	}
 
+	test('archiving_an_edited_row_asks_to_discard_first_and_then_sends_one_archive', async ({ page }) => {
+		const api = await openManage(page);
+		await openRow(page, A.text);
+		await field(page).fill('버리면 안 되는 글은?');
+		await archive(page).click();
+		await inSheet(sheet(page, COPY.discardTitle), '계속 고치기').click();
+		await expect(anySheet(page)).toHaveCount(0);
+		await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
+		expect(writes(api)).toHaveLength(0);
+		await archive(page).click();
+		await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
+		await expect(toast(page, COPY.archived)).toHaveCount(1);
+		await expect(row(page, A.text)).toHaveCount(0);
+		await expect(page.getByText(A.text, { exact: true }), '저장된 글로 보관된다').toBeVisible();
+		expect(bodies(writes(api))).toEqual([{ archived: true }]);
+	});
+
+	test('swiping_another_row_to_archive_with_unsaved_text_asks_to_discard_first', async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', CHROMIUM_TOUCH);
+		const api = await openManage(page);
+		await openRow(page, D.text);
+		await field(page).fill('버리면 안 되는 글은?');
+		await swipe(page, B.text, 0.7);
+		await inSheet(sheet(page, COPY.discardTitle), '계속 고치기').click();
+		await expect(field(page)).toHaveValue('버리면 안 되는 글은?');
+		expect(writes(api)).toHaveLength(0);
+		await swipe(page, B.text, 0.7);
+		await inSheet(sheet(page, COPY.discardTitle), '버리기').click();
+		await expect(toast(page, COPY.archived)).toHaveCount(1);
+		expect(patches(api).map((c) => [c.path, c.body])).toEqual([
+			[`/seasons/${api.season.id}/questions/${B.id}`, { archived: true }]
+		]);
+	});
+
 	test('an_unanswered_question_can_be_archived_from_the_open_row', async ({ page }) => {
 		const api = await openManage(page);
 		await archiveFromOpenRow(page, A.text);
@@ -434,6 +632,30 @@ test.describe('archiving', () => {
 		await expect(showAgain(page)).toHaveCount(2);
 		await showAgain(page).first().click();
 		await expect.poll(() => bodies(patches(api)).at(-1)).toEqual({ archived: false });
+	});
+
+	test('while_an_undo_request_waits_another_row_cannot_be_saved', async ({ page }) => {
+		const api = await openManage(page);
+		await archiveFromOpenRow(page, B.text);
+		await expect(undo(page)).toBeVisible();
+		let release = () => {};
+		const opened = new Promise<void>((r) => (release = r));
+		api.on(PATCH, async (c, a) => {
+			if ((c.body as { archived?: boolean }).archived === false) await opened;
+			return a.defaultReply(c);
+		});
+		await openRow(page, D.text);
+		await field(page).fill('되돌리는 동안 고친 글은?');
+		await undo(page).click();
+		await expect.poll(() => patches(api).length).toBe(2);
+		await save(page).evaluate((el) => (el as HTMLButtonElement).click());
+		await frames(page);
+		expect(bodies(patches(api)), '요청 중에는 [저장]이 보내지 않는다').toEqual([{ archived: true }, { archived: false }]);
+		release();
+		await expect(row(page, B.text)).toBeVisible();
+		await expect(field(page)).toHaveValue('되돌리는 동안 고친 글은?');
+		await save(page).click();
+		await expect.poll(() => bodies(patches(api)).at(-1)).toEqual({ text: '되돌리는 동안 고친 글은?' });
 	});
 
 	test('undo_refused_at_thirty_shows_the_thirty_sentence', async ({ page }) => {
@@ -595,16 +817,6 @@ test.describe('by season stage', () => {
 		expect(deletes(api)).toHaveLength(1);
 	});
 
-	test('a_save_refused_because_the_season_was_revealed_meanwhile_shows_one_line', async ({ page }) => {
-		const api = await openManage(page);
-		await openRow(page, A.text);
-		await field(page).fill('공개 뒤에 도착한 글은?');
-		api.season.reveal_at = '2026-12-08T09:59:00+09:00';
-		await save(page).click();
-		await expect.poll(() => patches(api).length).toBe(1);
-		await expect(anyNotice(page)).toHaveCount(1);
-		expect(api.season.questions.find((x) => x.id === A.id)?.text).toBe(A.text);
-	});
 });
 
 test.describe('computer', () => {

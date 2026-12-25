@@ -226,7 +226,7 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 
 ### #737 시즌 주인의 질문 목록 (2026-12-25, test-designer)
 
-명세: `docs/design/flows/10-season-manage.md` "질문 목록 (만들기 2단계·관리, 12-24 #737 안 A)", 문구 표, 시험 1–38. 문구 `docs/content/737f-season-manage-copy.md`. 계약 `seasons.md`.
+명세: `docs/design/flows/10-season-manage.md` "질문 목록 (만들기 2단계·관리, 12-24 #737 안 A)", 문구 표, 시험 1–50. 문구 `docs/content/737f-season-manage-copy.md`. 계약 `seasons.md`.
 파일: 순서 = `question-drag.e2e.ts`(순), 만들기 = `../create-polish/edit-create.e2e.ts`(만), 관리 = `../create-polish/edit-manage.e2e.ts`(관), 두 번 누름 = `../create-polish/list-double-press.e2e.ts`(두). 만들기와 관리에서 같은 성질은 `create_`·`manage_`로 나란히 돈다.
 
 구현이 맞춰야 할 공개 이름:
@@ -256,15 +256,15 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | 9 | (순) `…_long_press_then_drag_moves_the_row_and_stores_the_order` |
 | 10 | (순) `…_a_short_press_opens_the_row_and_a_long_press_without_moving_does_not`, `…_moving_before_the_long_press_threshold_does_not_lift_the_row` |
 | 11 | (순) `…_a_drag_into_another_zone_stops_at_the_end_of_its_own_zone`, `…_a_drag_up_into_another_zone_…` |
-| 12 | (순) `a_failed_drag_waits_at_the_dropped_place_then_returns_with_one_toast` |
+| 12 | (순) `a_dragged_row_stays_at_the_dropped_place_until_the_answer_and_then_{fails,succeeds}__motion_{no-preference,reduce}` |
 | 13 | (순) `…_first_row_has_no_up_last_row_has_no_down_and_a_lone_row_has_neither` |
 | 14 | (순) `move_sends_only_zone_index_keeps_the_typed_text_and_save_then_sends_only_text` |
 | 15 | (순) `a_failed_move_returns_the_row_and_keeps_it_open_with_the_typed_text` |
 | 16 | (순) `a_failed_save_after_a_move_keeps_the_new_place_and_save_works_again` |
 | 17 | (순) `…_folding_after_a_move_discards_the_text_and_the_zone_but_not_the_order` |
-| 18 | (만) `leaving_an_edited_row_by_…`(여섯 길), (관) `pressing_another_row_with_an_edited_row_open_asks_…`, `leaving_the_screen_with_an_edited_row_asks_first` |
+| 18 | 39–41과 같은 시험, (관) `pressing_another_row_with_an_edited_row_open_asks_…` |
 | 19, 20 | (관) `the_text_of_an_{answered,contributed}_question_is_locked_…`, `only_a_contributed_row_shows_who_added_it_…`, `a_contributed_unanswered_question_is_deleted_by_swiping` |
-| 21 | (관) `an_answer_that_arrived_meanwhile_locks_the_open_row_with_the_saved_text_and_keeps_the_zone` |
+| 21 | (관) `an_answer_that_arrived_meanwhile_locks_the_open_row_with_the_saved_text_and_keeps_the_zone`, `after_an_answer_locked_the_edited_text_folding_does_not_ask_to_discard` |
 | 22 | (만) `removing_by_{…}_happens_at_once_and_undo_returns_the_row_to_its_place` |
 | 23 | (만) `removing_every_row_leaves_three_add_rows_and_next_shows_one_error_that_undo_clears` |
 | 24 | (관) "the last visible question" 묶음 |
@@ -272,7 +272,7 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | 27 | (관) `a_refusal_because_of_someones_only_answer_keeps_the_row_without_undo` |
 | 28 | (관) `the_open_row_only_offers_archive_delete_and_fold_with_the_reason__…`, (순) `a_long_press_lifts_nothing_and_there_are_no_move_buttons__…` |
 | 29 | (두) `a_second_{tap,mouse}_at_the_same_place_…`, `a_second_tap_at_the_swiped_button_deletes_nothing__…` |
-| 30 | (두) `buttons_that_open_a_sheet_are_right_of_the_center_…`, `the_last_question_guide_has_its_season_button_left_of_the_center__…`, `swiped_buttons_are_right_of_the_center__…` |
+| 30 | (두) `buttons_that_open_a_sheet_are_right_of_the_center_…`, `the_last_question_guide_has_its_season_button_left_of_the_center__…`, `swiped_buttons_are_right_of_the_center__…`, `pressing_remove_twice_on_an_edited_new_row_does_not_discard_it__…` |
 | 31 | (두) "keyboard" 묶음 |
 | 32 | (두) "one request for two presses" 묶음 |
 | 33 | (관) `the_past_add_row_sends_text_and_zone_once_…`, `a_refused_add_keeps_the_field_and_the_text_with_one_line__…`, (만) `the_add_row_of_…` |
@@ -280,6 +280,18 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 | 36 | (만) `the_last_add_field_and_its_buttons_are_not_covered__{390,320}`, `the_last_open_row_and_its_buttons_are_not_covered__{390,320}` |
 | 37 | (만) `closed_rows_expose_no_remove_button_to_the_tree_or_to_tab`, 밀면 있음은 `…_by_the_swiped_button_…` |
 | 38 | (관) `tab_and_the_screen_follow_the_same_button_order`, (만) `tab_goes_text_zone_save_fold_move_then_remove_and_escape_folds` |
+| 39, 40 | (만) `leaving_{an_edited_text,a_changed_zone,a_typed_add_field}_by_{fold,escape,another_row,an_add_row,next,back,quit,browser_back}_asks_once_and_keep_editing_keeps_it`, `quitting_after_a_saved_change_asks_to_discard_and_then_asks_to_stop_making_the_season`, `removing_an_edited_row_asks_first_…` |
+| 41 | (관) `leaving_{an_edited_row,a_typed_add_field}_by_{the_head_arrow,browser_back}_asks_once_and_discard_goes_there` |
+| 42 | (관) `archiving_an_edited_row_asks_to_discard_first_…`, `swiping_another_row_to_archive_with_unsaved_text_…` |
+| 43 | (관) `deleting_an_edited_row_shows_only_the_delete_sheet_…`, `deleting_another_row_by_swiping_keeps_the_unsaved_text` |
+| 44 | (만) `leaving_an_unchanged_row_by_…_does_not_ask_to_discard`, (관) `leaving_with_an_unchanged_open_row_asks_nothing` |
+| 45 | (관) `the_delete_sheet_cannot_be_closed_until_the_answer_and_then_{succeeds,fails}` |
+| 46 | (순) `a_second_finger_on_another_row_is_ignored_while_the_first_row_is_held__{long_press_and_drag,swipe,tap}`(Chromium만) |
+| 47, 48 | (순) `a_move_refused_by_{season_revealed,season_closed}_…`, (관) `a_save_refused_by_{…}_…`, `an_add_refused_by_{…}_…` |
+| 49 | (관) `after_an_answer_locked_the_edited_text_folding_does_not_ask_to_discard`(이어서 지우기까지) |
+| 50 | (관) `deleting_still_works_after_reveal`, `archiving_offers_undo_…__after_reveal` |
+
+번호 문장이 없는 것: 같은 글 = 계약 "질문 비교 키"(만들기) → (만) `texts_that_differ_only_by_{a_plus_sign,letter_case,a_currency_sign,a_hyphen,a_fullwidth_question_mark}_…`. 요청 중 × 되돌리기 → (관) `while_an_undo_request_waits_another_row_cannot_be_saved`. 관리의 다른 줄·다른 더하기 줄로 떠남 → (관) `pressing_another_row_…`, `leaving_a_typed_add_field_for_{another_row,another_add_row}_…`.
 
 없애거나 바꾼 옛 시험:
 

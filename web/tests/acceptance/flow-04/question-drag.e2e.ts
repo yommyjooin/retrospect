@@ -23,6 +23,7 @@ import {
 	WHERE,
 	alertLine,
 	anySheet,
+	anySwiped,
 	bodies,
 	boxOf,
 	drag,
@@ -32,6 +33,7 @@ import {
 	frames,
 	inList,
 	inSheet,
+	motionDone,
 	mouseDrag,
 	open,
 	openCreate,
@@ -45,6 +47,8 @@ import {
 	swipe,
 	toast,
 	touch,
+	twoFingerDrag,
+	watchAbove,
 	writes,
 	zoneRadio,
 	type Where
@@ -323,38 +327,85 @@ test.describe('manage: moving an edited open row', () => {
 		expect(bodies(patches(api))).toEqual([{ zone_index: 2 }]);
 	});
 
-	test('a_reveal_that_passed_while_the_row_was_open_refuses_the_move_and_the_row_returns', async ({ page }) => {
-		const api = await openManage(page);
-		await openRow(page, A.text);
-		api.on(PATCH, (c) =>
-			'zone_index' in (c.body as object) ? { status: 409, body: { error: 'season_revealed' } } : undefined
-		);
-		await down(page).click();
-		await expect.poll(() => patches(api).length).toBe(1);
-		await expectOrder(page, ALL);
-		await expect(page.getByRole('status').or(page.getByRole('alert')).filter({ hasText: /\S/ })).toHaveCount(1);
-	});
+	for (const [error, line] of [
+		['season_revealed', COPY.lockedRevealed],
+		['season_closed', COPY.lockedClosed]
+	] as const) {
+		test(`a_move_refused_by_${error}_returns_the_row_and_says_why_once`, async ({ page }) => {
+			const api = await openManage(page);
+			await openRow(page, A.text);
+			if (error === 'season_closed') api.season.closed = true;
+			else api.season.reveal_at = '2026-12-08T09:59:00+09:00';
+			await down(page).click();
+			await expect.poll(() => patches(api).length).toBe(1);
+			await expect(page.getByText(line, { exact: true })).toHaveCount(1);
+			await expectOrder(page, ALL);
+			await expect(page.getByText(COPY.addRefused)).toHaveCount(0);
+		});
+	}
 });
 
 test.describe('manage: finger drag and the server', () => {
 	test.skip(({ browserName }) => browserName !== 'chromium', CHROMIUM_TOUCH);
 
-	test('a_failed_drag_waits_at_the_dropped_place_then_returns_with_one_toast', async ({ page }) => {
-		const api = await openManage(page);
-		let release = () => {};
-		const opened = new Promise<void>((r) => (release = r));
-		api.on(PATCH, async () => {
-			await opened;
-			return FAIL;
+	for (const motion of ['no-preference', 'reduce'] as const) {
+		for (const result of ['fails', 'succeeds'] as const) {
+			test(`a_dragged_row_stays_at_the_dropped_place_until_the_answer_and_then_${result}__motion_${motion}`, async ({
+				page
+			}) => {
+				await page.emulateMedia({ reducedMotion: motion });
+				const api = await openManage(page);
+				let release = () => {};
+				const opened = new Promise<void>((r) => (release = r));
+				api.on(PATCH, async (c, a) => {
+					await opened;
+					return result === 'fails' ? FAIL : a.defaultReply(c);
+				});
+				await drag(page, A.text, 'after', C.text);
+				await expect.poll(() => bodies(patches(api))).toEqual([{ zone_index: 3 }]);
+				// 놓은 뒤의 움직임이 다 끝난 뒤에도 놓은 자리다(움직이는 중에 재면 돌아가는 줄도 맞아 보인다)
+				await motionDone(page);
+				const stop = await watchAbove(page, C.text, A.text);
+				await frames(page, 30);
+				if (result === 'succeeds') {
+					release();
+					await expect.poll(() => savedOrder(api)).toEqual(MOVED);
+					await frames(page, 10);
+					await motionDone(page);
+				}
+				const seen = await stop();
+				expect(seen.length).toBeGreaterThan(20);
+				expect(seen, '한 번도 원래 자리로 가지 않는다').not.toContain(false);
+				if (result === 'fails') {
+					release();
+					await expect(toast(page, COPY.moveFailed)).toHaveCount(1);
+					await motionDone(page);
+				}
+				await expectOrder(page, result === 'fails' ? ALL : MOVED);
+				expect(patches(api)).toHaveLength(1);
+			});
+		}
+	}
+
+	for (const kind of ['long_press_and_drag', 'swipe', 'tap'] as const) {
+		test(`a_second_finger_on_another_row_is_ignored_while_the_first_row_is_held__${kind}`, async ({ page }) => {
+			const api = await openManage(page);
+			await twoFingerDrag(page, { text: A.text, after: C.text }, { text: D.text, kind }, async () => {
+				await frames(page, 20);
+				expect(writes(api), '둘째 손가락을 떼도 든 줄이 놓이지 않는다').toHaveLength(0);
+				await expect(fold(page)).toHaveCount(0);
+				await expect(anySwiped(page)).toHaveCount(0);
+			});
+			await expect.poll(() => savedOrder(api)).toEqual(MOVED);
+			await expectOrder(page, MOVED);
+			await frames(page, 20);
+			await expect(fold(page)).toHaveCount(0);
+			await expect(anySheet(page)).toHaveCount(0);
+			expect(patches(api).map((c) => [c.path, c.body])).toEqual([
+				[`/seasons/${api.season.id}/questions/${A.id}`, { zone_index: 3 }]
+			]);
 		});
-		await drag(page, A.text, 'after', C.text);
-		await expect.poll(() => bodies(patches(api))).toEqual([{ zone_index: 3 }]);
-		await expectOrder(page, MOVED, '응답 전에는 놓은 자리에 있다');
-		release();
-		await expect(toast(page, COPY.moveFailed)).toHaveCount(1);
-		await expectOrder(page, ALL);
-		expect(patches(api)).toHaveLength(1);
-	});
+	}
 
 	test('while_a_move_request_waits_other_rows_cannot_be_swiped_or_dragged', async ({ page }) => {
 		const api = await openManage(page);
