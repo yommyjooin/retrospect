@@ -111,6 +111,15 @@ export function moveToZoneIndex(list: readonly DraftQuestion[], key: number, toI
 }
 
 /** 글자 수(코드 포인트, 계약 문자 수와 같은 셈) */
+/** 같은 글 비교용: 공백·띄어쓰기·문장부호를 빼고 견준다(05 Q5-17, 서버와 같은 뜻) */
+export const questionKey = (text: string): string => text.normalize('NFC').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+
+/** 목록에 있는 다른 질문(except 빼고)과 같은 글인가 */
+export function hasSameQuestion(list: readonly DraftQuestion[], text: string, except?: number): boolean {
+	const key = questionKey(text);
+	return key !== '' && list.some((x) => x.key !== except && questionKey(x.text) === key);
+}
+
 export const charCount = (s: string) => [...s].length;
 
 export function clampText(s: string, max: number): string {

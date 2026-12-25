@@ -118,7 +118,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="swipe" class:on={enabled} bind:this={root} onpointerdown={down} onclickcapture={clickCapture}>
 	{#if enabled}
-		<div class="act" inert={!revealed && dragging === null} style:width="{ACTION_W}px">
+		<div class="act" inert={!revealed && dragging === null} aria-hidden={!revealed && dragging === null ? 'true' : undefined} style:width="{ACTION_W}px">
 			<button type="button" aria-label={actionName} tabindex={revealed ? 0 : -1} onclick={onaction}>{actionLabel}</button>
 		</div>
 	{/if}

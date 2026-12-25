@@ -3,6 +3,7 @@ import {
 	createBody,
 	defaultTitle,
 	draftQuestion,
+	hasSameQuestion,
 	draftRevealQuestion,
 	insertAtZoneEnd,
 	insertAtZoneIndex,
@@ -116,5 +117,16 @@ describe('공개 시각(서울)', () => {
 		expect(seoulInstant('2026-12-31', '21:30')).toBe(Date.parse('2026-12-31T21:30:00+09:00'));
 		expect(timeLabel(Date.parse('2026-12-25T19:00:00+09:00'))).toBe('저녁 7시');
 		expect(timeLabel(Date.parse('2026-12-25T09:30:00+09:00'))).toBe('아침 9시 30분');
+	});
+});
+
+describe('hasSameQuestion: 공백·문장부호를 무시한 같은 글(05 Q5-17)', () => {
+	const list = [draftQuestion('지난날 첫 질문은?', 'past'), draftQuestion('다른 질문', 'present')];
+	it('공백·문장부호만 다르면 같다', () => {
+		expect(hasSameQuestion(list, ' 지난날 첫 질문은 ')).toBe(true);
+		expect(hasSameQuestion(list, '지난날 둘째 질문은 ?')).toBe(false);
+	});
+	it('자기 자신은 뺀다', () => {
+		expect(hasSameQuestion(list, '지난날 첫 질문은?', list[0]!.key)).toBe(false);
 	});
 });

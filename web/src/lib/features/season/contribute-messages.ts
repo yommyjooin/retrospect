@@ -46,7 +46,7 @@ export const contributeMessages = {
 	/** 시즌 주인 줄의 단추(flows 10 "질문 목록", 가안: content-writer 확정 전) */
 	actionName: { delete: '지우기', remove: '빼기', archive: '보관하기' },
 	/** 밀어서 드러나는 단추 */
-	swipeName: { delete: '지우기', remove: '빼기', archive: '보관' },
+	swipeName: { delete: '지우기', remove: '빼기', archive: '보관하기' },
 	/** 옮기기 실패(끊김·5xx) 토스트(문구 10, 가안) */
 	moveFail: '순서를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.',
 	moveUp: '위로 옮기기',

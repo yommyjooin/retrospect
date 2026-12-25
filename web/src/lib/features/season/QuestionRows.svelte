@@ -105,6 +105,12 @@
 		document.getElementById(`${uid}-r-${id}`)?.focus({ preventScroll: false });
 	}
 
+	/** 열린 줄·더하기 칸이 단추까지 다 보이게 스크롤한다(아래 고정 버튼은 `--rows-bottom`). 이미 다 보이면 움직이지 않는다. 키보드가 떠 있으면 글 칸이 먼저 보이게 둔다 */
+	function showWhole(el: HTMLElement | null | undefined) {
+		if (!el) return;
+		el.scrollIntoView({ block: 'nearest' });
+	}
+
 	function openFor(r: ListRow) {
 		if (busy || !abilitiesOf(r, open).openable) return;
 		guard(() => {
@@ -113,7 +119,16 @@
 			d.openId = r.id;
 			d.draftText = r.text;
 			d.draftZone = r.zone;
-			void tick().then(() => document.getElementById(`${uid}-f-${r.id}`)?.focus());
+			// 글을 고칠 수 없으면 포커스는 구역 고르기(고른 구역)로 간다(flows 10 포커스 1)
+			const ab = abilitiesOf(r, open);
+			void tick().then(() => {
+				const box = document.getElementById(`${uid}-o-${r.id}`);
+				const el = ab.text
+					? document.getElementById(`${uid}-f-${r.id}`)
+					: box?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+				el?.focus({ preventScroll: true });
+				showWhole(box);
+			});
 		});
 	}
 
@@ -133,7 +148,10 @@
 			revealedId = null;
 			d.addZone = zone;
 			d.addText = '';
-			void tick().then(() => document.getElementById(`${uid}-a-${zone}`)?.focus());
+			void tick().then(() => {
+				document.getElementById(`${uid}-a-${zone}`)?.focus({ preventScroll: true });
+				showWhole(document.getElementById(`${uid}-ac-${zone}`));
+			});
 		});
 	}
 
@@ -456,6 +474,13 @@
 		return { row: next?.id ?? null, zone: r.zone };
 	}
 
+	/** 시트를 닫으면 포커스는 시트를 연 단추로, 밀기로 열었으면 제자리로 돌아온 닫힌 줄로(flows 10 포커스 6) */
+	function closeConfirm() {
+		const id = confirm?.id ?? null;
+		confirm = null;
+		if (id !== null && d.openId !== id) void tick().then(() => focusRow(id));
+	}
+
 	async function submitDelete() {
 		const c = confirm;
 		if (busy || c === null) return;
@@ -515,6 +540,15 @@
 		e.stopPropagation();
 	}
 
+	/** 열린 줄 밖(Tab으로 나간 뒤)에서 누른 Esc도 [접기]와 같다. 시트가 떠 있으면 시트 몫이다 */
+	function onWindowKey(e: KeyboardEvent) {
+		swallowOutside = false;
+		if (e.key === 'Escape' && !e.defaultPrevented && d.openId !== null && !document.querySelector('[role="dialog"][aria-modal="true"]')) {
+			e.preventDefault();
+			fold();
+		}
+	}
+
 	function onRowKey(e: KeyboardEvent) {
 		if (e.key === 'Escape' && !e.defaultPrevented) {
 			e.preventDefault();
@@ -548,7 +582,7 @@
 							{@const zoneCount = rows.filter((x) => x.zone === r.zone).length}
 							{@const at = rows.filter((x) => x.zone === r.zone).findIndex((x) => x.id === r.id)}
 							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-							<div class="card openrow" role="group" aria-label={m.openRowName(r.text)} onkeydown={onRowKey}>
+							<div class="card openrow" id="{uid}-o-{r.id}" role="group" aria-label={m.openRowName(r.text)} onkeydown={onRowKey}>
 								<label class="lbl" for="{uid}-f-{r.id}">{m.questionLabel}</label>
 								<textarea
 									id="{uid}-f-{r.id}"
@@ -565,18 +599,13 @@
 								{#if reason}<p class="by lock">{reason}</p>{/if}
 								{#if ab.zone}<ZonePicker bind:value={d.draftZone} label={m.zoneLabel} />{/if}
 								{#if fieldError?.key === r.id}<p class="error" id="{uid}-e-{r.id}" role="alert">{fieldError.text}</p>{/if}
-								<!-- 단추 자리: 시트를 여는 단추(보관하기·지우기·접기)는 오른쪽 반 칸, 저장·옮기기는 왼쪽 반 칸(#732 두 번 누름). Tab 순서는 저장 → 접기 → 보관하기·지우기 → 옮기기 -->
+								<!-- 단추 자리: 시트를 여는 단추(보관하기·지우기·접기)는 오른쪽 반 칸, 저장·옮기기는 왼쪽 반 칸(#732 두 번 누름). 첫 줄 [저장] [접기], 둘째 줄 왼쪽 옮기기 오른쪽 보관하기·지우기. 보이는 차례 = Tab 차례(저장 → 접기 → 위로 → 아래로 → 보관하기 → 지우기) -->
 								{#if r.archiveNote && ab.actions.includes('archive')}<p class="by">{r.archiveNote}</p>{/if}
-								<div class="acts grid" class:two={ab.movable && zoneCount > 1}>
+								<div class="acts grid">
 									{#if ab.text || ab.zone}
 										<button type="button" class="pill go sv" disabled={busy} onclick={submitSave}>{m.save}</button>
 									{/if}
-									<span class="rt">
-										<button type="button" class="link fd" disabled={busy} onclick={fold}>{m.fold}</button>
-										{#each ab.actions as act (act)}
-											<button type="button" class="link err del" disabled={busy} onclick={() => runAction(r.id, act)}>{m.actionName[act]}</button>
-										{/each}
-									</span>
+									<button type="button" class="link fd" disabled={busy} onclick={fold}>{m.fold}</button>
 									{#if ab.movable && zoneCount > 1}
 										<span class="mv">
 											{#if at > 0}
@@ -587,6 +616,11 @@
 											{/if}
 										</span>
 									{/if}
+									<span class="rt">
+										{#each ab.actions as act (act)}
+											<button type="button" class="link err del" disabled={busy} onclick={() => runAction(r.id, act)}>{m.actionName[act]}</button>
+										{/each}
+									</span>
 								</div>
 							</div>
 						{:else if ab.openable}
@@ -614,7 +648,7 @@
 				{/each}
 			</ul>
 			{#if d.addZone === g.zone}
-				<div class="card addbox" role="group" aria-label={L.addRowName(zoneNames[g.zone])}>
+				<div class="card addbox" id="{uid}-ac-{g.zone}" role="group" aria-label={L.addRowName(zoneNames[g.zone])}>
 					<textarea
 						id="{uid}-a-{g.zone}"
 						rows="3"
@@ -653,16 +687,16 @@
 		{#if adding && full}<p class="thirty">{L.full}</p>{/if}
 	<p class="sr-only" role="status">{announce}</p>
 </div>
-<svelte:window onpointerdown={outsideTap} onpointercancel={() => (swallowOutside = false)} onkeydown={() => (swallowOutside = false)} onclickcapture={outsideClick} />
+<svelte:window onpointerdown={outsideTap} onpointercancel={() => (swallowOutside = false)} onkeydown={onWindowKey} onclickcapture={outsideClick} />
 
 {#if confirm}
-	<Sheet size="fit" focusTitle title={m.confirmTitle} onclose={() => (confirm = null)}>
+	<Sheet size="fit" focusTitle title={m.confirmTitle} onclose={closeConfirm}>
 		<div class="sb">
 			{#if confirmLine}<p class="lead">{confirmLine}</p>{/if}
 			{#if confirm.error}<p class="error" role="alert">{confirm.error}</p>{/if}
 			<div class="pair">
 				<button type="button" class="btn danger" aria-disabled={busy} onclick={submitDelete}>{m.del}</button>
-				<button type="button" class="btn line" onclick={() => (confirm = null)}>{m.confirmKeep}</button>
+				<button type="button" class="btn line" onclick={closeConfirm}>{m.confirmKeep}</button>
 			</div>
 		</div>
 	</Sheet>
@@ -784,6 +818,7 @@
 	}
 	.openrow,
 	.addbox {
+		scroll-margin-bottom: var(--rows-bottom, 16px);
 		gap: 12px;
 		padding: 14px;
 		background: var(--cta-soft);
@@ -823,26 +858,33 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 8px 12px;
-		align-items: start;
+		align-items: center;
 	}
 	.sv {
 		grid-column: 1;
+		grid-row: 1;
 		justify-self: start;
+	}
+	.fd {
+		grid-column: 2;
+		grid-row: 1;
+		justify-self: end;
+	}
+	.mv {
+		grid-column: 1;
+		grid-row: 2;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
 	}
 	.rt {
 		grid-column: 2;
-		grid-row: 1;
+		grid-row: 2;
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: flex-end;
 		align-items: center;
 		gap: 8px 12px;
-	}
-	.acts.two .rt {
-		grid-row: 1 / span 2;
-	}
-	.fd {
-		order: 9;
 	}
 	.pair {
 		display: flex;
@@ -855,12 +897,6 @@
 		min-height: 48px;
 		white-space: normal;
 		overflow-wrap: anywhere;
-	}
-	.mv {
-		grid-column: 1;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
 	}
 	.link {
 		min-width: 48px;

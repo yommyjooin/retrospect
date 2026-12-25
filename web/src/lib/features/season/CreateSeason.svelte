@@ -22,6 +22,7 @@
 		defaultTitle,
 		draftQuestion,
 		draftRevealQuestion,
+		hasSameQuestion,
 		insertAtZoneEnd,
 		insertAtZoneIndex,
 		moveToZoneIndex,
@@ -29,7 +30,6 @@
 		REVEAL_QUESTION_MAX,
 		questionsOf,
 		replaceQuestion,
-		rowAfterRemoval,
 		revealIsFuture,
 		TITLE_MAX,
 		type CreateResult,
@@ -220,6 +220,7 @@
 	);
 
 	function listAdd(zone: ZoneWire, text: string): Promise<ContributeResult> {
+		if (hasSameQuestion(questions, text)) return Promise.resolve({ ok: false, kind: 'duplicate' });
 		const q = draftQuestion(text, zone);
 		questions = insertAtZoneEnd(questions, q);
 		questionsTouched = true;
@@ -229,6 +230,7 @@
 
 	function listSave(id: string, patch: { text?: string; zone?: ZoneWire }): Promise<ContributeResult> {
 		const old = questions.find((x) => x.key === Number(id));
+		if (old && patch.text !== undefined && hasSameQuestion(questions, patch.text, old.key)) return Promise.resolve({ ok: false, kind: 'duplicate' });
 		if (old) {
 			questions = replaceQuestion(questions, old.key, patch.text ?? old.text, patch.zone ?? old.zone);
 			questionsTouched = true;
@@ -265,9 +267,11 @@
 		questionsTouched = true;
 		removed = { q, index };
 		showToast(m.removedToast, true);
-		const target = rowAfterRemoval(questions, (x) => x.zone, q.zone, index);
-		if (questions.length === 0) list?.focusAdd(q.zone);
-		else if (target) list?.focusRowById(String(target.key));
+		// 같은 구역 다음 줄, 없으면 앞 줄, 구역이 비면 그 구역의 더하기 줄(flows 10 포커스 4)
+		const same = questions.filter((x) => x.zone === q.zone);
+		const target = same[index] ?? same[index - 1];
+		if (target) list?.focusRowById(String(target.key));
+		else list?.focusAdd(q.zone);
 	}
 
 	function undoRemove() {
@@ -723,6 +727,8 @@
 		font: var(--t-button-s);
 	}
 	.qlist {
+		/* 열린 줄이 아래 고정 "다음" 단추에 가리지 않게 스크롤할 여유 */
+		--rows-bottom: 104px;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
@@ -740,6 +746,9 @@
 	.arr {
 		font: var(--t-row);
 		color: var(--sub);
+	}
+	.addq {
+		align-self: flex-start;
 	}
 	.error {
 		font: var(--t-error);
