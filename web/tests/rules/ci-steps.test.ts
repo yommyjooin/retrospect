@@ -169,6 +169,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 열어 둔 마당에서 로그인이 바뀜(#754) 여섯 파일
 		const loginChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/login-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(loginChange?.[1]?.split(' ').sort()).toEqual(['invite-404', 'late-replies', 'leave-login', 'other-tab', 'owner-of-text', 'solo']);
+		// 개인정보 처리방침 화면과 링크(#120) 네 파일
+		const privacy120 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/privacy-120\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(privacy120?.[1]?.split(' ').sort()).toEqual(['back', 'links', 'new-tab', 'page']);
 		// 초대장 보내기(#737) 다섯 파일
 		const inviteCard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-card\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(inviteCard?.[1]?.split(' ').sort()).toEqual(['card', 'entries', 'og', 'session', 'share']);

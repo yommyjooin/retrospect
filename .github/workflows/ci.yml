@@ -531,6 +531,10 @@ jobs:
           for f in invite-404 late-replies leave-login other-tab owner-of-text solo; do
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 개인정보 처리방침 화면과 링크(#120)
+          for f in back links new-tab page; do
+            grep -q "acceptance/privacy-120/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 둘러보기 말풍선(#462)
           for f in before after; do
             grep -q "acceptance/yard-tour/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
