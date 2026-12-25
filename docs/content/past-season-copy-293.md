@@ -1,6 +1,6 @@
 # 지난 시즌 화면 문구 (#293)
 
-> 독자: PM, planner, designer, frontend-dev, test-designer. 상태: 초안 (2026-12-26 content-writer). 화면 안 글이다. 외부로 나가는 글이 아니다. 추천은 PM이 확인한 뒤 확정한다.
+> 독자: PM, planner, designer, frontend-dev, test-designer. 상태: 1절(시즌 탭) 1-A·1-a는 확정(PM 12-26), 나머지는 초안 (2026-12-26 content-writer). 화면 안 글이다. 외부로 나가는 글이 아니다. 추천은 PM이 확인한 뒤 확정한다.
 
 근거:
 
