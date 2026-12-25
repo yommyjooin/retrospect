@@ -47,6 +47,9 @@
 | `link_error`                                                  | 링크 오류 화면                                          | `flow-01`, `/i/ZZZZ-ZZZZ`               |
 | `season_tab`                                                  | 시즌 탭(카드 둘)                                        | `flow-14`                               |
 | `create_step1`–`create_step4`                                 | 시즌 만들기 1–4단계                                     | `flow-04`                               |
+| `create_question_row_open`, `create_question_add_open` | 만들기 2단계의 열린 줄, 더하기 칸(#778) | `flow-04/question-list.ts` |
+| `manage_question_list`, `manage_question_row_open`, `manage_answered_row_open`, `manage_question_add_open`, `manage_archived_questions` | 관리의 질문 목록: 닫힌 줄, 열린 줄, 답이 있는 열린 줄, 더하기 칸, 목록 끝의 "보관한 질문"(#778) | `flow-04/question-list.ts` |
+| `participant_question_list`, `participant_question_row_open`, `participant_question_add_open` | 참여자의 질문 목록: 닫힌 줄, 열린 내 줄, 더하기 칸(#778) | `contribute-737/helpers.ts` |
 | `yard_before_reveal`                                          | 마당 공개 전                                            | `flow-02`, 시계 고정                    |
 | `question_sheet`                                              | 질문 시트                                               | `flow-02`                               |
 | `writer`                                                      | 글쓰기(로그인 전)                                       | `flow-01`, 시계 고정                    |

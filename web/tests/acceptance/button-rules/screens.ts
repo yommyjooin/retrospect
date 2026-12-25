@@ -69,6 +69,24 @@ import {
   sheet as bubbleSheet,
 } from "../azit-bubble/world";
 import { openSeason as openVisitSeason } from "../azit-visit/helpers";
+import {
+  A as OWNER_ROW,
+  B as ANSWERED_ROW,
+  motionDone,
+  openAdd,
+  openCreate,
+  openManage,
+  openRow,
+  showAgain,
+} from "../flow-04/question-list";
+import {
+  MINE as MY_QUESTION,
+  install as installParticipant,
+  list as participantList,
+  myRow,
+  openAdd as openParticipantAdd,
+  openList as openParticipantList,
+} from "../contribute-737/helpers";
 
 export interface Screen {
   /** 시험 이름 앞에 붙는 화면 이름(ASCII) */
@@ -157,6 +175,109 @@ async function ownerYard(page: Page): Promise<string> {
   return api.season.invite_code;
 }
 
+/**
+ * 질문 목록(#737 안 A)의 줄과 그 안의 단추(#778). 만들기 2단계의 닫힌 목록은 create_step2가 본다.
+ * 누름은 화면에 보이는 것만 재므로, 목록 끝의 "보관한 질문"은 화면을 따로 둔다
+ */
+const QUESTION_LISTS: Screen[] = [
+  {
+    id: "create_question_row_open",
+    what: "시즌 만들기 2단계, 열린 줄",
+    open: async (page) => {
+      await openCreate(page);
+      await openRow(page, OWNER_ROW.text);
+      await motionDone(page);
+    },
+  },
+  {
+    id: "create_question_add_open",
+    what: "시즌 만들기 2단계, 더하기 칸",
+    open: async (page) => {
+      await openCreate(page);
+      await openAdd(page, "past");
+      await motionDone(page);
+    },
+  },
+  {
+    id: "manage_question_list",
+    what: "시즌 관리의 질문 목록",
+    open: async (page) => {
+      await openManage(page);
+    },
+  },
+  {
+    id: "manage_question_row_open",
+    what: "시즌 관리의 질문 목록, 열린 줄",
+    open: async (page) => {
+      await openManage(page);
+      await openRow(page, OWNER_ROW.text);
+      await motionDone(page);
+    },
+  },
+  {
+    id: "manage_answered_row_open",
+    what: "시즌 관리의 질문 목록, 답이 있는 열린 줄",
+    open: async (page) => {
+      await openManage(page);
+      await openRow(page, ANSWERED_ROW.text);
+      await motionDone(page);
+    },
+  },
+  {
+    id: "manage_question_add_open",
+    what: "시즌 관리의 질문 목록, 더하기 칸",
+    open: async (page) => {
+      await openManage(page);
+      await openAdd(page, "past");
+      await motionDone(page);
+    },
+  },
+  {
+    id: "manage_archived_questions",
+    what: "시즌 관리의 질문 목록 끝, 보관한 질문",
+    open: async (page) => {
+      await openManage(page);
+      await showAgain(page)
+        .first()
+        .evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+      await expect(showAgain(page).first()).toBeInViewport();
+    },
+  },
+  {
+    id: "participant_question_list",
+    what: "참여자의 질문 목록",
+    open: async (page) => {
+      await installParticipant(page);
+      await openParticipantList(page);
+    },
+  },
+  {
+    id: "participant_question_row_open",
+    what: "참여자의 질문 목록, 열린 내 줄",
+    open: async (page) => {
+      await installParticipant(page);
+      await openParticipantList(page);
+      await myRow(page, MY_QUESTION).click();
+      await expect(
+        participantList(page).getByRole("button", { name: "저장", exact: true }),
+      ).toBeVisible();
+      await motionDone(page);
+    },
+  },
+  {
+    id: "participant_question_add_open",
+    what: "참여자의 질문 목록, 더하기 칸",
+    open: async (page) => {
+      await installParticipant(page);
+      await openParticipantList(page);
+      await openParticipantAdd(page, "past");
+      await motionDone(page);
+    },
+  },
+];
+
 /** 화면 × 규칙 표의 화면 줄. 명세 3절이 이름을 든 면(종이: 시트, 글쓰기, 인증번호·닉네임 화면, 카드, 넘겨보기 종이 / 장면·테마 바탕)을 모두 지난다 */
 export const SCREENS: Screen[] = [
   {
@@ -207,7 +328,7 @@ export const SCREENS: Screen[] = [
   },
   {
     id: "create_step2",
-    what: "시즌 만들기 2단계(질문 다듬기)",
+    what: "시즌 만들기 2단계(질문 목록)",
     open: async (page) => {
       await installCreateApi(page, { loggedIn: true });
       await toStep2(page);
@@ -469,4 +590,5 @@ export const SCREENS: Screen[] = [
       await expect(page.getByRole("menu")).toBeVisible();
     },
   },
+  ...QUESTION_LISTS,
 ];
