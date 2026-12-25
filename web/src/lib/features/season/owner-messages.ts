@@ -102,9 +102,20 @@ export const inviteMessages = {
 	copyFailed: '복사하지 못했어요. 길게 눌러 직접 복사해 주세요.',
 	/** 닫힌 시즌: 새 답을 받지 않아 "답을 남기고"를 쓰지 않는다(flows invite-card-737 "닫힌 시즌") */
 	shareText: '회고에 초대할게요',
-	/** 카드와 함께 가는 글(문구 3 추천안 1) */
-	cardShareText: '질문에 답을 남기고 함께 돌아봐요. 하나만 남겨도 괜찮아요.'
 } as const;
+
+/**
+ * 초대 시트가 보내는 글(#766, 대표 12-25): "{닉네임}님의 회고 초대장이 도착했어요.\n‘{시즌 이름}’, {날짜 줄}."
+ * 닉네임을 모르면 첫 줄은 "회고 초대장이 도착했어요.", 날짜 줄이 없으면(공개 뒤) 둘째 줄은 "‘{시즌 이름}’". 마침표가 겹치지 않게 한다.
+ * `dateLine`은 엽서가 쓰는 같은 값(`cardPlan().dateLine`)이다
+ */
+export function inviteShareText(nickname: string | null, title: string, dateLine: string | null): string {
+	const first = `${nickname ? `${nickname}님의 ` : ''}회고 초대장이 도착했어요.`;
+	const quoted = `‘${title}’`;
+	if (dateLine === null) return `${first}\n${quoted}`;
+	const tail = dateLine.endsWith('.') ? dateLine : `${dateLine}.`;
+	return `${first}\n${quoted}, ${tail}`;
+}
 
 export const headMessages = {
 	/** 마당 머리 ←는 시즌 목록(`/`)으로 간다(공개 전·후 같은 이름, 흐름 03 2-5) */
