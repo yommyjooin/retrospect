@@ -26,6 +26,7 @@ const ROUTE_IDS_BEFORE_211 = [
 	'/more', // #283 더보기
 	'/more/delete',
 	'/more/profile', // #487 프로필 수정(12-17: #283 /more/nickname과 얼굴 바꾸기를 합침, 옛 주소는 두지 않는다)
+	'/privacy', // #120 개인정보 처리방침
 	// #260 시즌 탭(이슈 #260 PM 정리 17)
 	'/seasons',
 	'/seasons/new'
