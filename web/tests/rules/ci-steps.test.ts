@@ -267,11 +267,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드 2개로 나눈다(#595).
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^ {4}runs-on: macos-latest$/m);
-		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/2\)$/m);
+		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/3\)$/m);
 		expect(wk).toMatch(/^ {6}fail-fast: false$/m);
-		expect(wk).toMatch(/^ {8}shard: \[1, 2\]$/m);
+		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3\]$/m);
 		expect(wk).toMatch(
-			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/2 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/3 --reporter=github,json$/m
 		);
 		expect(wk).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
@@ -424,10 +424,10 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 
 	it('web-e2e 작업이 샤드 5개·워커 4개로 돌고 테스트별 시간 JSON을 올린다(#577)', () => {
 		const e2e = job('web-e2e');
-		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/5\)$/m);
-		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5\]$/m);
+		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/7\)$/m);
+		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5, 6, 7\]$/m);
 		expect(e2e).toMatch(
-			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/7 --reporter=github,json$/m
 		);
 		expect(e2e).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n)+)/.exec(e2e)?.[1] ?? '';
