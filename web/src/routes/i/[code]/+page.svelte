@@ -185,7 +185,8 @@
 			page.state.writer !== undefined ||
 			page.state.flip !== undefined ||
 			page.state.login !== undefined ||
-			page.state.confirm !== undefined
+			page.state.confirm !== undefined ||
+			page.state.contribute !== undefined
 	);
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
 	const revealOpen = $derived(
@@ -2198,6 +2199,7 @@
 		canInvite={!soloYard}
 		{focus}
 		{meSparkle}
+		covered={yardCovered}
 		tour={tourOn && tourKind === 'before'}
 		ontourend={endTour}
 		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
