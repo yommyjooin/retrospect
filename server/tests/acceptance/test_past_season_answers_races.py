@@ -2,7 +2,7 @@
 
 `POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 `reveal_at`·전환 간격과, 그 요청을 처리하기 시작한
 시점의 `clock()`으로 지난 시즌인지 판단한다. 그래서 간격을 바꾼 요청이 먼저 끝나면 바뀐 간격으로
-판정한다.
+판정한다. 잠근 뒤에 시계를 다시 읽지 않는다. `created_at`과 7단계도 그 한 값을 쓴다.
 
 방법: 테스트 연결이 시즌 행을 `FOR UPDATE`로 쥔 동안 요청을 보내고, 그 요청이 잠금을 기다리는 것을
 DB에서 본 뒤 시즌 행(또는 시계)을 바꾸고 커밋한다. 시간 간격으로 순서를 맞추지 않는다. 커밋 전에
@@ -23,7 +23,7 @@ import pytest
 from sqlalchemy import text
 
 # isort: split
-from tests.acceptance.support import AUTH_T0, run_concurrently
+from tests.acceptance.support import AUTH_T0, instant, run_concurrently
 from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory, assert_error
 from tests.acceptance.support_contribute import hold_season_row, in_thread, wait_for_lock
 from tests.acceptance.support_past import SEASON_PAST, PastWorld, make_past_world
@@ -108,6 +108,33 @@ async def test_a_write_that_started_before_the_past_time_is_accepted_even_if_it_
     w.go(w.past_at - US)
     r = await send_behind_a_lock(auth_db, w, kind, clock_to=w.past_at)
     assert_accepted(r, kind)
+
+
+async def test_created_at_is_the_same_start_time_that_judged_the_season(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    w = make_past_world(aapi)
+    started = w.past_at - US
+    w.go(started)
+    r = await send_behind_a_lock(auth_db, w, "post", clock_to=w.past_at + DAY)
+    assert_accepted(r, "post")
+    item = r.json()["answer"]
+    assert instant(item["created_at"]) == started
+    [row] = [x for x in await answer_rows_full(auth_db, w.id) if str(x["id"]) == item["id"]]
+    assert row["created_at"] == started
+
+
+async def test_an_after_reveal_question_is_judged_by_the_start_time_too(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # 7단계도 같은 한 값이다: 공개 1µs 전에 시작했으면 기다리는 동안 공개돼도 아직 열리지 않았다.
+    w = make_past_world(aapi)
+    w.go(w.reveal_at - US)
+    async with hold_season_row(auth_db, w.id):
+        call = in_thread(partial(w.post, w.b, 3, "이른 답"))
+        assert await wait_for_lock(auth_db, call), "요청이 시즌 행 잠금을 기다리지 않는다"
+        aapi.clock.set(w.reveal_at)
+    assert_error(await call, 409, "question_not_open")
 
 
 # ---------------------------------------------------------------- 진짜 경쟁
