@@ -174,6 +174,7 @@ describe('toDiarySeason invite_code (#544)', () => {
 		title: '시즌',
 		reveal_at: '2026-12-25T10:00:00Z',
 		revealed: false,
+		stage: 'before_reveal' as const,
 		is_solo: false,
 		is_deleted: invite_code === null,
 		is_closed: false,

@@ -79,17 +79,16 @@ async def pw(
     return await pw_saved.load(WorldKit(aapi, make, engine, clock, sender))
 
 
-AT_AND_AFTER = [
-    pytest.param(timedelta(0), id="at-reveal"),
-    pytest.param(ONE_US, id="1us-after"),
-    pytest.param(timedelta(days=365), id="365-days-after"),
-]
+PAST = timedelta(days=14)  # 기본 전환 간격. 공개일 + 이 값부터 지난 시즌이다(#293).
 # 12-15 #420: 마지막 보이는 답 규칙은 공개 전후 같다.
-ANY_TIME = [
+UNTIL_PAST = [
     pytest.param(-timedelta(days=1), id="1-day-before"),
     pytest.param(-ONE_US, id="1us-before"),
-    *AT_AND_AFTER,
+    pytest.param(timedelta(0), id="at-reveal"),
+    pytest.param(ONE_US, id="1us-after"),
+    pytest.param(PAST - ONE_US, id="1us-before-past"),
 ]
+ANY_TIME = [*UNTIL_PAST, pytest.param(timedelta(days=365), id="365-days-after")]
 BEFORE_AND_AT = [pytest.param(-ONE_US, id="1us-before"), pytest.param(timedelta(0), id="at-reveal")]
 
 HIDE_PAYLOADS = [
@@ -97,6 +96,14 @@ HIDE_PAYLOADS = [
     pytest.param({"is_private": True, "body": "고쳐서 나만"}, id="private-with-body"),
     pytest.param({"body": "고쳐서 나만", "is_private": True, "extra": 1}, id="private-extra-key"),
 ]
+
+
+def hide_code(delta: timedelta, payload: dict[str, Any] | None) -> str:
+    """마지막 보이는 답을 숨기는 요청의 오류 코드. #293: 지난 시즌에서 `body` 키가 있으면
+    `season_past`가 먼저다. `body`가 없는 나만 보기와 지우기(`None`)는 시각과 상관없다."""
+    if payload is not None and "body" in payload and delta >= PAST:
+        return "season_past"
+    return LAST_VISIBLE
 
 
 def go_to(aapi: AnswerApi, pw: PrivateWorld, delta: timedelta) -> None:
@@ -129,7 +136,7 @@ async def test_making_the_last_visible_answer_private_is_409_and_changes_nothing
     go_to(aapi, pw, delta)
     before = await row_state(auth_db, pw.ids["b1"])
     r = aapi.patch_answer(pw.b.token, pw.ids["b1"], payload)
-    assert_error(r, 409, LAST_VISIBLE)
+    assert_error(r, 409, hide_code(delta, payload))
     assert await row_state(auth_db, pw.ids["b1"]) == before
     if delta >= timedelta(0):
         # 남에게도 그대로 보인다(본문 그대로).
@@ -170,8 +177,8 @@ async def test_the_refused_request_can_be_sent_again_and_is_refused_again(
 # ================================================================ 마지막 보이는 답: 되는 것
 
 
-@pytest.mark.parametrize("delta", ANY_TIME)
-async def test_editing_only_the_body_of_the_last_visible_answer_is_200_at_any_time(
+@pytest.mark.parametrize("delta", UNTIL_PAST)
+async def test_editing_only_the_body_of_the_last_visible_answer_is_200_until_the_past_time(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
     go_to(aapi, pw, delta)
@@ -335,7 +342,7 @@ async def test_the_owner_of_a_link_season_cannot_hide_the_last_visible_answer_at
         r = aapi.delete_answer(pw.owner.token, mine["id"])
     else:
         r = aapi.patch_answer(pw.owner.token, mine["id"], payload)
-    assert_error(r, 409, LAST_VISIBLE)
+    assert_error(r, 409, hide_code(delta, payload))
     assert await row_state(auth_db, mine["id"]) == before
     assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 1
     if delta < timedelta(0):
@@ -665,7 +672,8 @@ def test_a_last_visible_answer_409_leaves_no_event(
     member = w.person("참여")
     season = w.new_season(owner, ["앞 질문"])
     answer = w.answer(member, season["invite_code"], season["questions"][0]["id"], "하나뿐")
-    w.clock.set(w.clock() + timedelta(days=30))
+    # 공개 8일 뒤. 지난 시즌(공개 14일 뒤, #293)이면 본문 고치기가 `season_past`로 먼저 걸린다.
+    w.clock.set(w.clock() + timedelta(days=10))
     w.relogin(member)
     with capture_lines() as cap:
         if case == "patch-private-409":

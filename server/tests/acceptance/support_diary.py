@@ -22,6 +22,7 @@ import httpx
 
 from tests.acceptance.support import (
     MAX_PAGES,
+    SEASON_STAGES,
     Factory,
     _auth_headers,
     assert_page_cursor,
@@ -57,13 +58,14 @@ __all__ = [
 
 DIARY_RESPONSE_KEYS = frozenset({"seasons", "next_cursor"})
 # 계약 "`DiarySeason`": 키는 정확히 이것뿐이다. #322: `is_closed`를 더해 여덟 개.
-# #544: `invite_code`를 더해 아홉 개.
+# #544: `invite_code`를 더해 아홉 개. #293: `stage`를 더해 열 개.
 DIARY_SEASON_KEYS = frozenset(
     {
         "id",
         "title",
         "reveal_at",
         "revealed",
+        "stage",
         "is_solo",
         "is_deleted",
         "is_closed",
@@ -127,6 +129,7 @@ def assert_diary_season(season: object) -> dict[str, Any]:
     instant(season["reveal_at"])
     for key in ("revealed", "is_solo", "is_deleted", "is_closed"):
         assert type(season[key]) is bool, (key, season)
+    assert season["stage"] in SEASON_STAGES, season["stage"]
     assert isinstance(season["answers"], list), season
     assert season["answers"], "묶음의 answers는 빈 배열이 아니다"
     for a in season["answers"]:

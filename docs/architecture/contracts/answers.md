@@ -397,7 +397,7 @@
 - 요청: `{"body"?: str, "is_private"?: bool}`. 둘 중 하나 이상. 다른 키는 무시한다.
   - 고쳐 남기기(남긴 답): `{"body"}`. 나만 보기: `{"is_private": true}`(고친 글을 함께 저장하려면 `body`도). 다시 남기기: `{"is_private": false}`(고친 글로 다시 남기려면 `body`도). 저장(나만 보는 답): `{"body"}`.
 - 검사 순서(⑤⑥⑦은 #176, ⑤a·⑤b는 #280·#353. 표는 아래 "닫힌 시즌·보관한 질문"의 "`PATCH` 검사 순서 표"): ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body`: 본문이 JSON 객체가 아니거나 깨졌음, `body`·`is_private` 키가 둘 다 없음, 또는 `is_private` 키가 있는데 JSON `true`/`false`가 아님(`0`, `1`, `"true"`, `null` 등) ④ `body` 키가 있으면 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 시즌이 지운 시즌이면 → `409 season_deleted`(12-10 대표 결정, `body`·`is_private` 어느 키든 같다. 거절하고 아무것도 바꾸지 않는다) ⑤a 그 답의 질문이 지운 질문이면 `409 question_deleted`, 보관한 질문이면서 `body` 키가 있거나 `is_private: false`이면 `409 question_archived` ⑤b 그 답의 시즌이 닫힌 시즌이면서 `is_private: false`이거나 `body` 키가 있으면 `409 season_closed` ⑥ `is_private` 키가 있으면 `private_change_problem`(혼자 시즌이고 지금 값과 다름) → `409 solo_season` ⑦ `is_private: true`이고 그 답이 지금 보이는 답이면 `hide_problem` → `409 last_visible_answer`. 거절된 요청은 `body`도 바꾸지 않는다.
-- 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(12-04 Q2-2·Q3-4, 12-05 D. 전에는 공개 뒤 질문의 답이거나 공개면 `409 answer_locked`). ⑤–⑦(⑤a·⑤b 포함)에 걸리는 것만 거절한다. 고쳐 남기기(`body`만)와 다시 남기기(링크 시즌)는 마지막 보이는 답이어도 받는다(diary.md "마지막 보이는 답"). 고정된 시즌(#173)의 답도 받는다. 처리는 그 답의 시즌 행 잠금(`FOR KEY SHARE`) 아래에서 해, 공개일 예약 작업의 명단 고정과 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
+- 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(12-04 Q2-2·Q3-4, 12-05 D. 전에는 공개 뒤 질문의 답이거나 공개면 `409 answer_locked`). ⑤–⑦(⑤a·⑤a-2·⑤b 포함)에 걸리는 것만 거절한다. 고쳐 남기기(`body`만)와 다시 남기기(링크 시즌)는 마지막 보이는 답이어도 받는다(diary.md "마지막 보이는 답"). 지난 시즌의 고쳐 남기기는 ⑤a-2가 거절한다(#293). 고정된 시즌(#173)의 답도 받는다. 처리는 그 답의 시즌 행 잠금(`FOR KEY SHARE`) 아래에서 해, 공개일 예약 작업의 명단 고정과 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
 - 지운 시즌(#176)의 답은 고치지 못한다(12-10 대표 결정: "이미 지나간 회고 내용을 고칠 이유가 없다"). `PATCH`는 `body`·`is_private` 어느 것이든 `409 season_deleted`다. 읽기와 지우기(`DELETE`)만 받는다. 지운 시즌에는 `hide_problem`이 들지 않는다(C-176a, 12-10 대표 확정: 이 규칙이 지키는 읽기 자격이 지운 시즌에는 없다. 막으면 지울 길이 계정 삭제뿐이다).
 - 성공: `200 {"answer": AnswerItem}`(바뀐 뒤 값). 한 트랜잭션으로: `body` 키가 있으면 본문을 그 값(앞뒤 공백 제거)으로, `is_private` 키가 있으면 `Answer.is_private`를 그 값으로 바꾼다. 이미 같은 값이어도 `200`이다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 바뀐 값은 그다음 요청부터 모든 엔드포인트에 보인다: 공개 후 남긴 답을 고치면 볼 수 있는 계정이 바로 새 본문을 읽고, 나만 보기로 바꾸면 그 답은 쓴 계정 말고 누구의 답 목록에도 나오지 않고, 다시 남기면 다시 나온다(`created_at` 그대로라 목록 순서도 그대로).
@@ -505,12 +505,12 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 
 근거: flows 9절(12-03 "답 남기기가 닫힌다"), 대표 결정 12-26(원문 "1. 고칠수없음 2. ㅇㅇ"). 변경 등급: 동작 변경(승인됨). 전에는 지난 시즌에도 새 답과 본문 고치기를 받았다.
 
-- 지난 시즌: `clock() >= past_season_at`. `past_season_at` = `reveal_at` + `past_season_interval`(seasons 계약과 같은 함수). `POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 두 값과, 잠금을 얻은 뒤의 `clock()`으로 판단한다. 그래서 시즌 주인의 전환일 바꾸기의 앞이나 뒤에 일어난 것처럼 끝난다.
+- 지난 시즌: `clock() >= past_season_at`. `past_season_at` = `reveal_at` + `past_season_interval`(seasons 계약과 같은 함수). `POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 두 값과, 그 요청을 처리하기 시작한 시점의 `clock()`(다른 판정과 같은 값)으로 판단한다. 그래서 시즌 주인이 간격을 바꾼 요청이 먼저 끝나면 바뀐 간격으로 판정한다. 잠금을 기다리는 동안 전환일이 지나도 요청을 시작한 시각이 전이면 받는다. `created_at`, 7단계, 지난 시즌 판정은 모두 이 한 값을 쓴다. 잠근 뒤에 시계를 다시 읽지 않는다.
 - `POST /invites/{code}/answers`: 6a에서 `409 season_past`. 닫힌 시즌이면서 지난 시즌이면 `season_past`다. 시즌 주인, 혼자 시즌, 나만 보는 답(`is_private: true`), 공개 뒤 질문도 같다. 답 행과 행동 이벤트가 생기지 않는다. 1–6단계의 오류가 먼저다.
 - `PATCH /answers/{answer_id}`: ⑤a 다음 ⑤a-2. 지난 시즌이고 `body` 키가 있으면 `409 season_past`다. `is_private` 값, 그 답의 지금 `is_private`와 상관없다. 거절되면 `body`·`is_private` 모두 그대로다.
   - `body`가 없는 `{"is_private": true}`와 `{"is_private": false}`는 ⑤a-2에 걸리지 않는다. 뒤 단계는 그대로다: 닫힌 시즌의 `is_private: false`는 `409 season_closed`, 마지막 보이는 답의 나만 보기는 `409 last_visible_answer`.
 - 지난 시즌에도 그대로인 것: `DELETE /answers/{answer_id}`, `GET /invites/{code}/summary`, `GET /invites/{code}/answers`, `POST /invites/{code}/reveal-seen`, 한마디(`contracts/comments.md`), 다이어리.
-- 겹침(인수 테스트가 쓴다): 지난 시즌 × 지운 시즌 → `season_deleted`. 지난 시즌 × 지운 질문 → `question_deleted`. 지난 시즌 × 보관한 질문 × `{"body"}` → `question_archived`. 지난 시즌 × 닫힌 시즌 × `{"body"}` → `season_past`.
+- 겹침(인수 테스트가 쓴다): 지난 시즌 × 지운 시즌 → `PATCH`는 `season_deleted`, `POST`는 2단계대로 `404 not_found`(지운 시즌의 초대 코드는 `404`다). 지난 시즌 × 지운 질문 → `question_deleted`. 지난 시즌 × 보관한 질문 × `{"body"}` → `question_archived`. 지난 시즌 × 닫힌 시즌 × `{"body"}` → `season_past`.
 - 경계: `past_season_at` − 1µs에 `POST` `201`, `PATCH {"body"}` `200`. `past_season_at`에 둘 다 `409 season_past`. 간격 30일인 시즌은 공개일 + 14일에도 받는다.
 - 쿼리 수 상한은 바뀌지 않는다. 새 쿼리를 더하지 않는다(시즌 행을 읽는 SELECT에 열만 더한다).
 

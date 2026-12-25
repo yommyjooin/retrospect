@@ -58,6 +58,7 @@ from tests.acceptance.support_answers import (
 )
 from tests.acceptance.support_icons import fresh_icon
 from tests.acceptance.support_visible import LAST_VISIBLE, force_private
+from tests.acceptance.support_zones import past_ok, put_past
 
 ANSWERS = Answer.__table__.name
 COMBINING_ACUTE = "́"
@@ -524,11 +525,12 @@ def test_a_before_reveal_question_is_open_one_microsecond_before_reveal(
     "when",
     [
         pytest.param(timedelta(0), id="at-reveal"),
-        pytest.param(timedelta(days=20), id="20-days-after"),
-        pytest.param(timedelta(days=365), id="365-days-after"),
+        pytest.param(timedelta(days=7), id="7-days-after"),
+        # #293: 지난 시즌 전까지 받는다. 이 시즌의 전환 간격은 기본 14일이다.
+        pytest.param(timedelta(days=14) - ONE_US, id="1us-before-past"),
     ],
 )
-async def test_a_before_reveal_question_stays_open_at_and_after_reveal(
+async def test_a_before_reveal_question_stays_open_from_reveal_until_the_past_time(
     aapi: AnswerApi, auth_db: Any, w: World, clock: FakeClock, when: timedelta
 ) -> None:
     # #76 3덩어리: 공개 전 질문은 공개 후에도 받는다(전에는 `409 question_closed`).
@@ -562,10 +564,13 @@ def test_an_after_reveal_question_opens_exactly_at_reveal(
     assert item["body"] == "읽는 기분"
 
 
-def test_an_after_reveal_question_has_no_deadline(
+def test_an_after_reveal_question_has_no_deadline_of_its_own_before_the_past_time(
     aapi: AnswerApi, w: World, clock: FakeClock
 ) -> None:
-    clock.set(w.reveal + timedelta(days=365))
+    # #293: 지난 시즌에는 어느 질문도 받지 않는다. 전환 간격을 가장 긴 90일로 두고 그 직전까지 본다.
+    past_at = w.reveal + timedelta(days=90)
+    past_ok(put_past(aapi, w.owner.token, w.season["id"], past_at), w.reveal, past_at)
+    clock.set(past_at - ONE_US)
     owner = aapi.relogin(w.owner)
     created(aapi.post_answer(owner.token, w.code, body_of(w.q_after)))
 
@@ -954,17 +959,20 @@ def test_any_body_is_stored_stripped_or_rejected_with_400(
     check()
 
 
-def test_at_any_time_before_reveal_questions_accept_and_after_reveal_questions_open_at_reveal(
+def test_at_any_time_questions_open_by_phase_and_all_close_at_the_past_time(
     aapi: AnswerApi, migrated: str, w: World, clock: FakeClock
 ) -> None:
     start = clock.now
     span = int((w.reveal - start + timedelta(days=27)) / ONE_US)
     reveal_offset = int((w.reveal - start) / ONE_US)
+    past_at = w.reveal + timedelta(days=14)  # #293: 기본 전환 간격
+    past_offset = int((past_at - start) / ONE_US)
+    edges = [reveal_offset, past_offset]
 
     @given(
         offset=st.one_of(
             st.integers(0, span),
-            st.sampled_from([0, reveal_offset - 1, reveal_offset, reveal_offset + 1, span]),
+            st.sampled_from([0, span, *(e + d for e in edges for d in (-1, 0, 1))]),
         )
     )
     @settings(
@@ -977,7 +985,11 @@ def test_at_any_time_before_reveal_questions_accept_and_after_reveal_questions_o
         now = clock.set(start + offset * ONE_US)
         rb = aapi.post_answer(w.owner.token, w.code, body_of(w.q_before))
         ra = aapi.post_answer(w.owner.token, w.code, body_of(w.q_after))
-        created(rb)  # 공개 전 질문은 언제나 받는다(#76 3덩어리)
+        if now >= past_at:
+            assert_error(rb, 409, "season_past")
+            assert_error(ra, 409, "season_past")
+            return
+        created(rb)  # 공개 전 질문은 지난 시즌 전까지 언제나 받는다(#76 3덩어리, #293)
         if now < w.reveal:
             assert_error(ra, 409, "question_not_open")
         else:

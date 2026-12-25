@@ -63,6 +63,12 @@ AT_AND_AFTER = [
     pytest.param(timedelta(days=365), id="365-days-after"),
 ]
 ANY_TIME = [pytest.param(-ONE_US, id="1us-before"), *AT_AND_AFTER]
+# #293: 새 답은 지난 시즌(공개 14일 뒤) 전까지만 받는다. 새 답의 다른 규칙은 그 전까지 본다.
+FROM_REVEAL_UNTIL_PAST = [
+    pytest.param(timedelta(0), id="at-reveal"),
+    pytest.param(ONE_US, id="1us-after"),
+    pytest.param(timedelta(days=14) - ONE_US, id="1us-before-past"),
+]
 
 
 async def make_all_of_a_private(auth_db: Any, pw: PrivateWorld) -> None:
@@ -165,7 +171,7 @@ async def test_the_own_list_of_an_all_private_account_pages_with_next_cursor_onl
     assert second["next_cursor"] is None
 
 
-@pytest.mark.parametrize("delta", AT_AND_AFTER)
+@pytest.mark.parametrize("delta", FROM_REVEAL_UNTIL_PAST)
 async def test_from_reveal_an_all_private_account_cannot_answer_the_after_reveal_question(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
@@ -283,8 +289,9 @@ def test_an_account_with_one_shared_answer_left_is_still_a_participant_after_rev
 async def test_an_owner_whose_answers_are_all_private_still_views_but_is_not_a_participant(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
-    go_to(aapi, pw, delta)
+    # 답은 공개 전에 남긴다(지난 시즌에는 새 답을 받지 않는다, #293).
     mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 답")
+    go_to(aapi, pw, delta)
     # 링크 시즌 주인의 마지막 보이는 답 나만 보기는 `409`다(결정 9, 12-15 #420): DB로 준비한다.
     assert_error(
         aapi.patch_answer(pw.owner.token, mine["id"], {"is_private": True}), 409, LAST_VISIBLE

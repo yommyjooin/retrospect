@@ -91,6 +91,7 @@ _STATUS: Final = {
     "solo_season": 409,
     "season_deleted": 409,
     "season_closed": 409,
+    "season_past": 409,
     "question_deleted": 409,
     "question_archived": 409,
 }
@@ -461,7 +462,7 @@ async def list_page(request: Request, code: str) -> Response:
         **NOT_FOUND_DOC,
         409: {
             "description": "`nickname_required`, `question_not_open`, `already_answered`, "
-            "`season_full`, `season_closed`"
+            "`season_full`, `season_closed`, `season_past`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -584,7 +585,7 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
         **NOT_FOUND_DOC,
         409: {
             "description": "`season_deleted`, `question_deleted`, `question_archived`, "
-            "`season_closed`, `solo_season`, `last_visible_answer`"
+            "`season_closed`, `season_past`, `solo_season`, `last_visible_answer`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -598,8 +599,8 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
 async def edit(request: Request, answer_id: str) -> Response:
     """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
 
-    지운 시즌의 답, 지운·보관한 질문의 답(#353), 닫힌 시즌에서 `body`가 있거나
-    다시 남기기인 요청(#426), 혼자 시즌의 나만 보기 상태 바꾸기,
+    지운 시즌의 답, 지운·보관한 질문의 답(#353), 지난 시즌에서 `body`가 있는 요청(#293),
+    닫힌 시즌에서 `body`가 있거나 다시 남기기인 요청(#426), 혼자 시즌의 나만 보기 상태 바꾸기,
     마지막 보이는 답 숨기기(공개 전후 같다)만 409다(#176, #420).
     계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
     (`account_lock="exclusive"`).
@@ -691,6 +692,7 @@ _DiaryAnswerDoc = create_model(
     created_at=(datetime, ...),
     is_private=(bool, ...),
 )
+_DiaryStage = Literal["before_reveal", "revealed", "past"]
 _DiarySeasonDoc = create_model(
     "DiarySeason",
     __config__=CLOSED,
@@ -698,6 +700,10 @@ _DiarySeasonDoc = create_model(
     title=(str, ...),
     reveal_at=(datetime, ...),
     revealed=(bool, ...),
+    stage=(
+        _DiaryStage,
+        Field(description="시즌 단계(#293). 닫힌 시즌·지운 시즌도 같게 계산한다"),
+    ),
     is_solo=(bool, ...),
     is_deleted=(bool, ...),
     is_closed=(bool, Field(description="닫힌 시즌이면 true(#322)")),

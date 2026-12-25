@@ -293,7 +293,7 @@ function ownedPeople(s: Owned): { nickname: string; icon: Icon; is_me: boolean }
 }
 
 /** 계약 stage: 공개 전, 공개 뒤 past_season_at 전, 그 뒤(지난 시즌). past_season_at이 없으면 공개 + 14일(#330 기본 간격) */
-function stageOf(revealAt: string, pastAt?: string): 'before_reveal' | 'revealed' | 'past' {
+export function stageOf(revealAt: string, pastAt?: string): 'before_reveal' | 'revealed' | 'past' {
 	const t = Date.parse(revealAt);
 	if (Date.now() < t) return 'before_reveal';
 	return Date.now() < (pastAt === undefined ? t + 14 * DAY : Date.parse(pastAt)) ? 'revealed' : 'past';
@@ -383,6 +383,7 @@ function joinedInvite(j: Joined) {
 		theme: null,
 		object_type: 'tree' as const,
 		reveal_at: j.reveal_at,
+		stage: stageOf(j.reveal_at),
 		questions: QUESTIONS.map((x) => ({ ...x, text: x.answer_phase === 'after_reveal' && !joinedRevealed(j) ? null : x.text })),
 		people_count: OTHERS.length + (j.privateOnly ? 0 : 1),
 		owner_nickname: '솔방울',
@@ -502,6 +503,7 @@ function inviteOf(s: Owned) {
 		theme: s.theme,
 		object_type: 'tree' as const,
 		reveal_at: s.reveal_at,
+		stage: stageOf(s.reveal_at, s.past_season_at),
 		questions: s.questions
 			.filter((x) => !x.archived)
 			.map(({ id, position, text, answer_phase, zone }) => ({

@@ -313,6 +313,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - `SeasonDetail`에 키 둘을 더한다: `"closed": bool`(닫힌 시즌이면 `true`), `"others_answered": bool`(남의 답 행이 하나라도 있으면 `true`. 시즌 지우기가 되는지와 같은 값).
 - `SeasonDetail.questions`: 보이는 질문과 보관한 질문을 `position` 오름차순으로 준다. 지운 질문은 주지 않는다. 항목에 키 둘을 더한다: `"archived": bool`(보관한 질문이면 `true`), `"has_answers": bool`(그 질문에 답 행이 하나라도 있으면 `true`. 나만 보는 답도 든다. 개수·쓴 사람은 주지 않는다, flows 5절 "서버").
 - (#293) `InviteSeason`에 `"stage": "before_reveal" | "revealed" | "past"`를 더한다. 값은 `GET /seasons`의 `stage`와 같은 규칙·같은 함수로 정한다(닫힌 시즌도 같다). 초대 코드를 가진 누구에게나 같다. `past_season_at` 시각은 주지 않는다. 답 받는 기간을 고친 뒤의 값은 다음 요청부터 바뀐다.
+  - 공개 이름(#293, `app.features.seasons`가 내보낸다): `is_past_season(reveal_at, now, *, interval=14일) -> bool`(이미 있는 규칙 함수), `season_stage(reveal_at, now, *, roster_fixed_at, past_season_interval) -> "before_reveal" | "revealed" | "past"`(순수 함수). `GET /seasons`, `InviteSeason`, `DiarySeason`의 `stage`는 모두 이 함수로 정한다.
 - `InviteSeason`에 `"closed": bool`을 더한다. `InviteSeason.questions`는 보이는 질문만 준다(보관한 질문·지운 질문은 `id`도 주지 않는다).
 - 위 두 모양의 "키는 정확히 이것뿐이다" 규칙은 더한 키를 포함해 그대로다.
 - 쿼리 수 상한(`GET /seasons` 4, `/invites/{code}/summary` 8 등)은 그대로다.
