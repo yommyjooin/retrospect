@@ -24,23 +24,23 @@ export const createMessages = {
 	/** 2단계 */
 	step2Title: '질문 목록',
 	step2Line: '위에서부터 차례로 보여요.',
-	addQuestion: '질문 더하기',
+	addQuestion: '질문 추가하기',
 	/** 안내 한 줄(flows 10 "문구" 1, 가안). 터치와 마우스가 다르다 */
 	listHintTouch: '줄을 누르면 고칠 수 있어요. 밀면 빼고, 길게 눌러 끌면 순서를 바꿔요.',
 	listHintMouse: '줄을 누르면 고치고, 옮기고, 뺄 수 있어요.',
-	addRowName: (zone: string) => `${zone}에 질문 더하기`,
+	addRowName: (zone: string) => `${zone}에 질문 추가하기`,
 	/** 만들기에서 줄을 빼면(되돌리기 토스트) */
 	removedToast: '질문을 뺐어요',
 	undo: '되돌리기',
 	/** flows 5 확정 표 */
-	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.',
+	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 추가할 수 있어요.',
 	noQuestions: '질문을 하나 이상 두어 주세요.',
 	moved: (text: string, from: number, to: number) => `${text}: ${from}번째에서 ${to}번째로 옮겼어요.`,
 	zoneLabel: '구역',
 	questionLabel: '질문',
 	keep: '이대로 두기',
 	remove: '이 질문 빼기',
-	add: '더하기',
+	add: '추가하기',
 	emptyQuestion: '질문을 적어 주세요.',
 	/** 3단계 */
 	step3Title: '공개일 · 시즌 이름',
@@ -52,7 +52,7 @@ export const createMessages = {
 	emptyTitle: '시즌 이름을 적어 주세요.',
 	pastTime: '지금보다 뒤의 때로 골라 주세요.',
 	revealQuestionLabel: '공개일 질문',
-	addRevealTitle: '공개일 질문 더하기',
+	addRevealTitle: '공개일 질문 추가하기',
 	/** 정함(12-04) */
 	revealChip: '공개일에 공개돼요',
 	revealQuestionLine: '공개일에 처음 보이는 질문이에요.',
@@ -156,7 +156,6 @@ export const manageMessages = {
 	savedTransition: '답 받는 기간을 바꿨어요',
 	savedRevealQuestion: '공개일 질문을 고쳤어요',
 	savedQuestion: '질문을 고쳤어요',
-	addedQuestion: '질문을 더했어요',
 	duplicateQuestion: '이미 같은 질문이 있어요.',
 	toLink: '이제 링크로 들어올 수 있어요',
 	toPrivate: '이제 나만 보는 시즌이에요',
