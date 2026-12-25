@@ -29,7 +29,7 @@
 	// 비콘이 탭을 숨길 때 그 순간의 주소를 보내기 때문이다. 새 문서에서도 보일 토스트는 이 탭에 맡겨 둔다.
 	beforeNavigate((nav) =>
 		guardNavigation(nav, (url) => {
-			carryNoticeToNewDocument(notice.text);
+			carryNoticeToNewDocument(notice.text, url);
 			location.assign(url);
 		})
 	);

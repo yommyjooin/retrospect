@@ -2,7 +2,7 @@
 // 비콘(beacon.min.js 2026.10.1)은 `spa: false`여도 불러오기가 끝날 때와 탭을 숨길 때(visibilitychange) 그 순간의
 // `window.location.pathname`을 보낸다(docs/ops/analytics.md "방식"). 닉네임·초대 코드가 든 주소가 나가지 않게 허용 목록으로 막는다.
 // 1. 비콘은 목록 경로(`/`, `/privacy`)에서만 싣는다. `/`는 로그인하지 않은 것이 확인되고 웹 첫 주소 화면이 보인 뒤(signalFirstAddressShown).
-// 2. 목록 밖 경로에 있었던 문서(처음 연 경로, 앱 안 이동, 우리 출처의 referrer)는 싣지 않는다.
+// 2. 새로고침·뒤로·앞으로로 열린 문서는 싣지 않는다(같은 문서 기록에 목록 밖 주소가 남아 있을 수 있다). 목록 밖 경로에 있었던 문서(처음 연 경로, 앱 안 이동, 우리 출처의 referrer)는 싣지 않는다.
 // 3. 비콘을 실은 문서는 목록 밖으로 클라이언트 이동하지 않고 문서를 새로 연다(링크·goto: beforeNavigate, 뒤로·앞으로: popstate).
 // 4. 떠날 때(visibilitychange)의 보고가 목록 밖 주소를 보내지 않게, 비콘보다 먼저 건 window 캡처 리스너가 그 이벤트를 막는다.
 // `spa: false`로 이동 보고는 끈다. 떠날 때의 보고를 끄거나 경로를 바꾸는 공식 설정은 없다(공식 FAQ: 탭이 hidden이 될 때 보낸다).
@@ -124,23 +124,46 @@ export function guardNavigation(nav: NavLike, assign: (url: string) => void = (u
 /** 앱 코드가 정한 이동도 비콘 문서에서는 문서를 새로 연다. replace면 기록을 바꿔 넣는다. 열었으면 true(그때는 goto를 부르지 않는다). */
 export function leaveToNewDocument(path: string, replace: boolean, carryNotice: string | null = null): boolean {
 	if (!loaded || isListedPath(new URL(path, location.href).pathname)) return false;
-	carryNoticeToNewDocument(carryNotice);
+	carryNoticeToNewDocument(carryNotice, path);
 	if (replace) location.replace(path);
 	else location.assign(path);
 	return true;
 }
 
-/** 문서를 새로 열 때 이어 보여 줄 토스트 글(이 탭, 한 번). 비콘 문서에서 로그인을 마치고 시즌 탭으로 갈 때 쓴다. */
-const CARRY_KEY = 'analytics:carried-notice';
-
-export function carryNoticeToNewDocument(text: string | null): void {
-	if (text) sessionStorage.setItem(CARRY_KEY, text);
+/**
+ * 이 문서가 새로 연 문서(링크·주소 입력·`location.assign`/`replace`)인가. 새로고침(`reload`)·뒤로·앞으로(`back_forward`)·값 없음은 아니다.
+ * 같은 문서 기록(pushState)에 목록 밖 주소가 남아 있을 수 있는 것은 새로고침하거나 되돌아온 문서뿐이다. 그런 문서는 비콘을 싣지 않는다(#787).
+ */
+export function openedAsNewDocument(): boolean {
+	const entry: PerformanceNavigationTiming | undefined = performance.getEntriesByType('navigation')[0];
+	return entry?.type === 'navigate';
 }
 
+/** 문서를 새로 열 때 이어 보여 줄 토스트(이 탭, 바로 다음 문서 하나). 비콘 문서에서 로그인을 마치고 시즌 탭으로 갈 때 쓴다. */
+const CARRY_KEY = 'analytics:carried-notice';
+
+/** 맡긴다. 맡기는 곳은 문서를 열 주소(`path`)다. 앞에 맡긴 것이 남아 있으면 덮어쓴다. */
+export function carryNoticeToNewDocument(text: string | null, path: string): void {
+	try {
+		sessionStorage.removeItem(CARRY_KEY);
+		if (text) sessionStorage.setItem(CARRY_KEY, JSON.stringify({ text, path: new URL(path, location.href).pathname }));
+	} catch {
+		// 탭 저장소를 못 쓰면(차단) 토스트만 못 이어 간다
+	}
+}
+
+/** 바로 다음 문서가 꺼낸다. 쓰든 안 쓰든 지운다. 맡길 때 정한 주소를 새로 연 문서일 때만 글을 돌려준다(열기가 실패해 남은 값이 나중 문서에 뜨지 않게). */
 export function takeCarriedNotice(): string | null {
-	const text = sessionStorage.getItem(CARRY_KEY);
-	if (text !== null) sessionStorage.removeItem(CARRY_KEY);
-	return text;
+	try {
+		const raw = sessionStorage.getItem(CARRY_KEY);
+		if (raw === null) return null;
+		sessionStorage.removeItem(CARRY_KEY);
+		const v = JSON.parse(raw) as { text?: unknown; path?: unknown };
+		if (typeof v.text === 'string' && v.path === location.pathname && openedAsNewDocument()) return v.text;
+	} catch {
+		// 저장소 차단·깨진 값은 버린다
+	}
+	return null;
 }
 
 function insertBeacon(t: string): void {
@@ -162,6 +185,8 @@ function insertBeacon(t: string): void {
 		(event) => {
 			if (isListedPath(location.pathname)) return;
 			event.stopImmediatePropagation();
+			// 아직 돌지 않은 비콘 스크립트는 떼 둔다(표준 DOM). 이미 가져오는 중이면 못 막을 수 있어 첫 방어는 새로 연 문서만 싣는 것이다
+			document.querySelector('script[data-cf-beacon]')?.remove();
 			location.reload();
 		},
 		true
@@ -176,7 +201,7 @@ function insertBeacon(t: string): void {
 }
 
 function tryLoad(): void {
-	if (loaded || closedSeen || !token) return;
+	if (loaded || closedSeen || !token || !openedAsNewDocument()) return;
 	if (!shouldLoadBeacon({ token, pathname: location.pathname, referrer: document.referrer, origin: location.origin, skip: false })) return;
 	insertBeacon(token);
 }
