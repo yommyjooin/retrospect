@@ -1,7 +1,8 @@
 <!--
   시즌 관리(web-client.md 1-2 `/i/{code}/manage`, flows 10-B·10-C). 시즌 주인만(12-04 Q10-5).
-  내 시즌(GET /seasons)에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 마당 주소로 돌려보낸다(관리 화면을 보이지 않는다).
-  닫으면 마당, 지우면 시즌 탭으로 이동하고 토스트를 보인다.
+  내 시즌(GET /seasons)에서 이 코드를 찾는다. 로그인 전(세션 확인 401)·관리 중 요청의 401은 웹 첫 주소(replace, 토스트 없음, #623).
+  로그인했는데 남의 시즌·없는 시즌이면 마당 주소로 돌려보낸다(관리 화면을 보이지 않는다).
+  같은 라우트에서 주소의 코드만 바뀌면 새 코드로 다시 불러온다(#625). 닫으면 마당, 지우면 시즌 탭으로 이동하고 토스트를 보인다.
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
@@ -41,15 +42,14 @@
 		else void goto(yard(code), { replaceState: replace });
 	}
 
-	// 세션 확인의 끝 셋(#609): 로그인함 → 내 시즌 찾기, 401 → 마당 주소(로그인 전 모습), 확인 실패 → 연결 끊김 화면(1-3) + 다시 시도하기.
+	// 세션 확인의 끝 셋(#609, #623): 로그인함 → 내 시즌 찾기, 401 → 웹 첫 주소, 확인 실패 → 연결 끊김 화면(1-3) + 다시 시도하기.
 	// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났으면 늦은 확인 결과로 이동하지 않는다(#598 계약 11, SessionGate가 거른다)
 	let rawCode = '';
 	let myVersion = 0;
-	// 이 화면이 보낸 요청의 401은 상태만 로그아웃이다. 이동은 아직 이 화면일 때만(#612)
-	const here = stayingHere();
+	// 이 화면이 보낸 요청의 401은 상태만 로그아웃이다. 이동은 아직 이 화면(지금 코드의 주소)일 때만(#612). 코드가 바뀔 때마다 새로 잡는다(#625)
+	let here = stayingHere();
 	const gate = new SessionGate({
-		onIn: () => (myVersion === loadVersion ? loadOwned() : false),
-		onOut: () => goto(yard(normalizeInviteCode(rawCode) ?? rawCode), { replaceState: true })
+		onIn: () => (myVersion === loadVersion ? loadOwned() : false)
 	});
 
 	function load(raw: string, retry = false) {
@@ -58,6 +58,7 @@
 		season = null;
 		people = [];
 		failed = null;
+		gate.failed = false;
 		return gate.run(retry);
 	}
 
@@ -69,31 +70,39 @@
 			return false;
 		}
 		const res = await findOwnedSeason(code);
+		// 앞 코드의 늦은 401도 로그아웃이다: 지금 주소 기준으로 웹 첫 주소로 간다(#625, 2-2 15)
+		if (res.kind === 'unauthorized') {
+			unauthorized();
+			return false;
+		}
 		if (version !== loadVersion) return;
 		if (res.kind === 'ok') {
 			season = res.season;
 			const viewer = await loadViewer(res.season.code);
-			if (version !== loadVersion) return;
 			if (viewer.kind === 'unauthorized') {
-				markLoggedOut();
-				if (here()) await goto(yard(code), { replaceState: true });
-				return;
+				unauthorized();
+				return false;
 			}
+			if (version !== loadVersion) return;
 			people = viewer.kind === 'ok' && viewer.value.isOwner ? viewer.value.participants : [];
 		} else if (res.kind === 'failed') failed = res.reason;
-		else {
-			if (res.kind === 'unauthorized') markLoggedOut();
-			if (here()) await goto(yard(code), { replaceState: true });
-		}
+		else if (here()) await goto(yard(code), { replaceState: true });
 	}
 
+	// 코드가 바뀔 때만 다시 불러온다(같은 코드면 효과가 다시 돌지 않는다, #625)
+	const paramCode = $derived(page.params.code ?? '');
 	$effect(() => {
-		void untrack(() => load(page.params.code ?? ''));
+		const raw = paramCode;
+		untrack(() => {
+			here = stayingHere();
+			void load(raw);
+		});
 	});
 
+	/** 관리 중 요청의 401(열 때·쓰는 중): 로그아웃 상태로 두고 웹 첫 주소로 replace(토스트 없음, #623) */
 	function unauthorized() {
 		markLoggedOut();
-		if (here()) void goto(yard(season?.code ?? page.params.code ?? ''), { replaceState: true });
+		if (here()) void goto(resolve('/'), { replaceState: true });
 	}
 </script>
 

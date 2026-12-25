@@ -67,6 +67,8 @@
 		authMessages,
 		checkSession,
 		recheckSession,
+		awaitRunningCheck,
+		isCheckRunning,
 		type AuthStatus,
 		loginTicket,
 		onLogin,
@@ -891,6 +893,11 @@
 	/** #458: 이미 남긴 답이 있어 새 답을 남기지 못했다 */
 	let alreadyBand = $state(false);
 	let busy = $state(false);
+	/** 보내는 중인 글쓰기의 질문(`act`·`sendInner`가 정한다). 입력칸 막음은 그 글쓰기에만 건다: 앞 글쓰기의 응답을 기다리는 사이 연 다른 질문은 글을 받는다(#742). 글쓰기가 아닌 일(`null`)은 새 답이 아닌 모양만 막는다 */
+	let busyQid = $state<string | null>(null);
+	$effect(() => {
+		if (!busy) busyQid = null;
+	});
 	/** 나만 보기 확인 시트 안 실패 한 문장(03 "빈 상태, 로딩, 오류" 나만 보기 실패). 시트가 닫히면 비운다 */
 	let privateFailure = $state<string | null>(null);
 	$effect(() => {
@@ -1424,16 +1431,84 @@
 		void pushState('', { ...page.state, login: { start, purpose: 'login' } });
 	}
 
+	/**
+	 * 세션 확인 중(`unknown`, 실패 아님)에 로그인이 필요한 동작을 눌렀다(#626): 로그인 시트 전에 도는 확인이 끝나기를 기다린다(새 `GET /auth/me`는 없다).
+	 * 그 사이 이 마당의 동작이 보낸 요청이 가는 중으로 친다(확인의 401이 열린 시트를 닫지 않는다, 로그아웃 규칙은 동작이 먼저).
+	 * `stay`: 이어 갈 수 있다(로그인함은 `auth.status`, 401은 `out`). `failed`: 기다린 확인이 실패했다. `stop`: 다른 탭 로그아웃·글쓰기 닫음이라 아무것도 하지 않는다
+	 */
+	async function waitForCheck(needWriter: boolean): Promise<'stay' | 'failed' | 'stop'> {
+		const logouts = auth.tabLogouts;
+		actionInFlight = true;
+		let end: Awaited<ReturnType<typeof awaitRunningCheck>>;
+		try {
+			end = await awaitRunningCheck();
+		} finally {
+			actionInFlight = false;
+		}
+		if (auth.tabLogouts !== logouts) return 'stop';
+		if (needWriter && !writerOpen) return 'stop';
+		return end === 'failed' ? 'failed' : 'stay';
+	}
+
+	/** 로그인이 필요한 동작을 눌렀을 때 세션 확인을 기다려야 하나: 확인 중(`unknown`, 실패 아님), 또는 로그인 전 모습에서 다른 탭 로그인의 다시 확인이 도는 중(#626) */
+	const mustWaitForCheck = () =>
+		(auth.status === 'unknown' && !auth.checkFailed) || (auth.status === 'out' && isCheckRunning());
+
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
 	let retryToast = $state<{ text: string; key: number; retry?: 'summary' } | null>(null);
+	/** 읽기 시트의 로그인 링크가 확인을 기다리는 중(없으면 `null`). 읽기 시트를 닫으면 취소한다: 확인 결과로 로그인 시트를 열지 않는다(flows 1-C, #626) */
+	let readWait: AbortController | null = null;
+	$effect(() => {
+		if (sheetOpen) return;
+		untrack(() => {
+			readWait?.abort();
+			readWait = null;
+		});
+	});
 	async function pressReadLogin() {
-		if (auth.status === 'unknown' && auth.checkFailed && season) {
+		const fromSheet = sheetOpen;
+		/** 누른 읽기 시트가 닫혔다(취소 effect보다 먼저 깰 때를 위해 바로도 본다) */
+		const closedSince = (press: AbortController) => press.signal.aborted || (fromSheet && !sheetOpen);
+		if (mustWaitForCheck() && season) {
+			// 세션 확인 중(#626): 도는 확인을 기다린다. 로그인함 → 시트 없이 마당을 다시 받음, 401 → 로그인 시트, 실패 → 토스트 + 다시 시도. 그 사이 시트를 닫으면 로그인함일 때만 마당을 다시 받는다
+			if (readWait) return;
+			const press = new AbortController();
+			readWait = press;
 			const code = season.code;
-			await recheckSession();
+			let end: 'stay' | 'failed' | 'stop';
+			try {
+				end = await waitForCheck(false);
+			} finally {
+				if (readWait === press) readWait = null;
+			}
+			if (end === 'stop') return;
+			if (closedSince(press)) {
+				if (auth.status === 'in') await refreshViewer(code, true, true);
+				return;
+			}
+			if (end === 'failed') {
+				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
+				return;
+			}
+			if (auth.status === 'in') {
+				await refreshViewer(code, true, true);
+				return;
+			}
+		} else if (auth.status === 'unknown' && auth.checkFailed && season) {
+			const code = season.code;
+			if (readWait) return;
+			const press = new AbortController();
+			readWait = press;
+			try {
+				await recheckSession();
+			} finally {
+				if (readWait === press) readWait = null;
+			}
 			if ((auth.status as AuthStatus) === 'in') {
 				await refreshViewer(code, true, true);
 				return;
 			}
+			if (closedSince(press)) return;
 			if (auth.status === 'unknown') {
 				// 다시 확인도 실패: 로그인 시트 없이 토스트 + 다시 시도(1-A "마당을 본 뒤 네트워크 끊김")
 				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
@@ -1517,25 +1592,85 @@
 			: { kind: 'edit', answerId: own.id, body };
 	}
 
+	/**
+	 * 보내기 전에 기다리는 중인 `act()`의 누름(없으면 `null`). 취소는 이 AbortController 하나로 나타낸다.
+	 * 기다리는 사이 글쓰기가 닫히거나(다른 질문·같은 질문을 다시 열어도 앞 누름은 나가지 않는다), 앞 계정의 글이라 닫히거나, 다른 탭에서 로그아웃하면 취소한다(flows 1-C "기다리는 동안 글쓰기를 닫음")
+	 */
+	let waiting: AbortController | null = null;
+
+	/** 기다리는 누름을 취소한다: "남기는 중"과 보낼 것을 비워 새 글쓰기의 남기기가 눌리게 한다. 취소된 누름은 깨어나도 아무 상태도 건드리지 않는다 */
+	function cancelWaiting() {
+		if (!waiting) return;
+		waiting.abort();
+		waiting = null;
+		busy = false;
+		pending = null;
+	}
+
+	// 글쓰기가 닫히면 기다리는 누름을 취소한다. 닫힘을 바로 아는 자리가 많아(뒤로 가기·Esc·×·다른 질문) 닫힘을 보는 이 한 곳에서 한다
+	$effect(() => {
+		if (!writerOpen) untrack(cancelWaiting);
+	});
+
 	async function act(action: AnswerAction | null) {
-		if (busy || !action) return;
+		if (!action) return;
+		if (busy) return;
 		busy = true; // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
+		busyQid = writer?.question.id ?? null;
 		pending = action;
+		const press = new AbortController();
+		waiting = press;
+		/**
+		 * 이 누름이 취소됐다. 취소는 위 `$effect`가 하지만 이미 끝난 약속을 기다리던 누름은 그 effect보다 먼저 깰 수 있어서 `!writerOpen`도 바로 본다.
+		 * 닫힌 글쓰기가 아직 취소되지 않았으면 여기서 취소한다(내 누름일 때만)
+		 */
+		const gone = () => {
+			if (!press.signal.aborted && !writerOpen && waiting === press) cancelWaiting();
+			return press.signal.aborted;
+		};
 		// 보내기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 하지 못해도 글이 남는다
 		await (await drafts()).flush();
-		// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
-		if (auth.status === 'unknown' && auth.checkFailed) {
+		// 세션 확인 중(실패 아님)에 눌렀다(#626): 도는 확인을 기다린다(새 확인 없음). 실패는 다른 갈래보다 먼저 적용한다: 띠, 다시 확인을 보내지 않는다
+		if (mustWaitForCheck()) {
+			const end = await waitForCheck(true);
+			if (end === 'stop') {
+				// 다른 탭 로그아웃은 `showLoggedOutLook`이 글쓰기·보낼 것을 이미 정리했다. 닫은 글쓰기는 쓴 글만 기기에 남긴다
+				if (waiting === press) cancelWaiting();
+				return;
+			}
+			if (gone()) return;
+			if (end === 'failed') {
+				waiting = null;
+				busy = false;
+				alreadyBand = false;
+				failedBand = true;
+				return;
+			}
+			if (auth.status === 'in' && season) {
+				await refreshViewer(season.code, true, true);
+			}
+		} else if (auth.status === 'unknown' && auth.checkFailed) {
+			// 세션 확인이 실패한 채 로그인이 필요한 동작을 눌렀다(#609): 로그인 시트 전에 세션을 다시 확인한다. 로그인함 → 요약을 다시 받고 시트 없이 이어 간다
 			await recheckSession();
 			if ((auth.status as AuthStatus) === 'in' && season) {
 				await refreshViewer(season.code, true, true);
-			} else if (auth.status === 'unknown') {
+			} else if (auth.status === 'unknown' && !gone()) {
 				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
+				waiting = null;
 				busy = false;
 				alreadyBand = false;
 				failedBand = true;
 				return;
 			}
 		}
+		await orphanDecision;
+		if (gone()) return;
+		// 앞 계정의 글이면 보내지 않는다. `orphan`은 로그인 시트가 닫혀야 `leaveOtherAccount`가 취소하므로 그 전에는 이 값으로 안다
+		if (orphan !== null) {
+			cancelWaiting();
+			return;
+		}
+		waiting = null;
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
 			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
@@ -1606,6 +1741,7 @@
 		const sentLoaded = writer.loaded;
 		const code = season.code;
 		busy = true;
+		busyQid = sentQid;
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
@@ -1954,6 +2090,7 @@
 		if (!writer || !season) return;
 		const code = season.code;
 		const qid = writer.question.id;
+		cancelWaiting();
 		pending = null;
 		replaceNext = null;
 		editBase = null;
@@ -2082,6 +2219,7 @@
 		firstReveal = false;
 		if (actionInFlight && !fromOtherTab) return;
 		tourOn = false;
+		cancelWaiting();
 		pending = null;
 		replaceNext = null;
 		editBase = null;
@@ -2328,6 +2466,7 @@
 				ontempload={() => void loadTemp()}
 				ontempdelete={askDeleteTemp}
 				{busy}
+				locked={busy && (busyQid === null ? writer.mode !== 'new' : busyQid === writer.question.id)}
 				reading={writer.view === 'read'}
 				startEditing={writer.editing === true}
 				editFromRead={writer.view === 'edit'}

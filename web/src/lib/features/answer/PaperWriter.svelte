@@ -17,7 +17,7 @@
     - edit: 내 답이 채워져 열림, 아래 줄 오른쪽 끝 글자 링크 "나만 보기로 바꾸기"(4-1) → onprivate.
     - private: 아래 줄 "나만 보는 답이에요 · 다시 남기기" 한 덩어리(링크는 글 바로 뒤, 48px).
     빈 채로 남기기·저장·다시 남기기는 토스트만 띄우고 머문다(공개 후 #201: 새 답 아래 줄 뒤 반 "바로 함께 읽어요", 공개일 질문은 위에 "공개일 질문")(3-5, 4-6 빈 채로 저장, 빈 채로 다시 남기기는 #168 frontend-dev: 남기기와 같은 토스트).
-  - 보내는 중(busy, #691 6): 새 답이 아닌 모양은 알약이 "저장 중"으로 눌린 채 남고 입력칸이 글을 받지 않는다(읽기 전용). 코드가 포커스를 옮기지 않는다.
+  - 보내는 중(busy, #691 6): 알약이 눌린 채 남고(새 답은 "남기기", 그 밖은 "저장 중") 입력칸이 글을 받지 않는다(읽기 전용, 새 답도 #742). 코드가 포커스를 옮기지 않는다.
 -->
 <script lang="ts">
 	import { flushSync, tick, untrack, type Snippet } from 'svelte';
@@ -42,8 +42,10 @@
 		mode: WriterMode;
 		/** 남기기·저장 실패 띠 */
 		failed: boolean;
-		/** 남기는 중: 머리 알약이 눌린 모양을 지키고 두 번 보내지 않는다. 새 답이 아닌 모양은 입력칸도 글을 받지 않는다 */
+		/** 남기는 중: 머리 알약이 눌린 모양을 지키고 두 번 보내지 않는다. 입력칸도 글을 받지 않는다(새 답 포함, #742) */
 		busy: boolean;
+		/** 입력칸이 글을 받지 않는다(보내는 중인 글쓰기만, #742). 안 주면 새 답이 아닌 모양만 보내는 동안 받지 않는다 */
+		locked?: boolean;
 		onclose: () => void;
 		/** 머리 알약(새 답 "남기기", 고칠 때 "저장") */
 		onhang: (body: string) => void;
@@ -91,6 +93,7 @@
 		mode,
 		failed,
 		busy,
+		locked,
 		onclose,
 		onhang,
 		onprivate,
@@ -118,8 +121,8 @@
 	 * 바뀐 글이 생기면 여는 쪽이 reading을 false로 바꾼다(그때는 이 값과 상관없이 입력칸이 열려 있다).
 	 */
 	let editing = $state(untrack(() => startEditing && reading && !closed));
-	/** 입력칸이 글을 받는다: 닫힌 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 새 답이 아닌 모양은 보내는 동안 안 받는다 */
-	const editable = $derived(!closed && (reading ? editing : !(busy && mode !== 'new')));
+	/** 입력칸이 글을 받는다: 닫힌 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 보내는 동안은 어느 모양이든 안 받는다(#742: 누른 때의 글을 보내므로 그 뒤 이어 쓴 글을 잃지 않게). 보내는 중이 아닌 다른 글쓰기(앞 글쓰기의 응답을 기다리는 새 글쓰기)는 `locked`로 받는다 */
+	const editable = $derived(!closed && (reading ? editing : !(locked ?? (busy && mode !== 'new'))));
 	const readOnly = $derived(!editable);
 	/** 연필·읽기 모양(눌러서 고칠 수 있다): 고칠 수 있는 내 답을 읽는 중 */
 	const canTap = $derived(reading && !closed && !editing);
