@@ -128,7 +128,8 @@ async function pressedAndWaiting(
 
 const CLOSE: Record<string, (p: Page) => Promise<unknown>> = {
   close_button: (p) => closeWriter(p).click(),
-  escape: (p) => p.keyboard.press("Escape"),
+  // 입력칸에서 누른다(../writer-esc와 같다). WebKit은 버튼을 누르면 포커스가 입력칸을 떠난다
+  escape: (p) => paper(p).press("Escape"),
   browser_back: (p) => p.evaluate(() => history.back()),
 };
 
