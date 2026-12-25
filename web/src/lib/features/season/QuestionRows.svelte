@@ -1,0 +1,748 @@
+<!--
+  질문 줄 묶음(flows 10 "질문 목록", 12-24 #737 안 A). 구역마다 줄 + 구역 끝 "＋ 질문 더하기" 줄. 줄을 누르면 그 자리에서 열려 고치고, 왼쪽으로 밀면 단추 하나가 드러난다.
+  참여자 화면(`QuestionList`)과 시즌 주인 화면(만들기 2단계·관리)이 같이 쓴다. 서버·계정·초안을 모른다: 줄(`rows`)의 종류·능력과 요청(`onadd`·`onsave`·`ondelete` 등)을 부르는 쪽이 넘긴다.
+  - 줄 종류: plain(단추가 아니다), mine(참여자: 눌러 열고 밀어 지운다), locked(잠긴 내 줄), owner(주인: 줄이 가진 능력 필드를 따른다. `question-list.ts` `abilitiesOf`).
+  - `open`이 false면 참여자는 읽기만 한다(보태기 닫힘). 주인 줄은 `open`을 보지 않는다. 더하기 줄은 `canAdd`(기본 `open`)가 정한다.
+  - 요청은 한 번에 하나(`busy`). 실패하면 쓴 글이 칸에 남고 칸 아래에 한 줄이 선다. 열림 여부를 기기 시계로 정하지 않는다(부르는 쪽이 서버 값을 넘긴다).
+  - 쓴 칸·고친 줄이 있는 채 다른 줄·더하기 줄·←를 누르면 확인 시트("고친 내용을 버릴까요?"). ←는 부르는 쪽이 `leave(then)`으로 건다.
+  - 밀기는 `SwipeRow`(포인터 이벤트, 터치·펜만). 열린 줄 안에 같은 일을 하는 단추가 늘 있다(키보드·마우스·스크린리더).
+-->
+<script lang="ts">
+	import { tick } from 'svelte';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import { clampQuestionText, type ContributeFail, type ContributeResult } from './contribute';
+	import { contributeMessages as m } from './contribute-messages';
+	import type { ZoneWire } from './manage-wire';
+	import { zoneNames } from './owner-messages';
+	import { abilitiesOf, nextTicket, type ListDraft, type ListRow, type RowAction } from './question-list';
+	import { ZONES } from './question-sets';
+	import SwipeRow from './SwipeRow.svelte';
+	import ZonePicker from './ZonePicker.svelte';
+
+	type Props = {
+		rows: readonly ListRow[];
+		/** 참여자의 보태기 열림(서버 값). 주인 줄은 보지 않는다 */
+		open: boolean;
+		/** 더하기 줄을 두나. 기본은 `open` */
+		canAdd?: boolean;
+		/** 열린 줄·쓴 칸의 글(부르는 쪽이 `createListDraft()`로 만들어 들고 있는다) */
+		draft: ListDraft;
+		/** 더하기: 성공하면 새 질문 id. 요청 뒤 목록을 다시 받는 일까지 부르는 쪽이 끝낸 뒤 돌려준다 */
+		onadd: (zone: ZoneWire, text: string) => Promise<ContributeResult>;
+		onsave: (id: string, patch: { text?: string; zone?: ZoneWire }) => Promise<ContributeResult>;
+		/** 지우기(확인 시트를 거친 뒤) */
+		ondelete: (id: string) => Promise<ContributeResult>;
+		/** 빼기: 바로 빠진다(만들기). 되돌리기 토스트·포커스는 부르는 쪽이 한다 */
+		onremove?: (id: string) => void;
+		/** 보관하기: 바로 보관한다(관리) */
+		onarchive?: (id: string) => Promise<ContributeResult>;
+		/** 같은 구역 안 toIndex번(0부터)으로 옮긴다 */
+		onmove?: (id: string, toIndex: number) => Promise<ContributeResult>;
+		/** 이 줄이 마지막 보이는 공개 전 질문이면 true: 확인 없이 `onlast`를 부른다(주인의 안내 시트) */
+		guardLast?: (id: string) => boolean;
+		onlast?: () => void;
+	};
+
+	let { rows, open, canAdd, draft, onadd, onsave, ondelete, onremove, onarchive, onmove, guardLast, onlast }: Props = $props();
+	const adding = $derived(canAdd ?? open);
+
+	const uid = $props.id();
+	const GLYPH = { past: 'hourglass', present: 'sun', future: 'star' } as const;
+	const MAX_VISIBLE = 30;
+
+	// 쓴 글은 부르는 쪽이 들고 있는 `draft`에 둔다: 브라우저 뒤로(아이폰 가장자리 밀기)가 목록을 닫아도 글이 남아 다시 열면 그대로 있다
+	// (SvelteKit은 얕은 기록 사이의 뒤로를 막을 수 없다). 글을 말없이 잃지 않는다. 타이머 없음
+	const d = $derived(draft);
+	let fieldError = $state<{ key: string; text: string } | null>(null);
+	/** 목록 맨 위에 서는 한 줄(요청이 거절돼 줄이 바뀐 경우) */
+	let note = $state<string | null>(null);
+	/** 보내는 중(요청은 한 번에 하나): 목록을 닫았다 다시 열어도 이어지도록 부르는 쪽의 `draft`가 들고 있는다 */
+	const busy = $derived(d.sending !== null);
+	let revealedId = $state<string | null>(null);
+	let confirm = $state<{ id: string; error: string | null } | null>(null);
+	let lastSheet = $state(false);
+	let discard = $state<{ then: () => void } | null>(null);
+	let hotId = $state<string | null>(null);
+	let announce = $state('');
+
+	const byZone = $derived(ZONES.map((z) => ({ zone: z, rows: rows.filter((r) => r.zone === z) })));
+	const full = $derived(rows.length >= MAX_VISIBLE);
+	const openRow = $derived(d.openId === null ? null : (rows.find((r) => r.id === d.openId) ?? null));
+	const hasText = (s: string) => s.trim() !== '';
+
+	// 열려 있던 줄이 목록에서 사라졌다(주인이 보관·지움, 다른 기기에서 지움): 줄 상태를 접는다
+	$effect(() => {
+		if (d.openId !== null && openRow === null) d.openId = null;
+	});
+
+	/** 고친 열린 줄 또는 쓴 칸이 있다 */
+	const dirty = $derived(
+		(openRow !== null && (d.draftText.trim() !== openRow.text || d.draftZone !== openRow.zone)) || (d.addZone !== null && hasText(d.addText))
+	);
+
+	/** 버릴 것이 있으면 확인 시트를 먼저 띄우고, 없으면 바로 한다 */
+	function guard(then: () => void) {
+		if (dirty) discard = { then };
+		else then();
+	}
+
+	function clearEdit() {
+		d.openId = null;
+		d.addZone = null;
+		d.addText = '';
+		fieldError = null;
+	}
+
+	async function focusRow(id: string) {
+		await tick();
+		document.getElementById(`${uid}-r-${id}`)?.focus({ preventScroll: false });
+	}
+
+	function openFor(r: ListRow) {
+		if (busy || !abilitiesOf(r, open).openable) return;
+		guard(() => {
+			clearEdit();
+			revealedId = null;
+			d.openId = r.id;
+			d.draftText = r.text;
+			d.draftZone = r.zone;
+			void tick().then(() => document.getElementById(`${uid}-f-${r.id}`)?.focus());
+		});
+	}
+
+	function fold() {
+		if (busy) return;
+		const id = d.openId;
+		guard(() => {
+			clearEdit();
+			if (id !== null) void focusRow(id);
+		});
+	}
+
+	function startAdd(zone: ZoneWire) {
+		if (busy || !adding) return;
+		guard(() => {
+			clearEdit();
+			revealedId = null;
+			d.addZone = zone;
+			d.addText = '';
+			void tick().then(() => document.getElementById(`${uid}-a-${zone}`)?.focus());
+		});
+	}
+
+	function cancelAdd() {
+		if (busy) return;
+		const zone = d.addZone;
+		guard(() => {
+			clearEdit();
+			if (zone !== null) void tick().then(() => document.getElementById(`${uid}-add-${zone}`)?.focus());
+		});
+	}
+
+	/** 목록을 떠나기 전(←·단계 이동·닫기): 버릴 것이 있으면 확인 시트를 먼저 띄우고 [버리기]면 `then`을 한다. 요청 중이면 아무 일도 없다 */
+	export function leave(then: () => void) {
+		if (busy) return;
+		guard(then);
+	}
+	/** 요청 중인가(←·다음 같은 바깥 단추가 꺼질 때) */
+	export function isBusy(): boolean {
+		return busy;
+	}
+	/** 고친 열린 줄 또는 쓴 칸이 있나 */
+	export function isDirty(): boolean {
+		return dirty;
+	}
+
+	/** 거절 종류에 따라 어디에 한 줄을 낼지 정한다. 요약을 다시 받는 일은 부르는 쪽이 한다 */
+	function fail(key: string, kind: ContributeFail) {
+		fieldError = { key, text: m.fail(kind) };
+	}
+
+	async function submitAdd() {
+		const zone = d.addZone;
+		if (busy || zone === null) return;
+		const text = d.addText.trim();
+		if (text === '') return fail(`add:${zone}`, 'invalid_text');
+		const ticket = nextTicket();
+		d.sending = ticket;
+		fieldError = null;
+		note = null;
+		const res = await onadd(zone, text);
+		// 로그아웃·계정·시즌이 바뀌어 비워졌거나 다른 요청이 이어받았으면 이 응답은 버린다
+		if (d.sending !== ticket) return;
+		d.sending = null;
+		if (!res.ok) return fail(`add:${zone}`, res.kind);
+		// 늦은 응답: 그 사이 같은 칸에 다른 글을 쓰고 있으면 그 글은 둔다(보낸 글과 지금 글이 같을 때만 비운다)
+		if (d.addZone === zone && d.addText.trim() === text) clearEdit();
+		hotId = res.questionId ?? null;
+		announce = m.added;
+		if (res.questionId) void focusRow(res.questionId);
+	}
+
+	async function submitSave() {
+		const r = openRow;
+		if (busy || r === null) return;
+		const ab = abilitiesOf(r, open);
+		const text = ab.text ? d.draftText.trim() : r.text;
+		if (text === '') return fail(r.id, 'invalid_text');
+		const patch: { text?: string; zone?: ZoneWire } = {};
+		if (ab.text && text !== r.text) patch.text = text;
+		if (ab.zone && d.draftZone !== r.zone) patch.zone = d.draftZone;
+		if (patch.text === undefined && patch.zone === undefined) {
+			clearEdit();
+			void focusRow(r.id);
+			return;
+		}
+		const sentZone = ab.zone ? d.draftZone : r.zone;
+		const ticket = nextTicket();
+		d.sending = ticket;
+		fieldError = null;
+		note = null;
+		const res = await onsave(r.id, patch);
+		if (d.sending !== ticket) return;
+		d.sending = null;
+		if (!res.ok) {
+			if (res.kind !== 'gone') return fail(r.id, res.kind);
+			// 그 질문이 없어졌다(주인이 보관·지움): 줄이 사라졌으므로 목록 위 한 줄로 알린다
+			if (d.openId === r.id) {
+				d.openId = null;
+				fieldError = null;
+			}
+			note = m.fail('gone');
+			return;
+		}
+		if (d.openId === r.id && (!ab.text || d.draftText.trim() === text) && (!ab.zone || d.draftZone === sentZone)) clearEdit();
+		void focusRow(r.id);
+	}
+
+	/** 마지막 보이는 공개 전 질문이면 확인 없이 안내 시트(주인). 맞으면 true */
+	function lastGuarded(id: string): boolean {
+		if (!guardLast?.(id)) return false;
+		revealedId = null;
+		onlast?.();
+		return true;
+	}
+
+	function askDelete(id: string) {
+		const r = rows.find((x) => x.id === id);
+		if (busy || !r || abilitiesOf(r, open).action !== 'delete') return;
+		if (lastGuarded(id)) return;
+		revealedId = null;
+		confirm = { id, error: null };
+	}
+
+	/** 빼기(만들기): 바로 빠진다. 열린 줄·밀린 줄 상태를 접고 뒤는 부르는 쪽이 한다 */
+	function doRemove(id: string) {
+		const r = rows.find((x) => x.id === id);
+		if (busy || !r || abilitiesOf(r, open).action !== 'remove') return;
+		revealedId = null;
+		if (d.openId === id) {
+			d.openId = null;
+			fieldError = null;
+		}
+		onremove?.(id);
+	}
+
+	/** 보관하기(관리): 바로 보관한다. 거절은 줄 안(열려 있으면) 또는 목록 위 한 줄로 알린다 */
+	async function doArchive(id: string) {
+		const r = rows.find((x) => x.id === id);
+		if (busy || !r || abilitiesOf(r, open).action !== 'archive' || !onarchive) return;
+		if (lastGuarded(id)) return;
+		revealedId = null;
+		const near = neighborOf(id);
+		const ticket = nextTicket();
+		d.sending = ticket;
+		note = null;
+		fieldError = null;
+		const res = await onarchive(id);
+		if (d.sending !== ticket) return;
+		d.sending = null;
+		if (res.ok) {
+			if (d.openId === id) d.openId = null;
+			await tick();
+			if (near?.row) void focusRow(near.row);
+			else if (near) document.getElementById(`${uid}-add-${near.zone}`)?.focus();
+			return;
+		}
+		if (res.kind === 'last_question') lastSheet = true;
+		else if (d.openId === id) fieldError = { key: id, text: m.fail(res.kind) };
+		else note = m.fail(res.kind);
+	}
+
+	/** 밀기 단추·열린 줄 단추가 같은 길로 온다 */
+	function runAction(id: string, action: RowAction) {
+		if (action === 'delete') askDelete(id);
+		else if (action === 'remove') doRemove(id);
+		else void doArchive(id);
+	}
+
+	/** 같은 구역 안에서 한 칸 옮긴다. 줄은 열린 채, 포커스는 누른 단추(자리가 끝에 닿아 단추가 없어지면 남은 쪽)에 남는다 */
+	async function moveBy(id: string, delta: -1 | 1) {
+		const r = rows.find((x) => x.id === id);
+		if (busy || !r || !onmove || !abilitiesOf(r, open).movable) return;
+		const same = rows.filter((x) => x.zone === r.zone);
+		const at = same.findIndex((x) => x.id === id);
+		const to = at + delta;
+		if (to < 0 || to >= same.length) return;
+		const ticket = nextTicket();
+		d.sending = ticket;
+		note = null;
+		fieldError = null;
+		const res = await onmove(id, to);
+		if (d.sending !== ticket) return;
+		d.sending = null;
+		if (!res.ok) {
+			if (d.openId === id) fieldError = { key: id, text: m.fail(res.kind) };
+			else note = m.fail(res.kind);
+			return;
+		}
+		announce = m.moved(to + 1);
+		await tick();
+		const after = rows.filter((x) => x.zone === r.zone);
+		const now = after.findIndex((x) => x.id === id);
+		const want = delta < 0 ? 'up' : 'down';
+		const other = want === 'up' ? 'down' : 'up';
+		const el = document.getElementById(`${uid}-mv-${want}-${id}`) ?? document.getElementById(`${uid}-mv-${other}-${id}`);
+		if (el) el.focus();
+		else if (now >= 0) void focusRow(id);
+	}
+
+	/** 지운 뒤 포커스: 같은 구역 다음 줄, 없으면 앞 줄, 구역이 비면 그 구역의 더하기 줄 */
+	function neighborOf(id: string): { row: string | null; zone: ZoneWire } | null {
+		const r = rows.find((x) => x.id === id);
+		if (!r) return null;
+		const same = rows.filter((x) => x.zone === r.zone);
+		const at = same.findIndex((x) => x.id === id);
+		const next = same[at + 1] ?? same[at - 1] ?? null;
+		return { row: next?.id ?? null, zone: r.zone };
+	}
+
+	async function submitDelete() {
+		const c = confirm;
+		if (busy || c === null) return;
+		const near = neighborOf(c.id);
+		const ticket = nextTicket();
+		d.sending = ticket;
+		note = null;
+		const res = await ondelete(c.id);
+		if (d.sending !== ticket) return;
+		d.sending = null;
+		if (res.ok) {
+			confirm = null;
+			// 지운 줄이 열린 줄일 때만 접는다: 더하기 칸에 쓴 글과 다른 줄의 열림은 둔다
+			if (d.openId === c.id) {
+				d.openId = null;
+				fieldError = null;
+			}
+			await tick();
+			if (near?.row) void focusRow(near.row);
+			else if (near) document.getElementById(`${uid}-add-${near.zone}`)?.focus();
+			return;
+		}
+		if (res.kind === 'last_question') {
+			confirm = null;
+			lastSheet = true;
+		} else if (res.kind === 'failed' || res.kind === 'unauthorized') {
+			confirm = { id: c.id, error: m.fail(res.kind) };
+		} else {
+			// 답이 생김·이미 없음·보태기 닫힘: 줄이 바뀌었다(부르는 쪽이 목록을 다시 받았다). 한 줄로 알린다
+			confirm = null;
+			note = m.fail(res.kind);
+		}
+	}
+
+	/** 밀려 드러난 줄 밖을 누르면 줄이 제자리로 돌아온다(그 줄 안의 누름은 줄 몫) */
+	let swallowOutside = false;
+	function outsideTap(e: PointerEvent) {
+		// 앞 누름이 닫은 줄의 click이 오지 않았어도(스크롤·취소) 다음 누름을 삼키지 않는다
+		swallowOutside = false;
+		if (revealedId === null) return;
+		const sw = e.target instanceof Element ? e.target.closest('.swipe') : null;
+		if (sw?.querySelector(`[data-qid="${revealedId}"]`)) return;
+		revealedId = null;
+		swallowOutside = true;
+	}
+	/** 줄을 닫은 누름의 click은 아래 단추로 지나가지 않는다 */
+	function outsideClick(e: MouseEvent) {
+		if (!swallowOutside) return;
+		swallowOutside = false;
+		// 키보드·화면 읽기 프로그램의 click(detail 0)은 누름이 아니다: 막지 않는다
+		if (e.detail === 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	function onRowKey(e: KeyboardEvent) {
+		if (e.key === 'Escape' && !e.defaultPrevented) {
+			e.preventDefault();
+			fold();
+		}
+	}
+</script>
+
+<div class="qrows">
+	{#if note}<p class="note" role="alert">{note}</p>{/if}
+
+		{#each byZone as g (g.zone)}
+			<h2 class="zh" id="{uid}-z-{g.zone}">
+				<PixelIcon glyph={GLYPH[g.zone]} />
+				<span>{zoneNames[g.zone]}</span>
+			</h2>
+			<ul class="rows" aria-labelledby="{uid}-z-{g.zone}">
+				{#each g.rows as r (r.id)}
+					{@const ab = abilitiesOf(r, open)}
+					<li class:hot={hotId === r.id}>
+						{#if d.openId === r.id}
+							{@const reason = r.lockReason ?? null}
+							{@const zoneCount = rows.filter((x) => x.zone === r.zone).length}
+							{@const at = rows.filter((x) => x.zone === r.zone).findIndex((x) => x.id === r.id)}
+							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+							<div class="card openrow" role="group" aria-label={m.openRowName(r.text)} onkeydown={onRowKey}>
+								<label class="lbl" for="{uid}-f-{r.id}">{m.questionLabel}</label>
+								<textarea
+									id="{uid}-f-{r.id}"
+									rows="3"
+									value={d.draftText}
+									readonly={!ab.text}
+									aria-invalid={fieldError?.key === r.id ? 'true' : undefined}
+									aria-describedby={fieldError?.key === r.id ? `${uid}-e-${r.id}` : undefined}
+									oninput={(e) => {
+										d.draftText = clampQuestionText(e.currentTarget.value);
+										if (d.draftText !== e.currentTarget.value) e.currentTarget.value = d.draftText;
+									}}
+								></textarea>
+								{#if reason}<p class="by lock">{reason}</p>{/if}
+								{#if ab.zone}<ZonePicker bind:value={d.draftZone} label={m.zoneLabel} />{/if}
+								{#if fieldError?.key === r.id}<p class="error" id="{uid}-e-{r.id}" role="alert">{fieldError.text}</p>{/if}
+								<!-- Tab 순서는 저장 → 접기 → 옮기기 → 지우기·빼기·보관하기, 보이는 자리는 동작 · 접기 저장(CSS order) -->
+								<div class="acts">
+									<span class="right">
+										{#if ab.text || ab.zone}
+											<button type="button" class="pill go" disabled={busy} onclick={submitSave}>{m.save}</button>
+										{/if}
+										<button type="button" class="link" disabled={busy} onclick={fold}>{m.fold}</button>
+									</span>
+									{#if ab.action}
+										<button type="button" class="link err del" disabled={busy} onclick={() => runAction(r.id, ab.action!)}>{m.actionName[ab.action]}</button>
+									{/if}
+								</div>
+								{#if ab.movable && zoneCount > 1}
+									<div class="mv">
+										{#if at > 0}
+											<button type="button" class="link" id="{uid}-mv-up-{r.id}" disabled={busy} onclick={() => void moveBy(r.id, -1)}>{m.moveUp}</button>
+										{/if}
+										{#if at < zoneCount - 1}
+											<button type="button" class="link" id="{uid}-mv-down-{r.id}" disabled={busy} onclick={() => void moveBy(r.id, 1)}>{m.moveDown}</button>
+										{/if}
+									</div>
+								{/if}
+							</div>
+						{:else if ab.openable}
+							<SwipeRow
+								enabled={!busy && ab.action !== null}
+								revealed={revealedId === r.id}
+								onreveal={(on) => (revealedId = on ? r.id : revealedId === r.id ? null : revealedId)}
+								onaction={() => ab.action && runAction(r.id, ab.action)}
+								actionLabel={ab.action ? m.swipeName[ab.action] : ''}
+								actionName="{r.text} {ab.action ? m.swipeName[ab.action] : ''}"
+							>
+								<button type="button" class="card main" id="{uid}-r-{r.id}" data-qid={r.id} aria-label={m.openRowName(r.text)} onclick={() => openFor(r)}>
+									<span class="tx">{r.text}</span>
+									{#if r.note}<span class="by">{r.note}</span>{/if}
+								</button>
+							</SwipeRow>
+						{:else}
+							<div class="card plain" id="{uid}-r-{r.id}" data-qid={r.id} tabindex="-1">
+								<span class="tx">{r.text}</span>
+								{#if r.note}<span class="by">{r.note}</span>{/if}
+								{#if r.kind === 'locked' && open}<span class="by lock">{m.locked}</span>{/if}
+							</div>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			{#if d.addZone === g.zone}
+				<div class="card addbox" role="group" aria-label={m.addRowName(zoneNames[g.zone])}>
+					<textarea
+						id="{uid}-a-{g.zone}"
+						rows="3"
+						aria-label={m.questionLabel}
+						value={d.addText}
+						readonly={!adding}
+						aria-invalid={fieldError?.key === `add:${g.zone}` ? 'true' : undefined}
+						aria-describedby={fieldError?.key === `add:${g.zone}` ? `${uid}-e-add-${g.zone}` : undefined}
+						oninput={(e) => {
+							d.addText = clampQuestionText(e.currentTarget.value);
+							if (d.addText !== e.currentTarget.value) e.currentTarget.value = d.addText;
+						}}
+						onkeydown={(e) => {
+							if (e.key === 'Escape') {
+								e.preventDefault();
+								cancelAdd();
+							}
+						}}
+					></textarea>
+					{#if fieldError?.key === `add:${g.zone}`}<p class="error" id="{uid}-e-add-{g.zone}" role="alert">{fieldError.text}</p>{/if}
+					<div class="acts">
+						<button type="button" class="link" disabled={busy} onclick={cancelAdd}>{m.cancel}</button>
+						{#if adding}<button type="button" class="pill go" disabled={busy} onclick={submitAdd}>{m.add}</button>{/if}
+					</div>
+				</div>
+			{:else if adding && !full}
+				<button
+					type="button"
+					class="addz"
+					id="{uid}-add-{g.zone}"
+					aria-label={m.addRowName(zoneNames[g.zone])}
+					onclick={() => startAdd(g.zone)}><span aria-hidden="true">＋</span> {m.addRow}</button
+				>
+			{/if}
+		{/each}
+		{#if adding && full}<p class="thirty">{m.thirty}</p>{/if}
+	<p class="sr-only" role="status">{announce}</p>
+</div>
+<svelte:window onpointerdown={outsideTap} onpointercancel={() => (swallowOutside = false)} onkeydown={() => (swallowOutside = false)} onclickcapture={outsideClick} />
+
+{#if confirm}
+	<Sheet size="fit" title={m.confirmTitle} onclose={() => (confirm = null)}>
+		<div class="sb">
+			{#if confirm.error}<p class="error" role="alert">{confirm.error}</p>{/if}
+			<button type="button" class="btn danger" aria-disabled={busy} onclick={submitDelete}>{m.del}</button>
+			<button type="button" class="btn line" onclick={() => (confirm = null)}>{m.confirmKeep}</button>
+		</div>
+	</Sheet>
+{:else if lastSheet}
+	<Sheet size="fit" title={m.lastTitle} onclose={() => (lastSheet = false)}>
+		<div class="sb">
+			<p class="lead">{m.lastLine}</p>
+			<button type="button" class="btn line" onclick={() => (lastSheet = false)}>{m.lastClose}</button>
+		</div>
+	</Sheet>
+{:else if discard}
+	<Sheet size="fit" title={m.discardTitle} onclose={() => (discard = null)}>
+		<div class="sb">
+			<p class="lead">{m.discardLine}</p>
+			<button
+				type="button"
+				class="btn danger"
+				onclick={() => {
+					const next = discard?.then;
+					discard = null;
+					clearEdit();
+					next?.();
+				}}>{m.discard}</button
+			>
+			<button type="button" class="btn line" onclick={() => (discard = null)}>{m.keepEditing}</button>
+		</div>
+	</Sheet>
+{/if}
+
+<style>
+	.qrows {
+		padding-bottom: 8px;
+	}
+	.note {
+		margin-top: 4px;
+		font: var(--t-error);
+		color: var(--err);
+	}
+	.zh {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin: 20px 0 8px;
+		font: var(--t-label);
+		color: var(--ink);
+	}
+	.rows {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 0;
+	}
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		width: 100%;
+		min-height: 56px;
+		padding: 10px 14px;
+		border: 2px solid var(--ink);
+		border-radius: 12px;
+		background: var(--paper);
+		color: var(--ink);
+		text-align: left;
+		font: var(--t-input);
+	}
+	button.card.main {
+		cursor: pointer;
+	}
+	.card.plain:focus {
+		outline: 2px solid var(--focus, var(--link));
+		outline-offset: 2px;
+	}
+	.tx {
+		overflow-wrap: anywhere;
+	}
+	.by {
+		font: var(--t-meta);
+		color: var(--meta);
+	}
+	.by.lock {
+		color: var(--tx-sub);
+	}
+	li.hot .card {
+		animation: hot 1200ms ease-out;
+	}
+	@keyframes hot {
+		from {
+			background: var(--cta-soft);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		li.hot .card {
+			animation: none;
+		}
+	}
+	.openrow,
+	.addbox {
+		gap: 12px;
+		padding: 14px;
+		background: var(--cta-soft);
+	}
+	.lbl {
+		font: var(--t-label);
+	}
+	textarea {
+		width: 100%;
+		min-height: 88px;
+		padding: 10px 12px;
+		border: 2px solid var(--line);
+		border-radius: 10px;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-input);
+		resize: none;
+		overflow-wrap: anywhere;
+	}
+	textarea[readonly] {
+		color: var(--sub);
+	}
+	textarea[aria-invalid='true'] {
+		border-color: var(--err);
+	}
+	.error {
+		font: var(--t-error);
+		color: var(--err);
+	}
+	.acts {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.del {
+		order: -1;
+	}
+	.mv {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.right {
+		flex-direction: row-reverse;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.link {
+		min-width: 48px;
+		min-height: 48px;
+		padding: 0 10px;
+		border: 0;
+		background: none;
+		color: var(--tx-link, var(--link));
+		font: var(--t-button-s);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.link.err {
+		color: var(--err);
+	}
+	.pill {
+		min-height: 48px;
+		padding: 0 18px;
+		border: 2px solid var(--ink);
+		border-radius: 24px;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.pill.go {
+		background: var(--cta);
+		color: var(--cta-ink);
+	}
+	button:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+	.addz {
+		display: flex;
+		align-items: center;
+		width: 100%;
+		min-height: 48px;
+		margin-top: 8px;
+		padding: 0 12px;
+		border: 2px dashed var(--meta);
+		border-radius: 12px;
+		background: none;
+		color: var(--tx-link, var(--link));
+		font: var(--t-button-s);
+		text-align: left;
+		cursor: pointer;
+	}
+	.addbox {
+		margin-top: 8px;
+	}
+	.thirty {
+		margin-top: 20px;
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.sb {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding-bottom: 24px;
+	}
+	.lead {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: var(--btn-h);
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button);
+		cursor: pointer;
+	}
+	.btn.danger {
+		background: var(--err);
+		color: #fff;
+	}
+	.btn.line {
+		background: var(--paper);
+		color: var(--ink);
+	}
+	.btn[aria-disabled='true'] {
+		opacity: 0.6;
+	}
+</style>

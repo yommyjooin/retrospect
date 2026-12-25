@@ -43,6 +43,14 @@ export const contributeMessages = {
 	save: '저장',
 	fold: '접기',
 	del: '지우기',
+	/** 시즌 주인 줄의 단추(flows 10 "질문 목록", 가안: content-writer 확정 전) */
+	actionName: { delete: '지우기', remove: '빼기', archive: '보관하기' },
+	/** 밀어서 드러나는 단추 */
+	swipeName: { delete: '지우기', remove: '빼기', archive: '보관' },
+	moveUp: '위로 옮기기',
+	moveDown: '아래로 옮기기',
+	/** 스크린리더: 옮긴 뒤 */
+	moved: (n: number): string => `${n}번째로 옮겼어요`,
 	/** 확인 시트(5절 "지울 때 확인 시트", 답이 없으므로 설명 줄 없음) */
 	confirmTitle: '이 질문을 지울까요?',
 	confirmKeep: '그대로 두기',

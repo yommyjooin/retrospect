@@ -5,15 +5,47 @@ import { contributeMessages } from './contribute-messages';
 import type { SeasonQuestion } from './invite';
 import type { ZoneWire } from './manage-wire';
 
+/** 줄 하나가 할 수 있는 동작: 지우기(확인 시트) · 빼기(바로, 만들기) · 보관하기(바로, 관리) */
+export type RowAction = 'delete' | 'remove' | 'archive';
+
 export type ListRow = {
 	id: string;
 	text: string;
 	zone: ZoneWire;
 	/** 보탠 사람 줄("{닉네임}이 보탠 질문"). 없으면 줄이 없다 */
 	note: string | null;
-	/** plain: 단추가 아니다. mine: 눌러 열고 밀어 지운다. locked: 잠긴 내 줄(답이 있어 고칠 수 없다) */
-	kind: 'plain' | 'mine' | 'locked';
+	/**
+	 * plain: 단추가 아니다. mine: 참여자가 눌러 열고 밀어 지운다. locked: 잠긴 내 줄(답이 있어 고칠 수 없다).
+	 * owner: 시즌 주인 줄. 아래 능력 필드를 따른다(없으면 모두 꺼짐)
+	 */
+	kind: 'plain' | 'mine' | 'locked' | 'owner';
+	/** owner: 글을 고칠 수 있나 */
+	textEditable?: boolean;
+	/** owner: 구역을 고를 수 있나 */
+	zoneEditable?: boolean;
+	/** owner: 글이 잠긴 까닭 한 줄(열린 줄 안) */
+	lockReason?: string | null;
+	/** owner: 밀기 단추와 열린 줄 단추가 하는 일 */
+	action?: RowAction | null;
+	/** owner: 열린 줄 안 "위로·아래로 옮기기"(길게 눌러 끌기도 이 줄만) */
+	movable?: boolean;
 };
+
+/** 줄이 하는 일(참여자 줄은 `open`(보태기 열림)을 따르고, 주인 줄은 필드를 따른다) */
+export interface RowAbilities {
+	openable: boolean;
+	text: boolean;
+	zone: boolean;
+	action: RowAction | null;
+	movable: boolean;
+}
+
+export function abilitiesOf(r: ListRow, open: boolean): RowAbilities {
+	if (r.kind === 'owner')
+		return { openable: true, text: r.textEditable === true, zone: r.zoneEditable === true, action: r.action ?? null, movable: r.movable === true };
+	if (r.kind === 'mine') return { openable: open, text: open, zone: open, action: open ? 'delete' : null, movable: false };
+	return { openable: false, text: false, zone: false, action: null, movable: false };
+}
 
 /** 참여자가 보는 줄: 보이는 공개 전 질문만, 시즌 주인이 정한 차례 그대로. 내 줄은 닉네임 줄 대신 아무것도 없다(내 이름을 내게 보일 까닭이 없다) */
 export function participantRows(questions: readonly SeasonQuestion[], meta: ReadonlyMap<string, QuestionMeta>): ListRow[] {
