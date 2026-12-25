@@ -1,6 +1,7 @@
 // #730 A 묶음 인수 테스트의 손잡이. 셀렉터는 역할·접근 가능한 이름·글·계산된 스타일·그린 픽셀만 쓴다(README "구현이 맞춰야 할 것").
 // 가짜 API와 단계 손잡이는 있는 것을 고치지 않고 쓴다: 시즌 만들기 ../flow-04, 말풍선 ../azit-bubble, 읽기 시트 ../flow-03, 아지트 ../azit-tab.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { whenStill } from '../when-still';
 
 /** 화면 시험의 뷰포트 */
 export const W390 = { width: 390, height: 844 } as const;
@@ -73,92 +74,66 @@ export interface Panel {
  * natural: 판에 height:auto·min-height:0·max-height:none·flex:none을 잠깐 주고(위끝·아래끝을 둘 다 고정한 꼴이면 top:auto도) 잰 높이.
  * 내용 맞춤 시트는 지금 높이와 같다. "지금 높이(tall)"·최소 높이 시트는 이보다 크다.
  */
-export async function panelOf(sheet: Locator): Promise<Panel> {
-	return sheet.evaluate((d) => {
-		const opaque = (e: Element) => {
-			const c = getComputedStyle(e).backgroundColor;
-			return c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
-		};
-		const title =
-			d.querySelector("h1, h2, h3, [role='heading']") ??
-			(d.getAttribute('aria-labelledby') ? document.getElementById(d.getAttribute('aria-labelledby') ?? '') : null) ??
-			d;
-		let panel: Element = title;
-		while (panel !== d && !opaque(panel) && panel.parentElement) panel = panel.parentElement;
-		if (!opaque(panel)) {
-			let best: Element | null = null;
-			for (const e of d.querySelectorAll('*')) {
-				if (!e.contains(title) || !opaque(e)) continue;
-				if (!best || e.contains(best)) best = e;
-			}
-			panel = best ?? d;
+const measurePanel = (d: Element): Panel => {
+	const opaque = (e: Element) => {
+		const c = getComputedStyle(e).backgroundColor;
+		return c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
+	};
+	const title =
+		d.querySelector("h1, h2, h3, [role='heading']") ??
+		(d.getAttribute('aria-labelledby') ? document.getElementById(d.getAttribute('aria-labelledby') ?? '') : null) ??
+		d;
+	let panel: Element = title;
+	while (panel !== d && !opaque(panel) && panel.parentElement) panel = panel.parentElement;
+	if (!opaque(panel)) {
+		let best: Element | null = null;
+		for (const e of d.querySelectorAll('*')) {
+			if (!e.contains(title) || !opaque(e)) continue;
+			if (!best || e.contains(best)) best = e;
 		}
-		const p = panel.getBoundingClientRect();
-		// 보이는 내용(잎 요소, 단추·입력칸)의 세로 구간
-		const spans: [number, number][] = [];
-		for (const e of panel.querySelectorAll('*')) {
-			const leaf = e.children.length === 0 || e.matches('button, a, input, textarea, svg, canvas, img');
-			if (!leaf) continue;
-			const s = getComputedStyle(e);
-			if (s.display === 'none' || s.visibility === 'hidden') continue;
-			const b = e.getBoundingClientRect();
-			if (b.width === 0 || b.height === 0) continue;
-			if (b.height >= p.height * 0.9) continue;
-			if (b.bottom <= p.top || b.top >= p.bottom) continue;
-			spans.push([Math.max(b.top, p.top), Math.min(b.bottom, p.bottom)]);
-		}
-		spans.sort((a, b) => a[0] - b[0]);
-		let maxGap = 0;
-		let reach = spans[0]?.[1] ?? p.top;
-		for (const [t, b] of spans) {
-			if (t > reach) maxGap = Math.max(maxGap, t - reach);
-			reach = Math.max(reach, b);
-		}
-		const el = panel as HTMLElement;
-		const before = el.getAttribute('style');
-		const cs = getComputedStyle(el);
-		const pinnedBoth =
-			(cs.position === 'absolute' || cs.position === 'fixed') && cs.top !== 'auto' && cs.bottom !== 'auto';
-		el.style.setProperty('height', 'auto', 'important');
-		el.style.setProperty('min-height', '0px', 'important');
-		el.style.setProperty('max-height', 'none', 'important');
-		el.style.setProperty('flex', 'none', 'important');
-		if (pinnedBoth) el.style.setProperty('top', 'auto', 'important');
-		const natural = el.getBoundingClientRect().height;
-		if (before === null) el.removeAttribute('style');
-		else el.setAttribute('style', before);
-		return { top: p.top, bottom: p.bottom, height: p.height, natural, maxGap };
-	});
-}
+		panel = best ?? d;
+	}
+	const p = panel.getBoundingClientRect();
+	// 보이는 내용(잎 요소, 단추·입력칸)의 세로 구간
+	const spans: [number, number][] = [];
+	for (const e of panel.querySelectorAll('*')) {
+		const leaf = e.children.length === 0 || e.matches('button, a, input, textarea, svg, canvas, img');
+		if (!leaf) continue;
+		const s = getComputedStyle(e);
+		if (s.display === 'none' || s.visibility === 'hidden') continue;
+		const b = e.getBoundingClientRect();
+		if (b.width === 0 || b.height === 0) continue;
+		if (b.height >= p.height * 0.9) continue;
+		if (b.bottom <= p.top || b.top >= p.bottom) continue;
+		spans.push([Math.max(b.top, p.top), Math.min(b.bottom, p.bottom)]);
+	}
+	spans.sort((a, b) => a[0] - b[0]);
+	let maxGap = 0;
+	let reach = spans[0]?.[1] ?? p.top;
+	for (const [t, b] of spans) {
+		if (t > reach) maxGap = Math.max(maxGap, t - reach);
+		reach = Math.max(reach, b);
+	}
+	const el = panel as HTMLElement;
+	const before = el.getAttribute('style');
+	const cs = getComputedStyle(el);
+	const pinnedBoth =
+		(cs.position === 'absolute' || cs.position === 'fixed') && cs.top !== 'auto' && cs.bottom !== 'auto';
+	el.style.setProperty('height', 'auto', 'important');
+	el.style.setProperty('min-height', '0px', 'important');
+	el.style.setProperty('max-height', 'none', 'important');
+	el.style.setProperty('flex', 'none', 'important');
+	if (pinnedBoth) el.style.setProperty('top', 'auto', 'important');
+	const natural = el.getBoundingClientRect().height;
+	if (before === null) el.removeAttribute('style');
+	else el.setAttribute('style', before);
+	return { top: p.top, bottom: p.bottom, height: p.height, natural, maxGap };
+};
 
-/** 판 안 움직임(transition·animation)이 끝나고, 위끝이 두 번 잰 동안 같을 때까지 기다린 뒤 잰다 */
+/** 시트의 움직임(transition·animation)이 끝난 순간의 판(../when-still.ts) */
 export async function settledPanel(sheet: Locator): Promise<Panel> {
 	await expect(sheet).toBeVisible();
-	await sheet.evaluate(async (el) => {
-		for (let round = 0; round < 5; round += 1) {
-			const running = document.getAnimations().filter((a) => {
-				const t = (a.effect as KeyframeEffect | null)?.target;
-				if (!(t instanceof Element)) return false;
-				if (!(el.contains(t) || t.contains(el))) return false;
-				const end = a.effect?.getComputedTiming().endTime;
-				return a.playState === 'running' && end !== Infinity;
-			});
-			if (running.length === 0) break;
-			await Promise.all(running.map((a) => a.finished.catch(() => undefined)));
-		}
-		await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-	});
-	let prev = '';
-	await expect
-		.poll(async () => {
-			const b = await panelOf(sheet);
-			const key = `${b.top.toFixed(1)}:${b.bottom.toFixed(1)}`;
-			const same = key === prev;
-			prev = key;
-			return same;
-		})
-		.toBe(true);
-	return panelOf(sheet);
+	return whenStill(sheet, measurePanel);
 }
 
 // ----- 상자 -----
