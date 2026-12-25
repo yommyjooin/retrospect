@@ -121,9 +121,14 @@ export function guardNavigation(nav: NavLike, assign: (url: string) => void = (u
 	assign(nav.to.url.href);
 }
 
+/** 이 이동은 문서를 새로 여나(비콘을 실은 문서에서 목록 밖으로). 띄우는 쪽과 맡기는 쪽이 같은 판단을 쓰게 한다. */
+export function willOpenNewDocument(path: string): boolean {
+	return loaded && !isListedPath(new URL(path, location.href).pathname);
+}
+
 /** 앱 코드가 정한 이동도 비콘 문서에서는 문서를 새로 연다. replace면 기록을 바꿔 넣는다. 열었으면 true(그때는 goto를 부르지 않는다). */
 export function leaveToNewDocument(path: string, replace: boolean, carryNotice: string | null = null): boolean {
-	if (!loaded || isListedPath(new URL(path, location.href).pathname)) return false;
+	if (!willOpenNewDocument(path)) return false;
 	carryNoticeToNewDocument(carryNotice, path);
 	if (replace) location.replace(path);
 	else location.assign(path);

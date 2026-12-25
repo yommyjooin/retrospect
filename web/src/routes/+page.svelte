@@ -24,6 +24,8 @@
 		auth,
 		type AuthStatus,
 		leaveToNewDocument,
+		loginNoticeText,
+		willOpenNewDocument,
 		signalFirstAddressShown,
 		Landing,
 		LoginSheet,
@@ -86,9 +88,14 @@
 	 * 이 화면에서 기록을 바꿔 넣으며 가는 이동. 방문 분석 비콘이 실려 있으면 문서를 새로 열고(기록은 바꿔 넣는다) 보이던 토스트를 새 문서에 넘긴다(#787).
 	 * 비콘이 없으면 앱 안 이동 그대로다.
 	 */
+	/** 새 문서로 가며 그 문서에서만 띄울 로그인 토스트(여기서는 띄우지 않는다, #787) */
+	let pendingNotice: string | null = null;
+
 	function replaceTo(path: '/seasons' | '/seasons/new') {
 		const to = resolve(path);
-		if (leaveToNewDocument(to, true, notice.text)) return;
+		const carried = pendingNotice ?? notice.text;
+		pendingNotice = null;
+		if (leaveToNewDocument(to, true, carried)) return;
 		void goto(to, { replaceState: true });
 	}
 
@@ -196,7 +203,9 @@
 			replaceTo('/seasons/new');
 			return;
 		}
-		showLoginNotice();
+		// 새 문서로 갈 이동이면 여기서 띄우지 않고 맡기기만 한다(안내는 한 번). 아니면 지금 그대로
+		if (willOpenNewDocument(resolve('/seasons'))) pendingNotice = loginNoticeText;
+		else showLoginNotice();
 		// 다른 탭 로그인 알림이 시트를 이미 닫는 중이거나 닫았다: 또 닫지 않는다
 		if (sheetClosing || !page.state.login) return;
 		if (pushed) {

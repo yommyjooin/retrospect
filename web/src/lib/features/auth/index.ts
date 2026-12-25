@@ -10,6 +10,7 @@ export {
 	leaveToNewDocument,
 	noteNavigation,
 	signalFirstAddressShown,
+	willOpenNewDocument,
 	takeCarriedNotice
 } from '#lib/platform/analytics.js';
 export {
@@ -41,7 +42,7 @@ export { fetchIconCandidates } from './login';
 export type { IconCandidatesResult } from './login';
 export { default as LoginSheet } from './LoginSheet.svelte';
 export { default as Landing } from './Landing.svelte';
-export { showLoginNotice } from './landing';
+export { loginNoticeText, showLoginNotice } from './landing';
 export { waitKind, waitLength, FALLBACK_WAIT_SEC, SHORT_WAIT_MAX_SEC } from './wait';
 export type { WaitKind } from './wait';
 export { clampNickname, NICKNAME_MAX } from './nickname';
