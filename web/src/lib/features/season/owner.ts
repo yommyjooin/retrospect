@@ -85,10 +85,19 @@ export type OwnedResult =
 
 const PAGE_LIMIT = 50;
 
-/** 내 시즌에서 초대 코드(보여주는 형 XXXX-XXXX)로 찾는다. 없으면 not_found(남의 시즌·지운 시즌·주인 없는 시즌) */
-export async function findOwnedSeason(code: string): Promise<OwnedResult> {
+/** 내 시즌 목록의 한 항목: 내가 주인이면 시즌 전체, 답을 남긴 시즌이면 목록이 주는 만큼(#754) */
+export type MySeasonResult =
+	| OwnedResult
+	| { kind: 'joined'; season: { readonly code: string; readonly title: string; readonly revealAt: string; readonly closed: boolean } };
+
+/**
+ * 내 시즌에서 초대 코드(보여주는 형 XXXX-XXXX)로 찾는다. 끝 쪽까지 본다. 주인 항목이 있으면 그것이 이기고, 없고 답한 시즌 항목만 있으면 joined.
+ * 둘 다 없으면 not_found(남의 시즌·지운 시즌·주인 없는 시즌)
+ */
+export async function findMySeason(code: string): Promise<MySeasonResult> {
 	const api = await startSession();
 	let cursor: string | undefined;
+	let joined: MySeasonResult | null = null;
 	for (let page = 0; page < 40; page += 1) {
 		const res = await send<SeasonPageWire>(api, 'GET', '/seasons', {
 			query: { limit: PAGE_LIMIT, cursor }
@@ -97,13 +106,22 @@ export async function findOwnedSeason(code: string): Promise<OwnedResult> {
 			if (res.status === 401) return { kind: 'unauthorized' };
 			return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
 		}
-		// 답한 시즌 항목(is_owner false)은 같은 코드여도 주인 시즌이 아니다
 		const hit = res.data.seasons.find((s): s is OwnedSeasonItemWire => s.is_owner === true && s.invite_code === code);
 		if (hit) return { kind: 'ok', season: toOwned(hit) };
-		if (res.data.next_cursor === null) return { kind: 'not_found' };
+		// 답한 시즌 항목(is_owner false)은 같은 코드여도 주인 시즌이 아니다
+		const other = res.data.seasons.find((s) => s.is_owner !== true && s.invite_code === code);
+		if (other && joined === null)
+			joined = { kind: 'joined', season: { code: other.invite_code, title: other.title, revealAt: other.reveal_at, closed: other.closed ?? false } };
+		if (res.data.next_cursor === null) return joined ?? { kind: 'not_found' };
 		cursor = res.data.next_cursor;
 	}
-	return { kind: 'not_found' };
+	return joined ?? { kind: 'not_found' };
+}
+
+/** 내 시즌에서 주인 시즌만 찾는다(관리 화면). 답한 시즌 항목은 주인 시즌이 아니다 */
+export async function findOwnedSeason(code: string): Promise<OwnedResult> {
+	const r = await findMySeason(code);
+	return r.kind === 'joined' ? { kind: 'not_found' } : r;
 }
 
 /** 시즌 주인 마당(혼자 시즌 포함)에 쓰는 모양. 보관한 질문은 마당에 없다 */

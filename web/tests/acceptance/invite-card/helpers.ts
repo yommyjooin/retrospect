@@ -2,7 +2,7 @@
 // 가짜 API는 ../flow-04/fake-api.ts(주인 시즌·남의 시즌·닫힌 시즌·혼자 시즌, 시계 NOW = 서울 2026-12-08 10:00)를 고치지 않고 쓴다.
 // 명세: docs/design/flows/invite-card-737.md, 문구 docs/content/737-invite-card-copy.md(추천안).
 import { expect, type Locator, type Page } from '@playwright/test';
-import { installApi, OWNER_NICKNAME, type FakeApi, type FakeApiOptions, type SeedSeason } from '../flow-04/fake-api';
+import { installApi, NOW, OWNER_NICKNAME, type FakeApi, type FakeApiOptions, type SeedSeason } from '../flow-04/fake-api';
 import { fakeDevice, recorded, type DeviceOptions } from './card-device';
 
 // --- 문구(docs/content/737-invite-card-copy.md 추천안, 흐름 문서가 고른 것) ---
@@ -102,6 +102,15 @@ export async function prepare(page: Page, options: FakeApiOptions, device: Devic
 export async function openYard(page: Page, code = CODE): Promise<void> {
 	await page.goto(`/i/${code}`);
 	await expect(tree(page)).toBeVisible();
+}
+
+/**
+ * 연 페이지의 시계를 멈춘다. 멈추는 시각은 읽지 않고 정해 둔다: installApi가 깐 시각(NOW)의 10분 뒤.
+ * 시계는 NOW에서 실제 속도로 흐르고 시험 하나는 30초 안에 끝나므로 이 시각은 지난 때가 될 수 없다.
+ * 지금을 읽고 조금 뒤에 멈추면 그 사이에 시각이 지나 "Cannot fast-forward to the past"가 난다(CI 51658204423).
+ */
+export async function stopClock(page: Page): Promise<void> {
+	await page.clock.pauseAt(NOW.getTime() + 10 * 60_000);
 }
 
 /** 마당 머리의 공유 버튼으로 시트를 연다(시트가 닫힌 마당에는 이 이름의 버튼이 하나다) */

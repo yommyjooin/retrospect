@@ -12,3 +12,6 @@ export type { YardFrom } from './entry';
 export { default as Yard } from './Yard.svelte';
 export { default as RevealedYard } from './RevealedYard.svelte';
 export { default as RevealStage } from './RevealStage.svelte';
+
+export { YardData } from './yard-data.svelte';
+export type { AnswersState, WriteResult, YardLoaders } from './yard-data.svelte';

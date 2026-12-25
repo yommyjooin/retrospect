@@ -166,6 +166,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
 		// 남기기 401 뒤 다른 계정(#757)
 		expect(e2e).toContain('grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts"');
+		// 열어 둔 마당에서 로그인이 바뀜(#754) 여섯 파일
+		const loginChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/login-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(loginChange?.[1]?.split(' ').sort()).toEqual(['invite-404', 'late-replies', 'leave-login', 'other-tab', 'owner-of-text', 'solo']);
 		// 초대장 보내기(#737) 다섯 파일
 		const inviteCard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-card\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(inviteCard?.[1]?.split(' ').sort()).toEqual(['card', 'entries', 'og', 'session', 'share']);
@@ -461,6 +464,9 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/date-time-desktop',
 			'tests/acceptance/date-time-touch',
 			'tests/acceptance/leave-other-account',
+			'tests/acceptance/login-change/leave-login.e2e.ts',
+			'tests/acceptance/login-change/other-tab.e2e.ts',
+			'tests/acceptance/login-change/owner-of-text.e2e.ts',
 			'tests/acceptance/yard-tour',
 			'tests/acceptance/writer-inert/writer-inert.e2e.ts',
 			'tests/acceptance/read-sheet-login/link.e2e.ts',

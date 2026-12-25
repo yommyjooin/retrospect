@@ -303,3 +303,29 @@ describe('저장된 빈 글(#757)', () => {
 		expect(await fresh.droppedByLogin({ ...at, questionId: 'q2' }, { fromStorage: true })).toBe(false);
 	});
 });
+
+describe('보내기 직전 견주기용 글의 주인(#754)', () => {
+	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
+
+	it('계정이 붙은 글은 그 계정, 로그인 전 글은 null, 글이 없거나 비었으면 undefined', () => {
+		const { storage } = fakeStorage();
+		const store = createDraftStore({ storage, lifecycle });
+		expect(store.ownerOfDraft(at)).toBeUndefined();
+		store.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		expect(store.ownerOfDraft(at)).toBe('A');
+		store.edit({ ...at, questionId: 'q2', body: '로그인 전 글', ownerUserId: null, baseAnswerId: null });
+		expect(store.ownerOfDraft({ ...at, questionId: 'q2' })).toBeNull();
+		store.edit({ ...at, questionId: 'q3', body: '  ', ownerUserId: 'A', baseAnswerId: null });
+		expect(store.ownerOfDraft({ ...at, questionId: 'q3' })).toBeUndefined();
+	});
+
+	it('세션이 끝난 뒤 이어 쓴 글은 앞 주인 그대로다', async () => {
+		const { storage } = fakeStorage();
+		const store = createDraftStore({ storage, lifecycle });
+		store.edit({ ...at, body: 'A의 글', ownerUserId: 'A', baseAnswerId: null });
+		store.edit({ ...at, body: 'A의 글 이어 씀', ownerUserId: null, baseAnswerId: null });
+		expect(store.ownerOfDraft(at)).toBe('A');
+		await store.onLogin('B');
+		expect(store.ownerOfDraft(at)).toBeUndefined();
+	});
+});

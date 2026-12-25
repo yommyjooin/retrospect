@@ -45,7 +45,8 @@ import {
 	openYard,
 	ownSeason,
 	plainShareButton,
-	prepare
+	prepare,
+	stopClock
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -358,8 +359,7 @@ test.describe('making the card (branch table)', () => {
 	test('while_making_the_card_place_says_making_as_a_status_and_the_main_button_says_send', async ({ page }) => {
 		await prepare(page, { loggedIn: true, seasons: [ownSeason()] }, { fonts: 'hang' });
 		await openYard(page);
-		const now = await page.evaluate(() => Date.now());
-		await page.clock.pauseAt(now + 50);
+		await stopClock(page);
 		await entryButtons(page).click();
 		const sheet = inviteSheet(page);
 		await expect(sheet).toBeVisible();
@@ -372,8 +372,7 @@ test.describe('making the card (branch table)', () => {
 	test('fonts_that_never_load_are_given_up_after_three_seconds_and_the_card_is_ready', async ({ page }) => {
 		await prepare(page, { loggedIn: true, seasons: [ownSeason()] }, { fonts: 'hang' });
 		await openYard(page);
-		const now = await page.evaluate(() => Date.now());
-		await page.clock.pauseAt(now + 50);
+		await stopClock(page);
 		await entryButtons(page).click();
 		const sheet = inviteSheet(page);
 		await expect(makingStatus(sheet)).toBeVisible();

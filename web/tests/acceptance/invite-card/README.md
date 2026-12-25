@@ -24,7 +24,7 @@
   - 캔버스 `fillText`·`strokeText`·`drawImage`·`toBlob`을 감싸 적는다. 카드 캔버스는 1200×900(카드 만들기 4)이다. "그린 글"은 카드 캔버스가 받은 글이다. 글마다 `measureText` 너비와 `getTransform`으로 카드 안 자리를 잰다.
   - 같은 글을 바로 다시 그린 것(그림자 등)은 하나로 보고, 그린 순서대로 공백 없이 이어 붙여 "들었다·없다"를 본다. 시즌 이름 줄·보내는 사람 줄은 다른 글과 겹치지 않는 글자로 만든 값(`TITLE_40`, `NICK_20`)을 쓰고 세로 자리(6px 안)로 묶어 줄을 센다.
   - 고장(`armFault`): `getContext('2d')`가 null, `toBlob`이 null, `fillText`가 예외. 마당이 열린 뒤 "1200×900이거나 문서에 붙지 않은 캔버스"에만 건다.
-  - `document.fonts.load`를 적고, `fonts: 'hang'`이면 끝나지 않게 둔다. 3초 상한은 `page.clock.pauseAt` 뒤 `runFor(2_900)`·`runFor(200)`으로 본다.
+  - `document.fonts.load`를 적고, `fonts: 'hang'`이면 끝나지 않게 둔다. 3초 상한은 `stopClock`(정해 둔 시각 NOW + 10분에 `page.clock.pauseAt`. 지금을 읽지 않는다) 뒤 `runFor(2_900)`·`runFor(200)`으로 본다.
   - `navigator.share`·`canShare`: `files`(파일 공유) / `linkOnly`(파일이 든 데이터에만 false, 링크 공유) / `none`. 결과 resolve·abort·notAllowed·pending. 공유 부름의 키·글·파일(이름·type·PNG 서명·가로세로)과 부른 순간 카드 `img`가 있었는지를 적는다.
   - 클립보드 ok·fail(클립보드 API와 복사 대체 둘 다). `URL.createObjectURL`·`revokeObjectURL`, `a[download]` 누름, `sendBeacon`, 토스트(`role=status·alert`, MutationObserver로 잠깐 뜬 것도)를 적는다.
 - "더 일어나지 않는다"는 결과를 기록으로 확인한 뒤 화면이 20번 그리게 두고(`letFramesPass`) 본다. 다음 동작을 시간으로 기다리지 않는다.
@@ -144,8 +144,9 @@
 | 시트를 닫고 바로 다시 엶    | `the_card_is_made_once_…`(새 주소, 만든 수 2) |
 | 혼자 → 링크로 바꾼 직후     | `switching_only_me_to_link_…`                 |
 | 다른 탭에서 로그아웃 → 다음 카드는 보내는 사람 없음 | `session.e2e.ts` `after_another_tab_logs_out_the_next_card_has_no_sender_line`, `a_late_profile_response_from_before_logout_does_not_put_the_old_nickname_on_the_card`, `after_logging_in_as_another_account_the_card_shows_the_new_nickname_only`(`web-client-auth.md` 세션 세대) |
-| 혼자 시즌(입구 없음) × 다른 탭에서 로그아웃, 공개 전·후 | `session.e2e.ts` `after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__{before,after}-reveal`. 짝: `after_another_tab_logs_out_an_open_link_yard_keeps_the_people_tab_entry__{before,after}-reveal` |
-| 혼자 시즌 × 로그아웃한 마당에서 다시 불러오지 않고 로그인 → 머리와 [함께한 사람]에 입구 없음 | `session.e2e.ts` `only_me_yard_after_login_again_has_no_invite_entry__{길}`. 길: `read-sheet-login-button-after-reveal`("이미 답을 남겼다면 로그인"), `leave-{before,after}-reveal`(글쓰기 → 남기기 → 로그인), `leave-refused-already-answered-{before,after}-reveal`(409), `leave-failed-503-before-reveal`, `login-in-another-tab-{before,after}-reveal`. 짝: `link_yard_after_login_again_has_the_people_tab_entry_and_it_opens_the_sheet__{길}`(머리 입구는 주인으로 알려진 `read-sheet-login-button-after-reveal`에서만 본다). 카카오는 페이지를 새로 열어 메모리에 남는 값이 없으므로 넣지 않았다. [관리]·혼자 시즌 안내·늦게 온 앞 계정 응답은 #754가 본다 |
+| 혼자 시즌(입구 없음) × 다른 탭에서 로그아웃, 공개 전·후. 마당이 링크 오류 화면으로 바뀐다(`login-change-754.md` "일어난 일" 8, Q1-754a A) | `session.e2e.ts` `after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__{before,after}-reveal`. 짝: `after_another_tab_logs_out_an_open_link_yard_keeps_the_people_tab_entry__{before,after}-reveal` |
+| 혼자 시즌 × 세션이 끝난 뒤 다시 불러오지 않고 로그인 → 머리와 [함께한 사람]에 입구 없음 | `session.e2e.ts` `only_me_yard_after_login_again_has_no_invite_entry__{길}`. 로그아웃한 혼자 시즌에는 마당이 남지 않으므로(Q1-754a A) 길은 둘이다: 남기기가 401을 받은 뒤 이 탭에서 로그인 `leave-401-{before,after}-reveal`, `leave-401-refused-already-answered-{before,after}-reveal`(409), `leave-401-failed-503-{before,after}-reveal`과, 링크 오류 화면에서 다른 탭의 로그인을 따라감 `login-in-another-tab-{before,after}-reveal` |
+| 링크 시즌(위의 짝) × 로그아웃한 마당에서 다시 불러오지 않고 로그인 → [함께한 사람]에 입구 있음 | `session.e2e.ts` `link_yard_after_login_again_has_the_people_tab_entry_and_it_opens_the_sheet__{길}`. 길: `read-sheet-login-button-after-reveal`, `leave-{before,after}-reveal`, `leave-refused-already-answered-{before,after}-reveal`, `leave-failed-503-before-reveal`, `login-in-another-tab-{before,after}-reveal`. 머리 입구는 `read-sheet-login-button-after-reveal`에서만 본다. 카카오는 페이지를 새로 열어 메모리에 남는 값이 없으므로 넣지 않았다. [관리]·혼자 시즌 안내·늦게 온 앞 계정 응답은 `../login-change`가 본다 |
 | 초대 조회는 404, 내 시즌 목록에서는 링크 시즌 × 새로 연 때 → 입구가 있고 시트가 열린다(명세에 없음, PM 기대 2026-12-25) | `session.e2e.ts` `link_season_with_a_404_invite_lookup_has_the_invite_entry_and_it_opens_the_sheet__fresh-open` |
 | 그 밖의 경계 줄 | 없음(아래) |
 

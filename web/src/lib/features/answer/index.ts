@@ -1,5 +1,6 @@
 // features/answer: 다른 기능과 routes가 쓰는 이름만 여기서 내보낸다(web-client.md 2-1).
-export { drafts } from './drafts';
+export { drafts, onDraftsLogin } from './drafts';
+export type { DraftsLogin } from './drafts';
 export { draftExpired } from './draft';
 export { sendAnswer, loadMyAnswers, isBlankAnswer, upsertAnswer, writerModeOf, doneNotice } from './hang';
 export type { AnswerAction, AnswerResult, OwnAnswer, WriterMode } from './hang';

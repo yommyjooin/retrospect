@@ -7,6 +7,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { NOW, type FakeApi, type SeedSeason } from '../flow-04/fake-api';
 import {
+	endSession,
 	holdNext,
 	installSharedApi,
 	loginByPhone,
@@ -159,9 +160,18 @@ test.describe('owner logs out in another tab while the yard is open', () => {
 		['before-reveal', {}],
 		['after-reveal', { revealAt: REVEALED_AT }]
 	] as const) {
-		// 혼자 시즌에는 초대 입구가 없다(0-15, "들어오는 길"). 로그아웃해도 생기지 않는다: 링크를 보내도 열리지 않는 시즌이다
+		// 혼자 시즌에는 초대 입구가 없다(0-15, "들어오는 길"). 로그아웃하면 마당이 링크 오류 화면으로 바뀐다(login-change-754.md "일어난 일" 8, Q1-754a A).
+		// 그 화면의 모습(주소, 시즌 이름·질문 없음)은 ../login-change/solo.e2e.ts s14가 본다
 		test(`after_another_tab_logs_out_an_open_only_me_yard_has_no_invite_entry__${when}`, async ({ context }) => {
-			const a = await ownerYardAfterLogoutElsewhere(context, { visibility: 'private', ...at });
+			const { api, a, b } = await twoTabs(context, { visibility: 'private', ...at });
+			rememberAnswers(api, 'saved');
+			await openYard(a);
+			await expect(manageButton(a)).toBeVisible();
+			await openMore(b);
+			await logoutFromMore(b);
+			await a.bringToFront();
+			await expect(linkError(a)).toBeVisible();
+			await expect(tree(a)).toHaveCount(0);
 			await expect(entryButtons(a)).toHaveCount(0);
 			await expect(inviteSheet(a)).toHaveCount(0);
 		});
@@ -177,7 +187,8 @@ test.describe('owner logs out in another tab while the yard is open', () => {
 });
 
 // --- 로그아웃한 마당에서 다시 불러오지 않고 로그인: 로그인하는 길마다 ---
-// 혼자 시즌이면 입구가 없고, 링크 시즌이면 [함께한 사람]에 입구가 있다(짝).
+// 링크 시즌이면 [함께한 사람]에 입구가 있다. 짝인 혼자 시즌이면 입구가 없다.
+// 혼자 시즌은 로그아웃하면 마당이 남지 않는다(Q1-754a A). 그래서 로그인하는 길이 다르다(ONLY_ME_WAYS).
 // 다시 로그인한 뒤의 [관리]·혼자 시즌 안내·새로고침과 같은 모습은 #754가 본다.
 
 const BODY = '로그인하기 전에 적은 한 줄';
@@ -243,11 +254,22 @@ async function phoneLoginHere(a: Page): Promise<void> {
 	await expect(otpField(a)).toHaveCount(0);
 }
 
+/** 트리 → 첫 질문 쓰기 */
+async function writeFirst(a: Page): Promise<void> {
+	await tree(a).click({ force: true });
+	// 질문 줄을 한 번 누르면 글쓰기가 열리거나, 공개 후 함께한 사람에게는 줄이 펼쳐진다(flows 07 "펼침" 표).
+	// 펼쳐졌으면 맨 아래 "이 질문에 답 쓰기"를 누른다. 어느 쪽인지는 누른 뒤의 화면으로 가른다
+	const paper = a.locator('textarea');
+	const line = peopleSheet(a).getByRole('button', { name: /^이 질문에 답 쓰기/ }).first();
+	await peopleSheet(a).getByRole('button', { name: /\?(, 쓰기)?$/ }).first().click();
+	await expect(paper.or(line)).toBeVisible();
+	if ((await paper.count()) === 0) await line.click();
+	await paper.fill(BODY);
+}
+
 /** 트리 → 첫 질문 쓰기 → 남기기 → 로그인. 남기기 요청이 갈 때까지 */
 async function leaveThenLogin(a: Page, api: FakeApi): Promise<void> {
-	await tree(a).click({ force: true });
-	await peopleSheet(a).getByRole('button', { name: /쓰기$/ }).first().click();
-	await a.locator('textarea').fill(BODY);
+	await writeFirst(a);
 	await a.getByRole('button', { name: '남기기', exact: true }).click();
 	await phoneLoginHere(a);
 	await expect.poll(() => api.callsTo('POST /invites/{code}/answers').length).toBe(1);
@@ -326,6 +348,65 @@ const LOGIN_WAYS: LoginWay[] = [
 	}
 ];
 
+/** 링크 오류 화면(1-4)의 주 버튼 */
+const linkError = (p: Page) =>
+	p
+		.getByRole('button', { name: '코드로 들어가기', exact: true })
+		.or(p.getByRole('link', { name: '코드로 들어가기', exact: true }));
+
+/** 기념품 도착 장면은 여기서 보지 않는다(../azit-tab/arrival.e2e.ts). 로그아웃이 지운 "봄" 키를 다시 적는다 */
+const skipKeepsake = (a: Page) => a.evaluate((key) => localStorage.setItem(key, '1'), keepsakeKey(2026));
+
+interface OnlyMeWay {
+	id: string;
+	revealed: boolean;
+	/** 있으면 글쓰기의 남기기가 401을 받은 뒤 이 탭에서 로그인한다("일어난 일" 11). 없으면 다른 탭에서 로그아웃 뒤 로그인한다(8 → 13) */
+	leave?: LeaveReply;
+}
+
+const ONLY_ME_WAYS: OnlyMeWay[] = [
+	{ id: 'leave-401-before-reveal', revealed: false, leave: 'saved' },
+	{ id: 'leave-401-after-reveal', revealed: true, leave: 'saved' },
+	{ id: 'leave-401-refused-already-answered-before-reveal', revealed: false, leave: 'already-answered' },
+	{ id: 'leave-401-refused-already-answered-after-reveal', revealed: true, leave: 'already-answered' },
+	{ id: 'leave-401-failed-503-before-reveal', revealed: false, leave: 'unavailable' },
+	{ id: 'leave-401-failed-503-after-reveal', revealed: true, leave: 'unavailable' },
+	{ id: 'login-in-another-tab-before-reveal', revealed: false },
+	{ id: 'login-in-another-tab-after-reveal', revealed: true }
+];
+
+async function onlyMeYardAfterLoginAgain(context: BrowserContext, way: OnlyMeWay): Promise<Page> {
+	const { api, a, b } = await twoTabs(context, {
+		visibility: 'private',
+		...(way.revealed ? { revealAt: REVEALED_AT } : {})
+	});
+	const tracker = trackApi(a);
+	rememberAnswers(api, way.leave ?? 'saved');
+	await openYard(a);
+	await expect(manageButton(a)).toBeVisible();
+	if (way.leave) {
+		await writeFirst(a);
+		endSession(api);
+		await a.getByRole('button', { name: '남기기', exact: true }).click();
+		await skipKeepsake(a);
+		await phoneLoginHere(a);
+		// 401을 받은 것과 로그인한 뒤 이어 보낸 것
+		await expect.poll(() => api.callsTo('POST /invites/{code}/answers').length).toBe(2);
+	} else {
+		await openMore(b);
+		await logoutFromMore(b);
+		await a.bringToFront();
+		await expect(linkError(a)).toBeVisible();
+		await skipKeepsake(a);
+		await loginByPhone(b);
+		await a.bringToFront();
+	}
+	await backToYard(a);
+	await settle(a, tracker);
+	await expect(manageButton(a)).toBeVisible();
+	return a;
+}
+
 async function loginAgainOnOpenYard(context: BrowserContext, seed: SeedSeason, way: LoginWay): Promise<Page> {
 	const tabs = await twoTabs(context, { ...seed, ...(way.revealed ? { revealAt: REVEALED_AT } : {}) });
 	const { a, b, api } = tabs;
@@ -337,8 +418,7 @@ async function loginAgainOnOpenYard(context: BrowserContext, seed: SeedSeason, w
 	await logoutFromMore(b);
 	await a.bringToFront();
 	await expect(manageButton(a)).toHaveCount(0);
-	// 기념품 도착 장면은 여기서 보지 않는다(../azit-tab/arrival.e2e.ts). 로그아웃이 지운 "봄" 키를 다시 적는다
-	await a.evaluate((key) => localStorage.setItem(key, '1'), keepsakeKey(2026));
+	await skipKeepsake(a);
 	await way.login(tabs);
 	await backToYard(a);
 	// 로그인을 따라왔다: 머리 ←는 로그인한 사람에게만 있다(web-client-auth.md 2-2의 13)
@@ -357,14 +437,16 @@ async function openPeople(a: Page): Promise<void> {
 }
 
 test.describe('owner logs in again on the yard that stayed open', () => {
-	for (const way of LOGIN_WAYS) {
+	for (const way of ONLY_ME_WAYS) {
 		test(`only_me_yard_after_login_again_has_no_invite_entry__${way.id}`, async ({ context }) => {
-			const a = await loginAgainOnOpenYard(context, { visibility: 'private' }, way);
+			const a = await onlyMeYardAfterLoginAgain(context, way);
 			await expect.soft(entryButtons(a), '마당 머리').toHaveCount(0);
 			await openPeople(a);
 			await expect(peopleSheet(a).getByRole('button', { name: SEND, exact: true }), '[함께한 사람]').toHaveCount(0);
 		});
+	}
 
+	for (const way of LOGIN_WAYS) {
 		test(`link_yard_after_login_again_has_the_people_tab_entry_and_it_opens_the_sheet__${way.id}`, async ({
 			context
 		}) => {

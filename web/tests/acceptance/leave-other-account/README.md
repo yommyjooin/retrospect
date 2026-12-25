@@ -25,6 +25,8 @@
 | 로그인한 A가 쓰다가 모두 지운 질문에, 세션이 끝난 뒤 로그인 전 상태로 쓴 새 글은 B의 답이 된다 | PM 결정 12-25(글이 비면 주인을 잊는다), `03-answer.md` "새 답 남기기의 `401`과 계정" 셋째 줄 | `new_text_written_logged_out_where_a_logged_in_account_had_emptied_its_text_is_left_as_whoever_logs_in__*` |
 | 401 뒤 닉네임이 없는 새 계정으로 로그인하고 닉네임 짓기를 닫음(× 또는 브라우저 뒤로): 글쓰기가 닫히고 "로그인했어요". A의 글이 화면과 기기에 없다. 그 뒤에 쓴 글만 새 계정의 답이다 | 같은 표 둘째 줄, "절대 일어나지 않는다" | `leave_401_then_a_new_account_closing_the_naming_sheet_finds_no_old_text_and_leaves_only_its_own__*` |
 | 짝: 로그인 전부터 쓴 글은 닉네임 짓기를 닫아도 글쓰기에 남는다. 다음 남기기는 닉네임 짓기부터다 | `04-login.md` 분기표 "닉네임 짓기에서 나감" | `text_written_before_any_login_stays_in_the_writer_when_a_new_account_closes_the_naming_sheet__*` |
+| 위 × 카카오. 닉네임 짓기가 열린다. 마치거나 닫으면(× 또는 브라우저 뒤로) A의 글이 가지 않고 글쓰기가 닫히고 "로그인했어요". 돌아온 화면에 A의 글이 없다 | 같은 표 둘째 줄, `04-login.md` 카카오 화면 순서 7 | `leave_401_then_kakao_login_as_a_new_account_shows_naming_and_sends_nothing__naming_{finished,close_button,browser_back}` |
+| 짝: 로그인 전부터 쓴 글은 카카오로 로그인한 새 계정이 닉네임 짓기를 마치면 한 번 남는다 | `04-login.md` "돌아갈 곳" 남기기 줄, 4-B | `text_written_before_any_login_is_left_once_by_a_new_kakao_account_after_naming` |
 | 기기 저장소의 목록을 읽지 못해도(`length`·`key`가 오류) 처음 온 사람의 글이 한 번 남고 "남겼어요"가 나온다 | `04-login.md` "돌아갈 곳" 남기기 줄. #757 QA 회귀 1(0.13.1에서 되던 일) | `first_visitor_leaves_once_with_phone_login_when_the_device_store_cannot_be_listed` |
 | 카카오로 떠날 때 이 탭에 두는 것은 돌아갈 곳뿐이다. 계정 id, 닉네임, 번호, 글이 없다 | `04-login.md` "떠나기 전 저장", PM 결정 12-25(계정 id 없음) | `kakao_trip_keeps_only_the_place_to_return_in_the_tab_and_no_account_id__*` |
 

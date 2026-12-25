@@ -36,7 +36,8 @@ import {
 	openYard,
 	ownSeason,
 	prepare,
-	sharesReach
+	sharesReach,
+	stopClock
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -230,8 +231,7 @@ test.describe('card still making (T9)', () => {
 	async function makingSheet(page: Page, device: DeviceOptions) {
 		await prepare(page, { loggedIn: true, seasons: [ownSeason()] }, { ...device, fonts: 'hang' });
 		await openYard(page);
-		const now = await page.evaluate(() => Date.now());
-		await page.clock.pauseAt(now + 50);
+		await stopClock(page);
 		await entryButtons(page).click();
 		const sheet = inviteSheet(page);
 		await expect(makingStatus(sheet)).toBeVisible();

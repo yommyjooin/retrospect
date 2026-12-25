@@ -297,7 +297,7 @@ export class World {
         body: {
           expires_at: "2027-01-07T10:00:00+09:00",
           user: this.user(this.next),
-          is_new_user: false,
+          is_new_user: this.unnamed.has(this.next.id),
         },
       };
     });
@@ -405,7 +405,8 @@ export async function kakaoHere(
   await kakaoLogin(a).click();
   await answered;
   await expect(a).toHaveURL((u) => u.pathname === YARD);
-  await expect(tree(a)).toBeVisible();
+  // 닉네임이 없는 계정이면 마당 위에 닉네임 짓기가 열린다(4절 화면 순서 7). 그때는 부르는 쪽이 그 시트를 기다린다
+  if (!world.unnamed.has(who.id)) await expect(tree(a)).toBeVisible();
 }
 
 export const WAYS = { phone: loginHere, kakao: kakaoHere } as const;
