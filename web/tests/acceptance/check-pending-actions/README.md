@@ -10,7 +10,7 @@
 
 | 명령(`web/`)                                                                                             | 하는 일                        |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `npx playwright test tests/acceptance/check-pending-actions --project=chromium-390 --project=webkit-390` | 이 폴더 e2e(브라우저마다 19개) |
+| `npx playwright test tests/acceptance/check-pending-actions --project=chromium-390 --project=webkit-390` | 이 폴더 e2e(브라우저마다 31개) |
 
 ## 확인 중인 마당을 만드는 길
 
@@ -51,6 +51,19 @@
 | `read_sheet_login_while_checking_{shows_the_logged_in_yard_without_sheet_or_toast_when_logged_in,opens_login_sheet_when_the_check_is_401,shows_toast_with_retry_and_no_sheet_when_the_check_is_cut}` | 넓힌 줄 2                   | 15           | 실패    |
 
 35c7f15 결과: 브라우저마다 19개 모두 실패(chromium-390·webkit-390 같음). 모두 "확인 응답 전 로그인 시트 없음" 단언에서 실패한다(실패 띠 뒤 다시 누름은 첫 누름에 띠 대신 시트가 열려 띠 단언에서).
+
+## 기다리는 동안 닫은 글쓰기(2026-12-26, #626 QA)
+
+`close-while-waiting.e2e.ts`. 근거는 1-C "기다리는 동안 글쓰기를 닫음" 줄이다. 가짜 서버는 `../login-change/helpers.ts`의 `World`다. 끝 이름 `check`는 세션 확인이 도는 때, `summary`는 확인이 끝나고 시즌 요약을 기다리는 때다.
+
+| 문장 | 시험 |
+| --- | --- |
+| 요약을 기다리는 사이 닫으면(×, Esc, 뒤로) 남기지 않는다. 글은 기기에 남는다 | `closing_the_writer_while_the_summary_is_awaited_leaves_nothing_and_keeps_the_text__{close_button,escape,browser_back}` |
+| 위 × 닉네임 짓기 전 계정: 닉네임 짓기를 열지 않는다 | `closing_the_writer_while_the_summary_is_awaited_opens_no_naming_for_an_account_without_nickname` |
+| 닫고 다른 질문에 쓴 글쓰기는 그대로 열려 있다. 누르면 그 글만 한 번 남는다 | `another_question_written_after_closing_*__closed_during_{check,summary}` |
+| 닫고 같은 질문을 다시 열어도 앞 누름이 뒤늦게 나가지 않는다. 다시 누르면 한 번 남는다 | `the_same_question_opened_again_after_closing_*__closed_during_{check,summary}` |
+| 세션 확인이 실패한 뒤 다시 확인하는 갈래에서 닫아도 남기지 않는다 | `closing_the_writer_after_a_failed_check_is_retried_*__closed_during_{check,summary}` |
+| 닫고 새로 연 글쓰기에서 요약이 오기 전에 누르면 그 글만 한 번 남는다 | `leave_pressed_again_after_closing_while_the_summary_is_still_awaited_*__{another_question,same_question}` |
 
 ## 변형(2026-12-21, 커밋하지 않은 사본, chromium-390)
 
