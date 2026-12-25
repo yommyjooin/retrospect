@@ -7,6 +7,7 @@ import { ALLOWED_PATHS } from './routes';
 const BEACON = 'https://static.cloudflareinsights.com/beacon.min.js';
 const REPORTS_KEY = '__test_beacon_reports';
 const DOCS_KEY = '__test_documents';
+const SCREEN_KEY = '__test_screen_at_beacon';
 
 export interface Report {
 	why: 'load' | 'hidden';
@@ -35,13 +36,23 @@ export interface Beacon {
 export async function installBeacon(page: Page): Promise<Beacon> {
 	const requests: Request[] = [];
 	let gate: Promise<void> = Promise.resolve();
-	await page.addInitScript((key) => {
+	await page.addInitScript(({ key, screenKey, src }) => {
 		(globalThis as { __cwaToken?: string }).__cwaToken = 'e2e-token';
 		if (window.top !== window) return;
 		const docs = JSON.parse(sessionStorage.getItem(key) ?? '[]') as string[];
 		docs.push(location.pathname);
 		sessionStorage.setItem(key, JSON.stringify(docs));
-	}, DOCS_KEY);
+		// 비콘 스크립트가 문서에 들어온 순간 로그인 화면이 보이는지 적는다
+		const watch = new MutationObserver(() => {
+			if (!document.querySelector(`script[src^="${src}"]`)) return;
+			watch.disconnect();
+			const shown = Array.from(document.querySelectorAll('button')).some(
+				(b) => b.textContent?.trim() === '휴대폰 번호로 로그인' && b.getClientRects().length > 0
+			);
+			sessionStorage.setItem(screenKey, shown ? 'login' : 'other');
+		});
+		watch.observe(document, { childList: true, subtree: true });
+	}, { key: DOCS_KEY, screenKey: SCREEN_KEY, src: BEACON });
 	// Cloudflare로 가는 것은 모두 여기서 멈춘다
 	await page.context().route(/^https:\/\/([^/]+\.)?cloudflareinsights\.com\//, async (route) => {
 		if (route.request().url().split('?')[0] !== BEACON) return route.abort();
@@ -100,12 +111,19 @@ export async function hideTab(page: Page): Promise<void> {
 	});
 }
 
-/** 지금까지의 모든 보고에서 경로와 앞 문서가 목록에 있다 */
+/** 비콘 스크립트가 들어온 순간의 화면. 비콘이 없었으면 null */
+export const screenAtBeacon = (page: Page) => page.evaluate((k) => sessionStorage.getItem(k), SCREEN_KEY);
+
+/** 지금까지의 모든 보고에서 경로와 우리 출처의 앞 문서가 목록에 있다. 다른 사이트의 앞 문서는 유입 경로라 막지 않는다 */
 export async function expectOnlyListedPathsReported(page: Page): Promise<void> {
 	const allowed: readonly string[] = ALLOWED_PATHS;
-	const leaked = (await reports(page)).filter(
-		(r) => !allowed.includes(r.location) || (r.referrer !== '' && !allowed.includes(new URL(r.referrer).pathname))
-	);
+	const own = new URL(page.url()).origin;
+	const closedReferrer = (referrer: string) => {
+		if (referrer === '') return false;
+		const url = new URL(referrer);
+		return url.origin === own && !allowed.includes(url.pathname);
+	};
+	const leaked = (await reports(page)).filter((r) => !allowed.includes(r.location) || closedReferrer(r.referrer));
 	expect(leaked, '목록에 없는 경로가 담긴 보고').toEqual([]);
 }
 

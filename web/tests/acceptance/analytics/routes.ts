@@ -3,20 +3,11 @@ import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * 비콘을 실어도 되는 경로(이슈 #787, PM 확정 12-26). 값이 들어가지 않는 고정 경로만이다.
+ * 비콘을 실어도 되는 경로(이슈 #787, PM 확정 12-26 2차): 웹 첫 주소와 처리방침 둘뿐이다.
+ * `/`는 로그인하지 않은 사람에게 로그인 화면이 보인 뒤에만 싣는다(allowlist.e2e.ts).
  * 여기에 줄을 더하는 것은 "이 주소를 밖으로 보내도 된다"는 결정이다. 매개변수가 든 경로는 넣지 않는다.
  */
-export const ALLOWED_PATHS = [
-	'/',
-	'/seasons',
-	'/seasons/new',
-	'/azit',
-	'/diary',
-	'/more',
-	'/more/profile',
-	'/more/delete',
-	'/privacy'
-] as const;
+export const ALLOWED_PATHS = ['/', '/privacy'] as const;
 
 const ROUTES_DIR = fileURLToPath(new URL('../../../src/routes', import.meta.url));
 
