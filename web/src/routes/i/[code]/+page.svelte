@@ -1547,15 +1547,20 @@
 		(writeTicket !== null && writeTicket === loginTicket()) || (pending !== null && page.state.login !== undefined)
 	);
 
+	let sendSeq = 0;
 	async function send() {
+		const id = ++sendSeq;
 		actionInFlight = true;
 		writeTicket = data.ticket();
 		try {
 			await sendInner();
 		} finally {
-			actionInFlight = false;
-			writeTicket = null;
-			busy = false;
+			// 더 새로 시작한 보내기가 있으면 그쪽이 쥔 값을 풀지 않는다
+			if (id === sendSeq) {
+				actionInFlight = false;
+				writeTicket = null;
+				busy = false;
+			}
 		}
 	}
 
@@ -1580,7 +1585,7 @@
 			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
 		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
-		// 남기기가 성공하면 보내는 중은 끝까지(요약을 받고 시트를 닫을 때까지, `send`가 푼다) 이어진다: 그사이 "남기기"가 또 가지 않게
+		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지(공개 뒤 요약을 기다리는 동안 포함) 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
 		if (!(sent.kind === 'done' && sent.value.kind === 'done')) busy = false;
 		if (sent.kind === 'blocked') {
 			pending = null;
@@ -1620,6 +1625,7 @@
 			revealAfterLeave = false;
 			if (!stillHere) {
 				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
+				busy = false;
 				notice(doneNotice(action.kind));
 				await refreshViewer(code, true);
 				return;
@@ -1634,6 +1640,7 @@
 				restoreQ = leftQuestionId;
 				backToSheet();
 			} else backToYard();
+			busy = false; // 글쓰기가 닫혔다: 이어지는 요약·목록 받기는 다음 글을 막지 않는다
 			// 연출을 아직 안 본 함께한 사람은 들어올 때 이미 연출이 열려 있다: 토스트는 연출을 닫을 때(번호 경로와 같다)
 			if (!newcomer) {
 				if (firstReveal) heldNotice = doneNotice(action.kind);
