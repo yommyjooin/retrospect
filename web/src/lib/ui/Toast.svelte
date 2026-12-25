@@ -22,7 +22,7 @@
 	});
 </script>
 
-<div class="toast-zone" role="status">
+<div class="toast-zone" role="status" data-live-zone>
 	{#if text !== null}<p class="toast">{text}</p>{/if}
 </div>
 
@@ -44,6 +44,6 @@
 		background: var(--paper);
 		color: var(--ink);
 		font: var(--t-body-strong);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 	}
 </style>

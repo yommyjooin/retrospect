@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import exc, text
+from sqlalchemy import event, exc, text
 
 # isort: split
 from tests.acceptance.support_db_settings import (
@@ -52,6 +52,46 @@ async def setting_ms(conn: Any, name: str) -> tuple[str, str]:
     row = (
         await conn.execute(
             text("SELECT setting, unit FROM pg_settings WHERE name = :n"), {"n": name}
+        )
+    ).one()
+    return str(row[0]), str(row[1])
+
+
+def hold_back_timeouts(engine: Any) -> dict[str, str]:
+    """엔진이 접속 때 보내는 두 시간 제한을 받아 두고, 그 둘 없이 접속하게 한다.
+
+    두 값은 asyncpg `server_settings`로 간다(`docs/architecture/overview.md` "DB").
+    돌려준 dict는 접속할 때 찬다.
+    """
+    sent: dict[str, str] = {}
+
+    def do_connect(_dialect: Any, _record: Any, _cargs: Any, cparams: dict[str, Any]) -> None:
+        rest = dict(cparams.get("server_settings") or {})
+        for name in ("lock_timeout", "statement_timeout"):
+            if name in rest:
+                sent[name] = rest.pop(name)
+        cparams["server_settings"] = rest
+
+    event.listen(engine.sync_engine, "do_connect", do_connect)
+    return sent
+
+
+async def as_postgres_reads(
+    conn: Any, name: str, sent: dict[str, str], expected_ms: int
+) -> tuple[str, str]:
+    """(엔진이 보낸 값, `expected_ms`)를 PostgreSQL이 해석한 모양(`194ms`, `1min`)으로 돌려준다.
+
+    문장의 시간 제한은 문장이 시작할 때의 값으로 걸린다. 한 문장 안에서 바꾸고 끝에 `0`으로 되돌려서
+    이 문장도, 다음 문장(롤백 포함)도 제한을 받지 않는다.
+    """
+    assert name in sent, f"엔진이 접속할 때 {name}을 보내지 않았다: {sent}"
+    row = (
+        await conn.execute(
+            text(
+                "SELECT set_config(:name, :sent, true), set_config(:name, :expected, true), "
+                "set_config(:name, '0', true)"
+            ),
+            {"name": name, "sent": sent[name], "expected": f"{expected_ms}ms"},
         )
     ).one()
     return str(row[0]), str(row[1])
@@ -302,9 +342,15 @@ async def test_engine_connections_carry_range_edge_timeouts(
     value = lo if side == "min" else hi
     eng = create_engine(migrated, database_settings(**{field: value}))
     pg_name = field.removesuffix("_ms")
+    # 100ms는 세션에서 읽는 문장과 첫 연결의 문장에도 걸린다(#781). 보낸 값으로 견준다.
+    held = hold_back_timeouts(eng) if (field, side) == ("statement_timeout_ms", "min") else None
     try:
         async with eng.connect() as conn:
-            assert await setting_ms(conn, pg_name) == (str(value), "ms")
+            if held is not None:
+                got, expected = await as_postgres_reads(conn, pg_name, held, value)
+                assert got == expected
+            else:
+                assert await setting_ms(conn, pg_name) == (str(value), "ms")
     finally:
         await eng.dispose()
 
@@ -325,38 +371,52 @@ async def test_engine_connections_carry_range_edge_timeouts(
 def test_any_in_range_timeouts_are_the_session_settings_of_engine_connections(
     migrated: str, lock_ms: int, stmt_ms: int
 ) -> None:
-    async def check() -> tuple[tuple[str, str], tuple[str, str]]:
+    """세션에서 `SHOW`로 읽지 않는다(#781).
+
+    작은 `statement_timeout`(예: 194ms)은 읽는 문장뿐 아니라 SQLAlchemy가 엔진의 첫 연결에서 스스로
+    보내는 문장(`show standard_conforming_strings` 등)에도 걸려, 느린 러너에서 시험이 끊긴다.
+    그래서 엔진이 세션을 열 때 보내는 값을 받고, 그 둘만 뺀 채 접속해서 PostgreSQL이 해석한 값을
+    견준다. 실제 세션의 `SHOW`는 위의 예시 시험들이, 제한이 걸리는지는 아래 시험들이 본다.
+    """
+
+    async def check() -> dict[str, tuple[str, str]]:
         eng = create_engine(
             migrated,
             database_settings(pool_size=1, lock_timeout_ms=lock_ms, statement_timeout_ms=stmt_ms),
         )
+        sent = hold_back_timeouts(eng)
         try:
             async with eng.connect() as conn:
-                return (
-                    await setting_ms(conn, "lock_timeout"),
-                    await setting_ms(conn, "statement_timeout"),
-                )
+                return {
+                    "lock_timeout": await as_postgres_reads(conn, "lock_timeout", sent, lock_ms),
+                    "statement_timeout": await as_postgres_reads(
+                        conn, "statement_timeout", sent, stmt_ms
+                    ),
+                }
         finally:
             await eng.dispose()
 
-    lock, stmt = run_async(check)
-    assert lock == (str(lock_ms), "ms")
-    assert stmt == (str(stmt_ms), "ms")
+    for name, (got, expected) in run_async(check).items():
+        assert got == expected, name
 
 
 # ------------------------------------------------ 시간 제한이 실제로 걸린다
 
 
 async def test_engine_statement_timeout_cancels_a_longer_statement(migrated: str) -> None:
-    eng = create_engine(migrated, database_settings(statement_timeout_ms=200))
+    eng = create_engine(migrated, database_settings(statement_timeout_ms=1000))
     try:
         async with eng.connect() as conn:
+            # 드라이버는 BEGIN을 첫 execute 안에서 보낸다. 먼저 트랜잭션을 열어, 아래에서
+            # 끊기는 것이 BEGIN이 아니라 pg_sleep이게 한다(#781).
+            # 접속이나 BEGIN이 끊기면 raises 밖이라 시험이 실패한다.
+            await conn.execute(text("SELECT 1"))
             started = time.monotonic()
             with pytest.raises(exc.DBAPIError) as excinfo:
-                await conn.execute(text("SELECT pg_sleep(3)"))
+                await conn.execute(text("SELECT pg_sleep(10)"))
             elapsed = time.monotonic() - started
         assert sqlstate(excinfo.value) == "57014"  # query_canceled
-        assert elapsed < 1.5, elapsed
+        assert 0.9 <= elapsed < 5, elapsed
     finally:
         await eng.dispose()
 

@@ -46,8 +46,21 @@ export const COPY = {
 	lostPrivate: (name: string) => `이 답을 나만 보기로 바꾸면 방의 ${name}도 사라져요`
 } as const;
 
-/** 5절 기념품 이름: "{해} 크리스마스 트리", 모르는 오브제는 "{해} 기념품" */
+/**
+ * 기념품 이름 표(12-22 #691, flows 11 "기념품 이름 줄과 우표"): 대표가 (오브제, 해)마다 짓는다. 12/25 줄은 트리 × 2026 = "2026 회고 트리".
+ * 우표 색 번호(0–11)도 이 표에 둔다(비면 공식 색). 대표가 새 이름을 지으면 PM이 이 표에 한 줄을 더한다.
+ */
+export const NAME_TABLE: readonly { objectType: string; year: number; name: string; postage: number | null }[] = [
+	{ objectType: 'tree', year: 2026, name: '2026 회고 트리', postage: 0 }
+];
+
+/**
+ * 기념품 이름: 이름 표에 있으면 그 이름, 없으면 "{해} {오브제 기본 이름}"(트리 = "크리스마스 트리", 예 "2027 크리스마스 트리").
+ * 기본 이름이 정해지지 않은 오브제는 옛 5절 그대로 "{해} 기념품"(README "모호한 점" #691).
+ */
 export function keepsakeName(year: number, objectType = 'tree'): string {
+	const row = NAME_TABLE.find((r) => r.objectType === objectType && r.year === year);
+	if (row) return row.name;
 	return objectType === 'tree' ? `${year} 크리스마스 트리` : `${year} 기념품`;
 }
 
@@ -147,9 +160,12 @@ export const keepsakeList = (p: Page) =>
 	p.locator(':is(ul, ol, [role="list"]):not(nav *):not([role="navigation"] *)');
 /** 기념품 목록의 항목(한 줄에 기념품 하나) */
 export const keepsakeItems = (p: Page) => keepsakeList(p).getByRole('listitem');
-/** 그 기념품의 항목 */
+/**
+ * 그 기념품의 항목: 이름 줄(글이 정확히 기념품 이름인 요소)을 품은 항목. 12-22 #691 엽서 카드는 우표 소인에 해가 보이는 글로 있어
+ * 항목 글이 이름으로 시작하지 않을 수 있다(소인은 aria-hidden)
+ */
 export const itemOf = (p: Page, year: number, objectType = 'tree') =>
-	keepsakeItems(p).filter({ hasText: new RegExp(`^\\s*${escapeRe(keepsakeName(year, objectType))}`) });
+	keepsakeItems(p).filter({ has: p.getByText(keepsakeName(year, objectType), { exact: true }) });
 
 export const loadingLine = (p: Page) => p.getByText(COPY.loading, { exact: true });
 export const failedLine = (p: Page) => p.getByText(COPY.loadFailed, { exact: true });
@@ -292,7 +308,101 @@ export async function waitRoom(page: Page): Promise<void> {
 	await expect(roomArt(page)).toBeVisible();
 }
 
-/** 목록 항목들의 글(위에서 아래) */
+/**
+ * 화면 읽기가 읽는 글의 근사: aria-hidden·display none·visibility hidden 밖의 글 마디를 문서 차례로 한 칸 띄워 잇는다.
+ * 12-22 #691: 엽서 카드의 소인(해)과 우표 그림은 aria-hidden이라 빠진다
+ */
+export async function readableTextOf(l: Locator): Promise<string> {
+	return l.evaluate((root) => {
+		const parts: string[] = [];
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+			const el = n.parentElement;
+			if (!el) continue;
+			if (el.closest('[aria-hidden="true"]')) continue;
+			let hidden = false;
+			for (let e: Element | null = el; e; e = e.parentElement) {
+				const cs = getComputedStyle(e);
+				if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true;
+			}
+			if (hidden) continue;
+			const t = (n.textContent ?? '').trim();
+			if (t) parts.push(t);
+		}
+		return parts.join(' ').replace(/\s+/g, ' ').trim();
+	});
+}
+
+/** 목록 항목들의 읽히는 글(위에서 아래). 소인·우표 그림(aria-hidden)은 빠진다 */
 export async function itemTexts(page: Page): Promise<string[]> {
-	return (await keepsakeItems(page).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+	const n = await keepsakeItems(page).count();
+	const out: string[] = [];
+	for (let i = 0; i < n; i += 1) out.push(await readableTextOf(keepsakeItems(page).nth(i)));
+	return out;
+}
+
+// ----- 장면의 빛 테두리(12-21 대표 #644 5번 "5-A": 기념품 놓기 장면의 노란 네모 없음, 튀기는 그대로) -----
+
+/**
+ * 지금 화면에서 "빛 테두리"로 볼 것들. 클래스 이름에 기대지 않고 보이는 결과로 찾는다.
+ * - 노란 테두리: 보이는 요소의 border·outline·box-shadow 색이 노랑, 또는 속이 빈(fill none·투명) svg 도형의 stroke가 노랑.
+ * - 깜박임: 도는 무한 반복 애니메이션 중 자리를 옮기지 않는 것(투명도·그림자만 바뀜). 튀기(자리 움직임)는 세지 않는다.
+ * 노랑: r ≥ 200, g ≥ 150, b ≤ 140, 불투명도 > 0.1.
+ */
+export async function glowFrames(page: Page): Promise<string[]> {
+	return page.evaluate(() => {
+		const out: string[] = [];
+		const yellow = (v: string) =>
+			Array.from(v.matchAll(/rgba?\(([^)]+)\)/g)).some((m) => {
+				const [r, g, b, a] = (m[1] ?? '').split(/[\s,/]+/).filter(Boolean).map(Number);
+				return (r ?? 0) >= 200 && (g ?? 0) >= 150 && (b ?? 255) <= 140 && (a === undefined || a > 0.1);
+			});
+		const shown = (el: Element) => {
+			const r = el.getBoundingClientRect();
+			if (r.width <= 0 || r.height <= 0) return false;
+			for (let n: Element | null = el; n; n = n.parentElement) {
+				const cs = getComputedStyle(n);
+				if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) return false;
+			}
+			return true;
+		};
+		const name = (el: Element) => `${el.tagName.toLowerCase()}${el.getAttribute('class') ? '.' + el.getAttribute('class') : ''}`;
+		for (const el of Array.from(document.querySelectorAll('body *'))) {
+			const cs = getComputedStyle(el);
+			const edges: string[] = [];
+			if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') edges.push(cs.borderTopColor);
+			if (parseFloat(cs.outlineWidth) > 0 && cs.outlineStyle !== 'none') edges.push(cs.outlineColor);
+			if (cs.boxShadow !== 'none') edges.push(cs.boxShadow);
+			if (el instanceof SVGGeometryElement) {
+				const fill = cs.fill;
+				const hollow = fill === 'none' || /rgba\([^)]*,\s*0\)/.test(fill) || parseFloat(cs.fillOpacity) === 0;
+				if (hollow && cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0 && parseFloat(cs.strokeOpacity) > 0)
+					edges.push(cs.stroke);
+			}
+			if (edges.some(yellow) && shown(el)) out.push(`노란 테두리 ${name(el)}`);
+		}
+		const moves = ['transform', 'translate', 'top', 'bottom', 'left', 'right', 'marginTop', 'marginBottom', 'offsetDistance'];
+		for (const a of document.getAnimations()) {
+			if (a.playState !== 'running') continue;
+			const e = a.effect;
+			if (!(e instanceof KeyframeEffect)) continue;
+			if (e.getTiming().iterations !== Infinity) continue;
+			if (e.getKeyframes().some((k) => moves.some((p) => p in k))) continue;
+			const t = e.target;
+			if (t && !shown(t)) continue;
+			out.push(`깜박임 ${'animationName' in a ? String((a as CSSAnimation).animationName) : a.id}`);
+		}
+		return out;
+	});
+}
+
+/** ms 동안 빛 테두리가 한 번도 없다 */
+export async function expectNoGlowFor(page: Page, ms = 1_400): Promise<void> {
+	const seen = new Set<string>();
+	const end = Date.now() + ms;
+	while (Date.now() < end) {
+		for (const g of await glowFrames(page)) seen.add(g);
+		await page.waitForTimeout(100);
+	}
+	expect([...seen], '장면의 빛 테두리(노란 네모)·깜박임').toEqual([]);
 }

@@ -42,8 +42,9 @@ lib/scene/
   sprites/        # 칸 그림 데이터: 트리, 별, 눈, 사람 아이콘 부위, 뒷모습(FIG_BACK), 얼굴 장식, 장식
   layout/         # 순수 함수: 배율 S 고르기, 장면 구도(sceneGeom), 사람 자리 10칸, 장식 자리, 말풍선 자리(placeBubble)
   draw/           # canvas 2D에 그리기. imageSmoothingEnabled = false, devicePixelRatio 반영
-  motion/         # 연출 시간표(불 켜기, 걸어가기, 반짝). 움직임 줄이기면 마지막 장면만
+  motion/         # 연출 시간표(불 켜기, 걸어가기, 반짝), 움직임 시계 `frame-loop.ts`(rAF), 살아 있는 마당 순서표 `living-yard.ts`(순수 함수). 움직임 줄이기면 마지막 장면만
   Scene.svelte    # canvas 하나 + 누르는 곳(DOM 버튼) + 말풍선·칩 자리
+  LivingYard.svelte # 살아 있는 마당(#714): 땅 띠·하늘 띠 캔버스 두 장. 기존 장면 캔버스와 따로
   bake.ts         # 단체 사진·공유 이미지를 Blob으로 굽기
 ```
 
@@ -155,7 +156,7 @@ type Icon = {
 
 - 웹은 아이콘을 뽑지 않는다. 닉네임 짓기 화면을 열 때 `POST /me/icon-candidates`로 후보를 받는다(서버가 안 쓰인 비교 키에서 무작위로 최대 8개).
 - 처음 보이는 얼굴은 후보의 첫째다. "다른 얼굴"은 받은 후보의 다음 것을 보인다. 후보를 다 보면 `POST /me/icon-candidates`를 다시 부른다. 몇 번이든 누를 수 있다(flow-01-entry.md).
-- 프로필 수정 화면(`/more/profile`, #487)의 얼굴 영역도 같은 후보 처리(`features/auth/faces.ts` `FacePicker`)를 쓴다. 다른 점: "얼굴 바꾸기"를 눌러야 후보를 부르고, 기기 임시 저장(3-4)을 쓰지 않고(`keepOnReturn: false`, 새로고침하면 보기로 돌아간다), 처음 후보 실패의 한 줄(49)·429 안내(47·48)는 같다. "다른 얼굴" 뒤 후보 요청 실패는 토스트 "새 얼굴을 받지 못했어요" + 다시 시도하기.
+- 프로필 수정 화면(`/more/profile`, #487)의 얼굴 영역도 같은 후보 처리(`features/auth/faces.ts` `FacePicker`)를 쓴다. 다른 점: "얼굴 바꾸기"를 눌러 얼굴 시트(#644 C1)를 열 때 후보를 부르고(시트를 닫았다 다시 열면 받은 후보를 `rewind()`로 첫째부터 보인다, 다시 부르지 않는다), 기기 임시 저장(3-4)을 쓰지 않고(`keepOnReturn: false`, 새로고침하면 시트가 닫힌 첫 화면), 처음 후보 실패의 한 줄(49)·429 안내(47·48)는 같다. "다른 얼굴" 뒤 후보 요청 실패는 토스트 "새 얼굴을 받지 못했어요" + 다시 시도하기.
 - 후보 요청 제한: 계정당 60초에 10번, 1시간에 100번(넘으면 `429` + `Retry-After`). 8개씩 받으니 손으로 누르는 속도로는 닿지 않는다(추천). 닿으면 지금 보이는 얼굴을 그대로 두고 "다른 얼굴"만 `Retry-After` 동안 쉰다. 안내(대표 12-07 2차, `design/current/flow-01-entry.md` "얼굴 안내" 47·48): 60초 이하는 꺼진 버튼 안 남은 시간(`다른 얼굴 0:42`, 문장 없음), 61초 이상은 버튼 아래 `.faceslot`의 기다림 꼬리표 "새 얼굴은 {N}분쯤 뒤에 다시 받을 수 있어요."(`role="status"`, 버튼 `aria-describedby`, 길이 말은 `wait.ts` `waitLength`). 경계는 `wait.ts` `SHORT_WAIT_MAX_SEC`(60). `Retry-After`가 없으면 `FALLBACK_WAIT_SEC`(60, 짧은 쪽). 남은 횟수는 보이지 않는다.
 - 처음 후보가 0개(`candidates: []`)이거나 받지 못했으면(끊김·`5xx`·`429`) 기기 임시 저장(3-4)의 얼굴이 있으면 그것을 보인다. 없으면 얼굴 자리는 비우고(스크린리더 이름 없음) "다른 얼굴" 아래 `.faceslot`에 49 "얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요."(`role="alert"`, 까닭을 나누지 않음)를 두고, "이 이름으로 남기기/시작하기"는 꺼 둔다(얼굴이 보이면 켜짐). "다른 얼굴"이 다시 받는다. 자동 재시도 없음. 처음 요청이 `429`면 49 대신 위 기다림(47·48), 쉼이 끝나도 얼굴이 없으면 49. 결정: 대표 12-07 2차(mobile-a4.md, 12-06 12차의 임시 "다시 시도하기"를 덮음). 저장 버튼은 늘 보이고 닉네임이 빈 칸이어도 켜져 있다(얼굴이 없을 때만 꺼짐). 얼굴이 있을 때 후보 요청만 막히면 "다른 얼굴"만 꺼진다. 코드는 `features/auth/face-policy.ts` 한 곳.
 - 후보 429는 "다른 얼굴"만 `Retry-After` 초 동안 끈다(남은 횟수는 보이지 않는다. 남은 시간은 47·48 안내로, 12-07 2차). 보이던 얼굴과 저장은 그대로다(#118).
@@ -197,7 +198,7 @@ type Icon = {
 | `types.ts` | `SceneInput`, `ScenePerson`, `SceneGeom`, `CssBox` 등. `index.ts`가 타입을 내보낸다 |
 | `palette.ts` | 픽셀 그림 고유 색. `SKY` #0C1230, `SNOW` #ECEEFB, `TREE_COLORS`, `THEME_CLASS` |
 | `layout/scale.ts` | `pickScale`, `sceneGeom`, 칸 → CSS px(`cssX`, `cssY`), 달 자리 |
-| `layout/seats.ts` | 공개 전 사람 자리 10칸, 폭별 줄 나누기(4-3) |
+| `layout/seats.ts` | 공개 전 사람 자리 10칸, 폭별 줄 나누기, 사람이 서는 차례 `waitingSeatOrder`(4-3) |
 | `layout/hit.ts` | `toCssBox`, `sceneHitBoxes`, `pickPersonAt`(4-4) |
 | `sprites/grid.ts` | 칸 격자. 칸마다 불투명 단색 하나 |
 | `sprites/yard.ts` | 캔버스 130×96칸 그림(시안 `Y3.paint`를 옮김). 트리 칸 판별 `inTree` |
@@ -206,6 +207,11 @@ type Icon = {
 | `sprites/people.ts` | 눈길 위 사람(#116): 아이콘이 있으면 작은 그림, 없으면 뒷모습(색은 장면 씨앗과 자리로 정함) |
 | `draw/index.ts` | `drawScene`: 칸 격자를 기기 픽셀로 칠한다 |
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
+| `motion/frame-loop.ts` | `createFrameLoop(step)`: `requestAnimationFrame`이 부를 때마다 지난 시간(dt, 100ms에서 자름)을 `step`에 준다. 별 반짝·고리 반짝 점·살아 있는 마당·창밖 눈이 쓴다(#714). 세우면 그 자리에서 이어진다 |
+| `motion/living-yard.ts` | `createLivingYard({ seed, width, height, blocked })` → `castAt`·`slots`·`frame`·`still`(#714 1단계). 씨앗 → 출연진(처음부터 땅 둘 + 하늘 0~1, 4분마다 하나 바꿈) → 5~8초 칸 순서표(첫 칸 1.5초 토끼, 둘째 칸 눈싸움, 쉼 r<0.1, 12-24 #737 F7a) → 사건 모양(토끼, 눈싸움 아이 둘, 별똥별)·발자국. DOM·시계·`Math.random`을 모른다. 사건이 지나는 모든 자리가 금지 구역과 겹치면 그 사건을 건너뛴다(칸은 남는다). 같은 모듈에 값 함수가 있다: `livingGapMs`·`livingSlotIsRest`·`bandStarCount`·`sceneTwinklingStarCount`·`livingSnow`(눈 두 겹의 눈송이 자리)·`livingLayersAfterDrops` |
+| `sprites/living.ts`, `draw/living.ts` | 토끼·아이 칸 그림(칸 3px)과 띠 캔버스에 칠하기(바뀐 사각형만 지우고 다시 칠한다) |
+| `draw/me-ring.ts` | 얼굴 공 둘레 칸 고리와 반짝 점 계산·칠하기(#714 R1-C). 칠하는 부품은 `features/yard/MeRing.svelte` |
+| `LivingYard.svelte` | 땅 띠·하늘 띠 캔버스 두 장(`[data-living-yard]`, `aria-hidden`, 누름 없음). 금지 구역을 DOM에서 읽고(누르는 것·말풍선·머리 띠·아래 탭·`data-living-block`, 둘레 6px) 배치가 바뀌면(MutationObserver·ResizeObserver) 같은 씨앗으로 계획을 다시 짠다. 8fps 걸음으로 칠한다. 평균 프레임이 24ms를 넘으면 앞 눈 겹(`drops` 1) → 하늘 → 땅 순서로 끈다(다시 켜지 않음. 뒤 눈 겹은 남는다). 움직임 줄이기는 `still()` 한 번 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
 | `bake.ts` | `bakeScene`: 정지 장면을 PNG Blob으로. `OffscreenCanvas`가 없으면 `null`. 캡션 글자는 단체 사진 이슈에서 더한다(예정) |
 | `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다. #89: 선택 props `overlay`(Snippet, 구도 `SceneGeom`을 받는다)로 장면 위 글(마당 말풍선)을 장면 칸 좌표로 얹는다 |
@@ -218,13 +224,16 @@ type Icon = {
 - 시안의 투명 겹침(`globalAlpha`)은 격자에 칠할 때 아래 색과 미리 섞는다. 결과는 단색이다.
 - 결정: 트리 칸에는 겹침을 칠하지 않는다. 트리 칸 색은 `TREE_COLORS`에만 있다. 이유: 덮개 맞춤 검사(2-5 3)가 트리 버튼 가운데 점의 색을 그 목록에서 찾는다. 그래서 시안과 두 곳이 다르다. ① 트리 위 별빛 겹침을 그리지 않는다. ② 트리 불빛 둘레 3×3 겹침을 그리지 않는다.
 - 캔버스 130칸보다 장면이 넓으면 캔버스 줄과 눈 바닥 줄은 양끝 칸 색을 늘인다. 하늘 띠는 `SKY`로 채운다.
-- 반짝임: 움직임 줄이기가 아니면 하늘 띠 별 중 4분의 1이 700ms마다 어두워진다. 움직임 줄이기면 `time`과 상관없이 같은 그림이다.
+- 반짝임: 움직임 줄이기가 아니면 하늘 띠 별 중 4분의 1이 700ms마다 어두워진다. 움직임 줄이기면 `time`과 상관없이 같은 그림이다. 시계는 `createFrameLoop`이 쌓은 시간이다(#714: 예전 `setInterval`을 바꿨다). `Scene`의 `paused`(마당 정지 단추)이면 그 박자에서 서고 풀면 이어진다.
+- 살아 있는 마당(#714, `LivingYard.svelte`): 기존 장면 캔버스는 `TWINKLE_MS`마다 전체를 다시 그리므로 같은 캔버스에 얹지 않는다. 땅 띠·하늘 띠 캔버스 두 장이 따로 있고 그림 순서는 장면 → 살아 있는 마당 → 버튼·말풍선이다. 움직이는 것은 동시에 3개 이하, 발자국 24개 이하. 공개 후 마당과 공개 전 마당이 같이 쓴다(#765): 상태("정지"·덮임·느린 기기·움직임 줄이기)는 `features/yard/yard-motion.svelte.ts`의 `createYardMotion`, 층과 "정지"·"재생" 단추는 `YardMotion.svelte`다. 땅 사건의 자리는 `settleGround`가 금지 구역을 뺀 맞는 자리에서 씨앗으로 뽑는다(없을 때만 건너뜀). 눈 두 겹(#737 F7a)은 캔버스가 아니라 CSS 애니메이션 DOM(`LivingSnow.svelte`, `[data-living-snow="back"|"front"]`, `aria-hidden`, 누름 없음)이고 `Scene`이 그린다: 뒤 겹은 장면 캔버스 위에 트리 칸을 마스크로 뺀 채, 앞 겹은 사람 버튼 아래에 둔다. 멈춤은 `animation-play-state`, 움직임 줄이기에서는 그리지 않는다. 하늘 띠 별이 늘고(`bandStarCount`) 장면 별 46개 가운데 24개가 반짝이는 값은 `Scene`의 `living` 속성이 정한다(기본은 공개 후만, 공개 전 `Yard`는 켠다, #765). 사람 그림(뒷모습·얼굴)은 `living`과 상관없이 `phase`가 정한다.
+- 트리 가장자리 선(#691, `draw/ring.ts` `drawTreeRing`): 키보드 초점(`:focus-visible`)일 때만 있다. 트리 모양(층·밑동·별, `sprites/yard.ts` `treeShapeCells`) 둘레 바깥에 노랑 + 바깥 남색 받침 2px 고정 선을 장면 그림 위 캔버스 하나(`aria-hidden`, 누름 없음)에 그린다. 네모 `outline`은 없다(`forced-colors: active`에서만 `outline`). 마우스·터치로 온 초점에는 선이 없다. 마당에는 반짝 쉼이 없다(12-23 #714, 앞 판 `pulse` 속성·5초 반짝은 없앴다. 공개일 연출의 것은 그대로).
 - 공개 후 그림은 불 켜진 트리다(시안 1안, 방울 없음). 얼굴 장식은 장면 위에 얹는 버튼이다(`features/yard/RevealedYard.svelte`, 자리 `scene/layout/ornaments.ts`, #201).
 
 ### 4-3. 사람 자리 (공개 전, proto-yard.md "좁은 화면 자리 배치")
 
 - 결정(#95, 대표): 앞줄 자리 수 `nF = min(8, max(6, floor(W / 48)))`(W = 장면 폭 CSS px), 나머지 `10 − nF` 자리는 뒷줄. 384px 이상 8+2, 336–383px 7+3, 336px 미만 6+4(288px 미만도 6+4).
 - 자리 → 줄·칸은 W로만 정한다(`waitingSeatSlot`). 누가 있는지·들어온 순서와 상관없다. 그래서 새 사람이 들어와도 다른 사람 자리가 움직이지 않는다.
+- 결정(#678, 대표 12-22 "가운데부터 채우기"): 몇 번째 사람이 어느 자리에 서는지는 `waitingSeatOrder(W)`가 정한다. 자리의 칸 위치는 그대로다. 앞줄은 가운데에서 바깥으로 번갈아, 가운데가 둘이면 왼쪽 먼저: nF = 8 `3,4,2,5,1,6,0,7`, nF = 7 `3,2,4,1,5,0,6`, nF = 6 `2,3,1,4,0,5`. 앞줄이 다 차면 뒷줄 안쪽(6·7, 그 폭에서 쓰일 때) → 바깥(8·9). 나도 다른 사람과 같은 차례다(나 혼자면 앞줄 가운데). 마당(`features/yard/Yard.svelte`)이 장면이 알려 준 폭 W(`Scene`의 `onSize`)로 사람 i에게 `waitingSeatOrder(W)[i]`를 준다. 공개일 연출 걸어옴(`RevealStage.svelte`)과 공개 후 31명 이상 마당(standing, `RevealedYard.svelte`)도 같은 차례를 쓴다(#714): 연출·마당 모두 장면 폭 W로 `waitingSeatOrder(W)`를 쓰고, 31명 이상은 팻말 자리(3·4)를 뺀 `standSeatOrder(W)`(`layout/crowd.ts`)다. 나 먼저라서 나는 앞줄 가운데(31명 이상은 팻말 바로 옆)에 선다. 자리의 칸 위치와 걸어옴 출발 규칙은 그대로다.
 
 | 자리 | 그림 왼쪽 위 칸(줄이기 전) | 줄 |
 |---|---|---|

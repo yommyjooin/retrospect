@@ -61,10 +61,13 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 흐름 03 ③④ 공개일 연출·16명 이상(#282) 네 파일
 		const reveal = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03-reveal\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reveal?.[1]?.split(' ').sort()).toEqual(['crowd', 'reveal-once', 'reveal-run', 'seats']);
+		// 공개 후 마당 얼굴·연출 사람 = summary.participants(#679) 세 파일
+		const revealParticipants = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/reveal-participants\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(revealParticipants?.[1]?.split(' ').sort()).toEqual(['before-reveal', 'reveal-walk', 'yard-faces']);
 		// 흐름 04(#171) 여섯 파일 + manage-fields(#194)와 계정 삭제(#171)
 		const flow04 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-04\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
-			['after-create', 'create-errors', 'create-steps', 'entry', 'invite-share', 'manage', 'manage-fields', 'pixel-icons', 'principles']
+			['after-create', 'create-errors', 'create-steps', 'entry', 'invite-share', 'manage', 'manage-fields', 'pixel-icons', 'principles', 'question-drag']
 		);
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
@@ -99,29 +102,40 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 안 화면 공통: 목록 카드·한 장 화면(#568), 한 장 한마디·높이·한마디 있음(#590, #587) 열 파일
 		const seasonView = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/season-view\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(seasonView?.[1]?.split(' ').sort()).toEqual(['diary', 'draft', 'failure', 'has-comments', 'height', 'list-card', 'loading', 'one-page', 'one-page-hanmadi', 'wide']);
-		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일
+		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일 + 시작하기 두 카드(#644)
 		const azitTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-tab\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'tabs']);
-		// 아지트 주인 말풍선(#552), 말풍선 멈춤(#593) 여덟 파일
+		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'start-cards', 'tabs']);
+		// 아지트 주인 말풍선(#552), 말풍선 멈춤(#593) 여덟 파일 + 단추 자리·그림자 1px(#644) 두 파일
 		const azitBubble = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-bubble\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitBubble?.[1]?.split(' ').sort()).toEqual(['delete-line', 'hidden', 'mine', 'pause', 'principles', 'save', 'sheet', 'visit']);
+		expect(azitBubble?.[1]?.split(' ').sort()).toEqual(['buttons', 'delete-line', 'hidden', 'mine', 'pause', 'principles', 'save', 'shadow', 'sheet', 'visit']);
+		// 아지트 12-22(#691): 한 번 재생, 쓰기 안내 숨김, 기념품 카드 누름, 엽서
+		const azit691 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-691\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(azit691?.[1]?.split(' ').sort()).toEqual(['card', 'hint', 'play', 'postcard']);
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
 		// 종이 글쓰기 Esc(#448)
 		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
 		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#506 401 포함) 여덟 파일
+		// + 글 칸을 눌러 고치기·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(#691) 다섯 파일
 		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'temp-saved']);
+		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'focus-color', 'more-menu-box', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'save-states', 'sheet-height', 'tap-to-edit', 'temp-saved']);
+		// 버튼 그림자·떠 있는 것·단추 크기와 시트 높이 규칙(#691 조각 A) 네 파일
+		const buttonRules = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/button-rules\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(buttonRules?.[1]?.split(' ').sort()).toEqual(['floating', 'input-height', 'shadow', 'size-and-sheet']);
 		// 마당 내 답 지우기(#525) 네 파일
 		const madangDelete = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/madang-delete\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(madangDelete?.[1]?.split(' ').sort()).toEqual(['failures', 'flow', 'same-window', 'window-lines']);
+		// 답 동작 메뉴 짧은 탭·포인터로 엶 포커스(#700) 일곱 파일(짧은 탭, 터치 단계, 마우스, 키, Tab, 누름 없는 click, 메뉴 밖 누름)
+		const answerMenu = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/answer-menu\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(answerMenu?.[1]?.split(' ').sort()).toEqual(['bare-click', 'keys', 'outside-press', 'press', 'tab', 'tap', 'touch-phases']);
 		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
 		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
 		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
 		expect(e2e).toContain('acceptance/set-card-art/set-card-art.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
+		expect(e2e).toContain('acceptance/analytics/invite-leak.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
@@ -144,21 +158,95 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 프로필과 프로필 수정(#487) 다섯 파일 + 닉네임 정리 비교(#551)
 		const faceChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/face-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'nickname', 'nickname-same', 'profile', 'screen']);
-		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일
+		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일 + 머리(#644) + 내 아지트 머리 닉네임(#677)
 		const azitLayout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-layout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['mine', 'room-height', 'season-band', 'visit', 'wide']);
+		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['head-644', 'head-677', 'mine', 'room-height', 'season-band', 'visit', 'wide']);
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
+		// 남기기 401 뒤 다른 계정(#757)
+		expect(e2e).toContain('grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts"');
+		// 열어 둔 마당에서 로그인이 바뀜(#754) 여섯 파일
+		const loginChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/login-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(loginChange?.[1]?.split(' ').sort()).toEqual(['invite-404', 'late-replies', 'leave-login', 'other-tab', 'owner-of-text', 'solo']);
+		// 초대장 보내기(#737) 다섯 파일
+		const inviteCard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-card\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(inviteCard?.[1]?.split(' ').sort()).toEqual(['card', 'entries', 'og', 'session', 'share']);
+		// 터치 기기 날짜·시각 줄(#746) 두 파일
+		const dateTouch = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-touch\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(dateTouch?.[1]?.split(' ').sort()).toEqual(['computer', 'rows']);
+		// 공개 전 마당의 움직임(#765) 네 파일
+		const beforeMotion = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/before-reveal-motion\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(beforeMotion?.[1]?.split(' ').sort()).toEqual(['sheets-and-bubbles', 'small-screen', 'stars', 'who-and-stop']);
+		// 시즌 만들기 다듬기(#675) 일곱 파일
+		const createPolish = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/create-polish\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'list-double-press', 'season-name', 'step3-look', 'summary']);
 		// 둘러보기 말풍선(#462) 두 파일
 		const yardTour = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-tour\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(yardTour?.[1]?.split(' ').sort()).toEqual(['after', 'before']);
+		// 초대 말풍선 본문 시즌 상태별(#717) 한 파일
+		const inviteAfterReveal = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/invite-after-reveal\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(inviteAfterReveal?.[1]?.split(' ').sort()).toEqual(['bubble-body']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
 		// 넓은 화면 가운데 한 칸(#457) 다섯 파일
 		const centerColumn = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/center-column\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(centerColumn?.[1]?.split(' ').sort()).toEqual(['scene-scale', 'screens', 'sheet', 'toast', 'widths']);
+		// 마당 불러오기 점·트리 반짝 쉼(#691) 네 파일
+		const yardLoading = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-loading\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(yardLoading?.[1]?.split(' ').sort()).toEqual(['loading-dots', 'small-dots', 'tree-focus', 'tree-pulse']);
+		// #714 1차 묶음 여섯 파일
+		const feedback714 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714?.[1]?.split(' ').sort()).toEqual([
+			'keepsake-name',
+			'loading-center',
+			'read-sheet-chip',
+			'reveal-ask-line',
+			'reveal-me-ring',
+			'reveal-seats'
+		]);
+		// #714 2차 묶음 여섯 파일
+		const feedback714w2 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714-w2\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714w2?.[1]?.split(' ').sort()).toEqual([
+			'azit-links',
+			'azit-locked',
+			'before-reveal-bubble',
+			'no-link',
+			'people-preview',
+			'read-sheet-rows'
+		]);
+		// #714 2차 묶음 장면 다섯 파일
+		const scene714 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714-scene\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(scene714?.[1]?.split(' ').sort()).toEqual(['azit-window', 'keepsake-room', 'living-yard', 'tree-ring', 'yard-pause']);
+		// #730 A·B 묶음 열두 파일
+		const feedback730 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-730\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback730?.[1]?.split(' ').sort()).toEqual([
+			'bubble-sheet-height',
+			'create-double-press',
+			'create-name-error',
+			'create-theme',
+			'manage-table-rows',
+			'note-text-size',
+			'pencil-beside-text',
+			'question-row-gap',
+			'read-sheet-me-ring',
+			'read-sheet-me-ring-3b1',
+			'start-cards-shape',
+			'write-pill-2a'
+		]);
+		// #714 1b 묶음 일곱 파일
+		const feedback714b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/feedback-714b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(feedback714b?.[1]?.split(' ').sort()).toEqual([
+			'arrival-postcard',
+			'azit-loading',
+			'list-cache',
+			'list-cache-accounts',
+			'list-cache-changes',
+			'list-cache-edits',
+			'list-cache-more',
+			'reveal-bubble'
+		]);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
@@ -179,11 +267,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드 2개로 나눈다(#595).
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^ {4}runs-on: macos-latest$/m);
-		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/2\)$/m);
+		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/3\)$/m);
 		expect(wk).toMatch(/^ {6}fail-fast: false$/m);
-		expect(wk).toMatch(/^ {8}shard: \[1, 2\]$/m);
+		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3\]$/m);
 		expect(wk).toMatch(
-			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/2 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/3 --reporter=github,json$/m
 		);
 		expect(wk).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
@@ -215,14 +303,26 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/read-mode\.e2e\.ts$/m);
 	});
 
+	it('web-e2e-webkit 작업이 글 칸을 눌러 고치기 파일을 돌린다(#691)', () => {
+		// 글 칸 누름·고르기·길게 누름은 iOS Safari에서 다르게 움직일 수 있다. 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/tap-to-edit\.e2e\.ts$/m);
+	});
+
 	it('web-e2e-webkit 작업이 아래 탭 넷 파일을 돌린다(#489)', () => {
 		// 아래 탭은 모든 화면에 있다. 탭 넷(한 칸 97px)과 아이콘을 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/azit-tab\/tabs\.e2e\.ts$/m);
 	});
 
+	it('web-e2e-webkit 작업이 답 동작 메뉴 폴더를 돌린다(#700)', () => {
+		// 짧은 탭이 메뉴를 열자마자 닫는 고장은 iOS 실기기에서 나왔다(따라온 click이 메뉴를 닫음). WebKit에서도 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/answer-menu$/m);
+	});
+
 	it('web-e2e-webkit 작업이 마당 내 답 지우기 파일을 돌린다(#525)', () => {
-		// 내 답 읽기 머리의 ⋯ 메뉴(Bits UI)·확인 창·지운 뒤 시트 돌아가기를 두 브라우저에서 본다
+		// 내 답 읽기 머리의 ⋯ 메뉴·확인 창·지운 뒤 시트 돌아가기를 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/madang-delete\/flow\.e2e\.ts$/m);
 	});
@@ -324,10 +424,10 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 
 	it('web-e2e 작업이 샤드 5개·워커 4개로 돌고 테스트별 시간 JSON을 올린다(#577)', () => {
 		const e2e = job('web-e2e');
-		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/5\)$/m);
-		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5\]$/m);
+		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/7\)$/m);
+		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5, 6, 7\]$/m);
 		expect(e2e).toMatch(
-			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/7 --reporter=github,json$/m
 		);
 		expect(e2e).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n)+)/.exec(e2e)?.[1] ?? '';
@@ -365,6 +465,11 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/closed-season',
 			'tests/acceptance/diary',
 			'tests/acceptance/date-time-desktop',
+			'tests/acceptance/date-time-touch',
+			'tests/acceptance/leave-other-account',
+			'tests/acceptance/login-change/leave-login.e2e.ts',
+			'tests/acceptance/login-change/other-tab.e2e.ts',
+			'tests/acceptance/login-change/owner-of-text.e2e.ts',
 			'tests/acceptance/yard-tour',
 			'tests/acceptance/writer-inert/writer-inert.e2e.ts',
 			'tests/acceptance/read-sheet-login/link.e2e.ts',
@@ -373,6 +478,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/azit-hanmadi',
 			'tests/acceptance/writer-esc/writer-esc.e2e.ts',
 			'tests/acceptance/my-answer/read-mode.e2e.ts',
+			'tests/acceptance/my-answer/tap-to-edit.e2e.ts',
 			'tests/acceptance/azit-tab/tabs.e2e.ts',
 			'tests/acceptance/madang-delete/flow.e2e.ts',
 			'tests/acceptance/azit-layout',
@@ -380,8 +486,20 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/azit-bubble/sheet.e2e.ts',
 			'tests/acceptance/azit-bubble/save.e2e.ts',
 			'tests/acceptance/azit-bubble/pause.e2e.ts',
+			'tests/acceptance/azit-691/play.e2e.ts',
+			'tests/acceptance/azit-691/card.e2e.ts',
 			'tests/acceptance/season-view/one-page.e2e.ts',
-			'tests/acceptance/season-view/height.e2e.ts'
+			'tests/acceptance/season-view/height.e2e.ts',
+			'tests/acceptance/auth-check-failure',
+			'tests/acceptance/answer-menu',
+			'tests/acceptance/create-polish/edit-create.e2e.ts',
+			'tests/acceptance/create-polish/list-double-press.e2e.ts',
+			'tests/acceptance/create-polish/season-name.e2e.ts',
+			'tests/acceptance/yard-loading/tree-focus.e2e.ts',
+			'tests/acceptance/feedback-737',
+			'tests/acceptance/contribute-737',
+			'tests/acceptance/invite-card/card.e2e.ts',
+			'tests/acceptance/invite-card/share.e2e.ts'
 		];
 		const wk = job('web-e2e-webkit');
 		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n?)+)/.exec(wk);

@@ -1,6 +1,6 @@
 <!--
   마당 위 머리와 칩(flows 2 "마당 구성", flow-02-before.md 1-4, flow-03-reveal.md 2-5·2-6). 공개 전(Yard)과 공개 후(RevealedYard)가 같이 쓴다(#201에서 Yard에서 뺐다).
-  - 머리: 로그인한 사람에게만 ←("시즌 목록으로")와 공유(초대) 버튼("초대 링크 보내기"). 로그인 전에는 이름만(flows 0-15).
+  - 머리: 로그인한 사람에게만 ←("시즌 목록으로")와 공유(초대) 버튼("초대장 보내기"). 로그인 전에는 이름만(flows 0-15).
     시즌 이름은 두 줄까지, 넘으면 둘째 줄 끝 "…"(h1 글은 전체라 스크린리더가 다 읽는다).
   - 시즌 주인(#171): head 자리에 머리를 바꿔 끼운다(features/season OwnerHead). 칩은 그 아래에 그대로.
   - 칩: 머리 아래 4px. 글은 쓰는 쪽이 준다(공개 전 "12월 25일 공개 예정", 공개 후 "공개 완료").
@@ -19,9 +19,11 @@
 		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
 		backLabel?: string;
 		oninvite: () => void;
+		/** 머리의 "초대장 보내기" 입구를 둔다. 혼자 시즌은 없다(#737) */
+		canInvite?: boolean;
 	};
 
-	let { title, loggedIn, chip, head, onback, backLabel, oninvite }: Props = $props();
+	let { title, loggedIn, chip, head, onback, backLabel, oninvite, canInvite = true }: Props = $props();
 </script>
 
 <div class="top">
@@ -37,7 +39,7 @@
 				</button>
 			{/if}
 			<h1>{title}</h1>
-			{#if loggedIn}
+			{#if loggedIn && canInvite}
 				<button type="button" class="ibtn" aria-label={messages.invite} onclick={oninvite}>
 					<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
 						<path
@@ -49,7 +51,8 @@
 			{/if}
 		</header>
 	{/if}
-	<p class="chip">{chip}</p>
+	<!-- data-living-block: 살아 있는 마당의 움직임이 지나가지 않는 자리(#714) -->
+<p class="chip" data-living-block>{chip}</p>
 </div>
 
 <style>

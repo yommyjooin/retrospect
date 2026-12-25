@@ -67,7 +67,7 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 
 ### 웹 허용 출처, CORS, 캐시 금지 (계약: `contracts/auth.md` "웹 세션", #80)
 
-`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retro.dogu.im`).
+`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retrospect.dogu.im`).
 `create_app()`이 불릴 때 한 번 읽는다. 항목은 `https://<호스트>[:<포트>]`, `http://localhost[:<포트>]`,
 `http://127.0.0.1[:<포트>]`만 받는다(전부 소문자, 경로·끝 `/`·`*` 없음). 하나라도 틀리면 목록 전체를 비우고
 WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 박지 않는다.
@@ -90,6 +90,13 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 - 그 밖의 값이면 앱은 뜨지만 `/health`를 뺀 모든 요청이 404다(WARNING 한 줄, 값은 남기지 않는다).
 - WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사다(`/health`도 면제 없음). 틀리면 연결을 열지 않고
   HTTP `404`로 거절한다(uvicorn 기본 `--ws auto` = websockets-sansio에서 확인).
+
+### API 문서 주소 (`API_DOCS`, 계약: `contracts/auth.md` "API 문서 주소", #670)
+
+`/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json`은 기본으로 닫혀 404다(`{"error":"not_found"}`).
+로컬에서 문서를 보려면 서버를 띄울 때 `API_DOCS=on`을 준다(정확히 소문자 `on`만. 앞뒤 공백·탭·줄바꿈은 지운다).
+`create_app()`이 불릴 때 한 번 읽는다. **운영에는 넣지 않는다.** `app.openapi()`는 이 값과 관계없이 같은
+문서를 돌려주므로 웹 타입 생성(`npm run api:types`)에는 필요 없다.
 
 ### 로그와 요청 id (계약: `contracts/events-and-logs.md`, 운영: `docs/ops/logging.md`, #80)
 
@@ -129,10 +136,10 @@ curl -i -X POST localhost:8080/client-reports -H 'Content-Type: text/plain;chars
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.
-그러면 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
+그러면 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 글자 수만).
 `SMS_SENDER`가 없거나 모르는 값이면 발송기 없음이다. 시작할 때 WARNING 한 줄을 남기고,
 `POST /auth/otp/request`와 `POST /me/delete/otp`는 `503 {"error":"unavailable"}`이다. 다른
-엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
+엔드포인트는 그대로 동작한다. 켜진 로그인 방법은 `GET /auth/methods`(`{"phone":bool,"kakao":bool}`, 인증 없음, DB 없음, #649)로 볼 수 있다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
 `solapi`이면 `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`(영문자·숫자 1~128자), `SOLAPI_SENDER_NUMBER`(사전등록한
 발신번호, 하이픈 허용)를 함께 읽는다. 셋이 맞으면 시작할 때 INFO `SMS sender: solapi`, 하나라도 없거나 틀리면
 발송기 없음과 WARNING 한 줄(변수 이름만)이다. 기본 uvicorn 설정에서는 `app` INFO가 보이지 않으므로, 시작 로그에
@@ -194,13 +201,16 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 시즌 설정(#172, 마이그레이션 `0012` 이상): 만들 때 `"visibility": "link" | "private"`(없으면 `link`, `private`는
 혼자 시즌이라 초대 열기가 404이고 주인만 `/invites/{code}/*`로 연다)와 `"question_set"`(기록, 없으면 `custom`)을
-고른다. 응답에는 `question_set`과 계산 시각 `contribute_closes_at`(공개 72시간 전)·`past_season_at`(공개일 + 전환 간격, 기본 14일, #330)이 있다. 질문 항목에는 `zone`(`past`·`present`·`future`, 공개일 질문은 `null`, #295)이 있다.
+고른다. 응답에는 `question_set`과 `contribute_closes_at`(보태기 마감: 시즌 주인이 정한 시각과 공개일 중 이른 것, 안 정했으면 공개일, #737)·계산 시각 `past_season_at`(공개일 + 전환 간격, 기본 14일, #330)이 있다. 질문 항목에는 `zone`(`past`·`present`·`future`, 공개일 질문은 `null`, #295)이 있다.
 
 ```bash
 curl localhost:8080/season-options        # 200 질문 세트 문장·구역·기본 공개 시각(로그인·DB 없이)
 curl -X PUT localhost:8080/seasons/$SEASON_ID/reveal-at -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"reveal_at":"2026-12-26T19:00:00+09:00"}'
                                          # 200, 공개 뒤 409 season_revealed, 지금+1시간~365일 밖은 400
+curl -X PUT localhost:8080/seasons/$SEASON_ID/contribute-closes-at -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"contribute_closes_at":"2026-12-25T19:00:00+09:00"}'
+                                         # 200(null이면 공개 때까지), 지금 < 시각 <= 공개일 밖은 400 invalid_contribute_closes_at, 공개 뒤 409 season_revealed
 curl -X PUT localhost:8080/seasons/$SEASON_ID/past-season-at -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"past_season_at":"2027-01-20T19:00:00+09:00"}'
                                          # 200(공개일 + 1~90일, 지금 + 1시간 이후), 지난 시즌이면 409 season_past, 밖은 400 invalid_past_season_at
@@ -230,7 +240,7 @@ curl -X PATCH localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorization
 
 질문 세트 데이터(`GET /season-options`, #295): `app/content/question_sets.json` 한 파일이다. 세트를 바꿀 때는 이
 파일만 고친다(원본 문서는 `docs/content/questions/`, 바꾸면 계약 표와 같은 PR에서). 서버는 `app.features.seasons.api`를
-읽을 때 한 번 읽고 검사한다: 세트 key와 순서, 질문 10개 이하, 질문 글 규칙, 구역 값과 순서(지난날 → 오늘 → 다가올 날),
+읽을 때 한 번 읽고 검사한다: 세트 key와 순서, 질문 30개 이하(#768), 질문 글 규칙, 구역 값과 순서(지난날 → 오늘 → 다가올 날),
 `available`과 `reveal_question`의 짝, `default_reveal_time` 형식, `time_zone` 이름. 틀리면 `ValueError`로 서버가 뜨지
 않는다(오류 문구에는 세트 key와 순번만 담는다). DB 표로 옮기는 것은 #335다.
 
@@ -270,7 +280,7 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer 
   -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
                                          # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}
 curl localhost:8080/invites/K7MQ-XP2R/summary -H "Authorization: Bearer $TOKEN"
-                                         # 200 {"season": {...}, "viewer": {"is_owner", "is_participant", "reveal_seen"}, "summary": {...} | null}
+                                         # 200 {"season": {...}, "viewer": {"is_owner", "is_participant", "reveal_seen", "can_contribute", "contribute_closes_at"}, "summary": {...} | null}
 curl "localhost:8080/invites/K7MQ-XP2R/answers?limit=50" -H "Authorization: Bearer $TOKEN"
                                          # 200 {"answers": [...], "next_cursor": ... | null}
 curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN" \
@@ -280,6 +290,12 @@ curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN
 curl -X DELETE localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN"  # 204
 curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bearer $TOKEN"
                                          # 201 {"reveal_seen_at": ...} 처음, 200 이미 기록, 공개 전 409 not_revealed
+curl -X POST localhost:8080/invites/K7MQ-XP2R/questions -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"text":"올해 가장 고마웠던 것은?","zone":"present"}'
+                                         # 201 {"question_id": ...} 참여자(주인 아님)만, 공개 3일 전까지(#737)
+curl -X PATCH localhost:8080/invites/K7MQ-XP2R/questions/$QUESTION_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"text":"고친 질문"}'   # 204, 내가 보탠 질문이고 답이 없을 때
+curl -X DELETE localhost:8080/invites/K7MQ-XP2R/questions/$QUESTION_ID -H "Authorization: Bearer $TOKEN"  # 204
 ```
 
 공개 전 질문은 공개 전후 언제나, 공개 뒤 질문은 공개일부터 받는다(공개 뒤 질문은 참여자와 시즌 주인만).
@@ -394,9 +410,9 @@ DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect uv run pyth
 
 1000행씩 한 트랜잭션으로 지우고 남이 쥔 행은 기다리지 않고 건너뛴다(다음 실행이 지운다). 문장 하나는 1.5초까지만 걸린다.
 
-### OpenAPI (`/openapi.json`, #86)
+### OpenAPI (`app.openapi()`, #86)
 
-웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
+웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). HTTP 주소 `/openapi.json`은 `API_DOCS=on`일 때만 열린다(#670). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
 (200·201·202·204)와 응답 모델, 오류 상태 코드가 있다. 오류 응답은 모두 `Error`(`{"error": str}`)를 가리키고,
 그 엔드포인트가 내는 오류 코드는 응답 설명에 적는다. 예외는 `/health/db`의 503(`DatabaseHealth`).
 

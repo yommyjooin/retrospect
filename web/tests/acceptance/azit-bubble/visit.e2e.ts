@@ -14,7 +14,7 @@ import {
 	expectShown,
 	expectStays,
 	freezeClock,
-	guideButton,
+	oldBubbleButton,
 	openVisit,
 	ownerRoom,
 	prepareVisit,
@@ -48,7 +48,7 @@ test.describe('visited azit bubbles', () => {
 		await openVisit(page, []);
 		await expect(page.getByRole('link', { name: /우리들의 크리스마스/ }).first()).toBeVisible();
 		await expectStays(page, ALL, null, '말풍선 없는 남의 방');
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		await expect(page.getByText(COPY.writeGuide, { exact: true })).toHaveCount(0);
 		await expect(page.getByText(COPY.keepsakeGuide, { exact: true })).toHaveCount(0);
 	});
@@ -112,10 +112,10 @@ test.describe('visited azit bubbles', () => {
 		const { api } = await openVisit(page, THREE);
 		await expectShown(page, ALL, B1);
 		await expect(editButton(page)).toHaveCount(0);
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		// #593: 목록 여럿이면 말풍선 자체가 단추 하나("가람의 말풍선. 지금 …", pause.e2e.ts). 고치기·쓰기·멈춤 단추는 없다
 		await expect(
-			page.getByRole('button', { name: /말풍선 (고치기|쓰기|멈추기|이어 보기)/ }),
+			page.getByRole('button', { name: /말풍선 (고치기|쓰기|멈추기|이어 보기)|^(정지|재생)$/ }),
 			'남의 방에 고치기·쓰기·멈춤 단추가 없다'
 		).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /말풍선/ }), '말풍선 단추는 하나뿐').toHaveCount(1);

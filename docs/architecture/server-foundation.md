@@ -29,9 +29,10 @@
     기본값은 임시다. 운영 값은 로드맵 7 부하 테스트와 함께 정한다. 운영에서는 Cloud Run 최대 인스턴스 × (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`)가 Cloud SQL 최대 연결 수보다 작아야 한다.
   - `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `KAKAO_REDIRECT_URI` — 선택. 카카오 로그인(#30). 운영에서는 Secret Manager로 넣는다(`KAKAO_REDIRECT_URI`는 비밀이 아니어도 같은 곳에 둔다). 각 값의 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운 뒤 판단한다. 셋 다 없을 때와 일부만 맞을 때의 처리는 `contracts/auth.md` "실행 환경"(카카오 꺼짐).
     - `KAKAO_REST_API_KEY`(카카오 앱의 REST API 키), `KAKAO_CLIENT_SECRET`(같은 키의 클라이언트 시크릿): ASCII 영문자·숫자만으로 된 1–128자. 카카오 앱에서 클라이언트 시크릿을 켠다(운영 설정, 대표).
-    - `KAKAO_REDIRECT_URI`: 카카오가 돌려보낼 웹 주소. 카카오 앱에 같은 값을 등록한다. `https://<호스트>[:<포트>]/<경로>` 또는 `http://localhost[:<포트>]/<경로>`, `http://127.0.0.1[:<포트>]/<경로>`. 호스트는 `a`–`z`, `0`–`9`, `-`, `.`만. 경로는 `/`로 시작하고 ASCII `0x21`–`0x7E` 중 `?`, `#`이 아닌 글자 1–200자. 쿼리·조각(`?`, `#`)은 없다. 운영 값 예: `https://retro.dogu.im/auth/kakao`(웹 라우트 `/auth/kakao`, #30 frontend-dev). 로그인과 계정 삭제 다시 확인이 같은 주소를 쓴다.
-  - `WEB_ORIGINS` — 선택. 웹 허용 출처 목록(쉼표로 나눔, 예: `https://retro.dogu.im`, 로컬 `http://localhost:5173`). CORS 자격 증명 허용과 CSRF 검사에 쓴다. 형식과 틀린 값의 처리는 `contracts/auth.md` "웹 세션" "허용 출처"(#80). 코드에 출처를 박지 않는다.
+    - `KAKAO_REDIRECT_URI`: 카카오가 돌려보낼 웹 주소. 카카오 앱에 같은 값을 등록한다. `https://<호스트>[:<포트>]/<경로>` 또는 `http://localhost[:<포트>]/<경로>`, `http://127.0.0.1[:<포트>]/<경로>`. 호스트는 `a`–`z`, `0`–`9`, `-`, `.`만. 경로는 `/`로 시작하고 ASCII `0x21`–`0x7E` 중 `?`, `#`이 아닌 글자 1–200자. 쿼리·조각(`?`, `#`)은 없다. 운영 값 예: `https://retrospect.dogu.im/auth/kakao`(웹 라우트 `/auth/kakao`, #30 frontend-dev). 로그인과 계정 삭제 다시 확인이 같은 주소를 쓴다.
+  - `WEB_ORIGINS` — 선택. 웹 허용 출처 목록(쉼표로 나눔, 예: `https://retrospect.dogu.im`, 로컬 `http://localhost:5173`). CORS 자격 증명 허용과 CSRF 검사에 쓴다. 형식과 틀린 값의 처리는 `contracts/auth.md` "웹 세션" "허용 출처"(#80). 코드에 출처를 박지 않는다.
   - `ORIGIN_SECRET` — 선택. Cloud Run 기본 주소 직접 접근 막기용 비밀값(운영은 Secret Manager). 규칙은 `contracts/auth.md` "기본 주소 직접 접근 막기"(#80 Worker).
+  - `API_DOCS` — 선택. 정확히 `on`일 때만 `/docs`·`/redoc`·`/openapi.json`을 연다(로컬 개발). 운영에는 넣지 않는다. 규칙은 `contracts/auth.md` "API 문서 주소"(#670).
   - `K_REVISION` — 선택. Cloud Run이 넣는 리비전 이름. 로그 줄의 `server_build`·`serviceContext.version`에 쓴다(`contracts/events-and-logs.md` "실행 환경"). 없거나 형식이 다르면 `"unknown"`.
   - 테스트는 `TEST_DATABASE_URL`을 쓴다.
 - 키셋 생성: `python -m app.security.keys generate` 가 평문 AEAD·MAC 키셋 한 쌍을 JSON으로 출력한다(로컬·테스트용). 운영 키셋 생성과 KMS 암호화는 ADR 0006의 절차를 따른다.
@@ -112,7 +113,9 @@
 ## `app.sms`
 
 - `SmsSender` (typing.Protocol): `async def send(self, to_e164: str, text: str) -> None`
-- `ConsoleSender()` — 개발·테스트 전용. 인자 없이 생성. 실제로 보내지 않는다. 기본 앱은 `SMS_SENDER=console`일 때만 이것을 쓴다(#47). `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다. 로그나 stdout/stderr에 무언가 남긴다면 번호는 `mask_phone`으로만, 본문은 절대 남기지 않는다.
+- `ConsoleSender()` — 개발·테스트 전용. 인자 없이 생성. 실제로 보내지 않는다. 기본 앱은 `SMS_SENDER=console`일 때만 이것을 쓴다(#47). `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다.
+  - 기록(#618): `send`는 `app.sms` 로거에 줄을 남길 수 있다. 그 줄과 stdout/stderr에는 번호의 어떤 부분도 없다: E.164, 국내 형식, `mask_phone` 결과, 끝 4자리를 포함해 `to_e164`의 숫자 4자 이상 연속 부분이 없다. 본문(`text`)과 그 안의 인증번호도 없다. `SMS_SENDER=console`이 운영에 잘못 설정되어도 같은 규칙이다(설정 검사로 막지 않는다. 기록 규칙 하나로 막는다).
+  - 로컬에서 인증번호를 눈으로 받는 방법은 바뀌지 않는다: `ConsoleSender`는 원래 인증번호를 기록하지 않았다. `server/README.md`처럼 `create_app(sms_sender=...)`에 직접 만든 발송기를 넘기거나 `sent`를 읽는다.
 - `SmsSendError(Exception)` (#64) — 발송 실패. 속성 `reason: str`은 아래 표의 값 중 하나이고 `str(err) == err.reason`이다. `__cause__`와 `__context__`는 `None`이다(HTTP 라이브러리 예외를 연결하지 않는다).
 
   | `reason` | 언제 |
@@ -133,8 +136,8 @@
   - 성공: 응답 상태 200이고, 본문이 JSON 객체이고, `failedMessageList`가 없거나 `null`이거나 빈 배열이면 `None`을 돌려준다. 나머지는 모두 `SmsSendError`(위 표).
   - 시간 제한: 한 번의 시도(연결, 보내기, 응답 받기 전부)는 `timeout_seconds`(기본 5초) 안에 끝난다. 넘으면 그 시도는 실패다.
   - 재시도(2026-12-06 대표 결정): 첫 시도가 **연결을 맺지 못해서** 실패했을 때만 한 번 더 시도한다. "연결을 맺지 못함"은 그 시도에서 `httpx.ConnectError` 또는 `httpx.ConnectTimeout`이 올라온 경우다(연결 거부, 이름 풀이 실패 포함). 시도 전체 시간 제한(`timeout_seconds`)이 끝나서 끊긴 시도는 어느 단계에서 끊겼든 `timeout`이고 다시 시도하지 않는다. 두 번째 시도는 새 `date`·`salt`·`signature`를 쓴다. 시도는 최대 두 번이다. 응답을 받았거나(상태와 무관), 연결 뒤 시간 초과, 그 밖의 오류는 다시 시도하지 않는다. 그래서 솔라피에 닿았을 수 있는 요청은 다시 보내지 않는다(같은 문자가 두 번 가지 않게).
-  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름만 있다. 오류 이름은 `http_status`이면 응답 본문 JSON 객체의 `errorCode`, `rejected`이면 `failedMessageList[0].statusCode`이고, 그 값이 문자열이며 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다(숫자 값, 그 밖의 값, 다른 reason이면 남기지 않는다). 성공하면 남기지 않거나, 남긴다면 번호는 `mask_phone`으로만 쓴다.
-  - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것 제외), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
+  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름만 있다. 오류 이름은 `http_status`이면 응답 본문 JSON 객체의 `errorCode`, `rejected`이면 `failedMessageList[0].statusCode`이고, 그 값이 문자열이며 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다(숫자 값, 그 밖의 값, 다른 reason이면 남기지 않는다). 성공하면 남기지 않거나, 남긴다면 번호의 어떤 부분도(`mask_phone` 결과, 끝 4자리 포함) 쓰지 않는다(#618).
+  - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것과 끝 4자리도 포함, #618), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
   - 문자 본문은 호출하는 쪽이 정한다(`contracts/auth.md`, `contracts/accounts-delete.md`). 2026-12-06 대표 결정: 지금 문구를 그대로 쓴다. 둘 다 단문(SMS) 90바이트 안이다. `type`을 `SMS`로 고정하므로 더 긴 본문은 장문으로 바뀌지 않고 솔라피가 거절한다(`rejected`).
 
 ## `app.kakao` (#30)

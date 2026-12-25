@@ -38,8 +38,19 @@ export interface DraftStore {
 	 * 글이 없으면 아무것도 하지 않는다
 	 */
 	adopt(at: DraftAt, userId: string): Promise<void>;
-	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. */
+	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. 지운 글의 자리는 메모리에 적어 둔다(droppedByLogin). 던지지 않는다 */
 	onLogin(userId: string): Promise<void>;
+	/**
+	 * 이 자리의 글이 방금 로그인 때 다른 계정의 글이라서 지워졌나(#757). 메모리에만 있다(기기에 저장하지 않는다).
+	 * 메모리(`memory`, 불러온 글의 주인)에서 안 사실로 바로 답한다. 던지지 않고 기기 저장을 기다리지 않는다.
+	 * 메모리가 빈 새 문서(카카오로 돌아옴)만 `fromStorage: true`로 기기 저장을 읽은 결과를 기다린다. 그 자리에 다시 쓰거나 지우면 사라진다
+	 */
+	droppedByLogin(at: DraftAt, opts?: { fromStorage?: boolean }): Promise<boolean>;
+	/**
+	 * 이 자리의 글의 주인을 메모리에서 바로 답한다(#754 보내기 직전 견주기). 계정 id, 주인이 없는 글은 null, 글이 없거나 비었으면 undefined.
+	 * 기기 저장을 읽지 않는다: 이 탭이 불러오거나 쓴 글만 안다
+	 */
+	ownerOfDraft(at: DraftAt): string | null | undefined;
 	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
 	purgeExpired(): Promise<void>;
 	/** lifecycle 듣기와 타이머를 멈춘다. */
@@ -56,6 +67,31 @@ export function createDraftStore(deps: {
 	/** 이 탭에서 쓴 글. 저장에 실패해도 여기 남는다. */
 	const memory = new Map<DraftKey, Draft>();
 	const timers = new Map<DraftKey, ReturnType<typeof setTimeout>>();
+	/** 마지막 로그인 때 다른 계정의 글이라 지운 자리(#757). 메모리에만 둔다 */
+	let dropped = new Set<DraftKey>();
+	/** 마지막 로그인 때 기기 저장을 읽어 다른 계정의 글을 찾는 일. 던지지 않는다(카카오로 돌아온 길만 기다린다) */
+	let loginScan: Promise<void> = Promise.resolve();
+	/** 기기 저장에서 불러온 글의 주인(#757). 이어 쓸 때 계정이 없어도(401 뒤) 그 글의 주인을 잇는다. 글을 지우면 잊는다 */
+	const storedOwners = new Map<DraftKey, string>();
+
+	const isBlank = (body: string): boolean => body.trim() === '';
+
+	/**
+	 * 이 글의 주인. 계정이 있으면 그 계정이다. 계정이 없으면(401 뒤) 앞 주인을 잇는다. 글이 비었으면 이어 갈 글이 없으니 주인도 없다(PM 12-25)
+	 */
+	function ownerOf(key: DraftKey, e: { ownerUserId: string | null; body: string }): string | null {
+		if (e.ownerUserId !== null) {
+			storedOwners.delete(key);
+			return e.ownerUserId;
+		}
+		// 이어 갈 글(앞 값)이 비었거나 지금 글이 비었으면 주인을 잇지 않는다: 새로 쓰는 글이다
+		const prev = memory.get(key);
+		if (isBlank(e.body) || (prev !== undefined && isBlank(prev.body))) {
+			storedOwners.delete(key);
+			return null;
+		}
+		return prev?.ownerUserId ?? storedOwners.get(key) ?? null;
+	}
 
 	async function save(key: DraftKey): Promise<void> {
 		const t = timers.get(key);
@@ -75,6 +111,7 @@ export function createDraftStore(deps: {
 	}
 
 	function forget(key: DraftKey): void {
+		storedOwners.delete(key);
 		const t = timers.get(key);
 		if (t !== undefined) clearTimeout(t);
 		timers.delete(key);
@@ -101,11 +138,13 @@ export function createDraftStore(deps: {
 	return {
 		edit(e) {
 			const key = keyOf(e);
+			dropped.delete(key);
 			memory.set(key, {
 				v: 1,
 				body: e.body,
 				updatedAt: new Date().toISOString(),
-				ownerUserId: e.ownerUserId,
+				// 세션이 끝난 뒤(401)에도 이 탭에서 이어 쓴 글은 처음 쓴 계정의 글이다. 로그인 전부터 쓴 글(주인 없음)은 그대로 주인이 없다
+				ownerUserId: ownerOf(key, e),
 				baseAnswerId: e.baseAnswerId,
 				...(e.loaded ? { loaded: true } : {})
 			});
@@ -122,17 +161,23 @@ export function createDraftStore(deps: {
 			const mem = memory.get(key);
 			if (mem) return mem;
 			try {
-				return await storage.get(key);
+				const d = await storage.get(key);
+				// 빈 글의 주인은 잇지 않는다: 이어 갈 글이 아니다
+				if (d?.ownerUserId && !isBlank(d.body)) storedOwners.set(key, d.ownerUserId);
+				return d;
 			} catch {
 				return null;
 			}
 		},
 		async discard(at) {
 			const key = keyOf(at);
+			dropped.delete(key);
 			forget(key);
 			await removeQuietly(key);
 		},
 		async clearAll() {
+			dropped = new Set();
+			storedOwners.clear();
 			for (const k of [...memory.keys()]) forget(k);
 			const keys = (await storage.keys('draft:')) as DraftKey[];
 			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);
@@ -158,9 +203,64 @@ export function createDraftStore(deps: {
 			}
 		},
 		async onLogin(userId) {
-			const foreign = (d: Draft | null) => d !== null && d.ownerUserId !== null && d.ownerUserId !== userId;
-			for (const [k, d] of [...memory]) if (foreign(d)) forget(k);
-			for (const [k, d] of await storedDrafts()) if (foreign(d)) await removeQuietly(k);
+			const foreignOwner = (owner: string | null | undefined) => typeof owner === 'string' && owner !== userId;
+			// 빈 글은 다른 계정의 글로 치지 않는다(지울 글이 없다)
+			const foreignDraft = (d: Draft) => !isBlank(d.body) && foreignOwner(d.ownerUserId);
+			const now = new Set<DraftKey>();
+			dropped = now;
+			// 메모리에서 아는 것은 기기 저장을 기다리지 않고 바로 정한다(남기기가 저장소에 묶이지 않는다)
+			const known: DraftKey[] = [];
+			for (const [k, d] of [...memory]) {
+				if (foreignDraft(d)) {
+					forget(k);
+					now.add(k);
+					known.push(k);
+				}
+			}
+			for (const [k, owner] of [...storedOwners]) {
+				if (foreignOwner(owner)) {
+					storedOwners.delete(k);
+					now.add(k);
+					known.push(k);
+				}
+			}
+			// 기기에 있는 그 밖의 글: 읽고 적은 뒤에 지운다. 읽지 못하면 적을 것이 없다
+			const found = (async (): Promise<DraftKey[]> => {
+				try {
+					const keys: DraftKey[] = [];
+					for (const [k, d] of await storedDrafts()) {
+						if (d !== null && foreignDraft(d)) {
+							now.add(k);
+							keys.push(k);
+						}
+					}
+					return keys;
+				} catch {
+					return [];
+				}
+			})();
+			loginScan = found.then(() => undefined);
+			// 메모리로 이미 아는 글은 목록 읽기를 기다리지 않고 먼저 지운다
+			const knownGone = Promise.all(known.map((k) => removeQuietly(k)));
+			for (const k of await found) {
+				storedOwners.delete(k);
+				await removeQuietly(k);
+			}
+			await knownGone;
+		},
+		async droppedByLogin(at, opts) {
+			const key = keyOf(at);
+			if (dropped.has(key)) return true;
+			// 메모리에서 안 것으로 답한다. 메모리가 비어 있는 길(카카오로 돌아온 새 문서)만 기기 저장을 읽은 결과를 기다린다
+			if (opts?.fromStorage !== true) return false;
+			await loginScan;
+			return dropped.has(key);
+		},
+		ownerOfDraft(at) {
+			const key = keyOf(at);
+			const d = memory.get(key);
+			if (d !== undefined) return isBlank(d.body) ? undefined : (d.ownerUserId ?? storedOwners.get(key) ?? null);
+			return storedOwners.get(key);
 		},
 		async purgeExpired() {
 			const now = Date.now();

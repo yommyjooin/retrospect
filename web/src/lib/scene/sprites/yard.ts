@@ -47,6 +47,29 @@ const MASK = treeMask();
 /** 트리 칸인가(몸통 층). 트리 버튼 가운데 점은 이 안에 있다 */
 export const inTree = (x: number, y: number): boolean => MASK.has(`${x},${y}`);
 
+/**
+ * 트리 모양(칸): 몸통 층 + 밑동 + 별. 트리 가장자리 선(#691, `draw/ring.ts`)이 둘레를 따라 그린다.
+ * 밑동은 `paintYard`의 `g.rect(62, 74, 7, 6)`, 별은 `STAR_SHAPE`(가운데 65, 18)이다.
+ */
+export function treeShapeCells(): ReadonlySet<string> {
+	const cells = new Set<string>(MASK.keys());
+	for (let y = 74; y < 80; y++) for (let x = 62; x < 69; x++) cells.add(`${x},${y}`);
+	for (const [dx, dy] of STAR_SHAPE) cells.add(`${65 + dx},${18 + dy}`);
+	return cells;
+}
+
+/** 장면 안 하늘 별 46개(자리와 색). 같은 씨앗 11의 앞 난수 세 개씩이다 */
+export function sceneSkyStars(): { x: number; y: number; color: string }[] {
+	const rnd = seeded(11);
+	const out: { x: number; y: number; color: string }[] = [];
+	for (let s = 0; s < 46; s++) {
+		const x = Math.floor(rnd() * CANVAS_W);
+		const y = Math.floor(rnd() * 44);
+		out.push({ x, y, color: rnd() > 0.7 ? STAR : STAR_DIM });
+	}
+	return out;
+}
+
 export type YardOptions = {
 	/** 공개 후(불 켜진 트리) */
 	open: boolean;
@@ -58,7 +81,7 @@ export function paintYard({ open, moon }: YardOptions): Grid {
 	const W = CANVAS_W;
 	const H = CANVAS_H;
 	const g = new Grid(W, H);
-	let rnd = seeded(11);
+	const skyStars = sceneSkyStars();
 
 	// 하늘 그라데이션
 	for (let y = 0; y < 64; y++) {
@@ -68,11 +91,7 @@ export function paintYard({ open, moon }: YardOptions): Grid {
 			g.px(x, y, (edge && (x + y) % 2 === 0 ? SKY_RAMP[i + 1] : SKY_RAMP[i]) ?? SKY_RAMP[0]);
 		}
 	}
-	for (let s = 0; s < 46; s++) {
-		const sx = Math.floor(rnd() * W);
-		const sy = Math.floor(rnd() * 44);
-		g.px(sx, sy, rnd() > 0.7 ? STAR : STAR_DIM);
-	}
+	for (const s of skyStars) g.px(s.x, s.y, s.color);
 	for (const [x, y] of [
 		[18, 8],
 		[52, 5],
@@ -307,7 +326,7 @@ export function paintYard({ open, moon }: YardOptions): Grid {
 	for (const [dx, dy] of STAR_SHAPE) g.px(65 + dx, 18 + dy, TREE.star);
 	g.px(65, 18, TREE.starCore);
 	g.px(64, 17, TREE.garlandHi);
-	rnd = seeded(5);
+	const rnd = seeded(5);
 	const lightColors: readonly string[] = open ? LIGHTS_AFTER : LIGHTS_BEFORE;
 	let li = 0;
 	for (const key of MASK.keys()) {

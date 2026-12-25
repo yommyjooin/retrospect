@@ -5,7 +5,8 @@
 - 본문은 정확히 계약 표 그대로(키·순서·문장). 쿼리 수 0.
 - 모든 문장은 `POST /seasons`의 질문 규칙을 지키고, 웹이 그대로 보내면 시즌이 만들어진다.
 - #295(Q-295d): `questions` 항목은 정확히 `{"text", "zone"}` 객체다. 구역은 계약 "세트 질문의
-  구역"(year_end 1-4 past, 5 present, 6 future / relationship 1-3 past, 4-5 present, 6 future).
+  구역"(year_end 1-5 past, 6-8 present, 9-12 future(#768) /
+  relationship 1-3 past, 4-5 present, 6 future).
   구역 순위는 줄지 않는다. `reveal_question`은 그대로 문자열이다.
 """
 
@@ -34,12 +35,28 @@ from tests.acceptance.support_lists import count_queries
 from tests.acceptance.support_web import ORIGIN, WebApi
 
 YEAR_END_QUESTIONS = [
-    {"text": "올해 나를 신나게 한 작은 물건이나 장소는?", "zone": "past"},
-    {"text": "올해의 나에게 이름을 붙인다면?", "zone": "past"},
-    {"text": "올해 나에게 주는 상은?", "zone": "past"},
+    {"text": "올해 나를 신나게 한 작은 물건이나 장소는? 혹은 최고의 소비는?", "zone": "past"},
     {"text": "작년의 나라면 안 했을 일, 올해 해 본 것은?", "zone": "past"},
-    {"text": "요즘 하루 중 기다려지는 작은 낙은?", "zone": "present"},
-    {"text": "내년 크리스마스, 어디서 무엇을 먹고 있을까?", "zone": "future"},
+    {"text": "올해 나를 가장 성장하게 한 사건과 그렇게 생각한 이유는?", "zone": "past"},
+    {
+        "text": "함께한 사람 가운데 한 사람을 떠올린다면, "
+        "그 사람이 성장했다고 느꼈던 부분과 이유는?",
+        "zone": "past",
+    },
+    {"text": "우리가 함께했던 시간 중 가장 좋았던 것은?", "zone": "past"},
+    {"text": "요즘 하루 중 기다려지는 일이 있나요?", "zone": "present"},
+    {
+        "text": "1년 전 나를 오늘의 내가 만난다면 어떤 말을 해 주고 싶나요?",
+        "zone": "present",
+    },
+    {"text": "올해의 나는, 내가 추구하는 삶에 얼마나 가까워졌나요?", "zone": "present"},
+    {"text": "내년 크리스마스, 어디서 누구와 무엇을 하고 있을까요?", "zone": "future"},
+    {"text": "내년에 만들고 싶은 습관이나 이루고 싶은 것이 있나요?", "zone": "future"},
+    {
+        "text": "내년에 내가 해 봤으면 하는 한 가지? 완전 새로운 시도 한 가지!",
+        "zone": "future",
+    },
+    {"text": "내년 목표는?", "zone": "future"},
 ]
 RELATIONSHIP_QUESTIONS = [
     {"text": "누군가와 함께라서 더 맛있던 음식은?", "zone": "past"},
@@ -123,7 +140,7 @@ def test_every_option_question_set_has_zones_that_never_go_down(api: SeasonApi) 
 def test_every_option_sentence_follows_the_season_question_rules(api: SeasonApi) -> None:
     body = options_ok(api)
     for item in body["question_sets"]:
-        assert len(item["questions"]) <= 10, item["key"]
+        assert len(item["questions"]) <= 30, item["key"]
         texts = [q["text"] for q in item["questions"]]
         if item["reveal_question"] is not None:
             texts.append(item["reveal_question"])
@@ -268,6 +285,9 @@ with TestClient(create_app(), raise_server_exceptions=False) as client:
         "reveal": (f"/seasons/{sid}/reveal-at", {"reveal_at": "2099-01-01T00:00:00Z"}, bearer),
         "reveal_no_header": (f"/seasons/{sid}/reveal-at", {"reveal_at": "x"}, {}),
         "reveal_not_uuid": ("/seasons/not-a-uuid/reveal-at", {}, bearer),
+        "deadline": (f"/seasons/{sid}/contribute-closes-at", {"contribute_closes_at": 1}, bearer),
+        "deadline_no_header": (f"/seasons/{sid}/contribute-closes-at", {}, {}),
+        "deadline_not_uuid": ("/seasons/not-a-uuid/contribute-closes-at", [], bearer),
         "visibility": (f"/seasons/{sid}/visibility", {"visibility": "private"}, bearer),
         "visibility_no_header": (f"/seasons/{sid}/visibility", {"visibility": "x"}, {}),
         "visibility_not_uuid": ("/seasons/not-a-uuid/visibility", [], bearer),
@@ -326,6 +346,9 @@ PUT_CALLS = [
     "reveal",
     "reveal_no_header",
     "reveal_not_uuid",
+    "deadline",
+    "deadline_no_header",
+    "deadline_not_uuid",
     "visibility",
     "visibility_no_header",
     "visibility_not_uuid",
@@ -348,8 +371,15 @@ def test_the_two_settings_puts_are_503_with_a_token_and_401_without_when_db_is_u
     migrated: str,
 ) -> None:
     result = _run_child(UNREADY_ENVS["unreachable-database"])
-    for name in ("reveal", "reveal_not_uuid", "visibility", "visibility_not_uuid"):
+    for name in (
+        "reveal",
+        "reveal_not_uuid",
+        "deadline",
+        "deadline_not_uuid",
+        "visibility",
+        "visibility_not_uuid",
+    ):
         assert result[name]["status"] == 503, (name, result[name])
-    for name in ("reveal_no_header", "visibility_no_header"):
+    for name in ("reveal_no_header", "deadline_no_header", "visibility_no_header"):
         assert result[name]["status"] == 401, (name, result[name])
         assert json.loads(result[name]["text"]) == {"error": "unauthorized"}, name

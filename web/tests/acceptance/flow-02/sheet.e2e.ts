@@ -12,9 +12,11 @@ import {
 	peopleTab,
 	personBubble,
 	personRow,
+	pinDeviceClock,
 	privateRow,
 	questionSheet,
 	questionsTab,
+	SAME_YEAR_BEFORE_REVEAL,
 	writeRow
 } from './helpers';
 
@@ -84,7 +86,7 @@ test.describe('people tab (2-3, 2-4, 2-5)', () => {
 		).toBeVisible();
 		await expect(
 			questionSheet(page).getByRole('button', {
-				name: '초대 링크 보내기',
+				name: '초대장 보내기',
 				exact: true
 			})
 		).toBeVisible();
@@ -132,7 +134,7 @@ test.describe('people tab (2-3, 2-4, 2-5)', () => {
 		await openSheet(page);
 		await peopleTab(page).click();
 		const invite = questionSheet(page).getByRole('button', {
-			name: '초대 링크 보내기',
+			name: '초대장 보내기',
 			exact: true
 		});
 		await expect(invite).toBeVisible();
@@ -154,7 +156,8 @@ test.describe('people tab (2-3, 2-4, 2-5)', () => {
 	test('tapping_a_person_row_closes_the_sheet_and_shows_the_nickname_bubble_in_the_yard', async ({
 		page
 	}) => {
-		await installApi(page, { mine: MINE, others: ['몽글', '가람'] });
+		await pinDeviceClock(page);
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL, mine: MINE, others: ['몽글', '가람'] });
 		await openYard(page);
 		await openSheet(page);
 		await peopleTab(page).click();

@@ -258,6 +258,9 @@ class Season(Base):
     roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #280, 0016: 닫은 시각(`clock()`). NULL = 열린 시즌. 닫기가 채우고 다시 열기가 NULL로 되돌린다.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #737, 0023: 시즌 주인이 정한 보태기 마감. NULL = 공개 때까지. `reveal_at`과 비교하는 CHECK는
+    # 없다(공개일을 앞당기면 더 늦을 수 있다). 마감 = `min(이 값, reveal_at)`(`seasons.rules`).
+    contribute_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #330, 0017: 지난 시즌 전환 간격(1일~90일). `past_season_at` = `reveal_at` + 이 값. 더하기는
     # 파이썬에서만 한다(SQL에서 timestamptz + interval은 세션 TimeZone에 따라 달라진다).
     past_season_interval: Mapped[timedelta] = mapped_column(
@@ -305,11 +308,28 @@ class Question(Base):
             ),
             name="zone_by_phase",
         ),
+        # #737, 0022: 보탠 질문은 공개 전 질문뿐이다.
+        CheckConstraint(
+            "added_by_user_id IS NULL OR answer_phase = 'before_reveal'",
+            name="added_by_before_reveal",
+        ),
+        # #737, 0022: 부분 인덱스. 질문의 대부분은 NULL이다. 계정 삭제(FK `SET NULL`과 보탠 질문
+        # 정리)가 이 계정의 보탠 질문을 찾는다.
+        Index(
+            "ix_questions_added_by_user_id",
+            "added_by_user_id",
+            postgresql_where=text("added_by_user_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
     season_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False
+    )
+    # #737, 0022: 이 질문을 보탠 참여자. 시즌 주인의 질문과 이미 있던 질문은 NULL. 계정을 지우면
+    # NULL이 된다(답 있는 보탠 질문은 남는다).
+    added_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)

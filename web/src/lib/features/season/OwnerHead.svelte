@@ -145,7 +145,6 @@
 		background: var(--paper);
 		color: var(--tx);
 		font: var(--t-body);
-		box-shadow: 0 3px 0 var(--ink);
 		z-index: 3;
 	}
 	.ntag::before {

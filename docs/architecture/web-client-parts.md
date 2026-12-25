@@ -10,7 +10,7 @@
 
 ### 1-1. 폴더와 이름
 
-- `lib/ui/sheet/Sheet.svelte`: 시트 틀(손잡이, 머리, 가림막, 포커스, `inert`). 기능을 모른다.
+- `lib/ui/sheet/Sheet.svelte`: 시트 틀(손잡이, 머리, 가림막, 포커스, `inert`, 한 시트 안 단계 `step`: 값이 바뀌면 새 제목에 초점, #644). 기능을 모른다.
 - `lib/ui/sheet/settle.ts`: 놓았을 때 어디로 갈지 고르는 순수 함수.
 - `Sheet`의 `foot`(선택, #459): 스크롤 영역 밖 맨 아래 바닥 영역(위 점선, 아래 여백 `max(16px, safe-area)`). 주 버튼을 스크롤 안에 두지 않을 때 쓴다(`system.md` 6절). 지금은 읽기 시트의 로그인 버튼.
 - `lib/ui/day.ts`: 화면 날짜 글자 `dayLabel`(0-16). 기능을 모른다.
@@ -51,14 +51,14 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 ### 1-5. 적용(#87)
 
 - 파일: `web/src/lib/ui/sheet/settle.ts`(`settle`, 타입 `SheetSize`·`SheetState`·`SettleInput`·`SettleResult`), `web/src/lib/ui/sheet/Sheet.svelte`.
-- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `closeDisabled`(닫기 버튼을 끈다, 보내는 중 #283. Esc·가림막은 부르는 쪽 `onclose`가 무시한다), `focusTitle`(열 때 포커스를 닫기 버튼 대신 제목 `h2`에 둔다, 프로필 수정 확인 시트 #487), `lead`(제목 위 왼쪽 48px 줄에 그릴 snippet. 로그인 시트 인증번호 단계의 머리 ← 하나, #290. 없으면 줄이 없다), `children`.
+- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `closeDisabled`(닫기 버튼을 끈다, 보내는 중 #283. Esc·가림막은 부르는 쪽 `onclose`가 무시한다), `step`(선택, 한 시트 안의 단계 이름. 처음 값 뒤에 바뀌면 초점이 제목 `h2`로 간다, 얼굴 시트 고르기 → 확인 #644), `focusTitle`(열 때 포커스를 닫기 버튼 대신 제목 `h2`에 둔다, 프로필 수정 확인 시트 #487), `lead`(제목 위 왼쪽 48px 줄에 그릴 snippet. 로그인 시트 인증번호 단계의 머리 ← 하나, #290. 없으면 줄이 없다), `children`.
 - 결정(PM, test-designer 해석 채택, 2026-12-05):
   1. 시트가 놓이는 곳은 뷰포트 전체다(`position: fixed`). `hostHeightPx` = `window.innerHeight`.
   2. `velocityPxPerMs`는 화면 아래쪽(+y)이 양수다. `movedPx`는 누른 곳에서 움직인 거리의 절댓값이다.
   3. 6px은 누름에 든다(`movedPx <= 6`이면 `tap`). 0.5px/ms는 튕김이 아니다(넘어야 튕김). 25% 정확히는 닫히지 않는다(넘어야 닫힘).
   4. "90ms 멈췄다 놓으면 튕김이 아님"은 `Sheet`가 속도를 셀 때 맞춘다: 놓은 순간부터 90ms 안의 pointer 기록으로만 속도를 잰다. 그 안에 움직임이 없으면 속도 0.
   5. `Sheet`는 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)를 `onclose`로 알리기만 한다. `pushState`·`replaceState`·`history.back()`은 쓰는 쪽(기능 화면, 데모 페이지)이 한다.
-  6. 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에), 사라지면 열 때 포커스가 있던 요소로 돌려준다. 열린 동안 시트 바깥은 `inert`다: 시트 뿌리에서 `body`까지 올라가며 형제 요소에 `inert`를 달고, 사라질 때 뗀다(모달 `<dialog>`를 쓰지 않은 이유: `role="dialog"` 요소가 시트 판 자체여야 위끝을 잴 수 있고, 가림막을 따로 둔다).
+  6. 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에), 사라지면 열 때 포커스가 있던 요소로 돌려준다. 열린 동안 시트 바깥은 `inert`다: 시트 뿌리에서 `body`까지 올라가며 형제 요소에 `inert`를 달고, 사라질 때 뗀다. 예외: `data-live-zone`이 달린 형제(`Toast`·`ActionToast`의 알림 자리)는 막지 않는다. 시트가 떠 있는 동안 뜨는 토스트가 읽히고 눌려야 한다(#644. `lib/ui/inert.ts` `inertBehind`의 `keep`과 같은 뜻이나 규칙이 둘이다, 합치기는 남은 일). (모달 `<dialog>`를 쓰지 않은 이유: `role="dialog"` 요소가 시트 판 자체여야 위끝을 잴 수 있고, 가림막을 따로 둔다).
   7. 키보드가 있으면(`--kb` > 0) 56px 제한이 먼저다: 위끝 = max(높이별 위끝, 56px + `--vv-top`). CSS `max(위끝, min(56px + var(--vv-top, 0px), var(--kb) × 1000))`로(`--vv-top`은 iOS가 보이는 영역을 민 만큼, #640) `--kb`가 0이면 0, 0보다 크면 `56px + --vv-top`이 된다. 아래 끝은 `var(--kb, 0px)`. 시트 바탕은 `::after`(높이 `var(--kb)`)로 키보드 뒤 화면 아래끝까지 이어진다(반투명 입력 도구 막대 뒤로 아래 화면이 비치지 않게, #640). 키보드가 있는 동안(`html[data-kb]`) 위끝 전환은 끈다(`--vv-top`을 따라가기가 늦지 않게).
 - 기본 위끝은 CSS(`max(56px, calc(100dvh − 620px))`, `tall`은 `15dvh`)가 정한다. 끌기 계산은 같은 식을 JS(`innerHeight`)로 한 번 더 쓴다(`Sheet.svelte` `baseTopPx`). 두 식을 함께 고친다.
 - 손잡이 누르기는 `click`(Enter·Space 포함)으로만 높이를 바꾼다. 끌기로 끝난(누름이 아닌) 놓기 뒤에 따라오는 `click`은 무시한다.
@@ -84,7 +84,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null; baseAnswerId: string | null };
 ```
 
-- `ownerUserId`: 쓸 때 로그인해 있었으면 그 계정 id, 아니면 `null`.
+- `ownerUserId`: 쓸 때 로그인해 있었으면 그 계정 id, 아니면 `null`. 세션이 끝난 뒤(401) 이어 쓴 글은 앞 주인을 잇는다(메모리의 앞 값, 새로고침 뒤에는 불러온 글의 주인). 이어 갈 앞 글이나 지금 글이 비었으면(공백뿐) 잇지 않는다: 새로 쓰는 글이다(#757, PM 12-25).
 - `baseAnswerId`: 고쳐 남기기(이미 남긴 답을 고침)이면 그 답 id.
 
 ### 2-3. 저장 시점
@@ -127,14 +127,14 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 
 ### 2-7. 적용(#87)
 
-- `web/src/lib/features/answer/draft.ts`: `createDraftStore({ storage, lifecycle })`(`platform.storage`·`platform.lifecycle`을 넘긴다). 돌려주는 것: `edit({ code, questionId, body, ownerUserId, baseAnswerId })`, `flush()`, `load({ code, questionId })`, `discard(...)`, `clearAll()`, `onLogin(userId)`, `purgeExpired()`, `dispose()`.
+- `web/src/lib/features/answer/draft.ts`: `createDraftStore({ storage, lifecycle })`(`platform.storage`·`platform.lifecycle`을 넘긴다). 돌려주는 것: `edit({ code, questionId, body, ownerUserId, baseAnswerId })`, `flush()`, `load({ code, questionId })`, `discard(...)`, `clearAll()`, `onLogin(userId)`, `droppedByLogin({ code, questionId }, { fromStorage? })`, `purgeExpired()`, `dispose()`. `onLogin`은 다른 계정의 글(빈 글 제외)을 지우고 그 자리를 메모리에 적는다. `droppedByLogin`은 그 자리가 방금 지워졌는지 메모리에서 바로 답한다(던지지 않음). 새 답 남기기의 401 뒤 다른 계정이 로그인하면 이 값으로 보내지 않고 글쓰기를 닫는다(#757). 카카오로 돌아온 새 문서만 `fromStorage: true`로 기기 저장을 읽은 결과를 기다린다.
 - 디바운스는 키(질문)마다 따로다. `updatedAt`은 글이 바뀐 시각(`edit` 때)이다.
 - `load`는 이 탭 메모리의 글(저장 전·저장 실패 글 포함)을 먼저 본다.
 - `discard`·`clearAll`은 기다리던 저장도 취소한다(지운 글이 0.5초 뒤 되살아나지 않는다).
 - 30일: `updatedAt`이 지금보다 30일 넘게 앞서면 지운다. `updatedAt`을 읽을 수 없는 글도 지운다.
 - 화면 연결(시작 때 `purgeExpired`, 로그인 때 `onLogin`, 로그아웃·계정 삭제 때 `clearAll`)은 그 화면 이슈에서 한다.
 - 적용(#89): `features/answer/drafts.ts`의 `drafts()`가 저장소 하나를 앱 전체에 준다. `routes/+layout.ts`가 시작 때 부르고, 그때 `purgeExpired`를 돈다. `features/auth`의 로그인 알림(`onLogin`: 인증번호 확인 성공, 시작 때 `GET /auth/me`가 다른 계정을 알려 줌)에 `onLogin(userId)`, 로그아웃 알림(`onLogout`: `logout()`, 다른 탭의 `logout` 방송)에 `clearAll()`을 건다. 로그아웃 화면(더보기 `/more`, #338)과 계정 삭제 화면(#171)도 같은 알림을 쓴다. `logout()`은 204·401이면 지우고(`'done'`), 끊김·5xx이면 지우지 않는다.
-- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`). 남기기를 누르면 화면이 `flush()`한 뒤 남긴다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
+- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`. 위 "이어 쓴 글" 규칙으로 앞 주인을 이을 수 있다). 남기기를 누르면 화면이 `flush()`한 뒤 남긴다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
 
 ## 3. 번호·코드·인증번호 입력 마스크
 

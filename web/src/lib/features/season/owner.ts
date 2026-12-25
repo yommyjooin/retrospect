@@ -16,6 +16,7 @@ import {
 } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
+import { NO_CONTRIBUTE } from './contribute';
 import type { PatchQuestionBodyWire, QuestionSetWire, VisibilityWire, ZoneWire } from './manage-wire';
 
 export interface OwnedQuestion {
@@ -28,6 +29,8 @@ export interface OwnedQuestion {
 	readonly archived: boolean;
 	/** 답이 하나 이상 있다(개수 아님) */
 	readonly hasAnswers: boolean;
+	/** 보탠 질문이면 보탠 사람의 지금 닉네임(주인 질문은 null, 계약 seasons #737) */
+	readonly addedByNickname: string | null;
 }
 
 export interface OwnedSeason {
@@ -36,6 +39,8 @@ export interface OwnedSeason {
 	readonly title: string;
 	readonly theme: string | null;
 	readonly revealAt: string;
+	/** 질문 추가 마감(서버 값, 시즌 주인이 정했거나 공개 시각, #737). 공개 시각과 같으면 "공개될 때까지" */
+	readonly contributeClosesAt: string;
 	readonly transitionAt: string;
 	readonly visibility: VisibilityWire;
 	readonly questionSet: QuestionSetWire | null;
@@ -53,6 +58,7 @@ export function toOwned(w: SeasonDetailWire): OwnedSeason {
 		title: w.title,
 		theme: w.theme,
 		revealAt: w.reveal_at,
+		contributeClosesAt: w.contribute_closes_at,
 		transitionAt: w.past_season_at,
 		visibility: w.visibility === 'private' ? 'private' : 'link',
 		// n일 챌린지는 이 화면에서 고를 수 없는 값이라 세트 이름 없음으로 둔다(계약 #172, 로드맵 22)
@@ -68,7 +74,8 @@ export function toOwned(w: SeasonDetailWire): OwnedSeason {
 				phase: q.answer_phase,
 				zone: q.zone,
 				archived: q.archived,
-				hasAnswers: q.has_answers
+				hasAnswers: q.has_answers,
+				addedByNickname: q.added_by_nickname ?? null
 			}))
 	};
 }
@@ -81,10 +88,19 @@ export type OwnedResult =
 
 const PAGE_LIMIT = 50;
 
-/** 내 시즌에서 초대 코드(보여주는 형 XXXX-XXXX)로 찾는다. 없으면 not_found(남의 시즌·지운 시즌·주인 없는 시즌) */
-export async function findOwnedSeason(code: string): Promise<OwnedResult> {
+/** 내 시즌 목록의 한 항목: 내가 주인이면 시즌 전체, 답을 남긴 시즌이면 목록이 주는 만큼(#754) */
+export type MySeasonResult =
+	| OwnedResult
+	| { kind: 'joined'; season: { readonly code: string; readonly title: string; readonly revealAt: string; readonly closed: boolean } };
+
+/**
+ * 내 시즌에서 초대 코드(보여주는 형 XXXX-XXXX)로 찾는다. 끝 쪽까지 본다. 주인 항목이 있으면 그것이 이기고, 없고 답한 시즌 항목만 있으면 joined.
+ * 둘 다 없으면 not_found(남의 시즌·지운 시즌·주인 없는 시즌)
+ */
+export async function findMySeason(code: string): Promise<MySeasonResult> {
 	const api = await startSession();
 	let cursor: string | undefined;
+	let joined: MySeasonResult | null = null;
 	for (let page = 0; page < 40; page += 1) {
 		const res = await send<SeasonPageWire>(api, 'GET', '/seasons', {
 			query: { limit: PAGE_LIMIT, cursor }
@@ -93,13 +109,22 @@ export async function findOwnedSeason(code: string): Promise<OwnedResult> {
 			if (res.status === 401) return { kind: 'unauthorized' };
 			return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
 		}
-		// 답한 시즌 항목(is_owner false)은 같은 코드여도 주인 시즌이 아니다
 		const hit = res.data.seasons.find((s): s is OwnedSeasonItemWire => s.is_owner === true && s.invite_code === code);
 		if (hit) return { kind: 'ok', season: toOwned(hit) };
-		if (res.data.next_cursor === null) return { kind: 'not_found' };
+		// 답한 시즌 항목(is_owner false)은 같은 코드여도 주인 시즌이 아니다
+		const other = res.data.seasons.find((s) => s.is_owner !== true && s.invite_code === code);
+		if (other && joined === null)
+			joined = { kind: 'joined', season: { code: other.invite_code, title: other.title, revealAt: other.reveal_at, closed: other.closed ?? false } };
+		if (res.data.next_cursor === null) return joined ?? { kind: 'not_found' };
 		cursor = res.data.next_cursor;
 	}
-	return { kind: 'not_found' };
+	return joined ?? { kind: 'not_found' };
+}
+
+/** 내 시즌에서 주인 시즌만 찾는다(관리 화면). 답한 시즌 항목은 주인 시즌이 아니다 */
+export async function findOwnedSeason(code: string): Promise<OwnedResult> {
+	const r = await findMySeason(code);
+	return r.kind === 'joined' ? { kind: 'not_found' } : r;
 }
 
 /** 시즌 주인 마당(혼자 시즌 포함)에 쓰는 모양. 보관한 질문은 마당에 없다 */
@@ -120,7 +145,7 @@ export function ownerYard(
 			ownerNickname: null
 		},
 		// 연출 본 기록은 시즌 요약에만 있다(GET /seasons에 없음). 흐름 03이 주인 마당에서 쓸 때 요약을 받는다
-		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, ornamentRoster: null }
+		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, contribute: NO_CONTRIBUTE, questionMeta: new Map() }
 	};
 }
 
@@ -136,6 +161,10 @@ export interface ManageRules {
 	readonly revealQuestion: boolean;
 	readonly transitionAt: boolean;
 	readonly visibility: boolean;
+	/** "질문 추가하기" 줄이 있다(링크 시즌만, 혼자 시즌은 줄이 없다) */
+	readonly contributeRow: boolean;
+	/** 그 줄을 눌러 정할 수 있다(공개 전·열린 시즌. 마감이 지난 뒤에도 미룰 수 있다) */
+	readonly contribute: boolean;
 	readonly invite: boolean;
 	/** 질문 더하기·고치기·순서(공개 전·열린 시즌) */
 	readonly addQuestions: boolean;
@@ -153,6 +182,8 @@ export function manageRules(s: OwnedSeason, nowMs: number): ManageRules {
 		transitionAt: !passed,
 		// 공개 전에만. 링크 → 혼자는 남의 답이 없을 때만(12-06 13·14차)
 		visibility: !revealed && (s.visibility === 'private' || !s.othersAnswered),
+		contributeRow: s.visibility === 'link',
+		contribute: s.visibility === 'link' && !revealed && !s.closed,
 		invite: s.visibility === 'link',
 		addQuestions: !revealed && !s.closed,
 		bottom: s.closed ? (revealed ? null : 'reopen') : s.othersAnswered ? 'close' : 'delete'
@@ -189,13 +220,20 @@ async function manage(
 	if (res.ok) return { kind: 'ok', season: toOwned(res.data.season) };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
-	if (res.status === 400 || res.status === 409) return { kind: 'refused', code: res.error };
+	// 404: 다른 기기에서 지웠거나 보관한 질문·시즌(계약 seasons "어느 경우인지 구분할 수 없는 404"). 화면은 "다시 열어 주세요" 한 줄로 알린다
+	if (res.status === 400 || res.status === 404 || res.status === 409) return { kind: 'refused', code: res.error };
 	return { kind: 'failed' };
 }
 
 /** 공개일 바꾸기, 계약 PUT /seasons/{season_id}/reveal-at(#172). 응답 {season}에서 전환일도 다시 계산돼 온다 */
 export const changeRevealAt = (id: string, body: RevealAtBodyWire) =>
 	manage('PUT', '/seasons/{season_id}/reveal-at', { season_id: id }, body);
+
+/**
+ * 질문 추가 마감 정하기, 계약 PUT /seasons/{season_id}/contribute-closes-at(#737). 본문 {"contribute_closes_at": ISO | null}, null은 공개될 때까지.
+ */
+export const changeContributeCloses = (id: string, contributeClosesAt: string | null) =>
+	manage('PUT', '/seasons/{season_id}/contribute-closes-at', { season_id: id }, { contribute_closes_at: contributeClosesAt });
 
 /** "누가" 바꾸기, 계약 PUT /seasons/{season_id}/visibility(#172) */
 export const changeVisibility = (id: string, body: VisibilityBodyWire) =>

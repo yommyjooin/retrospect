@@ -2,7 +2,8 @@
 "`SeasonDetail`·`InviteSeason`에 더하는 것 (#295)", `PATCH .../questions/{id}`의 키 묶음,
 "관리 엔드포인트 공통"의 쿼리 수, `contracts/answers.md`의 질문 항목 키.
 
-- `SeasonDetail.questions` 항목은 정확히 일곱 키, `InviteSeason.questions` 항목은 다섯 키.
+- `SeasonDetail.questions` 항목은 정확히 여덟 키(#737 `added_by_nickname`을 더함, 앞 판 일곱),
+  `InviteSeason.questions` 항목은 다섯 키.
   `zone`은 저장된 값이고 보는 사람·공개 전후·닫힌 시즌과 상관없이 같다.
 - 공개 뒤 질문의 `zone`은 `null`(❓Q-295a 가정: 이름에 q295a).
 - `Question.zone` CHECK: 공개 전 질문은 세 값 중 하나(NULL 안 됨), 공개 뒤 질문은 NULL.
@@ -57,7 +58,7 @@ def zones(questions: list[dict[str, Any]]) -> dict[str, Any]:
 # ---------------------------------------------------------------- 모양
 
 
-def test_season_detail_questions_have_exactly_seven_keys_and_invite_questions_five(
+def test_season_detail_questions_have_exactly_eight_keys_and_invite_questions_five(
     aapi: AnswerApi, w: ZW
 ) -> None:
     detail = detail_of(aapi, w)
@@ -70,7 +71,10 @@ def test_season_detail_questions_have_exactly_seven_keys_and_invite_questions_fi
             "zone",
             "archived",
             "has_answers",
+            "added_by_nickname",
         }
+        # 시즌 주인이 정한 질문이다(seasons 계약 "질문 보태기 (#737)")
+        assert q["added_by_nickname"] is None
     invite = aapi.invite(w.code).json()["season"]
     for q in invite["questions"]:
         assert set(q) == {"id", "position", "text", "answer_phase", "zone"}

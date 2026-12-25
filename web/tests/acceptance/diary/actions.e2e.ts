@@ -426,17 +426,29 @@ test.describe("delete", () => {
 });
 
 test.describe("edit", () => {
-  test("edit_opens_the_paper_writer_with_the_body_and_leave_sends_patch_body_then_returns_to_diary", async ({
+  test("edit_opens_the_paper_writer_with_the_body_and_the_save_pill_from_the_start_and_save_sends_patch_body_then_returns_to_diary", async ({
     page,
   }) => {
+    // #691 acceptance-change: 앞 판 edit_opens_the_paper_writer_with_the_body_and_leave_sends_patch_body_then_returns_to_diary("남기기").
+    // 12-22 Q3-691c A: 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 알약 "저장"(보이는 답도)
     const api = await openDiary(page, { seasons: [yearEnd()] });
     const id = api.answer(Q1).id;
     await chooseAction(page, Q1, ROW_EDIT);
     await expect(paper(page)).toBeVisible();
     await expect(paper(page)).toHaveValue(B1);
     await expect(page.getByText(Q1).first()).toBeVisible();
+    await expect(saveButton(page), "바뀐 글이 없어도 처음부터").toBeVisible();
+    await expect(leaveButton(page)).toHaveCount(0);
+    // 글쓰기 안만 센다: 글쓰기 뒤(inert) 다이어리 카드의 ⋯는 이 줄의 대상이 아니다
+    await expect(
+      page
+        .getByRole("dialog")
+        .filter({ has: paper(page) })
+        .getByRole("button", { name: "이 답에 할 수 있는 것", exact: true }),
+      "다이어리 글쓰기 머리에는 ⋯가 없다",
+    ).toHaveCount(0);
     await paper(page).fill(NEW_TEXT);
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await expect(toast(page, TOAST_EDITED)).toBeVisible();
     await expect(paper(page)).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(seasonPathOf(api, T_YEAR_END));
@@ -485,7 +497,7 @@ test.describe("edit", () => {
     });
     await chooseAction(page, QB3, ROW_EDIT);
     await paper(page).fill(NEW_TEXT);
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await expect(toast(page, TOAST_EDITED)).toBeVisible();
     expect(lastPatch(api)["body"]).toBe(NEW_TEXT);
   });
@@ -498,7 +510,7 @@ test.describe("edit", () => {
     }));
     await chooseAction(page, Q1, ROW_EDIT);
     await paper(page).fill(NEW_TEXT);
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await expect.poll(() => patchCalls(api).length).toBe(1);
     await page.waitForTimeout(500);
     await expect(paper(page)).toBeVisible();

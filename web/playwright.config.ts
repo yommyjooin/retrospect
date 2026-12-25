@@ -23,7 +23,8 @@ export default defineConfig({
 	// 운영 빌드 build/는 건드리지 않는다. 운영 빌드에는 데모가 없다.
 	webServer: {
 		command: `npm run build && npm run preview -- --port ${port} --strictPort`,
-		env: { VITE_DEMO_ROUTES: '1' },
+		// 빌드는 API 주소를 꼭 받는다(#658). 인수 테스트의 가짜 API는 VITE_API_BASE_URL이 없으면 이 주소를 가로챈다(tests/acceptance/*/fake-api.ts).
+		env: { VITE_DEMO_ROUTES: '1', VITE_API_BASE_URL: process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im' },
 		url: `http://localhost:${port}/`,
 		reuseExistingServer: false
 	},

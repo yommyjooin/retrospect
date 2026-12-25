@@ -16,7 +16,7 @@ const SOLO_BEFORE = '혼자 쓰는 시즌이에요. 함께 쓰려면 링크 시�
 const LINK_TEXT = '시즌 관리 열기'; // 2절(› 는 aria-hidden)
 const LINK_ARIA = '시즌 관리 열기, 링크 시즌으로 바꾸는 곳'; // 2절
 const SOLO_AFTER = '혼자 쓰는 시즌이에요.'; // 3절
-const INVITE = '초대 링크 보내기';
+const INVITE = '초대장 보내기'; // #737(앞 이름 "초대 링크 보내기")
 
 /** fake-api(flow-04) NOW = 2026-12-08 10:00 서울. 공개 전: 기본 12-25 19:00. 공개 후: 12-01 19:00(지난 시즌 전환은 12-15라 아직 아님) */
 const REVEALED_AT = '2026-12-01T19:00:00+09:00';
@@ -227,6 +227,7 @@ test.describe('link season has no solo note', () => {
 // 명세: flows 03-answer.md 3절 화면 순서 6("고치기일 때만 아래 글자 링크 '나만 보기로 바꾸기'. 혼자 시즌에는 없다", 12-07 #169),
 // 같은 절 분기표 "혼자 시즌 × 내 답 고치기 | 채워진 입력칸. '나만 보기로 바꾸기' 링크 없음", 00-common-states.md 0-3 표 "나만 보기" 줄
 // (혼자 시즌: 없음), Q0-169g (b)(링크 → 혼자로 바꾼 뒤 남은 나만 보는 답: 표시·동작만 보이지 않음, 글쓰기 머리 "남기기", 본문만 고침).
+// 12-22 #691 Q3-691a B: 고칠 때 머리 알약은 "저장"이라 Q0-169g의 "남기기"를 "저장"으로 읽는다(README 모호한 점).
 // 반례로 같은 길의 링크 시즌 주인 글쓰기에는 링크가 있음을 본다(이 길이 정말 고치기 글쓰기에 닿는다는 증거).
 test.describe('solo season writer has no make private link', () => {
 	const questionSheet = (p: Page) => p.getByRole('dialog', { name: '질문에 답하기' });
@@ -235,7 +236,7 @@ test.describe('solo season writer has no make private link', () => {
 	const toPrivate = (p: Page) => buttonOrLink(p, '나만 보기로 바꾸기');
 	const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-	/** 시즌 주인으로 마당을 열고 트리 → 질문 시트 → 첫 공개 전 질문의 내 답 → 내 답 읽기 → [고치기] → 고치기 글쓰기(#479) */
+	/** 시즌 주인으로 마당을 열고 트리 → 질문 시트 → 첫 공개 전 질문의 내 답 → 내 답 읽기 → 글 칸 누름 → 고치기 글쓰기(#479, #691) */
 	async function openMyAnswerWriter(page: Page, seed: SeedSeason, o: { isPrivate?: boolean } = {}): Promise<FakeApi> {
 		const api = await installApi(page, { loggedIn: true, seasons: [seed] });
 		ownerHasAnAnswer(api, o);
@@ -251,25 +252,38 @@ test.describe('solo season writer has no make private link', () => {
 		});
 		await expect(row).toHaveCount(1);
 		await row.click();
-		await page.getByRole('button', { name: '고치기', exact: true }).click();
+		// 12-22 #691: 글 칸을 누르면 고치기
+		await page
+			.locator('textarea')
+			.or(page.getByRole('article', { name: '내 답', exact: true }))
+			.first()
+			.click();
+		await expect(paper(page)).toBeFocused();
 		await expect(paper(page)).toHaveValue(MINE);
 		return api;
 	}
 
 	test('solo_season_owner_editing_a_visible_answer_sees_no_make_private_link', async ({ page }) => {
 		await openMyAnswerWriter(page, { visibility: 'private' });
-		await expect(page.getByRole('button', { name: '남기기', exact: true })).toBeVisible();
+		// 12-22 #691: 머리 알약은 바뀐 글이 생긴 뒤 "저장"(Q3-691a B)
+		await paper(page).press('End');
+		await paper(page).pressSequentially(' 더');
+		await expect(page.getByRole('button', { name: '저장', exact: true })).toBeVisible();
 		await expect(toPrivate(page)).toHaveCount(0);
 		await expect(page.getByText('나만 보기로 바꾸기')).toHaveCount(0);
 	});
 
-	test('solo_season_owner_editing_a_leftover_private_answer_sees_no_private_marks_and_leaves_with_namgigi', async ({
+	test('solo_season_owner_editing_a_leftover_private_answer_sees_no_private_marks_and_saves_with_the_edit_pill', async ({
 		page
 	}) => {
 		// Q0-169g (b): 링크 시즌일 때 나만 보기로 둔 답이 혼자 시즌에 남아 있다. 표시·동작이 보이지 않는다
 		await openMyAnswerWriter(page, { visibility: 'private' }, { isPrivate: true });
-		await expect(page.getByRole('button', { name: '남기기', exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: '저장', exact: true })).toHaveCount(0);
+		// #691 acceptance-change: 앞 판은 "남기기" 있음·"저장" 없음. 12-22부터 고칠 때 알약은 보이는 답·나만 보는 답 모두 "저장"(Q3-691a B).
+		// 나만 보는 표시는 여전히 없다: "다시 남기기"·"나만 보는 답이에요"·나만 보기 링크
+		await paper(page).press('End');
+		await paper(page).pressSequentially(' 더');
+		await expect(page.getByRole('button', { name: '저장', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: '남기기', exact: true })).toHaveCount(0);
 		await expect(toPrivate(page)).toHaveCount(0);
 		await expect(buttonOrLink(page, '다시 남기기')).toHaveCount(0);
 		await expect(page.getByText('나만 보는 답이에요')).toHaveCount(0);

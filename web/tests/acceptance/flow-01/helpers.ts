@@ -22,15 +22,34 @@ export const myAnswerRow = (p: Page, q: Question) =>
 		exact: true
 	});
 export const paper = (p: Page) => p.locator('textarea');
-/** 내 답 읽기 머리의 [고치기](#479, 문구 8a) */
+/** 앞 판 내 답 읽기 머리의 [고치기](#479, 문구 8a). 12-22 #691 "답화면 A1"로 없앴다. 없음을 보는 데만 쓴다 */
 export const editButton = (p: Page) => p.getByRole('button', { name: '고치기', exact: true });
+/** 내 답 읽기의 글 칸: 입력칸(textarea) 또는 읽기 글 칸(role=article "내 답", design/current/my-answer-479.md 1절) */
+export const myAnswerTextBox = (p: Page) =>
+	p
+		.locator('textarea')
+		.or(p.getByRole('article', { name: '내 답', exact: true }))
+		.first();
 /**
- * #479: "내 답" 줄·칩을 눌러 내 답 읽기를 열고 [고치기]를 눌러 내 답 고치기로 간다(03 "내 답 읽기와 고치기").
- * 고치기의 입력칸이 쓸 수 있게 될 때까지 기다린다.
+ * #479 #691: "내 답" 줄·칩을 눌러 내 답 읽기를 열고 글 칸을 짧게 한 번 눌러 내 답 고치기(바뀐 글 없음)로 간다
+ * (03 "글 칸을 눌러 고치기"). 입력칸에 포커스가 오고 쓸 수 있게 될 때까지 기다린다.
+ * 바뀐 글이 생기기 전에는 머리 알약이 없다. 글을 바꾸면 머리 알약은 "저장"이다(보이는 답도, Q3-691a B).
  */
+/** 글쓰기 글 칸의 글(입력칸이면 값, 읽기 글 칸이면 보이는 글)이 text다. 내 답 읽기·고치기 어느 쪽이든 받는다(12-22 #691) */
+export async function expectMyAnswerText(page: Page, text: string): Promise<void> {
+	await expect(myAnswerTextBox(page)).toBeVisible();
+	await expect
+		.poll(() =>
+			myAnswerTextBox(page).evaluate((el) =>
+				(el instanceof HTMLTextAreaElement ? el.value : (el as HTMLElement).innerText).trim()
+			)
+		)
+		.toBe(text.trim());
+}
 export async function openMyAnswerEditor(page: Page, row: Locator): Promise<void> {
 	await row.click();
-	await editButton(page).click();
+	await myAnswerTextBox(page).click();
+	await expect(paper(page)).toBeFocused();
 	await expect(paper(page)).toBeEditable();
 }
 /** 글쓰기 머리의 주 버튼. 동사는 "남기기"(12-06 3차) */
@@ -168,6 +187,20 @@ export async function openYard(page: Page, path = YARD_PATH): Promise<void> {
 export async function openSheet(page: Page): Promise<void> {
 	await tree(page).click({ force: true });
 	await expect(questionSheet(page)).toBeVisible();
+}
+
+/** 12-24 #737 F4(flows 03 "남긴 뒤 가는 곳"): 로그인·닉네임 짓기를 거쳐 남긴 뒤도 글쓰기만 닫히고 질문 시트가 보인다 */
+export async function expectOnSheet(page: Page): Promise<void> {
+	await expect(paper(page)).toBeHidden();
+	await expect(questionSheet(page), '남긴 뒤 질문 시트에 머문다(#737 F4)').toBeVisible();
+}
+
+/** 위에 이어 뒤로 한 번: 시트가 닫혀 마당이다 */
+export async function expectOnSheetThenBackToYard(page: Page): Promise<void> {
+	await expectOnSheet(page);
+	await page.evaluate(() => history.back());
+	await expect(questionSheet(page)).toHaveCount(0);
+	await expect(tree(page)).toBeVisible();
 }
 
 /** 질문 시트에서 질문 줄을 눌러 종이 글쓰기를 연다 */
@@ -323,7 +356,9 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** 이 아이콘을 그린 얼굴(role="img", 이름에 그 아이콘의 낭독 이름 앞부분이 든다) */
 export function faceOf(p: Page, icon: Icon): Locator {
-	return p.getByRole('img', { name: new RegExp(escapeRe(lookWordsUpToOutfit(icon))) });
+	return p.getByRole('img', {
+		name: new RegExp(escapeRe(lookWordsUpToOutfit(icon)))
+	});
 }
 
 /** 지금 보이는 큰 얼굴(하나)이 이 아이콘인가(낭독 이름으로) */
@@ -383,4 +418,27 @@ export async function colorCounts(page: Page, target: Locator): Promise<Map<stri
 /** 요소의 접근 가능한 이름(aria 스냅샷의 첫 줄에서). 콜론·따옴표가 든 이름도 읽는다(aria-name.ts). 형식을 모르면 던진다 */
 export async function accessibleName(target: Locator): Promise<string> {
 	return nameFromAriaSnapshot(await target.ariaSnapshot());
+}
+
+/**
+ * 공개 전 시즌을 날짜에 기대지 않고 보는 고정 시각(#717). 가짜 API의 기본 공개일(nextChristmas)은 실제 날짜로 정해져
+ * 서울 12-23부터는 다음 해 12월 25일이 되고, 그러면 화면 날짜는 0-16 규칙으로 "2027년 12월 25일"이 된다.
+ * 그래서 공개일 글자를 보는 시험은 기기 시계와 공개일을 함께 고정한다: 기기 서울 2026-12-20 12:00, 공개일 서울 2026-12-25 0시(같은 해).
+ */
+export const BEFORE_REVEAL_NOW = '2026-12-20T12:00:00+09:00';
+export const SAME_YEAR_REVEAL_AT = '2026-12-25T00:00:00+09:00';
+
+/**
+ * installApi 옵션에 펼쳐 넣는 공개 전 고정(#717 Q1-717a): 공개일과 가짜 서버 시계(기기와 같은 BEFORE_REVEAL_NOW).
+ * 초대 말풍선 본문은 서버가 준 단계로 공개 전·후를 가른다(01-entry 화면 순서 2). 서버 시계를 실제 시각에 두면
+ * 실제 날짜가 공개일을 넘을 때 가짜 서버가 공개 후로 바뀌어 본문이 달라진다.
+ */
+export const SAME_YEAR_BEFORE_REVEAL = {
+	revealAt: SAME_YEAR_REVEAL_AT,
+	clock: () => new Date(BEFORE_REVEAL_NOW)
+} as const;
+
+/** 기기 시계를 time에서 흐르게 둔다(page.clock.install). 페이지를 열기 전에 부른다 */
+export async function pinDeviceClock(page: Page, time: string = BEFORE_REVEAL_NOW): Promise<void> {
+	await page.clock.install({ time: new Date(time) });
 }

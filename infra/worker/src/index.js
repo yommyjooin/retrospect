@@ -1,11 +1,12 @@
-// retro-api: api.retro.dogu.im 요청을 Cloud Run 기본 주소(*.run.app)로 넘기는 Cloudflare Worker (#80).
+// retro-api: 배포 때 정한 API 도메인의 요청을 Cloud Run 기본 주소(*.run.app)로 넘기는 Cloudflare Worker (#80).
 //
 // - 메서드·경로·쿼리·본문·헤더를 UPSTREAM_URL로 넘긴다. Host는 upstream 주소가 된다.
 // - 클라이언트가 보낸 X-Origin-Secret은 버리고 Worker 비밀 ORIGIN_SECRET으로 붙인다.
 //   비밀이 없거나 서버 형식(영문·숫자·-·_ 32자 이상)이 아니면 넘기지 않고 503.
 // - X-Forwarded-For는 클라이언트 값을 버리고 CF-Connecting-IP로 덮어쓴다(없으면 지운다).
 // - 응답(상태·본문·헤더·Set-Cookie 여러 개)은 그대로 돌려준다. 리다이렉트는 따라가지 않는다.
-// - 로그를 남기지 않는다(헤더 값·쿠키·비밀이 새지 않게).
+// - 로그는 Worker 실패 두 가지에만 한 줄 남긴다(`{event, reason}`). 주소·IP·헤더·오류 원문은 넣지 않는다.
+//   성공 요청에는 남기지 않는다. 요청 기록(invocation logs)은 wrangler.toml에서 끈다.
 //
 // 빌드 도구 없이 wrangler가 이 파일을 그대로 올린다.
 
@@ -14,7 +15,9 @@ const SECRET_FORMAT = /^[A-Za-z0-9_-]{32,}$/;
 // 서버(contracts/auth.md)와 같은 앞뒤 ASCII 공백류: 공백, 탭, LF, CR.
 const EDGE_WHITESPACE = /^[ \t\n\r]+|[ \t\n\r]+$/g;
 
-function _unavailable() {
+// reason은 "config" 또는 "fetch" 고정 문자열뿐이다. 요청에서 온 값을 넣지 않는다.
+function _unavailable(reason) {
+  console.error(JSON.stringify({ event: "upstream_unavailable", reason }));
   return new Response(JSON.stringify({ error: "unavailable" }), {
     status: 503,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
@@ -59,7 +62,7 @@ function _forwardHeaders(request, secret) {
 export async function handle(request, env, fetchImpl = fetch) {
   const secret = _secret(env);
   const origin = _upstreamOrigin(env);
-  if (secret === null || origin === null) return _unavailable();
+  if (secret === null || origin === null) return _unavailable("config");
 
   const incoming = new URL(request.url);
   const target = origin + incoming.pathname + incoming.search;
@@ -76,7 +79,7 @@ export async function handle(request, env, fetchImpl = fetch) {
     });
   } catch {
     // upstream 연결 실패. 오류 내용(주소 포함)은 응답에 싣지 않는다.
-    return _unavailable();
+    return _unavailable("fetch");
   }
 }
 

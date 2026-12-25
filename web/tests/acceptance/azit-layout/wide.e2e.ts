@@ -12,16 +12,15 @@ import {
 	boxOf,
 	columnFor,
 	countPending,
-	expectDocumentDoesNotScroll,
+	expectLastItemAboveTabsAtBottom,
+	expectNoInnerListScroll,
 	fixedBoxes,
 	fixedProblems,
 	fmt,
-	listScroll,
 	myList,
 	myRoom,
 	near,
 	ownerRoom,
-	scrollListTo,
 	settled,
 	visitList,
 	waitFrames,
@@ -84,31 +83,30 @@ test.describe('wide screen 1280x800', () => {
 		expectRoom340x480(await boxOf(ownerRoom(page, O), '시즌 여럿'), '시즌 여럿');
 	});
 
-	test('only_the_season_list_scrolls_on_the_wide_screen', async ({ page }) => {
+	// 12-24 #737(C-737l): 넓은 화면도 문서 스크롤. 머리·아래 탭만 제자리, 목록에 안쪽 스크롤 없음(앞 판 "목록만 스크롤")
+	test('the_document_scrolls_on_the_wide_screen_for_someone_elses_seasons', async ({ page }) => {
 		await installApi(page, { loggedIn: true, ...manyWorld(9) });
 		await page.goto(roomPath(O));
 		await waitVisit(page, titleOf(0));
 		const list = visitList(page);
 		const before = await fixedBoxes(page, ownerRoom(page, O), list, O);
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top).toBeGreaterThan(0);
+		await expectNoInnerListScroll(page, '1280 맨 위');
+		await expectLastItemAboveTabsAtBottom(page, list, '1280 시즌');
 		const after = await fixedBoxes(page, ownerRoom(page, O), list, O);
 		expect(fixedProblems(before, after)).toEqual([]);
-		await expectDocumentDoesNotScroll(page, '1280 목록 끝까지 스크롤 뒤');
 	});
 
-	test('only_the_keepsake_list_scrolls_on_the_wide_screen', async ({ page }) => {
+	test('the_document_scrolls_on_the_wide_screen_for_my_keepsakes', async ({ page }) => {
 		test.skip(!AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책)');
 		await openAzit(page, { keepsakes: MANY });
 		await expect(myList(page).getByRole('listitem')).toHaveCount(MANY.length);
 		await waitFrames(page);
 		const list = myList(page);
 		const before = await fixedBoxes(page, myRoom(page), list);
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top).toBeGreaterThan(0);
+		await expectNoInnerListScroll(page, '1280 맨 위');
+		await expectLastItemAboveTabsAtBottom(page, list, '1280 기념품');
 		const after = await fixedBoxes(page, myRoom(page), list);
 		expect(fixedProblems(before, after), `${fmt(before.room)}`).toEqual([]);
-		await expectDocumentDoesNotScroll(page, '1280 기념품 목록 끝까지 스크롤 뒤');
 	});
 
 	test('season_band_is_as_wide_as_the_480_column', async ({ page }) => {
@@ -129,8 +127,10 @@ test.describe('wide screen 1280x800', () => {
 		await installApi(page, {
 			loggedIn: true,
 			seasons: [
+				// 12-21 #644: 한마디 없는 카드는 띠가 없어 낮아졌다. 문서가 띠(174)를 넉넉히 지나 내려가게 답을 넷(질문 넷 모두)으로 둔다
 				xmas([
 					{ by: O, q: 0, body: VERY_LONG_BODY },
+					{ by: O, q: 1, body: VERY_LONG_BODY },
 					{ by: O, q: 2, body: VERY_LONG_BODY },
 					{ by: O, q: 3, body: VERY_LONG_BODY }
 				])

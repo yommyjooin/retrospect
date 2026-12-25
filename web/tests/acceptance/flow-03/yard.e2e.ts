@@ -1,17 +1,23 @@
-// 공개 후 마당 15명 이하(시안 2-1·2-2·2-5·2-6·2-7): "공개 완료" 칩, 얼굴 장식(공개 전 참여자만, 48px, 가나다순), 내 장식 "(나)",
+// 공개 후 마당 15명 이하(시안 2-1·2-2·2-5·2-6·2-7): "공개 완료" 칩, 얼굴 장식(함께한 사람 = summary.participants, #679 PM 기본, 48px, 가나다순), 내 장식 "(나)",
 // 누르면 이름표 → 한 번 더 → 사람별 넘겨보기로 들어감(넘겨보기 안은 ② 몫), 모두 나만 보는 사람은 "아직 남겨 둔 답이 없어요",
-// 마당 머리(←·공유, 주인 "관리", 처음 온 사람은 없음), 첫 진입 안내, 공개일 질문 말풍선.
+// 마당 머리(←·공유, 주인 "관리", 처음 온 사람은 없음), 첫 진입 안내, 공개일 질문 말풍선 없음(12-23 #714 R3).
 // 모든 테스트는 viewer.reveal_seen: true(연출을 지난 상태)다. reveal_seen: false의 동작은 ③ 몫이라 보지 않는다.
 // 명세: design/current/flow-03-reveal.md 2-1–2-7·"기존 시안과 다른 점"·"토큰과 부품" 접근성, flow-03-reveal.html(aria-label),
-// docs/design/flows.md 0-5·0-6·7절(마당 구성, 누르는 곳 → 결과, 분기표), #201 대표 결정(summary.ornament_roster).
+// docs/design/flows.md 0-5·0-6·7절(마당 구성, 누르는 곳 → 결과, 분기표). (#679) 서버는 summary.ornament_roster를 보내지 않는다.
+// 얼굴 장식 명단은 summary.participants다(PM 기본, 대표 답 대기. 명세의 "공개 전 참여자만"과 다르다: ../reveal-participants/README.md).
 import { expect, test, type Page } from "@playwright/test";
 import { expectReallyVisible } from "../visible";
+import {
+  expectNoBubble,
+  watchBubble,
+  watchOnYard,
+} from "../feedback-714b/bubble-watch";
 import {
   BODY,
   FIFTEEN,
   ME,
   OWNER,
-  PRE_CHANGE_ROSTER,
+  FACE_OTHERS,
   ROSTER_OTHERS,
   fifteenSeeds,
   installApi,
@@ -22,7 +28,6 @@ import {
   HINT_READ,
   NAME_TAG_LINE,
   NO_SHARED_ANSWER,
-  RQ_BUBBLE,
   anyNameTag,
   backButton,
   beforeChip,
@@ -87,53 +92,45 @@ test.describe("yard after reveal for a person who answered before reveal (2-1)",
     await expect(outsiderTree(page)).toHaveCount(0);
   });
 
-  test("every_roster_name_has_exactly_one_ornament_and_mine_reads_na", async ({
+  test("every_participant_has_exactly_one_ornament_and_mine_reads_na", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
-    for (const name of ROSTER_OTHERS)
+    for (const name of FACE_OTHERS)
       await expect(ornament(page, name), name).toHaveCount(1);
     await expect(myOrnament(page, ME)).toHaveCount(1);
     // 남의 장식에는 "(나)"가 없다
-    for (const name of ROSTER_OTHERS)
+    for (const name of FACE_OTHERS)
       await expect(myOrnament(page, name), name).toHaveCount(0);
   });
 
-  test("post_reveal_participant_and_answerless_owner_get_no_ornament", async ({
+  test("post_reveal_participant_and_answerless_owner_each_get_an_ornament", async ({
     page,
   }) => {
-    // flows 0-5: 공개 후 참여·답 없음(시즌 주인 포함)은 트리 얼굴 장식에 나오지 않는다
+    // #679 PM 기본(대표 답 대기): 얼굴 장식 = summary.participants. 공개 후에 처음 남긴 다온과 답 없는 시즌 주인도 함께한 사람이다
+    // (앞 판 flows 0-5 "공개 후 참여·답 없음은 장식 없음"과 다르다)
     await installApi(page);
     await openYard(page);
-    await expect(ornament(page, "다온")).toHaveCount(0);
-    await expect(ornament(page, OWNER)).toHaveCount(0);
+    await expect(ornament(page, "다온")).toHaveCount(1);
+    await expect(ornament(page, OWNER)).toHaveCount(1);
   });
 
   test("a_person_with_only_private_answers_has_no_ornament", async ({
     page,
   }) => {
-    // 12-15 #420 A(12-05 Q6-8을 덮음): 명단은 공개 전에 만든 보이는 답으로 정한다. 나만 보는 답만 있는 몽글은 장식이 없다
+    // 12-15 #420: 나만 보는 답만 있는 몽글은 함께한 사람(participants)이 아니라 장식이 없다
     await installApi(page);
     await openYard(page);
     await expect(ornament(page, "가람")).toHaveCount(1);
     await expect(ornament(page, "몽글")).toHaveCount(0);
   });
 
-  test("a_person_in_a_roster_fixed_before_the_change_keeps_the_ornament", async ({
-    page,
-  }) => {
-    // P10: 12-15 배포 전에 이미 고정된 명단은 바꾸지 않는다(07-after-reveal.md 195줄)
-    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
-    await openYard(page);
-    await expect(ornament(page, "몽글")).toHaveCount(1);
-  });
-
   test("ornaments_are_at_least_48px_tap_targets", async ({ page }) => {
     await installApi(page);
     await openYard(page);
     for (const loc of [
-      ...ROSTER_OTHERS.map((n) => ornament(page, n)),
+      ...FACE_OTHERS.map((n) => ornament(page, n)),
       myOrnament(page, ME),
     ]) {
       const box = await loc.boundingBox();
@@ -149,7 +146,7 @@ test.describe("yard after reveal for a person who answered before reveal (2-1)",
     // 시안 "토큰과 부품" 접근성: 함께한 사람에게 장식 Tab 순서는 가나다순. 가짜 API는 명단을 거꾸로 준다
     await installApi(page);
     await openYard(page);
-    const names = [ME, ...ROSTER_OTHERS];
+    const names = [ME, ...FACE_OTHERS];
     const order = await ornamentOrder(page, names);
     expect(order).toEqual([...names].sort());
   });
@@ -157,8 +154,9 @@ test.describe("yard after reveal for a person who answered before reveal (2-1)",
   test("fifteen_people_is_still_the_small_season_shape_with_fifteen_tappable_ornaments", async ({
     page,
   }) => {
-    // flows 0-6: 15명 이하 = 트리에 모두, 장식을 누른다. 경계 15명
-    await installApi(page, { seeds: fifteenSeeds() });
+    // flows 0-6: 15명 이하 = 트리에 모두, 장식을 누른다. 경계 15명. 함께한 사람이 정확히 15명이 되게 주인 없는 시즌으로 둔다
+    // (주인 솔방울이 있으면 participants가 16명이다, #679)
+    await installApi(page, { seeds: fifteenSeeds(), owner: null });
     await openYard(page);
     for (const name of FIFTEEN)
       await expect(ornament(page, name), name).toHaveCount(1);
@@ -238,15 +236,15 @@ test.describe("tapping an ornament (2-2)", () => {
     ).toBeVisible();
   });
 
-  test("ornament_of_a_person_whose_answers_are_all_private_leads_to_no_answers_yet", async ({
+  test("ornament_of_the_answerless_owner_leads_to_no_answers_yet", async ({
     page,
   }) => {
     // flows 0-5, 시안 2-2 오류 칸 "공개된 답 없음 = 4-6": "아직 남겨 둔 답이 없어요".
-    // 12-15 #420 뒤에는 배포 전에 고정된 명단(P10)에서만 생긴다
-    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
+    // #679 PM 기본 뒤에는 답 없는 시즌 주인(participants에 듦)의 장식에서 생긴다
+    await installApi(page);
     await openYard(page);
-    await ornament(page, "몽글").click();
-    await nameTag(page, "몽글").click();
+    await ornament(page, OWNER).click();
+    await nameTag(page, OWNER).click();
     await expect(page.getByText(NO_SHARED_ANSWER).first()).toBeVisible();
     const dom = await wholeDom(page);
     expect(dom).not.toContain(BODY.monglQ0);
@@ -277,10 +275,10 @@ test.describe("yard head and other viewers (2-5, 2-6)", () => {
     await expect(backButton(page)).toBeVisible();
   });
 
-  test("answerless_owner_reads_and_has_no_ornament_of_their_own", async ({
+  test("answerless_owner_reads_and_has_an_ornament_of_their_own", async ({
     page,
   }) => {
-    // flows 7 분기표 "시즌 주인: 답이 없어도 읽는다", 0-5 "답 없음(시즌 주인 포함): 장식 안 나옴"
+    // flows 7 분기표 "시즌 주인: 답이 없어도 읽는다". #679 PM 기본: 답 없는 주인도 participants라 내 장식이 있다
     await installApi(page, {
       viewerIsOwner: true,
       nickname: OWNER,
@@ -288,18 +286,18 @@ test.describe("yard head and other viewers (2-5, 2-6)", () => {
     });
     await openYard(page);
     await expect(readTree(page)).toBeVisible();
-    await expect(myOrnament(page, OWNER)).toHaveCount(0);
+    await expect(myOrnament(page, OWNER)).toHaveCount(1);
     for (const name of ROSTER_OTHERS)
       await expect(ornament(page, name), name).toHaveCount(1);
   });
 
-  test("post_reveal_participant_sees_real_ornaments_but_none_of_their_own", async ({
+  test("post_reveal_participant_sees_real_ornaments_including_their_own", async ({
     page,
   }) => {
-    // 다온 시점: 공개 후에 처음 남긴 사람(flows 7 분기표 "공개 후 참여")
+    // 다온 시점: 공개 후에 처음 남긴 사람(flows 7 분기표 "공개 후 참여"). #679 PM 기본: participants라 내 장식이 있다
     await installApi(page, { nickname: "다온" });
     await openYard(page);
-    await expect(myOrnament(page, "다온")).toHaveCount(0);
+    await expect(myOrnament(page, "다온")).toHaveCount(1);
     await expect(ornament(page, "다온")).toHaveCount(0);
     await expect(ornament(page, ME)).toHaveCount(1);
   });
@@ -314,7 +312,7 @@ test.describe("yard head and other viewers (2-5, 2-6)", () => {
     await expect(backButton(page)).toHaveCount(0);
     await expect(inviteButtons(page)).toHaveCount(0);
     await expect(faceOrnaments(page).first()).toBeVisible();
-    for (const name of [ME, ...ROSTER_OTHERS])
+    for (const name of [ME, ...FACE_OTHERS])
       await expect(ornament(page, name), name).toHaveCount(0);
   });
 });
@@ -352,32 +350,37 @@ test.describe("first entry hint after reveal (flows 7 마당 구성)", () => {
   });
 });
 
-test.describe("reveal question bubble (2-7)", () => {
-  test("closing_the_reading_sheet_the_first_time_shows_the_reveal_question_bubble", async ({
+test.describe("no reveal question bubble (2-7 → 12-23 #714 R3: 없앰)", () => {
+  // 12-23 대표: "그 말풍선은 공개 후 읽기 시트를 닫을 때 보여주는 흐름이 이상한 것 같아. 이 흐름으로 유지할거라면 없애는게 낫고 아니면 로직 수정"
+  // → PM 12-23: 말풍선을 없앤다. 앞 판 이름: closing_the_reading_sheet_the_first_time_shows_the_reveal_question_bubble,
+  // the_reveal_question_bubble_shows_only_once, the_owner_also_gets_the_reveal_question_bubble. 닫는 방법 넷은 ../feedback-714b/reveal-bubble.e2e.ts
+  test("closing_the_reading_sheet_the_first_time_shows_no_reveal_question_bubble", async ({
     page,
   }) => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
+    await watchBubble(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE)).toBe(true);
+    await watchOnYard(page);
+    await expectNoBubble(page);
   });
 
-  test("the_reveal_question_bubble_shows_only_once", async ({ page }) => {
+  test("opening_and_closing_the_reading_sheet_twice_shows_no_reveal_question_bubble", async ({
+    page,
+  }) => {
     await installApi(page);
     await openYard(page);
+    await watchBubble(page);
     await openReadSheet(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE)).toBe(true);
     await openReadSheet(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE, 2500), "두 번째 닫기").toBe(
-      false,
-    );
+    await watchOnYard(page);
+    await expectNoBubble(page);
   });
 
-  test("the_owner_also_gets_the_reveal_question_bubble", async ({ page }) => {
-    // flows 7 공개일 질문 "알림": 함께한 사람(시즌 주인 포함)에게만
+  test("the_owner_gets_no_reveal_question_bubble_either", async ({ page }) => {
     await installApi(page, {
       viewerIsOwner: true,
       nickname: OWNER,
@@ -385,7 +388,9 @@ test.describe("reveal question bubble (2-7)", () => {
     });
     await openYard(page);
     await openReadSheet(page);
+    await watchBubble(page);
     await closeReadSheet(page);
-    expect(await statusAppears(page, RQ_BUBBLE)).toBe(true);
+    await watchOnYard(page);
+    await expectNoBubble(page);
   });
 });

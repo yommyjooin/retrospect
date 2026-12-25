@@ -24,7 +24,7 @@ import {
   C_NEW,
   C_OLD,
   MY_PLACEHOLDER,
-  OPEN_WORD,
+  expectNoBand,
   answers,
   card,
   commentAt,
@@ -80,7 +80,7 @@ test.describe("diary answers that never load comments", () => {
     });
     await settle(page, 1_500);
     for (const q of o.questions)
-      await expect(card(page, q)).toContainText(OPEN_WORD);
+      await expectNoBand(card(page, q));
     await openCard(page, o.questions[0] ?? "");
     await expect(visibleInputs(page)).toHaveCount(0);
     await expect(pageItems(page)).toHaveCount(0);
@@ -103,7 +103,7 @@ test.describe("diary answers that never load comments", () => {
       diarySeason: { deleted: true, title: "지난봄 모임" },
     });
     await settle(page, 1_500);
-    await expect(card(page, o.questions[0] ?? "")).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, o.questions[0] ?? ""));
     await openCard(page, o.questions[0] ?? "");
     await expect(visibleInputs(page)).toHaveCount(0);
     await nextButton(page).click();
@@ -127,8 +127,8 @@ test.describe("diary answers that never load comments", () => {
     await expect(card(page, o.questions[0] ?? "")).toContainText(C_NEW);
     await settle(page);
     expect(o.ids.map((id) => o.comments.getsOf(id))).toEqual([1, 0, 0]);
-    await expect(card(page, o.questions[1] ?? "")).toContainText(OPEN_WORD);
-    await expect(card(page, o.questions[2] ?? "")).toContainText(OPEN_WORD);
+    await expectNoBand(card(page, o.questions[1] ?? ""));
+    await expectNoBand(card(page, o.questions[2] ?? ""));
     await openCard(page, o.questions[1] ?? "");
     await expect(visibleInputs(page)).toHaveCount(0);
     await nextButton(page).click();
@@ -264,8 +264,8 @@ test.describe("diary answers that load comments", () => {
     const c0 = card(page, o.questions[0] ?? "");
     await expect(c0).toContainText(C_OLD);
     await expect(c0).not.toContainText(C_HIDDEN);
-    // 숨긴 한마디만 있는 답은 "열기"
-    await expect(card(page, o.questions[1] ?? "")).toContainText(OPEN_WORD);
+    // 숨긴 한마디만 있는 답은 띠가 없다(12-21 #644)
+    await expectNoBand(card(page, o.questions[1] ?? ""));
     await expect(card(page, o.questions[1] ?? "")).not.toContainText(C_HIDDEN);
   });
 
@@ -361,12 +361,13 @@ test.describe("diary actions menu with the one page", () => {
 });
 
 test.describe("diary season head tag", () => {
-  // flows 11 "두 화면이 다른 곳" 머리 띠(다이어리): 공개일 줄은 왼쪽부터 공개일 → 꼬리표 "닫힘"/"지운 시즌" → (오른쪽 끝) "마당 보기".
-  // "마당 보기" 줄: 지운 시즌에는 없다(invite_code null). 닫힌 시즌에는 꼬리표 "닫힘"과 함께 있다(12-17 대표 #544, #559 뒤).
+  // flows 11 "두 화면이 다른 곳" 머리 띠(다이어리): 공개일 줄은 왼쪽부터 공개일 → 꼬리표 "답 받기 멈춤"/"지운 시즌" → (오른쪽 끝) "마당 보기".
+  // "마당 보기" 줄: 지운 시즌에는 없다(invite_code null). 닫힌 시즌에는 꼬리표 "답 받기 멈춤"과 함께 있다(12-17 대표 #544, #559 뒤).
   // 좁은 폭에서 "마당 보기"가 아랫줄로 내려가는 것은 #619가 맡는다(design/current/diary-1216.md 241). 여기서는 "한 줄"을 보지 않고
   // 순서(공개일 → 꼬리표 → 마당 보기)와 "마당 보기"의 오른쪽 끝이 공개일 줄 칸의 오른쪽 끝인지만 본다(12-20 PM).
   for (const [id, season, tag, hasYard] of [
-    ["closed", { closed: true }, "닫힘", true],
+    // 12-24 #737 flows 10 "화면 이름" 22: 앞 판 "닫힘"
+    ["closed", { closed: true }, "답 받기 멈춤", true],
     ["deleted", { deleted: true }, "지운 시즌", false],
   ] as const) {
     test(`the_${id}_tag_follows_the_reveal_day_${hasYard ? "and_comes_before_the_yard_link_at_the_right_end" : "and_ends_the_line_without_a_yard_link"}`, async ({

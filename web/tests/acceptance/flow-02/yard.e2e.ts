@@ -15,9 +15,11 @@ import {
 	openYard,
 	paper,
 	personBubble,
+	pinDeviceClock,
 	questionSheet,
 	statusWith,
 	tree,
+	SAME_YEAR_BEFORE_REVEAL,
 	waitingPeople
 } from './helpers';
 
@@ -93,15 +95,19 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 		});
 		await openYard(page);
 		await expect(backButton(page)).toBeVisible();
-		// 시트가 닫힌 마당에서 "초대 링크 보내기"는 머리 공유 버튼 하나(aria-label, 12-06 2차 C)
+		// 시트가 닫힌 마당에서 "초대장 보내기"(#737, 앞 이름 "초대 링크 보내기")는 머리 공유 버튼 하나(aria-label, 12-06 2차 C)
 		await expect(inviteButtons(page)).toHaveCount(1);
 		await expect(inviteButtons(page)).toBeVisible();
 		// 아이콘에 숫자(초대한 수·들어온 수)를 붙이지 않는다(시안 "원칙 점검")
 		expect(await inviteButtons(page).innerText()).not.toMatch(/\d/);
 	});
 
-	test('tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers', async ({ page }) => {
+	test('tapping_a_person_shows_nickname_and_reveal_date_with_only_the_azit_link_and_no_way_to_answers', async ({ page }) => {
+		// #714 acceptance-change: 앞 판 tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers(링크 0개).
+		// 11 "공개 전 말풍선과 누르기": 닉네임 줄이 그 사람의 아지트 링크다. 답으로 가는 길은 여전히 없다
+		await pinDeviceClock(page);
 		await installApi(page, {
+			...SAME_YEAR_BEFORE_REVEAL,
 			mine: [{ question: 0, body: '뜨개질' }],
 			others: OTHERS
 		});
@@ -109,9 +115,11 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 		await page.getByRole('button', { name: '몽글', exact: true }).click({ force: true });
 		const bubble = personBubble(page, '몽글');
 		await expect(bubble).toBeVisible();
-		// 답으로 가는 길 없음(11-18)
+		// 답으로 가는 길 없음(11-18). 링크는 아지트 하나뿐
 		await expect(bubble.getByRole('button')).toHaveCount(0);
-		await expect(bubble.getByRole('link')).toHaveCount(0);
+		await expect(bubble.getByRole('link')).toHaveCount(1);
+		const href = (await bubble.getByRole('link').getAttribute('href')) ?? '';
+		expect(decodeURIComponent(new URL(href, 'https://x.invalid').pathname)).toBe('/azit/몽글');
 		await expect(questionSheet(page)).toHaveCount(0);
 		await expect(paper(page)).toHaveCount(0);
 	});
@@ -197,7 +205,8 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 	});
 
 	test('tapping_an_empty_spot_closes_the_back_figure_bubble', async ({ page }) => {
-		await installApi(page, { others: OTHERS });
+		await pinDeviceClock(page);
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL, others: OTHERS });
 		await toSecondEntry(page);
 		await waitingPeople(page).first().click({ force: true });
 		await expect(statusWith(page, ANON_LINE)).toBeVisible();
@@ -261,7 +270,8 @@ test.describe('season name in the yard head (1-4)', () => {
 	});
 
 	test('reveal_chip_stays_below_a_two_line_name', async ({ page }) => {
-		await installApi(page, { title: LONG });
+		await pinDeviceClock(page);
+		await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL, title: LONG });
 		await openYard(page);
 		const { box } = await titleBox(page, LONG);
 		const chip = await page.getByText('12월 25일 공개 예정').boundingBox();

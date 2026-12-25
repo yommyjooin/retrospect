@@ -34,6 +34,7 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 - 바뀐 계약 문장 확인법: `git show <계약 커밋> -- <계약 파일>`
 - 범위: `server/tests/acceptance/`(또는 `web/tests/acceptance/`)만, 구현 코드는 읽지 않는다
 - 계약 문장마다 테스트, 경계와 반례, 성질은 hypothesis, 진짜 DB
+- 흐름 문서 분기표가 있으면 줄마다 테스트와 "줄 → 테스트" 표(`test-designer.md`)
 - 테스트 자체 검증: `/tmp`의 폐기용 사본에서 **일부러 틀린 구현 2–3개**가 잡히는지 확인 (이때만 사본의 구현 파일을 열어도 된다고 명시)
 - 보고: 테스트 이름 목록 / 실행 결과 / 변형 확인 / 계약 모호점 / 커밋 해시
 
@@ -53,7 +54,7 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 브리핑에 반드시 넣는다:
 - `docs/engineering/backend.md` (규칙과 안티패턴)
 - 숫자 기준: 목록 API 쿼리 수 상한, 새 쿼리의 `EXPLAIN` 첨부
-- 계약 경로와 바뀐 커밋, 인수 테스트 커밋 해시(`git diff <해시> -- server/tests/acceptance/`가 비어야 함)
+- 계약 경로와 바뀐 커밋, 인수 테스트 커밋 해시(`git diff <해시> -- server/tests/acceptance/ web/tests/acceptance/`가 비어야 함)
 - 인수 테스트 수정 금지, 테스트 환경 감지·하드코딩 금지
 - 완료 기준: ruff, format, mypy, 마이그레이션 왕복, `alembic check`, pytest 전체, acceptance diff 비어 있음. 새 모듈이 생겼거나 `[tool.mutmut]` 설정을 바꿨으면 레포 설정 그대로 mutmut 실행이 통과
 - 문서 갱신(`overview.md` 등)과 `progress/` 노트 파일

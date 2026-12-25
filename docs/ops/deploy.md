@@ -52,7 +52,7 @@ export IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/retrospect/server:first"
 
 - `server/Dockerfile`: uv로 잠금 파일대로 설치, 비루트(uid 10001), `PORT` 사용, 시작 때 마이그레이션 안 함, `HEALTHCHECK`(로컬·CI용).
 - CI `image` job: hadolint → `docker build` → 비루트 확인 → `/health` 200 → `HEALTHCHECK` healthy → `tink.integration.gcpkms` import.
-- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로 → 공개일·정리 Job 이미지 갱신(Job이 있을 때만). `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
+- `.github/workflows/deploy.yml`: 릴리즈 PR을 머지해 릴리즈가 생기면(`release.yml`이 부른다, #667) 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로 → 공개일·정리 Job 이미지 갱신(Job이 있을 때만). `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
 - KMS 경로 코드(`app/security/keys.py`)와 `tink[gcpkms]` 의존성. Cloud Run에서는 서비스 계정의 기본 자격 증명으로 KMS에 접속한다.
 
 ## 1. 프로젝트 준비 (대표)
@@ -186,7 +186,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 | `solapi-sender-number` | 솔라피에 사전등록한 발신번호. 하이픈은 있어도 된다(대표, 아래) |
 | `kakao-rest-api-key` | 카카오 앱의 REST API 키(#30, 대표, 아래) |
 | `kakao-client-secret` | 같은 REST API 키의 클라이언트 시크릿(#30, 대표, 아래) |
-| `kakao-redirect-uri` | 카카오가 돌려보낼 웹 주소 `https://retro.dogu.im/auth/kakao`(웹 코드 `KAKAO_RETURN_PATH`, `web/src/lib/features/auth/kakao.ts`). 비밀은 아니지만 세 값을 한곳에 둔다(#30). 카카오 디벨로퍼스의 Redirect URI에도 같은 값을 등록한다 |
+| `kakao-redirect-uri` | 카카오가 돌려보낼 웹 주소 `https://retrospect.dogu.im/auth/kakao`(웹 코드 `KAKAO_RETURN_PATH`, `web/src/lib/features/auth/kakao.ts`). 비밀은 아니지만 세 값을 한곳에 둔다(#30). 카카오 디벨로퍼스의 Redirect URI에도 같은 값을 등록한다 |
 
 - 비밀은 모두 같은 옵션으로 만든다: `--replication-policy=user-managed --locations=asia-northeast3`(서울에만 둔다). 이 옵션이 없으면 비밀이 여러 지역에 복제된다. 근거: 4단계·위 솔라피 명령의 같은 옵션.
 - **비밀을 만든 뒤에는 읽기 권한을 준다(6단계 1번 "비밀 권한").** 권한 없이 Cloud Run을 배포하거나 실행하면 비밀을 읽지 못해 배포가 실패한다. 비밀을 나중에 하나 더 만들 때도(솔라피·카카오) 같은 권한 명령을 다시 실행한다. 이 순서를 어기는 것이 첫 배포에서 가장 흔한 막힘이다.
@@ -293,7 +293,7 @@ gcloud run jobs create retrospect-migrate --region="$REGION" --image="$IMAGE" \
 - 리비전 `0011`(나만 보는 답·연출 본 기록, #76 3덩어리)은 `answers`에 ACCESS EXCLUSIVE를 잠깐 잡으므로(`lock_timeout` 5초, 열 추가는 메타데이터만) 공개 시각을 피해서 배포하고, 잠금 대기로 실패하면 다시 실행한다(아무것도 바뀌지 않는다). 닉네임 변경·계정 삭제 요청과 겹치면 교착 오류로 마이그레이션이나 그 요청 하나가 실패할 수 있다. 데이터는 바뀌지 않으니 다시 실행한다. `downgrade`는 `users`·`seasons`도 잠깐 막는다. 배포 순서는 0011 먼저, 새 코드 나중.
 - 리비전 `0015`(지운 시즌·답 FK RESTRICT, #176)는 **`seasons`, `questions`, `answers` 세 표 모두 ACCESS EXCLUSIVE**를 커밋까지 잡는다(`lock_timeout` 5초 바로 뒤 `LOCK TABLE seasons, questions, answers` 한 문장, db-reviewer 3a). 이 순서는 초대 경로(시즌 → 질문 → 답)와 같다. 답 행에서 시작하는 `PATCH`·`DELETE /answers/{id}`와는 교착할 수 있고(db-reviewer 3c 재현), 그때 그 요청이 `503`이거나 마이그레이션이 실패한다(아무것도 바뀌지 않으니 다시 실행). 그동안 초대 열기·시즌 요약·답 목록·답 쓰기·내 시즌 목록이 모두 기다리고 앱 `lock_timeout`(3초)을 넘으면 `503`이다. FK 다시 만들기는 `answers` 전체를 한 번 검사한다(답 1.03M행에서 0.3초). 공개 시각(시즌 `reveal_at` 근처)과 공개일 저녁을 피해 사용이 적은 시간에 올리고, 잠금 대기로 실패하면 다시 실행한다(아무것도 바뀌지 않는다). `downgrade`도 같은 세 표 잠금이고 지운 시즌이 하나라도 있으면 실패한다. 배포 순서는 0015 먼저, 새 코드 나중(옛 코드는 `deleted_at`을 모르지만 지운 시즌을 만드는 길이 아직 없다).
 
-- 리비전 `0016`(질문 상태·시즌 닫기·질문 위치 범위, #280)은 `seasons`와 `questions`를 ACCESS EXCLUSIVE로 한 번에 잡는다(`lock_timeout` 2초, 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다). 새 열은 메타데이터만 바뀌고 CHECK 둘은 `NOT VALID` 뒤 `VALIDATE`다. 같은 `alembic upgrade head`로 0015 뒤에 올라간다(순서 0015 → 0016, 한 트랜잭션). 배포 순서는 0016 먼저 → 새 코드다. `downgrade`는 보관·지운 질문이나 닫힌 시즌이 있으면 실패한다(운영에서는 내리지 않는다). 근거: 리비전 파일 `server/migrations/versions/0016_season_manage.py`의 머리말.
+- 리비전 `0016`(질문 상태·시즌 닫기·질문 위치 범위, #280)은 `seasons`와 `questions`를 ACCESS EXCLUSIVE로 한 번에 잡는다(`lock_timeout` 2초, 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다). 새 열은 메타데이터만 바뀌고 CHECK 둘은 `NOT VALID` 뒤 `VALIDATE`다. 같은 `alembic upgrade head`로 0015 뒤에 올라간다(순서 0015 → 0016. 2026-12-24부터 올리기는 리비전마다 커밋한다, 아래 0022·0023 줄). 배포 순서는 0016 먼저 → 새 코드다. `downgrade`는 보관·지운 질문이나 닫힌 시즌이 있으면 실패한다(운영에서는 내리지 않는다). 근거: 리비전 파일 `server/migrations/versions/0016_season_manage.py`의 머리말.
 - **첫 배포(빈 DB)**: 위 리비전들은 `alembic upgrade head` 한 번으로 0001부터 모두 올라간다. 표가 비어 있어 잠금은 문제가 되지 않고 위 "공개 시각을 피한다" 주의도 적용되지 않는다. 사용자가 생긴 뒤부터 이 메모가 의미가 있다. 0016 다음(0017 이후) 리비전을 올릴 때는 그 리비전 파일의 머리말에 적힌 잠금·배포 순서를 이 절에 한 줄로 옮긴다(backend-dev가 리비전을 만들 때 함께 고친다).
 
 ## 7b. 공개일 작업 (Cloud Run Job + Cloud Scheduler, 대표, 처음 한 번, **12/25 전에 꼭**)
@@ -379,7 +379,7 @@ gcloud run deploy retrospect-api --region="$REGION" --image="$IMAGE" \
   --service-account="$RUN_SA" \
   --add-cloudsql-instances="$CONN_NAME" \
   --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest \
-  --set-env-vars=KMS_KEK_URI="$KMS_KEK_URI",DB_POOL_SIZE=4,DB_MAX_OVERFLOW=4,WEB_ORIGINS=https://retro.dogu.im \
+  --set-env-vars=KMS_KEK_URI="$KMS_KEK_URI",DB_POOL_SIZE=4,DB_MAX_OVERFLOW=4,WEB_ORIGINS=https://retrospect.dogu.im \
   --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=3 \
   --cpu-boost --allow-unauthenticated \
   --startup-probe=httpGet.path=/health,initialDelaySeconds=0,periodSeconds=2,failureThreshold=15 \
@@ -389,6 +389,7 @@ gcloud run deploy retrospect-api --region="$REGION" --image="$IMAGE" \
 - 근거: 변수 이름 `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, `KMS_KEK_URI`(`server/app/config.py`), `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`(같은 파일 `DatabaseSettings`), `WEB_ORIGINS`(`server/app/main.py` 환경 변수 읽기).
 - 이 명령은 **처음 한 번만** 쓴다. `--set-secrets`·`--set-env-vars`는 값을 통째로 바꾼다. 다시 돌리면 "나중에 켜기"로 더한 비밀·변수(`ORIGIN_SECRET`, `SOLAPI_*`, `KAKAO_*`, `SMS_SENDER`)가 사라진다. 설정을 바꿀 때는 `gcloud run services update retrospect-api --region="$REGION"`에 `--update-secrets`, `--update-env-vars`(더하거나 바꾼다), `--remove-secrets`, `--remove-env-vars`를 쓴다. 근거: Cloud Run 문서의 `--update-secrets`(위 `ORIGIN_SECRET` 절차가 이미 쓴다)는 기존 비밀을 남기고 더한다.
 - 배포 워크플로(`deploy.yml`)는 이미지만 바꾸고(`deploy-cloudrun`의 `image` 입력) 환경 변수·비밀은 그대로 둔다(가정: 그 액션은 `image`만 줄 때 서비스 설정을 유지한다. 첫 릴리즈 배포 뒤 `gcloud run services describe retrospect-api --region="$REGION"`으로 비밀이 남아 있는지 본다).
+- `API_DOCS`는 운영에 넣지 않는다(#670). 없으면 `/docs`, `/redoc`, `/openapi.json`이 404다.
 - `WEB_ORIGINS`는 이 명령에 들어 있다(아래 "WEB_ORIGINS" 항목). 풀 값 근거는 "연결 풀 계산".
 
 ### 나중에 켜기
@@ -413,6 +414,8 @@ gcloud run services update retrospect-api --region="$REGION" \
 - 근거: `--update-secrets`와 `--update-env-vars`의 이름·값 형식은 기존 문서의 `ORIGIN_SECRET` 절차와 같고(`NAME=secret:version`, `NAME=value`), 변수 이름은 `server/app/main.py`(`SOLAPI_*`, `_KAKAO_ENV`, `SMS_SENDER`)와 같다.
 - 확인은 아래 "솔라피"·"카카오" 항목과 10단계 6번의 시작 로그 점검이다.
 - 솔라피나 카카오가 필요 없는 동안에는 아무것도 하지 않는다(발송기·카카오 꺼짐, 경고 없음).
+- 화면(#649): 웹은 `GET /auth/methods`로 켜진 로그인 방법만 보인다. 위 명령으로 켜면 웹을 다시 빌드하지 않아도 새 리비전이 뜬 뒤 그 버튼이 나타난다. 확인: `curl -s https://api.retro.dogu.im/auth/methods`가 `{"phone":true,"kakao":true}` 류. 둘 다 꺼진 동안 화면은 "지금은 로그인할 수 없어요."다.
+- 카카오는 한 번 켜면 끄지 않는다(#649, 대표 12-21). 끄면 카카오로 가입한 계정은 다시 들어올 수 없다(번호 계정과 합치기 없음). 비밀을 바꿀 때는 지우지 말고 새 버전을 넣는다.
 
 - 가정: `--startup-probe`, `--liveness-probe` 플래그는 설치한 gcloud 버전에 있다. 없으면 `gcloud beta run deploy`를 쓰거나 콘솔의 "상태 확인"에서 같은 값을 넣는다.
 - `--concurrency=40`은 시작값이다. 운영 사양 부하 테스트(#65) 뒤 다시 정한다.
@@ -420,24 +423,39 @@ gcloud run services update retrospect-api --region="$REGION" \
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
 - `SMS_SENDER=solapi`(#64). 기본 uvicorn 설정에서는 `app` 로거의 INFO가 로그에 보이지 않는다(`SMS sender: solapi` 줄은 나오지 않는 것이 정상이다). 시작 로그에 `SMS sender SOLAPI is not ready (<변수 이름>, ...)`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된 것이다. `SMS sender SOLAPI is not ready` WARNING이 있으면 그 비밀이 없거나 형식이 틀린 것이다(로그에 값은 없다). 실제 동작 확인은 10단계 6번의 첫 실제 발송(대표 승인)으로 한다. 솔라피 비밀을 아직 넣지 않았을 때는(처음 배포) `SMS_SENDER`와 `SOLAPI_*` 없이 둔다. 그러면 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)이 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
 - 카카오(#30): 카카오 세 비밀을 아직 만들지 않았으면 `KAKAO_*`를 걸지 않는다(처음 배포, 카카오 꺼짐, 경고 없음). 위 "나중에 켜기"로 걸고 시작 로그에 `Kakao login is off` WARNING이 없어야 한다(INFO `Kakao login: on`은 기본 uvicorn 설정에서 보이지 않는다). 카카오 호출 실패는 `kakao <호출> failed: reason=<이유>`(`app.kakao`) WARNING이다. 마이그레이션 `0013`(`users.kakao_id` → `kakao_hash`, CHECK 추가)을 새 코드보다 먼저 올린다. `users`를 ACCESS EXCLUSIVE로 잠깐 잡는다(카탈로그 변경과 CHECK 검사 한 번 읽기, `lock_timeout` 5초). `kakao_id`에 값이 있는 행이 있으면 행 수만 담은 오류로 실패하고 아무것도 바뀌지 않는다.
-  - 0011(#181)·0012(#182)와 한 배포에서 `alembic upgrade head` 한 번으로 함께 올라간다. 한 트랜잭션이다(`env.py`). 순서는 0011(`answers` ACCESS EXCLUSIVE, `reveal_seen` FK로 `users`·`seasons` SHARE ROW EXCLUSIVE) → 0012(`seasons`, `lock_timeout` 2초) → 0013(`users` ACCESS EXCLUSIVE, `lock_timeout` 5초). 잠금은 모두 커밋까지 쥐므로 `answers`·`seasons`·`users`를 쓰는 요청이 그동안(카탈로그 변경뿐이라 짧다) 기다린다. 공개 시각을 피한다. 잠금 대기·교착으로 실패하면 함께 올라간 리비전이 모두 롤백되어 그 앞(예: 0010)에 남는다. 그대로 다시 실행한다.
-  - 0014(#173 공개일 작업, `seasons`·새 표 `ornament_rosters`, `lock_timeout` 2초)와 0015(#176 지운 시즌, `seasons`·`questions`·`answers` ACCESS EXCLUSIVE, `lock_timeout` 5초)도 같은 `alembic upgrade head`로 올라간다. 순서는 0013 → 0014 → 0015다. 모두 한 트랜잭션이라 잠금을 마지막 커밋까지 쥔다. 그동안 `users`·`seasons`·`questions`·`answers`를 쓰는 요청이 기다리므로 공개 시각을 피한다. 한 단계라도 실패하면 모두 롤백되고 그대로 다시 실행한다. 배포 순서는 둘 다 마이그레이션 먼저 → 새 코드다. 0015를 내리려면 지운 시즌이 없어야 한다(있으면 개수만 담은 오류로 실패).
+  - 0011(#181)·0012(#182)와 한 배포에서 `alembic upgrade head` 한 번으로 함께 올라간다. 2026-12-24 전에는 한 트랜잭션이었다(지금은 리비전마다 커밋, 0022·0023 줄). 순서는 0011(`answers` ACCESS EXCLUSIVE, `reveal_seen` FK로 `users`·`seasons` SHARE ROW EXCLUSIVE) → 0012(`seasons`, `lock_timeout` 2초) → 0013(`users` ACCESS EXCLUSIVE, `lock_timeout` 5초). 잠금은 모두 커밋까지 쥐므로 `answers`·`seasons`·`users`를 쓰는 요청이 그동안(카탈로그 변경뿐이라 짧다) 기다린다. 공개 시각을 피한다. 잠금 대기·교착으로 실패하면 함께 올라간 리비전이 모두 롤백되어 그 앞(예: 0010)에 남는다. 그대로 다시 실행한다.
+  - 0014(#173 공개일 작업, `seasons`·새 표 `ornament_rosters`, `lock_timeout` 2초)와 0015(#176 지운 시즌, `seasons`·`questions`·`answers` ACCESS EXCLUSIVE, `lock_timeout` 5초)도 같은 `alembic upgrade head`로 올라간다. 순서는 0013 → 0014 → 0015다. (당시 서술: 한 트랜잭션이라 잠금을 마지막 커밋까지 쥔다. 지금은 리비전마다 커밋한다.) 그동안 `users`·`seasons`·`questions`·`answers`를 쓰는 요청이 기다리므로 공개 시각을 피한다. 한 단계가 실패하면 그 리비전만 롤백되고 앞 리비전은 남는다. 그대로 다시 실행한다. 배포 순서는 둘 다 마이그레이션 먼저 → 새 코드다. 0015를 내리려면 지운 시즌이 없어야 한다(있으면 개수만 담은 오류로 실패).
   - 0017(#295 #330, 질문 구역·지난 시즌 전환 간격·`uq_questions_season_id_position`을 지연 가능으로, `seasons`·`questions` ACCESS EXCLUSIVE, `lock_timeout` 2초)도 같은 `alembic upgrade head`로 올라간다. 배포 순서는 마이그레이션 먼저 → 새 코드이고 둘을 잇달아 한다. `questions.zone`에는 공개 뒤 질문을 받는 DB 기본값이 없어서, 0017 뒤에 옛 코드가 공개일 질문(`after_reveal`)을 INSERT하면 CHECK 위반이다(시즌 만들기가 그 사이 잠깐 실패한다. 운영 배포는 아직 없다, 12-12). 공개 시각을 피한다. 0017을 내리려면 구역을 `present`가 아닌 값으로 정한 질문과 간격을 14일이 아닌 값으로 바꾼 시즌이 없어야 한다(있으면 개수만 담은 오류로 실패).
   - 0018(#487, `users.icon_change_tickets` 기본 1·`icon_holds` 표, `users` ACCESS EXCLUSIVE, `lock_timeout` 2초. #481 한마디는 이 뒤 0019·0020)도 같은 `alembic upgrade head`로 올라간다. 배포 순서는 마이그레이션 먼저 → 새 코드. 옛 코드가 함께 도는 동안에는 옛 처음 짓기·후보가 잡아 둔 아이콘을 모르고 내줄 수 있다(첫날에는 잡아 둔 아이콘이 거의 없다). 내리면 변경권과 잡아 둔 아이콘을 잃는다. 0018은 `users.nickname_changed_at`도 지우고 `nickname_change_tickets`(기본 1)를 더한다(12-17 닉네임 변경권). 운영 배포가 아직 없어 한 단계로 지운다(backend.md 6절의 예외). 0018과 새 코드 사이에는 옛 코드의 `GET /me/profile`·`PUT /me/nickname`이 503이다. 되돌릴 때는 코드와 downgrade를 함께 한다(코드만 되돌리면 두 엔드포인트가 계속 503). 내리면 바꾼 시각·닉네임 변경권·잡아 둔 이름도 잃는다.
   - 0019(#481, 한마디 `comments` 표, `lock_timeout` 2초 뒤 `users`·`answers` `SHARE ROW EXCLUSIVE`)도 같은 `alembic upgrade head`로 올라간다. 새 표만 더하니 배포 순서는 마이그레이션 먼저 → 새 코드이고 옛 코드는 영향이 없다. 0019를 내리려면 한마디가 없어야 한다(있으면 본문도 개수도 없는 메시지로 실패).
   - 0020(#481 Q7-481b, `comments`만 ACCESS EXCLUSIVE, `lock_timeout` 2초, 인덱스 교체)도 같은 `alembic upgrade head`로 올라간다. 마이그레이션 먼저 → 새 코드. 되돌릴 때는 코드 먼저 → `downgrade 0019`(잃는 값 없음).
   - 0021(#552 아지트 말풍선, `users.azit_bubbles` 열과 CHECK, `users` ACCESS EXCLUSIVE, `lock_timeout` 2초, 표 재작성 없음: 20만 행 약 30 ms)도 같은 `alembic upgrade head`로 올라간다. 배포 순서는 마이그레이션 먼저 → 새 코드. 옛 코드는 영향이 없다(열에 기본값이 있고 `select(User)`로 모든 열을 읽는 곳이 없다). 내리면 모든 말풍선 글을 잃으므로 운영에서 내리지 않는다.
+  - 0022(#737 질문 보태기, `questions.added_by_user_id` 열·FK·CHECK·부분 인덱스, `lock_timeout` 2초 뒤 `questions` ACCESS EXCLUSIVE → `users` SHARE ROW EXCLUSIVE, 질문 30만 행에서 올리기 약 65 ms)도 같은 `alembic upgrade head`로 올라간다. 마이그레이션 먼저 → 새 코드(옛 코드는 새 열을 모른다). 리비전마다 커밋하고 실패하면 앞 리비전까지 남으니 다시 실행한다. 보탠 질문이 하나라도 있으면 `downgrade 0021`은 개수만 담아 실패하고 아무것도 바꾸지 않는다.
+  - **리비전마다 커밋(2026-12-24, #737)**: `server/migrations/env.py`가 `alembic upgrade`일 때 `transaction_per_migration`을 켠다(내리기는 한 트랜잭션 그대로: 내리기 실패는 아무것도 바꾸지 않는다). 이유: 0022가 `questions`·`users` 잠금을 쥔 채 0023의 `seasons` 잠금을 기다리면, 시즌 행을 쥐고 `questions`를 기다리는 요청과 교착이 난다(부하 실험: 한 트랜잭션 194/22,349건 실패, 리비전마다 커밋 0/21,883). 0022 또는 0023이 `lock_timeout`으로 실패하면 앞 리비전까지는 커밋되어 남는다. 그대로 `alembic upgrade head`를 다시 실행하면 이어서 올라간다(0022만 올라간 사이에도 옛 코드·새 코드 모두 영향이 없다: 새 열이 NULL 허용이다).
+  - 0023(#737 보태기 마감, `seasons.contribute_deadline` 열 하나, NULL 허용·기본값 없음·FK/CHECK/인덱스 없음, `lock_timeout` 2초 뒤 `seasons` ACCESS EXCLUSIVE, 시즌 30만 행에서 올리기 수 밀리초, 표 재작성 없음)도 같은 `alembic upgrade head`로 올라간다. 마이그레이션 먼저 → 새 코드(리비전마다 커밋, 실패하면 앞 리비전까지 남으니 다시 실행). 이미 있는 시즌은 모두 NULL(공개 때까지)이라 데이터는 하나도 바뀌지 않는다. 옛 코드는 새 열을 모르고 INSERT에서 빠져도 NULL이라 계속 돈다(코드만 되돌려도 안전). 정한 마감이 있는 시즌이 하나라도 있으면 `downgrade 0022`는 개수만 담아 실패하고 아무것도 바꾸지 않는다.
   - 카카오 계정이 하나라도 생긴 뒤 `downgrade 0012`를 하면 값이 `kakao_id`에 남아 다시 `upgrade`가 사전 검사로 실패한다. 운영에서는 downgrade하지 않고 앞으로 고치는 리비전을 만든다.
 - 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패하면 `solapi send failed: reason=<이유>` WARNING이 남고 그 요청은 503이다.
-- `WEB_ORIGINS=https://retro.dogu.im`은 위 8단계 명령의 `--set-env-vars`에 들어 있다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retro.dogu.im/seasons -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retro.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
+- `WEB_ORIGINS=https://retrospect.dogu.im`은 위 8단계 명령의 `--set-env-vars`에 들어 있다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retrospect.dogu.im/seasons -H 'Origin: https://retrospect.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retrospect.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
 - `ORIGIN_SECRET`(#80, 기본 주소 직접 접근 막기). 처음 배포는 Worker의 `UPSTREAM_URL`에 Cloud Run 주소가 필요해서 이 순서다:
   1. 위 명령으로 `ORIGIN_SECRET` 없이 배포한다(검사 꺼짐). 출력된 기본 주소(`https://retrospect-api-….a.run.app`)를 적는다.
-  2. Worker: 11-2단계 2–3번(`infra/worker/README.md` "배포 절차")대로 `origin-secret`을 만들고 같은 값을 `wrangler secret put ORIGIN_SECRET`, `UPSTREAM_URL`에 1의 주소, `wrangler deploy`. `origin-secret`을 만든 직후 6단계 2번의 "비밀 권한"을 다시 실행한다(3번 전에).
+  2. Worker: 11-2단계 2–3번(`infra/worker/README.md` "배포 절차")대로 `origin-secret`을 만들고 같은 값을 `wrangler secret put ORIGIN_SECRET`, `UPSTREAM_URL`에 1의 주소, `wrangler deploy --domain api.retrospect.dogu.im`. `origin-secret`을 만든 직후 6단계 2번의 "비밀 권한"을 다시 실행한다(3번 전에).
   3. Cloud Run에 비밀을 건다: `gcloud run services update retrospect-api --region=asia-northeast3 --update-secrets=ORIGIN_SECRET=origin-secret:latest`. 새 리비전이 뜬다.
-  4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retro.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
+  4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retrospect.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
   - 다음 배포부터는 배포 워크플로가 이미지만 바꾸므로 `ORIGIN_SECRET`은 그대로 남는다. 8단계 처음 명령을 다시 돌리지 않는다(돌리면 `ORIGIN_SECRET`이 빠져 검사가 꺼진다).
   - 알려진 로그: 비밀 없이 WebSocket 연결을 시도하는 요청(주로 run.app 스캐너)을 404로 막을 때마다 `ERROR: ASGI callable returned without completing handshake.`가 한 줄 남는다. uvicorn 0.54 websockets-sansio 구현의 문제이고 무해하다(클라이언트는 404만 받음). 경보 규칙에서 뺀다(대표 결정 12-06). `contracts/events-and-logs.md` 구현 뒤에는 앱이 이 줄을 DEBUG로 낮춰 표준 출력에 나오지 않는다.
-- 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
+- 공개일 최소 인스턴스 1 (대표 승인 12-22, 12/24–25): 첫 요청의 콜드 스타트를 없앤다. 공개 전날 켜고 공개일 다음 날 되돌린다. 서비스 설정만 바꾼다(새 리비전이 뜬다. 환경 변수·비밀은 그대로다). 요청이 몰리는 공개 시각 근처에는 하지 않는다.
+  ```bash
+  # 12/24 켜기
+  gcloud run services update retrospect-api --region=asia-northeast3 --project=retrospect-518412 --min-instances=1
+  # 12/26 되돌리기
+  gcloud run services update retrospect-api --region=asia-northeast3 --project=retrospect-518412 --min-instances=0
+  # 확인 (켠 뒤 1, 되돌린 뒤 0)
+  gcloud run services describe retrospect-api --region=asia-northeast3 --project=retrospect-518412 \
+    --format='value(spec.template.metadata.annotations["autoscaling.knative.dev/minScale"])'
+  ```
+  - 비용 추정: 놀고 있는 인스턴스 1개(1 vCPU, 512Mi)의 유휴 요금은 시간당 약 $0.02 이하(가정, 가격표 확인 전)다. 2일(48시간)이면 약 $1, 약 1,500원 이하다. 켜 둔 채 한 달이면 약 $10–15다.
+  - 배포 워크플로가 이미지만 바꾸므로 이 값은 배포 뒤에도 남는다(가정, 위 "배포 워크플로" 항목과 같은 확인). 되돌리는 것을 잊지 않는다.
+  - 공개일 부하 테스트(`loadtest.md` "운영 사양 실행 계획")에서 인스턴스가 늦게 떠서 첫 열기가 나쁘면 값을 2로 올릴지 대표에게 묻는다.
 
 ## 연결 풀 계산
 
@@ -461,7 +479,7 @@ gcloud run services update retrospect-api --region="$REGION" \
 
 - 8단계의 `--set-env-vars`에 `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`를 표의 값으로 넣는다. `--max-instances`는 표의 N이다.
 - `DB_POOL_TIMEOUT_MS`는 5000 그대로 둔다. 연결을 5초 안에 못 받으면 503으로 빨리 실패한다. 로컬 부하 테스트에서 이 503이 1건 나왔다(`loadtest.md` 2차). 풀을 키워도 CPU 병목은 그대로라서, 인스턴스를 늘려 푼다.
-- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(#65)에서 다시 정한다.
+- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(#65, 계획은 `loadtest.md` "운영 사양 실행 계획 (12-22)")에서 다시 정한다.
 - 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
 - 대표 결정(2026-12-01): `db-g1-small`, P 4 / O 4 / N 3.
 - 공개일 당일에는 배포하지 않는다.
@@ -507,12 +525,15 @@ gcloud run services update retrospect-api --region="$REGION" \
    curl -s -o /dev/null -w '%{http_code}\n' https://<서비스 주소>/auth/me   # 401 (503이면 키셋·KMS 설정 문제)
    ```
 5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
+   - 릴리즈 PR 머지 한 번이면 `Release` 워크플로가 릴리즈를 만들고 `Deploy`를 부른다(`workflow_call`). release-please는 `GITHUB_TOKEN`으로 릴리즈를 만들어서 `release: published` 트리거는 시작되지 않는다(2026-12-22 0.7.0에서 확인). 그래서 그 트리거는 뺐다.
+   - `Deploy`의 job은 `environment: production`이라 9단계 1번의 필수 리뷰어(대표) 승인을 기다린다. 대표가 Actions 화면에서 Approve해야 배포가 시작된다. 부르는 쪽에서도 보호 규칙은 그대로 걸린다(GitHub 문서: 환경을 쓰는 job은 보호 규칙이 모두 통과해야 실행된다). 첫 릴리즈 뒤에 승인 대기가 실제로 뜨는지 확인한다(확인 필요).
+   - 손으로 다시 배포할 때는 Actions → Deploy → Run workflow(main)이다(`workflow_dispatch`).
 
 6. (대표, 솔라피 비밀을 넣고 8단계 "나중에 켜기"를 한 뒤 한 번) 시작 로그에 `SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없는지 확인하고(기본 uvicorn 설정에서는 INFO `SMS sender: solapi`가 보이지 않는다), 대표 본인 번호로 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다. 보내는 방법은 둘 중 하나다(대표 결정 12-12: A).
-   - A (추천): 11단계로 웹이 올라간 뒤 `https://retro.dogu.im`에서 로그인 화면에 본인 번호를 넣는다. 사용자가 보는 길 전체(웹 → Worker → Cloud Run → 솔라피)를 한 번에 본다. 인증번호를 입력해 로그인까지 끝내면 계정이 하나 생긴다(시험 계정, 필요 없으면 `/more/delete`로 지운다).
+   - A (추천): 11단계로 웹이 올라간 뒤 `https://retrospect.dogu.im`에서 로그인 화면에 본인 번호를 넣는다. 사용자가 보는 길 전체(웹 → Worker → Cloud Run → 솔라피)를 한 번에 본다. 인증번호를 입력해 로그인까지 끝내면 계정이 하나 생긴다(시험 계정, 필요 없으면 `/more/delete`로 지운다).
    - B: 웹 없이 API만. 인증번호 요청만 하고 번호는 문자로만 받는다(응답에 번호가 없다).
      ```bash
-     curl -si -X POST https://api.retro.dogu.im/auth/otp/request \
+     curl -si -X POST https://api.retrospect.dogu.im/auth/otp/request \
        -H 'Content-Type: application/json' -d '{"phone":"010-0000-0000"}'   # 본인 번호로 바꾼다. 202와 문자가 와야 한다
      ```
      근거: `contracts/auth.md` `POST /auth/otp/request`(인증 없음, 요청 `{"phone": str}`, 성공 `202`). `X-Client: web`이 없는 요청은 앱 요청이라 Origin 검사를 받지 않는다. 번호가 셸 기록에 남으므로 시험 뒤 `history -c`를 한다. 60초 안에 다시 보내면 `429`다.
@@ -521,7 +542,7 @@ gcloud run services update retrospect-api --region="$REGION" \
 
 ## 11. 도메인, 웹, Worker (대표, 결정 12-05)
 
-웹 `retro.dogu.im`(Cloudflare Pages), API `api.retro.dogu.im`(Cloudflare Worker → Cloud Run). 도메인·DNS·Pages 도메인 연결·비용 절차는 `docs/ops/domain.md`. 아래는 웹과 Worker를 **올리는** 절차다.
+웹 `retrospect.dogu.im`(Cloudflare Pages), API `api.retrospect.dogu.im`(Cloudflare Worker → Cloud Run). 도메인·DNS·Pages 도메인 연결·비용 절차는 `docs/ops/domain.md`. 아래는 웹과 Worker를 **올리는** 절차다.
 
 **어디서 돌리나**: 대표의 Mac 터미널이다(추천). `wrangler login`이 브라우저를 열고 로컬 주소로 돌아오는 방식이라 Cloud Shell(원격)에서는 로그인이 안 될 수 있다(가정, `wrangler login --browser=false`는 주소만 출력하고 돌아오는 주소가 원격이라 안 맞는다). Cloud Shell에서 해야 하면 Cloudflare API 토큰(Workers 편집·Pages 편집 권한만)을 만들어 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` 환경 변수로 넣는다. 이 변수가 있으면 wrangler는 브라우저 로그인 대신 토큰을 쓴다. 토큰은 쓰고 나면 지운다. 근거: Context7 Cloudflare 문서(`wrangler login` 옵션 `--browser=false`, CI의 `CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID`). Mac에는 Node 22.17 이상이 필요하다(`web/package.json` `engines.node`).
 
@@ -540,12 +561,12 @@ if [ -d "$REPO_ROOT/.git" ]; then git -C "$REPO_ROOT" pull --ff-only; else git c
 
 ### 11-1. 웹 올리기 (Cloudflare Pages, 직접 올리기)
 
-웹은 정적 SPA다(`@sveltejs/adapter-static`, `web/vite.config.ts`). 빌드 결과는 `web/build/`이고, 기본 API 주소는 코드에 `https://api.retro.dogu.im`로 들어 있어 빌드 때 넣을 환경 변수가 없다(`web/src/lib/api/config.ts`).
+웹은 정적 SPA다(`@sveltejs/adapter-static`, `web/vite.config.ts`). 빌드 결과는 `web/build/`이고, API 주소는 코드에 없다. 운영 빌드는 환경 변수 `VITE_API_BASE_URL`을 꼭 받는다(`https://` 출처, 값이 없으면 빌드가 실패한다. `docs/engineering/frontend.md`).
 
 ```bash
 cd "$REPO_ROOT/web"
 npm ci
-npm run build                      # vite build 뒤 build/_headers의 CSP를 채운다(web/package.json "build")
+VITE_API_BASE_URL=https://api.retrospect.dogu.im npm run build   # vite build 뒤 build/_headers의 CSP를 채운다(web/package.json "build")
 npx wrangler login                 # 브라우저가 열린다(한 번)
 npx wrangler pages project create "$WEB_PROJECT"        # 질문에 production branch는 main
 npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
@@ -553,19 +574,34 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
 
 - 근거: Context7 Cloudflare 문서 "Direct Upload": `wrangler pages project create`(빈 직접 올리기 프로젝트), `wrangler pages deploy <OUTPUT_DIRECTORY>`(production 올리기), `--branch=<이름>`(production이 아닌 브랜치는 미리 보기 환경으로 간다). 출력 폴더 이름 `build`는 `web/vite.config.ts`의 `pages: 'build'`다.
 - 이름 `$WEB_PROJECT`는 `retrospect-web`이다(대표 결정 12-12, #339). 올리면 `https://<이름>.pages.dev` 주소가 생긴다.
-- 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retro.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retro.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
-- 확인:
-  ```bash
-  curl -sI https://retro.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
-  curl -s -o /dev/null -w '%{http_code}\n' https://retro.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 SPA 동작)
-  curl -s -o /dev/null -w '%{http_code}\n' https://retro.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
-  ```
-  - `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, QA 확인 12-12). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
+- 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retrospect.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retrospect.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
+- 확인(올린 직후, 순서를 지킨다. #713):
+  1. `wrangler pages deploy`가 출력한 **배포별 주소**(`https://<해시>.<프로젝트>.pages.dev`)로 모든 JS·CSS를 확인한다. 이 주소는 운영 도메인 영역의 캐시를 거치지 않아 확인 요청이 캐시를 채우지 않는다.
+     ```bash
+     node scripts/verify-deploy.mjs https://<해시>.<프로젝트>.pages.dev --expect-404 /_app/immutable/nodes/zz.NOPE.js   # web/에서. 틀린 것 0개여야 한다(끝 코드 0)
+     ```
+     `--expect-404`는 이 빌드에 없는 이름이 404인지와 `/i/ABCD-EFGH`가 200 HTML인지 본다. 배포별 주소와 로컬에서만 되고 운영 도메인에는 거절한다.
+  2. 통과한 뒤에 운영 주소를 같은 명령(`--expect-404` 없이)으로 확인한다: `node scripts/verify-deploy.mjs https://retrospect.dogu.im`. 스크립트는 먼저 그 주소의 `/_app/version.json`(커밋 해시)과 `/`의 시작 파일 이름(`entry/start`·`entry/app`)이 이 빌드와 같은지 보고, 다르면 파일을 요청하지 않고 멈춘다(끝 코드 1). 옛 배포가 아직 답하는 때 파일을 요청하면 틀린 답이 영역 캐시에 들어갈 수 있어서다. 같은 커밋을 다른 환경 변수(`VITE_CWA_TOKEN` 등)로 다시 빌드하면 version은 같고 파일 이름만 달라서 이름도 비교한다. 한계: 이 확인이 맞아도 다음 요청이 옛 배포를 답하는 가장자리에 닿을 수 있다. 멈추거나 틀린 것이 나오면 잠시 뒤 다시 한다. 이 빌드에 없는 파일 이름은 운영에 요청하지 않는다. 연결이 끊긴 요청은 "틀림"으로 세고 계속한다.
+  3. 화면 확인:
+     ```bash
+     curl -sI https://retrospect.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
+     curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html)
+     curl -s -o /dev/null -w '%{http_code}\n' https://retrospect.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
+     ```
+  - **보호가 시작되는 때(한계)**: `_app/404.html`이 지키는 것은 새 파일을 모르는 **옛 배포**가 새 파일 요청에 HTML 200을 주는 일이다. 그래서 이 파일이 든 배포가 운영에 올라간 **다음 배포부터** 보호된다. 2026-12-24 21:40에 0.13.0(986c4ac3) 빌드에 이 파일만 더해 운영에 올렸다(배포 62bc4157, 대표 승인). 그래서 다음 버전부터 보호된다. 이 파일이 없는 배포로 되돌렸다면 보호도 사라지니 아래 순서를 다시 밟는다:
+    1. 그때 운영에 있는 버전의 커밋을 운영과 같은 환경 변수(`VITE_API_BASE_URL` 등)로 빌드하고, `build/_app/404.html`만 더한다. 아직 올리지 않는다.
+    2. `node scripts/verify-deploy.mjs https://retrospect.dogu.im`을 돌린다. 운영과 다른 빌드면 파일을 요청하지 않고 멈춘다. 멈추면 올리지 않고 환경 변수를 다시 맞춘다.
+    3. 올린 뒤 배포별 주소에서 `--expect-404`로 없는 이름이 404, `/i/ABCD-EFGH`가 200인지 본다. 운영 도메인에는 없는 이름을 요청하지 않는다.
+    4. 그 뒤에 새 버전을 올린다.
+  - **빌드와 올리기 사이에 `npm test`·`npx vitest`를 돌리지 않는다.** `web/tests/rules/build-output.test.ts`가 `build/`를 가짜 API 주소로 다시 빌드한다. 그대로 올리면 앱이 API에 닿지 못하고, `verify-deploy.mjs`는 같은 `build/`와 비교하므로 잡지 못한다.
+  - 틀린 JS가 나왔을 때(복구): 운영 영역 캐시에서 그 주소만 지운다(대시보드 캐싱 > 구성 > 사용자 지정 제거 > URL). 전체 지우기는 필요 없다. 영역 캐시를 지워도 이미 받은 방문자의 브라우저에는 1년 캐시된 HTML이 남을 수 있다(추론, 확인 안 함). 그때는 파일 이름이 바뀐 새 빌드를 올려야 그 방문자가 새 주소를 요청한다.
+  - 루트 `404.html`을 두면 SPA 폴백이 꺼져 위 두 번째·세 번째가 404가 된다. 두지 않는다.
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
-- 웹을 고쳐 다시 올릴 때는 `npm run build`와 마지막 `wrangler pages deploy` 줄만 다시 한다.
+- 웹을 고쳐 다시 올릴 때는 `VITE_API_BASE_URL=https://api.retrospect.dogu.im npm run build`와 마지막 `wrangler pages deploy` 줄만 다시 한다.
+- 방문 분석(Cloudflare Web Analytics, #671)을 켜려면 빌드 줄에 `VITE_CWA_TOKEN=<사이트 토큰>`을 더한다. 값이 없으면 비콘 없이 빌드된다. 대시보드 할 일과 확인은 `docs/ops/analytics.md`.
 - 후속: 릴리즈마다 웹을 올리는 GitHub Actions(이슈 #339 PR 본문). 지금은 손으로 한다.
 
-### 11-2. Worker 올리기 (`api.retro.dogu.im`)
+### 11-2. Worker 올리기 (`api.retrospect.dogu.im`)
 
 Cloud Run 서비스를 8단계로 만든 뒤에 한다(`UPSTREAM_URL`에 그 주소가 필요하다). 먼저 `dogu.im`이 Cloudflare 영역이어야 한다(`domain.md` 1–2번).
 
@@ -585,7 +621,7 @@ Cloud Run 서비스를 8단계로 만든 뒤에 한다(`UPSTREAM_URL`에 그 주
    ```
    Worker가 아직 없으면 wrangler가 새 Worker를 만들지 묻는다(가정). `y`를 누른다.
 4. `infra/worker/wrangler.toml`의 `UPSTREAM_URL`을 1번 주소로 바꾼다(경로 없이 `https://…run.app`). 바꾼 파일을 **저장소에도 반영한다**: 에이전트에게 주소를 알려 PR(`chore(worker): set UPSTREAM_URL`)을 만들게 하고 대표가 머지한다. 이 반영을 빠뜨리면 나중에 저장소의 `wrangler.toml`로 다시 올릴 때 자리표시자로 돌아가 Worker가 모든 요청에 `503`을 준다. 먼저 올리고 PR을 나중에 해도 된다.
-5. 올린다: `npx wrangler deploy`(`infra/worker/`에서). 사용자 지정 도메인 `api.retro.dogu.im`은 `wrangler.toml`의 `routes`가 만든다(DNS·인증서는 Cloudflare가 만든다).
+5. 올린다: `npx wrangler deploy --domain api.retrospect.dogu.im`(`infra/worker/`에서). 사용자 지정 도메인은 이 `--domain` 플래그가 만든다(`wrangler.toml`에는 도메인이 없다. DNS·인증서는 Cloudflare가 만든다). 근거: Context7 Cloudflare Workers SDK, `wrangler deploy --domains`(별칭 `--domain`)는 "Custom domains to deploy to"이고 `custom_domain` 경로로 바뀐다. `workers_dev = false`는 `wrangler.toml`에 그대로 있다.
 6. 8단계 "나중에 켜기"의 `ORIGIN_SECRET` 명령을 실행한다(Cloud Run이 비밀을 걸고 새 리비전이 뜬다).
 7. 확인은 `infra/worker/README.md` "배포 뒤 확인"과 8단계의 `WEB_ORIGINS` curl이다(`/health/db`: Worker 경유 200, run.app 직접 404).
 
@@ -637,6 +673,6 @@ Cloud Run 서비스를 8단계로 만든 뒤에 한다(`UPSTREAM_URL`에 그 주
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID. 요청 ID는 구현됨(`contracts/events-and-logs.md`, #80 PR ①). 클라이언트 보고의 IP별 횟수는 계약 확정(`contracts/client-reports.md`), 구현 예정(#80 PR ②).
 4. 만료된 세션·인증번호 정리 작업: 코드는 들어왔다(#284, `python -m app.jobs.cleanup`, 계약 `contracts/cleanup-job.md`). 남은 것은 대표 몫이다: 7c절로 Job과 Scheduler를 만든다.
-5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retro.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
+5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retrospect.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).

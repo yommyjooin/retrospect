@@ -45,21 +45,30 @@
 		background: #fff;
 		color: var(--ink);
 		text-align: left;
-		box-shadow: var(--shadow);
 		cursor: pointer;
 	}
+	.card:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
+	/* 고른 카드는 이미 한 번 내려앉아 있다. 누르면 그만큼 더 내려앉는다 */
+	.card[aria-checked='true']:active:not(:disabled) {
+		transform: translateY(calc(var(--btn-press-y, 2px) * 2));
+	}
+	/* 고른 카드: 바탕 --cta-soft + 눌림 + 체크 원. 바깥 줄은 고른 표시로 쓰지 않는다(#675 2절) */
+	.card:focus-visible {
+		outline: 3px solid var(--link);
+		outline-offset: 4px;
+	}
 	.card[aria-checked='true'] {
-		outline: 3px solid var(--ink);
-		outline-offset: 3px;
-		transform: translateY(3px);
-		box-shadow: var(--shadow-press);
+		background: var(--cta-soft);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.name {
 		font: var(--t-row);
 	}
 	.line {
-		font: var(--t-body);
-		color: var(--sub);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 	.chk {
 		position: absolute;

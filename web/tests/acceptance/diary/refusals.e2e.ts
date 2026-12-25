@@ -16,7 +16,7 @@ import {
   QS1,
   TOAST_EDITED,
   lastPatch,
-  leaveButton,
+  saveButton,
   paper,
   solo,
   BB1,
@@ -201,7 +201,8 @@ test.describe("last visible answer before reveal (12-15 #420)", () => {
     const api = await openDiary(page, { seasons: [lastVisibleYearEnd()] });
     await chooseAction(page, Q1, ROW_EDIT);
     await paper(page).fill(EDITED);
-    await leaveButton(page).click();
+    // 12-22 #691 Q3-691c A: 다이어리 고치기의 알약은 "저장"
+    await saveButton(page).click();
     await expect(toast(page, TOAST_EDITED)).toBeVisible();
     expect(lastPatch(api)["body"]).toBe(EDITED);
     expect(lastPatch(api)["is_private"]).not.toBe(true);

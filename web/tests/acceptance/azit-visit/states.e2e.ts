@@ -8,9 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { AZIT_TAB_ON } from '../../../src/lib/features/azit/tab-switch';
 import { ME, installApi } from './fake-api';
 import {
-	LOADING,
 	LOAD_FAILED,
-	NOT_VISITABLE,
 	O,
 	REASON_WORDS,
 	STRANGER,
@@ -18,8 +16,8 @@ import {
 	T_XMAS,
 	backArrow,
 	decodedPath,
-	headerText,
 	keepsakeIn,
+	notVisibleBack,
 	roomPath,
 	seasonRow,
 	tryAgain,
@@ -27,6 +25,7 @@ import {
 	waitRoomReady,
 	world
 } from './helpers';
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -35,12 +34,13 @@ test.describe('loading and failure (방 그림 + 목록 자리 한 줄)', () => 
 		const api = await installApi(page, world());
 		api.on('GET /azits/{nickname}', (call, a) => ({ ...a.defaultReply(call), delayMs: 2500 }));
 		await page.goto(roomPath(O));
-		await expect(page.getByText(LOADING).first()).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
+		expect(await visibleTextsMatching(page, LOADING_SEEN), '보이는 불러오기 글 없음(#714 R1)').toEqual([]);
 		await expect(tryAgain(page)).toHaveCount(0);
 		await expect(seasonRow(page, T_XMAS)).toHaveCount(0);
-		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		await expect(notVisibleBack(page)).toHaveCount(0);
 		await waitRoomReady(page, T_XMAS);
-		await expect(page.getByText(LOADING)).toHaveCount(0);
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중이 끝났다' }).toBe(false);
 	});
 
 	test('server_failure_shows_one_line_and_try_again_then_the_list_after_retry', async ({ page }) => {
@@ -51,7 +51,7 @@ test.describe('loading and failure (방 그림 + 목록 자리 한 줄)', () => 
 		await expect(page.getByText(LOAD_FAILED).first()).toBeVisible();
 		await expect(seasonRow(page, T_XMAS)).toHaveCount(0);
 		// 실패는 방문 불가가 아니다
-		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		await expect(notVisibleBack(page)).toHaveCount(0);
 		api.off('GET /azits/{nickname}');
 		const before = api.callsTo('GET /azits/{nickname}').length;
 		await tryAgain(page).click();
@@ -66,7 +66,7 @@ test.describe('loading and failure (방 그림 + 목록 자리 한 줄)', () => 
 		api.on('GET /azits/{nickname}', () => ({ status: 0, abort: true }));
 		await page.goto(roomPath(O));
 		await expect(tryAgain(page)).toBeVisible();
-		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		await expect(notVisibleBack(page)).toHaveCount(0);
 		api.off('GET /azits/{nickname}');
 		await tryAgain(page).click();
 		await waitRoomReady(page, T_XMAS);
@@ -82,19 +82,23 @@ test.describe('loading and failure (방 그림 + 목록 자리 한 줄)', () => 
 	});
 });
 
-/** 방문 불가 화면의 보이는 글(닉네임은 빈칸으로) */
+/**
+ * 방문 불가(아직 못 보는 아지트) 화면의 보이는 글. #714 2차: 팻말에 주소의 닉네임이 보이므로 닉네임은 "{N}"으로 바꿔 견준다.
+ * 다 그려진 것은 "돌아가기"와 heading "{닉네임}의 아지트"로 안다(시간으로 기다리지 않는다).
+ */
 async function notVisitableText(page: Page, nickname: string): Promise<string> {
 	await page.goto(roomPath(nickname));
-	await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
-	await page.waitForTimeout(300);
-	return (await visibleText(page)).replace(/\s+/g, ' ').trim();
+	await expect(notVisibleBack(page)).toBeVisible();
+	await expect(page.getByRole('heading', { name: `${nickname}의 아지트`, exact: true })).toHaveCount(1);
+	return (await visibleText(page)).replaceAll(nickname, '{N}').replace(/\s+/g, ' ').trim();
 }
 
 test.describe('not visitable (404)', () => {
-	test('unknown_nickname_shows_the_not_visitable_line_with_a_back_control', async ({ page }) => {
+	test('unknown_nickname_shows_the_not_yet_visible_azit_with_a_back_control', async ({ page }) => {
+		// #714 acceptance-change: 앞 판 unknown_nickname_shows_the_not_visitable_line_with_a_back_control(한 줄 /볼 수 없/)
 		await installApi(page, world());
 		await page.goto(roomPath('없는이름'));
-		await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
+		await expect(notVisibleBack(page)).toBeVisible();
 		await expect(await backArrow(page)).toBeVisible();
 		await expect(tryAgain(page), '방문 불가는 실패가 아니다: 다시 시도하기 없음').toHaveCount(0);
 		await expect(page.getByRole('link', { name: new RegExp(T_XMAS) })).toHaveCount(0);
@@ -103,18 +107,18 @@ test.describe('not visitable (404)', () => {
 	test('not_visitable_line_does_not_say_why', async ({ page }) => {
 		await installApi(page, world());
 		await page.goto(roomPath(STRANGER));
-		const line = page.getByText(NOT_VISITABLE).first();
-		await expect(line).toBeVisible();
+		await expect(notVisibleBack(page)).toBeVisible();
 		expect(await visibleText(page)).not.toMatch(REASON_WORDS);
 	});
 
-	test('not_visitable_screen_does_not_show_the_nickname_or_keepsakes', async ({ page }) => {
-		// 귤껍질은 가짜 서버에 있고 받은 기념품도 있지만 함께한 시즌이 없다 → 404. 화면에 이름·기념품이 없다
+	test('not_visitable_screen_shows_the_address_nickname_on_the_sign_but_no_keepsakes', async ({ page }) => {
+		// #714 acceptance-change: 앞 판 not_visitable_screen_does_not_show_the_nickname_or_keepsakes. 이제 팻말에 주소의 닉네임이 있다
+		// (11 "아직 못 보는 아지트" 닉네임 줄: 서버에서 받은 값이 아니라 주소 글자라 없는 닉네임도 같다).
+		// 귤껍질은 가짜 서버에 있고 받은 기념품도 있지만 함께한 시즌이 없다 → 404. 기념품이 없다
 		await installApi(page, world());
 		await page.goto(roomPath(STRANGER));
-		await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
-		expect(await visibleText(page)).not.toContain(STRANGER);
-		expect(await headerText(page)).not.toContain(STRANGER);
+		await expect(notVisibleBack(page)).toBeVisible();
+		expect(await visibleText(page)).toContain(STRANGER);
 		await expect(keepsakeIn(page, 2026)).toHaveCount(0);
 	});
 
@@ -133,8 +137,7 @@ test.describe('not visitable (404)', () => {
 		const api = await installApi(page, world());
 		const baseline = await notVisitableText(page, '없는이름');
 		api.on('GET /azits/{nickname}', () => ({ status: 404, body: { error: 'not_found' } }));
-		const garamGone = (await notVisitableText(page, O)).replaceAll(O, '');
-		expect(garamGone).toBe(baseline);
+		expect(await notVisitableText(page, O)).toBe(baseline);
 	});
 });
 
@@ -160,6 +163,6 @@ test.describe('login and my own nickname', () => {
 		await expect.poll(() => decodedPath(page)).toBe(AZIT_TAB_ON ? '/azit' : '/diary');
 		await page.waitForTimeout(500);
 		expect(api.azitCalls(), '내 닉네임으로 GET /azits/{nickname}를 부르지 않는다').toEqual([]);
-		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		await expect(notVisibleBack(page)).toHaveCount(0);
 	});
 });

@@ -4,9 +4,16 @@
 export const messages = {
 	sheetTitle: '질문에 답하기',
 	tabQuestions: '질문',
+	/** [질문] 맨 아래(참여자, #737). 30개가 차면 단추 자리에 문장만(flows 5) */
+	contribute: '질문 추가하기',
+	contributeFull: '질문은 30개까지 둘 수 있어요.',
 	tabPeople: '함께한 사람',
 	/** 질문 시트 첫 줄(12-06 3차) */
 	sheetLead: '하나만 남겨도 괜찮아요.',
+	/** 질문 시트 구역 머리글(#737 F3, 12-03·12-04 "문구는 그대로") */
+	zonePast: '지난날',
+	zonePresent: '오늘',
+	zoneFuture: '다가올 날',
 	write: '쓰기',
 	mine: '내 답',
 	rowWrite: (q: string) => `${q}, 쓰기`,
@@ -21,7 +28,7 @@ export const messages = {
 	/** 4: [함께한 사람] 남기기 전(12-06 9차) */
 	peopleBeforeLeave: '답을 하나 남기면 함께한 사람이 보여요.',
 	/** 38: 초대 링크 버튼([함께한 사람] 맨 아래, 남기기 전 한 줄 아래) */
-	invite: '초대 링크 보내기',
+	invite: '초대장 보내기',
 	/** 혼자 시즌 안내(#241, docs/content/solo-season-logout-copy.md 1~3절) */
 	soloBefore: '혼자 쓰는 시즌이에요. 함께 쓰려면 링크 시즌으로 바꿀 수 있어요.',
 	soloAfter: '혼자 쓰는 시즌이에요.',
@@ -35,18 +42,20 @@ export const messages = {
 	closeEditToRead: '고치지 않고 내 답으로 돌아가기',
 	/** 내 답 읽기·닫힌 시즌 글쓰기의 ×(#479 문구 7b, #426) */
 	closeClosed: '닫기',
-	/** 내 답 읽기의 머리 버튼(#479 문구 8a) */
-	editButton: '고치기',
+	/** 스크린리더용: 글 칸을 눌러 입력칸이 열린 것을 알린다(문구 28, 지금 코드는 `aria-live="polite"`). 알약이 생기는 것은 알리지 않는다 */
+	editingNow: '고치는 중',
+	/** 고칠 수 있는 내 답 글 칸의 접근 설명(#691 문구 27). 보이는 글자가 아니다 */
+	editHint: '눌러서 고칠 수 있어요',
+	/** 머리 ⋯의 이름(#691 문구 26, 다이어리 ⋯와 같은 이름) */
+	moreActions: '이 답에 할 수 있는 것',
 	/** 내 답 읽기 아래 줄(#479 문구 3). 조사를 고르지 않는다 */
 	readByline: (nickname: string) => `${nickname} 이름으로 남긴 답이에요`,
 	/** 고치기에서 나갈 때 확인 시트(#479 문구 1·2, PM 판단 보조 줄) */
-	discardTitle: '고친 글을 남기지 않고 나갈까요?',
+	discardTitle: '고친 글을 저장하지 않고 나갈까요?',
 	/** 12-17 대표 결정("가 a"): 사라지는 것과 그대로인 것을 한 쌍으로 */
 	discardSub: '지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요.',
-	discardConfirm: '그만 고치기',
-	discardKeep: '계속 고치기',
-	/** 스크린리더용: 모양이 바뀐 것을 알린다(시안 1절) */
-	editingNow: '고치는 중',
+	discardConfirm: '나가기',
+	discardKeep: '이어서 하기',
 	/** #458 띠(문구 4·4a): 이미 답이 있어 남기지 못했다. 안내라 오류 색이 아니다 */
 	/** 문구 9(12-17 대표, 4를 덮음) */
 	alreadyBand: '이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요.',
@@ -65,7 +74,9 @@ export const messages = {
 	deleteKeep: '그대로 두기',
 	deleteConfirm: '지우기',
 	/** 바꿔 남기기 확인 시트(문구 14·15): 보이는 답과 나만 보는 답의 제목·동사만 다르다 */
-	replaceTitle: '전에 남긴 답이 이 글로 바뀌어요. 남길까요?',
+	replaceTitle: '전에 남긴 답이 이 글로 바뀌어요. 저장할까요?',
+	/** 나만 보는 답의 "다시 남기기" 길은 누른 링크와 같은 동사(문구 14a 앞 판, 12-22 #691 PM 판단) */
+	replaceTitleLeaveAgain: '전에 남긴 답이 이 글로 바뀌어요. 남길까요?',
 	replaceTitlePrivate: '전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?',
 	replaceSub: '바뀌기 전의 답은 다시 볼 수 없어요.',
 	replaceLeave: '남기기',
@@ -73,12 +84,14 @@ export const messages = {
 	/** 읽는 중 답이 지워짐(문구 5) */
 	answerGone: '이 답은 이제 없어요',
 	/** 닫힌 시즌 글쓰기 아래 줄(#426) */
-	closedNote: '닫힌 시즌이라 고칠 수 없어요',
+	closedNote: '답 받기를 멈춘 시즌이라 고칠 수 없어요',
 	/** 글쓰기를 연 사이 시즌이 닫혀 서버가 거절했다(409 season_closed, #426) */
-	seasonClosedWhileWriting: '이 시즌은 닫혔어요. 이제 고칠 수 없어요.',
+	seasonClosedWhileWriting: '이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.',
 	leave: '남기기',
-	/** 나만 보는 답 머리 버튼(12-06 Q3-11 A) */
+	/** 고칠 때 머리 알약(나만 보는 답 12-06 Q3-11 A, 보이는 답 12-22 #691 Q3-691a B). 새 답을 처음 낼 때만 "남기기" */
 	save: '저장',
+	/** 보내는 중 알약 글자(#691 문구 20) */
+	saving: '저장 중',
 	/** 고치기 아래 글자 링크(12-04) */
 	toPrivate: '나만 보기로 바꾸기',
 	/** 나만 보는 답 아래 줄(한 덩어리, 12-06 2차). 가운뎃점 앞은 줄바꿈 안 되는 빈칸 */
@@ -113,6 +126,8 @@ export const messages = {
 	privateKeep: '그대로 두기',
 	/** 글쓰기 띠(flow-01 6-2, 12-05 · 동사 12-06 3차). 나만 보기·저장·다시 남기기 실패도 이 띠(#168 PM 판단, 시안 빈 곳 9) */
 	failed: '남기지 못했어요. 다시 남겨 주세요.',
+	/** 고치기의 실패 띠(#691 문구 22): 머리 단추가 "저장"이다. 새 답 쓰기는 위 `failed` 그대로 */
+	failedSave: '저장하지 못했어요. 다시 해 주세요.',
 	// --- 공개 후(흐름 03 ①, #201, design/current/flow-03-reveal.md "문구"·html) ---
 	/** 읽기 시트 제목(3-1) */
 	readTitle: '질문별로 읽기',
@@ -130,11 +145,22 @@ export const messages = {
 	/** 답 카드 이름(html arowHTML): "{닉네임}[(나)], [나만 보는 답, ]{12월 N일}, 넘겨 읽기" */
 	cardLabel: (nickname: string, isMe: boolean, isPrivate: boolean, day: string) =>
 		`${nickname}${isMe ? '(나)' : ''}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
+	/** 읽는 사람 [질문] 접힌 줄 이름(#714): 내 답이 있으면 꼬리를 붙인다(나만 보는 답뿐이어도). 칩이 없어서 이름이 알린다 */
+	foldRowMine: (q: string) => `${q}, 내 답 있음`,
+	/** 펼친 줄 맨 위 내 답 카드 이름(#714, content-writer 12-22): 열린 시즌은 고치기, 닫힌 시즌은 읽기 */
+	myCardEdit: '내 답, 고치기',
+	myCardRead: '내 답, 읽기',
+	/** 나만 보는 내 답 카드 이름: 앞에 "나만 보는 답"이 든다(화면 위 회색 줄과 같은 말) */
+	myCardPrivate: (closed: boolean) => `나만 보는 답, ${closed ? '읽기' : '고치기'}`,
+	/** 펼친 줄 맨 아래 쓰기 줄(#714): 내 답이 없는 열린 시즌 질문 */
+	writeLine: '이 질문에 답 쓰기',
 	/** [함께한 사람] 사람 줄 이름: 누르면 그 줄 아래에 답 목록이 펼쳐진다(#460, docs/content/read-sheet-459-460-copy.md 1-A). 펼침은 aria-expanded가 알린다 */
 	personLabel: (nickname: string, isMe: boolean) => `${nickname}${isMe ? '(나)' : ''}, 답 목록`,
 	/** [함께한 사람] 다른 사람 줄 오른쪽 링크(#501): 그 사람의 아지트로. 보이는 글과 읽는 이름(content-writer 12-17) */
 	azitLink: '아지트',
 	azitLinkLabel: (nickname: string) => `${nickname}의 아지트로 가기`,
+	/** 내 줄의 아지트 링크 이름(#714 11 자리 표 8) */
+	azitLinkMine: '내 아지트로 가기',
 	/** 펼친 답 줄 이름(copy 2): "{질문}, [나만 보는 답, ]{날짜}, 넘겨 읽기" */
 	personAnswerLabel: (question: string, isPrivate: boolean, day: string) =>
 		`${question}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
@@ -216,7 +242,5 @@ export const messages = {
 	commentTooMany: '잠시 뒤에 다시 써 주세요.',
 	// --- 시즌 안 화면 목록 카드·한 장 화면(#568, flows 11 "시즌 안 화면 공통") ---
 	/** 목록 카드의 읽는 이름 */
-	listCardLabel: (day: string) => `${day}에 남긴 답`,
-	/** 카드 아래 띠: 미리보기할 한마디가 없을 때 */
-	openWord: '열기'
+	listCardLabel: (day: string) => `${day}에 남긴 답`
 } as const;

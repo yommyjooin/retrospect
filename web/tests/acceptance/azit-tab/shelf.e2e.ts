@@ -3,6 +3,7 @@
 // 처음 연 아지트에 받은 기념품이 있어도 도착 장면은 뜨지 않는다(도착 장면은 Q8-1 때에만).
 // 명세: docs/design/flows/11-azit-diary.md "첫 책장" 표(누가·무엇·언제·장면의 강조·장면과 도착 장면이 겹침·저장), requirements/azit.md 12/25 조각,
 // design/current/azit-room-1216.md 6차 2(W-4: 빛 테두리 + 1.1초마다 8px 튀기, 움직임 줄이기면 튀기 멈춤), docs/content/azit-tab-copy.md 8절.
+// 12-21 대표 #644 5번 "5-A": 기념품 놓기 장면의 노란 네모(빛 테두리)를 뺀다. 튀기는 그대로.
 import { expect, test, type Page } from '@playwright/test';
 import { findSmallText, findSmallTouchTargets } from '../../e2e/principles';
 import { installApi, received } from './fake-api';
@@ -13,8 +14,10 @@ import {
 	arrivalTitle,
 	blockSceneKeyWrites,
 	bookshelfImg,
+	expectNoGlowFor,
 	expectNoMovementFor,
 	expectTabsHidden,
+	isHiddenOrCovered,
 	movingAnimations,
 	openAzit,
 	pathOf,
@@ -62,6 +65,11 @@ test.describe('first bookshelf scene', () => {
 		await expectShelfScene(page);
 		await expectTabsHidden(page);
 		await expect(page.getByRole('heading', { name: '아지트', exact: true }).filter({ visible: true })).toHaveCount(0);
+		// 방 화면 머리 "나의 아지트"(12-21 #644)는 장면 동안 숨거나 덮인다
+		expect(
+			await isHiddenOrCovered(page.getByRole('heading', { name: '나의 아지트', exact: true })),
+			'머리 "나의 아지트"'
+		).toBe(true);
 	});
 
 	test('showing_the_bookshelf_scene_writes_the_device_key', async ({ page }) => {
@@ -143,6 +151,22 @@ test.describe('motion', () => {
 		await openAzit(page, { keepsakes: [] }, false);
 		await expectShelfScene(page);
 		await expect.poll(async () => (await movingAnimations(page)).length, { timeout: 3_000 }).toBeGreaterThan(0);
+	});
+
+	test('bookshelf_scene_has_no_glow_frame_and_the_bookshelf_still_bounces', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await openAzit(page, { keepsakes: [] }, false);
+		await expectShelfScene(page);
+		await expect.poll(async () => (await movingAnimations(page)).length, { timeout: 3_000 }).toBeGreaterThan(0);
+		await expectNoGlowFor(page);
+	});
+
+	test('reduced_motion_bookshelf_scene_has_no_glow_frame_either', async ({ page }) => {
+		// 앞 판은 움직임 줄이기면 튀기만 멈추고 테두리가 남았다. 이제 테두리가 없다
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await openAzit(page, { keepsakes: [] }, false);
+		await expectShelfScene(page);
+		await expectNoGlowFor(page);
 	});
 
 	test('reduced_motion_bookshelf_scene_has_no_bounce', async ({ page }) => {

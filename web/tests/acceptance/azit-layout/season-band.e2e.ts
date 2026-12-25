@@ -25,6 +25,7 @@ import {
 	settled,
 	themeColours
 } from './helpers';
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -301,7 +302,8 @@ test.describe('yard link', () => {
 		expect(await reallyVisibleProblem(yardLink(page))).toBeNull();
 	});
 
-	test('focus_goes_back_then_yard_link_then_the_first_answer_card', async ({ page, browserName }) => {
+	test('focus_goes_back_then_yard_link_then_owner_row_link_then_the_first_answer_card', async ({ page, browserName }) => {
+		// 11 "시즌 안 화면" 표 "초점 순서" 남의 아지트(4ba69bff, 12-23 #723): ← → 마당 보기 → 주인 줄 링크(O의 방, 자리 표 13) → 목록 카드
 		test.skip(browserName === 'webkit', 'WebKit은 Tab이 링크를 건너뛴다(기기 설정)');
 		await openSeason(page);
 		const back = await backArrow(page);
@@ -309,12 +311,21 @@ test.describe('yard link', () => {
 		await page.keyboard.press('Tab');
 		await expect(yardLink(page)).toBeFocused();
 		await page.keyboard.press('Tab');
+		const third = await page.evaluate(() => {
+			const a = document.activeElement;
+			const href = a instanceof HTMLAnchorElement ? decodeURIComponent(new URL(a.href).pathname) : null;
+			return { href, text: a?.textContent ?? '', inArticle: !!a?.closest('article, [role="article"]') };
+		});
+		expect(third.href, '셋째 초점은 O의 방으로 가는 주인 줄 링크').toBe(`/azit/${O}`);
+		expect(third.text, '주인 줄(닉네임 글이 든 링크)').toContain(O);
+		expect(third.inArticle, '주인 줄은 답 카드가 아니다').toBe(false);
+		await page.keyboard.press('Tab');
 		const inFirst = await page.evaluate(() => {
 			const a = document.activeElement;
 			const first = document.querySelector('article, [role="article"]');
 			return !!a && !!first && (a === first || first.contains(a));
 		});
-		expect(inFirst, '셋째 초점은 첫 답 카드 안').toBe(true);
+		expect(inFirst, '넷째 초점은 첫 답 카드 안').toBe(true);
 	});
 
 	test('back_bar_title_does_not_push_the_yard_link_and_is_cut_with_an_ellipsis', async ({ page }) => {
@@ -356,7 +367,9 @@ test.describe('loading and failure', () => {
 		api.on('GET /invites/{code}/summary', (call, a) => ({ ...a.defaultReply(call), delayMs: 4000 }));
 		api.on('GET /invites/{code}/answers', (call, a) => ({ ...a.defaultReply(call), delayMs: 4000 }));
 		await page.goto(seasonPath(O, CODE_XMAS));
-		await expect(page.getByText(/불러오는 중/).first()).toBeVisible();
+		// 12-22 #714(flows 0-17): 본문 불러오기는 점만, 보이는 글 없음. 화면 읽기의 "불러오는 중"으로 불러오는 중을 안다
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중' }).toBe(true);
+		expect(await visibleTextsMatching(page, LOADING_SEEN), '보이는 불러오기 글 없음').toEqual([]);
 		await expect(yardLink(page)).toHaveCount(0);
 		await expect(h1(page).filter({ visible: true })).toHaveCount(0);
 		await expect(page.getByText(SHORT)).toHaveCount(0);
@@ -370,7 +383,7 @@ test.describe('loading and failure', () => {
 		const api = await installApi(page, { loggedIn: true, ...longWorld(SHORT) });
 		api.on('GET /invites/{code}/summary', (call, a) => ({ ...a.defaultReply(call), delayMs: 2500 }));
 		await page.goto(seasonPath(O, CODE_XMAS));
-		await expect(page.getByText(/불러오는 중/).first()).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중' }).toBe(true);
 		const before = (await bandStrip(page)).lineTop;
 		await expect(h1(page)).toHaveText(SHORT, { timeout: 8000 });
 		const after = (await bandStrip(page)).lineTop;
@@ -386,7 +399,9 @@ test.describe('loading and failure', () => {
 			api.on('GET /invites/{code}/summary', () => ({ ...reply }));
 			await page.goto(seasonPath(O, CODE_XMAS));
 			await expect.poll(() => api.callsTo('GET /invites/{code}/summary').length).toBeGreaterThan(0);
-			await expect(page.getByText(/불러오는 중/)).toHaveCount(0, { timeout: 8000 });
+			await expect
+				.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중이 끝났다', timeout: 8000 })
+				.toBe(false);
 			await expect(yardLink(page)).toHaveCount(0);
 			await expect(page.getByText(SHORT)).toHaveCount(0);
 			const s = await bandStrip(page);

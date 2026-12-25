@@ -61,6 +61,7 @@ from sqlalchemy import (
     Uuid,
     and_,
     any_,
+    case,
     exists,
     false,
     func,
@@ -84,7 +85,7 @@ from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
 from app.features.answers import rules
-from app.features.seasons import SeasonView, is_revealed, view_of
+from app.features.seasons import SeasonView, contribute_closes_at, is_revealed, view_of
 from app.invite_codes import format_invite_code
 
 _BODY_MAX: Final = 2000
@@ -144,6 +145,11 @@ class _QuestionTally:
 
     question_id: uuid.UUID
     has_mine: bool
+    # #737. 보탠 사람의 지금 닉네임(보탠 질문이 아니거나 계정을 지웠으면 None), 내가 보탠 질문인지,
+    # 내가 보탠 질문의 답 있음(남이 보탠 질문이면 None, 개수는 어디에도 없다).
+    added_by_nickname: str | None = None
+    added_by_me: bool = False
+    locked: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -172,6 +178,9 @@ class SummaryResult:
     participant: bool
     summary: _SeasonSummary | None
     reveal_seen: bool  # 이 시즌과 보는 계정의 연출 본 기록이 있는지(#76 3덩어리)
+    can_contribute: bool = False  # #737: 이미 읽은 값으로 계산한다(새 문장 없음)
+    # #737: `can_contribute`가 true일 때만 그 시즌의 보태기 마감, 아니면 None(같은 시즌 값).
+    contribute_closes_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -211,6 +220,24 @@ def parse_body(raw: object) -> str | None:
 def _revealed(reveal_at: datetime, now: datetime, roster_fixed_at: datetime | None) -> bool:
     """공개인가: 고정된 시즌(#173)이거나 `now >= reveal_at`. 정의는 seasons의 `is_revealed`다."""
     return is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
+
+
+def _can_contribute(
+    season: SeasonView,
+    now: datetime,
+    *,
+    roster_fixed_at: datetime | None,
+    is_owner: bool,
+    participant: bool,
+) -> bool:
+    """`viewer.can_contribute`(#737): 주인이 아닌 참여자, 공개 전, 열린 시즌, 보태기 마감 전."""
+    return (
+        participant
+        and not is_owner
+        and not season.closed
+        and not _revealed(season.reveal_at, now, roster_fixed_at)
+        and now < contribute_closes_at(season.reveal_at, season.contribute_deadline)
+    )
 
 
 def season_lock_key(season_id: uuid.UUID) -> int:
@@ -470,6 +497,7 @@ _MINE: Final = "mine"
 _PERSON: Final = "person"
 _COUNT: Final = "count"
 _SEEN: Final = "seen"
+_ADDED: Final = "added"
 
 
 def _can_view_sql(is_owner: bool, is_participant: ColumnElement[bool]) -> ColumnElement[bool]:
@@ -491,6 +519,11 @@ def _viewer_facts(
       아래 `person`·`count`를 고른다.
     - `person`: 볼 수 있는 계정(주인 또는 참여자)일 때만, 함께한 사람마다 한 행(닉네임·아이콘).
     - `count`: 볼 수 있는 계정이 아닐 때만 한 행, 함께한 사람 수. 닉네임·아이콘은 나오지 않는다.
+    - `added`(#737): 볼 수 있는 계정일 때만, 이 시즌의 보탠 질문마다 한 행(`question_id`,
+      보탠 사람의 지금 닉네임, `is_me`, `hidden` 자리에 `locked`). `locked`(그 질문의 답 있음)는
+      보는 계정이 보탠 질문일 때만 `EXISTS`로 계산하고 아니면 `NULL`이다: `CASE`가 남의 질문의
+      답 있음을 계산하지도 결과 행에 싣지도 않는다. 개수는 만들지 않는다. 질문 수와 상관없이
+      문장 하나다.
     - `seen`: 이 시즌과 보는 계정의 연출 본 기록(`reveal_seen`)이 있으면 한 행. 볼 수 있는지와
       상관없다(계약 `viewer.reveal_seen`). 기본 키 두 열로 찾는다(계정당 행이 적어 플래너는
       `ix_reveal_seen_user_id`를 고르기도 한다).
@@ -544,6 +577,29 @@ def _viewer_facts(
         .select_from(people)
         .having(~viewable),
         select(
+            literal(_ADDED, Text),
+            Question.id,
+            case(
+                (
+                    Question.added_by_user_id == user_id,
+                    exists().where(Answer.question_id == Question.id),
+                ),
+                else_=null().cast(Boolean),
+            ).label("hidden"),
+            select(User.nickname)
+            .where(User.id == Question.added_by_user_id)
+            .correlate(Question)
+            .scalar_subquery(),
+            no_text,
+            *no_icon,
+            Question.added_by_user_id == user_id,
+            null().cast(Integer),
+        ).where(
+            Question.season_id == season.id,
+            Question.added_by_user_id.is_not(None),
+            viewable,
+        ),
+        select(
             literal(_SEEN, Text),
             no_id,
             no_bool,
@@ -583,9 +639,41 @@ async def read_summary(
     people = _by_nickname_key(
         (r.nickname, r.nickname_key, _icon_of(r), bool(r.is_me)) for r in rows if r.kind == _PERSON
     )
-    questions = tuple(_QuestionTally(q.id, q.id in mine) for q in view.questions)
+    added = {r.question_id: r for r in rows if r.kind == _ADDED}
+    questions = tuple(_tally(q.id, q.id in mine, added.get(q.id)) for q in view.questions)
     summary = _SeasonSummary(questions, people)
-    return SummaryResult(view, len(people), is_owner, participant, summary, seen)
+    can_contribute = _can_contribute(
+        view,
+        now,
+        roster_fixed_at=season.roster_fixed_at,
+        is_owner=is_owner,
+        participant=participant,
+    )
+    return SummaryResult(
+        view,
+        len(people),
+        is_owner,
+        participant,
+        summary,
+        seen,
+        can_contribute=can_contribute,
+        contribute_closes_at=(
+            contribute_closes_at(season.reveal_at, season.contribute_deadline)
+            if can_contribute
+            else None
+        ),
+    )
+
+
+def _tally(question_id: uuid.UUID, has_mine: bool, added: Any | None) -> _QuestionTally:
+    """요약의 질문 하나. `added`는 그 질문의 `_ADDED` 행(보탠 질문이 아니면 None)."""
+    if added is None:
+        return _QuestionTally(question_id, has_mine)
+    mine = bool(added.is_me)
+    # `locked`는 내가 보탠 질문에서만 값이다(`_viewer_facts`의 `CASE`가 남의 질문에는 NULL).
+    return _QuestionTally(
+        question_id, has_mine, added.nickname, mine, bool(added.hidden) if mine else None
+    )
 
 
 async def list_answer_page(

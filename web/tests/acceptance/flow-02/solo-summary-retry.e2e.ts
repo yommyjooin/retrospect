@@ -43,7 +43,10 @@ const retryButton = (p: Page) => questionSheet(p).getByRole('button', { name: RE
 const failedLine = (p: Page) => questionSheet(p).getByText(FAILED_LINE, { exact: true });
 const anyWriteRow = (p: Page) => questionSheet(p).getByRole('button', { name: /, 쓰기$/ });
 const row = (p: Page, text: string, chip: '쓰기' | '내 답 보기') =>
-	questionSheet(p).getByRole('button', { name: `${text}, ${chip}`, exact: true });
+	questionSheet(p).getByRole('button', {
+		name: `${text}, ${chip}`,
+		exact: true
+	});
 /** 마당 머리 ←(flows 2 "마당 구성", ../flow-02/helpers.ts backButton) */
 const yardBack = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
 /** 시즌 탭 카드: 링크 하나, 이름 "{시즌 이름}, {공개 칩}[, 내가 만듦]"(web-client.md 적용(#260) 2) */
@@ -94,8 +97,18 @@ async function setupSolo(page: Page): Promise<Solo> {
 	const api = await installApi(page, {
 		loggedIn: true,
 		seasons: [
-			{ visibility: 'private', code: CODE_A, title: TITLE_A, questions: QUESTIONS_A },
-			{ visibility: 'private', code: CODE_B, title: TITLE_B, questions: QUESTIONS_B }
+			{
+				visibility: 'private',
+				code: CODE_A,
+				title: TITLE_A,
+				questions: QUESTIONS_A
+			},
+			{
+				visibility: 'private',
+				code: CODE_B,
+				title: TITLE_B,
+				questions: QUESTIONS_B
+			}
 		]
 	});
 	const a = api.owned.find((s) => s.invite_code === CODE_A);
@@ -134,8 +147,14 @@ async function setupSolo(page: Page): Promise<Solo> {
 		const reply = fake.defaultReply(call);
 		if (reply.status !== 200) return reply;
 		const body = reply.body as {
-			viewer: { is_owner: boolean; is_participant: boolean; reveal_seen: boolean };
-			summary: { questions: { question_id: string; has_mine: boolean }[] } | null;
+			viewer: {
+				is_owner: boolean;
+				is_participant: boolean;
+				reveal_seen: boolean;
+			};
+			summary: {
+				questions: { question_id: string; has_mine: boolean }[];
+			} | null;
 		};
 		body.viewer.is_participant = true;
 		body.viewer.reveal_seen = true;
@@ -269,9 +288,14 @@ test.describe('solo season owner retry after the summary failed (#447)', () => {
 		await expect.poll(() => pathOf(page)).toBe(`/i/${CODE_B}`);
 		await expectSheetOfB(page);
 		// B의 내 답을 열면 B의 본문이다(A의 답이 섞이지 않는다)
-		// #479: "내 답"은 내 답 읽기를 연다. [고치기]를 누르면 입력칸이 B의 본문이다
+		// #479: "내 답"은 내 답 읽기를 연다. 글 칸을 누르면(12-22 #691) 입력칸이 B의 본문이다
 		await row(page, QUESTIONS_B[1]!.text, '내 답 보기').click();
-		await page.getByRole('button', { name: '고치기', exact: true }).click();
+		await page
+			.locator('textarea')
+			.or(page.getByRole('article', { name: '내 답', exact: true }))
+			.first()
+			.click();
+		await expect(paper(page)).toBeFocused();
 		await expect(paper(page)).toHaveValue(MINE_B);
 	});
 
@@ -288,7 +312,11 @@ test.describe('solo season owner retry after the summary failed (#447)', () => {
 		await expect(failedLine(page)).toBeVisible();
 		await expect(retryButton(page)).toBeVisible();
 		await expect(anyWriteRow(page)).toHaveCount(0);
-		await expect(questionSheet(page).getByRole('button', { name: /, (내 답 고치기|내 답 보기)$/ })).toHaveCount(0);
+		await expect(
+			questionSheet(page).getByRole('button', {
+				name: /, (내 답 고치기|내 답 보기)$/
+			})
+		).toHaveCount(0);
 		for (const x of QUESTIONS_A) await expect(questionSheet(page).getByText(x.text)).toHaveCount(0);
 	});
 

@@ -1,9 +1,9 @@
 <!--
   시즌 탭(web-client.md 1-2 `/seasons`, flows 14, design/current/flow-14-season-tab.md 14-1–14-4, 이슈 #260).
   위: 제목 "시즌" + 버튼 둘(주 "새 시즌 만들기", 보조 "초대 코드로 들어가기"). 로딩·실패 중에도 쓸 수 있다.
-  아래(상태 하나): 불러오는 중(점 셋, role=status aria-busy, 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
+  아래(상태 하나): 불러오는 중(`ScreenDots`: 뷰포트 가운데 점 셋, 보이는 글 없음, 화면 읽기 "불러오는 중". 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
   빈 상태(눈 마당 + 트리 + 말풍선) / "참여 중" 카드 목록(공개일 가까운 순, 카드 = 링크 하나).
-  숫자(남은 날·사람 수·답 수·시즌 수)는 그리지 않는다. 닫힌 시즌(`closed`)은 칩 "닫힘"(점선 테두리, #360). 401은 onunauthorized(웹 첫 주소로).
+  숫자(남은 날·사람 수·답 수·시즌 수)는 그리지 않는다. 닫힌 시즌(`closed`)은 칩 "답 받기 멈춤"(점선 테두리, #360). 401은 onunauthorized(웹 첫 주소로).
   여러 페이지 중 하나라도 실패하면 받은 카드를 버리고 실패 화면. 다시 시도는 첫 페이지부터(PM 정리 13).
   아래 탭 바는 라우트가 얹는다(이 화면은 탭 높이만큼 아래를 비운다).
 -->
@@ -12,9 +12,10 @@
 	import { resolve } from '$app/paths';
 	import { CENTER_Y, cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import { commonMessages, type LoadFailure } from '#lib/ui/messages.js';
-	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
+	import { cachedSeasonList, cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
 	import { messages } from './messages';
 
 	let {
@@ -31,24 +32,33 @@
 	} = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed'; reason: LoadFailure } | { kind: 'ready'; cards: SeasonCard[] };
-	let view = $state<View>(untrack(() => (blocked ? { kind: 'failed', reason: 'no_response' } : { kind: 'loading' })));
+	/** 처음 보이는 것: 받아 둔 목록이 있으면 그것(목록 캐시, 뒤에서 다시 받는다), 없으면 불러오는 중 */
+	function first(): View {
+		if (blocked) return { kind: 'failed', reason: 'no_response' };
+		const kept = cachedSeasonList();
+		return kept ? { kind: 'ready', cards: kept } : { kind: 'loading' };
+	}
+	let view = $state<View>(untrack(first));
 	/** 뒤늦게 온 이전 요청의 결과를 버린다 */
 	let token = 0;
 
-	async function load() {
+	/** `quiet`: 받아 둔 목록을 보이는 채로 뒤에서 다시 받는다. 실패해도 알리지 않고 받아 둔 목록을 그대로 둔다 */
+	async function load(quiet = false) {
 		const mine = (token += 1);
-		view = { kind: 'loading' };
+		if (!quiet) view = { kind: 'loading' };
 		const res = await loadSeasonList();
 		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 새 세션 뒤의 옛 401은 `send`가 거른다(계약 15)
 		if (res.kind === 'unauthorized') onunauthorized();
 		if (mine !== token) return;
 		if (res.kind === 'unauthorized') return;
-		if (res.kind === 'failed') view = { kind: 'failed', reason: res.reason };
+		if (res.kind === 'failed') {
+			if (!quiet) view = { kind: 'failed', reason: res.reason };
+		}
 		else view = { kind: 'ready', cards: res.cards };
 	}
 
 	onMount(() => {
-		if (!blocked) void load();
+		if (!blocked) void load(view.kind === 'ready');
 		return () => (token += 1);
 	});
 
@@ -68,15 +78,12 @@
 	</div>
 
 	{#if view.kind === 'loading'}
-		<div class="body" role="status" aria-busy="true">
-			<div class="wait" aria-hidden="true"><i></i><i></i><i></i></div>
-			<span class="sr-only">{messages.tab.loading}</span>
-		</div>
+		<ScreenDots srLabel={messages.tab.loading} />
 	{:else if view.kind === 'failed'}
 		<div class="body">
 			<div class="failbox" role="alert">
 				<p>{messages.tab.loadFailed}</p>
-				<button type="button" class="btn ghostline full" onclick={blocked ? blocked.retry : load}>{commonMessages.retry}</button>
+				<button type="button" class="btn ghostline full" onclick={blocked ? blocked.retry : () => void load()}>{commonMessages.retry}</button>
 			</div>
 		</div>
 	{:else if view.cards.length === 0}
@@ -152,7 +159,6 @@
 	.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	/* 보조: 투명 + 바탕 위 글자색 테두리(웹 첫 주소 화면의 보조와 같은 모양) */
 	.ghostline {
@@ -189,8 +195,10 @@
 		border-radius: var(--r);
 		background: var(--paper);
 		color: var(--tx);
-		box-shadow: var(--shadow);
 		text-decoration: none;
+	}
+	.card:active {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.ic {
 		flex: none;
@@ -239,35 +247,6 @@
 		font: var(--t-title);
 		color: var(--tx-meta);
 	}
-	/* 불러오는 중: 점 셋 */
-	.wait {
-		display: flex;
-		justify-content: center;
-		gap: 10px;
-		padding: 48px 0;
-	}
-	.wait i {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--on-bg);
-		animation: blink 1s ease-in-out infinite;
-	}
-	.wait i:nth-child(2) {
-		animation-delay: 0.2s;
-	}
-	.wait i:nth-child(3) {
-		animation-delay: 0.4s;
-	}
-	@keyframes blink {
-		0%,
-		100% {
-			opacity: 0.25;
-		}
-		50% {
-			opacity: 1;
-		}
-	}
 	.failbox {
 		display: flex;
 		flex-direction: column;
@@ -309,7 +288,7 @@
 		color: var(--tx);
 		font: var(--t-body-strong);
 		text-align: center;
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		pointer-events: none;
 	}
 	/* 꼬리: 트리를 가리킨다(design/current/flow-14-season-tab.md "구현 기준") */

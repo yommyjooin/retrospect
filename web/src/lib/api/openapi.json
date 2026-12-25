@@ -298,6 +298,21 @@
         "title": "CommentList",
         "type": "object"
       },
+      "ContributedQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id"
+        ],
+        "title": "ContributedQuestion",
+        "type": "object"
+      },
       "CurrentUser": {
         "additionalProperties": false,
         "properties": {
@@ -1018,6 +1033,25 @@
         "title": "LoginResult",
         "type": "object"
       },
+      "Methods": {
+        "additionalProperties": false,
+        "properties": {
+          "kakao": {
+            "title": "Kakao",
+            "type": "boolean"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "phone",
+          "kakao"
+        ],
+        "title": "Methods",
+        "type": "object"
+      },
       "MyAzit": {
         "additionalProperties": false,
         "properties": {
@@ -1220,7 +1254,7 @@
             "type": "boolean"
           },
           "contribute_closes_at": {
-            "description": "질문 보태기 마감 = reveal_at - 72시간",
+            "description": "질문 보태기 마감(#737): 주인이 정한 시각과 reveal_at 중 이른 것. 정하지 않았으면 reveal_at",
             "format": "date-time",
             "title": "Contribute Closes At",
             "type": "string"
@@ -1417,9 +1451,37 @@
       "QuestionSummary": {
         "additionalProperties": false,
         "properties": {
+          "added_by_me": {
+            "title": "Added By Me",
+            "type": "boolean"
+          },
+          "added_by_nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "보탠 질문이면 보탠 사람의 지금 닉네임",
+            "title": "Added By Nickname"
+          },
           "has_mine": {
             "title": "Has Mine",
             "type": "boolean"
+          },
+          "locked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "내가 보탠 질문이면 그 질문의 답 있음. 남이 보탠 질문은 null",
+            "title": "Locked"
           },
           "question_id": {
             "format": "uuid",
@@ -1429,7 +1491,10 @@
         },
         "required": [
           "question_id",
-          "has_mine"
+          "has_mine",
+          "added_by_nickname",
+          "added_by_me",
+          "locked"
         ],
         "title": "QuestionSummary",
         "type": "object"
@@ -1496,7 +1561,7 @@
             "type": "boolean"
           },
           "contribute_closes_at": {
-            "description": "질문 보태기 마감 = reveal_at - 72시간",
+            "description": "질문 보태기 마감(#737): 주인이 정한 시각과 reveal_at 중 이른 것. 정하지 않았으면 reveal_at",
             "format": "date-time",
             "title": "Contribute Closes At",
             "type": "string"
@@ -1671,6 +1736,18 @@
       "SeasonQuestion": {
         "additionalProperties": false,
         "properties": {
+          "added_by_nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "보탠 질문이면 보탠 사람의 지금 닉네임. 아니면 null(#737)",
+            "title": "Added By Nickname"
+          },
           "answer_phase": {
             "enum": [
               "before_reveal",
@@ -1727,7 +1804,8 @@
           "answer_phase",
           "zone",
           "archived",
-          "has_answers"
+          "has_answers",
+          "added_by_nickname"
         ],
         "title": "SeasonQuestion",
         "type": "object"
@@ -1830,6 +1908,24 @@
       "SummaryViewer": {
         "additionalProperties": false,
         "properties": {
+          "can_contribute": {
+            "description": "질문을 보탤 수 있는 계정이면 true(주인이 아닌 참여자, 공개 전, 마감 전)",
+            "title": "Can Contribute",
+            "type": "boolean"
+          },
+          "contribute_closes_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "can_contribute가 true이면 보태기 마감, 아니면 null(#737)",
+            "title": "Contribute Closes At"
+          },
           "is_owner": {
             "title": "Is Owner",
             "type": "boolean"
@@ -1847,7 +1943,9 @@
         "required": [
           "is_owner",
           "is_participant",
-          "reveal_seen"
+          "reveal_seen",
+          "can_contribute",
+          "contribute_closes_at"
         ],
         "title": "SummaryViewer",
         "type": "object"
@@ -2556,6 +2654,25 @@
           }
         },
         "summary": "Me"
+      }
+    },
+    "/auth/methods": {
+      "get": {
+        "description": "켜진 로그인 방법(#649). 인증·DB·문자·카카오 없이 `app.state.auth`만 읽는다.",
+        "operationId": "auth_methods_auth_methods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Methods"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Auth Methods"
       }
     },
     "/auth/otp/request": {
@@ -3634,6 +3751,364 @@
           }
         },
         "summary": "Create"
+      }
+    },
+    "/invites/{code}/questions": {
+      "post": {
+        "operationId": "contribute_question_invites__code__questions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "text": {
+                    "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
+                    "type": "string"
+                  },
+                  "zone": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "past",
+                          "present",
+                          "future"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "없거나 null이면 present. 그 구역의 맨 끝에 놓인다"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "title": "NewSeasonQuestion",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributedQuestion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, `question_text_blocked`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`, `not_contributor`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Contribute Question"
+      }
+    },
+    "/invites/{code}/questions/{question_id}": {
+      "delete": {
+        "operationId": "delete_contributed_question_invites__code__questions__question_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, `question_text_blocked`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`, `not_contributor`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Delete Contributed Question"
+      },
+      "patch": {
+        "operationId": "change_contributed_question_invites__code__questions__question_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "description": "키 묶음이 정확히 `{text}`, `{zone}`, `{text, zone}` 중 하나",
+                "properties": {
+                  "text": {
+                    "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
+                    "type": "string"
+                  },
+                  "zone": {
+                    "enum": [
+                      "past",
+                      "present",
+                      "future"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "title": "ContributedQuestionChange",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, `question_text_blocked`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`, `not_contributor`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Change Contributed Question"
       }
     },
     "/invites/{code}/reveal-seen": {
@@ -5063,6 +5538,18 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "contribute_closes_at": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "참여자가 질문을 보탤 수 있는 마감(#737). 없거나 null이면 공개 때까지. 지금보다 늦고 reveal_at 이하"
+                  },
                   "question_set": {
                     "anyOf": [
                       {
@@ -5195,7 +5682,7 @@
                 }
               }
             },
-            "description": "`invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`"
+            "description": "`invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`, `invalid_contribute_closes_at`"
           },
           "401": {
             "content": {
@@ -5608,6 +6095,132 @@
           }
         },
         "summary": "Close Season"
+      }
+    },
+    "/seasons/{season_id}/contribute-closes-at": {
+      "put": {
+        "operationId": "change_contribute_closes_at_seasons__season_id__contribute_closes_at_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "title": "Season Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "contribute_closes_at": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "UTC 오프셋 포함 ISO 8601. null이면 공개 때까지. 지금보다 늦고 reveal_at 이하"
+                  }
+                },
+                "required": [
+                  "contribute_closes_at"
+                ],
+                "title": "ContributeClosesAtChange",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_contribute_closes_at`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_revealed`, `season_closed`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Change Contribute Closes At"
       }
     },
     "/seasons/{season_id}/past-season-at": {

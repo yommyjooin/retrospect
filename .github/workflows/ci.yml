@@ -15,7 +15,8 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # 초안 run과 준비된 run을 다른 묶음으로 둔다. 같은 묶음이면 거의 동시에 온 초안 push run이 ready_for_review run을 취소해, e2e가 건너뜀인 채 PR이 통과로 보였다(12-24, #726 #731).
+  group: ci-${{ github.ref }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -290,6 +291,9 @@ jobs:
         run: npm run test:acceptance
       - name: 빌드 (index.html, _headers)
         if: steps.detect.outputs.present == 'true'
+        env:
+          # 빌드는 API 주소를 꼭 받는다(#658). 실제 운영 값은 배포 때 넣는다(deploy.md). 여기는 형식 검사용 값이다.
+          VITE_API_BASE_URL: https://api.example.test
         run: |
           npm run build
           test -f build/index.html
@@ -313,8 +317,10 @@ jobs:
   # 워커 4개(#577): 공개 레포 ubuntu 러너는 vCPU 4개인데 Playwright 기본값(코어의 절반)은 2개다.
   # 워커 4개·샤드 4개(PR #580 run 50324797564): 7.9, 9.8, 7.9, 11.4분(job 12분 3초). 테스트별 시간으로 나눠 보면 샤드 5개는 가장 긴 샤드가 약 9분이다.
   # 테스트마다 걸린 시간은 pw-results-N 산출물(JSON)에 남는다. 샤드 균형을 다시 볼 때 쓴다.
+  # 샤드 5 → 7(PR #778): 가장 긴 샤드가 19분(run 51779947652), 다음 run 둘에서 20분 제한에 걸려 취소됐다(51782313223, 51782376923).
+  # 테스트 시간의 합이 259분(51756355344)에서 301분(51779947652)으로 늘었다. 마당 시험만이 아니라 고르게 늘어, #765의 움직임과 러너 속도 차이를 가르지 못했다.
   web-e2e:
-    name: web e2e (${{ matrix.shard }}/5)
+    name: web e2e (${{ matrix.shard }}/7)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
@@ -322,7 +328,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     defaults:
       run:
         working-directory: web
@@ -366,6 +372,7 @@ jobs:
             grep -q "acceptance/flow-01c/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/analytics/invite-leak.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
           for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed solo-summary-retry; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -381,8 +388,12 @@ jobs:
           for f in reveal-run reveal-once crowd seats; do
             grep -q "acceptance/flow-03-reveal/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 공개 후 마당 얼굴·연출 사람 = summary.participants(#679)
+          for f in yard-faces reveal-walk before-reveal; do
+            grep -q "acceptance/reveal-participants/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 흐름 04(#171)
-          for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons invite-share; do
+          for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons invite-share question-drag; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 시즌 탭(#260, 닫힌 시즌 카드 #360)
@@ -405,8 +416,8 @@ jobs:
           for f in room states season entry principles slash-nickname yard-link; do
             grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513)
-          for f in tabs room shelf arrival keepsake-line logout principles; do
+          # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513), 시작하기 두 카드(#644)
+          for f in tabs room shelf arrival keepsake-line logout principles start-cards; do
             grep -q "acceptance/azit-tab/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 읽기 시트 (나)·[함께한 사람] 사람 아래 답 목록(#459, #460)
@@ -433,13 +444,22 @@ jobs:
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 종이 글쓰기 Esc = 닫기 ×(#448)
           grep -q 'acceptance/writer-esc/writer-esc.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
-          # 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#458 12-17)
-          for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm replace-confirm-401; do
+          # 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#458 12-17),
+          # 글 칸을 눌러 고치기·저장 중·⋯ 메뉴 상자·초점 색·시트 높이(#691)
+          for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm replace-confirm-401 tap-to-edit save-states more-menu-box focus-color sheet-height; do
             grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 버튼 그림자·떠 있는 것·단추 크기와 시트 높이 규칙(#691 조각 A)
+          for f in shadow floating size-and-sheet input-height; do
+            grep -q "acceptance/button-rules/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 마당 내 답 지우기(#525)
           for f in flow window-lines failures same-window; do
             grep -q "acceptance/madang-delete/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 답 동작 메뉴 짧은 탭·포인터로 엶 포커스·메뉴 밖 누름·Tab(#700)
+          for f in tap touch-phases press keys tab bare-click outside-press; do
+            grep -q "acceptance/answer-menu/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
           grep -q 'acceptance/tab-title/tab-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
@@ -473,21 +493,51 @@ jobs:
           for f in branches everywhere nickname nickname-same profile screen; do
             grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567)
-          for f in mine visit season-band wide room-height; do
+          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567), 머리 "나의 아지트"·남의 방 ← 흰색(#644), 내 아지트 머리 닉네임(#677)
+          for f in mine visit season-band wide room-height head-644 head-677; do
             grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아지트 주인 말풍선(#552), 말풍선 멈춤(#593)
-          for f in delete-line hidden mine pause principles save sheet visit; do
+          # 아지트 주인 말풍선(#552), 말풍선 멈춤(#593), 단추 자리·그림자 1px(#644)
+          for f in buttons delete-line hidden mine pause principles save shadow sheet visit; do
             grep -q "acceptance/azit-bubble/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 아지트 12-22(#691): 안내 말풍선 한 번 재생·멈춤 단추 조건, 쓰기 안내 숨김, 기념품 카드 누름, 엽서 이름 줄과 우표
+          for f in card hint play postcard; do
+            grep -q "acceptance/azit-691/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do
             grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 초대장 보내기(#737): 카드, 입구, 링크 미리보기, 로그인이 바뀜, 공유
+          for f in card entries og session share; do
+            grep -q "acceptance/invite-card/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 터치 기기 날짜·시각 줄(#746): 진짜 칸이 줄을 덮는지
+          for f in computer rows; do
+            grep -q "acceptance/date-time-touch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 시즌 만들기 다듬기(#675): 질문 목록(#737 안 A, 두 번 누름 #732), 시즌 이름 칸, 요약, 고른 카드, 3단계 모양
+          for f in chosen-card edit-create edit-manage list-double-press season-name step3-look summary; do
+            grep -q "acceptance/create-polish/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 공개 전 마당의 움직임(#765)
+          for f in sheets-and-bubbles small-screen stars who-and-stop; do
+            grep -q "acceptance/before-reveal-motion/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 남기기 401 뒤 다른 계정(#757)
+          grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          # 열어 둔 마당에서 로그인이 바뀜(#754)
+          for f in invite-404 late-replies leave-login other-tab owner-of-text solo; do
+            grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 둘러보기 말풍선(#462)
           for f in before after; do
             grep -q "acceptance/yard-tour/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 초대 말풍선 본문 시즌 상태별(#717)
+          for f in bubble-body; do
+            grep -q "acceptance/invite-after-reveal/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
@@ -497,6 +547,30 @@ jobs:
           for f in screens sheet toast widths scene-scale; do
             grep -q "acceptance/center-column/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 마당 불러오기 점·트리 반짝 쉼(#691)
+          for f in loading-dots small-dots tree-pulse tree-focus; do
+            grep -q "acceptance/yard-loading/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #714 1차 묶음(연출 자리·나 고리·안내 줄·불러오기 점·기념품 이름·내 답 칩)
+          for f in keepsake-name loading-center read-sheet-chip reveal-ask-line reveal-me-ring reveal-seats; do
+            grep -q "acceptance/feedback-714/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #714 2차 묶음(읽기 시트 접힌 줄·함께한 사람 미리보기·얼굴 → 아지트·아직 못 보는 아지트)
+          for f in read-sheet-rows people-preview azit-links no-link before-reveal-bubble azit-locked; do
+            grep -q "acceptance/feedback-714-w2/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #714 2차 묶음 장면(트리 칸 고리·살아 있는 마당·마당 정지 단추·아지트 창밖·기념품 반짝)
+          for f in azit-window keepsake-room living-yard tree-ring yard-pause; do
+            grep -q "acceptance/feedback-714-scene/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #730 12-23 미리 보기 피드백 A·B 묶음(관리 표·안내 글·연필·질문 줄·나 고리·알약, 테마 칸·빈 이름 오류·이어진 누름·말풍선 시트 높이·나 고리 가운데·시작 카드)
+          for f in bubble-sheet-height create-double-press create-name-error create-theme manage-table-rows note-text-size pencil-beside-text question-row-gap read-sheet-me-ring read-sheet-me-ring-3b1 start-cards-shape write-pill-2a; do
+            grep -q "acceptance/feedback-730/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # #714 1b 묶음(아지트 불러오기 점·공개일 질문 말풍선 없음·목록 캐시·도착 엽서)
+          for f in arrival-postcard azit-loading list-cache list-cache-accounts list-cache-changes list-cache-edits list-cache-more reveal-bubble; do
+            grep -q "acceptance/feedback-714b/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
@@ -504,7 +578,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: |
           nproc
-          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/5 --reporter=github,json
+          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/7 --reporter=github,json
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
         with:
@@ -526,11 +600,12 @@ jobs:
   # macOS 러너에서 돈다. Linux(GTK·WPE) WebKit은 버튼을 누르면 포커스를 옮겨 #304를 재현하지 못한다(버림 PR #413: ubuntu 96 passed, macOS 13 failed).
   # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
   # 샤드 2개(#595 #588): 939개가 보통 11.6–14.6분인데, 느린 러너에서는 19.3분이 걸려 20분 제한에 닿아 취소됐다(main run 50338887552).
-  # 샤드 하나가 약 절반이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
+  # 샤드 3개(PR #778): 2개일 때 보통 15–17분, 느린 때 20분 제한에 걸려 둘 다 취소됐다(run 51782376923).
+  # 샤드 하나가 약 3분의 1이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
   # 남은 위험: 샤드마다 macOS 러너를 받아야 한다. 12-17에 GitHub이 macOS 러너를 약 15분 주지 못해 job이 취소됐다
   # ("capacity constraints", main run 50028741714, 50062122890). 그때는 한 시간대 전체가 부족했다. 다시 나오면 새 이슈(run 번호와 시간대)로 남긴다.
   web-e2e-webkit:
-    name: web e2e (WebKit 390 ${{ matrix.shard }}/2)
+    name: web e2e (WebKit 390 ${{ matrix.shard }}/3)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: macos-latest
@@ -538,7 +613,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: web
@@ -557,7 +632,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: >-
-          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/2 --reporter=github,json
+          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/3 --reporter=github,json
           tests/acceptance/ui/sheet.e2e.ts
           tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts
           tests/acceptance/visible.e2e.ts
@@ -566,6 +641,11 @@ jobs:
           tests/acceptance/closed-season
           tests/acceptance/diary
           tests/acceptance/date-time-desktop
+          tests/acceptance/date-time-touch
+          tests/acceptance/leave-other-account
+          tests/acceptance/login-change/leave-login.e2e.ts
+          tests/acceptance/login-change/other-tab.e2e.ts
+          tests/acceptance/login-change/owner-of-text.e2e.ts
           tests/acceptance/yard-tour
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts
@@ -574,6 +654,7 @@ jobs:
           tests/acceptance/azit-hanmadi
           tests/acceptance/writer-esc/writer-esc.e2e.ts
           tests/acceptance/my-answer/read-mode.e2e.ts
+          tests/acceptance/my-answer/tap-to-edit.e2e.ts
           tests/acceptance/azit-tab/tabs.e2e.ts
           tests/acceptance/madang-delete/flow.e2e.ts
           tests/acceptance/azit-layout
@@ -581,8 +662,20 @@ jobs:
           tests/acceptance/azit-bubble/sheet.e2e.ts
           tests/acceptance/azit-bubble/save.e2e.ts
           tests/acceptance/azit-bubble/pause.e2e.ts
+          tests/acceptance/azit-691/play.e2e.ts
+          tests/acceptance/azit-691/card.e2e.ts
           tests/acceptance/season-view/one-page.e2e.ts
           tests/acceptance/season-view/height.e2e.ts
+          tests/acceptance/auth-check-failure
+          tests/acceptance/answer-menu
+          tests/acceptance/create-polish/edit-create.e2e.ts
+          tests/acceptance/create-polish/list-double-press.e2e.ts
+          tests/acceptance/create-polish/season-name.e2e.ts
+          tests/acceptance/yard-loading/tree-focus.e2e.ts
+          tests/acceptance/feedback-737
+          tests/acceptance/contribute-737
+          tests/acceptance/invite-card/card.e2e.ts
+          tests/acceptance/invite-card/share.e2e.ts
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
         with:

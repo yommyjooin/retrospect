@@ -13,7 +13,6 @@ import {
 	field,
 	fieldValues,
 	fields,
-	guideButton,
 	moveButton,
 	moveButtons,
 	openMine,
@@ -33,7 +32,7 @@ test.beforeEach(async ({ context }) => {
 /** 빈 아지트에서 쓰기 시트를 연다 */
 async function openEmptySheet(page: Page) {
 	const m = await openMine(page, { bubbles: [], keepsakes: [] });
-	await guideButton(page).click();
+	await editButton(page).click();
 	const s = sheet(page);
 	await expect(s).toBeVisible();
 	return { ...m, s };

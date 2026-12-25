@@ -2,7 +2,7 @@
 // 명세: docs/design/flows/02-yard-before.md "내 답 미리보기"(질문 아래 내 답 두 줄 + "…", 줄바꿈은 빈칸 하나, 나만 보는 답은 앞에 회색
 // "나만 보는 답", 날짜·글자 수·개수 없음, 닫힌 시즌도, 서버가 준 내 답만·기기의 쓰던 글은 쓰지 않음), "내 답 미리보기 × 경계"
 // (고쳐 남김·다시 남기기 뒤 바로 바뀜, 로그인 전·내 답 없음 → 없음), 07-after-reveal.md "읽기 시트 [질문] × 내 답이 있는 질문 줄(접힘)"
-// (펼치면 숨김), "열린 시즌 × '내 답' 칩의 접근 이름"(미리보기는 aria-describedby, 나만 보는 답이면 앞에 "나만 보는 답, "),
+// (펼치면 숨김. #714부터 읽는 사람 접힌 줄에는 미리보기가 없다, C-714f), "열린 시즌 × '내 답' 칩의 접근 이름"(미리보기는 aria-describedby, 나만 보는 답이면 앞에 "나만 보는 답, "),
 // 요구사항 my-answer-read-edit.md "내 답 미리보기", 원칙(AGENTS.md: 공개일 전 남의 답은 서버가 내려주지 않는다, 화면도 그리지 않는다).
 // 모양 design/current/my-answer-479.md 3절. 문구 docs/content/my-answer-read-edit-copy.md 6·8b.
 // 테스트하지 않는 것: "…"의 모양(README "모호한 점"), 혼자 시즌.
@@ -15,7 +15,12 @@ import {
   type AnswerItem,
   type MineSeed,
 } from "../flow-02/fake-api";
-import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
+import {
+  expectOnSheet,
+  openSheet,
+  openYard,
+  questionSheet,
+} from "../flow-02/helpers";
 import { SAVED_ICON } from "../flow-01/fake-api";
 import {
   installApi as installAfterApi,
@@ -42,10 +47,10 @@ import {
   collapse,
   comesBefore,
   discardConfirm,
-  editButton,
   expectReadMode,
   leaveAgainIn,
-  leaveIn,
+  saveIn,
+  tapToEdit,
   mineChip,
   mineRow,
   newRow,
@@ -203,15 +208,15 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
     ).toBe(1);
   });
 
-  test("preview_is_updated_right_after_edit_and_leave", async ({ page }) => {
+  test("preview_is_updated_right_after_edit_and_save", async ({ page }) => {
     const api = await openBeforeSheet(page);
     await mineRow(page, q(0)).click();
     await expectReadMode(page, MY_Q0);
-    await editButton(page).click();
+    await tapToEdit(page);
     await appendText(page, " 그리고 털모자");
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
-    await openSheet(page);
+    await expectOnSheet(page);
     await expect(
       previewOf(questionSheet(page), `${MY_Q0} 그리고 털모자`),
     ).toBeVisible();
@@ -231,7 +236,7 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
     await privateMineRow(page, q(0)).click();
     await leaveAgainIn(page).click();
     await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
-    await openSheet(page);
+    await expectOnSheet(page);
     await expect(mineRow(page, q(0))).toBeVisible();
     await expect(previewOf(questionSheet(page), MY_Q0)).toBeVisible();
     expect(await questionSheet(page).innerText()).not.toContain(PRIVATE_MARK);
@@ -240,7 +245,7 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
   test("preview_shows_the_server_body_not_a_stopped_edit", async ({ page }) => {
     await openBeforeSheet(page);
     await mineRow(page, q(0)).click();
-    await editButton(page).click();
+    await tapToEdit(page);
     await appendText(page, " 남기지 않은 글");
     await closeEdit(page).click();
     await discardConfirm(page).click();
@@ -345,55 +350,43 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
 });
 
 test.describe("my answer preview in the read sheet after reveal (07 읽기 시트 [질문] 접힌 줄)", () => {
-  test("collapsed_row_shows_my_preview_and_unfolding_hides_it", async ({
+  test("a_readers_collapsed_rows_show_no_my_answer_preview_folded_or_unfolded_and_back", async ({
     page,
   }) => {
+    // #714 acceptance-change(C-714f): 앞 판 collapsed_row_shows_my_preview_and_unfolding_hides_it와
+    // read_sheet_preview_row_has_no_dates_or_counts(읽는 사람 접힌 줄에 내 답 미리보기)를 이 반례로 바꿨다.
+    // 07 "[질문] 칸: 접힌 줄과 펼침": 읽는 사람의 접힌 줄에는 칩·미리보기가 없다. 내 답은 펼친 줄 맨 위 카드로 본다.
     await installAfterApi(page, {
       seeds: standardSeeds(),
       revealSeenAt: SEEN_AT,
     });
     await openRevealedYard(page);
     await openReadSheet(page);
-    await expect(mineChip(page, qAfter(0))).toBeVisible();
-    const pv = previewOf(readSheet(page), BODY.meQ0);
-    await expect(pv.first(), "접힌 줄에 내 답 미리보기").toBeVisible();
-    await expect(mineChip(page, qAfter(0))).toHaveAccessibleDescription(
-      new RegExp(BODY.meQ0.slice(0, 5)),
+    await expect(foldRow(page, qAfter(0))).toHaveAttribute(
+      "aria-expanded",
+      "false",
     );
-    const handle = await pv.first().elementHandle();
-    if (!handle) throw new Error("미리보기 요소가 없다");
+    for (const body of [BODY.meQ0, BODY.meQ1]) {
+      await expect(
+        previewOf(readSheet(page), body).filter({ visible: true }),
+        `접힌 줄에 미리보기 없음: ${body}`,
+      ).toHaveCount(0);
+    }
+    await expect(mineChip(page, qAfter(0)), "칩 없음").toHaveCount(0);
     await foldRow(page, qAfter(0)).click();
     await expect(foldRow(page, qAfter(0))).toHaveAttribute(
       "aria-expanded",
       "true",
     );
-    await expect
-      .poll(() => handle.isVisible(), { message: "펼치면 미리보기를 숨긴다" })
-      .toBe(false);
     await foldRow(page, qAfter(0)).click();
     await expect(foldRow(page, qAfter(0))).toHaveAttribute(
       "aria-expanded",
       "false",
     );
     await expect(
-      previewOf(readSheet(page), BODY.meQ0).first(),
-      "접으면 다시 보인다",
-    ).toBeVisible();
-  });
-
-  test("read_sheet_preview_row_has_no_dates_or_counts", async ({ page }) => {
-    await installAfterApi(page, {
-      seeds: standardSeeds(),
-      revealSeenAt: SEEN_AT,
-    });
-    await openRevealedYard(page);
-    await openReadSheet(page);
-    const row = await rowTextAround(
-      previewOf(readSheet(page), BODY.meQ1).first(),
-      qAfter(1).text,
-    );
-    expect(row).toContain(qAfter(1).text);
-    expect(row).not.toMatch(/[0-9０-９]/);
+      previewOf(readSheet(page), BODY.meQ0).filter({ visible: true }),
+      "접어도 미리보기가 생기지 않는다",
+    ).toHaveCount(0);
   });
 
   test("private_only_person_read_sheet_preview_has_the_private_mark", async ({

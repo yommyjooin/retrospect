@@ -163,7 +163,7 @@
 		background: var(--paper);
 		color: var(--tx);
 		font: var(--t-body);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.tbub {

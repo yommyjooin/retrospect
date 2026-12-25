@@ -66,7 +66,7 @@ export function testIcon(n: number): Icon {
 
 export const OWNER_ICON: Icon = testIcon(3);
 
-/** SeasonDetail 질문: 정확히 일곱 키(seasons 계약 #280 archived·has_answers, #295 zone) */
+/** SeasonDetail 질문: 정확히 여덟 키(seasons 계약 #280 archived·has_answers, #295 zone, #737 added_by_nickname) */
 export interface SeasonQuestion {
 	id: string;
 	position: number;
@@ -75,6 +75,8 @@ export interface SeasonQuestion {
 	zone: Zone | null;
 	archived: boolean;
 	has_answers: boolean;
+	/** 보탠 사람의 닉네임. 시즌 주인 질문은 null(#737) */
+	added_by_nickname: string | null;
 }
 
 /** answers 계약 SeasonSummary.participants 항목 */
@@ -93,7 +95,7 @@ export interface SeasonDetail {
 	visibility: Visibility;
 	question_set: QuestionSet;
 	reveal_at: string;
-	/** reveal_at − 72시간 */
+	/** 보태기 마감(#737): 시즌 주인이 정한 시각과 reveal_at 중 이른 것. 정하지 않았으면 reveal_at */
 	contribute_closes_at: string;
 	/** reveal_at + 전환 간격(#330, 기본 14일). 공개일을 바꾸면 간격을 지킨 채 따라온다 */
 	past_season_at: string;
@@ -111,8 +113,9 @@ export type SeasonStage = 'before_reveal' | 'revealed' | 'past';
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
-/** #172 계약: 보태기 마감 = reveal_at − 72시간 */
-export const contributeClosesAt = (revealAt: string) => iso(Date.parse(revealAt) - 72 * HOUR);
+/** #737 계약(12-24 대표): contribute_closes_at(reveal_at, contribute_deadline). 72시간 계산은 없다 */
+export const contributeClosesAt = (revealAt: string, deadline: string | null) =>
+	deadline === null ? iso(Date.parse(revealAt)) : iso(Math.min(Date.parse(revealAt), Date.parse(deadline)));
 /** #330 계약: 전환 간격 기본 14일 */
 export const defaultPastSeasonAt = (revealAt: string) => iso(Date.parse(revealAt) + 14 * DAY);
 
@@ -139,7 +142,7 @@ export type Override = (call: Call, api: FakeApi) => Reply | undefined | Promise
 export function q(
 	text: string,
 	zone: Zone | null,
-	o: { phase?: Phase; archived?: boolean; has_answers?: boolean } = {}
+	o: { phase?: Phase; archived?: boolean; has_answers?: boolean; added_by_nickname?: string } = {}
 ): Omit<SeasonQuestion, 'position'> {
 	const phase = o.phase ?? 'before_reveal';
 	return {
@@ -148,7 +151,8 @@ export function q(
 		answer_phase: phase,
 		zone: phase === 'after_reveal' ? null : (zone ?? 'present'),
 		archived: o.archived ?? false,
-		has_answers: o.has_answers ?? false
+		has_answers: o.has_answers ?? false,
+		added_by_nickname: o.added_by_nickname ?? null
 	};
 }
 
@@ -160,6 +164,8 @@ export interface SeedSeason {
 	/** 지난 시즌 전환 시각(기본 revealAt + 14일). 지난 값이면 지난 시즌 */
 	pastSeasonAt?: string;
 	closed?: boolean;
+	/** 시즌 주인이 정한 보태기 마감(Season.contribute_deadline). 기본 null = 공개 때까지(#737) */
+	contributeDeadline?: string | null;
 	othersAnswered?: boolean;
 	questionSet?: QuestionSet;
 	/** before_reveal 질문들(기본 셋). 공개일 질문은 revealQuestions로 따로 */
@@ -193,7 +199,7 @@ export function seasonFrom(seed: SeedSeason): SeasonDetail {
 		visibility: seed.visibility ?? 'link',
 		question_set: seed.questionSet ?? 'year_end',
 		reveal_at: revealAt,
-		contribute_closes_at: contributeClosesAt(revealAt),
+		contribute_closes_at: contributeClosesAt(revealAt, seed.contributeDeadline ?? null),
 		past_season_at: seed.pastSeasonAt ?? defaultPastSeasonAt(revealAt),
 		created_at: new Date(NOW.getTime() - 86_400_000).toISOString(),
 		invite_code: seed.code ?? '7K3M-Q9TD',
@@ -262,6 +268,8 @@ export class FakeApi {
 	readonly foreign: SeasonDetail[] = [];
 	/** 시즌마다 나 말고 함께한 사람(답이 있는 계정)의 닉네임 */
 	readonly othersOf = new WeakMap<SeasonDetail, string[]>();
+	/** 저장된 보태기 마감(응답에 그대로 나오지 않는다, #737). 없으면 null */
+	readonly deadlineOf = new WeakMap<SeasonDetail, string | null>();
 	/** 시즌마다 지운 질문 행(응답에 나오지 않지만 position을 차지한다, 계약 #295 "position 불변식") */
 	private readonly deletedOf = new WeakMap<SeasonDetail, SeasonQuestion[]>();
 	deletePreview: DeletePreview;
@@ -279,6 +287,7 @@ export class FakeApi {
 		for (const seed of o.seasons ?? []) {
 			const s = seasonFrom(seed);
 			this.othersOf.set(s, [...(seed.others ?? [])]);
+			this.deadlineOf.set(s, seed.contributeDeadline ?? null);
 			if (seed.foreign) this.foreign.push(s);
 			else this.owned.push(s);
 		}
@@ -499,6 +508,8 @@ export class FakeApi {
 				return this.putRevealAt(parts[2], call.body);
 			case 'PUT /seasons/{id}/visibility':
 				return this.putVisibility(parts[2], call.body);
+			case 'PUT /seasons/{id}/contribute-closes-at':
+				return this.putContributeClosesAt(parts[2], call.body);
 			case 'PUT /seasons/{id}/past-season-at':
 				return this.putPastSeasonAt(parts[2], call.body);
 			case 'GET /invites/{code}': {
@@ -515,11 +526,24 @@ export class FakeApi {
 					status: 200,
 					body: {
 						season: this.inviteSeason(s),
-						viewer: { is_owner: isOwner, is_participant: false, reveal_seen: false },
+						viewer: {
+							is_owner: isOwner,
+							is_participant: false,
+							reveal_seen: false,
+							// 시즌 주인과 참여자가 아닌 계정은 보탤 수 없다(answers 계약 #737)
+							can_contribute: false,
+							contribute_closes_at: null
+						},
 						// 시즌 주인은 늘 볼 수 있는 계정이다(answers 계약). 이 가짜는 주인 아닌 계정을 함께한 사람으로 두지 않는다
 						summary: isOwner
 							? {
-									questions: visible.map((x) => ({ question_id: x.id, has_mine: false })),
+									questions: visible.map((x) => ({
+										question_id: x.id,
+										has_mine: false,
+										added_by_nickname: x.added_by_nickname,
+										added_by_me: false,
+										locked: null
+									})),
 									participants: this.participants(s)
 								}
 							: null
@@ -621,6 +645,13 @@ export class FakeApi {
 		if (set !== null && set !== 'year_end' && set !== 'relationship' && set !== 'custom') {
 			return err(400, 'invalid_question_set');
 		}
+		// ⑧ contribute_closes_at(#737): 없거나 null이면 정하지 않음. 지금 < 값 <= reveal_at. reveal_at과 같으면 null로 저장
+		const closes = b['contribute_closes_at'] ?? null;
+		const closesMs = offsetTime(closes);
+		if (closes !== null && !(closesMs > this.now() && closesMs <= reveal)) {
+			return err(400, 'invalid_contribute_closes_at');
+		}
+		const deadline = closes === null || closesMs === reveal ? null : iso(closesMs);
 		const revealAt = new Date(reveal).toISOString();
 		const s: SeasonDetail = {
 			id: randomUUID(),
@@ -630,7 +661,7 @@ export class FakeApi {
 			visibility: vis === 'private' ? 'private' : 'link',
 			question_set: (set as QuestionSet | null) ?? 'custom',
 			reveal_at: revealAt,
-			contribute_closes_at: contributeClosesAt(revealAt),
+			contribute_closes_at: contributeClosesAt(revealAt, deadline),
 			past_season_at: defaultPastSeasonAt(revealAt),
 			created_at: new Date(this.now()).toISOString(),
 			invite_code: NEW_CODE,
@@ -643,6 +674,7 @@ export class FakeApi {
 			others_answered: false
 		};
 		this.othersOf.set(s, []);
+		this.deadlineOf.set(s, deadline);
 		this.owned.unshift(s);
 		this.created += 1;
 		return { status: 201, body: { season: s } };
@@ -723,7 +755,8 @@ export class FakeApi {
 		const text = raw['text'];
 		const hasText = 'text' in raw;
 		if (keys === 'text') {
-			if (x.archived || x.has_answers) return err(409, 'question_locked');
+			// #737: 보탠 질문의 글은 시즌 주인도 고치지 못한다
+			if (x.archived || x.has_answers || x.added_by_nickname !== null) return err(409, 'question_locked');
 			if (!questionTextOk(text)) return err(400, 'invalid_question_text');
 			if (this.duplicateOf(s, text, x)) return err(409, 'duplicate_question');
 			x.text = text.trim();
@@ -741,7 +774,7 @@ export class FakeApi {
 			return { status: 200, body: { season: s } };
 		}
 		// {zone} 또는 {text, zone}: 글이 있으면 답이 달린 질문은 잠김(Q5-4). {zone}만은 답이 있어도 된다(Q-295c B)
-		if (hasText && x.has_answers) return err(409, 'question_locked');
+		if (hasText && (x.has_answers || x.added_by_nickname !== null)) return err(409, 'question_locked');
 		if (hasText && !questionTextOk(text)) return err(400, 'invalid_question_text');
 		const zone = raw['zone'];
 		if (!isZone(zone)) return err(400, 'invalid_zone');
@@ -779,7 +812,8 @@ export class FakeApi {
 
 	/**
 	 * PUT /seasons/{id}/reveal-at(seasons 계약 #172, #280 3a): 404 → 409 season_revealed → 409 season_closed → 400 invalid_body
-	 * → 400 invalid_reveal_at(지금 + 1시간 전, 365일 뒤). 보태기 마감·전환 시각은 새 공개일로 다시 계산한다(전환 간격은 그대로, #330)
+	 * → 400 invalid_reveal_at(지금 + 1시간 전, 365일 뒤). 전환 시각은 새 공개일로 다시 계산한다(간격은 그대로, #330).
+	 * 저장된 보태기 마감은 바뀌지 않고, 응답 값만 새 reveal_at과 견줘 다시 계산한다(#737)
 	 */
 	private putRevealAt(id: string | undefined, raw: unknown): Reply {
 		const s = this.ownedById(id);
@@ -791,8 +825,28 @@ export class FakeApi {
 		if (!(at >= this.now() + HOUR && at <= this.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
 		const interval = Date.parse(s.past_season_at) - Date.parse(s.reveal_at);
 		s.reveal_at = iso(at);
-		s.contribute_closes_at = contributeClosesAt(s.reveal_at);
+		s.contribute_closes_at = contributeClosesAt(s.reveal_at, this.deadlineOf.get(s) ?? null);
 		s.past_season_at = iso(at + interval);
+		return { status: 200, body: { season: s } };
+	}
+
+	/**
+	 * PUT /seasons/{id}/contribute-closes-at(seasons 계약 #737): 404 → 409 season_revealed → 409 season_closed → 400 invalid_body
+	 * → 400 invalid_contribute_closes_at(키 없음, 형식, 지금 < 값 <= reveal_at). reveal_at과 같은 시각은 null로 저장한다.
+	 */
+	private putContributeClosesAt(id: string | undefined, raw: unknown): Reply {
+		const s = this.ownedById(id);
+		if (!s) return NOT_FOUND;
+		if (this.isRevealed(s)) return err(409, 'season_revealed');
+		if (s.closed) return err(409, 'season_closed');
+		if (!isObject(raw)) return err(400, 'invalid_body');
+		const v = raw['contribute_closes_at'];
+		const at = offsetTime(v);
+		const reveal = Date.parse(s.reveal_at);
+		if (v !== null && !(at > this.now() && at <= reveal)) return err(400, 'invalid_contribute_closes_at');
+		const deadline = v === null || at === reveal ? null : iso(at);
+		this.deadlineOf.set(s, deadline);
+		s.contribute_closes_at = contributeClosesAt(s.reveal_at, deadline);
 		return { status: 200, body: { season: s } };
 	}
 
@@ -828,19 +882,25 @@ export class FakeApi {
 	}
 }
 
-/** GET /season-options(seasons 계약 #172 표, #295 질문 항목은 {text, zone} 객체 · 세트 질문의 구역) */
+/** GET /season-options(seasons 계약 #172 표, 연말 회고 12개는 #768, #295 질문 항목은 {text, zone} 객체 · 세트 질문의 구역) */
 export const SEASON_OPTIONS = {
 	question_sets: [
 		{
 			key: 'year_end',
 			available: true,
 			questions: [
-				{ text: '올해 나를 신나게 한 작은 물건이나 장소는?', zone: 'past' },
-				{ text: '올해의 나에게 이름을 붙인다면?', zone: 'past' },
-				{ text: '올해 나에게 주는 상은?', zone: 'past' },
+				{ text: '올해 나를 신나게 한 작은 물건이나 장소는? 혹은 최고의 소비는?', zone: 'past' },
 				{ text: '작년의 나라면 안 했을 일, 올해 해 본 것은?', zone: 'past' },
-				{ text: '요즘 하루 중 기다려지는 작은 낙은?', zone: 'present' },
-				{ text: '내년 크리스마스, 어디서 무엇을 먹고 있을까?', zone: 'future' }
+				{ text: '올해 나를 가장 성장하게 한 사건과 그렇게 생각한 이유는?', zone: 'past' },
+				{ text: '함께한 사람 가운데 한 사람을 떠올린다면, 그 사람이 성장했다고 느꼈던 부분과 이유는?', zone: 'past' },
+				{ text: '우리가 함께했던 시간 중 가장 좋았던 것은?', zone: 'past' },
+				{ text: '요즘 하루 중 기다려지는 일이 있나요?', zone: 'present' },
+				{ text: '1년 전 나를 오늘의 내가 만난다면 어떤 말을 해 주고 싶나요?', zone: 'present' },
+				{ text: '올해의 나는, 내가 추구하는 삶에 얼마나 가까워졌나요?', zone: 'present' },
+				{ text: '내년 크리스마스, 어디서 누구와 무엇을 하고 있을까요?', zone: 'future' },
+				{ text: '내년에 만들고 싶은 습관이나 이루고 싶은 것이 있나요?', zone: 'future' },
+				{ text: '내년에 내가 해 봤으면 하는 한 가지? 완전 새로운 시도 한 가지!', zone: 'future' },
+				{ text: '내년 목표는?', zone: 'future' }
 			],
 			reveal_question: '지금 이 답들을 읽는 기분은?'
 		},
@@ -878,7 +938,7 @@ export function routeKey(method: string, path: string): string {
 		)
 		.replace(/^\/seasons\/[^/]+\/questions\/[^/]+$/, '/seasons/{id}/questions/{qid}')
 		.replace(
-			/^\/seasons\/[^/]+\/(questions|close|reopen|reveal-at|visibility|past-season-at)$/,
+			/^\/seasons\/[^/]+\/(questions|close|reopen|reveal-at|visibility|past-season-at|contribute-closes-at)$/,
 			(_m, tail: string) => `/seasons/{id}/${tail}`
 		)
 		.replace(/^\/seasons\/(?!\{id\})[^/]+$/, '/seasons/{id}');

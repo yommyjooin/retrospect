@@ -169,9 +169,14 @@ test.describe("solo season owner yard when the summary fails (#431)", () => {
         exact: true,
       }),
     ).toHaveCount(0);
-    // #479: "내 답" → 내 답 읽기 → [고치기]
+    // #479: "내 답" → 내 답 읽기 → 글 칸을 누르면 고치기(12-22 #691)
     await mineRow.click();
-    await page.getByRole("button", { name: "고치기", exact: true }).click();
+    await page
+      .locator("textarea")
+      .or(page.getByRole("article", { name: "내 답", exact: true }))
+      .first()
+      .click();
+    await expect(paper(page)).toBeFocused();
     await expect(paper(page)).toHaveValue(MINE);
   });
 

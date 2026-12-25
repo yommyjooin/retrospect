@@ -6,7 +6,7 @@
 // 명세: docs/design/flows/07-after-reveal.md "누르는 곳 → 결과"([함께한 사람] 내 줄 × 내 답 없음)·읽기 시트 "여는 중 실패",
 // design/current/flow-03-reveal.md 4-7.
 import { expect, test, type Page } from "@playwright/test";
-import { ME, ROSTER_OTHERS, installApi, q, seedsWithoutMe } from "../flow-03/fake-api";
+import { ME, installApi, q, seedsWithoutMe } from "../flow-03/fake-api";
 import {
   NO_SHARED_ANSWER,
   YARD_PATH,
@@ -16,8 +16,8 @@ import {
   openYard,
   peopleTab,
   questionsTab,
+  exactFoldRow,
   unfoldPerson,
-  writeChip,
 } from "../flow-03/helpers";
 import { WRITE_FROM_EMPTY, flipBack, flipState, mixedEntry, parseLine, readSheet, skipReveal } from "./helpers";
 
@@ -25,13 +25,13 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const writeFromEmpty = (p: Page) => p.getByRole("button", { name: WRITE_FROM_EMPTY, exact: true });
 
-/** 넘겨보기가 닫히고 읽기 시트가 [질문] 칸으로 보인다. 답 없는 주인이라 질문 줄에 "쓰기"가 있다 */
+/** 넘겨보기가 닫히고 읽기 시트가 [질문] 칸으로 보인다. 답 없는 주인이라 질문 줄 이름이 질문 글 그대로다(#714: 칩 없음) */
 async function expectReadSheetOnQuestionsTab(page: Page): Promise<void> {
   await expect(flipBack(page)).toBeHidden();
   await expect(readSheet(page)).toBeVisible();
   await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
   await expect(peopleTab(page)).toHaveAttribute("aria-selected", "false");
-  await expect(writeChip(page, q(0))).toBeVisible();
+  await expect(exactFoldRow(page, q(0), false)).toBeVisible();
 }
 
 test.describe("write from my empty person flip (4-7, decision 12-10)", () => {
@@ -49,8 +49,8 @@ test.describe("write from my empty person flip (4-7, decision 12-10)", () => {
   });
 
   test("write_from_my_empty_card_opened_from_the_yard_opens_the_read_sheet_on_the_questions_tab", async ({ page }) => {
-    // flows 0-5로는 답 없는 주인에게 얼굴 장식이 없다. 이 화면에 닿으려고 명단을 덮어 내 장식을 둔다(README 모호한 점 17)
-    await installApi(page, { viewerIsOwner: true, seeds: seedsWithoutMe(), roster: [...ROSTER_OTHERS, ME] });
+    // #679 PM 기본: 답 없는 주인도 participants라 내 얼굴 장식이 있다
+    await installApi(page, { viewerIsOwner: true, seeds: seedsWithoutMe() });
     await openYard(page);
     await myOrnament(page, ME).click();
     await nameTag(page, ME).click();

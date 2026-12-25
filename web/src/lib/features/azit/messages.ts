@@ -16,16 +16,15 @@ export const messages = {
 	ownerAnswers: (owner: string) => `${owner}의 답`,
 	/** 시즌 줄의 공개일 한 줄(날 글자는 ui/day.ts, 다이어리 시즌 줄과 같은 말) */
 	revealDone: (day: string) => `${day}에 열렸어요`,
-	/** 방문 불가: 이유를 말하지 않는다. 버튼은 이전 화면으로 */
-	notVisitable: '이 아지트는 지금 볼 수 없어요',
+	/** 아직 못 보는 아지트 카드 한 줄(#714, content-writer 12-22): 규칙만 말한다. 이 사람에게 일어난다고도 곧 열린다고도 하지 않는다 */
+	lockedLine: '함께한 시즌이 공개되면 서로의 아지트를 볼 수 있어요',
+	/** 버튼은 이전 화면으로 */
 	back: '돌아가기',
 	/** 머리 ←의 읽는 이름 */
 	backLabel: '뒤로',
 	/** 시즌 안 화면의 마당 길(#544, docs/content/diary-to-madang-copy.md 6-3: 다이어리와 같은 말). 읽는 이름에 보이는 글자가 들어 있다 */
 	/** 시즌 안 빈 상태 */
 	seasonEmpty: '이 시즌에 남긴 답이 없어요',
-	/** 불러오는 중 */
-	loading: '불러오는 중…',
 	/** 실패 제목과 줄(버튼은 ui commonMessages.retry) */
 	roomFailedTitle: '아지트를 불러오지 못했어요',
 	seasonFailedTitle: '답을 불러오지 못했어요',
@@ -38,13 +37,19 @@ export const messages = {
 	keepsakeLostPrivate: (name: string) => `이 답을 나만 보기로 바꾸면 방의 ${name}도 사라져요`,
 
 	// ----- 내 아지트 탭 `/azit`(#489, 문구 docs/content/azit-tab-copy.md) -----
+	/** 내 아지트 탭 머리 제목(#644, 대표 12-21 "나의 아지트") */
+	myAzitTitle: '나의 아지트',
 	/** 목록 없음 말풍선(2절) */
 	bubble: '시즌에 답을 남기면 기념품이 도착해요',
 	/** 내 아지트 목록 칸 머리(#543). 목록 영역 접근 이름도 이 글자 */
 	keepsakesLabel: '기념품',
-	/** 방 아래 두 버튼(3절, 시즌 탭과 같은 글자) */
+	/** 방 아래 시작하기 카드 둘(3절, 시즌 탭 버튼과 같은 제목). 설명은 12-21 대표 #644 문구 그대로 */
 	enterByCode: '초대 코드로 들어가기',
 	newSeason: '새 시즌 만들기',
+	newSeasonLine: '질문을 직접 만들고 함께할 사람을 초대해요',
+	enterByCodeLine: '초대받은 시즌에 함께해요',
+	/** 받은 기념품 카드 단추 이름(12-22 #691, 임시 문구 content-writer). 보이는 이름이 맨 앞이다 */
+	keepsakeView: (name: string) => `${name}, 방에서 보기`,
 	/** 곧 올 기념품의 공개일 줄(4절). day는 ui/day.ts */
 	upcomingLine: (day: string) => `${day}에 열린 뒤 받아요`,
 	/** 불러오기 실패 한 줄(6절). 버튼은 ui commonMessages.retry */
@@ -69,11 +74,11 @@ export const messages = {
 	bubbleSheetSub: '아지트에 방문한 사람에게 보여요.',
 	/** 쓰기 안내(5·7절 ②, 대표 12-19 기념품 안내가 먼저). 기념품 안내(7절 ①)는 `bubble` */
 	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
-	/** 연필 배지가 붙은 말풍선 단추 이름(5절) */
-	bubbleEditLabel: (first: string) => `말풍선 고치기. 지금 ${first}`,
-	/** 멈춤 배지 이름(9절, #593). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
-	bubblePause: '말풍선 멈추기',
-	bubbleResume: '말풍선 이어 보기',
+	/** 12-21 #644: 내 말풍선은 글자만이다. 쓰는 길은 방 아래 단추 "말풍선 편집"(#677)(이름 = 보이는 글자) */
+	bubbleEditButton: '말풍선 편집',
+	/** 멈춤 단추의 보이는 글자와 이름은 같다(WCAG 2.5.3, 12-23 #714 "정지"/"재생"). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	bubblePause: '정지',
+	bubbleResume: '재생',
 	/** 남의 방 말풍선 단추 이름·설명(10절, #593). 목록이 여럿일 때만 */
 	visitBubbleLabel: (nickname: string, shown: string) => `${nickname}의 말풍선. 지금 ${shown}`,
 	visitBubbleHint: '누르면 다음 말풍선이 보여요',

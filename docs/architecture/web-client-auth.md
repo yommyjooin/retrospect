@@ -21,7 +21,7 @@
 - 결정: 브라우저 JS는 세션 토큰을 읽지 않는다. 웹은 토큰을 저장하지 않는다.
 - 결정: 앱(Capacitor)은 `Authorization: Bearer` + Keychain/Keystore다(D-2, 3절).
 - 결정: 서버는 쿠키와 Bearer를 둘 다 받는다(8절 서버 몫).
-- 결정(조건): 웹과 API는 같은 사이트다. 웹은 `retro.dogu.im`, API는 `api.retro.dogu.im`이다(대표 12-05, D-3). `dogu.im`은 대표가 가진 도메인이고 다른 서비스가 없다(같은 사이트에 남의 코드가 없음).
+- 결정(조건): 웹과 API는 같은 사이트다. 웹은 `retrospect.dogu.im`, API는 `api.retrospect.dogu.im`이다(대표 12-05, D-3. 주소는 12-21 #658, #665, 12-22 #668에서 바꿈). `dogu.im`은 대표가 가진 도메인이고 다른 서비스가 없다(같은 사이트에 남의 코드가 없음).
 - 근거(대표·PM이 준 것):
   1. RFC 10017(BCP 212, 2026-08). 개인정보를 다루는 앱에 서버 쪽 쿠키 세션(BFF 계열)을 권한다. 같은 도메인 앱은 서버 쪽 쿠키 세션 상태를 쓰라고 한다.
   2. `localStorage`는 그 출처의 악성 스크립트가 읽는다. OWASP HTML5 Security Cheat Sheet는 세션 식별자를 `localStorage`에 두지 말라고 한다.
@@ -49,7 +49,7 @@
 - 추천: 웹 로그인 응답 본문에 `token`이 없다(8절 서버 몫 1). 웹은 본문에 `token`이 와도 읽거나 저장하지 않는다.
 - 적용(#89): `features/auth/state.svelte.ts`. `routes/+layout.ts`가 시작 때 `checkSession()`(`GET /auth/me`, 200이면 이어서 `GET /me/profile`)을 부르고 화면을 막지 않는다. 마당은 시즌 요청과 함께 이 확인을 기다린다. 상태는 `auth.status`(`unknown`·`out`·`in`), `auth.userId`, `auth.nickname`, `auth.icon`(메모리)뿐이다(#118). 인증번호 확인 200이면 `markLoggedIn(user.id)`가 닉네임을 다시 읽고 다른 탭에 `login`을 알린다. 요청이 401이면 `markLoggedOut()`(쓰던 글은 남는다). 다른 탭의 `login`은 `GET /auth/me`를 다시, `logout`은 상태를 끄고 쓰던 글을 지운다. 인수 테스트(`tests/acceptance/flow-01/login-hang.e2e.ts` "web session is a cookie")가 토큰이 기기 저장소·요청 헤더·주소에 없음, 모든 API `fetch`의 `credentials: 'include'`·`cache: 'no-store'`를 본다.
 
-- 세션 세대(#485): `sessionEpoch()`(`state.svelte.ts`)는 새 세션이 생길 때만 1씩 오른다(`markLoggedIn`, `GET /auth/me`가 다른 user id로 로그인을 확인할 때). 로그아웃·401(`setOut`)에서는 오르지 않는다. 한마디(`features/answer` `CardComments`)가 요청을 보낼 때의 값을 기억했다가 401이 올 때 다르면 옛 세션의 늦은 401로 보고 무시한다(새 로그인을 끊지 않는다).
+- 세션 세대(#485): `sessionEpoch()`(`state.svelte.ts`)는 새 세션이 생길 때만 1씩 오른다(`markLoggedIn`, `GET /auth/me`가 다른 user id로 로그인을 확인할 때). 로그아웃·401(`setOut`)에서는 오르지 않는다. 한마디(`features/answer` `CardComments`)가 요청을 보낼 때의 값을 기억했다가 401이 올 때 다르면 옛 세션의 늦은 401로 보고 무시한다(새 로그인을 끊지 않는다). 받아 둔 목록(시즌 탭·다이어리·내 아지트, `lib/api/list-cache.ts`)도 이 세대로 믿을 만한지 가른다: 로그아웃·401·새 세션에 비우고, 보낼 때의 세대와 다른 응답은 두지 않는다(`web-client.md` 3-1).
 
 - 늦은 세션 확인 (#583, 2026-12-19 PM 명확화). 로그인 상태를 바꾸는 일은 일어난 순서대로 적용한다. 나중에 일어난 일이 이긴다.
   1. 상태를 바꾸는 일: 로그아웃(`markLoggedOut`: 요청의 401, 로그아웃 204, 계정 삭제 204, 다른 탭의 `logout`), 로그인(`markLoggedIn`), 세션 확인(`checkSession`·`recheckSession`의 `GET /auth/me` → `GET /me/profile`), 닉네임·아이콘 다시 읽기(`refreshProfile`).
@@ -74,7 +74,7 @@
      - 세션 확인 중(`unknown`, 실패 아님)에 같은 동작을 누르면 로그인 시트를 열기 전에 도는 확인이 끝나기를 기다린다(도는 확인이 없으면 새로 확인한다. 도는 확인이 있으면 `GET /auth/me`를 더 보내지 않는다). 로그인함 → 시트 없이 그 일, 401 → 로그인 시트, 실패 → 그 동작의 끊김 규칙(다시 확인을 더 보내지 않는다). 기다림에 새 20초 시계를 걸지 않는다(flows 01-entry 1-C "세션 확인 중 × 로그인이 필요한 동작", #626, planner 12-21).
      - 로그인이 필요한 화면이 같은 라우트에서 주소 인자만 바뀌어 다시 쓰일 때(`/i/A/manage`→`/i/B/manage`, `/diary/A`→`/diary/B`, `/azit/x/A`→`/azit/x/B`)도 새로 연 화면으로 본다. 새 인자로 다시 불러오고 앞 인자의 내용을 남기지 않는다. 앞 주소의 늦은 결과(확인·불러오기·401)는 새 주소에서 이동·그리기를 하지 않고, 401은 지금 주소 기준으로 따른다. 인자가 그대로면 다시 부르지 않는다(#625, PM 12-21).
      - 절대 일어나지 않는다: 끊김·`5xx`·20초 시간 초과나 중단 때문에 로그인이 필요한 화면이 웹 첫 주소로 감. 중단 때문에 상태가 바뀜.
-  13. 로그인 없이 보는 화면은 로그아웃을 따라 모습을 바꾼다(#607, 2026-12-20 PM). 초대 마당(`/i/[code]`)에서 `auth.status`가 `out`이 되면(다른 탭의 `logout`·계정 삭제 알림, 요청의 401) 주소를 바꾸지 않고 같은 주소에서 로그인 전 모습으로 다시 그린다: flows 01-entry 1-A 분기표 "처음 온 사람" 줄과 같은 모습(머리 ← 없음, "관리" 없음, "{닉네임}(나)" 없음, 눈길·[함께한 사람]에 나를 주인으로 그리지 않음). 열린 시트·넘겨보기·한 장은 모두 닫는다(Q1-607a A, PM 기본값). 토스트 없음. 다만 로그아웃이 이 마당의 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(2-3 "401" 줄, flows 03-answer 3절). 한마디(넘겨보기 카드·한 장)의 401은 flows 07-after-reveal의 한마디 `401` 줄대로 웹 첫 주소로 replace하고, 마당은 그 이동을 기록 되돌리기로 덮지 않는다(QA 2차, PM 12-20). 남기기 등 글쓰기 동작의 401은: 글쓰기는 닫지 않고(쓰던 글은 남는다) 그 동작의 로그인 시트를 연다. 글쓰기가 열려 있으면 그 아래 시트(글쓰기를 연 시트)도 그대로 둔다(기록이 꼬이지 않게, PM 12-20 #609 구현 보고). 글쓰기가 없으면 그 밖의 열린 시트·넘겨보기는 닫는다(PM 12-20 명확화, 모호점 2). 절대 일어나지 않는다: 로그아웃 뒤 새로고침 없이 그 마당에 앞 계정의 닉네임이 "(나)"로 남음.
+  13. 로그인 없이 보는 화면은 로그아웃을 따라 모습을 바꾼다(#607, 2026-12-20 PM). 초대 마당(`/i/[code]`)에서 `auth.status`가 `out`이 되면(다른 탭의 `logout`·계정 삭제 알림, 요청의 401) 주소를 바꾸지 않고 같은 주소에서 로그인 전 모습으로 다시 그린다: flows 01-entry 1-A 분기표 "처음 온 사람" 줄과 같은 모습(머리 ← 없음, "관리" 없음, "{닉네임}(나)" 없음, 눈길·[함께한 사람]에 나를 주인으로 그리지 않음). 열린 시트·넘겨보기·한 장은 모두 닫는다(Q1-607a A, PM 기본값). 토스트 없음. 다만 로그아웃이 이 마당의 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(2-3 "401" 줄, flows 03-answer 3절). 한마디(넘겨보기 카드·한 장)의 401은 flows 07-after-reveal의 한마디 `401` 줄대로 웹 첫 주소로 replace하고, 마당은 그 이동을 기록 되돌리기로 덮지 않는다(QA 2차, PM 12-20). 남기기 등 글쓰기 동작의 401은: 글쓰기는 닫지 않고(쓰던 글은 남는다) 그 동작의 로그인 시트를 연다. 글쓰기가 열려 있으면 그 아래 시트(글쓰기를 연 시트)도 그대로 둔다(기록이 꼬이지 않게, PM 12-20 #609 구현 보고). 글쓰기가 없으면 그 밖의 열린 시트·넘겨보기는 닫는다(PM 12-20 명확화, 모호점 2). 예외: 혼자 시즌의 마당은 로그인 전 모습이 없다. 같은 주소에서 링크 오류 화면(1-4)이 된다. 글쓰기 동작의 401이면 글쓰기가 열린 동안은 글쓰기와 로그인 시트를 두고, 로그인하지 않고 글쓰기를 닫으면 링크 오류 화면이 된다(Q1-754a A, PM 결정 12-25 #754, flows `login-change-754.md` "일어난 일" 8·10). 절대 일어나지 않는다: 로그아웃 뒤 새로고침 없이 그 마당에 앞 계정의 닉네임이 "(나)"로 남음.
   14. 다른 탭 로그아웃은 이 탭의 쓰던 글도 지운다(#605, Q3-598b A, PM 기본값 12-19, 대표가 뒤집을 수 있음). 다른 탭의 `logout`·계정 삭제 알림을 받으면 이 탭은 기기의 쓰던 글(`draft:*`)을 모두 지우고(2-3 로그아웃 줄과 같음), 열린 글쓰기는 닫는다(flows 03-answer 3절). 그 뒤 이 탭은 그 글을 기기에 다시 저장하지 않는다. 절대 일어나지 않는다: 다른 탭 로그아웃 뒤 이 탭의 입력·저장 타이머 때문에 앞 계정 id가 붙은 `draft:*`가 다시 생김.
   15. 떠난 화면의 늦은 401은 그 화면 몫의 이동을 하지 않는다(#612, 2026-12-20 PM). 화면이 보낸 요청(세션 확인이 아닌 요청도)의 401이 그 화면을 떠난 뒤에 오면, 상태는 로그아웃(`markLoggedOut`)이 되지만 떠난 화면이 하려던 이동(주소 바꾸기, 시트 열기·닫기)은 하지 않는다. 지금 화면은 자기 규칙대로 따른다: 로그인이 필요한 화면이면 웹 첫 주소로 replace(11과 같음, 토스트 없음), 웹 첫 주소면 열린 로그인 시트를 닫지 않는다, 초대 마당이면 13. flows 12-more 계정 삭제 "그만두기·←로 떠난 뒤 늦게 온 응답" 줄(더보기로 떠난 뒤 401이면 웹 첫 주소)과 같은 결과다. 그 요청을 보낸 뒤 새 세션이 생겼으면(`sessionEpoch()`가 다름: 로그아웃 뒤 다른 계정·같은 계정으로 다시 로그인) 그 401은 옛 세션 것이므로 상태도 바꾸지 않는다(위 "세션 세대", 10과 같은 이유. #609 QA 권고 1, PM 12-20).
   - 고른 방법: 앱 상태(`state.svelte.ts`)에 상태 세대를 둔다. 위 1의 로그아웃·로그인·새 세션 확인이 세대를 올리고, 세션 확인과 다시 읽기는 응답을 받을 때마다 보낼 때의 세대와 비교한다. `sessionEpoch()`(새 세션에만 오름)과 다른 값이다.
@@ -84,6 +84,7 @@
   - 적용(#609 QA 1차): 마당 `act()`·`pressReadLogin()`은 `checkFailed`일 때 다시 확인하고, 다시 확인도 실패(`status`가 `unknown` 그대로)하면 로그인 시트를 열지 않는다. `act()`는 남기기 실패 띠(`failedBand`, 글 그대로), `pressReadLogin()`은 `ActionToast`(끊김 문구 + "다시 시도하기")를 보인다. 15 끝 문장: `lib/api/result.ts`의 `send`는 요청을 보내기 전에 `sessionEpoch()`를 잡고(`lib/api/session-epoch.ts`, 새 공개 이름 `setSessionEpochReader`, `features/auth/session.ts`의 `startSession`이 건다), 401이 왔을 때 값이 바뀌었으면(새 세션) 그 401을 401로 주지 않고 `{ ok: false, status: 0, error: 'stale_session' }`으로 돌려준다. 그래서 `send`를 쓰는 모든 요청에서 새 세션 뒤 옛 요청의 401은 상태를 바꾸지 않는다. 한마디(`features/answer/comments.svelte.ts`)는 `stale_session`을 받으면 아무것도 하지 않는다(위 "세션 세대" #485의 "무시"를 지킴, QA 2차 PM (나)). 다른 화면은 이 응답을 끊김으로 보고 끊김 줄·토스트를 보일 수 있다(새 로그인은 끊지 않는다, 드묾). 클라이언트 오류 보고는 보내지 않는다.
   - 적용(#623 #625 #626): 세션 확인 중 눌림은 `state.svelte.ts`의 `awaitRunningCheck()`(도는 확인 `running`을 새 요청 없이 기다림, 없으면 `recheckSession()`)와 `isCheckRunning()`을 쓴다. 끝은 `'in' | 'out' | 'failed'`다(확인의 `lost` 표시가 상태가 `unknown`이 아니어도 실패를 알린다). 마당은 `act()`와 `pressReadLogin()`에서 `unknown` 확인 중, 또는 로그인 전 모습에서 다른 탭 로그인의 다시 확인이 도는 중이면 먼저 기다리고, 실패를 다른 갈래보다 먼저 적용한다(띠·토스트). 기다리는 동안 `actionInFlight`로 확인의 401이 열린 시트를 닫지 않게 하고, 다른 탭 로그아웃·글쓰기 닫음이면 아무것도 하지 않는다. 시즌 관리 `/i/[code]/manage`의 401(확인·요청)은 `unauthorized()`가 `/`로 replace한다. `SessionGate`를 쓰는 라우트(관리, `diary/[seasonId]`, `azit/[nickname]`, `azit/[nickname]/[code]`)는 인자를 `$derived`로 읽고 효과가 그 값으로 다시 돌아 `stayingHere()`를 새로 잡고 `gate.run()`(관리는 `load`)을 다시 부른다. 값이 그대로면 효과가 다시 돌지 않는다.
   - 적용(#609 QA 2차): 한마디 401의 웹 첫 주소 이동(`leaveForFirstAddress`) 중에는(`features/answer`의 `leavingForFirstAddress()`, 새 공개 이름) 마당의 `showLoggedOutLook`이 데이터만 비우고 `backToYard()`(기록 되돌리기)를 하지 않는다. 한마디(`comments.svelte.ts`)의 `fetch`·`send`·`confirmDelete`·`setHidden`은 `error === 'stale_session'`이면 아무것도 하지 않는다. 시험 `tests/acceptance/hanmadi/stale-session.e2e.ts`(회귀 막기).
+  - 적용(#754, flows `login-change-754.md`): `features/auth`의 `loginTicket()`(로그인 + 계정 id + 세션 세대, 아니면 `'anon'`)이 이 규칙의 표다. 로그인 알림은 `onLogin((userId, from) => …)`로 길(`this-tab`·`other-tab`·`check`)을 싣는다. 초대 마당의 계정 값(요약·내 답·남의 답)은 `features/yard/yard-data.svelte.ts`의 `YardData`가 받을 때의 표를 붙여 들고, 표가 지금과 다르면 로그인 전 모습으로 읽힌다(그래서 앞 계정 값을 비우는 코드가 없다). 늦은 응답은 `YardData`의 `commit`이 한 곳에서 버린다. 쓰기(남기기·고치기·나만 보기·지우기)는 `YardData.write`가 보낼 때와 응답 때의 표를 견준다: 다르면 화면·토스트·연출 없이 끝나고, 같은 계정이면 한 번 다시 받는다. 로그인이 바뀌면 효과 하나가 마당 값을 다시 받고(연출은 열지 않는다), 혼자 시즌은 마당만 다시 정한다(`reResolveMine`). 글쓰기의 글·열린 답의 주인이 지금 계정이 아니면(`onDraftsLogin`이 저장소 정리 뒤에 알린다) 글쓰기를 닫고 보내지 않는다. 보내기 직전에도 한 번 견준다(`DraftStore.ownerOfDraft`). 로그인 알림 `onLogin((userId, from, extra?) => …)`: 확인이 알게 된 길(`check`·`other-tab`)에서 이 탭이 로그인한 줄 알던 계정(확인 응답 직전 `status`가 `in`이고 `userId`가 있음)과 다른 계정이면 `extra.replaced`를 싣는다(앞 계정은 요약 응답이 아니라 `userId`를 바꾸기 직전 값이다). 마당은 14로 다룬다(알게 된 길과 상관없이 `showLoggedOutLook`과 같은 길): 글쓰기·시트·넘겨보기·보던 연출을 모두 닫고 새 계정의 요약으로 다시 받으며 연출을 새로 열지 않는다(다음 진입). 쓰기의 401로 세션을 잃은 줄 알던 탭(`lostSession`)은 이미 로그인 전 모습(15)이라 닫을 것이 없다. 연출은 사람이 마당 위에 연 기록이 아니라 이 화면이 되돌리는 기록(`unwinding`)이 비는 때만 열린다. 남기기가 성공하면 글쓰기를 바로 닫고 보내는 중(`busy`)을 푼다. 공개 뒤 연출을 봤는지 모르는 새 답은 마당으로 돌아간 뒤 요약을 받고, 마당이 그대로 비어 있을 때만 연출을 연다(사람이 다른 것을 열었으면 "남겼어요"만, 다음 진입에 연다). 로그인 효과의 요약이 끊김이면 "다시 시도" 토스트, 404면 링크 오류 화면이다(`YardData.lastSummary`).
   - 고르지 않은 방법: (가) `/auth/kakao`가 세션 확인을 기다린 뒤 삭제 요청을 보냄. 그 화면만 고친다. 다른 화면의 401(#561)에는 같은 경쟁이 남는다. (나) `AbortController`로 진행 중인 확인을 취소함. 응답을 받은 뒤의 `await`(확인과 프로필 읽기 사이)는 막지 못해 세대 비교가 다시 필요하다.
 
 ### 2-3. 끝나는 경우
@@ -105,12 +106,12 @@
 
 ### 2-5. XSS 줄이기 (그대로 유지)
 
-- 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹에는 제3자 스크립트가 없다(6절).
+- 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹의 제3자 스크립트는 방문 분석 비콘 하나뿐이다(12-22 #671, `/i/` 문서에는 없음, 6절).
 - 모두 코드로 확인한다(`web-client-rules.md` 1-2).
-  1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
+  1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' <API 주소>`(빌드 환경 변수 `VITE_API_BASE_URL`에서 만든다, #658), `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
   2. 확인한 사실(#84, SvelteKit 3.5.0): `csp.mode: 'hash'`이면 fallback `index.html`에 시작 스크립트 해시가 든 `<meta http-equiv="content-security-policy">`가 생긴다. meta는 `frame-ancestors`를 무시한다. 그래서 빌드 단계(`web/scripts/finalize-headers.mjs`)가 같은 해시를 `build/_headers`의 CSP 줄에 넣는다. 지시어 원본은 `web/csp.config.js` 한 곳이다. 앱(Capacitor)은 `_headers`가 없어 meta CSP만 쓴다.
-  3. 적용(#84) 지시어: `default-src 'self'`, `script-src 'self'` + 해시, `style-src 'self' 'unsafe-inline'`(Svelte·Vite가 넣는 스타일, 스크립트 아님), `img-src 'self' data: blob:`(장면 굽기), `font-src 'self'`, `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`(헤더만). 빌드는 글꼴을 `data:` URL로 넣지 않는다(`font-src 'self'`). 개발 서버만 `connect-src`에 `ws:`와 로컬 API 주소를 더한다.
-  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
+  3. 적용(#84) 지시어: `default-src 'self'`, `script-src 'self'` + 해시, `style-src 'self' 'unsafe-inline'`(Svelte·Vite가 넣는 스타일, 스크립트 아님), `img-src 'self' data: blob:`(장면 굽기), `font-src 'self'`, `connect-src 'self' <API 주소>`(`VITE_API_BASE_URL`, #658), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`(헤더만). 빌드는 글꼴을 `data:` URL로 넣지 않는다(`font-src 'self'`). 개발 서버만 `connect-src`에 `ws:`와 로컬 API 주소를 더한다.
+  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 예외(12-22 #671): 방문 분석 비콘(Cloudflare Web Analytics) 하나. 웹은 `/i/` 문서에 비콘을 싣지 않는다(6절). CSP 예외는 `script-src` 비콘 파일 한 개와 `connect-src` `https://cloudflareinsights.com` 하나다. 광고·위젯도 넣지 않는다.
   5. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
 
 ### 2-6. 민감한 값 규칙
@@ -122,6 +123,26 @@
 3. 오류 화면과 오류 보고(7절). 보내기 전에 걸러낸다.
 4. 기기 저장소. 예외는 쓰던 글의 내 본문(`Draft.body`) 하나다. 앱의 `Token` 저장값은 `{ token, expires_at }`뿐이다. `user.phone`(가린 번호)도 넣지 않는다.
 5. 측정·오류 보고로 보내는 주소. 실제 주소 대신 경로 틀을 보낸다: `/i/7K3M-Q9TD/write/<id>` → `/i/[code]/write/[questionId]`. 쿼리·해시는 보내지 않는다.
+
+### 2-7. 로그인 방법 켜짐 (#649, 2026-12-21 대표 승인)
+
+서버 계약 `contracts/auth.md` "`GET /auth/methods`". 웹은 켜진 로그인 방법의 버튼만 보인다.
+
+1. 웹은 문서 하나(페이지를 새로 열 때까지)에서 `GET /auth/methods`를 한 번 보낸다. 앱이 시작할 때 세션 확인과 함께 보내고(로그인했든 아니든, 어느 주소로 열었든), 결과를 문서가 살아 있는 동안 쓴다. 결과를 기기에 저장하지 않는다.
+2. 로그인 방법을 보이는 곳은 둘이다: 웹 첫 주소의 로그인 화면(`Landing`: "휴대폰 번호로 로그인", 카카오 버튼)과 로그인 시트의 처음 단계(`LoginSheet`, flows 04-login 4-1: "휴대폰 번호로 로그인", 카카오 버튼, 두 계정 안내 한 줄).
+   - `phone: false`면 번호로 로그인하는 버튼(웹 첫 주소와 시트 처음 단계의 "휴대폰 번호로 로그인")을 그리지 않는다. (#649 모호점 1, PM 12-21)
+   - `kakao: false`면 카카오 버튼을 그리지 않는다.
+   - 두 계정 안내 한 줄(C-30a)은 둘 다 켜졌을 때만 그린다.
+   - 둘 다 `false`면 버튼 대신 한 줄 "지금은 로그인할 수 없어요."를 그린다(대표 12-21). 웹 첫 주소와 시트 처음 단계가 같다. 다른 동작(다시 시도하기 등)은 없다.
+3. 결과를 받기 전에는 로그인 방법 버튼, 두 계정 안내 한 줄, 둘 다 꺼짐 문장을 그리지 않는다(켰다가 숨기는 깜박임 없음, #649 모호점 4). 그 자리는 비워 두고 화면의 다른 부분은 그대로 그린다. 결과는 20초(`SESSION_CHECK_TIMEOUT_MS`와 같은 값)까지 기다린다.
+4. 결과를 받지 못하면(응답 없음, `200`이 아닌 모든 응답, 20초 시간 초과, 본문 모양이 다름) 둘 다 켜짐으로 보고 둘 다 그린다(#649 전과 같은 모습). 그 뒤 각 버튼의 실패는 지금 규칙(서버 `503` → 그 버튼의 실패 문장)을 따른다. 같은 문서에서 다시 묻지 않는다.
+   - 본문 모양: JSON 객체이고 `phone`과 `kakao`가 둘 다 JSON 불리언(`true`/`false`)이어야 한다. 다른 키가 더 있으면 무시한다(모양이 다름이 아니다). 문자열·숫자·`null`·키 없음은 모양이 다름이다. (#649 모호점 2·3, PM 12-21)
+5. 20초가 지나면 그 문서에서는 둘 다 켜짐으로 정한다. 그 뒤 온 결과는 쓰지 않는다. 이미 연 시트나 시작한 로그인은 결과가 와도 닫거나 멈추지 않는다. (#649 모호점 5, PM 12-21)
+6. 계정 삭제의 다시 확인(번호 인증번호 또는 카카오)은 이 결과를 보지 않는다. 그 계정의 로그인 방법을 따른다(`contracts/accounts-delete.md`).
+7. 모의 API(MSW)의 기본값은 `{"phone": true, "kakao": true}`다. 시험은 이 값을 바꿀 수 있어야 한다.
+8. 절대 일어나지 않는다: 꺼진 방법의 버튼이 결과를 받은 뒤 보임. 둘 다 켜졌는데 버튼이 하나만 보임. 결과를 기다리는 동안 버튼이 보였다가 사라짐.
+
+적용(#649): `features/auth/auth-methods.svelte.ts`(`loadAuthMethods`는 `routes/+layout.ts`가 세션 확인과 함께 부름, `authMethods` 상태), `Landing`·`LoginSheet`가 읽는다. 응답 타입은 생성 타입 `AuthMethodsWire`(`wire.ts`, 서버 스키마 `Methods`)다.
 
 ## 3. 앱 토큰 보관 (결정 12-05 D-2, 스토어 앱 예정)
 
@@ -154,7 +175,7 @@
 ### 5-1. CORS (서버 구현됨, #80)
 
 - 결정(ADR 0004): 웹(Cloudflare)과 API(Cloud Run)는 출처가 다르다. 같은 사이트여도 출처가 다르므로 CORS가 필요하다.
-- 사실(#80): 서버가 CORS·CSRF·캐시 금지를 한다. 허용 출처는 환경 변수 `WEB_ORIGINS`다(운영 `https://retro.dogu.im`, `docs/ops/deploy.md` 8절). 정확한 규칙은 `contracts/auth.md` "웹 세션"이 기준이고 이 표는 설계 배경이다.
+- 사실(#80): 서버가 CORS·CSRF·캐시 금지를 한다. 허용 출처는 환경 변수 `WEB_ORIGINS`다(운영 `https://retrospect.dogu.im`, `docs/ops/deploy.md` 8절). 정확한 규칙은 `contracts/auth.md` "웹 세션"이 기준이고 이 표는 설계 배경이다.
 - 예정: 앱 출처(`capacitor://localhost` 등)는 앱 작업(로드맵 9) 때 계약에 더한다. 지금 `WEB_ORIGINS` 형식은 `https://`와 로컬 `http://`만 받는다(다른 스킴을 넣으면 목록 전체가 빈다).
 - 결정(#80): 사용자 정의 헤더는 `X-Client: web`이다. 웹은 값을 정확히 `web`으로 보낸다(앞뒤 공백·대소문자가 다르면 `403`).
 
@@ -180,16 +201,17 @@
 
 - 결정(대표 12-05): 웹에 제3자 측정 스크립트를 싣지 않는다. 화면 보기와 웹 속도(Web Vitals)는 웹이 우리 API로 보내고, 서버가 오류 보고(7절)와 같은 길로 GCP Cloud Logging에 남긴다.
 - 이유: 초대 링크는 주소 자체가 들어오는 열쇠다(능력 URL). W3C "Good Practices for Capability URLs"는 그런 페이지에 믿을 수 없는 제3자 스크립트를 두지 말라고 한다. 시즌 화면이 모두 `/i/{code}` 아래다. Cloudflare Web Analytics는 쿼리는 남기지 않지만 경로를 보내고 가리는 설정이 없다(PM 확인 12-05).
+- 결정(대표 12-22, #671): 방문 분석용으로 Cloudflare Web Analytics 비콘 하나를 더한다. 위 "싣지 않는다"의 예외는 이것 하나다. 조건 셋: `/i/` 문서에서는 싣지 않는다. `spa: false`로 이동 보고를 끈다. 비콘을 실은 문서는 `/i/`로 클라이언트 이동하지 않고 문서를 새로 연다(`beforeNavigate`). 비콘은 `spa: false`여도 탭을 숨길 때 그 순간의 경로를 보내기 때문이다(비콘 코드 2026.10.1). 그래서 초대 코드가 비콘 요청으로 나가지 않는다. 구현 `lib/platform/analytics.ts`, 운영 절차 `docs/ops/analytics.md`. 우리 API로 보내는 화면 보기·Web Vitals는 그대로 둔다.
 - 결정: 행동 지표(초대 링크 열기 → 답 걸기 등)는 서버 이벤트로 센다(6-1).
 - 결정: 보호 규칙.
   1. 보내는 주소는 경로 틀(route id)이다. 예: `/i/[code]/write/[questionId]`. 실제 코드·id·쿼리·해시는 보내지 않는다(2-6 5).
   2. 웹 전체에 `Referrer-Policy: same-origin`을 둔다(`web-client.md` 1-3). 외부 링크로 나갈 때 초대 코드가 붙은 주소가 넘어가지 않는다.
-  3. CSP에 측정용 외부 출처를 더하지 않는다. `connect-src`는 `'self'`와 API 주소뿐이다.
+  3. CSP에 측정용 외부 출처를 더하지 않는다. `connect-src`는 `'self'`와 API 주소뿐이다. 예외(12-22, #671): `script-src`에 `https://static.cloudflareinsights.com/beacon.min.js` 한 개, `connect-src`에 `https://cloudflareinsights.com` 하나.
   4. 보내는 요청을 검사한다(`web-client-rules.md` 1-2 "측정 요청").
 - 추천: Web Vitals는 `web-vitals` 패키지로 잰다(가정: 판·크기는 첫 PR에서 확인). 화면 보기는 SvelteKit `afterNavigate`에서 경로 틀을 보낸다. 한 화면에 한 번, 화면을 떠날 때 `fetch(url, { method: 'POST', keepalive: true, credentials: 'omit' })`로 묶어 보낸다. `navigator.sendBeacon`은 쓰지 않는다. 이유: Beacon 명세는 credentials 모드를 `include`로 고정해서, 같은 사이트인 API로 세션 쿠키가 실린다. 오류 보고(7-1)도 같다.
 - 추천: 받는 엔드포인트는 오류 보고와 하나로 묶는다(서버 몫 8절 12). 크기·횟수 제한, 서버에서 다시 거름.
 - 가정: GCP 무료 사용량 안이다. 볼 지표(화면별 보기 수, LCP·INP·CLS 분포)는 로그 기반 지표로 만든다. 첫 배포 때 확인한다. 유료가 되면 대표 승인이다.
-- 감수할 것: Cloudflare 무료 대시보드를 쓰지 않는다. 지표 화면을 GCP에서 따로 만든다.
+- 감수할 것: 화면 보기·Web Vitals 지표 화면은 GCP에서 따로 만든다. Cloudflare 무료 대시보드는 방문 분석(12-22 #671)만 본다.
 - 적용(#193): 화면 보기는 루트 레이아웃 `afterNavigate` → `features/auth` `screenViewed` → `lib/api/report.ts`. 경로 틀(라우트 id, 모르는 경로는 `"unknown"`)만 보내고, 같은 화면(같은 주소)은 한 번이다. 시트(shallow 기록)와 `replaceState`는 `afterNavigate`가 돌지 않아 새 화면이 아니다. Web Vitals는 `web-vitals` 6.2.3(`onTTFB`·`onFCP`·`onLCP`·`onCLS`·`onINP`, 값만)을 `hooks.client.ts`가 켠다. TTFB·FCP·LCP는 첫 화면의 경로 틀, CLS·INP는 지금 화면의 경로 틀이다. 보내기는 `visibilitychange` hidden·`pagehide` 때 `fetch(<API>/client-reports, { method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })`, 본문 `text/plain;charset=UTF-8`(사전 요청 없음), 요청마다 항목 20개·16384바이트 이하로 나눈다. 한 번 떠날 때 60000바이트까지 보내고 남은 것은 다음에 보낸다(브라우저 keepalive 합계 64KiB 아래). 항목이 20개 모이면 떠나기 전에도 보낸다. 본문 최상위 키는 계약의 넷(`platform` `"web"`, `build` 커밋 해시 7글자(`vite.config.ts`가 `kit.version.name`으로 정함, 계약 "build 모양"), `signed_in`은 로그인 상태를 알 때만, `items`)이고 시각은 보내지 않는다(계약 기준). 인수 테스트 `web/tests/acceptance/client-reports/`.
 
 ### 6-1. 서버 행동 이벤트 (확정 12-06 → 계약 `contracts/events-and-logs.md`)
@@ -238,7 +260,7 @@
 | 6 | CSRF: 쿠키 인증 + 상태 바꾸는 요청의 `Origin` 허용 목록 검사, `GET`은 상태를 바꾸지 않음, 사용자 정의 헤더(선택) | 계약 auth 공통 | D-1 |
 | 7 | CORS(5-1 표): 웹 출처에 자격 증명 허용, 와일드카드 금지, `Vary: Origin`, `Retry-After` 노출, 사전 요청 캐시 | 계약 변경 여부는 PM | D-1 |
 | 8 | 인증이 필요한 모든 응답에 `Cache-Control: no-store` | 계약 변경 여부는 PM | — |
-| 9 | API를 `api.retro.dogu.im`에 연결한다. 사실(PM 12-05, Cloud Run 문서): Cloud Run 도메인 매핑은 `asia-northeast3`(서울)에서 쓸 수 없다. 결정(대표 12-05): `dogu.im` DNS를 Cloudflare로 옮기고 Cloudflare Worker가 Cloud Run 기본 주소로 넘긴다(무료 플랜은 `Host` 바꾸기가 없어서). 공개일 전 Workers 유료(월 5달러) 승인. 절차 `docs/ops/domain.md` | Worker 코드는 backend-dev(#80) | D-1 조건 |
+| 9 | API를 `api.retrospect.dogu.im`에 연결한다. 사실(PM 12-05, Cloud Run 문서): Cloud Run 도메인 매핑은 `asia-northeast3`(서울)에서 쓸 수 없다. 결정(대표 12-05): `dogu.im` DNS를 Cloudflare로 옮기고 Cloudflare Worker가 Cloud Run 기본 주소로 넘긴다(무료 플랜은 `Host` 바꾸기가 없어서). 공개일 전 Workers 유료(월 5달러) 승인. 절차 `docs/ops/domain.md` | Worker 코드는 backend-dev(#80) | D-1 조건 |
 | 10 | 연출 봄: 시즌 × 계정 "연출 본 시각" 저장. 기록 엔드포인트(두 번 와도 처음 시각을 지킨다), 공개 후 마당 응답에 그 값. 로그인한 사람만 | #76에 더함, 데이터 모델 추가(db-reviewer) | D-5 |
 | 11 | 행동 이벤트(6-1): 목록 확정, 사람을 묶는 값(계정 id 대신: 묶지 않음·키를 건 가명 id 등), 보관 기간, 저장 곳 | 개인정보 영향이면 대표 승인 | D-6 |
 | 12 | 오류 수집·측정: 서버 자체 오류를 구조화 로그로 남긴다. 클라이언트 오류 보고와 측정(화면 보기·Web Vitals, 6절)을 받는 엔드포인트를 만든다(D-6, D-9 E1: 로그인 없이 받음, 크기·횟수 제한, 서버에서 다시 거름) | 도구 E1 결정(대표 12-05), 비용이면 대표 승인 | D-9 |

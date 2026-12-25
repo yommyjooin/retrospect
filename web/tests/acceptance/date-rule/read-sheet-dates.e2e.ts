@@ -6,8 +6,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import fc from 'fast-check';
 import { FIFTEEN, ME, NOW, installApi, q, type Seed } from '../flow-03/fake-api';
-import { answerCard, openReadSheet, openYard, peopleTab, unfold, unfoldPerson, personAnswerLine } from '../flow-03/helpers';
-import { expectAt, flipBack, flipScreen } from '../flow-03-flip/helpers';
+import {
+	answerCard,
+	answerCards,
+	myCards,
+	openReadSheet,
+	openYard,
+	peopleTab,
+	unfold,
+	unfoldPerson,
+	personAnswerLine
+} from '../flow-03/helpers';
+import { expectAt, flipBack, flipLive, flipScreen, lineOf, nextAnswer, prevAnswer } from '../flow-03-flip/helpers';
 import { accessibleName } from '../flow-01/helpers';
 import { dayLabel, hasDayLabel } from './date-label';
 
@@ -36,17 +46,42 @@ async function deviceAt(page: Page, iso: string): Promise<void> {
 	await page.clock.setSystemTime(new Date(iso));
 }
 
+/** 질문별 넘겨보기에서 그 사람의 질문 0 장까지 이전 답으로, 맨 앞에 닿으면 다음 답으로 간다 */
+async function walkTo(page: Page, nickname: string): Promise<void> {
+	await expect(flipLive(page)).toHaveText(/님의 답\. /);
+	const want = lineOf(nickname, q(0));
+	for (const step of [prevAnswer, nextAnswer]) {
+		for (let i = 0; i < 10; i += 1) {
+			const at = (await flipLive(page).innerText()).trim();
+			if (at === want) return;
+			if (!(await step(page).isVisible()) || !(await step(page).isEnabled())) break;
+			await step(page).click();
+			await expect(flipLive(page)).not.toHaveText(at);
+		}
+	}
+}
+
 /** 그 사람의 질문 0 답 날짜를 네 곳에서 모은다: [질문] 카드 이름·글, 질문별 넘겨보기, [함께한 사람] 펼친 답 줄 이름·글, 사람별 넘겨보기 */
 async function datesOnEveryScreen(page: Page, nickname: string, want: string): Promise<Record<string, boolean>> {
 	const out: Record<string, boolean> = {};
 	await openYard(page);
 	await openReadSheet(page);
 	await unfold(page, q(0));
-	const card = answerCard(page, nickname);
-	await expect(card).toBeVisible();
-	out['read sheet card name'] = hasDayLabel(await accessibleName(card), want);
-	out['read sheet card text'] = hasDayLabel(await card.innerText(), want);
-	await card.click();
+	if (nickname === ME) {
+		// #714(07 "펼침" 표 "내 답 있음 × 열린 시즌"): 내 답 카드는 맨 위 "(나)" 카드, 이름은 "내 답, 고치기" 류이고 누르면 고치기다.
+		// 날짜는 카드에 보이는 글로 본다(07 "답 카드 … + 날짜"). 질문별 넘겨보기의 내 장은 남의 카드로 열고 넘겨서 간다
+		const mine = myCards(page);
+		await expect(mine).toHaveCount(1);
+		out['read sheet card text'] = hasDayLabel(await mine.innerText(), want);
+		await answerCards(page).filter({ hasNotText: /\(나\)/ }).first().click();
+		await walkTo(page, nickname);
+	} else {
+		const card = answerCard(page, nickname);
+		await expect(card).toBeVisible();
+		out['read sheet card name'] = hasDayLabel(await accessibleName(card), want);
+		out['read sheet card text'] = hasDayLabel(await card.innerText(), want);
+		await card.click();
+	}
 	await expectAt(page, nickname, q(0));
 	out['question flip'] = hasDayLabel(await flipScreen(page).innerText(), want);
 	await flipBack(page).click();
@@ -89,9 +124,11 @@ test.describe('seoul year boundary of the answer (0-16 시간대, 기기 시간�
 		await openReadSheet(page);
 		await unfold(page, q(0));
 		await expect(answerCard(page, '가람')).toBeVisible();
-		const names = await Promise.all(
-			['가람', ME, '하늘', '눈오리'].map(async (n) => accessibleName(answerCard(page, n)))
-		);
+		// 내 카드 이름은 "내 답, 고치기" 류(07 "펼침" 표)라 날짜를 보이는 글로 본다
+		const names = [
+			...(await Promise.all(['가람', '하늘', '눈오리'].map(async (n) => accessibleName(answerCard(page, n))))),
+			await myCards(page).innerText()
+		];
 		expect(names.join('\n')).not.toMatch(/2026\s*년/);
 		expect(names.filter((n) => /2025년 12월 31일/.test(n))).toHaveLength(2);
 	});

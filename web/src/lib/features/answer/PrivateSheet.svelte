@@ -27,7 +27,7 @@
 	}
 </script>
 
-<Sheet title={messages.privateTitle} {onclose}>
+<Sheet title={messages.privateTitle} size="fit" {onclose}>
 	<div class="fit">
 		<p class="lead">{revealed ? messages.privateDescAfter : messages.privateDesc}</p>
 		{#if failure}<p class="fail" role="alert">{failure}</p>{/if}

@@ -14,7 +14,9 @@ import {
   backButton,
   openYard,
   personBubble,
+  pinDeviceClock,
   questionSheet,
+  SAME_YEAR_BEFORE_REVEAL,
   statusWith,
   tree,
   waitingPeople,
@@ -41,7 +43,10 @@ const PARTICIPANT = { mine: [{ question: 0, body: "뜨개질" }], others: OTHERS
 
 /** 함께한 사람으로 마당에 들어와 첫 말풍선(트리)이 뜰 때까지 */
 async function enterAsParticipant(page: Page, others = OTHERS) {
+  // #717: 닉네임 말풍선의 공개일 글자("12월 25일")가 실제 날짜에 따라 "2027년 12월 25일"로 바뀌지 않게 기기·서버 시계와 공개일을 고정한다
+  await pinDeviceClock(page);
   const api = await installApi(page, {
+    ...SAME_YEAR_BEFORE_REVEAL,
     tourSeen: false,
     mine: [{ question: 0, body: "뜨개질" }],
     others,
@@ -126,6 +131,13 @@ test.describe("presses go to the bubble, not under it", () => {
       .click({ force: true });
     await expectBubble(page, BEFORE.personFront);
     await expect(personBubble(page, "몽글")).toBeHidden();
+    // 대조(#717): 둘러보기를 닫은 뒤 같은 사람을 누르면 닉네임 말풍선이 뜬다. 위 toBeHidden이 그 말풍선을 실제로 찾는 셀렉터라는 증거
+    await skipButton(page).click();
+    await expect(tour(page)).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "몽글", exact: true })
+      .click({ force: true });
+    await expect(personBubble(page, "몽글")).toBeVisible();
   });
 
   test("pressing_the_tree_on_the_last_bubble_ends_the_tour_and_opens_the_question_sheet", async ({

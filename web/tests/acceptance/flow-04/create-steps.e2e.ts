@@ -1,4 +1,4 @@
-// 시즌 만들기 4단계(/seasons/new): 1단계 질문 세트 카드, 2단계 질문 다듬기, 3단계 공개일·시즌 이름, 4단계 누가, 만들기 요청 본문.
+// 시즌 만들기 4단계(/seasons/new): 1단계 질문 세트 카드, 2단계 질문 목록(자세한 것은 ../create-polish/edit-create.e2e.ts), 3단계 공개일·시즌 이름, 4단계 누가, 만들기 요청 본문.
 // 명세: flows 10 "단계"·"질문 세트 카드"·분기표, 5 확정 표(30개·200자·고른 구역 맨 끝), 6 "공개 시각과 시간대",
 // 7 "공개일 질문 기본 문장", 0-13(기기 선택기만, 칩 없음), system.md 8-3, 시안 1-1–4-1, docs/content/questions/,
 // seasons 계약 POST /seasons(reveal_at 범위, #172 visibility·question_set, #295 질문 {text, answer_phase, zone}),
@@ -17,19 +17,16 @@ import {
 	TODAY,
 	YEAR_END,
 	addQuestion,
-	addQuestionButton,
 	afterOf,
 	alertWith,
 	beforeOf,
 	createButton,
-	dialog,
 	expectNoProgress,
 	lastCreateBody,
 	linkCard,
 	next,
 	onlyMeCard,
 	openStep1,
-	questionCard,
 	removeQuestion,
 	seasonNameField,
 	seoulDate,
@@ -39,7 +36,8 @@ import {
 	toStep2,
 	toStep3,
 	toStep4,
-	visibleText
+	visibleText,
+	zoneAddRow
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -108,7 +106,7 @@ test.describe('step 1: question set cards', () => {
 });
 
 test.describe('step 2: questions', () => {
-	test('year_end_set_fills_its_six_questions_in_order', async ({ page }) => {
+	test('year_end_set_fills_its_twelve_questions_in_order', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
 		for (const x of YEAR_END) await expect(page.getByText(x.text, { exact: true })).toBeVisible();
@@ -143,16 +141,10 @@ test.describe('step 2: questions', () => {
 		expect(api.callsTo('POST /seasons')).toHaveLength(0);
 	});
 
-	test('add_sheet_starts_on_today_and_new_question_goes_to_the_end_of_its_zone', async ({ page }) => {
+	test('a_new_question_goes_to_the_end_of_the_zone_whose_add_row_was_used', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
-		await addQuestionButton(page).click();
-		const sheet = dialog(page);
-		// 구역 기본 오늘(flows 5 "구역 고르기 시트(기본 오늘)")
-		await expect(sheet.getByRole('radio', { name: '오늘', exact: true })).toBeChecked();
-		await sheet.locator('textarea').fill('오늘 더한 질문은?');
-		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-		await expect(sheet).toHaveCount(0);
+		await addQuestion(page, '오늘 더한 질문은?', '오늘');
 		await addQuestion(page, '지난날에 더한 질문은?', '지난날');
 		await next(page).click();
 		await seasonNameField(page).fill('우리 연말');
@@ -161,14 +153,11 @@ test.describe('step 2: questions', () => {
 		await expect.poll(() => api.callsTo('POST /seasons').length).toBe(1);
 		const before = beforeOf(lastCreateBody(api));
 		expect(before.map((x) => x.text)).toEqual([
-			YEAR_END[0]?.text,
-			YEAR_END[1]?.text,
-			YEAR_END[2]?.text,
-			YEAR_END[3]?.text,
+			...YEAR_END.filter((x) => x.zone === 'past').map((x) => x.text),
 			'지난날에 더한 질문은?',
-			YEAR_END[4]?.text,
+			...YEAR_END.filter((x) => x.zone === 'present').map((x) => x.text),
 			'오늘 더한 질문은?',
-			YEAR_END[5]?.text
+			...YEAR_END.filter((x) => x.zone === 'future').map((x) => x.text)
 		]);
 		expect(before.find((x) => x.text === '오늘 더한 질문은?')?.zone).toBe('present');
 		expect(before.find((x) => x.text === '지난날에 더한 질문은?')?.zone).toBe('past');
@@ -177,15 +166,15 @@ test.describe('step 2: questions', () => {
 	test('question_field_stops_at_two_hundred_unicode_code_points', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
-		await addQuestionButton(page).click();
-		const field = dialog(page).locator('textarea');
+		await zoneAddRow(page, '오늘').click();
+		const field = page.locator('textarea');
 		const limit = '🎄'.repeat(200);
 		await field.focus();
 		await page.keyboard.insertText(limit);
 		await page.keyboard.insertText('🎄');
 		await expect(field).toHaveValue(limit);
-		await dialog(page).getByRole('button', { name: '더하기', exact: true }).click();
-		await expect(dialog(page)).toHaveCount(0);
+		await page.getByRole('button', { name: '추가하기', exact: true }).click();
+		await expect(field).toHaveCount(0);
 		await next(page).click();
 		await seasonNameField(page).fill('우리 연말');
 		await next(page).click();
@@ -194,33 +183,24 @@ test.describe('step 2: questions', () => {
 		expect(beforeOf(lastCreateBody(api)).some((x) => x.text === limit)).toBe(true);
 	});
 
-	test('at_thirty_questions_the_add_button_becomes_the_thirty_line_and_returns_after_removing_one', async ({
+	test('at_thirty_questions_the_add_rows_become_the_thirty_line_and_return_after_removing_one', async ({
 		page
 	}) => {
 		test.setTimeout(120_000);
 		await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
-		for (let i = 1; i <= 23; i += 1) await addQuestion(page, `더한 질문 ${i}번은?`);
-		// 29개: 버튼이 있다
-		await expect(addQuestionButton(page)).toBeVisible();
-		await addQuestion(page, '더한 질문 24번은?');
-		// 30개: 버튼을 지우고 문장(흐린 버튼 없음, 남은 개수 없음)
-		await expect(addQuestionButton(page)).toHaveCount(0);
+		for (let i = 1; i <= 29 - YEAR_END.length; i += 1) await addQuestion(page, `더한 질문 ${i}번은?`);
+		// 29개: 더하기 줄이 있다
+		await expect(zoneAddRow(page, '오늘')).toBeVisible();
+		await addQuestion(page, '마지막으로 더한 질문은?');
+		// 30개: 더하기 줄 셋을 지우고 문장(흐린 버튼 없음, 남은 개수 없음)
+		await expect(page.getByRole('button', { name: /에 질문 추가하기$/ })).toHaveCount(0);
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toBeVisible();
 		const text = await visibleText(page);
 		expect(text).not.toMatch(/30\s*\/\s*30|\d+\s*개\s*남/);
-		await removeQuestion(page, '더한 질문 24번은?');
-		await expect(addQuestionButton(page)).toBeVisible();
+		await removeQuestion(page, '마지막으로 더한 질문은?');
+		await expect(zoneAddRow(page, '오늘')).toBeVisible();
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toHaveCount(0);
-	});
-
-	test('removing_a_question_while_creating_needs_no_confirmation', async ({ page }) => {
-		await installApi(page, { loggedIn: true });
-		await toStep2(page, '연말 회고');
-		await questionCard(page, YEAR_END[0]?.text ?? '').click();
-		await dialog(page).getByRole('button', { name: '이 질문 빼기', exact: true }).click();
-		await expect(dialog(page)).toHaveCount(0);
-		await expect(page.getByText(YEAR_END[0]?.text ?? '', { exact: true })).toHaveCount(0);
 	});
 });
 
@@ -228,6 +208,8 @@ test.describe('step 3: reveal date and season name', () => {
 	test('empty_season_name_blocks_next_with_an_error_under_the_field', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await toStep3(page);
+		// #675: 연말 회고는 이름 칸을 "{올해} 연말 회고"로 미리 채운다(flows 10 "시즌 이름 칸"). 빈 칸은 지워서 만든다
+		await seasonNameField(page).fill('');
 		await next(page).click();
 		await expect(alertWith(page)).toHaveCount(1);
 		await expect(seasonNameField(page)).toHaveAttribute('aria-invalid', 'true');

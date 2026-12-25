@@ -4,7 +4,9 @@
 //   - AnswerItem.is_private: bool. PATCH 요청 {"body"?: str, "is_private"?: bool}, 둘 중 하나 이상(둘 다 없으면 400 invalid_body),
 //     다른 키(예: #168 임시 이름 "private")는 무시한다. 나만 보기 = {"is_private": true}, 저장 = {"body"}, 다시 남기기 = {"is_private": false}
 //     (고친 글과 함께면 "body"도). 성공 200 {"answer": AnswerItem}.
-//   - 시즌 요약 viewer = {"is_owner", "is_participant", "reveal_seen"}.
+//   - 시즌 요약 viewer = {"is_owner", "is_participant", "reveal_seen", "can_contribute", "contribute_closes_at"}(#737에서 뒤의 둘).
+//   - (12-24 #737) 요약 questions 항목 다섯 키(added_by_nickname·added_by_me·locked), 질문 보태기 세 엔드포인트
+//     POST /invites/{code}/questions, PATCH·DELETE /invites/{code}/questions/{question_id}(seasons 계약 "질문 보태기 (#737)").
 //   - (12-15 #420) 참여자·함께한 사람 = 보이는 답(나만 보는 답이 아닌 답)이 하나 이상인 계정. 공개 전후 같다.
 //     나만 보는 답만 있는 계정(배포 전 데이터)은 참여자가 아니지만 답 목록에서 자기 답은 받는다(answer_list_scope "mine").
 //     마지막 보이는 답의 {"is_private": true}는 공개 전에도 409 last_visible_answer(hide_problem, 흐름 02는 링크 시즌).
@@ -38,6 +40,8 @@ export { API_ORIGIN, CODE, otherIcon, type Call, type Icon, type Question, type 
 /** 흐름 01의 routeKey에 POST /invites/{code}/reveal-seen 경로를 더한다. */
 export function routeKey(method: string, path: string): string {
 	if (/^\/invites\/[^/]+\/reveal-seen$/.test(path)) return `${method} /invites/{code}/reveal-seen`;
+	if (/^\/invites\/[^/]+\/questions$/.test(path)) return `${method} /invites/{code}/questions`;
+	if (/^\/invites\/[^/]+\/questions\/[^/]+$/.test(path)) return `${method} /invites/{code}/questions/{qid}`;
 	return flow01RouteKey(method, path);
 }
 
@@ -119,6 +123,17 @@ export function q(i: number): Question {
 
 export const DEFAULT_TITLE = '우리들의 크리스마스';
 
+/** 질문 구역(seasons 계약 #295) */
+export type Zone = 'past' | 'present' | 'future';
+/** 구역이 있는 질문(InviteSeason.questions 항목) */
+export type ZonedQuestion = Question & { zone?: Zone | null };
+/** 보탠 질문의 서버 쪽 값(#737): 보탠 사람, 내가 보탰는가, 다른 계정의 답 있음 */
+export interface Contributed {
+	nickname: string;
+	byMe: boolean;
+	answered: boolean;
+}
+
 export interface MineSeed {
 	/** 공개 전 질문 차례(BEFORE_REVEAL의 번호) */
 	question: number;
@@ -152,6 +167,12 @@ export interface FakeApiOptions {
 	clock?: () => Date;
 	/** 이미 있는 연출 본 기록의 seen_at(없으면 null). 기본 null */
 	revealSeenAt?: string | null;
+	/** 시즌 질문을 바꾼다(기본 QUESTIONS). mine은 QUESTIONS의 번호라 함께 쓰지 않는다 */
+	questions?: ZonedQuestion[];
+	/** 시즌 주인이 정한 보태기 마감(Season.contribute_deadline). 기본 null = 공개 때까지(#737) */
+	contributeDeadline?: string | null;
+	/** 닫힌 시즌. 기본 false */
+	closed?: boolean;
 }
 
 /** "METHOD /path" 하나를 덮어쓴다. undefined를 돌려주면 기본 동작. */
@@ -173,7 +194,11 @@ export class FakeApi {
 	readonly clock: () => Date;
 	/** 연출 본 기록(이 시즌 × 이 계정). null이면 없음 */
 	revealSeenAt: string | null;
-	readonly questions: Question[] = QUESTIONS;
+	readonly questions: ZonedQuestion[];
+	/** 보탠 질문(질문 id → 값). 없으면 시즌 주인 질문 */
+	readonly contributed = new Map<string, Contributed>();
+	contributeDeadline: string | null;
+	closed: boolean;
 	readonly mine: AnswerItem[] = [];
 	readonly others: string[];
 	readonly leaked: AnswerItem[];
@@ -182,6 +207,10 @@ export class FakeApi {
 		this.revealAt = o.revealAt ?? nextChristmas();
 		this.clock = o.clock ?? (() => new Date());
 		this.revealSeenAt = o.revealSeenAt ?? null;
+		// 보태기·고치기가 목록을 바꾸므로 복사한다(QUESTIONS는 시험 파일이 함께 쓴다)
+		this.questions = (o.questions ?? QUESTIONS).map((x) => ({ ...x }));
+		this.contributeDeadline = o.contributeDeadline ?? null;
+		this.closed = o.closed ?? false;
 		this.loggedIn = o.loggedIn ?? true;
 		this.nickname = o.nickname === undefined ? '털실' : o.nickname;
 		this.icon = this.nickname === null ? null : SAVED_ICON;
@@ -251,7 +280,8 @@ export class FakeApi {
 			reveal_at: this.revealAt,
 			questions: this.questions,
 			people_count: this.peopleCountOverride ?? this.participants().length,
-			owner_nickname: null
+			owner_nickname: null,
+			closed: this.closed
 		};
 	}
 
@@ -261,19 +291,132 @@ export class FakeApi {
 			viewer: {
 				is_owner: false,
 				is_participant: this.isParticipant(),
-				reveal_seen: this.revealSeenAt !== null
+				reveal_seen: this.revealSeenAt !== null,
+				can_contribute: this.canContribute(),
+				contribute_closes_at: this.canContribute() ? this.contributeClosesAt() : null
 			},
 			summary: this.isParticipant()
 				? {
 						questions: this.questions.map((x) => ({
 							question_id: x.id,
-							has_mine: this.mine.some((a) => a.question_id === x.id)
+							has_mine: this.mine.some((a) => a.question_id === x.id),
+							added_by_nickname: this.contributed.get(x.id)?.nickname ?? null,
+							added_by_me: this.contributed.get(x.id)?.byMe ?? false,
+							locked: this.contributed.get(x.id)?.byMe ? this.hasAnswers(x.id) : null
 						})),
 						participants: this.participants(),
 						has_new_answers: this.hasNewAnswers
 					}
 				: null
 		};
+	}
+
+	/** 보태기 마감(#737): 정하지 않았으면 reveal_at, 정했으면 둘 중 이른 것 */
+	contributeClosesAt(): string {
+		const d = this.contributeDeadline;
+		return d !== null && Date.parse(d) < Date.parse(this.revealAt) ? d : this.revealAt;
+	}
+
+	/** viewer.can_contribute(answers 계약 #737). 이 가짜의 보는 계정은 시즌 주인이 아니다. 30개는 들지 않는다 */
+	canContribute(): boolean {
+		return this.isParticipant() && this.contributeWindowProblem() === null;
+	}
+
+	/** 답 있음: 답 행 하나 이상(나만 보는 답 포함, 누구의 답이든) */
+	hasAnswers(questionId: string): boolean {
+		return (
+			(this.contributed.get(questionId)?.answered ?? false) || this.mine.some((a) => a.question_id === questionId)
+		);
+	}
+
+	/** 공개 → 닫힌 시즌 → 마감 차례(세 엔드포인트가 같다) */
+	private contributeWindowProblem(): string | null {
+		if (this.isRevealed()) return 'season_revealed';
+		if (this.closed) return 'season_closed';
+		if (this.clock().getTime() >= Date.parse(this.contributeClosesAt())) return 'contribute_closed';
+		return null;
+	}
+
+	private beforeReveal(): ZonedQuestion[] {
+		return this.questions.filter((x) => x.answer_phase === 'before_reveal');
+	}
+
+	private sameText(text: string, self?: ZonedQuestion): boolean {
+		return this.beforeReveal().some((x) => x !== self && textKey(x.text) === textKey(text));
+	}
+
+	/** 그 구역 맨 끝(구역 순위가 같거나 앞선 마지막 공개 전 질문 뒤)에 넣고 position을 1부터 다시 매긴다 */
+	private putAtZoneEnd(x: ZonedQuestion): void {
+		const at = this.questions.indexOf(x);
+		if (at >= 0) this.questions.splice(at, 1);
+		const rank = (y: ZonedQuestion) => ZONES.indexOf(y.zone ?? 'present');
+		let idx = 0;
+		this.questions.forEach((y, i) => {
+			if (y.answer_phase === 'before_reveal' && rank(y) <= rank(x)) idx = i + 1;
+		});
+		this.questions.splice(idx, 0, x);
+		this.renumber();
+	}
+
+	private renumber(): void {
+		this.questions.forEach((x, i) => {
+			x.position = i + 1;
+		});
+	}
+
+	/** POST /invites/{code}/questions(seasons 계약 #737 검사 순서 3–12) */
+	private contribute(raw: unknown): Reply {
+		if (!isObject(raw)) return refuse(400, 'invalid_body');
+		if (!this.isParticipant() || this.nickname === null) return refuse(403, 'not_contributor');
+		const closed = this.contributeWindowProblem();
+		if (closed !== null) return refuse(409, closed);
+		const text = raw['text'];
+		if (!questionTextOk(text)) return refuse(400, 'invalid_question_text');
+		const zone = raw['zone'] ?? 'present';
+		if (!isZone(zone)) return refuse(400, 'invalid_zone');
+		if (text.includes(BLOCKED_WORD)) return refuse(400, 'question_text_blocked');
+		if (this.sameText(text)) return refuse(409, 'duplicate_question');
+		if (this.beforeReveal().length >= 30) return refuse(409, 'too_many_questions');
+		const x: ZonedQuestion = { id: randomUUID(), position: 0, text: text.trim(), answer_phase: 'before_reveal', zone };
+		this.contributed.set(x.id, { nickname: this.nickname, byMe: true, answered: false });
+		this.putAtZoneEnd(x);
+		return { status: 201, body: { question_id: x.id } };
+	}
+
+	/** PATCH·DELETE /invites/{code}/questions/{question_id}(seasons 계약 #737 검사 순서) */
+	private changeContributed(method: 'PATCH' | 'DELETE', id: string, raw: unknown): Reply {
+		const x = this.questions.find((y) => y.id === id);
+		if (!x || !this.contributed.get(id)?.byMe) return refuse(404, 'not_found');
+		if (method === 'PATCH') {
+			if (!isObject(raw) || 'archived' in raw || 'zone_index' in raw || !('text' in raw || 'zone' in raw)) {
+				return refuse(400, 'invalid_body');
+			}
+		}
+		const closed = this.contributeWindowProblem();
+		if (closed !== null) return refuse(409, closed);
+		if (this.hasAnswers(id)) return refuse(409, 'question_locked');
+		if (method === 'DELETE') {
+			if (this.beforeReveal().length <= 1) return refuse(409, 'last_question');
+			this.questions.splice(this.questions.indexOf(x), 1);
+			this.contributed.delete(id);
+			this.renumber();
+			return { status: 204 };
+		}
+		const b = raw as Record<string, unknown>;
+		const text = b['text'];
+		const zone = b['zone'];
+		if ('text' in b && !questionTextOk(text)) return refuse(400, 'invalid_question_text');
+		if ('zone' in b && !isZone(zone)) return refuse(400, 'invalid_zone');
+		if (typeof text === 'string') {
+			if (text.includes(BLOCKED_WORD)) return refuse(400, 'question_text_blocked');
+			if (this.sameText(text, x)) return refuse(409, 'duplicate_question');
+			x.text = text.trim();
+		}
+		if (isZone(zone) && zone !== x.zone) {
+			x.zone = zone;
+			this.putAtZoneEnd(x);
+		}
+		return { status: 204 };
 	}
 
 	private unauthorized(): Reply {
@@ -414,6 +557,18 @@ export class FakeApi {
 				if (hasPrivate) a.is_private = o['is_private'] === true;
 				return { status: 200, body: { answer: { ...a } } };
 			}
+			case 'POST /invites/{code}/questions':
+			case 'PATCH /invites/{code}/questions/{qid}':
+			case 'DELETE /invites/{code}/questions/{qid}': {
+				if (!this.loggedIn) return this.unauthorized();
+				if (code !== CODE_NORMAL) return { status: 404, body: { error: 'not_found' } };
+				if (call.method === 'POST') return this.contribute(call.body);
+				return this.changeContributed(
+					call.method === 'PATCH' ? 'PATCH' : 'DELETE',
+					call.path.split('/').at(-1) ?? '',
+					call.body
+				);
+			}
 			case 'POST /invites/{code}/reveal-seen': {
 				// 요청 본문은 보지 않는다. 401 → 404 → 409 not_revealed → 403 not_participant(answers 계약 reveal_seen_problem)
 				if (!this.loggedIn) return this.unauthorized();
@@ -431,6 +586,18 @@ export class FakeApi {
 		}
 	}
 }
+
+const ZONES: readonly Zone[] = ['past', 'present', 'future'];
+/** 이 가짜가 욕설 거르기(question_text_blocked)에 걸린 것으로 치는 낱말. 진짜 목록은 서버 시험이 본다 */
+export const BLOCKED_WORD = '막히는낱말';
+const refuse = (status: number, error: string): Reply => ({ status, body: { error } });
+const isObject = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+const isZone = (v: unknown): v is Zone => (ZONES as readonly unknown[]).includes(v);
+const questionTextOk = (v: unknown): v is string =>
+	typeof v === 'string' && v.trim().length >= 1 && [...v.trim()].length <= 200 && !v.includes('\u0000');
+/** 같은 글 비교(Q5-17): 공백·문장부호를 무시한다 */
+const textKey = (t: string) => t.replace(/[\s\p{P}\p{Z}]/gu, '');
 
 function inviteCodeOf(path: string): string | null {
 	const m = /^\/invites\/([^/]+)/.exec(path);

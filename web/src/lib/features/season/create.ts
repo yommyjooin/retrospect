@@ -14,8 +14,6 @@ export const REVEAL_QUESTION_MAX = 3;
 export const QUESTION_TEXT_MAX = 200;
 /** 시즌 이름 1–40자(계약 title) */
 export const TITLE_MAX = 40;
-/** 테마(주제 글) 0–40자(계약 theme) */
-export const THEME_MAX = 40;
 
 export interface DraftQuestion {
 	/** 화면 안 열쇠(서버 id 아님) */
@@ -50,6 +48,46 @@ export function insertAtZoneEnd(list: readonly DraftQuestion[], q: DraftQuestion
 	return [...list.slice(0, at), q, ...list.slice(at)];
 }
 
+/**
+ * 뺀 질문을 원래 구역의 원래 자리(구역 안 index번, 0부터)로 되돌린다(#675 되돌리기 "제자리").
+ * 그 사이 줄이 줄어 자리가 없으면 그 구역 맨 끝.
+ */
+export function insertAtZoneIndex(list: readonly DraftQuestion[], q: DraftQuestion, index: number): DraftQuestion[] {
+	const inZone = list.filter((x) => x.zone === q.zone);
+	if (index >= inZone.length) return insertAtZoneEnd(list, q);
+	const before = inZone[Math.max(0, index)] as DraftQuestion;
+	const at = list.findIndex((x) => x.key === before.key);
+	return [...list.slice(0, at), q, ...list.slice(at)];
+}
+
+/**
+ * 질문을 뺀 뒤 포커스를 받을 줄(#675 포커스와 키보드 5): 같은 구역 다음 줄 → 앞 줄 → 다음 구역 첫 줄 → 앞 구역 끝 줄.
+ * `list`는 뺀 뒤의 목록, `index`는 뺀 줄이 그 구역에서 있던 자리다. 줄이 하나도 없으면 null.
+ */
+export function rowAfterRemoval<T>(list: readonly T[], zoneOf: (x: T) => Zone, zone: Zone, index: number): T | null {
+	const same = list.filter((x) => zoneOf(x) === zone);
+	const near = same[index] ?? same[index - 1];
+	if (near) return near;
+	const at = ZONES.indexOf(zone);
+	for (const z of ZONES.slice(at + 1)) {
+		const first = list.find((x) => zoneOf(x) === z);
+		if (first) return first;
+	}
+	for (const z of [...ZONES.slice(0, at)].reverse()) {
+		const last = list.filter((x) => zoneOf(x) === z).at(-1);
+		if (last) return last;
+	}
+	return null;
+}
+
+/**
+ * 시즌 이름 미리 채우기(#675 4절): 연말·관계 회고는 "{올해} {세트 이름}", 그 밖(직접 짓기)은 빈 칸.
+ * {올해}는 만들기 화면을 연 때의 서울 연도(네 자리).
+ */
+export function defaultTitle(setName: string | null, year: string): string {
+	return setName === null ? '' : `${year} ${setName}`;
+}
+
 /** 고치기: 구역이 바뀌면 새 구역 맨 끝으로(12-04), 그대로면 자리 그대로 */
 export function replaceQuestion(list: readonly DraftQuestion[], key: number, text: string, zone: Zone): DraftQuestion[] {
 	const old = list.find((x) => x.key === key);
@@ -61,17 +99,29 @@ export function replaceQuestion(list: readonly DraftQuestion[], key: number, tex
 	);
 }
 
-/** 같은 구역 안에서 한 칸 옮기기(끌기·키보드). 구역 밖으로는 옮기지 않는다 */
-export function moveWithinZone(list: readonly DraftQuestion[], key: number, delta: -1 | 1): DraftQuestion[] {
-	const i = list.findIndex((x) => x.key === key);
-	const j = i + delta;
-	const a = list[i];
-	const b = list[j];
-	if (!a || !b || a.zone !== b.zone) return [...list];
-	const out = [...list];
-	out[i] = b;
-	out[j] = a;
-	return out;
+/** 같은 구역 안에서 key를 구역 안 toIndex번(0부터)으로 옮긴다(끌기·키보드). 구역 밖으로는 옮기지 않는다 */
+export function moveToZoneIndex(list: readonly DraftQuestion[], key: number, toIndex: number): DraftQuestion[] {
+	const moving = list.find((x) => x.key === key);
+	if (!moving) return [...list];
+	const zoneItems = list.filter((x) => x.zone === moving.zone && x.key !== key);
+	if (toIndex < 0 || toIndex > zoneItems.length) return [...list];
+	zoneItems.splice(toIndex, 0, moving);
+	let n = 0;
+	return list.map((x) => (x.zone === moving.zone ? (zoneItems[n++] as DraftQuestion) : x));
+}
+
+/**
+ * 같은 글 비교 키(05 Q5-17). 서버 `rules.question_text_key`와 똑같다: 공백(`str.isspace()`)과 유니코드 범주 P·Z 글자를 모두 지운다.
+ * 기호(S)는 지우지 않고(`1+1`과 `11`은 다르다), 대소문자를 바꾸지 않고, NFC도 하지 않는다. 키가 같은 두 글은 같은 글이다(빈 키끼리도).
+ * `str.isspace()`는 Z 범주 말고 \t\n\v\f\r, \x1c–\x1f, \x85도 공백으로 본다.
+ */
+// eslint-disable-next-line no-control-regex -- 서버 `str.isspace()`가 공백으로 보는 제어 문자(\x1c–\x1f)를 같이 지운다
+export const questionKey = (text: string): string => text.replace(/[\p{P}\p{Z}\t\n\v\f\r\x1c-\x1f\x85]/gu, '');
+
+/** 목록에 있는 다른 질문(except 빼고)과 같은 글인가 */
+export function hasSameQuestion(list: readonly DraftQuestion[], text: string, except?: number): boolean {
+	const key = questionKey(text);
+	return list.some((x) => x.key !== except && questionKey(x.text) === key);
 }
 
 /** 글자 수(코드 포인트, 계약 문자 수와 같은 셈) */
@@ -84,12 +134,13 @@ export function clampText(s: string, max: number): string {
 
 export interface SeasonDraft {
 	readonly set: QuestionSetId;
-	readonly theme: string;
 	readonly questions: readonly DraftQuestion[];
 	readonly title: string;
 	readonly revealAt: number;
 	readonly revealQuestions: readonly DraftRevealQuestion[];
 	readonly visibility: VisibilityWire;
+	/** 질문 추가 마감(ms, #737). null이면 정하지 않음(공개 때까지). 혼자 시즌이면 부르는 쪽이 null로 넘긴다 */
+	readonly contributeClosesAt?: number | null;
 }
 
 /** 3단계 시각 검사: 지금보다 뒤여야 한다(서버도 400 invalid_reveal_at) */
@@ -106,14 +157,18 @@ export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
 	}));
 	// 공개일 질문은 공개 전 질문 뒤에 초안 순서로 보낸다 (#296).
 	for (const { text } of d.revealQuestions) questions.push({ text: text.trim(), answer_phase: 'after_reveal' });
-	const theme = d.theme.trim();
 	return {
 		title: d.title.trim(),
-		theme: theme === '' ? null : theme,
+		// 테마(주제 글)는 칸이 없다(flows 10 "테마 칸 없앰", #730). 계약상 theme은 보내는 값이 null이다
+		theme: null,
 		reveal_at: toIso(d.revealAt),
 		visibility: d.visibility,
 		question_set: d.set,
-		questions
+		questions,
+		// 정하지 않으면 키를 보내지 않는다(서버는 키 없음·null을 같게 본다, 계약 seasons #737). 공개 시각과 같은 값도 정하지 않음이다
+		...(d.contributeClosesAt != null && d.contributeClosesAt < d.revealAt
+			? { contribute_closes_at: toIso(d.contributeClosesAt) }
+			: {})
 	};
 }
 
@@ -135,6 +190,8 @@ export type CreateResult =
 	| { kind: 'limited'; hours: number }
 	/** 400 invalid_reveal_at: 고른 시각이 그사이 지났다 */
 	| { kind: 'reveal_passed' }
+	/** 400 invalid_contribute_closes_at: 정한 질문 추가 마감이 그사이 지났다(#737) */
+	| { kind: 'contribute_passed' }
 	| { kind: 'unauthorized' }
 	/** 끊김·5xx·그 밖: "만들지 못했어요" */
 	| { kind: 'failed' };
@@ -159,5 +216,6 @@ export async function createSeason(body: CreateSeasonBodyWire): Promise<CreateRe
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.status === 429) return { kind: 'limited', hours: limitHours(res.retryAfter) };
 	if (res.error === 'invalid_reveal_at') return { kind: 'reveal_passed' };
+	if (res.error === 'invalid_contribute_closes_at') return { kind: 'contribute_passed' };
 	return { kind: 'failed' };
 }

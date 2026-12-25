@@ -50,10 +50,12 @@
 		font: var(--t-button-s);
 		cursor: pointer;
 	}
+	button:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	button[aria-checked='true'] {
 		background: var(--paper);
 		outline: 3px solid var(--ink);
 		outline-offset: 2px;
-		box-shadow: var(--shadow-press);
 	}
 </style>

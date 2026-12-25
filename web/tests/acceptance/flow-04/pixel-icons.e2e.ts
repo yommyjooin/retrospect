@@ -99,7 +99,7 @@ test.describe("season manage header on paper", () => {
     await openManage(page);
     await manageRow(page, "질문").click();
     await expect(
-      page.getByRole("heading", { name: "질문 다듬기" }),
+      page.getByRole("heading", { name: "질문 목록", exact: true }),
     ).toBeVisible();
     const icons = await headerIcons(page);
     // 시안 C-11: 머리 ←만

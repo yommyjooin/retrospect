@@ -242,7 +242,7 @@
 />
 
 {#if logoutOpen}
-	<Sheet title={accountMessages.logout.title} onclose={closeLogout} closeDisabled={loggingOut}>
+	<Sheet size="fit" title={accountMessages.logout.title} onclose={closeLogout} closeDisabled={loggingOut}>
 		<div class="confirm">
 			<p class="line">{accountMessages.logout.line}</p>
 			{#if logoutFailed !== null}
@@ -283,7 +283,6 @@
 		background: var(--paper);
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
-		box-shadow: var(--shadow);
 	}
 	.row {
 		display: flex;
@@ -334,8 +333,7 @@
 		outline-offset: 2px;
 	}
 	a.plink:active .bigav {
-		transform: translateY(3px);
-		box-shadow: var(--shadow-press);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.avwrap {
 		position: relative;
@@ -351,7 +349,6 @@
 		border: 2px solid var(--ink);
 		border-radius: 50%;
 		background: var(--paper2);
-		box-shadow: var(--shadow);
 		overflow: hidden;
 		box-sizing: border-box;
 	}
@@ -370,7 +367,6 @@
 		border-radius: 50%;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 2px 0 var(--ink);
 		box-sizing: border-box;
 	}
 	.who {

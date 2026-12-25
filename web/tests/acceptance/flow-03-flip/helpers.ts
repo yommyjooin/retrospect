@@ -4,6 +4,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { Question } from "../flow-03/fake-api";
 import {
   answerCard,
+  answerCards,
   escapeRe,
   exactly,
   myOrnament,
@@ -96,13 +97,35 @@ export async function openMixedFlip(page: Page): Promise<void> {
 
 // ----- 다른 입구 -----
 
-/** 읽기 시트 → 질문 줄 펼침 → 이 사람의 답 카드 → 질문별 넘겨보기 */
+/**
+ * 읽기 시트 → 질문 줄 펼침 → 이 사람의 답 카드 → 질문별 넘겨보기.
+ * #714(12-22 밤, 07 "[질문] 칸: 접힌 줄과 펼침" "잃는 것"): 내 답 카드는 넘겨보기를 열지 않고 내 답 고치기를 연다.
+ * 넘겨보기는 남의 카드에서 열고 ←로 내 답에 닿는다(내 답이 질문별 순서의 첫 장). 그래서 이름이 "…, 넘겨 읽기"인
+ * 이 사람의 카드가 없으면(내 카드) 첫 남의 카드로 열고 "이전 답"을 눌러 이 사람의 장까지 간다.
+ */
 export async function openQuestionFlip(page: Page, x: Question, nickname: string): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
   await unfold(page, x);
-  await answerCard(page, nickname).click();
+  // 내 카드(글에 "(나)")는 넘겨보기 입구가 아니다
+  const others = answerCards(page).filter({ hasNotText: /\(나\)/ });
+  const target = answerCard(page, nickname).filter({ hasNotText: /\(나\)/ });
+  await expect(others.first()).toBeVisible();
+  if ((await target.count()) > 0) {
+    await target.click();
+    await expect(flipBack(page)).toBeVisible();
+    return;
+  }
+  await others.first().click();
   await expect(flipBack(page)).toBeVisible();
+  await expect(flipLive(page)).toHaveText(/님의 답\. /);
+  for (let i = 0; i < 10; i += 1) {
+    const at = (await flipLive(page).innerText().catch(() => "")).trim();
+    if (at === lineOf(nickname, x)) return;
+    await prevAnswer(page).click();
+    await expect(flipLive(page)).not.toHaveText(exactly(at));
+  }
+  await expectAt(page, nickname, x);
 }
 
 /**

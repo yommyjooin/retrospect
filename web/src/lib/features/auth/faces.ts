@@ -129,6 +129,16 @@ export class FacePicker {
 		await this.load(true);
 	}
 
+	/**
+	 * 받은 후보를 다시 첫째부터 본다(요청하지 않는다). 프로필 수정의 얼굴 시트를 닫았다가 다시 열 때(#644 C1).
+	 * 받는 중이거나 후보가 없으면 아무것도 하지 않는다.
+	 */
+	rewind(): void {
+		if (this.busy || this.candidates.length === 0) return;
+		this.index = 0;
+		this.emit();
+	}
+
 	/** 프로필 저장 성공: 임시 저장을 지운다 */
 	async saved(): Promise<void> {
 		await this.deps.store.remove().catch(() => undefined);

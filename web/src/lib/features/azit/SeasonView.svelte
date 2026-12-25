@@ -16,17 +16,19 @@
 	import type { CommentItemWire } from '#lib/api/index.js';
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import { resolve } from '$app/paths';
-	import BackHead from '#lib/ui/BackHead.svelte';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { AnswerList, type ListAnswer } from '#lib/features/answer/index.js';
 	import { auth } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
+	import { azitRoomPath } from './path';
 	import { keepSnapshot, takeSnapshot } from './return-snapshot';
 	import type { LoadFailure } from '#lib/ui/messages.js';
-	import { loadOwnerAnswers, loadSummary } from './api';
+	import { loadAzit, loadOwnerAnswers, loadSummary } from './api';
 	import { messages } from './messages';
 	import { orderOwnerAnswers, type OwnerAnswer } from './model';
+	import LockedAzit from './LockedAzit.svelte';
 	import SeasonHead from './SeasonHead.svelte';
 
 	let {
@@ -45,14 +47,16 @@
 	let answers = $state<OwnerAnswer[]>(restored?.answers ?? []);
 	/** 띠의 시즌 이름·공개일(시즌 요약 `season`). 돌아온 화면은 남겨 둔 것으로 띠도 바로 그린다(#544) */
 	let season = $state<{ title: string; revealAt: string } | null>(restored?.season ?? null);
-	let lateLoading = $state(false);
 	/** 답 목록 부품(마당 길을 누를 때 받아 둔 한마디를 꺼낸다) */
 	let list = $state<{ comments: () => Map<string, CommentItemWire[]> }>();
 
 	async function load(silent = false) {
 		if (!silent) status = 'loading';
-		const summary = await loadSummary(code);
-		if (summary.kind === 'login') return onunauthorized();
+		// 시즌 안 주소도 아지트 조회가 404면 "아직 못 보는 아지트"다(flows 11, #714). 시즌 요약과 서로 기다리지 않는다
+		const [room, summary] = await Promise.all([loadAzit(nickname, null), loadSummary(code)]);
+		if (room.kind === 'login' || summary.kind === 'login') return onunauthorized();
+		if (room.kind === 'hidden') return void (status = 'hidden');
+		if (room.kind === 'failed') return silent ? undefined : fail(room.reason);
 		if (summary.kind === 'missing') return void (status = 'hidden');
 		if (summary.kind === 'failed') return silent ? undefined : fail(summary.reason);
 		// 답 쪽을 끝까지 받는다(서버가 이어 받을 자리를 next_cursor로 준다)
@@ -106,15 +110,6 @@
 		keepSnapshot({ key, viewer: auth.nickname, season, answers, comments: list?.comments() ?? new SvelteMap(), scrollY: window.scrollY });
 	}
 
-	$effect(() => {
-		if (status !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
-	});
-
 	const face = $derived(answers[0]?.icon);
 
 	/** 목록 카드·한 장 화면에 넘기는 모양: 모든 답이 한마디를 부르는 답, 남의 답이라 숨기기가 없다 */
@@ -148,10 +143,12 @@
 {/snippet}
 
 {#snippet ownerLine()}
-	<p class="own">
+	<!-- 주인 줄은 그 사람의 방으로 가는 링크(#714 11 자리 표 13) -->
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소 -->
+	<a class="own" href={azitRoomPath(nickname)}>
 		{#if face}<span class="face" aria-hidden="true"><PersonIcon icon={toPersonIcon(face)} size="face" cell={2} /></span>{/if}
 		<span>{messages.ownerAnswers(nickname)}</span>
-	</p>
+	</a>
 {/snippet}
 
 {#snippet pageHead()}
@@ -162,13 +159,7 @@
 {#if status === 'failed'}
 	<Offline title={messages.seasonFailedTitle} reason={failure} line={messages.failedLine} onretry={() => void load()} />
 {:else if status === 'hidden'}
-	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backLabel} onclick={back} sticky />
-		<main class="gone">
-			<p>{messages.notVisitable}</p>
-			<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
-		</main>
-	</div>
+	<LockedAzit {nickname} back={back} />
 {:else}
 	<div class="screen surface-paper paper-screen">
 		<SeasonHead
@@ -180,7 +171,7 @@
 			end={yardLink}
 		/>
 		{#if status === 'loading'}
-			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+			<ScreenDots delay={400} />
 		{:else if answers.length === 0}
 			<p class="center">{messages.seasonEmpty}</p>
 		{:else}
@@ -217,9 +208,12 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin-top: 6px;
+		/* 누르는 영역 48, 띠 키는 그대로(174): 위아래 여백으로 겹쳐 둔다 */
+		margin: -2px 0 -8px;
+		min-height: 48px;
 		font: var(--t-title);
 		color: var(--on-bg);
+		text-decoration: none;
 	}
 	.face {
 		flex: none;
@@ -239,8 +233,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.center,
-	.gone {
+	.center {
 		min-height: 50dvh;
 		display: flex;
 		flex-direction: column;
@@ -252,7 +245,7 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	main:not(.gone) {
+	main {
 		padding: 14px var(--pad) 0;
 	}
 </style>

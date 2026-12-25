@@ -163,7 +163,7 @@
 		background: var(--paper);
 		color: var(--ink);
 		font: var(--t-body-strong);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		pointer-events: auto;
 	}
 	.retry {

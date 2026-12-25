@@ -61,5 +61,5 @@
 	/>
 	<TabBar items={APP_TABS} current="/diary" />
 {:else}
-	<Loading label={diaryMessages.loading} background="var(--paper)" />
+	<Loading dots={1000} background="var(--paper)" />
 {/if}

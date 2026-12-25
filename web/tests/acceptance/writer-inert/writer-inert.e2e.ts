@@ -1,7 +1,7 @@
 // 종이 글쓰기가 열린 동안 뒤 화면은 inert, 토스트는 inert 밖(이슈 #437, #426 후속).
 // 명세: docs/design/system.md 6절 시트 "접근성" 줄("role=dialog, aria-modal, 제목으로 이름. 뒤 화면 inert"), 이슈 #437 본문
 // ("뒤 화면을 inert로 두고, 토스트 영역은 inert 밖에 둔다"), flows 03-answer.md 3절(빈 채로 남기기 토스트·글쓰기에 머묾, 남기기 실패 띠,
-// 남긴 뒤 글쓰기와 시트가 닫히고 토스트, 마지막 보이는 답 토스트·글쓰기에 머묾), flows 11절(다이어리 카드에서 연 같은 종이 글쓰기).
+// 남긴 뒤 글쓰기만 닫히고 연 시트에 머묾 + 토스트(12-24 #737 F4), 마지막 보이는 답 토스트·글쓰기에 머묾), flows 11절(다이어리 카드에서 연 같은 종이 글쓰기).
 // 틀렸다면 보일 증거: 뒤 화면을 inert로 두면서 토스트도 inert 안에 두면, 글쓰기를 연 채 뜬 토스트가 접근성 트리에서 빠진다.
 // 그래서 "글쓰기가 열린 채 뜨는 토스트" 테스트는 토스트가 읽히는 것과 뒤 화면이 그 순간 inert인 것을 함께 본다.
 // 접근성 트리: Chromium은 CDP 접근성 트리(a11y.ts), WebKit은 포커스로 본 브라우저의 inert 판단만 본다.
@@ -14,14 +14,17 @@ import {
 import {
   backButton,
   closeWriter,
+  expectOnSheet,
   inviteButtons,
   leaveButton,
   LEAVE_FAILED,
+  myAnswerRow,
   openRow,
   openYard,
   paper,
   questionSheet,
   questionsTab,
+  saveButton,
   toast as yardToast,
   tree,
   writeRow,
@@ -103,7 +106,7 @@ async function expectReadable(
 const yardBehind: Behind[] = [
   { name: "시즌 목록으로", at: (p) => backButton(p) },
   { name: "트리: 질문 보기", at: (p) => tree(p) },
-  { name: "초대 링크 보내기", at: (p) => inviteButtons(p).first() },
+  { name: "초대장 보내기", at: (p) => inviteButtons(p).first() },
 ];
 /**
  * 질문 시트의 요소. 글쓰기가 열린 동안 시트가 DOM에 남는지는 명세가 정하지 않는다(README 모호한 점).
@@ -112,6 +115,12 @@ const yardBehind: Behind[] = [
 const sheetBehind: Behind[] = [
   { name: `${q(1).text}, 쓰기`, at: (p) => writeRow(p, q(1)) },
   { name: "질문", at: (p) => questionsTab(p) },
+];
+
+/** 질문 0을 남긴 뒤의 질문 시트: 남긴 줄은 "내 답", 다른 줄은 "쓰기" */
+const sheetAfterLeaving: Behind[] = [
+  { name: `${q(0).text}, 내 답 보기`, at: (p) => myAnswerRow(p, q(0)) },
+  ...sheetBehind,
 ];
 
 /** 남아 있는 것만 본다: DOM에 있으면 inert이고 접근성 트리에 없다 */
@@ -190,7 +199,7 @@ test.describe("yard writer keeps the screen behind inert (#437)", () => {
     await expectOutOfTreeIfPresent(page, sheetBehind);
   });
 
-  test("yard_after_leaving_the_toast_is_read_and_the_yard_returns_to_the_accessibility_tree", async ({
+  test("yard_after_leaving_the_toast_and_the_question_sheet_are_read_and_the_yard_returns_after_the_sheet_closes", async ({
     page,
   }) => {
     await openYardWriter(page);
@@ -199,6 +208,13 @@ test.describe("yard writer keeps the screen behind inert (#437)", () => {
     const t = yardToast(page, LEFT);
     await expectReadable(page, t, LEFT);
     await expect(paper(page)).toHaveCount(0);
+    // 12-24 #737 F4: 글쓰기만 닫히고 연 시트에 머문다. 시트가 읽히고 마당은 아직 시트 뒤라 inert다
+    await expectOnSheet(page);
+    await expectInTree(page, sheetAfterLeaving);
+    await expectOutOfTree(page, yardBehind);
+    // 시트를 닫으면 마당이 다시 읽힌다
+    await page.evaluate(() => history.back());
+    await expect(questionSheet(page)).toHaveCount(0);
     await expectInTree(page, yardBehind);
   });
 
@@ -261,7 +277,8 @@ test.describe("diary writer keeps the screen behind inert (#437)", () => {
   }) => {
     await openDiaryWriter(page);
     await expectOutOfTree(page, diaryBehind);
-    await expectInTree(page, [{ name: "남기기", at: (p) => leaveButton(p) }]);
+    // 12-22 #691 Q3-691c A: 다이어리 고치기의 머리 알약은 처음부터 "저장"
+    await expectInTree(page, [{ name: "저장", at: (p) => saveButton(p) }]);
   });
 
   test("diary_last_visible_toast_shown_while_the_writer_stays_open_is_outside_inert_and_read", async ({
@@ -281,7 +298,7 @@ test.describe("diary writer keeps the screen behind inert (#437)", () => {
   }) => {
     await openDiaryWriter(page);
     await paper(page).fill(TEXT);
-    await leaveButton(page).click();
+    await saveButton(page).click();
     const t = diaryToast(page, TOAST_EDITED);
     await expectReadable(page, t, TOAST_EDITED);
     await expect(paper(page)).toHaveCount(0);

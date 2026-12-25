@@ -35,7 +35,7 @@
 - 사람 아이콘 그림은 픽셀로 본다: 요소를 찍어 색값별 픽셀 수를 센다(`helpers.ts` `colorCounts`, 기기 배율 1). 부위 색은 `person-icon-parts.md` 5절 값 그대로다. 움직임 줄이기(`reducedMotion: 'reduce'`)를 켜고 찍는다.
 - 웹 세션(#80, auth 계약 "웹 세션"): 요청 헤더 `X-Client`가 정확히 `web`이면 웹 요청이다. 웹 요청인 로그인 성공 응답은 본문에 `token` 키가 없고 `Set-Cookie: __Host-session=…; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000`을 준다. 웹 요청이 아니면 본문에 `token`을 주고 쿠키도 로그인 상태도 주지 않는다(쿠키가 없으니 브라우저 세션이 생기지 않는다). 로그아웃 `204`는 쿠키 지우기를 준다. 로그인 상태에서 `Authorization` 없는 상태 바꾸는 요청(`POST`·`PUT`·`PATCH`·`DELETE`, `/auth/otp/*` 빼고)에 `X-Client: web`이나 `Origin`이 없으면 `403 forbidden`(CSRF)이다. 테스트 출처(`http://localhost`)와 API(`api.retro.dogu.im`)는 다른 사이트라 브라우저가 쿠키를 싣지 않는다. 그래서 가짜 API는 쿠키가 아니라 "웹 요청 확인 성공 뒤"라는 상태로 로그인을 판단한다. `login-hang.e2e.ts` `session_api_requests_carry_x_client_web_and_login_works_without_a_body_token`이 흐름의 세션 API 요청마다 `X-Client: web`이 있고 `Authorization`이 없는지 본다(오류·측정 보고 `POST /client-reports`는 뺀다).
 - 페이지보다 먼저 `fetch`를 감싸(`addInitScript`) 요청마다 `credentials`와 `cache`를 적는다(`web-client-auth.md` 4절 표).
-- 시간대 `Asia/Seoul`, 언어 `ko-KR`. 시즌의 `reveal_at`은 지금부터 2일 넘게 남은 다음 12월 25일 0시(서울)다.
+- 시간대 `Asia/Seoul`, 언어 `ko-KR`. 시즌의 `reveal_at` 기본값은 지금부터 2일 넘게 남은 다음 12월 25일 0시(서울)다. 실제 날짜로 정해지므로 서울 12-23부터는 다음 해가 된다. 그래서 공개일 글자를 보는 시험은 기기 시계(`pinDeviceClock`, `page.clock.install`)와 공개일(`revealAt`)을 함께 고정한다(#717, 아래 "#717" 절).
 - 남은 시간(180초, 다시 받기도 이때 나타남 12-11 #290)·후보 429 `Retry-After`는 `page.clock`으로 앞당긴다.
 - 문구(12-06 바뀜): 흐름 01 문구는 8·9·10차로 모두 정해졌다(`flow-01-entry.md` "문구" 표). 테스트는 정한 문구를 **글자 그대로** 비교한다. 예전처럼 `waitMessages`·`commonMessages`를 import하지 않는다(문구 파일의 모양은 구현이 정한다). 12-07 2차로 얼굴 안내 46–49(`icon_taken` 토스트, 후보 429 짧은·긴, 첫 후보 실패)와 로그인·닉네임 단계 끊김(27)·그 밖(28) 한 줄도 정해져 글자 그대로 본다. `profile_exists`는 "남겼어요" 말고 알림이 없음을 본다.
 
@@ -244,3 +244,34 @@
 | `login-errors` `same_number_again_after_0_00_requests_a_new_code` | ← 뒤 바로 "인증번호 받기" | 칸이 빈 것을 보고 같은 번호를 다시 적은 뒤 누름 | 같음 |
 | `login-errors` `another_number_after_head_back_sends_a_new_request_for_that_number` | 칸을 `fill('')`로 비움 | 칸이 비어 있음을 보고 새 번호를 적음 | 같음 |
 | `login-503` `head_back_after_request_503_returns_to_the_phone_step_and_drops_the_could_not_send_line` | 보낸 번호가 칸에 남음 | 이름을 `…_returns_to_an_empty_focused_phone_step_…`로. 번호 칸 값 `''`, 포커스 번호 칸 | Q4-290b B |
+
+## #691 acceptance-change (test-designer 12-22)
+
+12-22 대표 "답화면 A1"(#691): 머리 [고치기]가 없고 글 칸을 눌러 고친다. 고칠 때 머리 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도, Q3-691a B)이고, 바뀐 글 없이 닫기 ×·Esc·뒤로를 누르면 글쓰기가 닫힌다(Q3-691d A). 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 "저장"이다(Q3-691c A). 이 폴더에서 바꾼 테스트와 앞 이름은 `../my-answer/README.md` "#691" 절 "acceptance-change" 표에 있다. 명세: `docs/design/flows/03-answer.md` "글 칸을 눌러 고치기".
+
+## #717 날짜 고정과 초대 말풍선 날짜 (test-designer 12-23)
+
+원인: 가짜 API의 기본 공개일 `nextChristmas()`는 실제 날짜에서 2일 넘게 남은 12월 25일이다. 서울 2026-12-23부터 이 값이 2027-12-25가 되어, 화면은 0-16 규칙대로 "2027년 12월 25일에 함께 공개돼요"를 보였다. "12월 25일에 함께"를 바로 찾던 시험 4개가 실패했다. 구현은 명세대로였다(`invite_bubble_date_reveal_next_year`가 같은 상태를 명세 기대로 본다).
+
+고친 것(acceptance-change, 기대 글자는 그대로): 아래 시험은 기기 서울 2026-12-20 12:00(`BEFORE_REVEAL_NOW`)과 공개일 서울 2026-12-25 0시(`SAME_YEAR_REVEAL_AT`)로 고정한다(`helpers.ts`).
+
+| 파일 | 시험 |
+|---|---|
+| `entry.e2e.ts` | `yard_shows_reveal_chip_with_the_seasons_reveal_date`, `invite_bubble_says_leave_one_answer_and_the_seasons_reveal_date` |
+| `owner-bubble.e2e.ts` | 세 시험 모두(`test.beforeEach`) |
+
+새 시험(`entry.e2e.ts` "invite bubble reveal date follows the screen date rule"). 명세: `01-entry.md` 2("12월 25일"은 그 시즌 공개일), `00-common-states.md` 0-16(서울 날짜, 기준 해 = 기기 지금의 서울 해, "모든 화면 같은 규칙"). 기대값은 `../date-rule/date-label.ts`.
+
+| 명세 문장 | 시험 |
+|---|---|
+| 공개일 이틀 전에도 본문은 같다 | `invite_bubble_date_two_days_before_reveal` |
+| 공개일 전날에도 같다 | `invite_bubble_date_day_before_reveal` |
+| 같은 해면 연도 없음 | `invite_bubble_date_three_weeks_before_reveal` |
+| 공개일이 다음 해면 연도가 붙는다 | `invite_bubble_date_reveal_next_year` |
+| 기준 해는 서울 해(기기 UTC, 서울 새해 1분 전) | `invite_bubble_date_has_the_year_one_minute_before_seoul_new_year` |
+| 서울 새해 0시(UTC는 아직 12-31)부터 연도 없음 | `invite_bubble_date_drops_the_year_at_seoul_new_year_while_utc_is_still_dec_31` |
+| 날짜는 서울 날짜(`reveal_at`이 UTC 12-24 15:00이면 "12월 25일") | `invite_bubble_date_is_the_seoul_date_of_a_utc_reveal_at` |
+
+~~보지 않는 것: 공개 시각을 넘긴 뒤의 초대 말풍선(분기표 "처음 온 사람 × 공개 후": "초대 말풍선 규칙은 공개 전과 같다").~~ Q1-717a(12-23 대표 B)로 본문이 시즌 상태별 셋이 되었다. 공개 후·닫힌 시즌 본문과 서버 단계로 가르는 것은 `../invite-after-reveal/`가 본다.
+
+Q1-717a로 같이 고친 것(acceptance-change, 기대 글자는 그대로): 가짜 API가 공개 전에도 공개일 질문 `text`를 줘 계약(#137)과 달랐다. 계약대로 맞춘다(본문은 마당 그림과 같은 기준, PM 판단 12-23). `fake-api.ts`에 서버 시계 `clock`(기본 실제 지금)을 더하고 공개 전이면 `text`를 `null`로 준다. 위 표의 시험과 날짜 규칙 시험 7개는 서버 시계도 고정한다(`SAME_YEAR_BEFORE_REVEAL`, 날짜 규칙 시험은 서버 시계 = 기기 시각).

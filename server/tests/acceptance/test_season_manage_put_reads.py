@@ -119,6 +119,18 @@ async def test_reveal_at_change_responds_with_questions_and_answers_read_after_t
     _assert_sees_the_committed_changes(detail_ok(r), qid, w)
 
 
+async def test_contribute_deadline_change_responds_with_what_is_read_after_the_lock(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # #737: 잠금과 응답 읽기는 공개일 바꾸기와 같다.
+    w = make_mw(aapi, ["질문 가", "질문 나"])
+    body = {"contribute_closes_at": (aapi.clock() + timedelta(hours=5)).isoformat()}
+    r, qid = await _put_while_holding_the_season(
+        auth_db, aapi, w, lambda: aapi.put_contribute_closes_at(w.owner.token, w.id, body)
+    )
+    _assert_sees_the_committed_changes(detail_ok(r), qid, w)
+
+
 async def test_visibility_change_responds_with_questions_and_answers_read_after_the_lock(
     aapi: AnswerApi, auth_db: Any
 ) -> None:

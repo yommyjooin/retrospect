@@ -74,7 +74,7 @@
 
 ## Chromium과 중단
 
-WebKit은 떠날 때 문서를 내리기 전에 fetch를 끊는다(#608 trace). Chromium은 문서와 JS를 함께 내려서, 떠난 페이지가 끊긴 응답을 볼 수 없다. 그래서 `leaving_*` 시험은 Chromium에서 지금 구현으로도 통과한다. 그 시험은 WebKit에서 #609를 잡는 몫이다(CI `web-e2e-webkit` 목록에 이 폴더를 더할지는 PM·frontend-dev). Chromium에서는 `browser_stopping_*`이 같은 순간(문서가 살아 있는 채 확인이 응답 없이 끝남)을 만든다.
+WebKit은 떠날 때 문서를 내리기 전에 fetch를 끊는다(#608 trace). Chromium은 문서와 JS를 함께 내려서, 떠난 페이지가 끊긴 응답을 볼 수 없다. 그래서 `leaving_*` 시험은 Chromium에서 지금 구현으로도 통과한다. 그 시험은 WebKit에서 #609를 잡는 몫이다(CI `web-e2e-webkit` 목록에 이 폴더가 있다, #621). Chromium에서는 `browser_stopping_*`이 같은 순간(문서가 살아 있는 채 확인이 응답 없이 끝남)을 만든다.
 
 ## 변형(2026-12-20, 커밋하지 않은 사본, chromium-390)
 

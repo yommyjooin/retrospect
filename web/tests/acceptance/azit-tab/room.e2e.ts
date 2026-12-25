@@ -16,6 +16,7 @@ import {
 	bubble,
 	controlsOutsideTabs,
 	enterByCodeButton,
+	escapeRe,
 	failedLine,
 	hasBlur,
 	isInTheMiddleOf,
@@ -31,12 +32,14 @@ import {
 	newSeasonButton,
 	openAzit,
 	pathOf,
+	readableTextOf,
 	retryButton,
 	roomArt,
 	seedDeviceKeys,
 	storageValue,
 	waitRoom
 } from './helpers';
+import { LOADING_SEEN, LOADING_SPOKEN, spokenHas, visibleTextsMatching } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -49,16 +52,8 @@ const EVE = '2026-12-31T14:59:59.999Z';
 
 const ON = () => test.skip(!AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책): /azit 방 화면이 없다');
 
-/** 방 그림 안에 기념품 그림이 없다(이름이 "…크리스마스 트리"·"…기념품"인 img) */
-const anyKeepsakeImg = (p: Page) => p.getByRole('img', { name: /\d{4}\s*(크리스마스 트리|기념품)$/ });
-
-/** 색 글자 "rgb(a, b, c)"의 밝기(0–1) */
-function luminance(rgb: string): number {
-	const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb);
-	if (!m) return NaN;
-	const [r, g, b] = [m[1], m[2], m[3]].map((x) => Number(x) / 255);
-	return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
-}
+/** 방 그림 안에 기념품 그림이 없다(이름이 "…크리스마스 트리"·"…회고 트리"(12-22 #691 이름 표)·"…기념품"인 img) */
+const anyKeepsakeImg = (p: Page) => p.getByRole('img', { name: /\d{4}\s*(크리스마스 트리|회고 트리|기념품)$/ });
 
 test.describe('address', () => {
 	test('logged_out_person_opening_the_azit_address_lands_on_the_first_address', async ({ page }) => {
@@ -74,6 +69,16 @@ test.describe('address', () => {
 		await openAzit(page);
 		await waitRoom(page);
 		expect(pathOf(page)).toBe(AZIT_PATH);
+	});
+
+	test('the_azit_tab_head_reads_my_azit', async ({ page }) => {
+		// 12-21 대표 #644 1번: "1. 나의 아지트로 하고, …". 방 화면 머리 글은 정확히 "나의 아지트"이고 화면 읽기가 제목으로 읽는다
+		ON();
+		await openAzit(page, { keepsakes: [received(2025)] });
+		await waitRoom(page);
+		const head = page.getByRole('heading', { name: '나의 아지트', exact: true });
+		await expect(head).toHaveCount(1);
+		await expect(head).toBeVisible();
 	});
 
 	test('fallback_azit_address_goes_through_the_first_address_to_the_season_tab', async ({ page }) => {
@@ -148,20 +153,7 @@ test.describe('no keepsakes (목록 없음)', () => {
 		}
 	});
 
-	test('empty_room_buttons_are_white_with_black_text', async ({ page }) => {
-		// G1 ①(12-17 대표): 흰 바탕·검정 글씨
-		ON();
-		await openAzit(page, { keepsakes: [] });
-		for (const b of [enterByCodeButton(page), newSeasonButton(page)]) {
-			await expect(b).toBeVisible();
-			const { bg, fg } = await b.evaluate((el) => {
-				const cs = getComputedStyle(el);
-				return { bg: cs.backgroundColor, fg: cs.color };
-			});
-			expect(luminance(bg), `바탕 ${bg}`).toBeGreaterThan(0.85);
-			expect(luminance(fg), `글자 ${fg}`).toBeLessThan(0.15);
-		}
-	});
+	// 12-21 #644 B1이 G1 ①(흰 바탕·검정 글씨)을 덮었다: 두 카드의 무게 차는 start-cards.e2e.ts가 본다
 
 	test('empty_room_draws_no_keepsake_list_frame', async ({ page }) => {
 		ON();
@@ -256,7 +248,8 @@ test.describe('received (받은 것 있음)', () => {
 		await openAzit(page, { keepsakes: [received(2025)] });
 		const item = itemOf(page, 2025);
 		await expect(item).toBeVisible();
-		const text = (await item.innerText()).replace(/\s+/g, ' ').trim();
+		// 12-22 #691: 엽서 카드의 소인(해)은 aria-hidden 장식이라 읽히는 글에서 뺀다. 읽히는 글은 이름뿐
+		const text = await readableTextOf(item);
 		expect(text).toBe(keepsakeName(2025));
 		expect(await hasBlur(item), '받은 기념품은 또렷하다').toBe(false);
 	});
@@ -293,7 +286,7 @@ test.describe('received (받은 것 있음)', () => {
 		ON();
 		await openAzit(page, { keepsakes: [received(2025, null, 'cake')] });
 		await expect(itemOf(page, 2025, 'cake')).toBeVisible();
-		expect((await itemOf(page, 2025, 'cake').innerText()).trim()).toBe(keepsakeName(2025, 'cake'));
+		expect(await readableTextOf(itemOf(page, 2025, 'cake'))).toBe(keepsakeName(2025, 'cake'));
 	});
 
 	test('received_room_has_no_bubble_and_no_start_buttons', async ({ page }) => {
@@ -307,27 +300,30 @@ test.describe('received (받은 것 있음)', () => {
 		await expect(myIcon(page)).toBeVisible();
 	});
 
-	test('room_has_nothing_to_tap_no_window_no_button_row_no_cards_no_item_links', async ({ page }) => {
-		// 창문 누름 없음, 버튼 줄(꾸미기·다이어리·한마디)·참여 중 카드 없음, 항목 누름 없음(flows 11 자리 표, 기념품 목록 "누름")
+	test('room_has_nothing_to_tap_but_the_edit_button_and_received_keepsake_cards_no_window_no_button_row_no_links', async ({
+		page
+	}) => {
+		// 창문 누름 없음, 버튼 줄(꾸미기·다이어리·한마디)·참여 중 카드 없음, 항목 링크 없음(flows 11 자리 표, 기념품 목록 "누름")
 		ON();
 		await openAzit(page, { keepsakes: [upcoming(XMAS), received(2025), received(2024)] });
 		await expect(keepsakeItems(page)).toHaveCount(3);
-		// #552(flows 11 "아지트 말풍선" 분기표: 곧 올 것만·받은 것 있음 × 닉네임 있음 × 말풍선 목록 빔 → 쓰기 안내만):
-		// 안내 말풍선 단추("말풍선 쓰기") 하나만 예외다. 숨김 판이면 그 단추도 없어 누를 곳이 하나도 없다
-		const guide = page.getByRole('button', { name: '말풍선 쓰기', exact: true });
-		expect(await guide.count(), '안내 말풍선 단추는 많아야 하나').toBeLessThanOrEqual(1);
-		const guideNames =
-			(await guide.count()) === 1
-				? [(await guide.innerText()).trim(), ((await guide.getAttribute('aria-label')) ?? '').trim()]
-				: [];
-		// #593(flows 11 "멈춤 (#593)"): 쓰기 안내만인 안내 말풍선은 흔들려서 멈춤 배지("말풍선 멈추기") 하나가 붙는다. 숨김 판이면 없다
-		const badge = page.getByRole('button', { name: /^말풍선 (멈추기|이어 보기)$/ });
-		expect(await badge.count(), '멈춤 배지는 많아야 안내 말풍선 단추 수만큼').toBeLessThanOrEqual(await guide.count());
-		const badgeNames =
-			(await badge.count()) === 1
-				? [(await badge.innerText()).trim(), ((await badge.getAttribute('aria-label')) ?? '').trim()]
-				: [];
-		const others = (await controlsOutsideTabs(page)).filter((n) => !guideNames.includes(n) && !badgeNames.includes(n));
+		// 12-21 #644(flows 11 "말풍선 단추 자리"): 말풍선 편집 단추("말풍선 편집", 닉네임 있음 × 판 보통이면 늘 하나)가 예외다.
+		// 12-22 #691: 말풍선 목록이 비어 멈춤 단추는 없다(목록 여럿일 때만). 받은 기념품 카드는 단추 "{이름}, 방에서 보기"(기념품 카드 누름),
+		// 곧 올 기념품 카드는 단추가 아니다. 숨김 판이면 편집 단추가 없다
+		const edit = page.getByRole('button', { name: '말풍선 편집', exact: true });
+		// 12-23 #714 R6: 멈춤 단추 이름 "정지"/"재생"(앞 판 "말풍선 멈추기"/"말풍선 이어 보기"도 함께 센다)
+		const badge = page.getByRole('button', { name: /^(말풍선 (멈추기|이어 보기)|정지|재생)$/ });
+		expect(await edit.count(), '말풍선 편집 단추는 많아야 하나').toBeLessThanOrEqual(1);
+		expect(await badge.count(), '말풍선 목록이 비면 멈춤 단추가 없다(12-22 #691)').toBe(0);
+		const cards = [2025, 2024].map((y) => page.getByRole('button', { name: `${keepsakeName(y)}, 방에서 보기`, exact: true }));
+		for (const c of cards) await expect(c, '받은 기념품 카드는 단추 하나').toHaveCount(1);
+		await expect(page.getByRole('button', { name: new RegExp(escapeRe(keepsakeName(2026))) }), '곧 올 기념품은 단추가 아니다').toHaveCount(0);
+		const allowed: string[] = [];
+		for (const b of [edit, ...cards]) {
+			if ((await b.count()) === 1) allowed.push((await b.innerText()).trim(), ((await b.getAttribute('aria-label')) ?? '').trim());
+		}
+		expect(await page.getByRole('button', { name: /^말풍선 (쓰기$|고치기)/ }).count(), '옛 말풍선 단추 없음').toBe(0);
+		const others = (await controlsOutsideTabs(page)).filter((n) => !allowed.includes(n));
 		expect(others).toEqual([]);
 		const text = await page.evaluate(() => document.body.innerText);
 		expect(text).not.toMatch(/꾸미기|한마디|참여 중|하늘/);
@@ -335,20 +331,22 @@ test.describe('received (받은 것 있음)', () => {
 });
 
 test.describe('loading and failure', () => {
-	test('loading_shows_the_room_and_one_loading_line_without_the_bubble', async ({ page }) => {
+	// 12-22 #714 1b R1: 방 불러오기는 1차 묶음 불러오기 점(보이는 글 없음, 화면 읽기 "불러오는 중"). 앞 이름 loading_shows_the_room_and_one_loading_line_without_the_bubble
+	test('loading_shows_the_room_and_no_visible_loading_text_without_the_bubble', async ({ page }) => {
 		ON();
 		const api = await installApi(page, { keepsakes: [] });
 		api.on('GET /me/azit', () => ({ ...api.meAzit(), delayMs: 2_500 }));
 		await seedDeviceKeys(page, [SHELF_KEY]);
 		await page.goto(AZIT_PATH);
-		await expect(loadingLine(page)).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
+		expect(await visibleTextsMatching(page, LOADING_SEEN), '보이는 불러오기 글 없음').toEqual([]);
 		await expect(roomArt(page)).toBeVisible();
 		await expect(bubble(page)).toHaveCount(0);
 		await expect(enterByCodeButton(page)).toHaveCount(0);
 		await expect(keepsakeItems(page)).toHaveCount(0);
 		// 받은 뒤에 말풍선을 정한다
 		await expect(bubble(page)).toBeVisible({ timeout: 8_000 });
-		await expect(loadingLine(page)).toHaveCount(0);
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중이 끝났다' }).toBe(false);
 	});
 
 	for (const c of [
@@ -403,10 +401,10 @@ test.describe('loading and failure', () => {
 });
 
 test.describe('my room and my room seen by others (#9)', () => {
-	/** 받은 기념품 이름(img 이름 + 보이는 글에서 "YYYY 크리스마스 트리"·"YYYY 기념품") */
+	/** 받은 기념품 이름(img 이름 + 보이는 글에서 "YYYY 크리스마스 트리"·"YYYY 회고 트리"(12-22 #691)·"YYYY 기념품") */
 	async function keepsakeNames(page: Page, withText: boolean): Promise<string[]> {
 		return page.evaluate((text) => {
-			const re = /\d{4}\s*(?:년\s*)?(?:크리스마스\s*트리|기념품)/g;
+			const re = /\d{4}\s*(?:년\s*)?(?:크리스마스\s*트리|회고\s*트리|기념품)/g;
 			const out = new Set<string>();
 			const norm = (s: string) => s.replace(/\s+/g, ' ').replace(/ ?년/, '').trim();
 			for (const el of Array.from(document.querySelectorAll('[role="img"], img, svg'))) {

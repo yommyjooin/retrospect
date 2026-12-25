@@ -1,5 +1,179 @@
 # Changelog
 
+## [0.16.0](https://github.com/yommyjooin/retrospect/compare/v0.15.0...v0.16.0) (2026-12-25)
+
+
+### Features
+
+* **web:** [#737](https://github.com/yommyjooin/retrospect/issues/737) 시즌 주인의 질문을 목록에서 바로 고치고 밀어서 보관함 ([#778](https://github.com/yommyjooin/retrospect/issues/778)) ([f97dc83](https://github.com/yommyjooin/retrospect/commit/f97dc83b508f49e4729903a8b87094cba1de502f))
+* **web:** [#765](https://github.com/yommyjooin/retrospect/issues/765) 공개 전 마당에도 눈·별·동물의 움직임을 켬 ([#776](https://github.com/yommyjooin/retrospect/issues/776)) ([6ec70e6](https://github.com/yommyjooin/retrospect/commit/6ec70e68c5d0232baedead5d8fc5775a1be56637))
+
+## [0.15.0](https://github.com/yommyjooin/retrospect/compare/v0.14.0...v0.15.0) (2026-12-25)
+
+
+### Features
+
+* [#766](https://github.com/yommyjooin/retrospect/issues/766) 초대는 글과 링크만 보내고 [#768](https://github.com/yommyjooin/retrospect/issues/768) 연말 회고 질문을 12개로 바꿈 ([#770](https://github.com/yommyjooin/retrospect/issues/770)) ([f1b01cb](https://github.com/yommyjooin/retrospect/commit/f1b01cb651252bf075b80b67c966318f462f93db))
+
+## [0.14.0](https://github.com/yommyjooin/retrospect/compare/v0.13.1...v0.14.0) (2026-12-25)
+
+
+### Features
+
+* **web:** [#737](https://github.com/yommyjooin/retrospect/issues/737) 초대장 보내기: 엽서 그림과 링크, 링크 미리보기 ([#756](https://github.com/yommyjooin/retrospect/issues/756)) ([4d1c362](https://github.com/yommyjooin/retrospect/commit/4d1c3624bb22f77632882054190bcd25278adb91))
+
+
+### Bug Fixes
+
+* **web:** [#754](https://github.com/yommyjooin/retrospect/issues/754) 열어 둔 마당에서 로그인이 바뀌면 그 자리에서 지금 계정의 모습으로 바꿈 ([#762](https://github.com/yommyjooin/retrospect/issues/762)) ([81f4e68](https://github.com/yommyjooin/retrospect/commit/81f4e6823659beee37301d2ffefa1f5f64fd1763))
+* **web:** [#757](https://github.com/yommyjooin/retrospect/issues/757) 남기기 401 뒤 다른 계정으로 로그인하면 앞 사람의 글을 보내지 않음 ([#759](https://github.com/yommyjooin/retrospect/issues/759)) ([1662310](https://github.com/yommyjooin/retrospect/commit/16623104b049f7c6cbde68565b0050bd702daaf7))
+
+## [0.13.1](https://github.com/yommyjooin/retrospect/compare/v0.13.0...v0.13.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **web:** [#713](https://github.com/yommyjooin/retrospect/issues/713) 없는 /_app 파일은 404로 답하고 올린 뒤 확인 순서를 고침 ([#747](https://github.com/yommyjooin/retrospect/issues/747)) ([138d4e5](https://github.com/yommyjooin/retrospect/commit/138d4e5c1c8330ab4d141fe0ac21eb8a0688f5c8))
+* **web:** [#746](https://github.com/yommyjooin/retrospect/issues/746) 아이폰에서 날짜·시각 줄을 누르면 선택기가 열리게 함 ([#751](https://github.com/yommyjooin/retrospect/issues/751)) ([9194ea5](https://github.com/yommyjooin/retrospect/commit/9194ea5a5bfcb44f16dafa9eab71e79aed9ed5d3))
+
+## [0.13.0](https://github.com/yommyjooin/retrospect/compare/v0.12.0...v0.13.0) (2026-12-24)
+
+
+### Features
+
+* [#737](https://github.com/yommyjooin/retrospect/issues/737) 참여자 질문 추가하기와 시즌 주인이 정하는 마감 (서버+화면) ([#740](https://github.com/yommyjooin/retrospect/issues/740)) ([3703096](https://github.com/yommyjooin/retrospect/commit/3703096ad72f668c08f21888191ad01b126cffd8))
+
+## [0.12.0](https://github.com/yommyjooin/retrospect/compare/v0.11.0...v0.12.0) (2026-12-23)
+
+
+### Features
+
+* **web:** [#730](https://github.com/yommyjooin/retrospect/issues/730) 미리 보기 피드백 B — 나 고리·질문 줄 간격·관리 표·도구 알약·연필 16·안내 글 14, 옛 시험·CI 묶음 고침 ([#735](https://github.com/yommyjooin/retrospect/issues/735)) ([8e328c7](https://github.com/yommyjooin/retrospect/commit/8e328c7b85a2342a82e1e8d3353e64c59f5a4ed2))
+
+## [0.11.0](https://github.com/yommyjooin/retrospect/compare/v0.10.0...v0.11.0) (2026-12-23)
+
+
+### Features
+
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 조각 A — 버튼·그림자·시트 높이 규칙을 앱 전체에 ([#726](https://github.com/yommyjooin/retrospect/issues/726)) ([bb362e0](https://github.com/yommyjooin/retrospect/commit/bb362e0363a535e2b5f5678e680494facacc5190))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 1b — 목록 다시 보기 캐시·아지트 점·도착 엽서·정지 단추 ([#727](https://github.com/yommyjooin/retrospect/issues/727)) ([bb3b514](https://github.com/yommyjooin/retrospect/commit/bb3b514e625ea1973c16d135c228f37a4b8e1427))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 1차 — 연출 자리·나 고리·안내 문구·불러오기 점·기념품·연필·칩 ([#718](https://github.com/yommyjooin/retrospect/issues/718)) ([4d08623](https://github.com/yommyjooin/retrospect/commit/4d0862397b56180f268074eed67eb2a67f8eae3e))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 2차 — 읽기 시트 내 답 고치기·사람 미리보기·아지트 링크 ([#723](https://github.com/yommyjooin/retrospect/issues/723)) ([d33e547](https://github.com/yommyjooin/retrospect/commit/d33e5476ab9821f6be5c97723a3b710d1db292ae))
+* **web:** [#714](https://github.com/yommyjooin/retrospect/issues/714) 2차 장면 — 트리 칸 고리·살아 있는 마당·정지 단추·아지트 창밖 ([#720](https://github.com/yommyjooin/retrospect/issues/720)) ([2921205](https://github.com/yommyjooin/retrospect/commit/2921205575ae4718218ecf5c76e32b03cdc88f35))
+* **web:** [#717](https://github.com/yommyjooin/retrospect/issues/717) 공개 후 초대 말풍선 문구 (Q1-717a) ([#728](https://github.com/yommyjooin/retrospect/issues/728)) ([e911649](https://github.com/yommyjooin/retrospect/commit/e911649e52dcfb40a867b13b0bf22f0e59a899e5))
+* **web:** [#730](https://github.com/yommyjooin/retrospect/issues/730) 미리 보기 피드백 A — 테마 칸 없앰·빈 이름 오류·아지트 시작 카드·말풍선 시트 높이·나 고리 가운데 ([#731](https://github.com/yommyjooin/retrospect/issues/731)) ([9730f12](https://github.com/yommyjooin/retrospect/commit/9730f12cbb363ad5dd4091c1ee5c3eaa07744732))
+
+## [0.10.0](https://github.com/yommyjooin/retrospect/compare/v0.9.0...v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 내 답 글 칸을 눌러 고치기·저장 알약·나가기 확인 ([#711](https://github.com/yommyjooin/retrospect/issues/711)) ([901577b](https://github.com/yommyjooin/retrospect/commit/901577b2c69def66e1c13e5d7142dc6d485b312f))
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 아지트 안내 한 번 재생·쓰기 안내 숨김·기념품 엽서 ([#708](https://github.com/yommyjooin/retrospect/issues/708)) ([5395dfb](https://github.com/yommyjooin/retrospect/commit/5395dfbb5891a057f838957f7c1a540ac082e5b8))
+
+## [0.9.0](https://github.com/yommyjooin/retrospect/compare/v0.8.0...v0.9.0) (2026-12-22)
+
+
+### Features
+
+* **web:** [#675](https://github.com/yommyjooin/retrospect/issues/675) 시즌 만들기 다듬기 ([#701](https://github.com/yommyjooin/retrospect/issues/701)) ([5de61b1](https://github.com/yommyjooin/retrospect/commit/5de61b1fba6a1b0acaeb5106dc5a77dfd34d353f))
+* **web:** [#677](https://github.com/yommyjooin/retrospect/issues/677) 나의 아지트 머리에 닉네임 ([#692](https://github.com/yommyjooin/retrospect/issues/692)) ([41b4875](https://github.com/yommyjooin/retrospect/commit/41b4875243aced437d87902bd810ff0a8979075f))
+* **web:** [#691](https://github.com/yommyjooin/retrospect/issues/691) 마당 불러오기 픽셀 점·트리 반짝 쉼·트리 초점 모양 ([#707](https://github.com/yommyjooin/retrospect/issues/707)) ([8d75d5d](https://github.com/yommyjooin/retrospect/commit/8d75d5d864394a01e4f31fdadadd070afd534cdc))
+
+
+### Bug Fixes
+
+* **web:** [#700](https://github.com/yommyjooin/retrospect/issues/700) 답 동작 메뉴를 표준 메뉴 버튼 동작으로 ([#704](https://github.com/yommyjooin/retrospect/issues/704)) ([2db3d96](https://github.com/yommyjooin/retrospect/commit/2db3d96634a3cc443282e28b76c263adac5cecca))
+
+## [0.8.0](https://github.com/yommyjooin/retrospect/compare/v0.7.0...v0.8.0) (2026-12-21)
+
+
+### Features
+
+* **server:** [#670](https://github.com/yommyjooin/retrospect/issues/670) API_DOCS가 on일 때만 API 문서 주소를 연다 ([#686](https://github.com/yommyjooin/retrospect/issues/686)) ([b9762e9](https://github.com/yommyjooin/retrospect/commit/b9762e93d31a957e128bf2397289d3c40a0839fc))
+* **web:** [#671](https://github.com/yommyjooin/retrospect/issues/671) Cloudflare Web Analytics 방문 분석 (/i/ 제외) ([#680](https://github.com/yommyjooin/retrospect/issues/680)) ([c9fdb29](https://github.com/yommyjooin/retrospect/commit/c9fdb29dc7349cb36f92d984c5f26a7d6e0dd9d8))
+
+
+### Bug Fixes
+
+* **web:** [#674](https://github.com/yommyjooin/retrospect/issues/674) 질문 다듬기 ▲▼를 ≡ 손잡이로 ([#687](https://github.com/yommyjooin/retrospect/issues/687)) ([e2ff86b](https://github.com/yommyjooin/retrospect/commit/e2ff86bd745806669ebbf59e52e3986c1cdba201))
+* **web:** [#677](https://github.com/yommyjooin/retrospect/issues/677) 아지트 멈추기·말풍선 편집 단추를 방 아래로 ([#681](https://github.com/yommyjooin/retrospect/issues/681)) ([0e13d55](https://github.com/yommyjooin/retrospect/commit/0e13d55c102940376ef69dfa11edee47bdfd6469))
+* **web:** [#677](https://github.com/yommyjooin/retrospect/issues/677) 아지트 멈추기·말풍선 편집 단추를 방 아래로 ([#681](https://github.com/yommyjooin/retrospect/issues/681)) ([3431654](https://github.com/yommyjooin/retrospect/commit/3431654b63e4a2d692937020a1123dea51152712))
+* **web:** [#678](https://github.com/yommyjooin/retrospect/issues/678) 공개 전 마당 사람을 앞줄 가운데부터 채운다 ([#683](https://github.com/yommyjooin/retrospect/issues/683)) ([b109f63](https://github.com/yommyjooin/retrospect/commit/b109f63b3d5c8980ebb91b20a7a196ee696d6267))
+* **web:** [#679](https://github.com/yommyjooin/retrospect/issues/679) 공개 후 마당·공개일 연출에 사람이 안 보임 (participants 사용) ([#690](https://github.com/yommyjooin/retrospect/issues/690)) ([4722f36](https://github.com/yommyjooin/retrospect/commit/4722f36ee7f8d6b8e4c85bb8d5a325fe09c519ec))
+
+## [0.7.0](https://github.com/yommyjooin/retrospect/compare/v0.6.0...v0.7.0) (2026-12-21)
+
+
+### Features
+
+* [#420](https://github.com/yommyjooin/retrospect/issues/420) 함께한 사람 기준 하나, 공개 전에도 마지막 보이는 답 거절 ([#423](https://github.com/yommyjooin/retrospect/issues/423)) ([f2086b6](https://github.com/yommyjooin/retrospect/commit/f2086b6da452d4bdd60460c60f67867de126d440))
+* [#426](https://github.com/yommyjooin/retrospect/issues/426) 닫힌 시즌에서 답 본문 고치기 없음(Q-426a), 글쓰기 읽기 전용 ([#438](https://github.com/yommyjooin/retrospect/issues/438)) ([5bd5bda](https://github.com/yommyjooin/retrospect/commit/5bd5bda315ad245a5587f34429e5587858dba78d))
+* [#481](https://github.com/yommyjooin/retrospect/issues/481) 한마디 최소 범위 — 계약·서버·웹 ([#495](https://github.com/yommyjooin/retrospect/issues/495)) ([fea953d](https://github.com/yommyjooin/retrospect/commit/fea953d5ca8b4e22c0b60b1d7f58491ab152e02f))
+* [#487](https://github.com/yommyjooin/retrospect/issues/487) 프로필 수정 한 화면 — 얼굴 바꾸기와 닉네임 변경권(각 평생 1회) ([#519](https://github.com/yommyjooin/retrospect/issues/519)) ([14d76b4](https://github.com/yommyjooin/retrospect/commit/14d76b40b56ca892c3a2f3ee7a87844f72e10150))
+* [#501](https://github.com/yommyjooin/retrospect/issues/501) [#512](https://github.com/yommyjooin/retrospect/issues/512) 남의 아지트 M2·아지트 조회·기념품 서버 셈 (단계 A) ([#516](https://github.com/yommyjooin/retrospect/issues/516)) ([2ac4751](https://github.com/yommyjooin/retrospect/commit/2ac475153e4342b0d14d372a5d10a3297d288151))
+* [#544](https://github.com/yommyjooin/retrospect/issues/544) 다이어리 시즌 안 화면에서 그 시즌 마당으로 가는 "마당 보기" ([#559](https://github.com/yommyjooin/retrospect/issues/559)) ([61f58cc](https://github.com/yommyjooin/retrospect/commit/61f58ccd5c87edcf0a04794106fea9306f13e941))
+* **answers:** 다이어리 질문 상태와 닫힌 시즌 ([#322](https://github.com/yommyjooin/retrospect/issues/322)) ([#355](https://github.com/yommyjooin/retrospect/issues/355)) ([2c94d6b](https://github.com/yommyjooin/retrospect/commit/2c94d6b0b8617c240eba7f1c1ad5124a0cadd701))
+* **auth:** [#649](https://github.com/yommyjooin/retrospect/issues/649) 로그인 방법 켜짐 알림 GET /auth/methods, 웹은 켜진 버튼만 ([#656](https://github.com/yommyjooin/retrospect/issues/656)) ([5346b53](https://github.com/yommyjooin/retrospect/commit/5346b531e07e345da6730e2dfca48c4c98663a3c))
+* **server:** [#353](https://github.com/yommyjooin/retrospect/issues/353) PATCH 보관·지운 질문 답 거절, 닫힌 시즌 나만 보는 답 저장 받기 ([#389](https://github.com/yommyjooin/retrospect/issues/389)) ([49475af](https://github.com/yommyjooin/retrospect/commit/49475afe085ba78f773e9d0eb75def4e7df33a2a))
+* **server:** [#552](https://github.com/yommyjooin/retrospect/issues/552) 아지트 말풍선 저장·PUT /me/azit/bubbles·조회 bubbles ([#575](https://github.com/yommyjooin/retrospect/issues/575)) ([521eb80](https://github.com/yommyjooin/retrospect/commit/521eb80a675c60a89c22dee49723871e1a75c5f9))
+* **web:** [#262](https://github.com/yommyjooin/retrospect/issues/262) 공개 후 읽기 시트의 "이미 답을 남겼다면 로그인" 링크 ([#403](https://github.com/yommyjooin/retrospect/issues/403)) ([ef4e420](https://github.com/yommyjooin/retrospect/commit/ef4e4208d1153cb3fe5b1dbd01b9b18e0a36c405))
+* **web:** [#291](https://github.com/yommyjooin/retrospect/issues/291) 초대 시트 — 카카오톡 버튼 빼고 맨 아래 공유하기 ([#359](https://github.com/yommyjooin/retrospect/issues/359)) ([1b84a06](https://github.com/yommyjooin/retrospect/commit/1b84a061e33b3d7985af4888c902ce0d43463433))
+* **web:** [#338](https://github.com/yommyjooin/retrospect/issues/338) [#241](https://github.com/yommyjooin/retrospect/issues/241) 더보기 연결된 로그인·로그아웃, 혼자 시즌 안내 ([#404](https://github.com/yommyjooin/retrospect/issues/404)) ([b043852](https://github.com/yommyjooin/retrospect/commit/b0438522326ca960585599e2d491ba21727bd952))
+* **web:** [#360](https://github.com/yommyjooin/retrospect/issues/360) 다이어리 질문 상태·닫힌 시즌, 시즌 탭 닫힌 카드 ([#387](https://github.com/yommyjooin/retrospect/issues/387)) ([4f9664a](https://github.com/yommyjooin/retrospect/commit/4f9664ae5501a8d7cb0f55cd09c527bc26ade2af))
+* **web:** [#385](https://github.com/yommyjooin/retrospect/issues/385) 다이어리 닫힌 시즌 나만 보는 답 저장·질문 보관 거절 ([#398](https://github.com/yommyjooin/retrospect/issues/398)) ([29e5432](https://github.com/yommyjooin/retrospect/commit/29e54323743f492ea5005e21347a01660a9e0aeb))
+* **web:** [#457](https://github.com/yommyjooin/retrospect/issues/457) 넓은 화면에서 모든 화면을 가운데 한 칸으로 ([#469](https://github.com/yommyjooin/retrospect/issues/469)) ([6f04c0f](https://github.com/yommyjooin/retrospect/commit/6f04c0fb49256debed01c70ce347395f91611fc5))
+* **web:** [#458](https://github.com/yommyjooin/retrospect/issues/458) [#479](https://github.com/yommyjooin/retrospect/issues/479) 내 답 덮어쓰기 막기, 내 답은 읽기 + [고치기], 목록 미리보기 ([#488](https://github.com/yommyjooin/retrospect/issues/488)) ([9731a96](https://github.com/yommyjooin/retrospect/commit/9731a966cf28def4c2141e8ff71eb3bf30c7cf63))
+* **web:** [#459](https://github.com/yommyjooin/retrospect/issues/459) [#460](https://github.com/yommyjooin/retrospect/issues/460) 읽기 시트 로그인 버튼·(나)·날짜 연도, [함께한 사람] 사람 아래 답 목록 ([#471](https://github.com/yommyjooin/retrospect/issues/471)) ([66c1ab5](https://github.com/yommyjooin/retrospect/commit/66c1ab57099ae97baf7d117ce3a625c0ec359933))
+* **web:** [#461](https://github.com/yommyjooin/retrospect/issues/461) [#462](https://github.com/yommyjooin/retrospect/issues/462) [#463](https://github.com/yommyjooin/retrospect/issues/463) [#465](https://github.com/yommyjooin/retrospect/issues/465) 컴퓨터 달력·시각 목록, 둘러보기 말풍선, 모의 내 시즌 답, 더보기 아이콘 ([#474](https://github.com/yommyjooin/retrospect/issues/474)) ([1d76f44](https://github.com/yommyjooin/retrospect/commit/1d76f4413b6797040f926554e67140f7b41f70ff))
+* **web:** [#478](https://github.com/yommyjooin/retrospect/issues/478) [#476](https://github.com/yommyjooin/retrospect/issues/476) [#464](https://github.com/yommyjooin/retrospect/issues/464) 탭 제목 한 자리, 말풍선 안 버튼, 질문 세트 카드 그림 ([#494](https://github.com/yommyjooin/retrospect/issues/494)) ([411d1a5](https://github.com/yommyjooin/retrospect/commit/411d1a58343cf20ac9c8f975059c4f5882065cb7))
+* **web:** [#480](https://github.com/yommyjooin/retrospect/issues/480) [#483](https://github.com/yommyjooin/retrospect/issues/483) 다이어리 두 단계(책장 → 시즌 안)·'⋯' 작은 메뉴, 아지트 명세·시안 ([#505](https://github.com/yommyjooin/retrospect/issues/505)) ([4f28189](https://github.com/yommyjooin/retrospect/commit/4f28189640b0f4c977b549dac1855ae883b94a6d))
+* **web:** [#485](https://github.com/yommyjooin/retrospect/issues/485) [#545](https://github.com/yommyjooin/retrospect/issues/545) [#546](https://github.com/yommyjooin/retrospect/issues/546) 한마디 문구·모양 확정, 401이면 웹 첫 주소, 요청 결과 화면 넘겨보기·아지트 같게 ([#561](https://github.com/yommyjooin/retrospect/issues/561)) ([fe9b89b](https://github.com/yommyjooin/retrospect/commit/fe9b89b6fa4170ee4eb5ec96bb39d7cc496c6354))
+* **web:** [#489](https://github.com/yommyjooin/retrospect/issues/489) [#513](https://github.com/yommyjooin/retrospect/issues/513) 아래 탭 넷·12/25 아지트 탭·기념품이 빠지는 지우기 확인 줄 ([#535](https://github.com/yommyjooin/retrospect/issues/535)) ([6f3da50](https://github.com/yommyjooin/retrospect/commit/6f3da5077d42ac712e82c09714c22fce99e9e324))
+* **web:** [#511](https://github.com/yommyjooin/retrospect/issues/511) 남의 아지트 시즌 안 화면에서 답마다 한마디 읽기·쓰기 ([#547](https://github.com/yommyjooin/retrospect/issues/547)) ([93935ff](https://github.com/yommyjooin/retrospect/commit/93935ffb5c58d6a34c42317e66720ef075fd2094))
+* **web:** [#525](https://github.com/yommyjooin/retrospect/issues/525) 마당 내 답 읽기에 [지우기], 다이어리와 같은 확인 창·한 줄 판정 ([#564](https://github.com/yommyjooin/retrospect/issues/564)) ([66b96c8](https://github.com/yommyjooin/retrospect/commit/66b96c80ab453138d2bdff91ce31057e06167f3b))
+* **web:** [#542](https://github.com/yommyjooin/retrospect/issues/542) [#541](https://github.com/yommyjooin/retrospect/issues/541) 프로필 수정 얼굴 배지 단추·닉네임 버튼은 고쳤을 때만, 라벨 규칙, 상태 칩 ([#543](https://github.com/yommyjooin/retrospect/issues/543) [#552](https://github.com/yommyjooin/retrospect/issues/552) 시안) ([#554](https://github.com/yommyjooin/retrospect/issues/554)) ([0aa6529](https://github.com/yommyjooin/retrospect/commit/0aa6529cd062e78942a23686ece189a873607122))
+* **web:** [#543](https://github.com/yommyjooin/retrospect/issues/543) [#567](https://github.com/yommyjooin/retrospect/issues/567) 아지트 배치 (가) 2차·시즌 안 머리 안 3, [#551](https://github.com/yommyjooin/retrospect/issues/551) 닉네임 정리 비교, [#553](https://github.com/yommyjooin/retrospect/issues/553) 테스트 공백 ([#576](https://github.com/yommyjooin/retrospect/issues/576)) ([4dd5b73](https://github.com/yommyjooin/retrospect/commit/4dd5b7381e3941db07bfc4451392e763a1361fcf))
+* **web:** [#552](https://github.com/yommyjooin/retrospect/issues/552) 아지트 주인 말풍선 화면 (쓰기 시트·끝없이 돎·빈 아지트 두 안내·숨김 스위치) ([#594](https://github.com/yommyjooin/retrospect/issues/594)) ([e4e6b90](https://github.com/yommyjooin/retrospect/commit/e4e6b9005f36d0bb133c9178584c28aa0974a77f))
+* **web:** [#568](https://github.com/yommyjooin/retrospect/issues/568) [#567](https://github.com/yommyjooin/retrospect/issues/567) 아지트·다이어리 시즌 안 화면 통합(목록 카드·한 장 화면), 다이어리 한마디 ([#591](https://github.com/yommyjooin/retrospect/issues/591)) ([f77db67](https://github.com/yommyjooin/retrospect/commit/f77db67747803d3d06770c6d2751c2b0031aaa4b))
+* **web:** [#568](https://github.com/yommyjooin/retrospect/issues/568) 다이어리 공개 전 안내 한 줄 문구 확정 ([#606](https://github.com/yommyjooin/retrospect/issues/606)) ([5224029](https://github.com/yommyjooin/retrospect/commit/52240291441012cd2069b8d2cca0c39c772ef7e6))
+* **web:** [#593](https://github.com/yommyjooin/retrospect/issues/593) [#592](https://github.com/yommyjooin/retrospect/issues/592) 말풍선 멈춤 배지·남의 방 말풍선 단추, 판 스위치 두 방향 ([#628](https://github.com/yommyjooin/retrospect/issues/628)) ([b20430f](https://github.com/yommyjooin/retrospect/commit/b20430fe3982cdb5a45e76ca81584e7b49020a47))
+* **web:** [#644](https://github.com/yommyjooin/retrospect/issues/644) 아지트 시작하기 카드·말풍선 단추 자리·프로필 수정 C1 ([#655](https://github.com/yommyjooin/retrospect/issues/655)) ([6e65bac](https://github.com/yommyjooin/retrospect/commit/6e65baceb304e1b34be39cb51dc9a0b7903c281e))
+* **web:** [#650](https://github.com/yommyjooin/retrospect/issues/650) 앱 아이콘(도장 R)·manifest ([#654](https://github.com/yommyjooin/retrospect/issues/654)) ([84b4fef](https://github.com/yommyjooin/retrospect/commit/84b4fef4202d9eb7e62dfb0ef9004d04dce55def))
+* **web:** 머리 ← 뒤 번호 칸 비우기 (Q4-290b B) ([#368](https://github.com/yommyjooin/retrospect/issues/368)) ([#371](https://github.com/yommyjooin/retrospect/issues/371)) ([a8ca1ae](https://github.com/yommyjooin/retrospect/commit/a8ca1ae87b7098ccdd8f68d0601732ffdc0f5dfb))
+* **web:** 인증번호 다시 받기는 0:00 뒤, 번호 고치기 대신 머리 ← ([#290](https://github.com/yommyjooin/retrospect/issues/290)) ([#363](https://github.com/yommyjooin/retrospect/issues/363)) ([3c3f292](https://github.com/yommyjooin/retrospect/commit/3c3f292e4b1b005222685d3efd839e40c23e604c))
+
+
+### Bug Fixes
+
+* [#427](https://github.com/yommyjooin/retrospect/issues/427) [#430](https://github.com/yommyjooin/retrospect/issues/430) [#433](https://github.com/yommyjooin/retrospect/issues/433) [#435](https://github.com/yommyjooin/retrospect/issues/435) [#440](https://github.com/yommyjooin/retrospect/issues/440) 흐름 빈칸 — 닫힌 시즌 내 빈 장, 연출 뒤로 가기 기록 하나, 본 기록 한 번 ([#444](https://github.com/yommyjooin/retrospect/issues/444)) ([636a9ea](https://github.com/yommyjooin/retrospect/commit/636a9ea7c0c4642053781753d627ad7ad0220764))
+* [#450](https://github.com/yommyjooin/retrospect/issues/450) [#447](https://github.com/yommyjooin/retrospect/issues/447) [#449](https://github.com/yommyjooin/retrospect/issues/449) [#448](https://github.com/yommyjooin/retrospect/issues/448) [#442](https://github.com/yommyjooin/retrospect/issues/442) 12/25 전 P2 후속 — 모의 API 주소, 혼자 시즌 다시 시도 401, 글쓰기 Esc, 카카오 연출 시점 ([#456](https://github.com/yommyjooin/retrospect/issues/456)) ([87d486f](https://github.com/yommyjooin/retrospect/commit/87d486fb3d669f7b9bcfeb19e4ff4719ad48ee54))
+* **ci:** [#595](https://github.com/yommyjooin/retrospect/issues/595) [#588](https://github.com/yommyjooin/retrospect/issues/588) main CI 빨간불 — read-sheet 230답 도우미, WebKit 샤드 2개 ([#596](https://github.com/yommyjooin/retrospect/issues/596)) ([fdac1bc](https://github.com/yommyjooin/retrospect/commit/fdac1bc1693cbf77846d437fc23fef0a8d74dc46))
+* **loadtest:** 시드가 계정마다 닉네임과 서로 다른 아이콘을 넣는다 ([#377](https://github.com/yommyjooin/retrospect/issues/377)) ([#394](https://github.com/yommyjooin/retrospect/issues/394)) ([7b88c5a](https://github.com/yommyjooin/retrospect/commit/7b88c5a1d4167966333ff5742b24047a03ddbbf4))
+* **server:** [#573](https://github.com/yommyjooin/retrospect/issues/573) 요청 본문 크기 상한 131072바이트, 인증보다 먼저 413 ([#637](https://github.com/yommyjooin/retrospect/issues/637)) ([af3eb35](https://github.com/yommyjooin/retrospect/commit/af3eb35a309989d2862b728d3e61c90495b253f3))
+* **server:** [#618](https://github.com/yommyjooin/retrospect/issues/618) console 문자 발송기가 번호를 로그에 남기지 않음 ([#652](https://github.com/yommyjooin/retrospect/issues/652)) ([4b8a667](https://github.com/yommyjooin/retrospect/commit/4b8a667b53ac5d5decf80ddb2c81182ba71e5629))
+* **web:** [#304](https://github.com/yommyjooin/retrospect/issues/304) [#309](https://github.com/yommyjooin/retrospect/issues/309) WebKit 시트 포커스 복귀, 인수 테스트 '정말 보임' 검사 ([#416](https://github.com/yommyjooin/retrospect/issues/416)) ([028487f](https://github.com/yommyjooin/retrospect/commit/028487fbfdac5f13c5e84414f935e333548b951b))
+* **web:** [#320](https://github.com/yommyjooin/retrospect/issues/320) 시즌 탭 빈 상태 말풍선 세로 중심·꼬리 ([#419](https://github.com/yommyjooin/retrospect/issues/419)) ([7612627](https://github.com/yommyjooin/retrospect/commit/7612627f19f284a60c7b4eec1f30e8dede0f6ca9))
+* **web:** [#397](https://github.com/yommyjooin/retrospect/issues/397) [#399](https://github.com/yommyjooin/retrospect/issues/399) 닫힌 시즌 글쓰기 다시 남기기 링크·거절 뒤 목록, 로그아웃 시간 제한·가린 번호 규칙 ([#417](https://github.com/yommyjooin/retrospect/issues/417)) ([e6d9a78](https://github.com/yommyjooin/retrospect/commit/e6d9a78b79437917253f7bef760e179a5e3c8a27))
+* **web:** [#402](https://github.com/yommyjooin/retrospect/issues/402) 공개 후 카카오 남기기 이어짐 ([#406](https://github.com/yommyjooin/retrospect/issues/406)) ([f5050b6](https://github.com/yommyjooin/retrospect/commit/f5050b6ebb3b7613db53e4c7a26a53d854cf43e5))
+* **web:** [#410](https://github.com/yommyjooin/retrospect/issues/410) [#401](https://github.com/yommyjooin/retrospect/issues/401) 닫힌 시즌 시트에서 쓰기·다시 남기기 숨기기, 나만 보는 답 "내 답" 칩 ([#429](https://github.com/yommyjooin/retrospect/issues/429)) ([f39a720](https://github.com/yommyjooin/retrospect/commit/f39a720e2c033aba099702ebd68cd016f3dccec8))
+* **web:** [#411](https://github.com/yommyjooin/retrospect/issues/411) [#409](https://github.com/yommyjooin/retrospect/issues/409) 처음 남긴 직후 연출·로그아웃 시트를 브라우저 기록 하나로 ([#436](https://github.com/yommyjooin/retrospect/issues/436)) ([e9a8c4a](https://github.com/yommyjooin/retrospect/commit/e9a8c4aa1e2a6fa64aacccd5cd73e4604a6f1e1e))
+* **web:** [#431](https://github.com/yommyjooin/retrospect/issues/431) [#425](https://github.com/yommyjooin/retrospect/issues/425) [#428](https://github.com/yommyjooin/retrospect/issues/428) [#437](https://github.com/yommyjooin/retrospect/issues/437) 혼자 시즌 요약 실패, 다이어리 다시 부르기 범위, 데모 장면, 글쓰기 뒤 화면 inert ([#451](https://github.com/yommyjooin/retrospect/issues/451)) ([9f01431](https://github.com/yommyjooin/retrospect/commit/9f0143114f47559200c73541ff95a36fd060a617))
+* **web:** [#439](https://github.com/yommyjooin/retrospect/issues/439) WebKit 글쓰기 Backspace 뒤로 가기·Tab 가두기, CI WebKit에 closed-season·diary ([#446](https://github.com/yommyjooin/retrospect/issues/446)) ([3bf65c6](https://github.com/yommyjooin/retrospect/commit/3bf65c68d7da379443957d750ea193b820dabac6))
+* **web:** [#506](https://github.com/yommyjooin/retrospect/issues/506) [#508](https://github.com/yommyjooin/retrospect/issues/508) 바꿔 남기기 확인 뒤 401 계정 확인·이어 보내기, 지우기 시트 새로고침 ([#529](https://github.com/yommyjooin/retrospect/issues/529)) ([9ef15c6](https://github.com/yommyjooin/retrospect/commit/9ef15c6775ff5900b148fdd654002499dbdc1003))
+* **web:** [#548](https://github.com/yommyjooin/retrospect/issues/548) 모의 카카오 로그인 invalid_state, 첫 주소 오류 줄 가운데 ([#549](https://github.com/yommyjooin/retrospect/issues/549)) ([febb5b2](https://github.com/yommyjooin/retrospect/commit/febb5b28d8071c7d105ec74166d45a1e484dcf28))
+* **web:** [#583](https://github.com/yommyjooin/retrospect/issues/583) 늦은 세션 확인·프로필 응답이 로그아웃·로그인을 덮어쓰지 않게 (상태 세대) ([#601](https://github.com/yommyjooin/retrospect/issues/601)) ([652c35e](https://github.com/yommyjooin/retrospect/commit/652c35e54ff4f505b3b67997d2e9187bc5e5bf9f))
+* **web:** [#587](https://github.com/yommyjooin/retrospect/issues/587) [#590](https://github.com/yommyjooin/retrospect/issues/590) [#610](https://github.com/yommyjooin/retrospect/issues/610) [#614](https://github.com/yommyjooin/retrospect/issues/614) 시즌 안 화면 높이 규칙·시험 보강, 한마디 있음 알림, 쓰기 오류 대비 ([#624](https://github.com/yommyjooin/retrospect/issues/624)) ([c26fddf](https://github.com/yommyjooin/retrospect/commit/c26fddfff8bc5f70e6f25a77855868a8754b3c97))
+* **web:** [#598](https://github.com/yommyjooin/retrospect/issues/598) [#599](https://github.com/yommyjooin/retrospect/issues/599) [#600](https://github.com/yommyjooin/retrospect/issues/600) 다른 탭 로그아웃을 바로 따라감, 401·닉네임 응답 세대, 로그인 기다림 20초 ([#613](https://github.com/yommyjooin/retrospect/issues/613)) ([4558c30](https://github.com/yommyjooin/retrospect/commit/4558c30037fcc9616386fb2f144d4a8ae27d8ce3))
+* **web:** [#609](https://github.com/yommyjooin/retrospect/issues/609) [#605](https://github.com/yommyjooin/retrospect/issues/605) [#607](https://github.com/yommyjooin/retrospect/issues/607) [#612](https://github.com/yommyjooin/retrospect/issues/612) 세션 확인 실패는 로그아웃 아님, 로그아웃 뒤 마당·글쓰기, 떠난 화면의 늦은 401 ([#627](https://github.com/yommyjooin/retrospect/issues/627)) ([7075693](https://github.com/yommyjooin/retrospect/commit/707569308a5d3df7463da26dd061dc723178b2b9))
+* **web:** [#631](https://github.com/yommyjooin/retrospect/issues/631) 더보기 로그아웃 중에는 세션 끝 효과가 이동하지 않게 한다 ([#632](https://github.com/yommyjooin/retrospect/issues/632)) ([43bc2df](https://github.com/yommyjooin/retrospect/commit/43bc2dfc4d27fa90980523099cad5c3bbac55bdf))
+* **web:** [#640](https://github.com/yommyjooin/retrospect/issues/640) iOS 로그인 시트 키보드 때 화면이 아래 빈 곳으로 밀림 ([#641](https://github.com/yommyjooin/retrospect/issues/641)) ([35c7f15](https://github.com/yommyjooin/retrospect/commit/35c7f15272e64ccaaf2ab7b59dd43530bf26b210))
+* **web:** [#644](https://github.com/yommyjooin/retrospect/issues/644) 실기기 다듬기 다섯 가지 ([#651](https://github.com/yommyjooin/retrospect/issues/651)) ([d597c3d](https://github.com/yommyjooin/retrospect/commit/d597c3df52e1c2b1f6288f5e059dd6dc0959e022))
+* **web:** OTP 화면 0:00 처리 ([#379](https://github.com/yommyjooin/retrospect/issues/379)) ([#391](https://github.com/yommyjooin/retrospect/issues/391)) ([6400ebe](https://github.com/yommyjooin/retrospect/commit/6400ebeb384e388026a9a228866068094392cf8b))
+* **web:** 공유하기 실패 분기 정리 — 복사 대체 한 곳, 거절 뒤 복사, 머리 실패 토스트 ([#357](https://github.com/yommyjooin/retrospect/issues/357)) ([#384](https://github.com/yommyjooin/retrospect/issues/384)) ([53c059f](https://github.com/yommyjooin/retrospect/commit/53c059f62624a43d5cae858446b567ebf27d73b7))
+* **web:** 모의 시즌 만들기가 공개일을 그대로 저장해 간격 1ms 흔들림 없애기 ([#373](https://github.com/yommyjooin/retrospect/issues/373)) ([#374](https://github.com/yommyjooin/retrospect/issues/374)) ([573b9f9](https://github.com/yommyjooin/retrospect/commit/573b9f965681696398a09449baa19d658780def5))
+* **worker:** [#647](https://github.com/yommyjooin/retrospect/issues/647) 요청 기록을 끄고 Worker 실패만 개인정보 없이 남긴다 ([#648](https://github.com/yommyjooin/retrospect/issues/648)) ([f915973](https://github.com/yommyjooin/retrospect/commit/f9159739df3c29a2af288e50a20145a7dde79acd))
+
 ## [0.6.0](https://github.com/yommyjooin/retrospect/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 

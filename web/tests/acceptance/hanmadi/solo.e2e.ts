@@ -9,7 +9,20 @@
 // "private"이면 "공개 예정"·"트리: 질문 보기"를 보인다. 가짜 데이터의 문제가 아니라, 화면이 공개 후 혼자 시즌을 공개 전처럼 그린다(구현이 고칠 일).
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { API_ORIGIN, OWNER_ICON, OWNER_NICKNAME, installApi, type FakeApi } from "../flow-04/fake-api";
-import { answerCard, beforeChip, myOrnament, nameTag, readSheet, readTree, revealedChip, toast } from "../flow-03/helpers";
+import {
+  beforeChip,
+  myCardWith,
+  myOrnament,
+  nameTag,
+  peopleTab,
+  personAnswerLines,
+  readSheet,
+  readTree,
+  revealedChip,
+  toast,
+  unfold,
+  unfoldPerson,
+} from "../flow-03/helpers";
 import {
   expectAt,
   flipBack,
@@ -77,17 +90,13 @@ async function installSolo(page: Page, seeds: readonly string[] = [], o: { revea
       viewer: { is_participant: boolean; reveal_seen: boolean };
       summary: {
         questions: { question_id: string; has_mine: boolean }[];
-        has_new_answers?: boolean;
-        ornament_roster?: unknown;
       } | null;
     };
     body.viewer.is_participant = true;
     body.viewer.reveal_seen = o.revealSeen ?? true;
     if (body.summary) {
       for (const x of body.summary.questions) x.has_mine = x.question_id === q0.id || x.question_id === q1.id;
-      body.summary.has_new_answers = false;
-      // 공개 뒤 얼굴 장식 명단: 공개 전에 보이는 답을 남긴 나 하나
-      body.summary.ornament_roster = [{ nickname: OWNER_NICKNAME, icon: OWNER_ICON, is_me: true }];
+      // (#679) 얼굴 장식은 서버 모양 그대로 summary.participants(주인 = 나 하나, ../flow-04/fake-api.ts)로 그린다
     }
     return reply;
   });
@@ -243,16 +252,34 @@ test.describe("solo season my answer card (12-17 Q7-481c B)", () => {
     expect(s.comments).toHaveLength(0);
   });
 
-  test("solo_season_question_flip_from_the_read_sheet_also_has_the_input", async ({ page }) => {
-    // 입구 ②: 트리 → 읽기 시트 [질문] → 질문 줄 펼침 → 내 답 카드 → 질문별 넘겨보기
+  test("solo_season_person_flip_from_the_read_sheet_people_tab_also_has_the_input", async ({ page }) => {
+    // #714 acceptance-change: 앞 판 solo_season_question_flip_from_the_read_sheet_also_has_the_input(입구 ②: [질문] 펼침 → 내 답 카드 →
+    // 질문별 넘겨보기). 07 "[질문] 칸: 접힌 줄과 펼침"(12-22 밤 #714): 내 답 카드는 고치기를 열고, 넘겨보기는 남의 카드에서 연다("잃는 것").
+    // 혼자 시즌에는 남의 카드가 없어 읽기 시트에서 넘겨보기로 가는 길은 입구 ③([함께한 사람] 내 줄 → 펼친 답 줄 → 사람별 넘겨보기)이다.
+    // 지키려던 것(읽기 시트에서 연 넘겨보기의 내 카드에도 입력 줄)을 이 길로 본다.
     const s = await installSolo(page);
     await page.goto(`/i/${s.api.season.invite_code}`);
     await readTree(page).click({ force: true });
     await expect(readSheet(page)).toBeVisible();
-    await readSheet(page).getByRole("button", { name: s.q0.text, exact: true }).click();
-    await answerCard(page, OWNER_NICKNAME).click();
+    await peopleTab(page).click();
+    const panel = await unfoldPerson(page, OWNER_NICKNAME);
+    await personAnswerLines(panel).first().click();
     await expect(flipBack(page)).toBeVisible();
+    await expectAt(page, OWNER_NICKNAME, s.q0);
     await expect(myCommentInput(page)).toBeVisible();
+  });
+
+  test("solo_season_my_card_in_the_question_tab_opens_my_answer_edit_not_a_flip", async ({ page }) => {
+    // 07 "펼침" 표 "내 답 있음 × 열린 시즌"(혼자 시즌도 링크 시즌과 같은 화면, 07 혼자 시즌 절)
+    const s = await installSolo(page);
+    await page.goto(`/i/${s.api.season.invite_code}`);
+    await readTree(page).click({ force: true });
+    await expect(readSheet(page)).toBeVisible();
+    await unfold(page, s.q0);
+    await myCardWith(page, MINE_Q0).click();
+    await expect(page.locator("textarea")).toBeFocused();
+    await expect(page.locator("textarea")).toHaveValue(MINE_Q0);
+    await expect(flipBack(page)).toHaveCount(0);
   });
 
   test("solo_season_leftover_private_answer_card_in_the_person_flip_also_has_the_input", async ({ page }) => {

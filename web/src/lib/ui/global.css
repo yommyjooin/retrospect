@@ -14,13 +14,13 @@
 }
 
 /* 버튼 그림자는 면이 정한다(system.md 3절, 12-11 대표, #314). 면 컨테이너가 변수를 정하고 button.css가 쓴다.
-   장면·테마 바탕(.surface-theme, .on-scene)은 굵은 그림자와 3px 눌림, 종이·시트·카드(.surface-paper)는 그림자 없음과 2px 눌림. 면 클래스가 없으면 html의 surface-theme를 물려받으니 종이 위는 .surface-paper가 꼭 있어야 한다.
+   장면·테마 바탕(.surface-theme, .on-scene)은 --shadow(2px), 종이·시트·카드(.surface-paper)는 그림자 없음. 눌림은 두 면 모두 2px 내려앉고 그림자 0(12-22 대표). 면 클래스가 없으면 html의 surface-theme를 물려받으니 종이 위는 .surface-paper가 꼭 있어야 한다.
    화면에서 .btn.primary에 box-shadow를 따로 쓰지 않는다. */
 .surface-theme,
 .on-scene {
 	--btn-shadow: var(--shadow);
 	--btn-shadow-press: var(--shadow-press);
-	--btn-press-y: 3px;
+	--btn-press-y: 2px;
 }
 .surface-paper {
 	--btn-shadow: none;
@@ -117,4 +117,21 @@ body {
 	clip-path: inset(50%);
 	white-space: nowrap;
 	border: 0;
+}
+
+/* 늦게 나타나기(#714): 잠깐 걸리는 일에는 깜빡이지 않으려고 `--wait-delay` 뒤에야 보인다. 스크립트 타이머가 아니라 CSS 애니메이션 지연으로 센다.
+   움직임 줄이기에서도 지연 뒤에는 보여야 하므로 이 규칙만 `!important`다(PixelDots와 같은 예외). */
+.wait-late {
+	visibility: hidden;
+	animation: wait-show 0s linear var(--wait-delay, 0ms) forwards;
+}
+@keyframes wait-show {
+	to {
+		visibility: visible;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.wait-late {
+		animation: wait-show 0s linear var(--wait-delay, 0ms) forwards !important;
+	}
 }

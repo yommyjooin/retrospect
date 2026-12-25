@@ -40,7 +40,8 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 				'reveal_at',
 				'questions',
 				'people_count',
-				'owner_nickname'
+				'owner_nickname',
+				'closed' // seasons 계약 #280. 가짜가 빠뜨렸던 키(#737에서 맞춤)
 			])
 		);
 		expect(season['people_count']).toBe(2);
@@ -311,7 +312,7 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 		);
 	});
 
-	it('summary_viewer_has_exactly_is_owner_is_participant_and_reveal_seen', () => {
+	it('summary_viewer_has_exactly_the_five_contract_keys', () => {
 		for (const [mine, seen] of [
 			[[], null],
 			[[{ question: 0, body: 'a' }], null],
@@ -322,11 +323,20 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 			const body = api.defaultReply(call('GET', '/invites/7K3MQ9TD/summary')).body as {
 				viewer: Record<string, unknown>;
 			};
-			expect(sorted(Object.keys(body.viewer))).toEqual(['is_owner', 'is_participant', 'reveal_seen']);
+			expect(sorted(Object.keys(body.viewer))).toEqual([
+				'can_contribute',
+				'contribute_closes_at',
+				'is_owner',
+				'is_participant',
+				'reveal_seen'
+			]);
 			expect(body.viewer).toEqual({
 				is_owner: false,
 				is_participant: mine.length > 0,
-				reveal_seen: seen !== null
+				reveal_seen: seen !== null,
+				// #737: 공개 전 참여자는 보탤 수 있고, 마감을 정하지 않은 시즌의 값은 reveal_at이다
+				can_contribute: mine.length > 0,
+				contribute_closes_at: mine.length > 0 ? api.revealAt : null
 			});
 		}
 	});

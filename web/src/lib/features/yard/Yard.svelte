@@ -14,20 +14,27 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
-	import { cssY, sceneHitBoxes, ME_TAG } from '#lib/scene/layout/index.js';
+	import { cssY, sceneHitBoxes, waitingSeatOrder, ME_TAG } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
+	import { azitPathOf } from '#lib/features/azit/index.js';
 	import type { EntryBubble } from './bubbles';
+	import InviteBubbleText from './InviteBubbleText.svelte';
+	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import { nextPick, SPARKLE_MS } from './sparkle';
 	import Tour from './Tour.svelte';
 	import { beforeSteps, pickTarget, type Target } from './tour';
+	import YardMotion from './YardMotion.svelte';
+	import { createYardMotion } from './yard-motion.svelte';
 	import YardTop from './YardTop.svelte';
 
 	type Props = {
 		season: InviteSeason;
 		participants: readonly SeasonParticipant[];
 		bubble: EntryBubble;
+		/** 초대 말풍선 글(마당 그림을 고른 값 하나에서 부르는 쪽이 만든다, #717) */
+		invite: InviteText;
 		/** 로그인한 사람: 머리에 ←와 공유 버튼 */
 		loggedIn: boolean;
 		/** 말풍선이 닫혔다(눌림, 키, 2.5초) */
@@ -37,6 +44,8 @@
 		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
 		backLabel?: string;
 		oninvite: () => void;
+		/** 머리의 초대장 입구를 둔다(혼자 시즌은 없다, #737) */
+		canInvite?: boolean;
 		/** [함께한 사람]에서 고른 사람(2-5): 반짝 + 말풍선. key가 바뀔 때마다 한 번 */
 		focus?: { nickname: string; key: number } | null;
 		/** 내 사람 반짝(3-3·4-2·4-7). 값이 바뀔 때마다 한 번(내 사람이 눈길에 서면) */
@@ -49,25 +58,33 @@
 		ontourend?: (focusTree: boolean) => void;
 		/** 머리를 바꿔 끼운다(시즌 주인 머리 OwnerHead, #171). 없으면 기본 머리 */
 		head?: Snippet;
+		/** 큰 시트(질문 시트·글쓰기·로그인·질문 추가하기·초대·확인)가 마당을 덮고 있다: 움직임이 선다(#765) */
+		covered?: boolean;
 	};
 
 	let {
 		season,
 		participants,
 		bubble,
+		invite,
 		loggedIn,
 		onbubbleclose,
 		onTree,
 		onback,
 		backLabel,
 		oninvite,
+		canInvite = true,
 		focus = null,
 		meSparkle = 0,
 		newAnswers = false,
 		tour = false,
 		ontourend = () => {},
-		head
+		head,
+		covered = false
 	}: Props = $props();
+
+	/** 공개 전 마당도 공개 후 마당과 같은 움직임(눈·별·사건·"정지")을 쓴다(#765). 사람 그림은 뒷모습 그대로다 */
+	const motion = createYardMotion(() => covered);
 
 	const SEATS = 10;
 	const HINT_MS = 2500;
@@ -77,16 +94,22 @@
 	const day = $derived(revealDay(season.revealAt));
 
 	/**
-	 * 함께한 사람 → 자리 0–9. 서버 순서 그대로, 10명이 넘으면 나를 마지막 자리에 둔다.
+	 * 함께한 사람 → 자리 0–9. 서버 순서 그대로 가운데부터 채운 차례(waitingSeatOrder)로, 10명이 넘으면 나를 마지막 자리에 둔다.
 	 * 함께한 사람을 받지 못한 사람(로그인 전·남기기 전)에게는 사람 수만큼 뒷모습(10자리까지).
 	 */
+	function onSize(w: number) {
+		sceneW = w;
+	}
+	/** 장면 폭(장면 엔진이 쓰는 값). 사람이 서는 차례가 이 폭으로 정해진다(#678) */
+	let sceneW = $state(0);
+	const order = $derived(waitingSeatOrder(sceneW));
 	const input: SceneInput = $derived.by(() => {
 		if (participants.length === 0) {
 			const n = Math.min(SEATS, season.peopleCount);
 			return {
 				colorTheme: 'night',
 				phase: 'before_reveal',
-				people: Array.from({ length: n }, (_v, seat) => ({ seat, isMe: false, state: 'waiting' }))
+				people: Array.from({ length: n }, (_v, i) => ({ seat: order[i] ?? i, isMe: false, state: 'waiting' }))
 			};
 		}
 		const list = participants.slice(0, SEATS);
@@ -95,7 +118,7 @@
 		return {
 			colorTheme: 'night',
 			phase: 'before_reveal',
-			people: list.map((p, seat) => ({ seat, nickname: p.nickname, icon: p.icon, isMe: p.isMe, state: 'waiting' }))
+			people: list.map((p, i) => ({ seat: order[i] ?? i, nickname: p.nickname, icon: p.icon, isMe: p.isMe, state: 'waiting' }))
 		};
 	});
 
@@ -113,7 +136,10 @@
 	$effect(() => {
 		const open = pick;
 		if (open === null) return;
-		const close = () => {
+		// 닉네임 줄 링크(#714)를 누르거나 키보드로 쓰는 동안에는 닫지 않는다(링크가 눌리기 전에 사라지지 않게). Tab은 링크로 가는 길이다
+		const close = (e: Event) => {
+			if (e.target instanceof Element && e.target.closest('[data-person-link]')) return;
+			if (e instanceof KeyboardEvent && e.key === 'Tab') return;
 			justClosed = open;
 			justClosedAt = performance.now();
 			pick = null;
@@ -243,7 +269,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:this={yardEl}>
-	<Scene {input} {onTree} {onPerson}>
+	<Scene {input} paused={motion.held} snow={motion.snow} living {onTree} {onPerson} {onSize}>
 		{#snippet overlay(g: SceneGeom)}
 			{#each flashes as f (f.id)}
 				{@const at = flashPlace(g, f.target)}
@@ -265,10 +291,7 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>
-							{#if !season.ownerNickname}<span class="line who">{messages.inviteOwnerless}</span>{/if}
-							{#each messages.inviteBubble(day) as line (line)}<span class="line">{line}</span>{/each}
-						</p>
+						<InviteBubbleText {invite} />
 					{:else}
 						<p>{#each messages.entryHint as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
@@ -289,9 +312,15 @@
 							<p>{messages.waitingPersonBubble}</p>
 						{:else}
 							<p>
-								<strong class="line">{picked.nickname}{picked.isMe ? messages.meMark : ''}</strong><span class="line"
-									>{messages.personBubbleLine(day)}</span
-								>
+								<!-- 닉네임 줄은 그 사람의 아지트로 가는 링크(#714 11 자리 표 1·2, 높이 48, 끝 ›). 공개 안내 줄은 링크가 아니다 -->
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- azitPathOf가 resolve로 만든 주소 -->
+								<a
+									class="line plink"
+									data-person-link
+									href={azitPathOf(picked.nickname, picked.isMe)}
+									aria-label={picked.isMe ? messages.myAzitLink : messages.personAzitLink(picked.nickname)}
+									><strong>{picked.nickname}{picked.isMe ? messages.meMark : ''}</strong><span class="go" aria-hidden="true">›</span></a
+								><!-- eslint-enable svelte/no-navigation-without-resolve --><span class="line">{messages.personBubbleLine(day)}</span>
 							</p>
 						{/if}
 					</div>
@@ -299,7 +328,8 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {backLabel} {oninvite} />
+	<YardMotion {motion} />
+	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {backLabel} {oninvite} {canInvite} />
 </div>
 
 <style>
@@ -323,7 +353,7 @@
 		color: var(--tx);
 		font: var(--t-body);
 		text-align: left;
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		pointer-events: none;
 		animation: rise 250ms ease-out;
 	}
@@ -346,13 +376,24 @@
 	.line {
 		display: block;
 	}
-	/* 말하는 이 줄: 굵은 라벨, 색은 메타(system.md 4-1 본문·라벨 표) */
-	.who {
-		font: var(--t-label);
-		color: var(--tx-meta);
+	/* 닉네임 줄 링크(#714): 누를 수 있는 줄. 말풍선 나머지는 누름을 장면에 넘긴다(pointer-events 없음) */
+	.plink {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 48px;
+		margin: -12px -14px 0;
+		padding: 0 14px;
+		color: var(--tx);
+		text-decoration: none;
+		pointer-events: auto;
 	}
-	strong.line {
+	.plink strong {
 		font: var(--t-body-strong);
+	}
+	.go {
+		font: var(--t-title);
 	}
 	@keyframes rise {
 		from {

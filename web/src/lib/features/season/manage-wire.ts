@@ -16,7 +16,9 @@ export type CreateQuestionWire =
 	| (Pick<Question, 'text'> & { answer_phase: Extract<QuestionPhase, 'before_reveal'>; zone: ZoneWire })
 	| (Pick<Question, 'text'> & { answer_phase: Extract<QuestionPhase, 'after_reveal'>; zone?: never });
 
-export type CreateSeasonBodyWire = Omit<Required<CreateSeasonBodyApiWire>, 'questions' | 'visibility' | 'question_set'> & {
+export type CreateSeasonBodyWire = Omit<Required<CreateSeasonBodyApiWire>, 'questions' | 'visibility' | 'question_set' | 'contribute_closes_at'> & {
+	/** 질문 추가 마감(#737). 정하지 않으면 키를 보내지 않는다 */
+	contribute_closes_at?: string;
 	questions: CreateQuestionWire[];
 	visibility: VisibilityWire;
 	question_set: QuestionSetWire;

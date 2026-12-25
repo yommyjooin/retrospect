@@ -36,7 +36,7 @@
 - 빌드: 1-A. `ssr = false`, `fallback: 'index.html'`, prerender 없음. 결정(overview.md)을 ADR로 남긴다.
 - 웹 토큰: W5. 결정(대표 2026-12-05, D-1). API가 `HttpOnly`·`Secure`·`SameSite`(Lax 이상) 쿠키로 세션을 준다. 브라우저 JS는 토큰을 읽지 않는다. 웹의 토큰 어댑터는 아무것도 하지 않는다(no-op).
   - 근거(대표): RFC 10017(BCP 212, 2026-08)은 개인정보를 다루는 앱에 서버 쪽 쿠키 세션(BFF 계열)을 권한다. 같은 도메인 앱은 서버 쪽 쿠키 세션 상태를 쓰라고 한다. `localStorage`는 그 출처의 악성 스크립트가 읽는다. OWASP HTML5 Security Cheat Sheet는 세션 식별자를 `localStorage`에 두지 말라고 한다.
-  - 조건: 웹과 API가 같은 사이트다(웹 `retro.dogu.im` + API `api.retro.dogu.im`, D-3 결정 12-05).
+  - 조건: 웹과 API가 같은 사이트다(웹 `retrospect.dogu.im` + API `api.retrospect.dogu.im`, D-3 결정 12-05).
   - 처음 제안(W1 `localStorage`)은 버렸다. 제안 이유였던 "서버 기능 없음"은 W5에서도 지켜진다. 쿠키는 웹이 아니라 API가 준다.
 - 앱 토큰: A2. 결정(대표 2026-12-05, D-2). 앱은 `Authorization: Bearer`로 보낸다. 서버는 쿠키와 Bearer를 둘 다 받는다.
 - 웹과 앱의 차이는 `lib/platform/` 플랫폼 어댑터 한 곳에 둔다. 결정(대표 2026-12-05, D-4: frontend.md 1절에 반영). 화면 코드는 플랫폼을 모른다.
@@ -50,10 +50,25 @@
 - 웹과 API를 같은 사이트 주소에 두는 일(도메인 정하기, API 도메인 연결)이 서버 쿠키 발급보다 먼저다.
 - 오류 수집(D-9): 12/25부터 클라이언트·서버 모두, 도구는 우리 API → GCP Cloud Logging·Error Reporting(대표 12-05).
 - 측정(D-6): 웹 → 우리 API → GCP, 서버 이벤트. 제3자 측정 스크립트 없음(대표 12-05, 초대 링크가 능력 URL이라서).
-- 도메인(D-3): 웹 `retro.dogu.im`, API `api.retro.dogu.im`(대표 12-05).
+- 도메인(D-3): 웹 `retrospect.dogu.im`, API `api.retrospect.dogu.im`(대표 12-05. 12-21 #658에서 retro.dogu.im을 바꿈, API는 #665, 웹은 12-22 #668에서 retrospect.dogu.im).
 - API 연결: Cloudflare Worker → Cloud Run 기본 주소(대표 12-05, 서울 리전은 도메인 매핑이 없다). 공개일 전 Workers 유료 월 5달러 승인.
 - 다시 볼 조건
   - API를 웹과 다른 사이트에 두게 되면 웹 세션(W5)을 다시 본다.
   - 오류 수집 도구(D-9)가 제3자 스크립트면 CSP와 XSS 줄이기를 다시 본다.
   - 측정 도구(D-6)를 제3자로 바꾸면 CSP와 `Referrer-Policy`, 초대 코드 경로 노출을 다시 본다.
   - 공개일 연출이 중간급 Android에서 초당 30프레임 아래면 장면 렌더 방식(WebGL 등)을 다시 본다.
+
+## 12-22 개정 (#671): 방문 분석 비콘
+
+위 "결과"의 D-6 줄("제3자 측정 스크립트 없음")과 "감수할 것"의 "웹에는 제3자 스크립트가 없다"에 예외 하나를 더한다. 본문은 12-05 결정 기록으로 남긴다.
+
+- 결정(대표 12-22, "응"): 방문 분석 도구는 Cloudflare Web Analytics다. 웹은 수동 스니펫으로 비콘을 싣는다. 자동 주입은 쓰지 않는다.
+- 우리 API → GCP 측정(화면 보기·Web Vitals)과 서버 이벤트는 그대로 둔다.
+- 조건(초대 코드가 비콘 요청으로 나가지 않게 한다):
+  1. 웹은 `/i/` 문서에서 비콘을 싣지 않는다. 앞 주소(referrer)가 `/i/`인 문서에서도 싣지 않는다.
+  2. 비콘 설정은 `spa: false`다. 비콘은 화면 이동을 보고하지 않는다.
+  3. 비콘을 실은 문서는 `/i/`로 클라이언트 이동하지 않는다. 웹은 문서를 새로 연다(`beforeNavigate`).
+- 이유(3): 비콘은 `spa: false`여도 load와 탭 숨김 때 그 순간의 경로를 보낸다(비콘 코드 2026.10.1).
+- CSP 예외: `script-src`에 비콘 파일 한 개, `connect-src`에 `https://cloudflareinsights.com` 하나. `Referrer-Policy: same-origin`은 그대로다.
+- 구현 `web/src/lib/platform/analytics.ts`. 운영 절차와 가정 `docs/ops/analytics.md`.
+- 다시 볼 조건: 첫 배포 뒤 `cdn-cgi/rum` 요청에 `/i/`가 보이면 비콘을 끈다(`VITE_CWA_TOKEN` 없이 다시 올림). CORS 오류로 `Referrer-Policy`를 바꿔야 하면 초대 코드 노출을 다시 본다.

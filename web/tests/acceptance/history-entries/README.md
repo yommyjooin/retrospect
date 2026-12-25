@@ -158,3 +158,7 @@ QA 2차 뮤턴트 M6(`i/[code]/+page.svelte` `resumeKakaoLogin`의 `if (o.nickna
   - M1: 미룸(`revealAfterLeave`)이 남아 있을 때 고치기(`edit`)가 성공하면 남긴 직후 연출을 연다. 고치기 경우 4개 실패(지금 파일에서는 `refused_then_edited_from_the_read_sheet` 두 테스트).
   - M2: 들어올 때 `resumeKakao` 뒤 `revealAfterLeave`가 남아 있으면 `openRevealAfterLeave`로 연다(Q6-442a B·C 쪽). 11개 모두 실패.
   - M3(반례 확인): `send()`의 `newcomer`에서 `revealAfterLeave`를 뺀다(카카오 길에서 남긴 뒤에도 연출 없음). 반례 1개만 실패.
+
+## #691 acceptance-change (test-designer 12-22)
+
+12-22 대표 "답화면 A1"(#691): 머리 [고치기]가 없고 글 칸을 눌러 고친다. 고칠 때 머리 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도, Q3-691a B)이고, 바뀐 글 없이 닫기 ×·Esc·뒤로를 누르면 글쓰기가 닫힌다(Q3-691d A). 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 "저장"이다(Q3-691c A). 이 폴더에서 바꾼 테스트와 앞 이름은 `../my-answer/README.md` "#691" 절 "acceptance-change" 표에 있다. 명세: `docs/design/flows/03-answer.md` "글 칸을 눌러 고치기".

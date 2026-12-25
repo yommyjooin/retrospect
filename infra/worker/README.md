@@ -2,14 +2,14 @@
 
 > 독자: 대표와 에이전트. 상태: #80, 코드와 테스트만. 배포 전.
 
-`api.retro.dogu.im`으로 온 요청을 Cloud Run 기본 주소(`*.run.app`)로 넘기는 Cloudflare Worker다. 왜 Worker인지는 `docs/ops/domain.md`. 서버 쪽 비밀 검사 규칙은 `docs/architecture/contracts/auth.md` "기본 주소 직접 접근 막기".
+`api.retrospect.dogu.im`으로 온 요청을 Cloud Run 기본 주소(`*.run.app`)로 넘기는 Cloudflare Worker다. 왜 Worker인지는 `docs/ops/domain.md`. 서버 쪽 비밀 검사 규칙은 `docs/architecture/contracts/auth.md` "기본 주소 직접 접근 막기".
 
 ## 하는 일
 
 - 메서드·경로·쿼리·본문·헤더를 `UPSTREAM_URL`로 넘긴다. `Host`는 넘기지 않아 run.app 주소가 된다. `Origin`·`Cookie`·`X-Client`·`Authorization`·`Content-Type`은 그대로다.
 - 클라이언트가 보낸 `X-Origin-Secret`은 버리고 Worker 비밀 `ORIGIN_SECRET`을 붙인다.
 - 응답(상태, 본문, 헤더, 여러 개의 `Set-Cookie`)은 그대로 돌려준다. 리다이렉트는 따라가지 않는다(`redirect: "manual"`).
-- 로그를 남기지 않는다(`console.*` 없음). 헤더 값·쿠키·비밀이 Workers 로그에 남지 않게 한다.
+- 로그는 Worker 실패 두 가지에만 한 줄 남긴다: `{"event":"upstream_unavailable","reason":"config"|"fetch"}`. 주소·IP·헤더·쿠키·비밀·오류 원문은 넣지 않는다. 성공 요청에는 남기지 않는다. `wrangler.toml`에서 요청 기록(`invocation_logs`)을 끈다. 보는 법은 `docs/ops/logging.md` "Worker 로그".
 - Worker 스스로 만드는 응답은 `503 {"error": "unavailable"}`(`Cache-Control: no-store`) 하나다. 서버의 전역 503과 같은 모양이다.
   - `ORIGIN_SECRET`이 없거나, 앞뒤 공백류(공백·탭·LF·CR)를 지운 값이 서버 형식(ASCII 영문·숫자·`-`·`_` 32자 이상)이 아니면: 요청을 넘기지 않는다. 틀린 비밀로 넘기면 서버가 모두 404를 주므로 설정 실수가 "없는 경로"처럼 보인다. 503으로 바로 드러나게 한다.
   - `UPSTREAM_URL`이 경로·쿼리·계정 정보 없는 `https://` 출처가 아니면: 넘기지 않는다(끝의 `/` 하나는 괜찮다).
@@ -27,7 +27,7 @@
 ## 파일
 
 - `src/index.js` — Worker(ES 모듈). 빌드 도구 없이 wrangler가 그대로 올린다. 테스트용으로 `handle(request, env, fetchImpl)`을 내보낸다.
-- `wrangler.toml` — 이름 `retro-api`, 사용자 지정 도메인 `api.retro.dogu.im`, `workers_dev = false`, `UPSTREAM_URL` 자리표시자.
+- `wrangler.toml` — 이름 `retro-api`, `workers_dev = false`, `UPSTREAM_URL` 자리표시자. 도메인은 이 파일에 없고 배포 명령의 `--domain`으로 넣는다.
 - `test/` — Node 내장 테스트. 의존성 없음. `test/index.js`가 `*.test.js`를 불러온다(Node 22는 디렉터리 인자를 재귀로 찾지 않는다). 새 테스트 파일은 거기에 한 줄 더한다.
 - `package.json` — `"type": "module"`과 `test` 스크립트뿐이다. 의존성 없음.
 
@@ -62,7 +62,7 @@ node --test infra/worker/test/
    ```
 
 4. `wrangler.toml`의 `UPSTREAM_URL`을 1번에서 적은 주소로 바꾸고(경로 없이) 커밋한다. 비밀이 아니므로 vars에 둔다.
-5. `infra/worker/`에서 `npx wrangler deploy`를 실행한다.
+5. `infra/worker/`에서 `npx wrangler deploy --domain api.retrospect.dogu.im`을 실행한다. 도메인은 `wrangler.toml`에 없고 이 플래그가 사용자 지정 도메인(Custom Domain)을 만든다. 다시 올릴 때도 같은 플래그를 넣는다. 플래그를 빠뜨려도 붙은 도메인은 그대로 남는다(wrangler는 도메인 값이 있을 때만 도메인을 고친다).
 6. Cloud Run에 비밀을 건다. 아래 명령을 실행하면 새 리비전이 뜬다.
 
    ```sh
@@ -80,17 +80,17 @@ node --test infra/worker/test/
 
 ```sh
 # Worker 경유: 200 {"database": "ok"} 류
-curl -si https://api.retro.dogu.im/health/db
+curl -si https://api.retrospect.dogu.im/health/db
 
 # run.app 직접: 404 {"error": "not_found"} (비밀 없음)
 curl -si https://retrospect-api-xxxx.a.run.app/health/db
 
 # 클라이언트가 지어낸 비밀도 Worker가 덮어쓴다: 200
-curl -si -H 'X-Origin-Secret: wrong' https://api.retro.dogu.im/health/db
+curl -si -H 'X-Origin-Secret: wrong' https://api.retrospect.dogu.im/health/db
 
 # 사전 요청(CORS)이 Worker를 지나 서버의 허용 출처 규칙대로 오는지
-curl -si -X OPTIONS https://api.retro.dogu.im/me \
-  -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: GET'
+curl -si -X OPTIONS https://api.retrospect.dogu.im/me \
+  -H 'Origin: https://retrospect.dogu.im' -H 'Access-Control-Request-Method: GET'
 ```
 
 Worker 쪽 503이면 `ORIGIN_SECRET`(없음·형식)이나 `UPSTREAM_URL`(형식)을 본다. 경유 요청이 404면 두 곳의 비밀값이 다르다.

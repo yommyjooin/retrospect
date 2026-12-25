@@ -15,6 +15,8 @@ import { openMyAnswerEditor } from "../flow-01/helpers";
 import {
   anyStatusText,
   expectBackInYard,
+  expectOnSheet,
+  expectOnSheetThenBackToYard,
   leaveAgainLink,
   leaveButton,
   myAnswerRow,
@@ -297,7 +299,7 @@ test.describe("closed season before reveal: read only writer of my answer (#426)
 });
 
 test.describe("closed season before reveal: season closed while the writer is open (#426)", () => {
-  test("leave_after_the_season_closed_shows_a_toast_turns_the_writer_read_only_and_keeps_the_draft", async ({
+  test("save_of_my_shared_answer_after_the_season_closed_shows_a_toast_turns_the_writer_read_only_and_keeps_the_draft", async ({
     page,
   }) => {
     // 03 "글쓰기를 연 사이 시즌이 닫힘": 409 season_closed → 토스트, 닫힌 시즌 모양(읽기 전용, 서버 본문), 쓰던 글은 기기에 남는다
@@ -310,7 +312,8 @@ test.describe("closed season before reveal: season closed while the writer is op
     await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await typeDraft(page, DRAFT);
     setSeasonClosed(api, true);
-    await leaveButton(page).click();
+    // 12-22 #691 Q3-691a B: 고칠 때 머리 알약은 "저장"
+    await saveButton(page).click();
     await expect(anyStatusText(page).first()).toBeVisible();
     expect(await toast(page, "고쳐 남겼어요").count(), "성공 토스트 없음").toBe(
       0,
@@ -506,14 +509,18 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
       await expect(writeRow(page, q(i)), q(i).text).toBeVisible();
   });
 
-  test("writer_of_my_shared_answer_has_leave_button_in_an_open_season", async ({
+  test("writer_of_my_shared_answer_shows_the_save_pill_after_a_change_in_an_open_season", async ({
     page,
   }) => {
+    // 12-22 #691: 바뀐 글이 있을 때만 머리 알약, 낱말은 "저장"(Q3-691a B)
     await installBefore(page, { closed: false, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
     await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expect(paper(page)).toHaveValue(MY_Q0);
-    await expect(leaveButton(page)).toBeVisible();
+    await expect(saveButton(page)).toHaveCount(0);
+    await replaceText(page, "고친 목도리 이야기");
+    await expect(saveButton(page)).toBeVisible();
+    await expect(leaveButton(page)).toHaveCount(0);
   });
 
   test("writer_of_my_private_answer_has_save_and_leave_again_in_an_open_season", async ({
@@ -526,8 +533,9 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     });
     await openSheetAndSeeRows(page);
     await openMyAnswerEditor(page, privateRow(page, q(1)));
-    await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
+    await replaceText(page, "조금 고친 겨울 계획");
+    await expect(saveButton(page)).toBeVisible();
   });
 
   test("person_with_only_a_private_answer_has_write_chips_and_leave_again_in_an_open_season", async ({
@@ -543,11 +551,12 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await expect(writeRow(page, q(1))).toBeVisible();
     await expect(writeRow(page, q(2))).toBeVisible();
     await openMyAnswerEditor(page, privateRow(page, q(0)));
-    await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
+    await replaceText(page, "조금 고친 겨울 계획");
+    await expect(saveButton(page)).toBeVisible();
   });
 
-  test("writer_of_my_shared_answer_is_editable_and_leaves_an_edit_in_an_open_season", async ({
+  test("writer_of_my_shared_answer_is_editable_and_saves_an_edit_in_an_open_season", async ({
     page,
   }) => {
     // 반례(#426): 열린 시즌의 고쳐 남기기는 그대로 {"body"}
@@ -562,9 +571,9 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await expect(paper(page)).toHaveValue(MY_Q0);
     await expect(paper(page)).toBeEditable();
     await replaceText(page, "고친 목도리 이야기");
-    await leaveButton(page).click();
+    await saveButton(page).click();
     await expect(toast(page, "고쳐 남겼어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnSheetThenBackToYard(page);
     expect(patchBodies(api)).toHaveLength(1);
     expect(patchBodies(api)[0]?.["body"]).toBe("고친 목도리 이야기");
     expect(api.mine.find((a) => a.question_id === q(0).id)?.body).toBe(
@@ -588,7 +597,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await replaceText(page, "조금 고친 겨울 계획");
     await saveButton(page).click();
     await expect(toast(page, "나만 보기로 저장했어요")).toBeVisible();
-    await expectBackInYard(page);
+    await expectOnSheetThenBackToYard(page);
     const patches = patchBodies(api);
     expect(patches).toHaveLength(1);
     expect(patches[0]?.["body"]).toBe("조금 고친 겨울 계획");
@@ -599,7 +608,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     });
   });
 
-  test("reopened_season_writer_is_editable_again_with_leave_and_save", async ({
+  test("reopened_season_writer_is_editable_again_and_saves", async ({
     page,
   }) => {
     // 반례(#426): 다시 연 시즌은 열린 시즌과 같다(계약 ⑤b "다시 열면 그다음 요청부터 200")
@@ -616,19 +625,20 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
-    await expect(leaveButton(page)).toBeVisible();
     await replaceText(page, "다시 연 시즌에서 고친 글");
-    await leaveButton(page).click();
+    await expect(saveButton(page)).toBeVisible();
+    await saveButton(page).click();
     await expect(toast(page, "고쳐 남겼어요")).toBeVisible();
     expect(api.mine.find((a) => a.question_id === q(0).id)?.body).toBe(
       "다시 연 시즌에서 고친 글",
     );
-    await openSheet(page);
+    await expectOnSheet(page);
     await openMyAnswerEditor(page, privateRow(page, q(1)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
-    await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
+    await replaceText(page, "다시 연 시즌에서 고친 겨울 계획");
+    await expect(saveButton(page)).toBeVisible();
   });
 });
 
@@ -716,12 +726,12 @@ test.describe("closed season before reveal: body changed on another device then 
   // 다른 기기가 본문을 바꾼 뒤 닫아서 서버 본문 ≠ 처음 연 본문 ≠ 쓰던 글이다. 처음 본문을 그대로 두는 구현은 여기서 실패한다(QA 2차 #426)
   for (const c of [
     {
-      id: "leave_of_my_shared_answer",
+      id: "save_of_my_shared_answer",
       mine: READER,
       question: 0,
       first: MY_Q0,
       row: myAnswerRow,
-      head: leaveButton,
+      head: saveButton,
       done: "고쳐 남겼어요",
     },
     {
@@ -752,7 +762,9 @@ test.describe("closed season before reveal: body changed on another device then 
       await expect(anyStatusText(page).first()).toBeVisible();
       expect(await toast(page, c.done).count(), "성공 토스트 없음").toBe(0);
       await expectReadOnlyWriter(page, ELSEWHERE);
-      expect(await readBoxText(page), "처음 연 본문이 아니다").not.toBe(c.first);
+      expect(await readBoxText(page), "처음 연 본문이 아니다").not.toBe(
+        c.first,
+      );
       expect(await readBoxText(page), "쓰던 글이 아니다").not.toBe(DRAFT);
       await expect(c.head(page)).toHaveCount(0);
       expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(

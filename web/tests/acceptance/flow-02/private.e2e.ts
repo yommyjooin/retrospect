@@ -4,12 +4,15 @@
 // 계약 contracts/answers.md(#76 3덩어리, #181: AnswerItem.is_private, PATCH /answers/{answer_id} {"body"?, "is_private"?}).
 // 나만 보기 = {"is_private": true}, 저장 = {"body"}, 다시 남기기 = {"body", "is_private": false}. 화면은 계약 키만 보낸다(#190).
 import { expect, test, type Page } from '@playwright/test';
+import { myAnswerTextBox } from '../flow-01/helpers';
+import { textOf } from '../my-answer/helpers';
 import { installApi, nonContractPatchKeys, q, type FakeApi } from './fake-api';
 import {
 	PRIVATE_DESC_AFTER,
 	PRIVATE_DESC_BEFORE,
 	closeWithoutEditing,
-	expectBackInYard,
+	expectOnSheet,
+	expectOnSheetThenBackToYard,
 	leaveAgainLink,
 	leaveButton,
 	meButton,
@@ -72,14 +75,15 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 			await openPrivateSheet(page);
 			await privateSheet(page).getByRole('button', { name, exact: true }).click();
 			await expect(privateSheet(page)).toBeHidden();
-			await expect(paper(page)).toBeVisible();
-			await expect(paper(page)).toHaveValue(OLD);
+			// 12-22 #691: 바뀐 글 없이 링크를 누르면 포커스가 빠져 내 답 읽기다. 글 칸은 입력칸이거나 읽기 글 칸
+			await expect(myAnswerTextBox(page)).toBeVisible();
+			await expect.poll(() => textOf(page)).toBe(OLD);
 			expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
 			expect(api.mine[0]?.is_private).toBe(false);
 		});
 	}
 
-	test('choosing_private_sends_is_private_true_and_returns_to_the_yard_with_now_only_me', async ({ page }) => {
+	test('choosing_private_sends_is_private_true_and_stays_on_the_sheet_with_now_only_me', async ({ page }) => {
 		const api = await installApi(page, {
 			mine: TWO_VISIBLE,
 			others: ['몽글']
@@ -88,7 +92,8 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		await expectBackInYard(page);
+		// 12-24 대표 Q3-737c B: 나만 보기도 질문 시트에 머문다(앞 판: 마당)
+		await expectOnSheetThenBackToYard(page);
 		await expect(privateSheet(page)).toHaveCount(0);
 		const patches = api.callsTo('PATCH /answers/{answer_id}');
 		expect(patches).toHaveLength(1);
@@ -108,7 +113,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		await openSheet(page);
+		await expectOnSheet(page);
 		await expect(privateRow(page, q(0))).toBeVisible();
 		await expect(privateRow(page, q(0))).toContainText('내 답');
 		await expect(myAnswerRow(page, q(0))).toHaveCount(0);
@@ -135,11 +140,18 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		{ question: 1, body: KEEP }
 	];
 
-	test('private_answer_opens_filled_with_save_in_the_head_and_leave_again_in_one_line', async ({ page }) => {
+	test('private_answer_edit_shows_save_in_the_head_only_after_a_change_and_leave_again_in_one_line', async ({
+		page
+	}) => {
 		await installApi(page, { mine: PRIVATE });
 		await openYard(page);
 		await editRow(page, (p) => privateRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(OLD);
+		// 12-22 #691: 바뀐 글 없음이면 알약 없음, × "닫기"
+		await expect(saveButton(page)).toHaveCount(0);
+		await expect(closeWithoutEditing(page)).toHaveCount(0);
+		await expect(page.getByText(/나만 보는 답이에요\s*·/)).toBeVisible();
+		await replaceText(page, NEW);
 		await expect(saveButton(page)).toBeVisible();
 		await expect(leaveButton(page)).toHaveCount(0);
 		await expect(closeWithoutEditing(page)).toBeVisible();
@@ -186,7 +198,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await replaceText(page, NEW);
 		await saveButton(page).click();
 		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		const patches = api.callsTo('PATCH /answers/{answer_id}');
 		expect(patches).toHaveLength(1);
 		expect(patches[0]?.path).toBe(`/answers/${id}`);
@@ -233,7 +245,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await replaceText(page, NEW);
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
-		await expectBackInYard(page);
+		await expectOnSheetThenBackToYard(page);
 		const patches = patchBodies(api);
 		expect(patches).toHaveLength(1);
 		expect(patches[0]).toMatchObject({ body: NEW, is_private: false });
@@ -251,7 +263,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
 		await editRow(page, (p) => privateRow(p, q(0)));
-		await expect(saveButton(page)).toBeVisible();
+		await expect(saveButton(page), '바뀐 글 없음: 알약 없음(12-22 #691)').toHaveCount(0);
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
 		const bodies = patchBodies(api);

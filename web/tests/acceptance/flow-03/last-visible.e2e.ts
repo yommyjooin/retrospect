@@ -11,9 +11,9 @@ import {
   type FakeApi,
   type Seed,
 } from "./fake-api";
+import { expectMyAnswerText, myAnswerTextBox } from "../flow-01/helpers";
 import {
-  openMyAnswerEditor,
-  myAnswerChip,
+  openMyCardEditor,
   openReadSheet,
   openYard,
   paper,
@@ -44,7 +44,7 @@ const hidePatches = (api: FakeApi) =>
 async function openMyQ0(page: Page): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
-  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+  await openMyCardEditor(page, q(0), BODY.meQ0);
   await expect(paper(page)).toHaveValue(BODY.meQ0);
 }
 
@@ -57,8 +57,8 @@ test.describe("last visible answer after reveal in the yard writer", () => {
     await toPrivateLink(page).click();
     await expect(toast(page, LAST_VISIBLE)).toBeVisible();
     await expect(privateSheet(page)).toHaveCount(0);
-    await expect(paper(page)).toBeVisible();
-    await expect(paper(page)).toHaveValue(BODY.meQ0);
+    // 12-22 #691: 바뀐 글 없이 링크를 누르면 내 답 읽기다(글 칸은 입력칸이거나 읽기 글 칸)
+    await expectMyAnswerText(page, BODY.meQ0);
     await expect(toast(page, "이제 나만 봐요")).toHaveCount(0);
     await expect(page.getByText(/공개 뒤에는/)).toHaveCount(0);
   });
@@ -77,7 +77,7 @@ test.describe("last visible answer after reveal in the yard writer", () => {
       .click();
     await expect(toast(page, LAST_VISIBLE)).toBeVisible();
     await expect(privateSheet(page)).toHaveCount(0);
-    await expect(paper(page)).toBeVisible();
+    await expect(myAnswerTextBox(page), "글쓰기에 머문다").toBeVisible();
     await expect(toast(page, "이제 나만 봐요")).toHaveCount(0);
     expect(hidePatches(api)).toHaveLength(1);
   });

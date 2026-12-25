@@ -7,12 +7,14 @@
 :root{
   --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
   --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
-  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8; --focus:#1F5FA8; --focus-soft:rgba(31, 95, 168, 0.22);
   /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
   --err:#A81B2E; --danger:var(--err);
   /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
   --err-on-bg:#FFB4AB;
-  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  --r:12px; --r-sheet:20px; --r-pill:999px; --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --shadow:0 2px 0 var(--ink); --shadow-press:none;
+  /* 불러오기 점(system.md 7-1, #691): 마당 불러오는 중 글 위 픽셀 점 셋이 차례로 튄다 */
+  --dot-size:8px; --dot-gap:8px; --dot-color:var(--gold); --dot-rise:12px; --dot-period:1.4s; --dot-stagger:.18s;
   /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
   --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
   --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
@@ -27,6 +29,7 @@
   --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
   --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
   --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-note:400 var(--fs-2)/var(--lh-body) var(--f-body);
   --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
   --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
   --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
@@ -38,15 +41,29 @@
   --t-preview:400 var(--fs-2)/1.5 var(--f-body);
   --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
   --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
-  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+  --pad:20px; --tab-h:64px; --btn-h-fixed:52px; --btn-h-in:48px; --btn-h:var(--btn-h-fixed); --input-h:56px; --row-h:56px;
+  /* 기념품 우표 열두 색(12-22 #691, system.md 7-1, 시안 azit-1222.md 우표 색 돌림 규칙) */
+  --postage-0-face:#BDEFCE; --postage-0-art:#0F5727;
+  --postage-1-face:#BDDAEF; --postage-1-art:#0F3957;
+  --postage-2-face:#EFBDCE; --postage-2-art:#570F27;
+  --postage-3-face:#FAE89E; --postage-3-art:#554402;
+  --postage-4-face:#D5BDEF; --postage-4-art:#310F57;
+  --postage-5-face:#EFCFBD; --postage-5-art:#57290F;
+  --postage-6-face:#BDEFE9; --postage-6-art:#0F574D;
+  --postage-7-face:#EFBFBD; --postage-7-art:#57120F;
+  --postage-8-face:#DAEFBD; --postage-8-art:#39570F;
+  --postage-9-face:#BDC5EF; --postage-9-art:#0F1B57;
+  --postage-10-face:#EFBDE9; --postage-10-art:#570F4D;
+  --postage-11-face:#E3D2BF; --postage-11-art:#4B3216;
+  --postmark:#1B2B66;
 }
 /* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
-.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
-.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--cta-soft:#FFF4CF;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--cta-soft:#FFE9D2;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
 *{box-sizing:border-box;margin:0;padding:0}
 /* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
-.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
-.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--focus:var(--on-bg);--focus-soft:rgba(255, 255, 255, 0.22);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--focus:var(--link);--focus-soft:rgba(31, 95, 168, 0.22);--title-shadow:none}
 .phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
 .phone.paper{background:var(--paper);color:var(--ink)}
 .status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
@@ -65,7 +82,7 @@
 .meta{color:var(--on-bg-sub);font-size:13px}
 .card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
 .btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
-.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn:active,.btn.pressed{transform:translateY(2px);box-shadow:var(--shadow-press)}
 .btn.primary{background:var(--cta);color:var(--cta-ink)}
 /* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
 .paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}

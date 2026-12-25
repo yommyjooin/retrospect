@@ -23,8 +23,12 @@ export const LOADING = /불러오는 중/;
 export const LOAD_FAILED = /불러오지 못했/;
 /** 다시 시도 버튼(정함, 흐름 01) */
 export const TRY_AGAIN = '다시 시도하기';
-/** 방문 불가 한 줄("볼 수 없는 아지트예요" 류). 이유를 말하지 않는 말만 받는다(찾을 수 없음 = 없다는 뜻이라 받지 않는다) */
-export const NOT_VISITABLE = /(볼|열|들어갈) 수 없/;
+/**
+ * 방문 불가 화면 = "아직 못 보는 아지트"(#714 2차, flows 11 "아직 못 보는 아지트"). 카드 한 줄의 글은 content-writer가 정하는 중이라
+ * 글로 찾지 않고 카드의 "돌아가기"(단추 또는 링크)로 알아본다. 앞 판: 한 줄 /(볼|열|들어갈) 수 없/(NOT_VISITABLE).
+ */
+export const notVisibleBack = (p: Page) =>
+	p.getByRole('button', { name: '돌아가기', exact: true }).or(p.getByRole('link', { name: '돌아가기', exact: true }));
 /** 방문 불가 한 줄에 나오면 안 되는 이유 말 */
 export const REASON_WORDS = /닉네임|없는 (사람|계정)|함께한 시즌이 없|함께하지|탈퇴|지운 계정|꺼|공개 설정|바꾼/;
 /** 시즌 안 빈 상태 한 줄("이 시즌에 남긴 답이 없어요" 류) */
@@ -151,8 +155,11 @@ export const buttonOrLink = (scope: Page | Locator, name: string) =>
 	scope.getByRole('button', { name, exact: true }).or(scope.getByRole('link', { name, exact: true }));
 export const tryAgain = (p: Page) => p.getByRole('button', { name: TRY_AGAIN, exact: true });
 
-/** 기념품 이름(해 + 오브제, 예 "2026 크리스마스 트리", flows 11 기념품 목록 "글"). 띄어쓰기·"년"은 받는다 */
-export const keepsakeName = (year: number) => new RegExp(`${year}\\s*(년\\s*)?(크리스마스\\s*)?트리`);
+/**
+ * 기념품 이름(해 + 오브제, 예 "2025 크리스마스 트리", flows 11 기념품 목록 "글"). 띄어쓰기·"년"은 받는다.
+ * 12-22 #691 이름 표: 트리 × 2026 = "2026 회고 트리"(flows 11 "기념품 이름 줄과 우표")라 "회고"도 받는다
+ */
+export const keepsakeName = (year: number) => new RegExp(`${year}\\s*(년\\s*)?(크리스마스\\s*|회고\\s*)?트리`);
 /** 방의 받은 기념품: 이름이 기념품 이름인 그림(role=img) 또는 보이는 글 */
 export const keepsakeIn = (p: Page, year: number) =>
 	p

@@ -19,15 +19,18 @@
 		ornamentCell,
 		sceneGeom,
 		STAND_PEOPLE,
-		STAND_SEATS,
+		standSeatOrder,
 		waitingSeatCell,
+		waitingSeatOrder,
 		waitingSeatSlot
 	} from '#lib/scene/layout/index.js';
-	import { PersonIcon, Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import { PersonIcon, personSpan, Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { SeasonParticipant } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { columnWidth } from '#lib/ui/viewport.js';
 	import { messages } from './messages';
+	import { RING_TOP, ringShape } from './me-ring';
+	import MeRing from './MeRing.svelte';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { seatOrder, standPick } from './ornaments';
 	import {
@@ -55,7 +58,7 @@
 	type Props = {
 		/** 시즌 이름(머리 가운데) */
 		title: string;
-		/** 얼굴 장식 명단(공개 전에 만든 보이는 답이 있는 사람). 없으면 빈 목록 */
+		/** 얼굴 장식 사람(summary.participants). 없으면 빈 목록 */
 		roster: readonly SeasonParticipant[];
 		/** 끝 장면(글 + 버튼). 연출이 끝나면 이 조각이 그려진다 */
 		end: Snippet;
@@ -63,10 +66,9 @@
 
 	let { title, roster, end }: Props = $props();
 
-	/** 눈길에 걸어와 서는 자리 번호 순서(15명 이하·16–30명): 나는 뒷줄 왼쪽 8 */
-	const SNOW_SEATS = [8, 0, 1, 2, 3, 4, 5, 6, 7, 9] as const;
 	const FIG_W = 7;
-	const FIG_H = 11;
+	/** 그림 격자 높이: 테두리 한 칸을 붙인 13칸(사람 그림 11칸 + 위아래 테두리) */
+	const FIG_H = 13;
 	/** 위 머리 높이(연출 머리 .rvtop) */
 	const TOPH = 56;
 
@@ -87,7 +89,8 @@
 		const rest = ordered.filter((p) => !p.isMe);
 		// 눈길에 서는 사람: 나 먼저. 31명 이상은 나머지를 섞어 일곱(Q7-21), 그 밖에는 자리 차례 앞에서부터
 		const walkers = mode === 'stand' ? standPick(ordered, STAND_PEOPLE) : [...me, ...rest];
-		const seats: readonly number[] = mode === 'stand' ? STAND_SEATS : SNOW_SEATS;
+		// 서는 차례는 공개 전 마당과 같다(#714): 나 먼저 앞줄 가운데. 31명 이상은 팻말 자리를 뺀다
+		const seats: readonly number[] = mode === 'stand' ? standSeatOrder(g0.width) : waitingSeatOrder(g0.width);
 		walkers.slice(0, seats.length).forEach((w, i) => (w.snow = seats[i]!));
 		const standing = ordered.filter((p) => p.snow !== null);
 		const plan = walkPlan(
@@ -236,7 +239,7 @@
 	const starSince = $derived(sinceStart(run, phases, 'star'));
 
 	type Mark = { key: string; left: number; top: number; opacity: number; scale: number; lit: boolean };
-	type Fig = { key: string; left: number; top: number; icon: SeasonParticipant['icon']; opacity: number; step: boolean };
+	type Fig = { key: string; left: number; top: number; icon: SeasonParticipant['icon']; opacity: number; step: boolean; me: boolean };
 
 	/** 사람(걷는 그림), 손에 든 불빛·날아가는 불빛, 장식 */
 	const view = $derived.by(() => {
@@ -261,6 +264,7 @@
 						left: X(cx),
 						top: Y(y),
 						icon: p.icon,
+						me: p.isMe,
 						opacity: a,
 						step: wp > 0 && wp < 1 && Math.floor(walkSince * 7) % 2 === 1
 					});
@@ -305,7 +309,10 @@
 	});
 
 	// 안내 상자·내 사람 버튼 자리
-	const MW = $derived(Math.max(48, FIG_W * g.S + 20));
+	// 내 사람 그림이 실제로 그려진 칸의 가운데(그림은 머리 모양마다 좌우가 조금 다르다). 버튼·꼬리·고리가 이 가운데를 쓴다
+	const mySpan = model.me ? personSpan(model.me.icon, 'small') : null;
+	const myMidCell = mySpan ? (mySpan.from + mySpan.to) / 2 : FIG_W / 2;
+	const MW = $derived(Math.max(48, (mySpan ? mySpan.to - mySpan.from : FIG_W) * g.S + 20));
 	const MH = $derived(Math.max(60, FIG_H * g.S + 16));
 	const myCell = $derived(model.me && model.me.snow !== null ? figCell(model.me) : null);
 	const myTop = $derived(myCell ? Math.round(Y(myCell[1] + FIG_H / 2) - MH / 2) : 0);
@@ -313,18 +320,19 @@
 	const askTop = $derived(
 		Math.max(TOPH + 24, Math.min(bh - askH - 16, Math.max(Y(96), myCell ? myTop + MH : 0) + 12))
 	);
-	const askTail = $derived(myCell ? Math.round(Math.max(20, Math.min(bw - 32 - 20, X(myCell[0] + FIG_W / 2) - 16))) : 50);
+	const askTail = $derived(myCell ? Math.round(Math.max(20, Math.min(bw - 32 - 20, X(myCell[0] + myMidCell) - 16))) : 50);
 
-	/** 끝 장면의 "나" 표: 큰 장식은 내 장식 아래, 31명 이상은 눈길의 내 사람 위 */
-	const meTag = $derived.by(() => {
-		if (!model.me || !(run.done || inAsk)) return null;
-		if ((inAsk || stand) && myCell) return { left: X(myCell[0] + FIG_W / 2), top: myTop - 16 };
-		if (!stand && run.done) {
-			const s = seatOf(model.me);
-			return { left: X(s[0]), top: Y(s[1]) + (mode === 'big' ? 27 : 19) };
-		}
-		return null;
+	/** 4단계 "나" 표(#714, 시안 A1): 내 사람 발밑의 금빛 고리. 칸 하나가 사람 그림 칸과 같다. 가로는 내 사람 그림의 가운데에 맞춘다 */
+	const ring = ringShape(mySpan ? (mySpan.from + mySpan.to) % 2 === 1 : false);
+	const meRing = $derived.by(() => {
+		if (!(inAsk || (run.done && stand)) || !myCell || !mySpan) return null;
+		return {
+			left: X(myCell[0] + myMidCell - ring.w / 2),
+			top: Y(myCell[1] + RING_TOP)
+		};
 	});
+
+	/** 끝 장면: 31명 이상은 눈길의 내 사람 발밑에도 연출 고리를 그대로 둔다(flows 06 "31명 이상"). 큰·중간 장식은 장식 둘레 고리(MeRing, #714 R1-C) */
 
 	const sceneLabel = $derived(run.done ? (stand ? messages.revealSceneDoneStand : messages.revealSceneDoneBig) : messages.revealScene);
 
@@ -367,17 +375,29 @@
 			<div class="glow" style:left="{X(65.5)}px" style:top="{Y(45)}px" style:opacity={glow} style:transform="scale({0.6 + glow * 0.8})"></div>
 			<div class="layer" aria-hidden="true">
 				{#each view.orns as o (o.key)}
+					{@const mine = people.find((p) => p.nickname === o.key)!.isMe}
 					<span class="rvf" style:left="{o.left}px" style:top="{o.top}px" style:transform={o.scale === 1 ? undefined : `scale(${o.scale})`}>
-						<OrnamentBall
-							icon={people.find((p) => p.nickname === o.key)!.icon}
-							mid={mode === 'mid'}
-							mine={people.find((p) => p.nickname === o.key)!.isMe}
-							lit={o.lit}
-						/>
+						<OrnamentBall icon={people.find((p) => p.nickname === o.key)!.icon} mid={mode === 'mid'} {mine} lit={o.lit} />
+						{#if mine && run.done}<MeRing ball={mode === 'mid' ? 32 : 48} />{/if}
 					</span>
 				{/each}
+				{#if meRing}
+					<span class="mering" data-reveal-me-mark data-me-ring style:left="{meRing.left}px" style:top="{meRing.top}px">
+						<svg
+							width={ring.w * g.cell}
+							height={ring.h * g.cell}
+							viewBox="0 0 {ring.w} {ring.h}"
+							shape-rendering="crispEdges"
+							focusable="false"
+						>
+							{#each ring.cells as c (`${c.x}.${c.y}`)}
+								<rect x={c.x} y={c.y} width="1" height="1" class={c.ink ? 'ink' : 'gold'} />
+							{/each}
+						</svg>
+					</span>
+				{/if}
 				{#each view.figs as f (f.key)}
-					<span class="fig" style:left="{f.left}px" style:top="{f.top}px" style:opacity={f.opacity} style:margin-top={f.step ? '-2px' : undefined}>
+					<span class="fig" data-reveal-figure={f.me ? 'me' : 'other'} style:left="{f.left}px" style:top="{f.top}px" style:opacity={f.opacity} style:margin-top={f.step ? '-2px' : undefined}>
 						<PersonIcon icon={f.icon} size="small" cell={g.cell} />
 					</span>
 				{/each}
@@ -399,7 +419,6 @@
 				{#each dust as d (d.key)}
 					<span class="dust" style:left="{d.left}px" style:top="{d.top}px" style:opacity={d.opacity}></span>
 				{/each}
-				{#if meTag}<span class="metag" style:left="{meTag.left}px" style:top="{meTag.top}px">{messages.meTag}</span>{/if}
 			</div>
 			<div class="ask" class:on={inAsk} role="status" aria-live="polite" bind:clientHeight={askH} style:top="{askTop}px" style:--tail="{askTail}px">
 				{#if inAsk}
@@ -414,7 +433,7 @@
 					aria-label={messages.myLight}
 					style:width="{MW}px"
 					style:height="{MH}px"
-					style:left="{Math.round(X(myCell[0] + FIG_W / 2) - MW / 2)}px"
+					style:left="{Math.round(X(myCell[0] + myMidCell) - MW / 2)}px"
 					style:top="{myTop}px"
 					onclick={() => commit(tap(run, phases))}
 				></button>
@@ -522,6 +541,17 @@
 		position: absolute;
 		display: block;
 	}
+	.mering .ink {
+		fill: var(--ink);
+	}
+	.mering .gold {
+		fill: var(--gold);
+	}
+	.mering {
+		position: absolute;
+		display: block;
+		line-height: 0;
+	}
 	.rvf {
 		position: absolute;
 		display: block;
@@ -540,6 +570,8 @@
 		margin: calc(-5px * var(--k, 1)) 0 0 calc(-5px * var(--k, 1));
 		border-radius: 50%;
 		background: #fff6c8;
+		/* 번짐 그림자(box-shadow 블러)를 제 합성 층에 한 번 그려 두고 옮기기·투명도만 바꾼다. 위쪽 층이 보였다 숨었다 해도 번짐 다시 그리기로 가장자리 픽셀이 흔들리지 않는다 */
+		will-change: transform, opacity;
 		box-shadow:
 			0 0 6px 3px rgba(255, 220, 120, 0.85),
 			0 0 16px 6px rgba(255, 190, 80, 0.35);
@@ -568,18 +600,6 @@
 		border-radius: 1px;
 		background: #ffffff;
 	}
-	.metag {
-		position: absolute;
-		z-index: 6;
-		transform: translateX(-50%);
-		padding: 0 6px;
-		border: 1.5px solid #141414;
-		border-radius: 5px;
-		background: var(--cta);
-		color: var(--cta-ink);
-		font: var(--t-meta-strong);
-		line-height: 18px;
-	}
 	/* 4단계 안내 상자(reveal-spec 2절): 내 사람 아래, 화면 안 */
 	.ask {
 		position: absolute;
@@ -591,7 +611,7 @@
 		border-radius: 12px;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		text-align: center;
 		pointer-events: none;
 		visibility: hidden;
@@ -622,17 +642,26 @@
 		font: var(--t-body);
 		color: var(--sub);
 	}
+	/* 보이지 않는 누르는 곳(48×60px 이상). 모양은 발밑 고리가 맡고, 키보드 초점은 고리 둘레 점선으로 보인다.
+	   버튼 둘레에 테두리·점선을 그리면 이웃 사람 그림을 덮는다(앞줄은 사람끼리 거의 맞닿는다) */
 	.mine {
 		position: absolute;
 		z-index: 4;
 		padding: 0;
-		border: 3px solid var(--cta);
-		border-radius: 14px;
-		background: rgba(255, 241, 168, 0.12);
+		border: 0;
+		background: transparent;
 		cursor: pointer;
 	}
 	.mine:focus-visible {
-		outline: 3px dashed #ffffff;
-		outline-offset: 3px;
+		outline: none;
+	}
+	/* 윗변 없는 점선 테두리: 윗변이 있으면 발끝 줄 위로 올라와 옆 사람 그림을 덮는다 */
+	.layers:has(.mine:focus-visible) .mering::after {
+		content: '';
+		position: absolute;
+		inset: 0 -6px -6px;
+		border: 3px dashed #ffffff;
+		border-top: 0;
+		pointer-events: none;
 	}
 </style>

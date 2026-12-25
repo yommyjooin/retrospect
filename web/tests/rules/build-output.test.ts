@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 const web = new URL('../..', import.meta.url).pathname;
 const build = join(web, 'build');
+const TEST_API = 'https://api.example.test';
 let headers = '';
 let html = '';
 
@@ -14,6 +15,7 @@ beforeAll(() => {
 	// 운영 빌드: 데모 플래그를 지운 환경으로 돈다(바깥 셸에 VITE_DEMO_ROUTES가 있어도). 데모 경로 /demo/*, /dev/*가 빠진 build/를 본다(frontend.md 5절).
 	const env = { ...process.env };
 	delete env.VITE_DEMO_ROUTES;
+	env.VITE_API_BASE_URL = TEST_API; // 빌드는 https 주소를 꼭 받는다(#658). 단위 테스트가 넣은 localhost 값은 쓰지 않는다
 	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe', env });
 	headers = readFileSync(join(build, '_headers'), 'utf8');
 	html = readFileSync(join(build, 'index.html'), 'utf8');
@@ -42,24 +44,32 @@ describe('빌드 결과', () => {
 		expect(existsSync(join(build, '404.html'))).toBe(false);
 	});
 
+	it('_app/404.html이 있다: 없는 /_app/* 파일은 404로 답한다(#713, web-client.md 1-3)', () => {
+		expect(existsSync(join(build, '_app', '404.html'))).toBe(true);
+	});
+
 	it('_headers에 nosniff, Referrer-Policy same-origin이 있다', () => {
 		expect(headers).toMatch(/^\s+X-Content-Type-Options: nosniff$/m);
 		expect(headers).toMatch(/^\s+Referrer-Policy: same-origin$/m);
 		expect(headers).not.toContain('__CSP__');
 	});
 
-	it('_headers CSP: connect-src는 self와 API뿐, 외부 스크립트 없음, frame-ancestors none', () => {
+	it('_headers CSP: connect-src는 self와 API뿐, 외부 스크립트는 비콘 하나, frame-ancestors none', () => {
 		const line = /^\s+Content-Security-Policy: (.+)$/m.exec(headers)?.[1] ?? '';
 		const csp = cspDirectives(line);
-		expect(csp.get('connect-src')).toEqual(["'self'", 'https://api.retro.dogu.im']);
+		expect(csp.get('connect-src')).toEqual(["'self'", TEST_API, 'https://cloudflareinsights.com']);
 		const script = csp.get('script-src') ?? [];
 		expect(script[0]).toBe("'self'");
-		for (const v of script.slice(1)) expect(v).toMatch(/^'sha256-[A-Za-z0-9+/=]+'$/);
+		// 외부 스크립트는 방문 분석 비콘 파일 하나뿐이다(#671)
+		for (const v of script.slice(1)) {
+			expect(v).toMatch(/^('sha256-[A-Za-z0-9+/=]+'|https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js)$/);
+		}
+		expect(script.filter((v) => v.startsWith('https:'))).toEqual(['https://static.cloudflareinsights.com/beacon.min.js']);
 		expect(csp.get('font-src')).toEqual(["'self'"]);
 		expect(csp.get('object-src')).toEqual(["'none'"]);
 		expect(csp.get('base-uri')).toEqual(["'none'"]);
 		expect(csp.get('frame-ancestors')).toEqual(["'none'"]);
-		expect(line).not.toMatch(/https?:\/\/(?!api\.retro\.dogu\.im)/);
+		expect(line).not.toMatch(/https?:\/\/(?!api\.example\.test|cloudflareinsights\.com|static\.cloudflareinsights\.com\/beacon\.min\.js)/);
 	});
 
 	it('_headers의 스크립트 해시가 index.html meta CSP의 해시와 같다', () => {

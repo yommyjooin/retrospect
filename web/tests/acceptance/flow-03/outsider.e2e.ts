@@ -38,6 +38,7 @@ import {
   openReadSheet,
   openYard,
   ornament,
+  myCardWith,
   outsiderTree,
   paper,
   peopleTab,
@@ -215,7 +216,7 @@ test.describe("questions only sheet for a person who has not joined (3-7, 3-8)",
     ).toBeVisible();
     await expect(
       readSheet(page).getByRole("button", {
-        name: "초대 링크 보내기",
+        name: "초대장 보내기",
         exact: true,
       }),
     ).toBeVisible();
@@ -283,15 +284,15 @@ test.describe("leaving one answer makes an outsider a reader (12-05 A)", () => {
     await expect(answerCard(page, "가람")).toContainText(
       BODY.garamQ0.slice(0, 8),
     );
-    await expect(answerCard(page, ME)).toContainText(
-      "공개 뒤에 처음 남기는 답",
-    );
+    // #714: 이제 읽는 사람이라 내 답은 펼친 줄 맨 위 내 카드("(나)")
+    await expect(myCardWith(page, "공개 뒤에 처음 남기는 답")).toBeVisible();
   });
 
-  test("after_leaving_and_reentering_ornaments_show_real_names_but_none_for_me", async ({
+  test("after_leaving_and_reentering_ornaments_show_real_names_including_mine", async ({
     page,
   }) => {
-    // 공개 후 참여는 얼굴 장식이 나중에도 생기지 않는다(flows 0-5)
+    // #679 PM 기본(대표 답 대기): 얼굴 장식 = summary.participants. 공개 후에 처음 남겨도 함께한 사람이라 내 장식이 생긴다
+    // (앞 판 flows 0-5 "공개 후 참여는 얼굴 장식이 나중에도 생기지 않는다"와 다르다)
     await installApi(page, { ...OUTSIDER, revealSeenAt: SEEN_AT });
     await openOutsiderYard(page);
     await openReadSheet(page, outsiderTree);
@@ -302,7 +303,7 @@ test.describe("leaving one answer makes an outsider a reader (12-05 A)", () => {
     await reenter(page);
     for (const name of ROSTER_OTHERS)
       await expect(ornament(page, name), name).toHaveCount(1);
-    await expect(myOrnament(page, ME)).toHaveCount(0);
+    await expect(myOrnament(page, ME)).toHaveCount(1);
     await expect(faceOrnaments(page)).toHaveCount(0);
   });
 });

@@ -35,6 +35,8 @@ export type SummaryViewerWire = S['SummaryViewer'];
 /** POST /invites/{code}/reveal-seen 성공(201·200) 본문 {"reveal_seen_at"}(계약 answers 연출 본 기록) */
 export type RevealSeenResultWire = S['RevealSeenResult'];
 export type CurrentUserWire = S['CurrentUser'];
+/** GET /auth/methods 200 본문 {"phone", "kakao"}(계약 auth, #649). 서버 스키마 이름은 `Methods` */
+export type AuthMethodsWire = S['Methods'];
 export type LoginCodeSentWire = S['LoginCodeSent'];
 /** 앱(Bearer) 로그인 결과: 본문에 token이 있다. 웹은 받지 않는다 */
 export type LoginResultWire = S['LoginResult'];

@@ -88,7 +88,7 @@
 	}
 	.input {
 		width: 100%;
-		min-height: var(--btn-h);
+		min-height: var(--input-h);
 		padding: 0 14px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);

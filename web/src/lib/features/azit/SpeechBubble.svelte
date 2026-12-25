@@ -3,18 +3,20 @@
   Room의 `children`(방 그림 위 겹침 칸, 누르지 못하는 층) 안에 놓는다. 자리만 정한다: 사람 머리 위, 방 그림 안으로 가둔다(배치는 #543 그대로).
   - `texts`: 이 자리에서 차례로 바뀌는 글. 둘 이상이면 4초마다 바뀌고 끝없이 돈다(움직임 줄이기·`paused`·탭이 가려진 동안은 세지 않는다).
     바뀔 때 화면 읽기 프로그램이 읽지 않는다: `aria-live`·`role=status`를 쓰지 않는다.
-  - `label`이 있으면 말풍선 전체가 단추 하나(이름이 label, 글 그림은 읽지 않는다). 없으면 글이다.
+  - 내 방(#644): 말풍선은 글자만이다. 단추가 아니고 키보드 초점을 받지 않는다. `onpress`가 있으면 마우스·손가락으로 눌러 쓰기 시트를 연다(키보드 길은 방 아래 "말풍선 편집" 단추(#677), `MyAzit`).
+    연필 원 배지·멈춤 배지는 없어졌다. 멈춤은 방 아래 멈춤 단추(#677)가 맡고, 멈춘 상태(`userPaused`)만 이 부품이 쥔다(부르는 쪽이 묶는다).
   - `advance`(남의 방): 글이 둘 이상이면 말풍선 전체가 단추 하나(#593). 이름 `advanceLabel(보이는 글)`, 설명 `visitBubbleHint`.
     누르면 다음 글, 누른 뒤에는 저절로 돌지 않는다. 단추면 숨은 읽기 글은 없다. 하나면 단추가 아니고 `reading` 숨은 글로 한 번 읽는다.
-  - 멈춤(#593, flows 11 "멈춤 (#593)"): 글 바뀜을 멈추는 이유는 넷이다. 쓰기 시트(`paused`, 풀리면 첫 글부터), 배지 멈춤(`userPaused`, 풀면 그 글에서 이어),
-    넘김 멈춤(`stopped`), 잠깐 멈춤(말풍선 단추 위 마우스, 보이는 초점). 하나라도 있으면 글이 안 바뀐다. 풀리면 4초를 새로 센다.
-    `pausable`이면 왼쪽 위에 멈춤 배지(⏸·▶, 따로 된 단추 48). 흔들림은 배지 멈춤만 멈춘다(잠깐 멈춤은 흔들림을 안 멈춘다).
-  - `tone` guide: 안내 말풍선(옅은 금색, 글 400, 위아래로 천천히 흔들림, `still`이면 안 흔들림). paper: 내가 쓴 말풍선(종이색, 글 700).
+  - 멈춤(#593, flows 11 "멈춤 (#593)"): 글 바뀜을 멈추는 이유는 넷이다. 쓰기 시트(`paused`, 풀리면 첫 글부터), 멈춤 단추 멈춤(`userPaused`, 풀면 그 글에서 이어),
+    넘김 멈춤(`stopped`), 잠깐 멈춤(말풍선 위 마우스, 남의 방 단추의 보이는 초점). 하나라도 있으면 글이 안 바뀐다. 풀리면 4초를 새로 센다.
+    흔들림은 멈춤 단추 멈춤만 멈춘다(잠깐 멈춤은 흔들림을 안 멈춘다).
+  - `tone` guide: 안내 말풍선(옅은 금색, 글 400). 한 번 재생(12-22 #691, flows 11 "안내 말풍선의 한 번 재생"): 나타날 때 0초. 흔들림은 CSS가 2번(2.4초 주기) 하고 2번째 끝에서 제자리에 선다.
+    글이 둘이면 4초 뒤 한 번 바뀌어 마지막 글에 선다(돌지 않는다). 움직임 줄이기가 켜지면 재생하지 않고, 켜진 적이 있으면 꺼져도 다시 재생하지 않는다(보는 중에 새로 시작하지 않는다).
+    `still`이면 처음부터 서 있다. paper: 내가 쓴 말풍선(종이색, 글 700, 여럿이면 끝없이 돈다).
   - 개수·차례 숫자·점을 그리지 않는다.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { BUBBLE_STEP_MS } from './bubble-text';
 	import { messages } from './messages';
 	import { avatarFootPoint, ROOM_VIEW_FIXED } from './room-art';
@@ -24,13 +26,12 @@
 		tone: 'paper' | 'guide';
 		/** 방에 주인 사람이 있다(꼬리가 머리를 가리킨다). 없으면 꼬리 없이 방 가운데 */
 		icon: boolean;
-		label?: string;
-		badge?: boolean;
-		/** 멈춤 배지를 단다(움직이는 말풍선일 때, 내 아지트만). 움직임 줄이기면 그리지 않는다 */
-		pausable?: boolean;
+		/** 내 방: 마우스·손가락으로 누르면 부른다(단추가 아니다, 초점 없음) */
 		/** 안내 말풍선이어도 흔들지 않는다(눌리지 않는 혼자 뜬 기념품 안내) */
 		still?: boolean;
 		onpress?: () => void;
+		/** 멈춤 단추로 건 멈춤(#593). 부르는 쪽 멈춤 단추가 바꾼다 */
+		userPaused?: boolean;
 		advance?: boolean;
 		/** 남의 방 말풍선 단추 이름. 보이는 글을 받는다 */
 		advanceLabel?: (shown: string) => string;
@@ -42,11 +43,9 @@
 		texts,
 		tone,
 		icon,
-		label,
-		badge = false,
-		pausable = false,
 		still = false,
 		onpress,
+		userPaused = $bindable(false),
 		advance = false,
 		advanceLabel,
 		paused = false,
@@ -65,8 +64,6 @@
 	let index = $state(0);
 	/** 남의 방에서 눌렀다: 그 뒤로는 저절로 돌지 않는다 */
 	let stopped = $state(false);
-	/** 멈춤 배지로 멈췄다(화면이 떠 있는 동안만, 저장하지 않는다) */
-	let userPaused = $state(false);
 	/** 잠깐 멈춤: 말풍선 단추 위 마우스, 초점 고리가 보이는 초점 */
 	let hover = $state(false);
 	let focusHold = $state(false);
@@ -84,12 +81,19 @@
 		return () => mq.removeEventListener('change', on);
 	});
 
+	/** 안내 말풍선은 한 번 재생한다: 마지막 글에서 서고, 흔들림은 2번이다 */
+	const once = $derived(tone === 'guide');
+	/** 한 번 재생을 건너뛰었거나 끝냈다(움직임 줄이기가 켜진 적이 있다). 꺼져도 다시 재생하지 않는다 */
+	let skipped = $state(untrack(() => reduced));
+	/** CSS 흔들림이 2번을 마쳤다(`animationend`) */
+	let bobDone = $state(false);
+	$effect(() => {
+		if (reduced) skipped = true;
+	});
 	const count = $derived(texts.length);
 	const text = $derived(texts[index % Math.max(count, 1)] ?? '');
 
-	const showPause = $derived(pausable && !reduced);
-
-	// 글 목록이 바뀌면 첫 글부터(배지 멈춤이어도 새 목록의 첫 글에 선다)
+	// 글 목록이 바뀌면 첫 글부터(멈춤 단추 멈춤이어도 새 목록의 첫 글에 선다)
 	$effect(() => {
 		void texts.join('\u0000');
 		untrack(() => {
@@ -97,7 +101,7 @@
 			index = 0;
 		});
 	});
-	// 쓰기 시트가 열리고 닫히면 첫 글부터. 배지 멈춤이면 멈춘 글 그대로
+	// 쓰기 시트가 열리고 닫히면 첫 글부터. 멈춤 단추 멈춤이면 멈춘 글 그대로
 	let prevPaused = false;
 	$effect(() => {
 		const now = paused;
@@ -121,6 +125,8 @@
 	$effect(() => {
 		const n = count;
 		if (n < 2 || reduced || stopped || paused || userPaused || hover || focusHold) return;
+		// 안내 말풍선: 한 번 바뀌면 마지막 글에 선다(`index`를 읽는 것은 이 말풍선뿐이다)
+		if (once && (skipped || index >= n - 1)) return;
 		let id: ReturnType<typeof setInterval> | undefined;
 		const stop = () => {
 			if (id !== undefined) clearInterval(id);
@@ -130,7 +136,7 @@
 			if (id === undefined)
 				id = setInterval(() => {
 					fade = true;
-					index = (index + 1) % n;
+					index = once ? Math.min(index + 1, n - 1) : (index + 1) % n;
 				}, BUBBLE_STEP_MS);
 		};
 		const onVisibility = () => (document.visibilityState === 'hidden' ? stop() : start());
@@ -172,20 +178,25 @@
 	const scale = $derived(Math.max(W / 390, H / 400));
 	const personX = $derived(icon ? W / 2 + (pt.x - 195) * scale : W / 2);
 	const bodyBottom = $derived(icon ? (pt.y - ROOM_VIEW_FIXED.y) * scale - PERSON_H - TAIL : H * 0.3);
-	const rightPad = $derived(badge ? EDGE + 12 : EDGE);
-	const leftPad = $derived(showPause ? EDGE + 12 : EDGE);
-	const left = $derived(Math.max(leftPad, Math.min(personX - w / 2, W - rightPad - w)));
+	const left = $derived(Math.max(EDGE, Math.min(personX - w / 2, W - EDGE - w)));
 	const tailX = $derived(Math.max(18, Math.min(personX - left, w - 18)));
 	const ready = $derived(W > 0 && w > 0);
 </script>
 
 {#snippet face()}
-	<span class="face {tone}" class:bob={tone === 'guide' && !still} class:frozen={userPaused}>
+	<span
+		class="face {tone}"
+		class:bob={once && !still && !skipped && !bobDone}
+		class:frozen={userPaused}
+		onanimationend={(e) => {
+			// 글이 나타나는 모양(`.t.fade`)의 끝이 올라온 것은 세지 않는다
+			if (e.target === e.currentTarget) bobDone = true;
+		}}
+	>
 		<!-- 꼬리는 말풍선 뒤에 깔려 윗절반이 가려진다 -->
 		{#if icon}<i class="tail" style:left="{tailX}px" aria-hidden="true"></i>{/if}
-		<span class="bubble" class:has-badge={badge} class:has-pause={showPause}>
+		<span class="bubble">
 			{#key index}<span class="t" class:fade>{text}</span>{/key}
-			{#if badge}<span class="badge" aria-hidden="true"><PixelIcon glyph="pencil" /></span>{/if}
 		</span>
 	</span>
 {/snippet}
@@ -196,20 +207,18 @@
 		bind:clientWidth={w}
 		style:left="{left}px"
 		style:top="{bodyBottom}px"
-		style:max-width="{Math.max(0, Math.min(332, W - leftPad - rightPad))}px"
+		style:max-width="{Math.max(0, Math.min(332, W - 2 * EDGE))}px"
 		style:visibility={ready ? 'visible' : 'hidden'}
 	>
-		{#if label}
-			<button
-				type="button"
-				class="hit"
-				aria-label={label}
+		{#if onpress}
+			<!-- 내 방(#644): 말풍선은 단추가 아니다. 초점은 받지 않고 마우스·손가락으로만 쓰기 시트를 연다. 키보드 길은 방 아래 "말풍선 편집" 단추(#677) -->
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+			<div
+				class="hit press"
 				onclick={onpress}
 				onpointerenter={onenter}
 				onpointermove={onmove}
-				onpointerleave={onleave}
-				onfocusin={onfocusin}
-				onfocusout={onfocusout}>{@render face()}</button
+				onpointerleave={onleave}>{@render face()}</div
 			>
 		{:else if advance && count > 1}
 			<!-- 키보드·마우스·손가락으로 넘긴다. 이름이 지금 보이는 글을 읽는다(숨은 글 없음, aria-live 없음) -->
@@ -229,22 +238,6 @@
 			<div class="hit" aria-hidden="true">{@render face()}</div>
 		{:else}
 			<div class="hit">{@render face()}</div>
-		{/if}
-		{#if showPause}
-			<button
-				type="button"
-				class="pz"
-				aria-label={userPaused ? messages.bubbleResume : messages.bubblePause}
-				onclick={() => (userPaused = !userPaused)}
-			>
-				<svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
-					{#if userPaused}
-						<path d="M1 0h1v7H1zM2 1h1v5H2zM3 2h1v3H3zM4 3h1v1H4z" fill="currentColor" />
-					{:else}
-						<path d="M1 1h2v5H1zM4 1h2v5H4z" fill="currentColor" />
-					{/if}
-				</svg>
-			</button>
 		{/if}
 		{#if reading && !(advance && count > 1)}
 			{#each reading as r, k (k)}<span class="sr-only">{r}</span>{/each}
@@ -280,50 +273,12 @@
 		min-height: 48px;
 		border-radius: 16px;
 	}
+	.hit.press {
+		cursor: pointer;
+	}
 	button.hit:focus-visible {
 		outline: 3px solid var(--link);
 		outline-offset: 3px;
-	}
-	/* 멈춤 배지: 누르는 영역 48, 보이는 원 32(연필 배지의 거울). 말풍선 단추 밖의 따로 된 단추 */
-	.pz {
-		position: absolute;
-		left: -20px;
-		top: -23px;
-		z-index: 2;
-		display: grid;
-		place-items: center;
-		width: 48px;
-		height: 48px;
-		margin: 0;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--ink);
-		cursor: pointer;
-		pointer-events: auto;
-	}
-	.pz::before {
-		content: '';
-		position: absolute;
-		left: 8px;
-		top: 8px;
-		box-sizing: border-box;
-		width: 32px;
-		height: 32px;
-		border: 2px solid var(--ink);
-		border-radius: 50%;
-		background: var(--paper);
-		box-shadow: 0 2px 0 var(--ink);
-	}
-	.pz svg {
-		position: relative;
-		display: block;
-		width: 17px;
-		height: 17px;
-	}
-	.pz:focus-visible::before {
-		outline: 3px solid var(--link);
-		outline-offset: 2px;
 	}
 	.face {
 		position: relative;
@@ -342,17 +297,10 @@
 		font: 600 var(--fs-px) / 1.35 var(--f-body);
 		text-align: center;
 		overflow-wrap: anywhere;
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-	}
-	/* 연필 배지가 오른쪽 위 모서리에서 안쪽으로 20px 들어온다: 끝 글자와 겹치지 않게 오른쪽 여백을 늘린다 */
-	.bubble.has-badge {
-		padding-right: 30px;
-	}
-	.bubble.has-pause {
-		padding-left: 30px;
 	}
 	.guide .bubble {
 		background: #fff3c2;
@@ -375,34 +323,15 @@
 	.guide .tail {
 		background: #fff3c2;
 	}
-	.badge {
-		position: absolute;
-		top: -15px;
-		right: -12px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		border: 2px solid var(--ink);
-		border-radius: 50%;
-		background: var(--paper);
-		color: var(--ink);
-		box-shadow: 0 2px 0 var(--ink);
-	}
-	.badge :global(svg) {
-		width: 17px;
-		height: 17px;
-	}
 	@media (prefers-reduced-motion: no-preference) {
 		.t.fade {
 			animation: appear 0.3s ease-out;
 		}
-		/* 단추 상자는 그대로 두고 그림만 흔든다(누르려는 손가락이 흔들리지 않게) */
+		/* 단추 상자는 그대로 두고 그림만 흔든다(누르려는 손가락이 흔들리지 않게). 2번 하고 제자리(0px)에 선다 */
 		.bob {
-			animation: bob 2.4s ease-in-out infinite;
+			animation: bob 2.4s ease-in-out 2;
 		}
-		/* 배지 멈춤: 있던 자리에서 선다 */
+		/* 멈춤 단추 멈춤: 있던 자리에서 선다 */
 		.bob.frozen {
 			animation-play-state: paused;
 		}

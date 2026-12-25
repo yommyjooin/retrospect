@@ -33,6 +33,7 @@
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import Toast from '#lib/ui/Toast.svelte';
+	import { authMethods } from './auth-methods.svelte';
 	import { FacePicker, type FaceView } from './faces';
 	import KakaoButton from './KakaoButton.svelte';
 	import { goKakao, type KakaoAction } from './kakao';
@@ -498,25 +499,35 @@
 	<BackButton label={messages.otpBackAria} onclick={backToPhone} />
 {/snippet}
 
-<Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
+<Sheet title={titles[step]} size={step === 'intro' ? 'fit' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>
-			{#if kakao}
-				<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
-				<p class="note">{messages.loginOneMethod}</p>
-			{/if}
-			<button type="button" class="btn primary" disabled={leaving} onclick={() => go('phone')}
-				>{messages.loginPhone}</button
-			>
-			{#if kakao}
-				<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
-				{#if kakaoError}
-					<InlineNote text={messages.kakaoLoginFailed} />
+			<!-- 로그인 방법(#649, web-client-auth.md 2-7): 결과 전에는 버튼·안내·꺼짐 문장을 그리지 않는다. 실패·20초는 둘 다 켜짐 -->
+			{#if authMethods.known}
+				{@const showPhone = authMethods.phone}
+				{@const showKakao = authMethods.kakao && !!kakao}
+				{#if showPhone && showKakao}
+					<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
+					<p class="note">{messages.loginOneMethod}</p>
+				{/if}
+				{#if showPhone}
+					<button type="button" class="btn primary" disabled={leaving} onclick={() => go('phone')}
+						>{messages.loginPhone}</button
+					>
+				{/if}
+				{#if showKakao}
+					<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
+					{#if kakaoError}
+						<InlineNote text={messages.kakaoLoginFailed} />
+					{/if}
+				{/if}
+				{#if !showPhone && !showKakao}
+					<p class="note">{messages.loginUnavailable}</p>
 				{/if}
 			{/if}
 		{:else if step === 'phone'}
-			<p class="lead">{messages.phoneTrust}</p>
+			<p class="lead note-size">{messages.phoneTrust}</p>
 			<form class="form" onsubmit={submitPhone} novalidate>
 				<Field
 					label={messages.phoneLabel}
@@ -575,7 +586,7 @@
 				<InlineNote kind="wait" text={waitText(otpWait.wait)} />
 			{/if}
 		{:else}
-			<p class="lead">{messages.nicknameLine}</p>
+			<p class="lead note-size">{messages.nicknameLine}</p>
 			<div class="face">
 				<div class="face-box">
 					{#if faceShown}
@@ -649,13 +660,21 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
+	/* 믿음 문구(번호·닉네임 안내)는 안내 글 14, 같은 .lead의 로그인 설명은 16(#730 10번) */
+	.lead.note-size {
+		font: var(--t-note);
+	}
 	.note {
+		font: var(--t-note);
+		color: var(--tx-sub);
+	}
+	.meta {
 		font: var(--t-meta);
 		color: var(--tx-meta);
 	}
-	.meta {
-		font: var(--t-body);
-		color: var(--tx-sub);
+	/* 남은 시간 숫자도 13(굵기는 그대로 700, #730 10번) */
+	.meta :global(.num) {
+		font: var(--t-meta-strong);
 	}
 	/* 시안 .otprow: 왼쪽 남은 시간, 오른쪽 작은 다시 받기 */
 	.otprow {
@@ -666,6 +685,7 @@
 	}
 	.otprow .btn {
 		margin-left: auto;
+		min-height: var(--btn-h-in);
 	}
 	.btn {
 		display: inline-flex;

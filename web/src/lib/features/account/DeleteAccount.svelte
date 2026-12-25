@@ -60,8 +60,17 @@
 		const items: string[] = preview?.loginMethod === 'kakao' ? [m.deleteKakaoLoginItem, ...m.gone.slice(1)] : [...m.gone];
 		// "내가 남긴 답 모두" 줄(셋째) 바로 다음에 "아지트 말풍선"(#552). 숨김 판이면 줄이 없다
 		if (bubbleEnabled()) items.splice(3, 0, m.goneBubble);
+		items.push(m.goneContributed);
 		return items;
 	});
+	/** 접힌 목록 "지워지지 않는 것"(#737): 열 때마다 접힌다(미리 보기를 다시 그릴 때 이 값도 처음으로). 서버에 보내지 않는다 */
+	let keptOpen = $state(false);
+	const keptItems = $derived([
+		m.keptContributed,
+		...(preview && preview.seasonsToKeep.length > 0 ? [m.keptOwnerSeasons] : []),
+		m.keptInvites,
+		m.keptImages
+	]);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -98,6 +107,7 @@
 			const back = takeDeleteHandoff();
 			if (back?.kind === 'back') kakaoLine = back.line;
 			preview = res.value;
+			keptOpen = false;
 			view = 'preview';
 		} else if (res.kind === 'unauthorized') onunauthorized();
 		else {
@@ -336,6 +346,17 @@
 				</ul>
 			</section>
 		{/if}
+		<section class="block">
+			<h2 class="label kept-h">
+				<button type="button" class="kept-btn" aria-expanded={keptOpen} aria-controls="kept-list" onclick={() => (keptOpen = !keptOpen)}>
+					<span>{m.keptLabel}</span>
+					<span class="kept-chev" aria-hidden="true"></span>
+				</button>
+			</h2>
+			<ul class="list card" id="kept-list" hidden={!keptOpen}>
+				{#each keptItems as k (k)}<li>{k}</li>{/each}
+			</ul>
+		</section>
 		<div class="actions">
 			{#if preview.loginMethod === 'kakao'}
 				<KakaoDeleteConfirm {from} line={kakaoLine} />
@@ -444,6 +465,18 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
+	/* 안내 글은 14(#730 10번), 남은 시간은 13 */
+	.note {
+		font: var(--t-note);
+	}
+	.meta {
+		font: var(--t-meta);
+		color: var(--tx-meta);
+	}
+	/* 남은 시간 숫자도 13(굵기는 그대로 700, #730 10번) */
+	.meta :global(.num) {
+		font: var(--t-meta-strong);
+	}
 	/* 시안 .otprow: 왼쪽 남은 시간, 오른쪽 작은 다시 받기 */
 	.otprow {
 		display: flex;
@@ -463,6 +496,37 @@
 		font: var(--t-label);
 		color: var(--tx);
 	}
+	.kept-btn {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		width: 100%;
+		min-height: 48px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.kept-btn:focus-visible {
+		outline: 3px solid var(--link);
+		outline-offset: 2px;
+	}
+	/* 접힘 › 펼침 ⌄ 은 그림 글자라 글 내용에 넣지 않는다 */
+	.kept-chev::after {
+		content: '›';
+		display: inline-block;
+		color: var(--sub);
+	}
+	.kept-btn[aria-expanded='true'] .kept-chev::after {
+		transform: rotate(90deg);
+	}
+	.card[hidden] {
+		display: none;
+	}
 	.card {
 		margin: 0;
 		padding: 4px 16px;
@@ -470,7 +534,6 @@
 		background: var(--paper);
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
-		box-shadow: var(--shadow);
 		font: var(--t-body);
 		color: var(--ink);
 	}

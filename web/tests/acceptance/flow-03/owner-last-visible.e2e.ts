@@ -5,7 +5,12 @@
 // flows 03-answer.md 3절 분기표 81줄·123줄. 토스트 문장은 P13(PM 12-15).
 // 가짜 API는 흐름 03 것(viewerIsOwner: 초대 링크로 들어온 시즌 주인 = 링크 시즌). 공개 전은 revealAt을 NOW 뒤로 둔다.
 import { expect, test, type Page } from "@playwright/test";
-import { myAnswerRow, openMyAnswerEditor, questionSheet } from "../flow-01/helpers";
+import {
+  expectMyAnswerText,
+  myAnswerRow,
+  openMyAnswerEditor,
+  questionSheet,
+} from "../flow-01/helpers";
 import {
   ME,
   installApi,
@@ -15,7 +20,7 @@ import {
   type Seed,
 } from "./fake-api";
 import {
-  myAnswerChip,
+  openMyCardEditor,
   openReadSheet,
   openYard,
   outsiderTree,
@@ -41,13 +46,14 @@ function ownerSeeds(two: boolean): Seed[] {
   const mine: Seed[] = [
     { by: ME, q: 0, body: OWNER_Q0, at: "2026-12-20T01:00:00Z" },
   ];
-  if (two) mine.push({ by: ME, q: 1, body: OWNER_Q1, at: "2026-12-20T02:00:00Z" });
+  if (two)
+    mine.push({ by: ME, q: 1, body: OWNER_Q1, at: "2026-12-20T02:00:00Z" });
   return [...seedsWithoutMe().filter((s) => s.q !== "reveal"), ...mine];
 }
 
 const myAnswers = (api: FakeApi) => api.answers.filter((a) => a.by === ME);
 
-/** 공개 전 마당: 트리("질문 보기") → 질문 시트 → 질문 0 "내 답" → 내 답 읽기 → [고치기] → 글쓰기(#479) */
+/** 공개 전 마당: 트리("질문 보기") → 질문 시트 → 질문 0 "내 답" → 내 답 읽기 → 글 칸 누름 → 글쓰기(#479, #691) */
 async function openMyQ0BeforeReveal(page: Page): Promise<void> {
   await openYard(page, outsiderTree);
   await outsiderTree(page).click({ force: true });
@@ -56,16 +62,20 @@ async function openMyQ0BeforeReveal(page: Page): Promise<void> {
   await expect(paper(page)).toHaveValue(OWNER_Q0);
 }
 
-/** 공개 후 마당: 트리("모두의 답 읽기") → 읽기 시트 → 질문 0 "내 답" → 내 답 읽기 → [고치기] → 글쓰기(#479) */
+/** 공개 후 마당: 트리("모두의 답 읽기") → 읽기 시트 → 질문 0 "내 답" → 내 답 읽기 → 글 칸 누름 → 글쓰기(#479, #691) */
 async function openMyQ0AfterReveal(page: Page): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
-  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+  await openMyCardEditor(page, q(0), OWNER_Q0);
   await expect(paper(page)).toHaveValue(OWNER_Q0);
 }
 
 const PHASES = [
-  { id: "before_reveal", revealAt: LATER_REVEAL_AT, open: openMyQ0BeforeReveal },
+  {
+    id: "before_reveal",
+    revealAt: LATER_REVEAL_AT,
+    open: openMyQ0BeforeReveal,
+  },
   { id: "after_reveal", revealAt: undefined, open: openMyQ0AfterReveal },
 ] as const;
 
@@ -83,8 +93,8 @@ test.describe("link season owner and the last visible answer in the yard writer"
       await toPrivateLink(page).click();
       await expect(toast(page, LAST_VISIBLE)).toBeVisible();
       await expect(privateSheet(page)).toHaveCount(0);
-      await expect(paper(page)).toBeVisible();
-      await expect(paper(page)).toHaveValue(OWNER_Q0);
+      // 12-22 #691: 바뀐 글 없이 링크를 누르면 내 답 읽기다(글 칸은 입력칸이거나 읽기 글 칸)
+      await expectMyAnswerText(page, OWNER_Q0);
       await expect(toast(page, "이제 나만 봐요")).toHaveCount(0);
       expect(myAnswers(api).map((a) => a.is_private)).toEqual([false]);
     });

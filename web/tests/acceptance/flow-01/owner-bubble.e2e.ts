@@ -3,13 +3,13 @@
 // 주인이 없거나 닉네임이 NULL이면 null). 본문 두 줄·자리·누름은 2-1 그대로(entry.e2e.ts가 본다).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type FakeApi } from './fake-api';
-import { YARD_PATH, questionSheet, statusWith, tree } from './helpers';
+import { SAME_YEAR_BEFORE_REVEAL, YARD_PATH, pinDeviceClock, questionSheet, statusWith, tree } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 문구 52 */
 const OWNERLESS = '회고에 초대받았어요';
-/** 문구 2 본문(12-06 8차 2). 가짜 시즌의 공개일은 12월 25일 */
+/** 문구 2 본문(12-06 8차 2). 가짜 시즌의 공개일은 서울 2026-12-25, 기기는 같은 해(#717: 실제 날짜에 기대지 않는다) */
 const BODY = /답을 하나 남겨 주세요\.\s*12월 25일에 함께 공개돼요\./;
 
 /** 시즌 응답(GET /invites/{code}, 로그인했으면 요약의 season도)에 owner_nickname을 둔다 */
@@ -37,8 +37,12 @@ async function inviteBubble(page: Page) {
 }
 
 test.describe('invite bubble speaker line', () => {
+	test.beforeEach(async ({ page }) => {
+		await pinDeviceClock(page);
+	});
+
 	test('ownerless_season_bubble_says_invited_to_a_retrospect_above_the_same_body', async ({ page }) => {
-		const api = await installApi(page);
+		const api = await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL });
 		withOwner(api, null);
 		const bubble = await inviteBubble(page);
 		const text = (await bubble.innerText()).replace(/\s+/g, ' ').trim();
@@ -50,7 +54,7 @@ test.describe('invite bubble speaker line', () => {
 	});
 
 	test('ownerless_season_bubble_line_is_the_same_for_a_logged_in_visitor', async ({ page }) => {
-		const api = await installApi(page, { loggedIn: true, nickname: '털실' });
+		const api = await installApi(page, { loggedIn: true, nickname: '털실', ...SAME_YEAR_BEFORE_REVEAL });
 		withOwner(api, null);
 		const bubble = await inviteBubble(page);
 		await expect(bubble).toContainText(OWNERLESS);
@@ -58,7 +62,7 @@ test.describe('invite bubble speaker line', () => {
 	});
 
 	test('tapping_the_ownerless_bubble_passes_through_to_the_tree_like_2_1', async ({ page }) => {
-		const api = await installApi(page);
+		const api = await installApi(page, { ...SAME_YEAR_BEFORE_REVEAL });
 		withOwner(api, null);
 		const bubble = await inviteBubble(page);
 		await expect(bubble).toContainText(OWNERLESS);

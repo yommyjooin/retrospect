@@ -40,6 +40,7 @@ import {
 	TOUR_KEYS,
 	arrivalTitle,
 	blockSceneKeyWrites,
+	expectNoGlowFor,
 	expectNoMovementFor,
 	expectTabsHidden,
 	hasBlur,
@@ -252,6 +253,59 @@ test.describe('moment 2: leaving the yard without finishing the flip', () => {
 		await leaveYard(page);
 		await expectArrival(page);
 		await expectNoMovementFor(page);
+	});
+
+	test('arrival_scene_lays_one_postcard_with_the_name_line_and_a_hidden_postmark_year_above_the_place_button', async ({ page }) => {
+		// 12-22 #691(flows 11 "기념품 이름 줄과 우표" 도착 장면 줄): 엽서 한 장(우표 칸 + 소인 + 이름 줄)이 방 아래·버튼 위.
+		// 이름 줄과 장면 문장은 이름 표의 이름("2026 회고 트리"). 소인은 해 네 자리만, aria-hidden. 움직임이 끝난 모양을 보려고 움직임 줄이기로 연다
+		ON();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await setUp(page);
+		await openYard(page);
+		await leaveYard(page);
+		await expectArrival(page);
+		expect(keepsakeName(2026)).toBe('2026 회고 트리');
+		const nameLine = page.getByText('2026 회고 트리', { exact: true });
+		await expect(nameLine).toBeVisible();
+		const nameBox = await nameLine.boundingBox();
+		const button = await placeButton(page).boundingBox();
+		if (!nameBox || !button) throw new Error('이름 줄·버튼 상자가 없다');
+		expect(nameBox.y + nameBox.height, '엽서는 버튼 위').toBeLessThanOrEqual(button.y + 1);
+		const postmarks = await page.evaluate(() =>
+			Array.from(document.querySelectorAll('body *'))
+				.filter((e) => (e.textContent ?? '').trim() === '2026' && e.children.length === 0)
+				.filter((e) => {
+					const r = e.getBoundingClientRect();
+					return r.width > 0 && r.height > 0;
+				})
+				.map((e) => ({ hidden: e.closest('[aria-hidden="true"]') !== null, px: parseFloat(getComputedStyle(e).fontSize) }))
+		);
+		expect(postmarks.length, '소인(해 네 자리)이 보인다').toBeGreaterThanOrEqual(1);
+		for (const p of postmarks) {
+			expect(p.hidden, '소인은 aria-hidden').toBe(true);
+			expect(p.px, '소인 글자 13px 이상').toBeGreaterThanOrEqual(13);
+		}
+	});
+
+	test('arrival_scene_has_no_glow_frame_around_the_keepsake', async ({ page }) => {
+		// 12-21 대표 #644 5번 "5-A": 기념품 놓기 장면의 노란 네모(빛 테두리)가 없다
+		ON();
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		await setUp(page);
+		await openYard(page);
+		await leaveYard(page);
+		await expectArrival(page);
+		await expectNoGlowFor(page);
+	});
+
+	test('reduced_motion_arrival_scene_has_no_glow_frame_either', async ({ page }) => {
+		ON();
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await setUp(page);
+		await openYard(page);
+		await leaveYard(page);
+		await expectArrival(page);
+		await expectNoGlowFor(page);
 	});
 
 	test('arrival_scene_meets_touch_and_text_rules', async ({ page }) => {

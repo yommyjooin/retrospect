@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const sendMock = vi.hoisted(() => vi.fn());
 const emitLogin = vi.hoisted(() => vi.fn());
 const notify = vi.hoisted(() => vi.fn());
-vi.mock('#lib/api/index.js', () => ({ send: sendMock }));
+vi.mock('#lib/api/index.js', () => ({ send: sendMock, clearLists: vi.fn() }));
 vi.mock('./session', () => ({ startSession: () => Promise.resolve({}) }));
 vi.mock('#lib/platform/index.js', () => ({ getPlatform: () => Promise.resolve({ session: { notify } }) }));
 vi.mock('./events', () => ({ emitLogin, emitLogout: vi.fn() }));
@@ -198,7 +198,7 @@ describe('밀린 로그인의 기다림은 20초까지(계약 7)', () => {
 		await respond('/me/profile', profile200('솔방울'));
 		await login;
 		expect(s.auth.status).toBe('in');
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 	});
 
@@ -209,7 +209,7 @@ describe('밀린 로그인의 기다림은 20초까지(계약 7)', () => {
 		await respond('/me/profile', profile200('솔방울'));
 		await login;
 		expect(s.auth.status).toBe('in');
-		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(emitLogin.mock.calls).toEqual([['u1', 'this-tab']]);
 		expect(loginNotices()).toBe(1);
 	});
 });

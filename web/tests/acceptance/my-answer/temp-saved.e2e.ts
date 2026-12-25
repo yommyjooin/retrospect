@@ -38,7 +38,7 @@ import {
   deviceHas,
   discardConfirm,
   discardSheet,
-  editButton,
+  expectChanged,
   expectEditMode,
   expectReadMode,
   expectTempRow,
@@ -54,6 +54,8 @@ import {
   privateMineRow,
   replaceSheet,
   routeSameApi,
+  saveIn,
+  tapToEdit,
   tempDelete,
   tempLoad,
   tempRegion,
@@ -103,7 +105,7 @@ async function tempSavedThenClose(page: Page): Promise<BeforeApi> {
 async function openMine(
   page: Page,
   body = EXISTING,
-  o: { withEdit?: boolean } = {},
+  o: { editable?: boolean } = {},
 ): Promise<void> {
   if (!(await questionSheet(page).isVisible())) await openSheet(page);
   await mineRow(page, qBefore(0)).click();
@@ -233,29 +235,39 @@ test.describe("temp saved row in my answer read mode (03 임시 저장된 글 �
     await expect(questionSheet(page)).not.toContainText(TEMP_NOTE);
   });
 
-  test("edit_mode_from_the_plain_edit_button_has_no_temp_saved_row_and_uses_the_server_body", async ({
+  test("pressing_the_text_box_uses_the_server_body_and_the_temp_saved_row_hides_only_while_the_text_is_changed", async ({
     page,
   }) => {
+    // 03 #691 화면 표: 고치기(바뀐 글 없음)은 임시 저장 줄이 "있으면 보임", 고치기(바뀐 글 있음)은 "숨김".
+    // 기준 글로 되돌리면 돌아온다(아래 줄·임시 저장 줄은 머리와 같은 때 바뀐다)
     const api = await tempSavedReadMode(page);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, EXISTING);
-    await expect(tempRegion(page), "고치기에는 줄이 없다").toHaveCount(0);
+    await expectTempRow(page, WRITTEN);
+    await appendText(page, "눈");
+    await expectChanged(page, `${EXISTING}눈`);
+    await expect(tempRegion(page), "바뀐 글 있음에는 줄이 없다").toHaveCount(0);
+    await page.keyboard.press("Backspace");
+    await expectEditMode(page, EXISTING);
+    await expectTempRow(page, WRITTEN);
+    await appendText(page, TAIL);
     await closeEdit(page).click();
+    await discardConfirm(page).click();
     await expectReadMode(page, EXISTING);
     await expectTempRow(page, WRITTEN);
     expect(patches(api)).toHaveLength(0);
     expect(await deviceHas(page, WRITTEN)).toBe(true);
   });
 
-  test("plain_edit_and_leave_does_not_ask_patches_the_server_body_and_keeps_the_temp_saved_text", async ({
+  test("plain_edit_and_save_does_not_ask_patches_the_server_body_and_keeps_the_temp_saved_text", async ({
     page,
   }) => {
-    // 03 "[고치기](임시 저장 줄을 두고 누름)": 묻지 않는다. 고쳐 남긴 뒤에도 임시 저장 줄은 남는다
+    // 03 "글 칸을 누름(임시 저장 줄을 두고, 12-22 #691)": 묻지 않는다. 고쳐 남긴 뒤에도 임시 저장 줄은 남는다
     const api = await tempSavedReadMode(page);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, EXISTING);
     await appendText(page, TAIL);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(replaceSheet(page), "바꿔 남기기 확인 시트 없음").toHaveCount(
       0,
@@ -280,8 +292,11 @@ test.describe("load and edit (03 [불러와 고치기])", () => {
     const api = await tempSavedReadMode(page);
     const before = nonGetCalls(api).length;
     await tempLoad(page).click();
-    await expectEditMode(page, WRITTEN);
-    await expect(tempRegion(page), "고치기에는 줄이 없다").toHaveCount(0);
+    // 불러온 고치기: 처음부터 알약 "저장", ⋯ 없음(03 #691 10)
+    await expectChanged(page, WRITTEN);
+    await expect(tempRegion(page), "불러온 고치기에는 줄이 없다").toHaveCount(
+      0,
+    );
     await page.waitForTimeout(500);
     expect(nonGetCalls(api).length, "서버에 아무것도 보내지 않는다").toBe(
       before,
@@ -294,16 +309,16 @@ test.describe("load and edit (03 [불러와 고치기])", () => {
   }) => {
     await tempSavedReadMode(page, { existingPrivate: true });
     await tempLoad(page).click();
-    await expectEditMode(page, WRITTEN, { privateAnswer: true });
+    await expectChanged(page, WRITTEN);
   });
 
   test("load_and_edit_then_close_asks_and_stop_editing_returns_to_read_mode_with_the_row_again", async ({
     page,
   }) => {
-    // 03 "불러온 고치기 × 나가기": 바뀐 글의 기준은 서버 본문 → 바로 나가도 확인 시트. "그만 고치기" → 읽기 + 줄
+    // 03 "불러온 고치기 × 나가기": 바뀐 글의 기준은 서버 본문 → 바로 나가도 확인 시트. "나가기" → 읽기 + 줄
     const api = await tempSavedReadMode(page);
     await tempLoad(page).click();
-    await expectEditMode(page, WRITTEN);
+    await expectChanged(page, WRITTEN);
     await closeEdit(page).click();
     await expect(discardSheet(page)).toBeVisible();
     await expect(
@@ -341,7 +356,7 @@ test.describe("load and edit (03 [불러와 고치기])", () => {
     expect(await deviceHas(page, WRITTEN)).toBe(true);
     // 다시 불러오면 처음 임시 저장된 글
     await tempLoad(page).click();
-    await expectEditMode(page, WRITTEN);
+    await expectChanged(page, WRITTEN);
   });
 });
 
@@ -456,7 +471,7 @@ test.describe("where the temp saved row does not show (03 보이지 않는 곳, 
     setSeasonClosed(api, true);
     await page.reload();
     await openYard(page);
-    await openMine(page, EXISTING, { withEdit: false });
+    await openMine(page, EXISTING, { editable: false });
     await expect(tempRegion(page), "닫힌 시즌에는 줄이 없다").toHaveCount(0);
     expect(await deviceHas(page, WRITTEN), "글은 기기에 남는다").toBe(true);
     // 다시 열면 줄이 다시 보인다

@@ -10,6 +10,7 @@ import { expect, type BrowserContext, type Page, type Request, type Route } from
 import {
 	API_ORIGIN,
 	FakeApi,
+	NOW,
 	routeKey,
 	type Call,
 	type FakeApiOptions,
@@ -17,7 +18,7 @@ import {
 } from '../flow-04/fake-api';
 import { markTourSeen } from '../tour-seen';
 
-export { OWNER_NICKNAME } from '../flow-04/fake-api';
+export { NOW, OWNER_NICKNAME } from '../flow-04/fake-api';
 
 export const pathname = (p: Page) => new URL(p.url()).pathname;
 
@@ -53,12 +54,15 @@ function cors(req: Request): Record<string, string> {
 
 /**
  * 한 브라우저(context)의 모든 탭이 나눠 쓰는 가짜 서버. 응답 모양은 FakeApi(flow-04) 그대로다.
+ * 모든 탭의 시계를 가짜 서버의 지금(NOW)에 둔다. 시간과 타이머는 그대로 흐른다(진짜 시계를 쓰면 가짜 시즌의 공개일이 지난 날부터 공개 후 마당이 나온다).
+ * 시계를 손으로 흘리는 시험은 `clock.install({ time: NOW })`로 부른다. 시각 없이 부르면 진짜 지금으로 돌아간다.
  * kakao: GET /auth/me의 계정을 카카오 계정(phone null, login_method kakao)으로 준다.
  */
 export async function installSharedApi(
 	context: BrowserContext,
 	options: FakeApiOptions & { kakao?: boolean } = {}
 ): Promise<FakeApi> {
+	await context.clock.setSystemTime(NOW);
 	const api = new FakeApi(options);
 	await markTourSeen(context);
 	if (options.kakao) {

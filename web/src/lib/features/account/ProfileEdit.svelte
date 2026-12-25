@@ -4,15 +4,18 @@
   - 열면 `GET /me/profile`을 먼저 받는다(받기 전에는 두 영역이 비고 버튼이 없다). 짓기 전이거나 고칠 것이 없으면 문장 없이 더보기로 바꿔 넣는다.
     못 받으면 더보기로 돌아가 토스트 + 다시 시도. 후보(`POST /me/icon-candidates`)는 "얼굴 바꾸기"를 눌러야 부른다(후보 요청 한도를 아낀다).
   - 위에서부터 얼굴 영역, 닉네임 영역. 영역마다 고칠 수 있음(한 줄 "한 번만 바꿀 수 있어요." + 버튼)과 잠김(한 줄 "이미 바꿨어요.", 버튼·칸 없음)이 있다.
-  - 얼굴 영역: 보기(그림 + "바꾸기" 배지가 단추 하나, 이름 "얼굴 바꾸기", #542) → 고르기(새 얼굴·"다른 얼굴"·"이 얼굴로 바꾸기"·"그만두기") → 확인 시트 → `PUT /me/icon`.
-    새 얼굴은 서버 후보의 첫째, "다른 얼굴"은 다음 후보(처음 짓기와 같은 `FacePicker`). 기기에 임시 저장하지 않는다(새로고침하면 보기로 돌아간다).
+  - 얼굴 영역(#644 C1): 첫 화면은 큰 얼굴 + "바꾸기" 아이콘 배지가 단추 하나(이름 "얼굴 바꾸기", #542) + 한 줄. 누르면 얼굴 시트 하나가 열린다(주소 그대로, 첫 화면은 시트 뒤에 남는다).
+    시트는 단계가 둘이다: 고르기(제목 "얼굴 고르기", 새 얼굴·"다른 얼굴"·"이 얼굴로 바꾸기") → 확인(제목 "얼굴을 바꿀까요?", 지금 얼굴 → 바꿀 얼굴·"바꾸기"·"다시 고르기").
+    단계가 바뀌면 초점이 새 제목으로 간다. 새 얼굴은 서버 후보의 첫째, "다른 얼굴"은 다음 후보(처음 짓기와 같은 `FacePicker`). 시트를 닫으면 어느 단계든 시트 전체가 닫히고 아무것도 보내지 않는다
+    (닫기·Esc·가림막·브라우저 뒤로). 다시 열면 이미 받은 후보를 첫째부터 보인다(다시 부르지 않는다). 기기에 임시 저장하지 않는다(새로고침하면 시트가 닫힌 첫 화면).
   - 닉네임 영역: 칸(지금 닉네임, 20자) + "닉네임 바꾸기"(칸이 지금 닉네임과 같으면 버튼이 없고, 고치면 나타난다. #542) → 빈 칸이면 칸 아래 오류, 아니면 확인 시트 → `PUT /me/nickname`.
     겹침이면 칸 아래 오류 + 제안 칩(칩은 칸에 채우기만 한다), 막는 이름이면 칸 아래 오류.
-  - 확인 시트는 한 번에 하나(기록 하나, 닫기·Esc·가림막도 history.back()). 보내는 중에는 시트의 닫기·취소·Esc·가림막, 머리 ←, 다른 버튼이 꺼지고 요청은 하나다.
+  - 시트는 한 번에 하나(기록 하나, 닫기·Esc·가림막도 history.back()). 닉네임은 확인 시트("닉네임을 바꿀까요?"), 얼굴은 위 얼굴 시트의 확인 단계. 보내는 중에는 시트의 닫기·"다시 고르기"·취소·Esc·가림막, 머리 ←, 다른 버튼이 꺼지고 요청은 하나다.
     한 번 누름으로 변경권 두 장이 나가지 않는다.
-  - 200이면 시트가 닫히고 그 영역이 잠긴다(값은 응답). 토스트(되돌리기 없음). 다른 영역이 아직 고칠 수 있으면 머물고(적던 칸·보던 새 얼굴 그대로), 아니면 더보기가 토스트를 띄운다(handoff.ts).
+  - 200이면 시트가 닫히고 그 영역이 잠긴다(값은 응답). 토스트(되돌리기 없음). 다른 영역이 아직 고칠 수 있으면 머물고(적던 칸 그대로, 초점은 화면 제목), 아니면 더보기가 토스트를 띄운다(handoff.ts).
     성공 뒤 `GET /me/profile`을 다시 받아 맞춘다(화면은 기다리지 않는다). 변경권은 한 방향(고칠 수 있음 → 잠김)으로만 맞춘다.
-  - 409 변경권 없음(다른 기기에서 먼저)이면 그 영역이 잠기고 토스트 "이미 …을 바꿨어요". 바꾸기 실패 토스트의 "다시 시도하기"는 시트를 다시 거친다.
+  - 409 변경권 없음(다른 기기에서 먼저)이면 그 영역이 잠기고 토스트 "이미 …을 바꿨어요". 얼굴 `icon_taken`·`invalid_icon`이면 시트가 고르기 단계로 돌아가 새 후보 첫째를 보인다(저절로 다시 보내지 않는다).
+    얼굴 바꾸기 `503`·끊김·20초는 시트가 확인 단계에 남고(같은 새 얼굴) 토스트만 띄운다. 다시 보내려면 "바꾸기"를 다시 누른다.
 -->
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
@@ -40,6 +43,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
@@ -61,7 +65,7 @@
 
 	let { onleave, onunauthorized }: Props = $props();
 
-	const FACE_SHEET = 'face-confirm';
+	const FACE_SHEET = 'face-sheet';
 	const NICKNAME_SHEET = 'nickname-confirm';
 	type Area = 'face' | 'nickname';
 	const SHEET_IDS: Record<Area, string> = { face: FACE_SHEET, nickname: NICKNAME_SHEET };
@@ -75,7 +79,10 @@
 	let nicknameEditable = $state(false);
 
 	// --- 얼굴 영역 ---
+	/** 얼굴 시트에 쓸 후보 받기가 시작됐다(시트가 열려 있거나, 닫았다가 다시 열 수 있다) */
 	let choosing = $state(false);
+	/** 얼굴 시트의 단계(#644). 시트를 열 때마다 고르기부터 */
+	let faceStep = $state<'pick' | 'confirm'>('pick');
 	let face = $state<FaceView>({ kind: 'loading' });
 	let faces: FacePicker | null = null;
 	/** "다른 얼굴" 뒤 스크린리더가 읽을 글(aria-live) */
@@ -119,7 +126,7 @@
 	const sheetOpen = $derived(
 		sheetArea !== null &&
 			page.state.sheet?.id === SHEET_IDS[sheetArea] &&
-			(sheetArea === 'face' ? faceShown !== null && icon !== null : !sameAsCurrent)
+			(sheetArea === 'face' ? choosing && icon !== null : !sameAsCurrent)
 	);
 
 	const uid = $props.id();
@@ -129,7 +136,7 @@
 	const faceLabelId = `${uid}-facelabel`;
 
 	let faceButton: HTMLButtonElement | undefined = $state();
-	let otherButton: HTMLButtonElement | undefined = $state();
+	let head: HTMLHeadingElement | undefined = $state();
 
 	type ToastView = { text: string; key: number; action?: { label: string; onclick: () => void } };
 	let toast = $state<ToastView | null>(null);
@@ -235,9 +242,24 @@
 		faceSaid = '';
 	}
 
+	/** 얼굴 단추: 얼굴 시트를 연다. 받은 후보가 있으면 첫째부터 다시 보이고(다시 부르지 않는다), 없으면 후보를 받는다 */
 	async function startChoosing() {
-		if (loading || sending || choosing || !faceEditable) return;
+		if (loading || sending || !faceEditable || sheetOpen) return;
+		faceStep = 'pick';
+		faceSaid = '';
 		choosing = true;
+		openSheet('face');
+		if (faces) {
+			const view = faces.view;
+			if (view.kind === 'shown') return faces.rewind();
+			if (view.kind === 'loading' || view.busy) {
+				face = view;
+				return;
+			}
+			// 처음 받기에 실패한 채 닫았다: 새로 받는다
+			faces.dispose();
+			faces = null;
+		}
 		face = { kind: 'loading' };
 		const picker = new FacePicker({
 			fetchCandidates,
@@ -253,14 +275,7 @@
 			onunauthorized: () => onunauthorized()
 		});
 		faces = picker;
-		void tick().then(() => otherButton?.focus());
 		await picker.start();
-	}
-
-	function stopChoosing() {
-		if (sending) return;
-		endChoosing();
-		void tick().then(() => faceButton?.focus());
 	}
 
 	async function otherFace() {
@@ -285,9 +300,16 @@
 		}
 	}
 
+	/** "이 얼굴로 바꾸기": 같은 시트가 확인 단계로 바뀐다(새 시트를 띄우지 않는다) */
 	function pressFace() {
-		if (sending || faceShown === null || icon === null) return;
-		openSheet('face');
+		if (sending || faceShown === null || icon === null || !sheetOpen) return;
+		faceStep = 'confirm';
+	}
+
+	/** "다시 고르기": 보던 새 얼굴 그대로 고르기 단계로 */
+	function backToPick() {
+		if (sending) return;
+		faceStep = 'pick';
 	}
 
 	// --- 닉네임 영역 동작 ---
@@ -324,10 +346,12 @@
 		closeSheet();
 		show(toastText);
 		void sync();
+		// 얼굴 단추·닉네임 단추가 없어져 돌아갈 곳이 없다: 초점은 화면 제목(칸이 아니다. 휴대폰 자판이 저절로 뜨지 않게)
+		void tick().then(() => head?.focus({ preventScroll: true }));
 	}
 
 	async function confirmFace() {
-		if (!sheetOpen || sending || faces === null) return;
+		if (!sheetOpen || sending || faces === null || faceStep !== 'confirm') return;
 		const next = faces.icon;
 		if (next === null) return;
 		leftConfirmation = false;
@@ -369,10 +393,10 @@
 			sheetArea = null;
 			return;
 		}
-		closeSheet();
 		if (res.kind === 'taken' || res.kind === 'invalid') {
-			// 새 후보의 첫째를 보인다. 저절로 다시 보내지 않는다(사람이 주 버튼 → 시트를 다시 거친다)
+			// 시트가 고르기 단계로 돌아가 새 후보의 첫째를 보인다. 저절로 다시 보내지 않는다(사람이 "이 얼굴로 바꾸기" → 확인 단계를 다시 거친다)
 			show(res.kind === 'taken' ? m.toast.faceTaken : commonMessages.serverLine);
+			faceStep = 'pick';
 			await tick();
 			const before = faces.icon;
 			await faces.replace();
@@ -381,7 +405,8 @@
 			if (now !== null && now !== before) faceSaid = m.faceNews(describePerson(now));
 			return;
 		}
-		show(m.toast.faceFailed, { label: commonMessages.retry, onclick: pressFace });
+		// 끊김·503·20초: 시트가 확인 단계에 남는다(같은 새 얼굴). 자동 재시도 없음. 다시 보내려면 시트의 "바꾸기"
+		show(m.toast.faceFailed);
 	}
 
 	async function confirmNickname() {
@@ -454,42 +479,12 @@
 
 <main class="screen surface-paper paper-screen">
 	<BackHead label={m.backAria} onclick={close} disabled={sending} />
-	<ScreenHead title={m.title} focusOnMount />
+	<ScreenHead bind:heading={head} title={m.title} focusOnMount />
 	{#if !loading}
 		<div class="areas">
 			<section class="area" role="group" aria-labelledby={faceLabelId}>
 				<p class="lab" id={faceLabelId}>{m.faceLabel}</p>
-				{#if choosing}
-					<div class="face-box">
-						{#if faceShown}
-							<PersonIcon icon={faceShown.icon} size="large" cell={5} label={m.faceNews(describePerson(faceShown.icon))} />
-						{/if}
-						<!-- 얼굴이 없으면 빈 자리(이름 없음). 지금 얼굴을 대신 보이지 않는다(바꿀 얼굴로 오해한다). 알리는 것은 아래 한 줄 -->
-					</div>
-					<button
-						bind:this={otherButton}
-						type="button"
-						class="btn line"
-						disabled={faceBusy || faceRest !== null || sending}
-						aria-describedby={faceSlotId}
-						onclick={() => void otherFace()}
-					>
-						{m.otherFace}
-						{#if faceRest && !faceRestLong && faceRestDeadline}<Countdown deadline={faceRestDeadline} />{/if}
-					</button>
-					<div class="slot" id={faceSlotId}>
-						{#if faceRest && faceRestLong}
-							<InlineNote kind="wait" text={m.faceWait(waitLength(faceRest.seconds, false))} />
-						{:else if faceMiss}
-							<InlineNote text={m.firstMiss} />
-						{/if}
-					</div>
-					<p class="sr-only" aria-live="polite">{faceSaid}</p>
-					<button type="button" class="btn primary" disabled={faceBusy || faceShown === null || sending} onclick={pressFace}
-						>{m.submitFace}</button
-					>
-					<button type="button" class="btn line" disabled={sending} onclick={stopChoosing}>{m.stopFace}</button>
-				{:else if faceEditable}
+				{#if faceEditable}
 					<!-- 그림 전체가 단추 하나(이름 aria-label, 그림·배지 aria-hidden). 따로 큰 버튼을 두지 않는다 -->
 					<button
 						bind:this={faceButton}
@@ -553,29 +548,72 @@
 				{/if}
 			</section>
 		</div>
+	{:else}
+		<ScreenDots delay={400} />
 	{/if}
 </main>
 
-{#if sheetOpen && sheetArea === 'face' && icon !== null && faceShown !== null}
-	<Sheet title={m.faceSheet.title} onclose={onSheetClose} closeDisabled={sending} focusTitle>
-		<div class="confirm">
-			<div class="pair">
-				<PersonIcon icon={icon} size="large" cell={4} label={m.faceSheet.nowAria(describePerson(icon))} />
-				<span class="arrow" aria-hidden="true">→</span>
-				<PersonIcon icon={faceShown.icon} size="large" cell={4} label={m.faceSheet.nextAria(describePerson(faceShown.icon))} />
+{#if sheetOpen && sheetArea === 'face' && icon !== null}
+	<!-- 얼굴 시트 한 장, 단계 둘(#644 C1). 이름 = 지금 단계의 제목. 단계가 바뀌면 초점이 새 제목으로 간다 -->
+	<Sheet
+		title={faceStep === 'pick' || faceShown === null ? m.faceSheet.pickTitle : m.faceSheet.title}
+		step={faceStep === 'pick' || faceShown === null ? 'pick' : 'confirm'}
+		onclose={onSheetClose}
+		closeDisabled={sending}
+		focusTitle
+	>
+		{#if faceStep === 'pick' || faceShown === null}
+			<div class="confirm">
+				<div class="face-box">
+					{#if faceShown}
+						<PersonIcon icon={faceShown.icon} size="large" cell={5} label={m.faceNews(describePerson(faceShown.icon))} />
+					{/if}
+					<!-- 얼굴이 없으면 빈 자리(이름 없음). 지금 얼굴을 대신 보이지 않는다(바꿀 얼굴로 오해한다). 알리는 것은 아래 한 줄 -->
+				</div>
+				<div class="actions">
+					<button
+						type="button"
+						class="btn line"
+						disabled={faceBusy || faceRest !== null || sending}
+						aria-describedby={faceSlotId}
+						onclick={() => void otherFace()}
+					>
+						{m.otherFace}
+						{#if faceRest && !faceRestLong && faceRestDeadline}<Countdown deadline={faceRestDeadline} />{/if}
+					</button>
+					<div class="slot" id={faceSlotId}>
+						{#if faceRest && faceRestLong}
+							<InlineNote kind="wait" text={m.faceWait(waitLength(faceRest.seconds, false))} />
+						{:else if faceMiss}
+							<InlineNote text={m.firstMiss} />
+						{/if}
+					</div>
+					<p class="sr-only" aria-live="polite">{faceSaid}</p>
+					<button type="button" class="btn primary" disabled={faceBusy || faceShown === null || sending} onclick={pressFace}
+						>{m.submitFace}</button
+					>
+				</div>
 			</div>
-			<p class="sline">{m.sheet.line}</p>
-			<div class="actions">
-				<button
-					type="button"
-					class="btn primary"
-					class:pressed={sending}
-					aria-busy={sending}
-					onclick={() => void confirmFace()}>{m.sheet.confirm}</button
-				>
-				<button type="button" class="btn line" disabled={sending} onclick={onSheetClose}>{m.sheet.cancel}</button>
+		{:else}
+			<div class="confirm">
+				<div class="pair">
+					<PersonIcon icon={icon} size="large" cell={4} label={m.faceSheet.nowAria(describePerson(icon))} />
+					<span class="arrow" aria-hidden="true">→</span>
+					<PersonIcon icon={faceShown.icon} size="large" cell={4} label={m.faceSheet.nextAria(describePerson(faceShown.icon))} />
+				</div>
+				<p class="sline">{m.sheet.line}</p>
+				<div class="actions">
+					<button
+						type="button"
+						class="btn primary"
+						class:pressed={sending}
+						aria-busy={sending}
+						onclick={() => void confirmFace()}>{m.sheet.confirm}</button
+					>
+					<button type="button" class="btn line" disabled={sending} onclick={backToPick}>{m.backToPick}</button>
+				</div>
 			</div>
-		</div>
+		{/if}
 	</Sheet>
 {:else if sheetOpen && sheetArea === 'nickname'}
 	<Sheet title={m.nicknameSheet.title} onclose={onSheetClose} closeDisabled={sending} focusTitle>
@@ -650,8 +688,7 @@
 		outline-offset: 2px;
 	}
 	.facebtn:active:not(:disabled) .bigav {
-		transform: translateY(3px);
-		box-shadow: var(--shadow-press);
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.avwrap {
 		position: relative;
@@ -667,7 +704,6 @@
 		border: 2px solid var(--ink);
 		border-radius: 50%;
 		background: var(--paper2);
-		box-shadow: var(--shadow);
 		overflow: hidden;
 		box-sizing: border-box;
 	}
@@ -683,11 +719,10 @@
 		border-radius: 50%;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: 0 2px 0 var(--ink);
 		box-sizing: border-box;
 	}
 	.once {
-		font: var(--t-body);
+		font: var(--t-note);
 		color: var(--tx-sub);
 	}
 	.nm {

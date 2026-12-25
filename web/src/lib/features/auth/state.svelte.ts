@@ -2,9 +2,9 @@
 // 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전, 끊김·5xx·20초는 세션 확인 실패(모름 그대로, `auth.checkFailed`, #609). 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
 // (둘 다 null이면 닉네임 짓기 전, 계약 answers #76 2a).
 // 웹은 토큰을 읽지도 저장하지도 않는다(세션은 API 쿠키). 로그인 응답 본문의 token도 읽지 않는다.
-import { send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
+import { clearLists, send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
-import { emitLogin, emitLogout } from './events';
+import { emitLogin, emitLogout, type LoginFrom } from './events';
 import { startSession } from './session';
 
 /** 세션 확인이 이 시간 안에 끝나지 않으면 웹 첫 주소가 처음 온 사람으로 본다(flows 1-C, Q1-10과 같은 20초) */
@@ -51,6 +51,15 @@ export const auth = new AuthState();
  */
 let epoch = 0;
 export const sessionEpoch = (): number => epoch;
+
+/**
+ * 로그인 표(#754, flows `login-change-754.md` "이 절의 이름"): 로그인했는지 + 계정 id + 세션 세대를 한 값으로. 로그인 전·세션 확인 중은 모두 'anon'이다.
+ * 요청을 보낼 때와 응답이 올 때 표가 다르면 그 응답은 앞 계정 것이다. 로그아웃 뒤 같은 계정으로 다시 로그인해도 세대가 올라 다른 표다.
+ * `auth`는 `$state`라 `$derived`·`$effect` 안에서 부르면 로그인·로그아웃·계정 바뀜이 추적된다
+ */
+export function loginTicket(): string {
+	return auth.status === 'in' && auth.userId !== null ? `${epoch}|${auth.userId}` : 'anon';
+}
 
 /**
  * 상태 세대(#583, web-client-auth.md 2-2 "늦은 세션 확인"): 로그아웃·로그인·새 세션 확인이 시작될 때 오른다.
@@ -136,6 +145,8 @@ if (typeof window !== 'undefined') {
  * `failed`: 이 확인의 실패를 이미 올렸다(같은 확인의 실패가 두 번 와도 받은 것을 되돌리지 않는다)
  */
 interface CheckMark {
+	/** 이 확인이 로그인을 알면 알림에 싣는 길(다른 탭 로그인 알림을 따라 한 확인이면 'other-tab') */
+	from?: LoginFrom;
 	screen: boolean;
 	failed: boolean;
 	/** 이 확인이 실패로 끝났다(상태가 `unknown`이 아니어도 적는다. `awaitRunningCheck`가 읽는다, #626) */
@@ -170,8 +181,10 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			return;
 		}
 		const before = auth.userId;
+		const wasIn = auth.status === 'in';
 		if (before !== res.data.user.id) {
 			epoch += 1;
+			clearLists();
 			// 다른 계정을 확인했다: 다른 탭 로그아웃 알림을 놓쳤어도 앞 계정이 보낸 늦은 응답이 들어오지 않게 한다(계약 10)
 			identityGen += 1;
 		}
@@ -192,7 +205,12 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			auth.status = 'in';
 			auth.checkFailed = false;
 		}
-		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) emitLogin(auth.userId);
+		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
+			// 이 탭이 로그인한 줄 알던 계정(앞 계정)과 다른 계정이 됐으면 알림에 싣는다(#754 14). 길(다른 탭·세션 확인)과 상관없다.
+			// 앞 계정은 요약 응답이 아니라 여기서 userId를 바꾸기 직전 값이다
+			if (wasIn && before !== null && before !== auth.userId) emitLogin(auth.userId, mark.from ?? 'check', { replaced: true });
+			else emitLogin(auth.userId, mark.from ?? 'check');
+		}
 		unannounced = null;
 	} catch (error) {
 		// 취소된 요청(AbortError)은 중단이다: 상태를 바꾸지 않는다
@@ -209,9 +227,9 @@ const screenWait = new WeakMap<Promise<void>, Promise<void>>();
  * 20초 안에 끝나지 않으면 실패로 보고 화면의 기다림을 놓아 준다(`screenWait`). 확인 자체는 계속 돌아, 응답이 늦게 와도 세대가 같으면 상태에 적용한다.
  * 20초 시계는 `setTimeout`이다(`AbortSignal.timeout` 금지: 시험이 `page.clock`으로 시계를 흘린다).
  */
-function check(screen: boolean): Promise<void> {
+function check(screen: boolean, from?: LoginFrom): Promise<void> {
 	const sent = ++stateGen;
-	const mark: CheckMark = { screen, failed: false, lost: false };
+	const mark: CheckMark = { screen, failed: false, lost: false, ...(from !== undefined && { from }) };
 	current = mark;
 	const work = runCheck(sent, mark);
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -293,6 +311,7 @@ export function recheckSession(): Promise<void> {
 export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	const userId = user.id;
 	epoch += 1;
+	clearLists();
 	stateGen += 1;
 	identityGen += 1;
 	unannounced = null;
@@ -329,19 +348,21 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 		}
 		if (loggedOutAt !== logoutGen || auth.status !== 'in' || auth.userId === null) return;
 		// 같은 계정이면 확인은 알림을 보내지 않는다: 이 로그인이 한 번 보낸다. 다른 계정이면 확인이 이미 보냈다
-		if (auth.userId === userId) emitLogin(userId);
+		if (auth.userId === userId) emitLogin(userId, 'this-tab');
 		(await getPlatform()).session.notify('login');
 		return;
 	}
 	if (auth.userId === null) return;
 	auth.status = 'in';
 	auth.checkFailed = false;
-	emitLogin(userId);
+	emitLogin(userId, 'this-tab');
 	(await getPlatform()).session.notify('login');
 }
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
 export function markLoggedOut(): void {
+	// 받아 둔 목록(시즌 탭·다이어리·내 아지트)은 앞 계정 것이다(list-cache.ts)
+	clearLists();
 	stateGen += 1;
 	logoutGen += 1;
 	identityGen += 1;
@@ -437,7 +458,7 @@ export async function watchSessionChanges(): Promise<void> {
 			auth.tabLogouts += 1;
 		} else {
 			// 확인 자체를 기다린다(20초 뒤 늦게 끝나도 로그인을 따라간다). 화면용 20초 기다림은 쓰지 않는다. 다시 확인이라 그 실패는 늘 받은 것으로 본다(계약 12)
-			checking = check(true);
+			checking = check(true, 'other-tab');
 			void checking.then(() => {
 				if (auth.status === 'in') auth.tabLogins += 1;
 			});

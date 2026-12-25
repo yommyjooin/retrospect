@@ -7,18 +7,19 @@
 // 반례(06 #442 줄 끝): 이 방문에 다른 질문에 새 답을 남기면(고치기 전) 그 뒤에 연출을 연다(92줄).
 // 남기기가 끝나는 경우(남긴 직후 연출)는 ./participant-leave-back.e2e.ts와 ../read-sheet-login/kakao-leave.e2e.ts가 본다.
 import { expect, test, type Page } from "@playwright/test";
-import { ME, q, standardSeeds, type Question } from "../flow-03/fake-api";
+import { BODY, ME, q, standardSeeds, type Question } from "../flow-03/fake-api";
 import {
   closeWithoutEditing,
   closeWriter,
   leaveButton,
-  myAnswerChip,
-  openMyAnswerEditor,
+  openMyCardEditor,
   openReadSheet,
+  openWriteLine,
   outsiderTree,
   paper,
   readTree,
   replaceText,
+  saveButton,
   writeChip,
   YARD_PATH,
 } from "../flow-03/helpers";
@@ -150,7 +151,7 @@ async function expectRefused(page: Page, api: Api): Promise<void> {
   });
 }
 
-/** 글쓰기의 닫기: 새 답 글쓰기 "쓰지 않고 닫기" 또는 고치기 글쓰기의 닫기(#479 "고치지 않고 내 답으로 돌아가기")(거절 뒤 글쓰기가 어느 쪽인지 명세가 정하지 않는다) */
+/** 글쓰기의 닫기: 새 답 글쓰기 "쓰지 않고 닫기" 또는 고치기 글쓰기의 닫기(#479 "고치지 않고 내 답으로 돌아가기", 12-22 #691 바뀐 글이 있을 때)(거절 뒤 글쓰기가 어느 쪽인지 명세가 정하지 않는다) */
 const writerClose = (p: Page) => closeWriter(p).or(closeWithoutEditing(p));
 
 /** 고치기가 성공했다: 토스트 "고쳐 남겼어요", 내 답 고치기 요청 하나(본문 body), 새 답 남기기는 거절된 하나뿐 */
@@ -196,10 +197,11 @@ async function settleThisVisit(
       await closeWriterAndOpenReadSheet(page);
       await expectNoReveal(page, "거절 뒤 읽기 시트");
       // 내 답 고치기를 고른다(06 #442 줄 "뒤 내 답 고치기를 고름"). 띠 글쓰기에서 다시 누르기(기존 답을 덮어씀)는 보지 않는다(README "#442" 모호한 점)
-      await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
+      await openMyCardEditor(page, q(0), BODY.meQ0);
       await expect(paper(page)).toBeVisible();
       await replaceText(page, BODY_EDITED);
-      await leaveButton(page).click();
+      // 12-22 #691 Q3-691a B: 고칠 때 머리 알약은 "저장"
+      await saveButton(page).click();
       await expectEdited(page, api, BODY_EDITED);
       await expectNoReveal(page, "고치기가 성공한 뒤");
       return;
@@ -293,7 +295,7 @@ test.describe("counterexample: a new answer on another question after the refusa
     await expectNoReveal(page, "거절 뒤 읽기 시트");
     expect(api.callsTo(SEEN_POST)).toHaveLength(0);
     // 고치기 전에 다른 질문(털실이 답하지 않은 질문 2)에 새 답을 남긴다
-    await writeChip(page, q(2)).click();
+    await openWriteLine(page, q(2));
     await expect(paper(page)).toBeVisible();
     await paper(page).fill(BODY_OTHER);
     await leaveButton(page).click();

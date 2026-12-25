@@ -4,13 +4,13 @@
 // "planner 판단: 새로고침"(A 불러옴 표시를 되살린다), "planner 판단: 나만 보기"(A 두 시트를 차례로), 경계 표
 // (새로고침, 시트가 열린 채 새로고침, 탭 닫기, 마지막 보이는 답, 네트워크 끊김, 공개 후), "절대 일어나지 않는다".
 // 요구사항 docs/product/requirements/my-answer-read-edit.md "임시 저장된 글". 문구 docs/content/my-answer-read-edit-copy.md 14·15.
-// 모양 design/current/my-answer-479.md 7절(처음 포커스 "계속 고치기", 닫기 ×·Esc·뒤로 = "계속 고치기").
+// 모양 design/current/my-answer-479.md 7절(처음 포커스 "이어서 하기", 닫기 ×·Esc·뒤로 = "이어서 하기").
 // 계약: contracts/answers.md PATCH {"body"?, "is_private"?}. 새 계약 없음.
 // 테스트하지 않는 것: 시트 가림막 누름(공개 이름 없음, README 모호한 점 4). 확인 뒤 401·404·409는 replace-confirm-401.e2e.ts(#506).
 import { expect, test, type Page } from "@playwright/test";
 import fc from "fast-check";
 import { q as qBefore, type FakeApi as BeforeApi } from "../flow-02/fake-api";
-import { openSheet, openYard, questionSheet, tree } from "../flow-02/helpers";
+import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
 import {
   BODY,
   ME,
@@ -36,8 +36,8 @@ import {
   closeTabAndOpenNew,
   deviceHas,
   discardSheet,
-  editButton,
   escInWriter,
+  expectChanged,
   expectEditMode,
   expectReadMode,
   expectTempRow,
@@ -53,10 +53,12 @@ import {
   replaceLeave,
   replaceSave,
   replaceSheet,
+  replaceSheetLeaveAgain,
   replaceSheetPrivateAnswer,
   replaceSheetVisibleAnswer,
   saveIn,
   tempLoad,
+  tapToEdit,
   tempRegion,
   toPrivateIn,
   toastExactly,
@@ -86,33 +88,41 @@ async function loadedEdit(
   await expectReadMode(page, EXISTING);
   await expectTempRow(page, WRITTEN);
   await tempLoad(page).click();
-  await expectEditMode(page, WRITTEN, {
-    privateAnswer: o.existingPrivate ?? false,
-  });
+  // 불러온 고치기는 처음부터 알약 "저장", ⋯ 없음(03 #691 10, Q3-691a B)
+  await expectChanged(page, WRITTEN);
   return api;
 }
 
-/** 시트가 바꿔 남기기 확인 시트(보이는 답)다: 제목 14a, 보조 줄 14b, 버튼 "남기기"·"계속 고치기", 처음 포커스 "계속 고치기" */
+/**
+ * 시트가 바꿔 남기기 확인 시트다(12-22 #691): 보이는 답은 제목 14a "…저장할까요?", 나만 보는 답은 15a, 둘 다 버튼 "저장"·"이어서 하기".
+ * 나만 보는 답의 아래 줄 "다시 남기기"(o.leaveAgain)는 누른 링크의 동사대로 앞 판 14a "…남길까요?"와 버튼 "남기기".
+ * 보조 줄 14b, 처음 포커스 "이어서 하기".
+ */
 async function expectReplaceSheet(
   page: Page,
-  o: { privateAnswer?: boolean } = {},
+  o: { privateAnswer?: boolean; leaveAgain?: boolean } = {},
 ): Promise<void> {
-  const sheet = o.privateAnswer
-    ? replaceSheetPrivateAnswer(page)
-    : replaceSheetVisibleAnswer(page);
+  const sheet = o.leaveAgain
+    ? replaceSheetLeaveAgain(page)
+    : o.privateAnswer
+      ? replaceSheetPrivateAnswer(page)
+      : replaceSheetVisibleAnswer(page);
   await expect(sheet, "바꿔 남기기 확인 시트").toBeVisible();
   await expect(sheet.getByText(REPLACE_SUB, { exact: false })).toBeVisible();
-  if (o.privateAnswer) {
-    await expect(replaceSave(page), '"저장"').toBeVisible();
-    await expect(replaceLeave(page)).toHaveCount(0);
-  } else {
-    await expect(replaceLeave(page), '"남기기"').toBeVisible();
+  if (o.leaveAgain) {
+    await expect(
+      replaceLeave(page),
+      '"다시 남기기" 길: "남기기"',
+    ).toBeVisible();
     await expect(replaceSave(page)).toHaveCount(0);
+  } else {
+    await expect(replaceSave(page), '"저장"(Q3-691a B)').toBeVisible();
+    await expect(replaceLeave(page)).toHaveCount(0);
   }
-  await expect(replaceKeep(page), '처음 포커스 "계속 고치기"').toBeFocused();
+  await expect(replaceKeep(page), '처음 포커스 "이어서 하기"').toBeFocused();
 }
 
-/** 시트를 닫는 방법 넷(모두 "계속 고치기"와 같다) */
+/** 시트를 닫는 방법 넷(모두 "이어서 하기"와 같다) */
 type Cancel = "keep_button" | "esc" | "sheet_close" | "back";
 async function cancelReplace(page: Page, how: Cancel): Promise<void> {
   if (how === "keep_button") await replaceKeep(page).click();
@@ -133,41 +143,43 @@ async function expectStillLoadedEdit(page: Page, text: string): Promise<void> {
   await expect(paper(page)).toBeEditable();
   await expect(paper(page), "입력칸에 포커스").toBeFocused();
   await expect(closeEdit(page)).toBeVisible();
+  await expect(saveIn(page), "불러온 고치기의 알약 그대로").toBeVisible();
 }
 
-test.describe("leave in loaded edit asks first (03 바꿔 남기기 확인 시트, 문구 14)", () => {
-  test("loaded_edit_leave_opens_the_replace_sheet_before_any_request_even_without_changes", async ({
+test.describe('save in loaded edit asks first (03 바꿔 남기기 확인 시트, 문구 14, #691 "저장")', () => {
+  test("loaded_edit_save_opens_the_replace_sheet_before_any_request_even_without_changes", async ({
     page,
   }) => {
     const api = await loadedEdit(page);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expectReplaceSheet(page);
     await page.waitForTimeout(500);
     expect(patches(api), "시트가 열린 동안 PATCH 없음").toHaveLength(0);
     expect(mineQ0(api)?.body).toBe(EXISTING);
   });
 
-  test("loaded_edit_leave_after_changing_the_text_also_opens_the_replace_sheet", async ({
+  test("loaded_edit_save_after_changing_the_text_also_opens_the_replace_sheet", async ({
     page,
   }) => {
     const api = await loadedEdit(page);
     await appendText(page, TAIL);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expectReplaceSheet(page);
     expect(patches(api)).toHaveLength(0);
   });
 
-  test("replace_sheet_leave_patches_the_loaded_text_returns_to_the_yard_and_clears_the_temp_saved_text", async ({
+  test("replace_sheet_save_patches_the_loaded_text_stays_on_the_question_sheet_and_clears_the_temp_saved_text", async ({
     page,
   }) => {
     const api = await loadedEdit(page);
     await appendText(page, TAIL);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expectReplaceSheet(page);
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(writer(page)).toHaveCount(0);
-    await expect(tree(page)).toBeVisible();
+    // 12-24 #737 F4: 글쓰기만 닫히고 질문 시트에 머문다(앞 판: 마당)
+    await expect(questionSheet(page), "질문 시트에 머문다").toBeVisible();
     const sent = patches(api);
     expect(sent).toHaveLength(1);
     const b = sent[0]?.body as Record<string, unknown>;
@@ -182,23 +194,23 @@ test.describe("leave in loaded edit asks first (03 바꿔 남기기 확인 시�
     await mineRow(page, qBefore(0)).click();
     await expectReadMode(page, `${WRITTEN}${TAIL}`);
     await expect(tempRegion(page)).toHaveCount(0);
-    await editButton(page).click();
+    await tapToEdit(page);
     await expectEditMode(page, `${WRITTEN}${TAIL}`);
   });
 
   for (const how of ["keep_button", "esc", "sheet_close", "back"] as const) {
-    test(`replace_sheet_${how}_sends_nothing_stays_in_loaded_edit_and_the_next_leave_asks_again`, async ({
+    test(`replace_sheet_${how}_sends_nothing_stays_in_loaded_edit_and_the_next_save_asks_again`, async ({
       page,
     }) => {
       const api = await loadedEdit(page);
       await appendText(page, TAIL);
-      await leaveIn(page).click();
+      await saveIn(page).click();
       await expectReplaceSheet(page);
       await cancelReplace(page, how);
       await expectStillLoadedEdit(page, `${WRITTEN}${TAIL}`);
       expect(patches(api)).toHaveLength(0);
-      // 불러온 고치기에 머무니 다시 "남기기"도 묻는다
-      await leaveIn(page).click();
+      // 불러온 고치기에 머무니 다시 "저장"도 묻는다
+      await saveIn(page).click();
       await expectReplaceSheet(page);
       expect(patches(api)).toHaveLength(0);
       expect(mineQ0(api)?.body).toBe(EXISTING);
@@ -208,7 +220,7 @@ test.describe("leave in loaded edit asks first (03 바꿔 남기기 확인 시�
   test("property_any_sequence_of_edits_and_cancelled_leaves_never_patches", async ({
     page,
   }) => {
-    // 성질: 불러온 고치기에서 글을 고치고 "남기기" → 시트를 어떻게 닫든(계속 고치기·Esc·닫기 ×) PATCH는 0이다
+    // 성질: 불러온 고치기에서 글을 고치고 "저장" → 시트를 어떻게 닫든(이어서 하기·Esc·닫기 ×) PATCH는 0이다
     const api = await loadedEdit(page);
     const step = fc.record({
       add: fc.constantFrom("", "a", "눈", " ."),
@@ -220,7 +232,7 @@ test.describe("leave in loaded edit asks first (03 바꿔 남기기 확인 시�
         async (steps) => {
           for (const s of steps) {
             if (s.add) await appendText(page, s.add);
-            await leaveIn(page).click();
+            await saveIn(page).click();
             await expect(replaceSheet(page)).toBeVisible();
             await cancelReplace(page, s.cancel);
             await expect(writer(page)).toBeVisible();
@@ -263,7 +275,7 @@ test.describe("make private and leave again in loaded edit (03 planner 판단: �
       privateConfirmSheet(page),
       "나만 보기 시트는 아직 열리지 않는다",
     ).toHaveCount(0);
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect(privateConfirmSheet(page)).toBeVisible();
     expect(
       patches(api),
@@ -299,7 +311,7 @@ test.describe("make private and leave again in loaded edit (03 planner 판단: �
   }) => {
     const api = await loadedEdit(page);
     await toPrivateIn(page).click();
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect(privateConfirmSheet(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(privateConfirmSheet(page)).toHaveCount(0);
@@ -328,10 +340,10 @@ test.describe("make private and leave again in loaded edit (03 planner 판단: �
   test("private_existing_answer_loaded_edit_leave_again_goes_through_the_replace_sheet_and_sends_body_and_is_private_false", async ({
     page,
   }) => {
-    // "다시 남기기"는 보이는 답으로 남기 때문에 제목 14a, 버튼 "남기기"
+    // "다시 남기기"는 보이는 답으로 남기 때문에 14a 꼴. 12-22 #691 뒤 이 길의 동사는 누른 링크와 같은 "남기기"(앞 판 14a "…남길까요?")
     const api = await loadedEdit(page, { existingPrivate: true });
     await leaveAgainIn(page).click();
-    await expectReplaceSheet(page);
+    await expectReplaceSheet(page, { leaveAgain: true });
     expect(patches(api)).toHaveLength(0);
     await replaceLeave(page).click();
     await expect.poll(() => patches(api).length).toBe(1);
@@ -348,7 +360,7 @@ test.describe("make private and leave again in loaded edit (03 planner 판단: �
   }) => {
     const api = await loadedEdit(page, { existingPrivate: true });
     await leaveAgainIn(page).click();
-    await expectReplaceSheet(page);
+    await expectReplaceSheet(page, { leaveAgain: true });
     await cancelReplace(page, "esc");
     await page.waitForTimeout(400);
     expect(patches(api)).toHaveLength(0);
@@ -356,8 +368,8 @@ test.describe("make private and leave again in loaded edit (03 planner 판단: �
   });
 });
 
-test.describe("plain edit never asks (03 그냥 [고치기], 12-17 대표)", () => {
-  /** 임시 저장된 글이 있는 채 그냥 [고치기]로 연 고치기 */
+test.describe("plain edit never asks (03 글 칸을 눌러 연 고치기, 12-17 대표, #691)", () => {
+  /** 임시 저장된 글이 있는 채 글 칸을 눌러 연 고치기(불러옴 표시 없음) */
   async function plainEdit(
     page: Page,
     o: { existingPrivate?: boolean } = {},
@@ -370,17 +382,15 @@ test.describe("plain edit never asks (03 그냥 [고치기], 12-17 대표)", () 
     await alreadyLink(page).click();
     await expectReadMode(page, EXISTING);
     await expectTempRow(page, WRITTEN);
-    await editButton(page).click();
-    await expectEditMode(page, EXISTING, {
-      privateAnswer: o.existingPrivate ?? false,
-    });
+    await tapToEdit(page);
+    await expectEditMode(page, EXISTING);
     return api;
   }
 
-  test("plain_edit_leave_sends_without_the_replace_sheet", async ({ page }) => {
+  test("plain_edit_save_sends_without_the_replace_sheet", async ({ page }) => {
     const api = await plainEdit(page);
     await appendText(page, TAIL);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expect(replaceSheet(page)).toHaveCount(0);
     expect(patches(api)).toHaveLength(1);
@@ -429,7 +439,7 @@ test.describe("plain edit never asks (03 그냥 [고치기], 12-17 대표)", () 
 });
 
 test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 새로고침, 경계 표)", () => {
-  test("reload_in_loaded_edit_reopens_loaded_edit_and_leave_still_asks", async ({
+  test("reload_in_loaded_edit_reopens_loaded_edit_and_save_still_asks", async ({
     page,
   }) => {
     const api = await loadedEdit(page);
@@ -439,12 +449,12 @@ test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 
     await expect(writer(page)).toBeVisible();
     await expect(paper(page), "고치던 글").toHaveValue(`${WRITTEN}${TAIL}`);
     await expect(closeEdit(page), "고치기 모양").toBeVisible();
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expectReplaceSheet(page);
     expect(patches(api), "새로고침 뒤에도 확인 없이 PATCH 없음").toHaveLength(
       0,
     );
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect.poll(() => patches(api).length).toBe(1);
     expect((patches(api)[0]?.body as { body?: unknown }).body).toBe(
       `${WRITTEN}${TAIL}`,
@@ -470,7 +480,7 @@ test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 
     const api = await loadedEdit(page);
     await appendText(page, TAIL);
     await page.waitForTimeout(1_200);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expectReplaceSheet(page);
     await page.reload();
     await expect(writer(page)).toBeVisible();
@@ -478,13 +488,13 @@ test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 
     await page.waitForTimeout(500);
     await expect(replaceSheet(page), "시트는 닫힌 채").toHaveCount(0);
     expect(patches(api)).toHaveLength(0);
-    await leaveIn(page).click();
+    await saveIn(page).click();
     await expectReplaceSheet(page);
     expect(patches(api)).toHaveLength(0);
   });
 
   for (const fail of ["server_error", "network_down"] as const) {
-    test(`after_confirm_a_failed_patch_${fail}_stays_in_loaded_edit_and_the_next_leave_asks_again`, async ({
+    test(`after_confirm_a_failed_patch_${fail}_stays_in_loaded_edit_and_the_next_save_asks_again`, async ({
       page,
     }) => {
       const api = await loadedEdit(page);
@@ -497,20 +507,20 @@ test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 
           : { status: 0, abort: true };
       });
       await appendText(page, TAIL);
-      await leaveIn(page).click();
+      await saveIn(page).click();
       await expectReplaceSheet(page);
-      await replaceLeave(page).click();
+      await replaceSave(page).click();
       await expect.poll(() => patches(api).length).toBe(1);
       await expect(replaceSheet(page)).toHaveCount(0);
       await expect(writer(page), "고치기에 머문다").toBeVisible();
       await expect(paper(page), "글 그대로").toHaveValue(`${WRITTEN}${TAIL}`);
       await expect(closeEdit(page)).toBeVisible();
       expect(mineQ0(api)?.body).toBe(EXISTING);
-      // 다시 "남기기"는 다시 묻는다
-      await leaveIn(page).click();
+      // 다시 "저장"은 다시 묻는다
+      await saveIn(page).click();
       await expectReplaceSheet(page);
       expect(patches(api), "확인 전에는 다시 보내지 않는다").toHaveLength(1);
-      await replaceLeave(page).click();
+      await replaceSave(page).click();
       await expect.poll(() => patches(api).length).toBe(2);
       await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
       expect(mineQ0(api)?.body).toBe(`${WRITTEN}${TAIL}`);
@@ -529,11 +539,11 @@ test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 
     await mineRow(next, qBefore(0)).click();
     await expectReadMode(next, EXISTING);
     await expectTempRow(next, WRITTEN);
-    // 그냥 [고치기]: 서버 본문, 불러옴 표시 없음 → 묻지 않고 보낸다
-    await editButton(next).click();
+    // 글 칸을 눌러 연 고치기: 서버 본문, 불러옴 표시 없음 → 묻지 않고 보낸다
+    await tapToEdit(next);
     await expectEditMode(next, EXISTING);
     await appendText(next, " 끝");
-    await leaveIn(next).click();
+    await saveIn(next).click();
     await expect(toastExactly(next, "고쳐 남겼어요")).toBeVisible();
     await expect(replaceSheet(next)).toHaveCount(0);
     expect(patches(api)).toHaveLength(1);
@@ -556,7 +566,7 @@ test.describe("reload, tab close and failure in loaded edit (03 planner 판단: 
 });
 
 test.describe("loaded edit after reveal (03 경계 '불러온 고치기 × 공개 후')", () => {
-  test("after_reveal_loaded_edit_leave_goes_through_the_replace_sheet_before_patching", async ({
+  test("after_reveal_loaded_edit_save_goes_through_the_replace_sheet_before_patching", async ({
     page,
   }) => {
     const api = await installReadSheetApi(page, {
@@ -574,11 +584,11 @@ test.describe("loaded edit after reveal (03 경계 '불러온 고치기 × 공�
     await expectReadMode(page, BODY.meQ0);
     await expectTempRow(page, WRITTEN);
     await tempLoad(page).click();
-    await expectEditMode(page, WRITTEN);
-    await leaveIn(page).click();
+    await expectChanged(page, WRITTEN);
+    await saveIn(page).click();
     await expectReplaceSheet(page);
     expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(0);
-    await replaceLeave(page).click();
+    await replaceSave(page).click();
     await expect
       .poll(() => api.callsTo("PATCH /answers/{answer_id}").length)
       .toBe(1);

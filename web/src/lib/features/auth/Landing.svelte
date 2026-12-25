@@ -1,7 +1,7 @@
 <!--
   웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 1·2번): 처음 온 사람의 `/`.
   제목 + 한 줄, 종이 카드 안에 번호 로그인(주 버튼) + 카카오 로그인(보조) + 두 계정 안내 한 줄, 카드 밖 보조 글자 링크 "코드로 들어가기".
-  "새 시즌 만들기"·아래 탭·←·숫자는 없다. 이 화면은 서버에 아무것도 묻지 않는다(로그인 버튼을 누른 뒤의 API는 로그인 시트·카카오).
+  "새 시즌 만들기"·아래 탭·←·숫자는 없다. 이 화면은 서버에 묻지 않고, 앱이 시작할 때 받은 켜진 로그인 방법(`authMethods`, #649)을 그린다(로그인 버튼을 누른 뒤의 API는 로그인 시트·카카오).
   카카오 버튼은 동작 login, 시작한 곳 `/`로 떠난다. 돌아와서 실패하면 여는 쪽이 kakaoFailed로 같은 문장을 띄운다(취소는 문장 없음).
   start가 실패하면 옮기지 않고 같은 자리에 문장을 띄운다(로그인 시트를 열지 않는다, 버튼이 화면에 있다).
 -->
@@ -9,6 +9,7 @@
 	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { authMethods } from './auth-methods.svelte';
 	import { goKakao } from './kakao';
 	import KakaoButton from './KakaoButton.svelte';
 	import { messages } from './messages';
@@ -55,12 +56,23 @@
 			<p class="lead">{messages.landingLine}</p>
 		</header>
 		<section class="post surface-paper" aria-label={messages.landingRegion}>
-			<button type="button" class="btn primary" disabled={leaving} onclick={onphone}>{messages.loginPhone}</button>
-			<KakaoButton label={messages.landingKakao} {leaving} onclick={startKakao} />
-			{#if kakaoError}
-				<div class="err"><InlineNote text={messages.landingKakaoFailed} /></div>
+			<!-- 로그인 방법(#649, web-client-auth.md 2-7): 결과 전에는 아무것도 그리지 않는다. 실패·20초는 둘 다 켜짐 -->
+			{#if authMethods.known}
+				{#if authMethods.phone}
+					<button type="button" class="btn primary" disabled={leaving} onclick={onphone}>{messages.loginPhone}</button>
+				{/if}
+				{#if authMethods.kakao}
+					<KakaoButton label={messages.landingKakao} {leaving} onclick={startKakao} />
+					{#if kakaoError}
+						<div class="err"><InlineNote text={messages.landingKakaoFailed} /></div>
+					{/if}
+				{/if}
+				{#if authMethods.phone && authMethods.kakao}
+					<p class="note">{messages.landingOneMethod}</p>
+				{:else if !authMethods.phone && !authMethods.kakao}
+					<p class="note">{messages.loginUnavailable}</p>
+				{/if}
 			{/if}
-			<p class="note">{messages.landingOneMethod}</p>
 		</section>
 		<div class="after">
 			<button type="button" class="tlink" onclick={oncode}>{messages.landingCode}</button>
@@ -115,7 +127,6 @@
 		border-radius: var(--r);
 		background: var(--paper);
 		color: var(--tx);
-		box-shadow: var(--shadow);
 	}
 	.btn {
 		display: flex;
@@ -163,8 +174,8 @@
 	}
 	.note {
 		margin-top: 2px;
-		font: var(--t-meta);
-		color: var(--tx-meta);
+		font: var(--t-note);
+		color: var(--tx-sub);
 		text-align: center;
 	}
 	.after {

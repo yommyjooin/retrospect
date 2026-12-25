@@ -67,6 +67,12 @@ test("late_401_of_a_comment_post_sent_before_logout_and_login_again_does_nothing
       },
     };
   });
+  // 로그인 뒤 가는 시즌 탭의 목록(seasons.md GET /seasons). 없으면 404라 "시즌을 불러오지 못했어요"가 늦은 401과 상관없이 뜬다(#734)
+  api.on("GET /seasons", (_c, a) =>
+    a.loggedIn
+      ? { status: 200, body: { seasons: [], next_cursor: null } }
+      : { status: 401, body: { error: "unauthorized" } },
+  );
   const tracker = trackApi(page);
   await s.open(page);
   const delayed = await delayRequests(
@@ -92,7 +98,16 @@ test("late_401_of_a_comment_post_sent_before_logout_and_login_again_does_nothing
   await expect(logoutRow(page)).toBeVisible();
   await logoutFromMore(page);
   await loginByPhone(page);
+  // 주소는 목록 응답보다 먼저 바뀐다. 시즌 탭이 다 그려진 뒤의 글을 "앞"으로 삼는다(#734). 붙잡은 POST는 아직 답을 기다린다
+  await expect
+    .poll(() =>
+      api.calls.some((c) => c.method === "GET" && c.path === "/seasons"),
+    )
+    .toBe(true);
+  await expect.poll(() => tracker.inFlight()).toBe(heldPaths.length);
+  await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
   const before = await noticeTexts(page);
+  expect(before, "늦은 401 전의 시즌 탭에는 알림 글이 없다").toEqual([]);
   const mark = tracker.navigations.length;
 
   // 옛 세션이 보낸 한마디 POST의 늦은 401

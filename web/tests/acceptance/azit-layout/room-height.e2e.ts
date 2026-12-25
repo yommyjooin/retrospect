@@ -13,12 +13,11 @@ import { escapeRe, roomPath } from '../azit-visit/helpers';
 import {
 	FIXED_VIEWPORT_SKIP,
 	boxOf,
-	expectDocumentDoesNotScroll,
-	expectListAreaBetweenHeaderAndTabs,
+	expectLastItemAboveTabsAtBottom,
+	expectNoInnerListScroll,
 	fixedBoxes,
 	fixedProblems,
 	fmt,
-	listScroll,
 	myList,
 	myRoom,
 	near,
@@ -26,12 +25,12 @@ import {
 	roomColumnFor,
 	roomHeightFor,
 	sameBox,
-	scrollListTo,
 	visitList,
 	waitFrames,
 	type Box
 } from './helpers';
 import { O, T_XMAS, manyWorld, oneWorld, titleOf } from './visit-world';
+import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -41,7 +40,6 @@ test.beforeEach(() => {
 
 const XMAS = '2026-12-25T19:00:00+09:00';
 const BUBBLE = '시즌에 답을 남기면 기념품이 도착해요';
-const LOADING = /불러오는 중/;
 const RETRY = '다시 시도하기';
 
 /** 곧 올 것 하나 + 받은 것 열둘 = 열세 항목. 어느 화면에서도 넘친다 */
@@ -158,7 +156,7 @@ test.describe('room height follows the screen width and height', () => {
 
 			api.on('GET /me/azit', (_c, a) => ({ ...a.meAzit(), delayMs: 3000 }));
 			await page.goto('/azit');
-			await expect(page.getByText(LOADING).first()).toBeVisible();
+			await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 			boxes.push(['불러오는 중', await boxOf(myRoom(page), '불러오는 중')]);
 
 			api.on('GET /me/azit', () => ({ status: 503, body: { error: 'unavailable' } }));
@@ -180,7 +178,7 @@ test.describe('room height follows the screen width and height', () => {
 
 			api.on('GET /azits/{nickname}', (call, a) => ({ ...a.defaultReply(call), delayMs: 3000 }));
 			await page.goto(roomPath(O));
-			await expect(page.getByText(LOADING).first()).toBeVisible();
+			await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 			boxes.push(['불러오는 중', await boxOf(ownerRoom(page, O), '불러오는 중')]);
 
 			api.on('GET /azits/{nickname}', () => ({ status: 503, body: { error: 'unavailable' } }));
@@ -208,41 +206,44 @@ test.describe('room height changes when the screen height changes', () => {
 			await expect
 				.poll(async () => Math.round((await boxOf(myRoom(page), `${w}x${h}`)).height), { message: `${w}×${h}` })
 				.toBe(room);
-			await expectDocumentDoesNotScroll(page, `${w}×${h}로 바꾼 뒤`);
+			await expectNoInnerListScroll(page, `${w}×${h}로 바꾼 뒤`);
 		}
 	});
 });
 
-test.describe('only the list area scrolls on a short screen 360x640', () => {
-	test.beforeEach(async ({ page }) => {
-		await page.setViewportSize({ width: 360, height: 640 });
-	});
+// 12-24 #737(11-7, C-737l): 짧은 화면도 문서 스크롤. 방 높이 그대로, 마지막 카드까지 문서 스크롤로 다 보인다(앞 판 "목록만 스크롤")
+for (const [w, h, room] of [
+	[375, 667, 300],
+	[360, 640, 280]
+] as const) {
+	test.describe(`the document scrolls on a short screen ${w}x${h}`, () => {
+		test.beforeEach(async ({ page }) => {
+			await page.setViewportSize({ width: w, height: h });
+		});
 
-	test('my_keepsake_list_scrolls_alone_and_the_document_stays_the_screen_high_at_360x640', async ({ page }) => {
-		test.skip(!AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책)');
-		await openAzit(page, { keepsakes: MANY });
-		await waitMine(page, MANY);
-		const list = myList(page);
-		await expectDocumentDoesNotScroll(page, '360×640 맨 위');
-		await expectListAreaBetweenHeaderAndTabs(page, list, myRoom(page));
-		const before = await fixedBoxes(page, myRoom(page), list);
-		expect(near(before.room.height, 280), `방 높이 ${before.room.height}`).toBe(true);
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top, '목록 영역이 스크롤됐다').toBeGreaterThan(0);
-		expect(fixedProblems(before, await fixedBoxes(page, myRoom(page), list))).toEqual([]);
-		await expectDocumentDoesNotScroll(page, '360×640 목록 끝까지 스크롤 뒤');
-	});
+		test(`my_keepsakes_keep_the_room_${room}_and_the_last_one_is_fully_visible_at_the_bottom_${w}x${h}`, async ({
+			page
+		}) => {
+			test.skip(!AZIT_TAB_ON, 'AZIT_TAB_ON 꺼짐(대비책)');
+			await openAzit(page, { keepsakes: MANY });
+			await waitMine(page, MANY);
+			const before = await fixedBoxes(page, myRoom(page), myList(page));
+			expect(near(before.room.height, room), `방 높이 ${before.room.height}`).toBe(true);
+			await expectNoInnerListScroll(page, `${w}×${h} 맨 위`);
+			await expectLastItemAboveTabsAtBottom(page, myList(page), `${w}×${h} 기념품`);
+			expect(fixedProblems(before, await fixedBoxes(page, myRoom(page), myList(page)))).toEqual([]);
+		});
 
-	test('someone_elses_season_list_scrolls_alone_and_the_document_stays_the_screen_high_at_360x640', async ({ page }) => {
-		await openVisit(page, manyWorld(8), titleOf(0));
-		const list = visitList(page);
-		await expectDocumentDoesNotScroll(page, '360×640 맨 위');
-		await expectListAreaBetweenHeaderAndTabs(page, list, ownerRoom(page, O));
-		const before = await fixedBoxes(page, ownerRoom(page, O), list, O);
-		expect(near(before.room.height, 280), `방 높이 ${before.room.height}`).toBe(true);
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top, '목록 영역이 스크롤됐다').toBeGreaterThan(0);
-		expect(fixedProblems(before, await fixedBoxes(page, ownerRoom(page, O), list, O))).toEqual([]);
-		await expectDocumentDoesNotScroll(page, '360×640 목록 끝까지 스크롤 뒤');
+		test(`someone_elses_seasons_keep_the_room_${room}_and_the_last_card_is_fully_visible_at_the_bottom_${w}x${h}`, async ({
+			page
+		}) => {
+			await openVisit(page, manyWorld(8), titleOf(0));
+			const list = visitList(page);
+			const before = await fixedBoxes(page, ownerRoom(page, O), list, O);
+			expect(near(before.room.height, room), `방 높이 ${before.room.height}`).toBe(true);
+			await expectNoInnerListScroll(page, `${w}×${h} 맨 위`);
+			await expectLastItemAboveTabsAtBottom(page, list, `${w}×${h} 시즌`);
+			expect(fixedProblems(before, await fixedBoxes(page, ownerRoom(page, O), list, O))).toEqual([]);
+		});
 	});
-});
+}

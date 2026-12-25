@@ -14,7 +14,7 @@ import {
 	expectShown,
 	expectStays,
 	freezeClock,
-	guideButton,
+	oldBubbleButton,
 	openMine,
 	openVisit,
 	sheet,
@@ -41,7 +41,7 @@ test.describe('hidden edition', () => {
 		await expect(page.getByRole('listitem').first()).toBeVisible();
 		await expectStays(page, ALL, null, '숨김 판 내 방');
 		await expect(editButton(page)).toHaveCount(0);
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 		for (const t of SAVED) await expect(page.getByText(t)).toHaveCount(0);
 	});
 
@@ -52,7 +52,7 @@ test.describe('hidden edition', () => {
 		await new Ticker(page).step(3);
 		await expectStays(page, ALL, COPY.keepsakeGuide, '숨김 판 12초 뒤');
 		await expect(page.getByText(COPY.writeGuide, { exact: true })).toHaveCount(0);
-		await expect(guideButton(page)).toHaveCount(0);
+		await expect(oldBubbleButton(page)).toHaveCount(0);
 	});
 
 	test('hidden_empty_azit_with_saved_bubbles_still_shows_the_keepsake_guide', async ({ page }) => {

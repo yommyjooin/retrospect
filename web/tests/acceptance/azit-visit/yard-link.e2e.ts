@@ -144,16 +144,31 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
 	}
 }
 
-// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 칩 "{질문}, 내 답 보기", 읽기 머리 "고치기", 읽기 닫기 "닫기",
-// 고치기 닫기 "고치지 않고 내 답으로 돌아가기", 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
-const myAnswerChip = (p: Page, question: string) =>
-	p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 보기`, exact: true });
-const editButton = (p: Page) => p.getByRole('button', { name: '고치기', exact: true });
+// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 접힌 줄 "{질문}[, 내 답 있음]"과 그 안 맨 위 내 카드("(나)", #714),
+// 읽기 머리 ⋯ "이 답에 할 수 있는 것", 닫기 "닫기",
+// 바뀐 글이 있는 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(12-22 #691), 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
+/** #714: 읽는 사람 시트에서 그 질문 줄을 펼치고 맨 위 내 카드를 누른다(바뀐 글 없는 고치기가 열린다) */
+async function openMyCard(p: Page, question: string): Promise<void> {
+	const row = p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 있음`, exact: true });
+	await expect(row).toBeVisible();
+	if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+	await expect(row).toHaveAttribute('aria-expanded', 'true');
+	const mine = p.getByRole('dialog').getByRole('button').filter({ hasText: /\(나\)/ });
+	await expect(mine).toHaveCount(1);
+	await mine.click();
+}
+/** 글쓰기 머리 ⋯(내 답 읽기·바뀐 글 없는 고치기에만 있다, 12-22 #691) */
+const answerMore = (p: Page) => p.getByRole('button', { name: '이 답에 할 수 있는 것', exact: true });
+/** 글 칸: 입력칸이거나 읽기 글 칸 article "내 답"(#479) */
+const textBox = (p: Page) => p.locator('textarea').or(p.getByRole('article', { name: '내 답', exact: true })).first();
 const closeReadMode = (p: Page) => p.getByRole('button', { name: '닫기', exact: true });
 const closeWithoutEditing = (p: Page) =>
 	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });
 const paperField = (p: Page) => p.locator('textarea');
-const foldRow = (p: Page, question: string) => p.getByRole('dialog').getByRole('button', { name: question, exact: true });
+const foldRow = (p: Page, question: string) =>
+	p.getByRole('dialog').getByRole('button', {
+		name: new RegExp(`^${question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(, 내 답 있음)?$`)
+	});
 const answerCardOf = (p: Page, nickname: string) =>
 	p.getByRole('dialog').getByRole('button', { name: new RegExp(`^${nickname}\\s*(\\(나\\))?\\s*,.*,\\s*넘겨 읽기$`) });
 const flipBack = (p: Page) => p.getByRole('button', { name: '뒤로', exact: true });
@@ -340,7 +355,9 @@ test.describe('pressing the yard link and the yard back', () => {
 		await yardBack(page, backToAzitSeason(O)).click();
 		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
 		await expect
-			.poll(() => ownerAnswerCalls(api), { message: '돌아오면 author_nickname 답 목록을 다시 부른다' })
+			.poll(() => ownerAnswerCalls(api), {
+				message: '돌아오면 author_nickname 답 목록을 다시 부른다'
+			})
 			.toBeGreaterThan(onYard);
 		await expect(answerOf(page, QA)).toBeVisible();
 	});
@@ -370,12 +387,11 @@ test.describe('pressing the yard link and the yard back', () => {
 			await goToYard(page);
 			const yardPath = pathname(page);
 			await anyTree(page).click({ force: true });
-			await expect(myAnswerChip(page, QB)).toBeVisible();
-			await myAnswerChip(page, QB).click();
-			await expect(editButton(page)).toBeVisible();
+			await openMyCard(page, QB);
+			await expect(answerMore(page)).toBeVisible();
 			if (how === 'app_close') await closeReadMode(page).first().click();
 			else await page.goBack();
-			await expect(editButton(page)).toHaveCount(0);
+			await expect(answerMore(page)).toHaveCount(0);
 			expect(pathname(page), '아직 그 마당').toBe(yardPath);
 			await closeEverythingInYard(page);
 			await expect(yardBack(page, backToAzitSeason(O)), '← 이름이 그대로').toBeVisible();
@@ -392,12 +408,18 @@ test.describe('pressing the yard link and the yard back', () => {
 		await openReadySeason(page);
 		await goToYard(page);
 		await anyTree(page).click({ force: true });
-		await myAnswerChip(page, QB).click();
-		await editButton(page).click();
+		await openMyCard(page, QB);
+		await expect(answerMore(page)).toBeVisible();
+		// 12-22 #691: 글 칸을 누르면 고치기. 바뀐 글 → × → 버릴지 묻는 시트 "나가기" → 내 답 읽기 → 닫기
+		await textBox(page).click();
+		await expect(paperField(page)).toBeFocused();
 		await expect(paperField(page)).toBeEditable();
+		await paperField(page).press('End');
+		await paperField(page).pressSequentially(' 더');
 		await closeWithoutEditing(page).click();
-		await expect(editButton(page)).toBeVisible();
-		await closeReadMode(page).first().click();
+		await page.getByRole('button', { name: '나가기', exact: true }).click(); // 12-24 #737 F5: 앞 판 "그만 고치기"
+		// #714: 내 카드에서 연 고치기를 그만둔 뒤 어디로 가는지(내 답 읽기·시트)는 이 테스트가 보지 않는다. 남은 것을 모두 닫는다
+		await expect(closeWithoutEditing(page)).toHaveCount(0);
 		await closeEverythingInYard(page);
 		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();
 		await yardBack(page, backToAzitSeason(O)).click();
@@ -438,7 +460,10 @@ test.describe('pressing the yard link and the yard back', () => {
 
 	test('yard_back_returns_to_about_the_scroll_position_the_azit_season_page_was_at', async ({ page }) => {
 		const texts = Array.from({ length: 12 }, (_, i) => `겨울 이야기 질문 ${'가나다라마바사아자차카타'[i] ?? ''}의 답은?`);
-		const questions: SeedQuestion[] = texts.map((text) => ({ text, zone: 'present' }));
+		const questions: SeedQuestion[] = texts.map((text) => ({
+			text,
+			zone: 'present'
+		}));
 		const o = world();
 		o.seasons = [
 			{
@@ -516,7 +541,10 @@ test.describe('property', () => {
 				minLength: 1,
 				maxLength: 4
 			}),
-			code: fc.array(fc.constantFrom(...alphabet), { minLength: 8, maxLength: 8 }),
+			code: fc.array(fc.constantFrom(...alphabet), {
+				minLength: 8,
+				maxLength: 8
+			}),
 			empty: fc.boolean()
 		});
 		await fc.assert(
@@ -547,7 +575,7 @@ test.describe('property', () => {
 // --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17) ---
 // flows 11 "마당 ← (12-17 #544)": 셋째 줄(초대 시트·"관리" 등을 열고 닫은 뒤 → 들어온 곳), 넷째 줄(공개 후 연출이 먼저 뜬 뒤 → 들어온 곳),
 // 여섯째 줄(마당에서 다시 마당 길로 다른 마당을 엶 → 마지막 마당의 ←는 그 마당의 들어온 곳), "돌아온 화면" 남의 아지트 줄(다시 부른다).
-// 관리 화면 공개 이름은 flow-04 README(버튼 "관리", heading "시즌 관리", "시즌 닫기" → 확인 시트 "시즌 닫기", 관리 ←는 위·왼쪽 아이콘 버튼).
+// 관리 화면 공개 이름은 flow-04 README(버튼 "관리", heading "시즌 관리", "답 받기 멈추기" → 확인 시트 "답 받기 멈추기", 관리 ←는 위·왼쪽 아이콘 버튼).
 // 연출 공개 이름은 flow-03-reveal helpers("건너뛰기", 끝 장면 "나중에 트리에서 골라 읽을게요").
 
 const manageButton = (p: Page) => p.getByRole('button', { name: '관리', exact: true });
@@ -597,8 +625,9 @@ test.describe('yard back after manage, closing, invite sheet, reveal, and a chai
 		await goToYard(page);
 		const yardPath = pathname(page);
 		await openManageFromYard(page, yardPath);
-		await page.getByRole('button', { name: '시즌 닫기', exact: true }).click();
-		await page.getByRole('dialog').getByRole('button', { name: '시즌 닫기', exact: true }).click();
+		// 12-24 #737 flows 10 "화면 이름" 8·12: 앞 판 "시즌 닫기"
+		await page.getByRole('button', { name: '답 받기 멈추기', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: '답 받기 멈추기', exact: true }).click();
 		await expect.poll(() => api.callsTo('POST /seasons/{id}/close').length).toBe(1);
 		await expect.poll(() => pathname(page), { message: '닫은 뒤 마당으로' }).toBe(yardPath);
 		await expect(anyTree(page)).toBeVisible();
@@ -608,8 +637,8 @@ test.describe('yard back after manage, closing, invite sheet, reveal, and a chai
 	test('owner_opening_and_closing_the_invite_sheet_keeps_yard_back_to_the_azit_season_page', async ({ page }) => {
 		await openReadySeason(page, iOwnXmas());
 		await goToYard(page);
-		await page.getByRole('button', { name: '초대 링크 보내기', exact: true }).first().click();
-		const sheet = page.getByRole('dialog', { name: '초대 링크 보내기' });
+		await page.getByRole('button', { name: '초대장 보내기', exact: true }).first().click();
+		const sheet = page.getByRole('dialog', { name: '초대장 보내기' });
 		await expect(sheet).toBeVisible();
 		await closeSheet(page, sheet);
 		await expect(anyTree(page)).toBeVisible();
@@ -624,8 +653,13 @@ test.describe('yard back after manage, closing, invite sheet, reveal, and a chai
 		await yardLink(page).click();
 		await expect.poll(() => isYardPath(pathname(page))).toBe(true);
 		const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
-		const later = page.getByRole('button', { name: '나중에 트리에서 골라 읽을게요', exact: true });
-		await expect(skip.or(later).first(), '준비: 연출이 먼저 뜬다').toBeVisible({ timeout: 15_000 });
+		const later = page.getByRole('button', {
+			name: '나중에 트리에서 골라 읽을게요',
+			exact: true
+		});
+		await expect(skip.or(later).first(), '준비: 연출이 먼저 뜬다').toBeVisible({
+			timeout: 15_000
+		});
 		if (await skip.isVisible()) await skip.click();
 		await expect(later).toBeVisible({ timeout: 15_000 });
 		await later.click();

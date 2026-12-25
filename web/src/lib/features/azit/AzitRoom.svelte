@@ -1,19 +1,20 @@
 <!--
   남의 아지트 방 화면(flows 11 "남의 아지트"·"배치 (가) 2차: 남의 아지트", design/current/azit-layout-543.md). `/azit/{닉네임}`. 로그인한 사람만.
-  - 배치(#543): 머리(← + "{닉네임}의 아지트")·방(높이 고정 `--azit-room-h`, 곧 올 기념품·흐린 그림 없음)·목록 칸 머리 "함께한 시즌"·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다.
+  - 배치(#543): 머리(← + "{닉네임}의 아지트")·방(높이 고정 `--azit-room-h`, 곧 올 기념품·흐린 그림 없음)·목록 칸 머리 "함께한 시즌"·목록(`ListArea`)은 문서와 함께 스크롤되고 머리와 아래 탭만 제자리다(12-24 #737).
     방 안 주인 말풍선(#552): 받은 뒤 `bubbles`가 있으면 주인 머리 위에 보인다(`SpeechBubble` advance: 여럿이면 4초마다 돌고, 말풍선 전체가 단추 하나(이름 "{닉네임}의 말풍선. 지금 {글}", #593)다. 누르면 다음 글, 누른 뒤엔 저절로 돌지 않는다. 쓰기 시트·멈춤 배지 없음).
     불러오는 중·실패·방문 불가·빈 목록·숨김 판은 비운다. 시즌 안 화면(`SeasonView`)에는 없다.
   - 시즌 하나(첫 응답 `seasons` 1개, `next_cursor` null) = 큰 카드: 이름·공개일·점선·첫 질문 한 줄·O의 답 두 줄·"{O}의 답 보기 ›".
     질문·답은 시즌 요약 + 답 목록(`author_nickname=O`) 두 요청으로 받는다(Q11-543b A). 받는 중·실패에는 질문·답 줄 없이 둔다(오류 줄 없음).
     시즌 여럿 = 작은 카드(높이 64, 이름·공개일·›): 아지트 조회 하나만 쓴다. 카드 전체가 링크 하나(시즌 안 화면).
   - 불러오기: `limit` 50(서버 기본값). `next_cursor`가 있으면 목록 맨 아래에 글자 버튼 "더 보기"(숫자 없음). 누르면 다음 쪽을 같은 목록 끝에 붙인다.
-  - 불러오는 중·실패: 방(같은 크기) + 목록 자리에 한 줄 / 한 줄 + "다시 시도하기". 방문 불가: 모든 404가 같은 한 줄 + ←, 방이 없다(이유를 말하지 않는다).
+  - 불러오는 중·실패: 방(같은 크기) + 뷰포트 가운데 점 셋(`ScreenDots`, 보이는 글 없음, #714) / 목록 자리에 한 줄 + "다시 시도하기". 방문 불가: 모든 404가 같은 "아직 못 보는 아지트"(`LockedAzit`, #714)이고 방이 없다(이유를 말하지 않는다).
   - 서버가 `nickname`을 저장된 모양으로 준다. 주소의 닉네임은 조회 키로 맞춘다(대소문자·띄어쓰기만 달라도 같은 방).
   아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { AzitWire } from '#lib/api/index.js';
+	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
@@ -22,6 +23,7 @@
 	import { loadAzit, loadOwnerAnswers, loadSummary } from './api';
 	import KeepsakeArt from './KeepsakeArt.svelte';
 	import ListArea from './ListArea.svelte';
+	import LockedAzit from './LockedAzit.svelte';
 	import { firstLines, type FirstLines } from './model';
 	import { messages } from './messages';
 	import { azitSeasonPath } from './path';
@@ -47,8 +49,6 @@
 	let seasons = $state<AzitWire['seasons']>([]);
 	let next = $state<string | null>(null);
 	let moreState = $state<'idle' | 'loading' | 'failed'>('idle');
-	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
-	let lateLoading = $state(false);
 
 	async function first() {
 		status = 'loading';
@@ -92,15 +92,6 @@
 		moreState = 'idle';
 	}
 
-	$effect(() => {
-		if (status !== 'loading') {
-			lateLoading = false;
-			return;
-		}
-		const t = setTimeout(() => (lateLoading = true), 400);
-		return () => clearTimeout(t);
-	});
-
 	// --- 큰 카드(시즌 하나)의 첫 질문·O의 답: 시즌 요약 + 답 목록. 받는 중·실패에는 줄 없이 둔다 ---
 	const one = $derived(status === 'ready' && seasons.length === 1 && next === null);
 	let lines = $state<FirstLines | null>(null);
@@ -140,16 +131,13 @@
 		`${s.title}, ${messages.revealDone(dayLabel(s.reveal_at))}. ${messages.viewAnswers(roomName)}`;
 </script>
 
+{#if status === 'hidden'}
+	<LockedAzit {nickname} {back} />
+{:else}
 <div class="screen surface-theme">
-	<BackHead label={messages.backLabel} onclick={back}>
-		{#if status !== 'hidden'}<h1>{roomName}<span>{messages.roomTitleSuffix}</span></h1>{/if}
+	<BackHead sticky label={messages.backLabel} onclick={back}>
+		<h1>{roomName}<span>{messages.roomTitleSuffix}</span></h1>
 	</BackHead>
-	{#if status === 'hidden'}
-		<main class="gone">
-			<p>{messages.notVisitable}</p>
-			<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
-		</main>
-	{:else}
 		<Room
 			keepsakes={azit?.keepsakes ?? []}
 			icon={azit?.icon ?? null}
@@ -207,27 +195,33 @@
 						<button type="button" class="btn line" onclick={() => (blocked ? blocked.retry() : void first())}>{commonMessages.retry}</button>
 					</div>
 				{:else}
-					<p class="note" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+					<ScreenDots delay={400} />
 				{/if}
 			</div>
 		{/if}
-	{/if}
+	
 </div>
+{/if}
 
 <style>
 	.screen {
 		display: flex;
 		flex-direction: column;
-		height: 100dvh;
-		overflow: hidden;
-		padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
+		/* 문서가 스크롤된다(12-24 #737). 머리와 아래 탭만 제자리에 있다 */
+		min-height: 100dvh;
 		background: var(--bg);
 		color: var(--on-bg);
 		--tx: var(--on-bg);
 	}
+	/* 어두운 바탕 위라 ← 는 흰색(#644) */
 	.screen :global(.bh) {
+		color: var(--on-bg);
 		flex: none;
 		padding: 0 var(--pad);
+	}
+	/* 머리는 문서를 스크롤해도 제자리(12-24 #737) */
+	.screen :global(.bh.sticky) {
+		background: var(--bg);
 	}
 	h1 {
 		flex: 1;
@@ -237,30 +231,10 @@
 		text-shadow: var(--title-shadow);
 		overflow-wrap: anywhere;
 	}
-	.gone {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 16px;
-		padding: 0 var(--pad);
-		text-align: center;
-		font: var(--t-body);
-		color: var(--on-bg-sub);
-	}
-	/* 불러오는 중·실패: 방 아래 남는 자리(목록 영역과 같은 자리) */
+	/* 실패(불러오는 중은 점만): 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {
 		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding: 20px var(--pad) 12px;
-	}
-	.note {
-		min-height: 24px;
-		font: var(--t-body);
-		color: var(--on-bg-sub);
-		text-align: center;
+		padding: 20px var(--pad) calc(12px + var(--tab-h) + env(safe-area-inset-bottom, 0px));
 	}
 	.failbox {
 		display: flex;
@@ -278,7 +252,9 @@
 		background: var(--paper);
 		color: var(--ink);
 		text-decoration: none;
-		box-shadow: var(--shadow);
+	}
+	.card:active {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.top {
 		display: flex;

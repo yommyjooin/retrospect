@@ -64,7 +64,7 @@
 | 남의 아지트 | 방 | `img` "{닉네임}의 아지트 방"(기존) | azit-layout |
 | 남의 아지트 | 말풍선(목록 하나) | 단추 아님(이름에 "말풍선"이 든 단추 없음, Tab 초점 안 감). 보이는 글이 방 그림 안. 화면 읽기는 그 글 한 번 | 시안 "내 것·남의 것", flows #593 planner 판단 |
 | 남의 아지트 | 말풍선(목록 여럿, #593) | `button` 하나, 이름 정확히 "{닉네임}의 말풍선. 지금 {보이는 글}", `aria-description` 정확히 "누르면 다음 말풍선이 보여요"(또는 `aria-describedby` 글). `aria-hidden`·`tabindex=-1` 없음. 클릭·Enter·Space = 다음 글 + 넘김 멈춤. 모든 글을 읽던 숨은 글 없음 | copy 10절, flows "멈춤 (#593)" |
-| 내 아지트 | 멈춤 배지(#593) | `button` 이름 정확히 "말풍선 멈추기"(⏸) / "말풍선 이어 보기"(▶), `aria-pressed` 없음, 48×48 이상, 말풍선 단추 밖(단추 안 단추 아님), 보이는 글 가운데보다 왼쪽·위 | copy 9절, flows "멈춤 배지", 시안 안 B |
+| 내 아지트 | 멈춤 배지(#593) | `button` 이름 정확히 "정지"(⏸) / "재생"(▶)(12-23 #714 R6, 앞 판 "말풍선 멈추기"/"말풍선 이어 보기"), `aria-pressed` 없음, 48×48 이상, 말풍선 단추 밖(단추 안 단추 아님), 보이는 글 가운데보다 왼쪽·위 | copy 9절, flows "멈춤 배지", 시안 안 B |
 | 쓰기 시트 | 틀 | `dialog` 이름 정확히 "말풍선 쓰기", `aria-modal="true"`, 글 "말풍선 쓰기"·"아지트에 방문한 사람에게 보여요." | copy 1절 |
 | 쓰기 시트 | 칸 | `textbox` 이름 정확히 "첫째 말풍선. 스무 글자까지"(둘째·셋째), 자리표시자 "하고 싶은 말", 글씨 16px 이상 | copy 2절, 시안 |
 | 쓰기 시트 | × | `button` 이름 정확히 "첫째 말풍선 지우기". 빈 칸이면 없음. 48×48 이상 | copy 3절 |
@@ -137,3 +137,57 @@
 4. 초점 순서 "방 아래 목록": 기념품 목록 없음이면 방 아래는 버튼 둘이다. 배지 다음 초점이 방 그림 아래에 있는지만 본다.
 5. 남의 방 단추 설명은 `aria-description`(flows 원문)을 먼저 보고, 없으면 `aria-describedby` 글을 받는다.
 6. WebKit은 기본 설정에서 Tab이 단추를 건너뛰어 Tab 순서·초점 고리 초점 테스트를 Chromium에서만 본다. Enter·Space는 `focus()`로 초점을 준 뒤 모든 브라우저에서 본다.
+
+## #644 말풍선 단추 자리(2026-12-21, test-designer)
+
+명세: flows 11 "말풍선 단추 자리 (12-21 #644)"(f74c819, PR #655), requirements azit "내 아지트 말풍선 단추 자리", ❓Q11-644b·Q11-644c 기본값 A.
+대표 12-21 2차: "내 아지트 말풍선 단추는, B-B · 안 B 우하, 아이콘 + 글자로 하되, "말풍선 편집"으로."
+
+바뀐 공개 이름(위 표보다 이 줄이 앞선다):
+
+| 화면 | 요소 | 셀렉터 | 근거 |
+|---|---|---|---|
+| 내 아지트 | 말풍선(아지트 말풍선·안내 말풍선) | 단추가 아니다. 이름 "말풍선 쓰기"·"말풍선 고치기…"인 단추가 어디에도 없다(`world.ts` `oldBubbleButton`). 말풍선 글은 단추·링크 안에 있지 않다. Tab 초점이 가지 않는다. 마우스·손가락으로 글을 누르면 쓰기 시트(`clickBubble`, `touchscreen.tap`) | flows "말풍선(내 아지트)" 표, Q11-644c A |
+| 내 아지트 | 말풍선 편집 단추 | `button` 이름 정확히 "말풍선 편집", 보이는 글자(`innerText`)에 "말풍선 편집", 안에 이름 있는 그림 없음, 48×48 이상, 방 그림(`img` "내 아지트 방") 안 오른쪽 아래(가운데가 방 오른쪽 절반·아래쪽 절반), 두 단추 중 맨 오른쪽. 판 보통 × 받음 × 닉네임 있음이면 목록 빔·하나·여럿·움직임 줄이기와 상관없이 있다. 불러오는 중·실패·닉네임 짓기 전·숨김 판·남의 방에는 없다 | flows 항목 표 |
+| 내 아지트 | 멈춤 단추(옛 멈춤 배지) | `button` 이름 "정지"/"재생", 보이는 글자 "정지"/"재생"(12-23 #714 R6: 대표 "내 아지트 멈춤 단추도 같게"에 "응". 앞 판 "말풍선 멈추기"/"멈추기"), 편집 단추 바로 왼쪽 같은 줄(세로로 겹침), 방 안 아래쪽 절반 | flows 항목 표, "멈춤 단추 글자" |
+| 내 아지트 | 초점 | Tab 순서 멈춤 단추 → 편집 단추 → 방 아래. 쓰기 시트를 닫으면(닫기·Esc·저장, 말풍선을 눌러 열었어도) 초점은 편집 단추. 초점이 있던 멈춤 단추가 없어지면(움직임 줄이기 켜짐) 편집 단추로 | flows "키보드와 초점" 1–5 |
+| 내 아지트 | 자리 고정·겹침 | 멈춤 단추가 생기거나 없어져도(움직임 줄이기, 하나로 저장) 편집 단추 자리 차이 1px 미만. 두 단추는 내 아이콘·말풍선 글·받은 기념품 그림과 겹치지 않는다(390·375·360×640·1280) | flows "자리 고정"·"겹침"·경계 "390·375·360·1280" |
+| 말풍선 | 그림자 | 보이는 글을 품은 요소에서 조상 5단계까지(요소·`::before`·`::after`) 처음 찾은 `box-shadow` 또는 `filter: drop-shadow`의 세로 거리가 2px(±0.25). 내 말풍선·안내 말풍선·남의 방 말풍선 | 12-22 system.md 3절 떠 있는 것 `--shadow` 2px(#691 조각 A, 12-21 #644 1차 "1px"을 덮음) |
+
+새 파일: `buttons.e2e.ts`(자리·모양·이름·보이는 조건·초점·터치·폭 넷), `shadow.e2e.ts`(그림자 2px, 12-22에 1px에서 바꿈).
+
+바꾼 기존 테스트(acceptance-change):
+- `mine.e2e.ts`: `my_bubble_is_one_button_named_edit_bubble_with_the_first_text_and_no_count` → `my_bubble_is_text_not_a_button_and_the_room_has_one_edit_button_named_bubble_edit`. `my_bubble_button_is_at_least_48px_tall` 지움(`buttons.e2e.ts` 48×48이 대신). `empty_azit_guide_is_one_button_named_write_bubble_while_either_guide_shows` → `empty_azit_guide_is_text_not_a_button_and_the_edit_button_stays_while_either_guide_shows`. `pressing_the_guide_opens_…` → `mouse_pressing_the_guide_opens_…`(글을 마우스로 누름). `pressing_my_bubble_opens_…` → `mouse_pressing_my_bubble_opens_…`. 움직임 줄이기 안내 누름도 글을 마우스로. 안내 단추 수 확인을 편집 단추 수 또는 옛 단추 없음으로.
+- `pause.e2e.ts`: `pause_badge_is_a_separate_48px_button_outside_the_bubble_button_at_its_top_left` → `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_at_the_room_bottom_right`. `the_guide_bubble_has_only_the_pause_badge_and_no_pencil_badge` → `the_guide_bubble_has_nothing_on_it_and_the_room_shows_the_pause_and_edit_buttons`. `keyboard_focus_order_is_bubble_then_badge_then_below_the_room` → `keyboard_focus_order_is_pause_then_edit_then_below_the_room`. `keyboard_focus_on_my_bubble_holds_the_text_and_moving_focus_to_the_badge_continues` → `my_bubble_takes_no_keyboard_focus_and_focus_on_the_two_buttons_does_not_hold_the_text`. 움직임 줄이기 안내 줄은 편집 단추가 있음을 본다. 시트를 여는 손잡이 `editButton`은 이제 "말풍선 편집" 단추다.
+- `sheet.e2e.ts`·`save.e2e.ts`: 빈 아지트에서 시트를 여는 길을 안내 단추 → 말풍선 편집 단추로. `saving_an_empty_list_…`는 안내 단추 대신 편집 단추 있음·옛 단추 없음.
+- `principles.e2e.ts`·`hidden.e2e.ts`·`visit.e2e.ts`: 안내 단추 없음 → 옛 말풍선 단추 없음.
+- `../azit-tab/room.e2e.ts` `room_has_nothing_to_tap_…`: 예외를 안내 단추 + 멈춤 배지 → 말풍선 편집 단추 + 멈춤 단추로.
+
+모호한 점(#644):
+1. 쓰기 시트 제목은 그대로 "말풍선 쓰기"로 본다(`sheet` 손잡이). 17절 C-644d: content-writer가 "말풍선 편집"에 맞추면 `copy.ts` `sheetTitle` 한 줄을 PM이 고친다.
+2. "방 바닥 오른쪽 아래 빈 곳"은 방 그림 상자 안, 가운데가 방 오른쪽 절반·아래쪽 절반으로 본다. 멈춤 단추의 가로 자리는 편집 단추 왼쪽만 본다(방 오른쪽 절반이어야 하는지 명세가 정하지 않았다).
+3. "다이어리 불러오는 중 × 불러오기 받음"(경계 표)은 #489 뒤 `GET /me/azit` 하나로 정해져 따로 생기지 않는다(위 모호한 점 1과 같다). 시험하지 않았다.
+4. "쓰기 시트가 열린 동안 두 단추를 누를 수 없다"(`aria-modal`)는 시험하지 않았다(#593과 같다).
+
+## 12-22 #677: 두 단추를 방 그림 아래로
+
+명세: 이슈 #677 PM 기본값 1(대표 12-22 "멈추기와 말풍선 편집 버튼을 아지트 섹션의 아래로"). 두 단추는 방 그림 바로 아래, 방 밖 한 줄, 오른쪽 맞춤(멈추기 왼쪽, 말풍선 편집 오른쪽, 사이 8px), 방과 시작하기 카드(목록) 사이. 모양·이름·초점(#644)은 그대로.
+
+허용 오차(test-designer 판단, `buttons.e2e.ts` `rowProblems`): 단추 위쪽 ≥ 방 아래쪽 − 1, 방 아래와 틈 ≤ 24, 편집 단추 오른쪽 끝은 방 오른쪽 끝 −24 ~ +1, 두 단추 사이 −1 ~ 16, 세로로 겹침(같은 줄).
+
+바꾼 테스트(acceptance-change):
+- `buttons.e2e.ts`: `edit_button_is_the_rightmost_of_the_two_at_the_room_bottom_right_inside_the_room` → `both_buttons_sit_in_one_row_right_below_the_room_outside_it_right_aligned_with_pause_on_the_left`. 폭 넷 `both_buttons_sit_inside_the_room_bottom_right_and_overlap_nothing_{id}` → `both_buttons_sit_in_one_row_right_below_the_room_above_the_list_and_overlap_nothing_{id}`(방 밖이라 아이콘·기념품·말풍선과 겹침 확인은 뺌, 첫 기념품 항목보다 위를 봄).
+- `buttons.e2e.ts` 새: `the_button_row_is_between_the_room_and_the_start_cards`, `with_one_bubble_the_edit_button_alone_keeps_the_right_end_below_the_room`.
+- `pause.e2e.ts`: `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_at_the_room_bottom_right` → `pause_button_is_a_separate_48px_button_just_left_of_the_edit_button_below_the_room`(방 아래쪽 절반 → 방 그림 아래).
+- 그대로 둔 것: "편집 단추 자리 그대로" 두 시험, 초점 순서(편집 단추 다음은 방 아래), 말풍선 위에 단추 없음.
+- 머리 닉네임(PM 기본값 2)은 대표가 시안을 먼저 보기로 해 쓰지 않았다(12-22).
+- 12-22 #677 뒤: "편집 단추 자리 그대로" 두 시험은 `settledBoxOf`로 잰다(글꼴 준비 뒤 150ms 사이 두 번 같은 값). 단추 줄이 방 아래 흐름 안이라 위쪽 배치가 끝나기 전에 재면 몇 px 다르다(webkit-390 병렬에서 8.4px 한 번). 멈춘 값끼리 비교라 실제 자리 옮김은 그대로 잡힌다.
+
+## 12-22 #691: 안내 말풍선 한 번 재생·멈춤 단추 조건·쓰기 안내 숨김
+
+명세: flows 11 "안내 말풍선의 한 번 재생 (12-22 #691)", "쓰기 안내 숨김 (12-22 #691)", 멈춤 단추 보이는 조건(목록 여럿만). 대표 원문 "a로 하고"(Q11-691a A), "이어보기/멈추기 버튼은, 내 아지트에서만, 말풍선 편집했고 여러개 있을 때 보이기". 새 시험은 `../azit-691/`.
+
+바꾼 기존 테스트(acceptance-change):
+- `mine.e2e.ts`: `empty_azit_guide_alternates_keepsake_guide_then_write_guide_forever` → `empty_azit_guide_plays_once_keepsake_guide_then_write_guide_and_stays_on_the_write_guide`(①→② 한 번 뒤 쓰기 안내에 섬).
+- `pause.e2e.ts`: `pause_badge_is_shown_when_the_bubble_moves_{id}` → `pause_badge_is_shown_when_there_are_two_or_more_bubbles_{three-bubbles,two-bubbles}`(안내 말풍선 두 줄을 뺌, `../azit-691/play.e2e.ts` `pause_button_is_absent_…`가 대신). `the_guide_bubble_has_nothing_on_it_and_the_room_shows_the_pause_and_edit_buttons` → `the_guide_bubble_has_nothing_on_it_and_the_room_shows_only_the_edit_button`. 지움: `the_write_guide_bobs_until_the_badge_is_pressed_and_bobs_again_after_resume`, `the_badge_itself_does_not_bob_with_the_guide`, `pausing_the_two_guides_stops_both_the_text_change_and_the_bob`(안내 말풍선에 멈춤 단추가 없다). `while_badge_paused_clearing_all_stands_the_guide_on_its_first_text_without_bob` → `while_badge_paused_clearing_all_hides_the_write_guide_leaves_the_keepsake_guide_standing_and_removes_the_pause_button`(멈춤 경계 12-22 줄, 다시 여럿 저장하면 ▶). `mouse_over_the_guide_holds_the_text_but_not_the_bob`: 흔들림을 재는 시간을 2.7초 → 2초(흔들림은 나타난 뒤 4.8초까지).
+- `save.e2e.ts`: `saving_an_empty_list_clears_brings_the_two_guides_back_and_shows_the_cleared_toast` → `saving_an_empty_list_clears_shows_the_cleared_toast_and_leaves_only_the_keepsake_guide_standing`(0개 저장 = 쓰기 안내 숨김).

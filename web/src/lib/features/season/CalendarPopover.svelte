@@ -160,7 +160,7 @@
 		color: var(--ink);
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
-		box-shadow: 0 3px 0 var(--ink);
+		box-shadow: var(--shadow);
 		outline: none;
 	}
 	@media (prefers-reduced-motion: no-preference) {
@@ -198,7 +198,7 @@
 		cursor: pointer;
 	}
 	.nav:hover {
-		background: var(--cta-soft, #ffe9d2);
+		background: var(--cta-soft);
 	}
 	.week,
 	.row {
@@ -231,7 +231,7 @@
 		cursor: pointer;
 	}
 	.day:hover:not(.off):not(.sel) {
-		background: var(--cta-soft, #ffe9d2);
+		background: var(--cta-soft);
 	}
 	.day:focus-visible {
 		outline: 3px dashed var(--link);

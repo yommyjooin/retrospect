@@ -1,7 +1,15 @@
 // 흐름 02 화면을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·시안 문구만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 흐름 01과 같은 이름(트리, 질문 시트, 질문 줄, 글쓰기, 토스트)은 flow-01/helpers.ts에서 가져온다.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { exactly, openMyAnswerEditor, paper, questionSheet, tree } from '../flow-01/helpers';
+import {
+	BEFORE_REVEAL_NOW,
+	SAME_YEAR_REVEAL_AT,
+	exactly,
+	openMyAnswerEditor,
+	paper,
+	questionSheet,
+	tree
+} from '../flow-01/helpers';
 import { CODE, type Question } from './fake-api';
 
 export {
@@ -43,8 +51,8 @@ export const privateRow = (p: Page, x: Question) =>
 
 /** 마당 머리 ←(flows 2 "마당 구성") */
 export const backButton = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
-/** 초대 링크 보내기: 마당 머리 공유 버튼(aria-label)과 [함께한 사람] 맨 아래 버튼이 같은 이름이다 */
-export const inviteButtons = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+/** 초대장 보내기(#737, 앞 이름 "초대 링크 보내기"): 마당 머리 공유 버튼(aria-label)과 [함께한 사람] 맨 아래 버튼이 같은 이름이다 */
+export const inviteButtons = (p: Page) => p.getByRole('button', { name: '초대장 보내기', exact: true });
 /** 고치기 글쓰기의 닫기(4-1). #479 뒤 내 답 읽기로 돌아간다(문구 7a, 앞 판 "고치지 않고 닫기") */
 export const closeWithoutEditing = (p: Page) =>
 	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });
@@ -75,12 +83,26 @@ export const personRow = (p: Page, nickname: string) =>
 /** 글쓰기 띠 "남기지 못했어요. 다시 남겨 주세요."(3-4) */
 export const LEAVE_FAILED = /남기지 못했어요\.\s*다시 남겨 주세요\./;
 
-/** 마당 말풍선(1-2, 2-5): 닉네임 + "답은 12월 25일에 함께 공개돼요"만 든 요소 */
+export { pinDeviceClock } from '../flow-01/helpers';
+
+/**
+ * 공개일 글자("12월 25일")를 보는 시험의 고정 시각(#717). installApi 옵션에 펼쳐 넣고, 페이지를 열기 전에 pinDeviceClock(page)을 부른다.
+ * 기본 공개일(nextChristmas)은 실제 날짜로 정해져 서울 12-23부터 다음 해가 되고, 화면 날짜는 0-16 규칙으로 "2027년 12월 25일"이 된다.
+ * 서버 시계도 기기와 같은 공개 전 때(서울 2026-12-20 12:00)에 둔다. 실제 날짜가 공개일을 넘어도 가짜 서버가 공개 후로 바꾸지 않게.
+ */
+export const SAME_YEAR_BEFORE_REVEAL = {
+	revealAt: SAME_YEAR_REVEAL_AT,
+	clock: () => new Date(BEFORE_REVEAL_NOW)
+} as const;
+
+/** 마당 말풍선(1-2, 2-5): 닉네임 + "답은 12월 25일에 함께 공개돼요"만 든 요소. 공개일이 서울 2026-12-25이고 기기가 같은 해일 때(SAME_YEAR_BEFORE_REVEAL) */
 export const personBubble = (p: Page, nickname: string) =>
 	p
 		.locator('*')
 		.filter({
-			hasText: new RegExp(`^\\s*${nickname}\\s*(\\(나\\))?\\s*답은 12월 25일에 함께 공개돼요\\.?\\s*$`)
+			// #714 2차: 닉네임 줄이 아지트 링크가 되어 닉네임 뒤에 짧은 글(› 등)이 붙을 수 있다(11 "공개 전 말풍선과 누르기").
+			// 가짜 공개일이 다음 해(12-23 이후 실행)면 연도가 붙는다(#459)
+			hasText: new RegExp(`^\\s*${nickname}\\s*(\\(나\\))?.{0,20}?\\s*답은 (\\d{4}년 )?12월 25일에 함께 공개돼요\\.?\\s*$`)
 		})
 		.last();
 
@@ -114,6 +136,22 @@ export async function expectBackInYard(page: Page): Promise<void> {
 	await expect(paper(page)).toBeHidden();
 	await expect(questionSheet(page)).toBeHidden();
 	await expect(tree(page)).toBeVisible();
+}
+
+/** 12-24 #737 F4: 남긴 뒤 글쓰기만 닫히고 질문 시트가 그대로 보인다. 이어서 그 시트를 보는 시험이 쓴다(트리를 다시 누르지 않는다) */
+export async function expectOnSheet(page: Page): Promise<void> {
+	await expect(paper(page)).toBeHidden();
+	await expect(questionSheet(page), '남긴 뒤 질문 시트에 머문다(#737 F4)').toBeVisible();
+}
+
+/**
+ * 12-24 #737 F4(flows 03 "남긴 뒤 가는 곳"): 남기기·고쳐 저장·나만 보는 답 저장·다시 남기기 성공 뒤 글쓰기만 닫히고 질문 시트에 머문다.
+ * 뒤로 한 번이 시트를 닫아 마당으로 간다. 그 뒤 마당을 보는 앞 판 시험이 이어 쓸 수 있게 마당까지 간다.
+ */
+export async function expectOnSheetThenBackToYard(page: Page): Promise<void> {
+	await expectOnSheet(page);
+	await page.evaluate(() => history.back());
+	await expectBackInYard(page);
 }
 
 /** 입력칸 글을 모두 지우고 새 글을 친다 */

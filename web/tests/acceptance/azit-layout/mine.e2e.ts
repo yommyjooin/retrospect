@@ -1,5 +1,5 @@
-// 내 아지트 방 화면 배치 (가) 2차(#543): 방 크기는 기념품 0·1·여러 개, 불러오는 중·실패에서 같다, 목록 영역만 스크롤(❓Q11-543a 기본값 A, PM 판단 12-18),
-// 목록 영역 접근성, 넘침일 때만 더 있다는 그림자, 같은 탭 다시 누름 → 목록 맨 위, 곧 올 기념품 그림만 blur(4px)(테두리·글은 또렷, 칸은 aria-hidden).
+// 내 아지트 방 화면 배치 (가) 2차(#543): 방 크기는 기념품 0·1·여러 개, 불러오는 중·실패에서 같다. 12-24 #737(11-1–11-6, C-737l): 문서 스크롤
+// (앞 판 "목록 영역만 스크롤"·목록 tabindex·그림자를 덮음), 목록 영역 접근성, 같은 탭 다시 누름 → 문서 맨 위, 곧 올 기념품 그림만 blur(4px)(테두리·글은 또렷, 칸은 aria-hidden).
 // 명세: docs/design/flows/11-azit-diary.md "아지트 배치 (가) 2차: 공통과 내 아지트"(공통 상태 이름, 방 화면 공통 배치, 화면 폭 표,
 // 내 아지트 배치, 곧 올 기념품 흐림, 내 아지트 경계), "기념품 목록의 항목" 표 "그림" 줄.
 // 가짜 API는 ../azit-tab/fake-api.ts(#489, 계약 GET /me/azit 모양), 지금 = 서울 2026-12-20 낮.
@@ -11,8 +11,10 @@ import {
 	TOL,
 	blurFilters,
 	boxOf,
-	expectDocumentDoesNotScroll,
+	docScroll,
+	expectLastItemAboveTabsAtBottom,
 	expectListAreaBetweenHeaderAndTabs,
+	expectNoInnerListScroll,
 	expectShade,
 	fixedBoxes,
 	fixedProblems,
@@ -24,9 +26,10 @@ import {
 	roomColumnFor,
 	roomHeightFor,
 	sameBox,
-	scrollListTo,
+	scrollDocumentTo,
 	waitFrames
 } from './helpers';
+import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -39,13 +42,19 @@ const BUBBLE = '시즌에 답을 남기면 기념품이 도착해요';
 
 /** 곧 올 것 하나 + 받은 것 열둘(2025–2014) = 열세 항목. 390×844·360×740 모두 넘친다 */
 const MANY: MyKeepsake[] = [upcoming(XMAS), ...Array.from({ length: 12 }, (_, i) => received(2025 - i))];
-/** 곧 올 것 하나 + 받은 것 하나 = 두 항목. 넘치지 않는다 */
+/** 곧 올 것 하나 + 받은 것 하나 = 두 항목 */
 const TWO: MyKeepsake[] = [upcoming(XMAS), received(2025)];
+/**
+ * 받은 것 하나 = 한 항목. 모든 폭에서 목록 영역에 든다. 12-22 #677: 단추 줄(56px)이 방 아래로 와서 360×740은 영역이 145px라
+ * 두 항목(174px)이 넘친다(PM 판단: 받아들임). "넘치지 않는 경우"는 한 항목으로 본다
+ */
+const FITS: MyKeepsake[] = [received(2025)];
 
+/** 이름 줄(글이 정확히 기념품 이름인 요소)을 품은 항목. 12-22 #691 엽서 카드는 소인에 해가 보이는 글로 있어 항목 글이 이름으로 시작하지 않을 수 있다 */
 const itemOf = (p: Page, name: string) =>
 	myList(p)
 		.getByRole('listitem')
-		.filter({ hasText: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+		.filter({ has: p.getByText(name, { exact: true }) });
 
 /** 방이 보이고, 목록 없음이면 말풍선, 아니면 목록의 항목이 다 보일 때까지 */
 async function waitMine(page: Page, keepsakes: MyKeepsake[]): Promise<void> {
@@ -111,7 +120,7 @@ test.describe('room size does not depend on the number of keepsakes', () => {
 		const loaded = await boxOf(myRoom(page), '방(받은 뒤)');
 		api.on('GET /me/azit', (_c, a) => ({ ...a.meAzit(), delayMs: 3000 }));
 		await page.goto('/azit');
-		await expect(page.getByText('불러오는 중…', { exact: true })).toBeVisible();
+		await expect.poll(() => spokenHas(page, LOADING_SPOKEN), { message: '불러오는 중(#714 R1: 화면 읽기 글)' }).toBe(true);
 		const loading = await boxOf(myRoom(page), '방(불러오는 중)');
 		expect(sameBox(loaded, loading), `받은 뒤 ${fmt(loaded)} / 불러오는 중 ${fmt(loading)}`).toBe(true);
 		api.on('GET /me/azit', () => ({ status: 503, body: { error: 'unavailable' } }));
@@ -131,73 +140,90 @@ test.describe('room size does not depend on the number of keepsakes', () => {
 	});
 });
 
-test.describe('only the list area scrolls', () => {
-	test('scrolling_the_keepsake_list_to_the_end_keeps_the_room_list_header_and_tabs_in_place', async ({ page }) => {
+// 12-24 #737(flows 11 "방 화면 공통 배치" 문서 스크롤, 시험 11-1–11-6, C-737l acceptance-change): 앞 판 "목록 영역만 스크롤"·
+// 목록 tabindex·그림자를 덮는다. 머리와 아래 탭만 고정, 방·칸 머리·목록은 문서와 함께 지나간다.
+test.describe('the room screen scrolls as one document (11-5)', () => {
+	test('scrolling_the_document_to_the_end_keeps_only_the_head_and_tabs_in_place_and_moves_the_room_up', async ({
+		page
+	}) => {
+		// 11-3
 		await openMine(page, MANY);
 		const list = myList(page);
+		const title = await boxOf(page.getByRole('heading', { level: 1, name: '나의 아지트' }), '머리 제목');
 		const before = await fixedBoxes(page, myRoom(page), list);
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top, '목록 영역이 스크롤됐다').toBeGreaterThan(0);
+		await scrollDocumentTo(page, 'bottom');
+		expect((await docScroll(page)).scrollY, '문서가 스크롤됐다').toBeGreaterThan(0);
 		await expect(itemOf(page, keepsakeName(2014))).toBeInViewport();
 		const after = await fixedBoxes(page, myRoom(page), list);
-		expect(fixedProblems(before, after)).toEqual([]);
-		await expectDocumentDoesNotScroll(page, '목록 끝까지 스크롤 뒤');
+		expect(fixedProblems(before, after), '아래 탭 그대로').toEqual([]);
+		const titleAfter = await boxOf(page.getByRole('heading', { level: 1, name: '나의 아지트' }), '머리 제목');
+		expect(sameBox(title, titleAfter), `머리 ${fmt(title)} → ${fmt(titleAfter)}`).toBe(true);
+		expect(after.room.y, '방은 위로 지나간다').toBeLessThan(before.room.y - TOL);
+		expect(after.header.y, '목록 칸 머리도 위로 지나간다').toBeLessThan(before.header.y - TOL);
+		await expectNoInnerListScroll(page, '문서 끝까지 스크롤 뒤');
 	});
 
-	test('mouse_wheel_over_the_keepsake_list_scrolls_the_list_and_not_the_document', async ({ page }) => {
+	test('mouse_wheel_over_the_keepsake_list_scrolls_the_document', async ({ page }) => {
 		await openMine(page, MANY);
-		const list = myList(page);
-		const room = await boxOf(myRoom(page), '방');
-		const lb = await boxOf(list, '목록 영역');
-		await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
+		const lb = await boxOf(myList(page), '목록 영역');
+		await page.mouse.move(lb.x + lb.width / 2, Math.min(lb.y + 40, 700));
 		await page.mouse.wheel(0, 400);
-		await expect.poll(async () => (await listScroll(list)).top).toBeGreaterThan(0);
-		expect(sameBox(room, await boxOf(myRoom(page), '방'))).toBe(true);
-		await expectDocumentDoesNotScroll(page, '목록 위 휠 뒤');
+		await expect.poll(async () => (await docScroll(page)).scrollY).toBeGreaterThan(0);
+		await expectNoInnerListScroll(page, '목록 위 휠 뒤');
 	});
 
-	test('document_is_exactly_the_screen_high_in_every_list_state', async ({ page }) => {
+	test('the_keepsake_list_has_no_inner_scroll_in_every_list_state', async ({ page }) => {
+		// 11-4: 목록 요소의 scrollHeight = clientHeight
 		const api = await openMine(page, []);
-		await expectDocumentDoesNotScroll(page, '목록 없음');
+		await expectNoInnerListScroll(page, '목록 없음');
 		await reopenMine(page, api, TWO);
-		await expectDocumentDoesNotScroll(page, '둘');
+		await expectNoInnerListScroll(page, '둘');
 		await reopenMine(page, api, MANY);
-		await expectDocumentDoesNotScroll(page, '여럿');
+		await expectNoInnerListScroll(page, '여럿');
+		const l = await listScroll(myList(page));
+		expect(l.scrollHeight, '목록 요소 scrollHeight = clientHeight').toBeLessThanOrEqual(l.clientHeight + TOL);
 	});
 
-	test('keepsake_list_area_runs_from_below_its_header_down_to_the_top_of_the_tabs', async ({ page }) => {
+	test('keepsake_list_starts_below_its_header_and_the_last_keepsake_ends_above_the_tabs_at_the_bottom', async ({
+		page
+	}) => {
+		// 11-1·11-2(내 아지트판)
 		await openMine(page, MANY);
 		await expectListAreaBetweenHeaderAndTabs(page, myList(page), myRoom(page));
+		await expectLastItemAboveTabsAtBottom(page, myList(page), '기념품 열셋');
 	});
 
-	test('keepsake_list_overflows_only_when_the_items_are_taller_than_the_area', async ({ page }) => {
-		const api = await openMine(page, TWO);
-		const fit = await listScroll(myList(page));
-		expect(fit.scrollHeight, '두 항목은 영역 안에 든다').toBeLessThanOrEqual(fit.clientHeight + TOL);
+	test('the_document_overflows_only_when_the_page_is_taller_than_the_screen', async ({ page }) => {
+		const api = await openMine(page, FITS);
+		const fit = await docScroll(page);
+		expect(fit.scrollHeight, '한 항목은 문서가 화면 안에 든다').toBeLessThanOrEqual(fit.innerHeight + TOL);
 		await reopenMine(page, api, MANY);
-		const over = await listScroll(myList(page));
-		expect(over.scrollHeight, '열세 항목은 넘친다').toBeGreaterThan(over.clientHeight + TOL);
+		const over = await docScroll(page);
+		expect(over.scrollHeight, '열세 항목은 문서가 넘친다').toBeGreaterThan(over.innerHeight + TOL);
 	});
 
-	test('tapping_the_azit_tab_again_brings_the_list_back_to_the_top_and_keeps_the_room', async ({ page }) => {
+	test('tapping_the_azit_tab_again_brings_the_document_back_to_the_top_with_the_room_showing', async ({ page }) => {
+		// 11-6
 		await openMine(page, MANY);
-		const list = myList(page);
 		const room = await boxOf(myRoom(page), '방');
-		await scrollListTo(list, 'bottom');
-		expect((await listScroll(list)).top).toBeGreaterThan(0);
+		await scrollDocumentTo(page, 'bottom');
+		expect((await docScroll(page)).scrollY).toBeGreaterThan(0);
 		await tabLink(page, '아지트').click();
-		await expect.poll(async () => (await listScroll(myList(page))).top).toBeLessThanOrEqual(TOL);
+		await expect.poll(async () => (await docScroll(page)).scrollY).toBeLessThanOrEqual(TOL);
+		await expect(myRoom(page)).toBeInViewport();
 		expect(sameBox(room, await boxOf(myRoom(page), '방'))).toBe(true);
-		await expectDocumentDoesNotScroll(page, '같은 탭 다시 누름 뒤');
 	});
 });
 
 test.describe('keepsake list accessibility', () => {
-	test('keepsake_list_is_a_focusable_list_named_after_its_header_with_a_listitem_per_keepsake', async ({ page }) => {
+	test('keepsake_list_is_a_list_named_after_its_header_with_a_listitem_per_keepsake_and_takes_no_tab_focus', async ({
+		page
+	}) => {
+		// 11-4: 목록 영역은 Tab 초점을 받지 않는다(12-24, 앞 판 tabindex="0")
 		await openMine(page, TWO);
 		const list = myList(page);
 		await expect(list).toHaveCount(1);
-		await expect(list).toHaveAttribute('tabindex', '0');
+		expect(await list.getAttribute('tabindex'), '목록 영역에 tabindex 없음').toBeNull();
 		await expect(list.getByRole('listitem')).toHaveCount(2);
 		await expect(itemOf(page, keepsakeName(2026))).toHaveCount(1);
 		await expect(itemOf(page, keepsakeName(2025))).toHaveCount(1);
@@ -208,33 +234,27 @@ test.describe('keepsake list accessibility', () => {
 		await expect(myList(page)).toHaveCount(0);
 	});
 
-	test('keyboard_focus_on_the_keepsake_list_scrolls_it_with_page_down', async ({ page }) => {
+	test('page_down_scrolls_the_document', async ({ page }) => {
 		await openMine(page, MANY);
-		const list = myList(page);
-		await list.focus();
-		await expect(list).toBeFocused();
+		await page.locator('body').focus();
 		await page.keyboard.press('PageDown');
-		await expect.poll(async () => (await listScroll(list)).top).toBeGreaterThan(0);
-		await expectDocumentDoesNotScroll(page, 'PageDown 뒤');
+		await expect.poll(async () => (await docScroll(page)).scrollY).toBeGreaterThan(0);
+		await expectNoInnerListScroll(page, 'PageDown 뒤');
 	});
 });
 
-test.describe('there-is-more shading', () => {
-	test('overflowing_keepsake_list_at_the_top_is_shaded_only_at_the_bottom_edge', async ({ page }) => {
-		await openMine(page, MANY);
-		await expectShade(page, myList(page), { top: false, bottom: true }, '맨 위');
-	});
-
-	test('overflowing_keepsake_list_at_the_bottom_is_shaded_only_at_the_top_edge', async ({ page }) => {
-		await openMine(page, MANY);
-		await scrollListTo(myList(page), 'bottom');
-		await expectShade(page, myList(page), { top: true, bottom: false }, '맨 아래');
-	});
-
-	test('keepsake_list_that_fits_has_no_shading', async ({ page }) => {
-		await openMine(page, TWO);
-		await expectShade(page, myList(page), { top: false, bottom: false }, '넘침 아님');
-	});
+test.describe('no there-is-more shading (11-4)', () => {
+	for (const [id, where] of [
+		['top', 'top'],
+		['middle', 'middle'],
+		['bottom', 'bottom']
+	] as const) {
+		test(`keepsake_list_has_no_shading_with_the_document_at_the_${id}`, async ({ page }) => {
+			await openMine(page, MANY);
+			await scrollDocumentTo(page, where);
+			await expectShade(page, myList(page), { top: false, bottom: false }, id);
+		});
+	}
 });
 
 test.describe('upcoming keepsake blur', () => {

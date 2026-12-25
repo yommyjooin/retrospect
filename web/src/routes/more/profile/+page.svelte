@@ -13,7 +13,6 @@
 	import { untrack } from 'svelte';
 	import { stayingHere } from '../../session-here';
 	import { SessionGate } from '../../session-gate.svelte';
-	import { diaryMessages } from '#lib/features/diary/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 
 	let fromMore = $state(false);
@@ -72,5 +71,5 @@
 {#if gate.ready}
 	<ProfileEdit onleave={leave} onunauthorized={unauthorized} />
 {:else}
-	<Loading label={diaryMessages.loading} background="var(--paper)" />
+	<Loading dots={1000} background="var(--paper)" />
 {/if}

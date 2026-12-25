@@ -37,3 +37,7 @@
 
 1. 마당 글쓰기가 열린 동안 질문 시트를 DOM에 남기는지 명세가 정하지 않는다(지금은 없앤다). 테스트는 남아 있으면 `inert`인지만 본다.
 2. WebKit은 접근성 트리를 읽는 API가 없어 포커스 판단만 본다. 구현 뒤 로컬 webkit-390에서 이 폴더는 모두 통과했고(12-16 frontend-dev·QA), CI WebKit 목록(`ci.yml` web-e2e-webkit)에 넣었다.
+
+## #691 acceptance-change (test-designer 12-22)
+
+12-22 대표 "답화면 A1"(#691): 머리 [고치기]가 없고 글 칸을 눌러 고친다. 고칠 때 머리 알약은 바뀐 글이 생긴 뒤 "저장"(보이는 답도, Q3-691a B)이고, 바뀐 글 없이 닫기 ×·Esc·뒤로를 누르면 글쓰기가 닫힌다(Q3-691d A). 다이어리 ⋯ "고치기"로 연 글쓰기는 처음부터 "저장"이다(Q3-691c A). 이 폴더에서 바꾼 테스트와 앞 이름은 `../my-answer/README.md` "#691" 절 "acceptance-change" 표에 있다. 명세: `docs/design/flows/03-answer.md` "글 칸을 눌러 고치기".

@@ -284,10 +284,9 @@ def test_the_real_data_file_is_valid_and_keeps_the_contract_table() -> None:
     options = _load_season_options(_FILE)
     sets = {s["key"]: s for s in options["question_sets"]}
     assert list(sets) == ["year_end", "n_day_challenge", "relationship", "custom"]
-    assert [q["zone"] for q in sets["year_end"]["questions"]] == ["past"] * 4 + [
-        "present",
-        "future",
-    ]
+    assert [q["zone"] for q in sets["year_end"]["questions"]] == (
+        ["past"] * 5 + ["present"] * 3 + ["future"] * 4
+    )
     assert [q["zone"] for q in sets["relationship"]["questions"]] == (
         ["past"] * 3 + ["present"] * 2 + ["future"]
     )
@@ -342,8 +341,8 @@ _BAD: dict[str, Any] = {
     "empty-text": _break_set("year_end", questions=[{"text": "", "zone": "past"}]),
     "too-long": _break_set("year_end", questions=[{"text": "가" * 201, "zone": "past"}]),
     "forbidden-char": _break_set("year_end", questions=[{"text": "가\x00", "zone": "past"}]),
-    "eleven": _break_set(
-        "year_end", questions=[{"text": f"질문 {n}", "zone": "present"} for n in range(11)]
+    "thirty-one": _break_set(
+        "year_end", questions=[{"text": f"질문 {n}", "zone": "present"} for n in range(31)]
     ),
     "unavailable-with-questions": _break_set(
         "n_day_challenge", questions=[{"text": "가", "zone": "past"}]
@@ -371,3 +370,14 @@ def test_the_error_names_the_set_and_never_the_text(tmp_path: Path) -> None:
     with pytest.raises(ValueError) as info:
         _load_season_options(_write(tmp_path, data))
     assert "year_end[1]" in str(info.value) and "비밀" not in str(info.value)
+
+
+def test_a_set_of_exactly_thirty_questions_starts_the_server(tmp_path: Path) -> None:
+    """상한은 30이다(#768, `POST /seasons`의 공개 전 질문 상한). 30개는 통과하고 31개는 위
+    `thirty-one`이 막는다."""
+    zones = ["past"] * 10 + ["present"] * 10 + ["future"] * 10
+    data = _break_set(
+        "year_end", questions=[{"text": f"질문 {n}", "zone": z} for n, z in enumerate(zones)]
+    )
+    options = _load_season_options(_write(tmp_path, data))
+    assert len(options["question_sets"][0]["questions"]) == 30

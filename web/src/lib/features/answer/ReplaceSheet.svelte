@@ -1,9 +1,11 @@
 <!--
   바꿔 남기기 확인 시트(#458 Q3-458b, 12-17 대표 "2로 하고", flows 3절 "바꿔 남기기 확인 시트", 문구 14·15, design/current/my-answer-479.md 7절).
   - 불러온 고치기([불러와 고치기]로 연 고치기)에서 본문을 보내기 전에 뜬다. 전에 남긴 답이 이 글로 바뀐다는 것을 묻는다.
-  - 제목: 보이는 답 "전에 남긴 답이 이 글로 바뀌어요. 남길까요?" / 나만 보는 답 "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?". 보조 줄 "바뀌기 전의 답은 다시 볼 수 없어요."
-  - 주 버튼(강조) "계속 고치기", 보조 버튼 "남기기"(나만 보는 답 "저장"). 열리면 "계속 고치기"에 포커스. 위험 색 없음(시안 7절).
-  - 닫기 ×·가림막·Esc·뒤로는 "계속 고치기"와 같다(onkeep): 아무것도 보내지 않는다.
+  - 제목(12-22 #691, 머리 알약이 "저장"): 보이는 답 "전에 남긴 답이 이 글로 바뀌어요. 저장할까요?" / 나만 보는 답 "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?" /
+    나만 보는 답의 아래 줄 "다시 남기기" 길은 누른 링크와 같은 동사("…남길까요?", 버튼 "남기기"). 보조 줄 "바뀌기 전의 답은 다시 볼 수 없어요."
+  - 주 버튼(강조) "이어서 하기", 보조 버튼 "저장"("다시 남기기" 길은 "남기기"). 열리면 "이어서 하기"에 포커스. 위험 색 없음(시안 7절).
+  - 높이는 내용 맞춤(`size="fit"`, system.md 6절).
+  - 닫기 ×·가림막·Esc·뒤로는 "이어서 하기"와 같다(onkeep): 아무것도 보내지 않는다.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -11,16 +13,16 @@
 	import { messages } from './messages';
 
 	type Props = {
-		/** 나만 보는 답을 고치고 있다(제목·버튼 글자만 다르다) */
-		privateAnswer: boolean;
+		/** 어느 길인가(제목·버튼 글자만 다르다): 보이는 답 고치기 / 나만 보는 답 고치기 / 나만 보는 답의 "다시 남기기" */
+		variant: 'save' | 'private' | 'leave_again';
 		busy: boolean;
 		/** "남기기"·"저장" */
 		onconfirm: () => void;
-		/** "계속 고치기"·닫기 ×·가림막·Esc·뒤로 */
+		/** "이어서 하기"·닫기 ×·가림막·Esc·뒤로 */
 		onkeep: () => void;
 	};
 
-	let { privateAnswer, busy, onconfirm, onkeep }: Props = $props();
+	let { variant, busy, onconfirm, onkeep }: Props = $props();
 
 	let keepBtn = $state<HTMLButtonElement>();
 	// Sheet는 열면 닫기 ×에 포커스를 둔다. 주 버튼이 그 뒤에 받는다
@@ -36,12 +38,20 @@
 	}
 </script>
 
-<Sheet title={privateAnswer ? messages.replaceTitlePrivate : messages.replaceTitle} onclose={onkeep}>
+<Sheet
+	title={variant === 'private'
+		? messages.replaceTitlePrivate
+		: variant === 'leave_again'
+			? messages.replaceTitleLeaveAgain
+			: messages.replaceTitle}
+	size="fit"
+	onclose={onkeep}
+>
 	<div class="fit">
 		<p class="lead">{messages.replaceSub}</p>
 		<button type="button" class="btn primary" bind:this={keepBtn} onclick={onkeep}>{messages.discardKeep}</button>
 		<button type="button" class="btn line" class:pressed={busy} aria-disabled={busy} onclick={confirm}
-			>{privateAnswer ? messages.replaceSave : messages.replaceLeave}</button
+			>{variant === 'leave_again' ? messages.replaceLeave : messages.replaceSave}</button
 		>
 	</div>
 </Sheet>

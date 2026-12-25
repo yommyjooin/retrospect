@@ -7,6 +7,7 @@ import {
 	holdNext,
 	installSharedApi,
 	loginByPhone,
+	NOW,
 	OWNER_NICKNAME,
 	otpField,
 	pathname,
@@ -29,7 +30,7 @@ test.describe('login waiting for a new check gives up after 20s (contract 7)', (
 	}) => {
 		const api = await installSharedApi(context, { loggedIn: false, nickname: OWNER_NICKNAME, isNewUser: false, seasons: [{}] });
 		const a = await context.newPage();
-		await a.clock.install();
+		await a.clock.install({ time: NOW });
 		await a.goto('/');
 		await expect(phoneLogin(a)).toBeVisible();
 		const b = await context.newPage();

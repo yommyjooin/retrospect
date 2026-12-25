@@ -1,0 +1,73 @@
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #754), 2026-12-25. 상태: 유효.
+
+# 인수 테스트: 열어 둔 마당에서 로그인이 바뀔 때 (#754)
+
+이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
+
+명세: `docs/design/flows/login-change-754.md`. PM 결정: Q1-754a A(혼자 시즌은 링크 오류 화면), Q1-754b A(시트와 글은 두고, 연출은 다음 진입). Q1-754d B(다른 탭의 로그인을 아는 순간 주인이 다른 글을 지움). Q1-754c는 범위 밖이다.
+
+실행(`web/`): `npx playwright test tests/acceptance/login-change --project=chromium-390 --workers=1`
+
+## 문장 ↔ 테스트
+
+| 문장                                                                 | 테스트                                                                                                                                                                                                                            |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1                                                                    | `leave-login` `s01_*__{before_reveal,after_reveal_seen}`                                                                                                                                                                          |
+| 2                                                                    | `leave-login` `s02_*__{before_reveal,after_reveal_unseen}`                                                                                                                                                                        |
+| 3                                                                    | `leave-login` `s03_*`. 503 없이 남긴 뒤의 연출·뒤로 가기·토스트 한 번은 `../history-entries/participant-leave-back.e2e.ts`                                                                                                        |
+| 4                                                                    | `leave-login` `s04_*`. 카카오는 `../history-entries/kakao-leave-unfinished.e2e.ts`                                                                                                                                                |
+| 5                                                                    | 여기서 쓰지 않는다. `../history-entries/link-login-reveal-back.e2e.ts` `link_*_reveal_opens_on_the_yard_and_no_toast_shows_during_it_or_on_the_end_scene`, `link_*_reveal_after_login_sends_the_reveal_seen_request_exactly_once` |
+| 6                                                                    | `other-tab` `s06_*__{owner,participant}`                                                                                                                                                                                          |
+| 7                                                                    | `other-tab` `s07_*`                                                                                                                                                                                                               |
+| 8                                                                    | `other-tab` `s08_*_over_the_writer_and_leaves_nothing`, `s08_*_over_the_read_sheet`                                                                                                                                               |
+| 9                                                                    | `late-replies` `s09_*__{first_open,login_again}__{logout,other_account,other_account_503}`                                                                                                                                        |
+| 10                                                                   | `late-replies` `s10_*__{before,after}_reveal`                                                                                                                                                                                     |
+| 11                                                                   | `late-replies` `s11_*__{before,after}_reveal`                                                                                                                                                                                     |
+| 12                                                                   | `late-replies` `s12_a_late_delete_{204,401}_*`                                                                                                                                                                                    |
+| 13                                                                   | `late-replies` `s13_*__{before,after}_reveal`. 함께한 적 없던 사람이 남긴다. 그래야 옛 요약이 덮었을 때 [함께한 사람]이 달라진다. 옛 요약은 다른 탭의 로그인을 따라갈 때 보낸 것을 붙잡는다. 로그인해서 이어 보내는 길에 요약 요청을 요구하지 않는다                                                                                                  |
+| 14                                                                   | `solo` `s14_*__{before,after}_reveal`                                                                                                                                                                                             |
+| 15                                                                   | `solo` `s15_*_looks_like_a_fresh_open__{before,after}_reveal`, `s15_*_is_an_entry_and_opens_the_unseen_reveal`("일어난 일" 13)                                                                                                    |
+| 16                                                                   | `solo` `s16_*__{before,after}_reveal`                                                                                                                                                                                             |
+| 17                                                                   | `solo` `s17_*__{my_seasons,summary}_late`                                                                                                                                                                                         |
+| 18                                                                   | `solo` `s18_*_then_the_same_account_*__{before,after}_reveal`, `s18_*_then_another_account_*`                                                                                                                                     |
+| 19                                                                   | `other-tab` `s19_*`                                                                                                                                                                                                               |
+| 20                                                                   | `invite-404` `s20_*_link_*__{first,second}_page`, `s20_*_private_*__{first,second}_page`, `s20_*_not_in_my_list_*`                                                                                                                |
+| 22 | `owner-of-text` `s22_*__{login_sheet_closed,login_sheet_open}`. 이 탭에서 B로 로그인하는 길(12)은 `../leave-other-account` |
+| 23 | `owner-of-text` `s23_*`. 이 탭에서 로그인하는 길은 `../leave-other-account` `text_edited_further_in_the_same_writer_*`, `text_edited_after_the_401_and_a_reload_*` |
+| 24 | `owner-of-text` `s24_*`. 이 탭에서 로그인하는 길은 `../leave-other-account` `new_text_written_after_emptying_the_401_text_*` |
+| 25 | `owner-of-text` `s25_*` |
+| 26 | `owner-of-text` `s26_*`. 닉네임 짓기가 열린 뒤 닫는 길은 `../leave-other-account` `leave_401_then_a_new_account_closing_the_naming_sheet_*` |
+| 27 | `owner-of-text` `s27_*`. 닉네임 짓기가 열린 뒤 닫는 길은 `../leave-other-account` `text_written_before_any_login_stays_in_the_writer_*` |
+| 28 | `owner-of-text` `s28_*` |
+| 29 | `owner-of-text` `s29_*` |
+| "글의 주인" 아래 줄: 16에서 같은 계정으로 정해짐 | `owner-of-text` `row16_*` |
+| 32와, 남긴 뒤의 요약이 늦은 사이 "남기기"를 다시 누름(PM 12-25) | `leave-login` `leaving_twice_*__summary_{200,503}` |
+| 남긴 뒤의 요약과 답 목록이 늦어도 다음 질문의 답이 간다(QA 12-25) | `leave-login` `the_next_answer_*__{before_reveal,after_reveal_seen}` |
+| 30 | `leave-login` `writing_another_question_*__{second_answer,summary,closing_the_writer}_first` |
+| 31 | `late-replies` `the_late_summary_after_the_first_answer_*__{logout,other_account}` |
+| 33과 "요약을 기다리는 사이" 표의 "로그인이 바뀌었다" 줄 | `leave-login` `s33_*__{opens_the_sheet,opens_and_closes_the_sheet,another_account_logs_in_elsewhere}` |
+| "일어난 일" 14(이 탭이 세션이 끝난 것을 모름) | `other-tab` `row14_*__{reveal,sheet}_open__{profile_first,summary_first}`, `row14_*__writer_open__profile_first` |
+| 21에서 멈춘 것이 초대 조회 | `late-replies` `opening_yard_asks_the_invite_again_*__{logout,other_account}` |
+| "새 모습을 받는 동안" 표: 요약 `503` | `other-tab` `summary_503_*`. "남겼어요"가 있을 때 토스트를 겹치지 않는 것은 보지 않는다 |
+| "새 모습을 받는 동안" 표: 요약 `404` | `other-tab` `summary_404_*__{after_logout,unnoticed_session_end}` |
+| 규칙 1                                                               | `leave-login` `rule1_{owner,participant}_*__{길 9개}`: 새로고침한 모습과 비교                                                                                                                                                     |
+| "일어난 일" 10                                                       | `solo` `row10_*`                                                                                                                                                                                                                  |
+| "일어난 일" 15 × 다른 질문에 쓰던 글(앞 계정의 글은 지움, 주인 없는 글은 남음. PM 12-25) | `owner-of-text` `row15_drafts_of_the_previous_account_*`, `row15_a_draft_written_before_any_login_*` |
+| "일어난 일" 15 × 혼자 시즌 | `solo` `row15_*` |
+| "일어난 일" 12 × 링크 시즌                                           | `leave-login` `row12_*__{before_reveal,after_reveal_unseen}`                                                                                                                                                                      |
+| 21, 규칙 2: 처음 여는 중이면 앞 응답을 기다리지 않고 다시 부름(PM 12-25) | `late-replies` `opening_yard_shows_the_current_login_*__{logout,other_account,same_account_again}`, `solo` `opening_only_me_season_turns_into_the_link_error_*__{my_seasons,summary}_held`                                        |
+| "응답 규칙" 표: 고치기·나만 보기                                     | `late-replies` `a_late_{edit,only_me}_success_*__{other_account,same_account_again}`                                                                                                                                              |
+| "초대 조회 `404`" 표의 나머지 줄                                     | `invite-404` `table_*`                                                                                                                                                                                                            |
+| 링크 시즌 주인의 머리 초대 입구(QA 권고 12-25)                       | `leave-login` `link_owner_who_logs_in_again_*__{길 9개}`                                                                                                                                                                          |
+
+"일어난 일" 7·9의 모습과 쓰던 글은 `../auth-check-failure/yard-after-logout.e2e.ts`, `check-failure-followups.e2e.ts` `leave_401_in_yard_*`가 본다. 로그인 전용 화면은 `../auth-late-check`가 본다.
+
+## 시험 없음 (PM 2026-12-25)
+
+- 닉네임 짓기 전 계정
+- 질문 보태기의 늦은 응답
+
+## 방식
+
+- `helpers.ts`의 `World`: 계정이 여럿인 가짜 서버. 응답은 요청이 도착한 때의 계정으로 정한다. `hold`로 붙잡고 풀어 순서를 만든다. `early`면 서버의 일도 풀 때 한다. 고정 시간을 기다리지 않는다.
+- `watch`: 그때부터 화면에 한 번이라도 나타난 글을 적는다. "한 번도 보이지 않는다"는 이것으로 본다.

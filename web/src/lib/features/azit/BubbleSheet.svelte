@@ -260,7 +260,7 @@
 	const liftedIndex = $derived(lifted === null ? -1 : rows.findIndex((r) => r.id === lifted));
 </script>
 
-<Sheet title={m.bubbleSheetTitle} tall onclose={close} closeDisabled={busy}>
+<Sheet title={m.bubbleSheetTitle} size="fit" onclose={close} closeDisabled={busy}>
 	<p class="sub">{m.bubbleSheetSub}</p>
 	<ul class="rows">
 		{#each rows as row, i (row.id)}
@@ -361,7 +361,7 @@
 		display: block;
 		box-sizing: border-box;
 		width: 100%;
-		height: 56px;
+		height: var(--input-h);
 		padding: 0 54px 0 12px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
@@ -490,10 +490,13 @@
 		font: var(--t-button-s);
 		cursor: pointer;
 	}
+	.add:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	.hint {
 		margin: 12px 0 0;
-		font: var(--t-meta);
-		color: var(--meta);
+		font: var(--t-note);
+		color: var(--tx-sub);
 	}
 	.hint:empty {
 		display: none;
@@ -512,8 +515,10 @@
 		background: var(--cta);
 		color: var(--cta-ink);
 		font: var(--t-button);
-		box-shadow: var(--shadow);
 		cursor: pointer;
+	}
+	.save:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
 	}
 	.save:disabled {
 		background: transparent;

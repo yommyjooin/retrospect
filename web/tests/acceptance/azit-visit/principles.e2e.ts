@@ -16,11 +16,11 @@ import {
 	SEASON_OWNER,
 	T_XMAS,
 	TRY_AGAIN,
-	NOT_VISITABLE,
 	VERY_LONG_BODY,
 	answerOf,
 	garam,
 	keepsakeName,
+	notVisibleBack,
 	openRoom,
 	openSeason,
 	roomPath,
@@ -74,7 +74,7 @@ test.describe('touch and text rules', () => {
 	test('not_visitable_screen_meets_touch_and_text_rules', async ({ page }) => {
 		await installApi(page, world());
 		await page.goto(roomPath('없는이름'));
-		await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
+		await expect(notVisibleBack(page)).toBeVisible();
 		await check(page, '방문 불가');
 	});
 
