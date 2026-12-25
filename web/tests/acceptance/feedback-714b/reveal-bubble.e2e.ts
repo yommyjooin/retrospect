@@ -38,7 +38,7 @@ const HOWS: readonly How[] = [
 /** 읽기 시트를 how로 닫는다(시계는 흐르는 채로, 닫힘은 조건으로 기다린다) */
 async function closeSheet(page: Page, how: How): Promise<void> {
   if (how === "tapping_outside") {
-    const at = await outsidePoint(page, readSheet(page));
+    const at = await outsidePoint(readSheet(page));
     await page.mouse.click(at.x, at.y);
   } else if (how === "the_close_button") {
     await readSheet(page)

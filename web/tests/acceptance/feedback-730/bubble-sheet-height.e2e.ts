@@ -1,7 +1,7 @@
 // #730 13a번: 말풍선 쓰기 시트는 내용 높이(대표 12-22 "4. 시트높이 + 로그인 시트 모두 내용 높이로", 12-23 "이 창 높이 조정하기로 했던건 언제 함?").
 // 명세: docs/design/flows/11-azit-diary.md "쓰기 시트 높이 (12-23 #730)" 표(열 때, 저장 단추 자리, 칸 1 → 2 → 3, 칸 지우기,
 // 순서 안내 줄이 생김·사라짐)와 시험 문장(390 × 844, 키보드 없음), "절대 일어나지 않는다" 첫 줄. 17절 C-730a(최소 높이 없음).
-// 시트 판은 공개 이름이 없어 ./helpers.ts panelOf로 잰다(README "재는 법"). 허용 오차 ±1px.
+// 시트 판은 공개 이름이 없어 ./helpers.ts settledPanel로 잰다(README "재는 법"). 허용 오차 ±1px.
 // 키보드 줄은 데스크톱 Playwright에서 화면 키보드를 띄울 수 없어 쓰지 않는다(README "못 쓴 것").
 import { expect, test, type Page } from '@playwright/test';
 import { useNormalBubbleEdition } from '../azit-bubble/hidden-edition';
