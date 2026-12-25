@@ -245,7 +245,7 @@ def _runs(to_e164: str) -> dict[str, str]:
 
 
 def _redacted(text: str, secrets: Iterable[str]) -> str:
-    """번호 조각을 `####`로 바꾸고 첫 조각 둘레만 남긴다. 겹친 조각도 모두 지운다."""
+    """번호 조각을 `####`로 바꾸고 첫 조각 둘레만 남긴다(없으면 앞부분). 겹친 조각도 모두 지운다."""
     chars = list(text)
     first = len(text)
     for secret in secrets:
@@ -255,6 +255,7 @@ def _redacted(text: str, secrets: Iterable[str]) -> str:
             for i in range(start, start + len(secret)):
                 chars[i] = "#"
             start = text.find(secret, start + 1)
+    first = 0 if first == len(text) else first
     return "".join(chars[max(0, first - 120) : first + 120]).replace("\n", "\\n")
 
 
@@ -271,17 +272,20 @@ def number_problems(
         shown = p.raw if names else p.masked
         names += [k for k, form in wanted.items() if form in p.masked]
         if names:
-            found[f"{p.where}: {', '.join(names)}: {_redacted(shown, everything)}"] = None
+            where = _redacted(p.where, everything)  # 로거 이름에 번호가 들 수도 있다
+            found[f"{where}: {', '.join(names)}: {_redacted(shown, everything)}"] = None
     return list(found)
 
 
 def assert_no_number_part(pieces: Iterable[Piece], to_e164: str) -> None:
     """번호의 숫자 4자 이상 연속 부분이 어디에도 없다."""
+    __tracebackhide__ = True  # 실패 화면에 이 함수의 인자(번호, 가리기 전 글)를 펴지 않는다
     problems = number_problems(pieces, to_e164)
     assert not problems, "번호의 부분이 남음:\n" + "\n".join(problems)
 
 
 def assert_no_last_four(pieces: Iterable[Piece], to_e164: str) -> None:
     """번호 전체의 여러 형식, 가린 번호, 끝 4자리가 어디에도 없다."""
+    __tracebackhide__ = True  # 실패 화면에 이 함수의 인자(번호, 가리기 전 글)를 펴지 않는다
     problems = number_problems(pieces, to_e164, last_four_only=True)
     assert not problems, "번호나 끝 4자리가 남음:\n" + "\n".join(problems)

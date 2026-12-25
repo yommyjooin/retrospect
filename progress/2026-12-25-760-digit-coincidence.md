@@ -17,3 +17,11 @@
 
 - 판정: 통과(44dd80a1). 누출 24가지를 심어 21개를 잡음. 놓친 3개는 옛 검사도 놓친다. 옛 검사가 잡고 새 검사가 놓친 것은 0개. 관련 시험 64개를 25번 돌려 모두 통과.
 - 권고(막지 않음): 도우미에 `__tracebackhide__`, `where`도 가림. 해시 바로 뒤에 붙은 끝 네 자리는 전부터 있던 틈.
+
+## 이어서 — 닉네임 경쟁 시험의 대기 상태 (PR #772 CI)
+
+- **한 일**: `test_nickname_race_same_new_nickname.py`가 `pg_blocking_pids`로 막힌 백엔드를 본 순간 `wait_event_type`이 비어 있으면 실패했다. 이제 `Lock`이 될 때까지 다시 보고, 상한을 넘으면 마지막으로 본 `(pid, wait_event_type)`을 말하며 실패한다. 다른 값은 겹침으로 세지 않는다. 살핀 직후에 온 올바른 409를 실패로 보던 틈도 막았다.
+  - 근거: PostgreSQL 문서(monitoring-stats)는 `pg_stat_activity`의 열끼리 맞추지 않아 "ephemeral discrepancies"가 있을 수 있다고 한다. 로컬 재현에서 막힌 행 9,005번 중 5번이 빈 값이었다.
+  - QA 권고 1: `assert_no_number_part`·`assert_no_last_four`에 `__tracebackhide__`, 실패 글의 자리 이름(로거 이름)에서도 번호를 가린다.
+- **확인**: 유일 제약과 앱의 닉네임 잠금을 함께 없애 나중 요청이 기다리지 않고 200을 주면 실패한다. 제약만 없애면 통과한다(앱의 advisory lock을 여전히 기다리므로 옳다).
+- **남은 일**: `server/tests/unit/test_comments_internals.py`의 `_wait_until_blocked`는 트랜잭션 하나에서 `pg_stat_activity`를 되풀이해 읽는다. 이 뷰는 트랜잭션 안에서 처음 읽은 사진에 머물러, 그 뒤에 붙은 연결을 보지 못한다(로컬 재현). 모양이 달라 여기서 고치지 않았다.

@@ -173,6 +173,15 @@ def test_a_lock_key_is_hidden_only_when_its_bytes_come_from_a_logged_hash() -> N
     assert not number_problems(record_pieces([sql((HASH,)), lock]), number("3668"))
 
 
+@pytest.mark.parametrize("check", [assert_no_number_part, assert_no_last_four])
+def test_a_number_in_a_logger_name_is_found_and_the_message_hides_it(check: Any) -> None:
+    with pytest.raises(AssertionError) as failure:
+        check(record_pieces([record(f"app.{TO}", "x")]), TO)
+    message = str(failure.value)
+    assert "로거 app." in message
+    assert not any(TO[1:][i : i + 4] in message for i in range(len(TO) - 4))
+
+
 def test_a_number_used_as_a_lock_key_is_told_apart_even_when_leading_zeros_vanish() -> None:
     good = [sql((HASH,)), sql((LOCK_NAMESPACE_PHONE, KEY))]
     assert phone_lock_keys(good) == {KEY: True}
