@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.17.0](https://github.com/yommyjooin/retrospect/compare/v0.16.0...v0.17.0) (2026-12-25)
+
+
+### Features
+
+* **web:** [#293](https://github.com/yommyjooin/retrospect/issues/293) 시즌 탭에 지난 시즌 구역 ([#794](https://github.com/yommyjooin/retrospect/issues/794)) ([0dbb719](https://github.com/yommyjooin/retrospect/commit/0dbb719a202db3424ec7aeeffde338cbcf8f8670))
+
+
+### Bug Fixes
+
+* **web:** [#623](https://github.com/yommyjooin/retrospect/issues/623) [#625](https://github.com/yommyjooin/retrospect/issues/625) [#626](https://github.com/yommyjooin/retrospect/issues/626) [#742](https://github.com/yommyjooin/retrospect/issues/742) 로그인 확인 중 남기기와 쓰던 글 지키기 ([#789](https://github.com/yommyjooin/retrospect/issues/789)) ([f6607f1](https://github.com/yommyjooin/retrospect/commit/f6607f1ebf87096eda2c56db42bb57ef12dc963b))
+* **web:** [#787](https://github.com/yommyjooin/retrospect/issues/787) 방문 분석은 로그인 전 첫 화면과 처리방침에서만 싣기 ([#797](https://github.com/yommyjooin/retrospect/issues/797)) ([02c62ff](https://github.com/yommyjooin/retrospect/commit/02c62ff57abe2f4c7938ddf6721d185bfd42ea21))
+
 ## [0.16.0](https://github.com/yommyjooin/retrospect/compare/v0.15.0...v0.16.0) (2026-12-25)
 
 
