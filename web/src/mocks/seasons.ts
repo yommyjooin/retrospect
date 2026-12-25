@@ -299,6 +299,14 @@ export function stageOf(revealAt: string, pastAt?: string): 'before_reveal' | 'r
 	return Date.now() < (pastAt === undefined ? t + 14 * DAY : Date.parse(pastAt)) ? 'revealed' : 'past';
 }
 
+/** 초대 코드로 찾은 시즌의 stage(내 시즌·답한 시즌. 그 밖의 모의 시즌은 늘 공개 전). 계약 answers "지난 시즌 (#293)": 새 답·본문 고치기 거절에 쓴다 */
+export function stageOfCode(raw: string): 'before_reveal' | 'revealed' | 'past' {
+	const own = byCode(raw);
+	if (own) return stageOf(own.reveal_at, own.past_season_at);
+	const j = joinedByCode(raw);
+	return j ? stageOf(j.reveal_at) : 'before_reveal';
+}
+
 /** 내가 답한 시즌(계약 JoinedSeasonItem: 일곱 키(#322 closed), id·질문 없음, #260). 공개일은 처음 부를 때 한 번 정한다 */
 type Joined = {
 	invite_code: string;

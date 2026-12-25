@@ -4,6 +4,7 @@
 import { keepList, listTicket, readList, send, type SeasonPageWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { dayLabel } from '#lib/ui/day.js';
+import { pastChipText } from './invite';
 
 export interface SeasonCard {
 	/** 초대 코드 XXXX-XXXX(마당 경로 /i/{code}) */
@@ -29,7 +30,7 @@ const MAX_PAGES = 40;
 
 /** 공개 칩 글자: 공개 완료 / "M월 D일 공개 예정"(한국 시간 날짜) */
 export function chipText(card: Pick<SeasonCard, 'revealed' | 'revealAt'> & { past?: boolean }): string {
-	if (card.past) return `${dayLabel(card.revealAt)} 공개`;
+	if (card.past) return pastChipText(card.revealAt);
 	return card.revealed ? '공개 완료' : `${dayLabel(card.revealAt)} 공개 예정`;
 }
 

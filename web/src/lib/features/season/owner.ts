@@ -45,13 +45,15 @@ export interface OwnedSeason {
 	readonly visibility: VisibilityWire;
 	readonly questionSet: QuestionSetWire | null;
 	readonly closed: boolean;
+	/** 서버 stage가 past(`GET /seasons` 항목에만 있다. 상세에는 없어 false, #293) */
+	readonly past: boolean;
 	/** 나 말고 남긴 답 행이 있다(개수 아님) */
 	readonly othersAnswered: boolean;
 	/** position 오름차순 */
 	readonly questions: readonly OwnedQuestion[];
 }
 
-export function toOwned(w: SeasonDetailWire): OwnedSeason {
+export function toOwned(w: SeasonDetailWire & { stage?: string }): OwnedSeason {
 	return {
 		id: w.id,
 		code: w.invite_code,
@@ -64,6 +66,7 @@ export function toOwned(w: SeasonDetailWire): OwnedSeason {
 		// n일 챌린지는 이 화면에서 고를 수 없는 값이라 세트 이름 없음으로 둔다(계약 #172, 로드맵 22)
 		questionSet: w.question_set === 'n_day_challenge' ? null : w.question_set,
 		closed: w.closed,
+		past: w.stage === 'past',
 		othersAnswered: w.others_answered,
 		questions: [...w.questions]
 			.sort((a, b) => a.position - b.position)
@@ -91,7 +94,7 @@ const PAGE_LIMIT = 50;
 /** 내 시즌 목록의 한 항목: 내가 주인이면 시즌 전체, 답을 남긴 시즌이면 목록이 주는 만큼(#754) */
 export type MySeasonResult =
 	| OwnedResult
-	| { kind: 'joined'; season: { readonly code: string; readonly title: string; readonly revealAt: string; readonly closed: boolean } };
+	| { kind: 'joined'; season: { readonly code: string; readonly title: string; readonly revealAt: string; readonly closed: boolean; readonly past: boolean } };
 
 /**
  * 내 시즌에서 초대 코드(보여주는 형 XXXX-XXXX)로 찾는다. 끝 쪽까지 본다. 주인 항목이 있으면 그것이 이기고, 없고 답한 시즌 항목만 있으면 joined.
@@ -114,7 +117,7 @@ export async function findMySeason(code: string): Promise<MySeasonResult> {
 		// 답한 시즌 항목(is_owner false)은 같은 코드여도 주인 시즌이 아니다
 		const other = res.data.seasons.find((s) => s.is_owner !== true && s.invite_code === code);
 		if (other && joined === null)
-			joined = { kind: 'joined', season: { code: other.invite_code, title: other.title, revealAt: other.reveal_at, closed: other.closed ?? false } };
+			joined = { kind: 'joined', season: { code: other.invite_code, title: other.title, revealAt: other.reveal_at, closed: other.closed ?? false, past: other.stage === 'past' } };
 		if (res.data.next_cursor === null) return joined ?? { kind: 'not_found' };
 		cursor = res.data.next_cursor;
 	}
@@ -142,10 +145,11 @@ export function ownerYard(
 				.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.phase })),
 			peopleCount: 0,
 			closed: false,
+			past: s.past,
 			ownerNickname: null
 		},
 		// 연출 본 기록은 시즌 요약에만 있다(GET /seasons에 없음). 흐름 03이 주인 마당에서 쓸 때 요약을 받는다
-		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, contribute: NO_CONTRIBUTE, questionMeta: new Map() }
+		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, contribute: NO_CONTRIBUTE, questionMeta: new Map(), seasonPast: s.past }
 	};
 }
 
@@ -184,9 +188,10 @@ export function manageRules(s: OwnedSeason, nowMs: number): ManageRules {
 		visibility: !revealed && (s.visibility === 'private' || !s.othersAnswered),
 		contributeRow: s.visibility === 'link',
 		contribute: s.visibility === 'link' && !revealed && !s.closed,
-		invite: s.visibility === 'link',
+		// 지난 시즌에는 초대장도 답 받기 멈추기도 없다(#293, 전환일 뒤)
+		invite: s.visibility === 'link' && !passed,
 		addQuestions: !revealed && !s.closed,
-		bottom: s.closed ? (revealed ? null : 'reopen') : s.othersAnswered ? 'close' : 'delete'
+		bottom: s.closed ? (revealed ? null : 'reopen') : s.othersAnswered ? (passed ? null : 'close') : 'delete'
 	};
 }
 

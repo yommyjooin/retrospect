@@ -26,3 +26,5 @@ export { default as CommentDeleteSheet } from './CommentDeleteSheet.svelte';
 export { default as AnswerList } from './AnswerList.svelte';
 export type { ListAnswer } from './list-item';
 export { default as RevealEnd } from './RevealEnd.svelte';
+export { bodyLocked, canShareAgain, lockNote } from './lock';
+export type { SeasonLock } from './lock';

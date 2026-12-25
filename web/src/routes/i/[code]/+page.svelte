@@ -57,6 +57,7 @@
 		upsertAnswer,
 		writerModeOf,
 		type AnswerAction,
+		bodyLocked,
 		type OwnAnswer,
 		type WriterMode,
 		onDraftsLogin
@@ -93,6 +94,7 @@
 		loadViewer,
 		markRevealSeen,
 		normalizeInviteCode,
+		pastChipText,
 		revealDay,
 		seasonMessages,
 		changeContributed,
@@ -124,6 +126,7 @@
 		yardOrigin,
 		type YardFrom,
 		RevealedYard,
+		EndedCard,
 		RevealStage,
 		revealedEntryBubble,
 		startTour,
@@ -171,8 +174,17 @@
 	let heldNotice: string | null = null;
 	/** 공개 후 마당 가운데 말풍선(첫 진입 안내) */
 	let center = $state<CenterBubble | null>(null);
+	/** 지난 시즌(서버 stage, #293). 웹이 날짜를 세지 않는다 */
+	const past = $derived(season?.past === true);
+	/** 본문을 고칠 수 없다: 닫힌 시즌 또는 지난 시즌(판단은 answer `lock.ts` 한 곳) */
+	const bodyIsLocked = $derived(season !== null && bodyLocked(season));
 	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
+	/**
+	 * "이 시즌은 끝났어요" 카드(#293, flows 9 분기표): 지난 시즌인데 읽는 사람이 아니다(함께하지 않은 사람, 로그인 안 한 사람).
+	 * 요약을 받기 전에는 `view`가 'loading'이라 카드도 마당도 그리지 않는다. 마당은 한 번도 그리지 않는다
+	 */
+	const endedCard = $derived(past && !canRead);
 	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
 	let firstRevealLive = $state(false);
 	/** 방금 처음 남긴 사람의 연출(#411): 서버 participants에는 이미 내가 있지만 걸어오는 사람에서 나를 뺀다(안내·내 불빛 없음, reveal-spec 6-3). 닫으면 끈다 */
@@ -263,12 +275,14 @@
 			if (summary.kind === 'not_found') return { kind: 'link_error' };
 			if (summary.kind !== 'ok') return { kind: 'failed', reason: 'no_response' };
 			const j = found.season;
-			const joined: InviteSeason = { code: j.code, title: j.title, revealAt: j.revealAt, questions: [], peopleCount: 0, closed: j.closed, ownerNickname: null };
+			const joined: InviteSeason = { code: j.code, title: j.title, revealAt: j.revealAt, questions: [], peopleCount: 0, closed: j.closed, past: j.past, ownerNickname: null };
 			return { kind: 'ok', ticket, source: 'mine-link', season: joined, base: summary.value, summary };
 		}
 		const participants = summary.kind === 'ok' && summary.value.isOwner ? summary.value.participants : [];
 		const y = ownerYard(found.season, participants);
-		return { kind: 'ok', ticket, source: found.season.visibility === 'private' ? 'mine-private' : 'mine-link', season: y.season, base: y.viewer, summary };
+		// 지난 시즌은 내 시즌 목록의 stage나 요약 응답의 stage 어느 쪽이든 서버가 준 값이다(#293)
+		const past = y.season.past || (summary.kind === 'ok' && summary.value.seasonPast);
+		return { kind: 'ok', ticket, source: found.season.visibility === 'private' ? 'mine-private' : 'mine-link', season: { ...y.season, past }, base: y.viewer, summary };
 	}
 
 	/** 로그인 표가 마지막으로 마당을 정한 때의 표(혼자 시즌) */
@@ -335,6 +349,15 @@
 	let enterRun = 0;
 	let entering: { raw: string; ticket: string } | null = null;
 
+	/** 이 계정의 요약을 받았다. 로그인 안 한 사람은 요약이 없는 것이 정상이다(#293) */
+	const summaryHere = () => data.ticket() === 'anon' || viewer !== null;
+	/** 요약을 못 받은 까닭에 맞는 화면: 404는 링크 오류, 그 밖은 불러오기 실패(`failure`를 정한다) */
+	function summaryFailureView(): 'link_error' | 'load_failed' {
+		if (data.lastSummary === 'not_found') return 'link_error';
+		failure = data.lastSummary === 'offline' ? 'no_response' : 'server';
+		return 'load_failed';
+	}
+
 	async function enter(raw: string): Promise<void> {
 		const run = ++enterRun;
 		entering = null; // 세션 확인을 기다리는 동안은 로그인이 바뀌어도 이 열기가 그 확인을 기다린다
@@ -372,7 +395,7 @@
 			}
 			const ys = m.season;
 			// 혼자 시즌도 공개 뒤에는 링크 시즌과 같은 공개 후 마당·읽기 시트·넘겨보기다(flows 0-3 "그 밖", 12-17 #481 Q7-481c B)
-			revealed = isRevealedAt(ys.revealAt);
+			revealed = isRevealedAt(ys.revealAt) || ys.past;
 			resetFold(ys.code, revealed);
 			season = ys;
 			source = m.source;
@@ -385,7 +408,8 @@
 			firstReveal = false;
 			if (revealed) {
 				bubble = null;
-				center = await revealedEntryBubble(ys.code, { canRead, hasAnswer: mine.size > 0 });
+				// 지난 시즌 마당에는 첫 진입 안내가 없다(#293)
+				center = ys.past ? null : await revealedEntryBubble(ys.code, { canRead, hasAnswer: mine.size > 0 });
 				revealAfterLeave = false;
 				if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(ys.code);
 				view = 'yard';
@@ -404,7 +428,7 @@
 		}
 		season = res.value;
 		entered = res.value.code;
-		revealed = isRevealedAt(res.value.revealAt);
+		revealed = isRevealedAt(res.value.revealAt) || res.value.past;
 		resetFold(res.value.code, revealed);
 		center = null;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
@@ -417,12 +441,20 @@
 		}
 		entering = null;
 		firstReveal = false;
+		// 지난 시즌: 로그인한 사람의 요약을 받지 못하면 카드로 대신하지 않고 불러오기 실패 화면이다(#293, 로그인 안 한 사람은 요약이 없다)
+		if (res.value.past && !summaryHere()) {
+			view = summaryFailureView();
+			return;
+		}
 		if (revealed) {
 			bubble = null;
 			// 둘러보기 공개 후 판(#462): 연출이 열리는 진입·닫힌 시즌의 함께하지 않은 사람에게는 없다. 뜨는 진입에는 첫 진입 안내가 없다
 			const revealPending = canRead && viewer !== null && !viewer.revealSeen;
 			// 함께하지 않은 사람의 처음 진입은 초대 말풍선 하나(공개 후에도, 닫힌 시즌에서도, #717). 뜨는 진입에는 첫 진입 안내·둘러보기가 없다
-			if (await inviteDue(res.value.code, { isParticipant: canRead, hasAnswer: mine.size > 0 })) {
+			if (res.value.past) {
+				// 지난 시즌 마당: 첫 진입 안내·초대 말풍선·둘러보기가 없다(#293). 카드는 말풍선이 없다
+				center = null;
+			} else if (await inviteDue(res.value.code, { isParticipant: canRead, hasAnswer: mine.size > 0 })) {
 				center = 'invite';
 			} else if (!revealPending && !(res.value.closed && !canRead) && (await tourPending('after'))) {
 				center = null;
@@ -942,7 +974,7 @@
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
 		const code = season.code;
-		const closed = season.closed;
+		const closed = bodyLocked(season);
 		// 한 질문에 내 답이 둘 이상이면 누른 그 답(answerId). 없으면 그 질문의 첫 내 답
 		const own = (answerId === null ? undefined : myAnswers.find((a) => a.id === answerId && a.questionId === questionId)) ?? myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
@@ -1027,7 +1059,7 @@
 		if (!q || !season) return;
 		const init = await prepareWriter(q.id, 'read', a.id);
 		if (!init) return;
-		applyWriter(init.view === 'read' && !season.closed ? { ...init, editing: true } : init);
+		applyWriter(init.view === 'read' && !bodyIsLocked ? { ...init, editing: true } : init);
 		const state = { sheet: page.state.sheet, writer: writerState(q.id, init.view) };
 		void keepState(state);
 	}
@@ -1038,7 +1070,7 @@
 	 * 입력칸 글은 그대로 두고 기준 글만 서버 본문으로 잡는다. 글 칸을 누르는 것만으로는 아무것도 바뀌지 않는다
 	 */
 	function startEdit(typed: string) {
-		if (!writer?.mine || writer.view !== 'read' || season?.closed) return;
+		if (!writer?.mine || writer.view !== 'read' || bodyIsLocked) return;
 		const own = writer.mine;
 		writer = { ...writer, view: 'edit', body: typed, base: own.body, loaded: false };
 		editBase = own.body;
@@ -1065,7 +1097,7 @@
 	/** 입력칸 글이 바뀔 때마다: 읽기에서 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기 모양으로(불러온 고치기는 늘 바뀐 글 있음) */
 	function onBody(typed: string) {
 		editText = typed;
-		if (!writer?.mine || writer.view === 'new' || season?.closed) return;
+		if (!writer?.mine || writer.view === 'new' || bodyIsLocked) return;
 		if (writer.view === 'read') {
 			if (typed !== writer.base) startEdit(typed);
 		} else if (!writer.loaded && typed === editBase) undoEdit();
@@ -1076,7 +1108,7 @@
 	 * 고치던 글 저장분을 바로 만들어 불러옴 표시를 함께 적는다(새로고침 뒤에도 남기기가 확인 시트를 거친다). 임시 저장된 글 자체는 그대로 둔다
 	 */
 	async function loadTemp() {
-		if (!writer?.mine || writer.view !== 'read' || !writer.temp || !season || season.closed) return;
+		if (!writer?.mine || writer.view !== 'read' || !writer.temp || !season || bodyIsLocked) return;
 		const own = writer.mine;
 		const qid = writer.question.id;
 		const store = await drafts();
@@ -1461,6 +1493,17 @@
 		backToYard();
 		await refreshViewer(code, true, true);
 		if (guard.ticket !== data.ticket()) return;
+		// 카드에서 로그인한 뒤 요약을 받지 못했다: 카드로 대신하지 않고 불러오기 실패 화면(#293)
+		if (past && !summaryHere()) {
+			view = summaryFailureView();
+			return;
+		}
+		if (past) {
+			// 지난 시즌 마당에는 첫 진입 안내가 없다
+			center = null;
+			landAfterLogin(code, guard);
+			return;
+		}
 		const bubble = await revealedEntryBubble(code, { canRead, hasAnswer: mine.size > 0 });
 		if (guard.ticket !== data.ticket()) return;
 		center = bubble;
@@ -1738,6 +1781,33 @@
 				const fresh = myAnswers.find((a) => a.questionId === qid);
 				if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh, base: fresh.body };
 			}
+			return;
+		}
+		if (res.kind === 'failed' && res.error === 'season_past') {
+			// 남기기·저장을 누른 사이 지난 시즌이 됨(#293, flows 9 "전환 순간의 경계"): 토스트 한 번, 마당이 지난 시즌 모양이 된다.
+			// 쓰던 글·고치던 글은 기기에 남고 다시 보내지 않는다. 새 답이면 마당까지 돌아가고, 내 답이면 서버 본문 읽기 전용으로 둔다(함께한 사람이 아니게 되면 카드)
+			pending = null;
+			season = { ...season, past: true };
+			revealed = true;
+			const own = writer.mine;
+			notice(own !== null ? answerMessages.pastOnEdit : answerMessages.pastOnLeave);
+			if (own === null) {
+				backToYard();
+				await refreshViewer(season.code, true);
+				return;
+			}
+			if (page.state.login || page.state.confirm) history.back();
+			const qid = writer.question.id;
+			editBase = null;
+			writer = { ...writer, view: 'read', body: own.body, base: own.body };
+			await refreshViewer(season.code, true);
+			if (endedCard) {
+				// 내 답이 나만 보는 답뿐이라 함께한 사람이 아니다: 쌓은 기록을 돌아가 카드로
+				backToYard();
+				return;
+			}
+			const fresh = myAnswers.find((a) => a.questionId === qid);
+			if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh, base: fresh.body };
 			return;
 		}
 		if (res.kind === 'failed' && res.error === 'last_visible_answer' && page.state.confirm) {
@@ -2140,7 +2210,7 @@
 {#snippet ownerHead()}
 	<OwnerHead
 		title={season?.title ?? ''}
-		canShare={owner?.visibility === 'link' && !soloYard}
+		canShare={owner?.visibility === 'link' && !soloYard && !past}
 		onback={() => void leaveYard()}
 		{backLabel}
 		onshare={openInvite}
@@ -2159,7 +2229,15 @@
 {:else if view === 'load_failed'}
 	<Offline title={seasonMessages.loadFailedTitle} reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
-	{#if revealed}
+	{#if endedCard}
+		<EndedCard
+			title={season.title}
+			chip={pastChipText(season.revealAt)}
+			loggedIn={auth.status === 'in'}
+			onseasons={() => void goto(resolve('/seasons'))}
+			onlogin={() => void pressReadLogin()}
+		/>
+	{:else if revealed}
 		<!-- 연출이 열려 있는 동안 뒤 마당은 두지 않는다(가려져 있고 별 반짝임만 계속 그린다) -->
 		{#if !revealOpen}
 		<RevealedYard
@@ -2175,7 +2253,8 @@
 			onback={() => void leaveYard()}
 			{backLabel}
 			oninvite={() => void invite()}
-			canInvite={!soloYard}
+			canInvite={!soloYard && !past}
+			chip={past ? pastChipText(season.revealAt) : undefined}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
 			covered={yardCovered}
@@ -2223,7 +2302,7 @@
 			{answersState}
 			answers={canRead ? readable : []}
 			participants={canRead ? (viewer?.participants ?? []) : []}
-			canInvite={!soloYard}
+			canInvite={!soloYard && !past}
 			soloCode={owner?.visibility === 'private' ? season.code : null}
 			bind:size={sheetSize}
 			bind:tab={readTab}
@@ -2237,6 +2316,7 @@
 			oninvite={() => void invite()}
 			onreplay={replay}
 			closed={season.closed}
+			{past}
 			restore={restoreQ}
 			fold={zoneFold}
 			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
@@ -2289,6 +2369,7 @@
 			revealAt={season.revealAt}
 			from={page.state.sheet ? 'list' : 'tree'}
 			closed={season.closed}
+			{past}
 			onclose={() => history.back()}
 			onfinish={() => {
 				// 한 통씩 넘겨 읽기 끝 장 "트리로 가기"(①): 마당으로 돌아오고 도착 장면
@@ -2312,7 +2393,7 @@
 		{/if}
 	{/snippet}
 	{#if writerOpen && writer}
-		{#key `${writer.question.id}:${season.closed}`}
+		{#key `${writer.question.id}:${season.closed}:${past}`}
 			<PaperWriter
 				code={season.code}
 				seasonTitle={season.title}
@@ -2341,6 +2422,7 @@
 				noSwitch={solo}
 				{revealed}
 				closed={season.closed}
+				{past}
 				menu={writer.view === 'read' && writer.mine ? answerMenu : undefined}
 			/>
 		{/key}

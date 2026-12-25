@@ -10,6 +10,7 @@
   공개일 연출 본체는 이 화면에 없다.
 -->
 <script lang="ts">
+	import { bodyLocked } from './lock';
 	import { untrack } from 'svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import CommentBar from './CommentBar.svelte';
@@ -44,10 +45,14 @@
 		/** 내 빈 장 "질문 보고 쓰기" */
 		/** 닫힌 시즌(#427): 내 빈 장에 남기기 권유와 쓰기 버튼이 없다 */
 		closed?: boolean;
+		/** 지난 시즌(#293): 쓰기 입구가 없는 모양은 닫힌 시즌과 같다 */
+		past?: boolean;
 		onwrite: () => void;
 	};
 
-	let { mode, target, start, questions, answers, participants, revealAt, from, closed = false, onclose, onfinish, onwrite }: Props = $props();
+	let { mode, target, start, questions, answers, participants, revealAt, from, closed: closedProp = false, past = false, onclose, onfinish, onwrite }: Props = $props();
+	/** 쓰기 입구가 없다: 닫힌 시즌 또는 지난 시즌(`lock.ts`) */
+	const closed = $derived(bodyLocked({ closed: closedProp, past }));
 
 	/** 사람별 끝 장 "다음 사람"으로 바뀐 사람 */
 	let moved = $state<string | null>(null);

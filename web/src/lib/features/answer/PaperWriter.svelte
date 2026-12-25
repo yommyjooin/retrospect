@@ -11,6 +11,7 @@
   - 2000자에서 더 써지지 않는다. 남은 글자 수는 보이지 않는다(12-04 Q3-1).
   - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 남기기·로그인은 여는 쪽이 한다(onhang).
   - Esc는 닫기 ×와 같다(#448, 보내는 중 동작은 ❓Q3-448a 결정 전이라 × 그대로). 한글 조합 중에는 닫지 않는다.
+  - 지난 시즌(past, #293): 닫힌 시즌과 같은 읽기 모양(본문 고칠 수 없음, 아래 줄 "지난 시즌이라 고칠 수 없어요"). 나만 보는 답의 "함께한 사람에게도 보이기"는 된다(닫힌 시즌만 안 됨). 판단은 `lock.ts` 한 곳.
   - 닫힌 시즌(closed, #426): 입력칸 읽기 전용(여는 쪽이 서버 본문을 준다), 닫기 "닫기", 아래 줄 "답 받기를 멈춘 시즌이라 고칠 수 없어요". 누르면 고르기만(고쳐지지 않고 연필이 없다).
   - 흐름 02(#168) 모양 셋(mode):
     - new: 아래 줄 "{닉네임}로 남겨요". "나만 보기로 바꾸기" 없음(3-1).
@@ -27,6 +28,7 @@
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { drafts } from './drafts';
 	import { ANSWER_MAX, clampAnswer, isBlankAnswer, writerEscCloses, type WriterMode } from './hang';
+	import { bodyLocked, canShareAgain, lockNote } from './lock';
 	import { messages } from './messages';
 	import { withRo } from './particle';
 
@@ -59,6 +61,8 @@
 		noSwitch?: boolean;
 		/** 닫힌 시즌(#426, 대표 12-15 Q-426a): 본문을 고칠 수 없다. 입력칸은 읽기 전용(서버 본문), 머리 버튼·"다시 남기기" 없음. 보이는 답은 "나만 보기로 바꾸기"만 된다 */
 		closed?: boolean;
+		/** 지난 시즌(#293, 서버 stage): 본문은 고칠 수 없다(닫힌 시즌과 같은 읽기 모양). 나만 보는 답 "함께한 사람에게도 보이기"는 된다(닫힌 시즌만 안 됨) */
+		past?: boolean;
 		/** 내 답 읽기(#479, 바뀐 글 없음): 포커스는 닫기 ×, 머리 ⋯. 글 칸을 눌러야 입력칸이 열린다(#691) */
 		reading?: boolean;
 		/** 내 답 읽기를 글 칸에 들어온 채로 연다(열 때만 읽는다, #714): 읽기 시트의 내 답 카드. 포커스가 입력칸에 있고 바뀐 글은 없다 */
@@ -99,6 +103,7 @@
 		revealed = false,
 		noSwitch = false,
 		closed = false,
+		past = false,
 		reading = false,
 		startEditing = false,
 		editFromRead = false,
@@ -117,12 +122,14 @@
 	 * 내 답 읽기에서 글 칸에 들어와 있다(포커스가 입력칸에 있고 바뀐 글 없음, #691). 입력칸이 열려 있다.
 	 * 바뀐 글이 생기면 여는 쪽이 reading을 false로 바꾼다(그때는 이 값과 상관없이 입력칸이 열려 있다).
 	 */
-	let editing = $state(untrack(() => startEditing && reading && !closed));
+	/** 본문을 고칠 수 없다: 닫힌 시즌 또는 지난 시즌(판단은 `lock.ts` 한 곳) */
+	const locked = $derived(bodyLocked({ closed, past }));
+	let editing = $state(untrack(() => startEditing && reading && !bodyLocked({ closed, past })));
 	/** 입력칸이 글을 받는다: 닫힌 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 새 답이 아닌 모양은 보내는 동안 안 받는다 */
-	const editable = $derived(!closed && (reading ? editing : !(busy && mode !== 'new')));
+	const editable = $derived(!locked && (reading ? editing : !(busy && mode !== 'new')));
 	const readOnly = $derived(!editable);
 	/** 연필·읽기 모양(눌러서 고칠 수 있다): 고칠 수 있는 내 답을 읽는 중 */
-	const canTap = $derived(reading && !closed && !editing);
+	const canTap = $derived(reading && !locked && !editing);
 
 	const uid = $props.id();
 	const hintId = `${uid}-edit-hint`;
@@ -151,7 +158,7 @@
 	// 열면 포커스를 안으로(system.md 6·8절). 읽기(닫힌 시즌·내 답 읽기)는 입력칸이 아니라 닫기 버튼에 둔다(키보드가 열리지 않는다, #479). 한 번만 한다
 	$effect(() => {
 		untrack(() => {
-			if (closed || (reading && !editing)) closeBtn?.focus();
+			if (locked || (reading && !editing)) closeBtn?.focus();
 			else focusEnd();
 		});
 	});
@@ -163,13 +170,13 @@
 		seenRefocus = refocus;
 		// 시트가 사라지며 연 요소(닫기 ×)로 돌려준 포커스를 바로 되돌린다. 한 틱 뒤에 다시 한 번(WebKit은 돌려주는 시점이 늦다)
 		// 읽기 모양(임시 저장된 글을 지운 뒤)은 닫기 ×로
-		const target = () => (closed || reading ? closeBtn : area);
+		const target = () => (locked || reading ? closeBtn : area);
 		target()?.focus();
 		void tick().then(() => {
 			if (document.activeElement !== target()) target()?.focus();
 		});
 		// 눌렀던 버튼이 사라진 시트(지우기 확인 등)는 기록을 돌아간 뒤에 닫힌다: 닫힌 뒤에도 한 번 더 맞춘다
-		if (closed || reading)
+		if (locked || reading)
 			for (const ms of [60, 200]) setTimeout(() => document.activeElement !== target() && target()?.focus(), ms);
 	});
 
@@ -183,7 +190,7 @@
 		seenReading = r;
 		untrack(() => {
 			body = b;
-			if (closed) return;
+			if (locked) return;
 			if (r) {
 				// 고치기 → 읽기. 입력칸에 포커스가 있으면 글 칸에 들어온 채(기준 글로 되돌림), 없으면 닫기 ×(나가기)
 				editing = document.activeElement === area;
@@ -276,8 +283,8 @@
 	}
 
 	const line = $derived(
-		closed
-			? messages.closedNote
+		lockNote({ closed, past }) !== null
+			? lockNote({ closed, past })
 			: reading && auth.nickname !== null
 				? messages.readByline(auth.nickname)
 				: auth.status !== 'in'
@@ -319,12 +326,12 @@
 	}
 
 	function hang() {
-		if (closed || busy || blank(mode === 'new' ? messages.empty : messages.emptySave)) return;
+		if (locked || busy || blank(mode === 'new' ? messages.empty : messages.emptySave)) return;
 		onhang(body);
 	}
 
 	function leaveAgain() {
-		if (closed || busy) return;
+		if (!canShareAgain({ closed }) || busy) return;
 		// 내 답 읽기의 "다시 남기기"는 서버 본문 그대로라 빈 글 검사가 없다(본문 없이 보낸다, 03)
 		if (!reading && blank(messages.empty)) return;
 		onleaveagain(body);
@@ -344,7 +351,7 @@
 			type="button"
 			class="close"
 			bind:this={closeBtn}
-			aria-label={closed || reading
+			aria-label={locked || reading
 				? messages.closeClosed
 				: mode === 'new'
 					? messages.closeNew
@@ -356,7 +363,7 @@
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
-		{#if reading || closed}
+		{#if reading || locked}
 			{#if menu}{@render menu()}{:else}<span class="hang" aria-hidden="true"></span>{/if}
 		{:else}
 			<button
@@ -383,7 +390,7 @@
 	<div class="paper">
 		<textarea
 			bind:this={area}
-			value={closed ? initialBody : body}
+			value={locked ? initialBody : body}
 			{oninput}
 			{onpointerdown}
 			{onclick}
@@ -393,7 +400,7 @@
 			class:read={!editable}
 			maxlength={ANSWER_MAX}
 			aria-label={question.text}
-			aria-describedby={reading && !closed ? hintId : undefined}
+			aria-describedby={reading && !locked ? hintId : undefined}
 		></textarea>
 		{#if body === '' && editable}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 		{#if canTap}
@@ -401,9 +408,9 @@
 			<span class="pencil" aria-hidden="true"><PixelIcon glyph="pencil" /></span>
 		{/if}
 	</div>
-	{#if reading && !closed}<p id={hintId} class="sr-only">{messages.editHint}</p>{/if}
-	<p class="sr-only" aria-live="polite">{reading && editing && !closed ? messages.editingNow : ''}</p>
-	{#if reading && temp && !closed}
+	{#if reading && !locked}<p id={hintId} class="sr-only">{messages.editHint}</p>{/if}
+	<p class="sr-only" aria-live="polite">{reading && editing && !locked ? messages.editingNow : ''}</p>
+	{#if reading && temp && !locked}
 		<!-- 임시 저장 줄(#458, 시안 7절): 글 본문은 줄에 없다. 남은 날 수·글자 수·날짜·경고색 없음 -->
 		<div class="tmp" role="region" aria-label={messages.tempRegion}>
 			<p class="tt">{messages.tempTitle}</p>
@@ -420,13 +427,18 @@
 	{/if}
 	{#if mode === 'private'}
 		<div class="toolbar">
-			{#if closed}
+			{#if closed && !past}
 				<p class="w">{messages.privateLineAlone}&nbsp;· {messages.closedNote}</p>
+			{:else if past}
+				<!-- 지난 시즌(#293): 읽기 전용 줄은 따로, 다시 보이기는 닫힌 시즌만 없다 -->
+				<p class="w tight">{canShareAgain({ closed }) ? messages.privateLine : messages.privateLineAlone}</p>
+				{#if canShareAgain({ closed })}<button type="button" class="tlink near" onclick={leaveAgain}>{messages.shareAgain}</button>{/if}
 			{:else}
 				<p class="w tight">{messages.privateLine}</p>
 				<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>
 			{/if}
 		</div>
+		{#if past}<div class="toolbar"><p class="w">{lockNote({ closed, past })}</p></div>{/if}
 	{:else}
 		<div class="toolbar">
 			<p class="w">{line}</p>

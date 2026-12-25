@@ -37,6 +37,7 @@
 		isLastVisible,
 		isQuestionGone,
 		refusalText,
+		rowLabelsOf,
 		rowsOf,
 		seasonTag,
 		showsPrivateTag,
@@ -194,6 +195,9 @@
 	/** 글쓰기의 시즌이 닫혔다: 읽기 전용(#426). 연 사이 닫히면 다시 받은 뒤 참이 된다 */
 	const writerClosed = $derived(writer ? (writerFound()?.season.isClosed ?? writer.found.season.isClosed) : false);
 
+	/** 글쓰기의 시즌이 지난 시즌이다(#293): 읽기 전용. 연 사이 지나면 거절·다시 받기 뒤에 참이 된다 */
+	const writerPast = $derived(writer ? (writerFound()?.season.isPast ?? writer.found.season.isPast) : false);
+
 	// --- 요청 결과 ---
 	/** 서버가 받지 않는 요청: 열린 것을 닫고 토스트 + 이 시즌 다시 받기(분기표 3) */
 	function refused(code: Parameters<typeof refusalText>[0]) {
@@ -208,6 +212,13 @@
 			// 다시 받지 못해도 그 시즌은 바로 닫힘으로 둔다(글쓰기가 고칠 수 있는 채로 남지 않게)
 			diary.markClosed(writer?.found.season.id ?? seasonId);
 			say(answerMessages.seasonClosedWhileWriting);
+			void reload();
+			return;
+		}
+		// 글쓰기를 연 사이 지난 시즌이 됨(#293): 같은 모양. 쓰던 글은 기기에 남고 다시 보내지 않는다
+		if (code === 'season_past' && writerOpen && !overlay) {
+			diary.markPast(writer?.found.season.id ?? seasonId);
+			say(answerMessages.pastOnEdit);
 			void reload();
 			return;
 		}
@@ -393,7 +404,7 @@
 {#snippet cardMenu(a: ListAnswer)}
 	{@const f = season ? findAnswer([season], a.id) : null}
 	{#if f}
-		<AnswerMenu answerId={a.id} rows={rowsOf(f.season, f.answer)} onpick={(row: Row) => pick(a.id, row)} />
+		<AnswerMenu answerId={a.id} rows={rowsOf(f.season, f.answer)} labels={rowLabelsOf(f.season)} onpick={(row: Row) => pick(a.id, row)} />
 	{/if}
 {/snippet}
 
@@ -488,13 +499,14 @@
 				text: writer.found.answer.questionText,
 				phase: writer.found.answer.phase
 			}}
-			initialBody={writerClosed ? (writerFound()?.answer.body ?? writer.found.answer.body) : writer.body}
+			initialBody={writerClosed || writerPast ? (writerFound()?.answer.body ?? writer.found.answer.body) : writer.body}
 			baseAnswerId={writer.found.answer.id}
 			mode={writerMode}
 			failed={failedBand}
 			{busy}
 			noSwitch={writer.found.season.isSolo}
 			closed={writerClosed}
+			past={writerPast}
 			onclose={closeWriter}
 			onhang={(body: string) => void hang(body)}
 			onprivate={privateFromWriter}

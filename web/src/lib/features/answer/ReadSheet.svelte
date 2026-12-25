@@ -17,6 +17,7 @@
   - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
 -->
 <script lang="ts">
+	import { bodyLocked } from './lock';
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
 		import { PersonIcon } from '#lib/scene/index.js';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
@@ -74,6 +75,8 @@
 		onlogin?: () => void;
 		/** 닫힌 시즌: 새로 쓸 수 없다(답 없는 질문 줄에 "쓰기" 없음, 함께하지 않은 사람은 맨 위 한 줄도 없음, flows 7 "닫힌 시즌") */
 		closed?: boolean;
+		/** 지난 시즌(#293): 쓰기 입구가 없는 모양은 닫힌 시즌과 같다 */
+		past?: boolean;
 		/** 글쓰기에서 남기고 돌아왔다(#737 F4, ❓Q7-737d): 그 질문 줄을 펼친 채 내 답 카드에 초점을 둔다. 열 때만 읽는다 */
 		restore?: string | null;
 		/** 구역 접힘(마당 화면이 들고 있어 시트를 닫았다 열어도 그대로, #737 Q7-737g). 없으면 이 시트만 */
@@ -102,10 +105,13 @@
 		oninvite,
 		onreplay,
 		onlogin,
-		closed = false,
+		closed: closedProp = false,
+		past = false,
 		restore = null,
 		fold = new ZoneFold()
 	}: Props = $props();
+	/** 쓰기 입구가 없다: 닫힌 시즌 또는 지난 시즌(`lock.ts`) */
+	const closed = $derived(bodyLocked({ closed: closedProp, past }));
 
 	const uid = $props.id();
 

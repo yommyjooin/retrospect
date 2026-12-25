@@ -24,8 +24,10 @@
 		onpick: (row: Row) => void;
 		/** 답 화면(#691, system.md 6-0): 폭은 내용 맞춤(최소 128, 최대 min(240, 화면 폭 − 40)), 줄 높이 48. 다이어리 목록은 폭 232 고정이다. 줄 높이는 모든 ⋯ 메뉴가 48(system.md 6-0) */
 		fit?: boolean;
+		/** 이 시즌에서 글자가 다른 줄(model.ts `rowLabelsOf`, 지난 시즌의 다시 남기기, #293) */
+		labels?: Partial<Record<Row, string>>;
 	};
-	let { answerId, rows, onpick, fit = false }: Props = $props();
+	let { answerId, rows, onpick, fit = false, labels = {} }: Props = $props();
 
 	let open = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
@@ -305,7 +307,7 @@
 				onfocus={() => onRowFocus(row)}
 				onblur={() => onRowBlur(row)}
 			>
-				{rowLabel[row]}
+				{labels[row] ?? rowLabel[row]}
 			</div>
 		{/each}
 	</div>

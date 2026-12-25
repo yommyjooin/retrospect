@@ -1,6 +1,7 @@
 // 다이어리 화면 모델과 규칙(계약 diary.md "화면이 셀 수 있는 것", requirements/diary.md 분기표). 화면 코드는 이 값만 읽는다.
 // 서버가 먼저다: 여기서 세는 것은 "어떤 줄을 보일까"와 "서버가 거절할 요청을 미리 막을까"뿐이고, 서버의 거절이 최종 판단이다.
 import type { DiaryAnswerWire, DiarySeasonWire } from '#lib/api/index.js';
+import { answerMessages, bodyLocked, canShareAgain } from '#lib/features/answer/index.js';
 import { messages } from './messages';
 
 export type DiaryAnswer = {
@@ -26,6 +27,8 @@ export type DiarySeason = {
 	readonly isDeleted: boolean;
 	/** 닫힌 시즌(#322). 지운 시즌이면 꼬리표는 "지운 시즌"만 보인다(Q-322a) */
 	readonly isClosed: boolean;
+	/** 지난 시즌(서버 `stage` `past`, #293). 웹이 날짜를 세지 않는다 */
+	readonly isPast: boolean;
 	/** 그 시즌 마당의 초대 코드(#544). 지운 시즌은 null이고 그때는 마당 길이 없다 */
 	readonly inviteCode: string | null;
 	readonly answers: readonly DiaryAnswer[];
@@ -53,6 +56,7 @@ export function toDiarySeason(w: DiarySeasonWire): DiarySeason {
 		isSolo: w.is_solo,
 		isDeleted: w.is_deleted,
 		isClosed: w.is_closed,
+		isPast: w.stage === 'past',
 		inviteCode: w.invite_code,
 		answers: w.answers.map(toDiaryAnswer)
 	};
@@ -84,10 +88,15 @@ export const rowLabel: Record<Row, string> = {
 	delete: messages.rowDelete
 };
 
+/** 그 시즌에서 글자가 다른 줄: 지난 시즌의 다시 남기기는 "함께한 사람에게도 보이기"(#293, 본문은 못 고치니 되돌리기만 한다) */
+export function rowLabelsOf(season: Pick<DiarySeason, 'isPast'>): Partial<Record<Row, string>> {
+	return season.isPast ? { leave_again: answerMessages.shareAgain } : {};
+}
+
 /**
  * 답 동작 메뉴 줄: 서버가 받는 동작만 둔다(분기표 1·2, 계약 diary.md·answers.md ⑤a).
  * - 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 지운 질문의 답도 지우기뿐.
- * - 고치기는 보이는 질문의 답이다. 닫힌 시즌에서는 본문을 고칠 수 없다(#426 Q-426a: body가 있으면 409 season_closed). 보관한 질문은 409 question_archived.
+ * - 고치기는 보이는 질문의 답이다. 닫힌 시즌·지난 시즌에서는 본문을 고칠 수 없다(`answer/lock.ts` `bodyLocked`, #426 Q-426a: 409 season_closed, #293: 409 season_past). 보관한 질문은 409 question_archived.
  * - 나만 보기·다시 남기기는 혼자 시즌에 없다(409 solo_season). 다시 남기기(is_private false)는 닫힌 시즌·보관한 질문에 없다.
  * 마지막 보이는 답(공개 전후)도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
  */
@@ -95,11 +104,11 @@ export function rowsOf(season: DiarySeason, answer: DiaryAnswer): Row[] {
 	if (season.isDeleted || answer.questionState === 'deleted') return ['delete'];
 	const visible = answer.questionState === 'visible';
 	const rows: Row[] = [];
-	// 고치기: 보이는 질문의 답. 닫힌 시즌에는 없다(#426, ⑤b)
-	if (visible && !season.isClosed) rows.push('edit');
+	// 고치기: 보이는 질문의 답. 닫힌 시즌·지난 시즌에는 없다(#426 ⑤b, #293 ⑤a-2)
+	if (visible && !bodyLocked({ closed: season.isClosed, past: season.isPast })) rows.push('edit');
 	if (!season.isSolo) {
 		if (!answer.isPrivate) rows.push('private');
-		else if (visible && !season.isClosed) rows.push('leave_again');
+		else if (visible && canShareAgain({ closed: season.isClosed })) rows.push('leave_again');
 	}
 	rows.push('delete');
 	return rows;
@@ -171,6 +180,7 @@ export const REFUSALS = [
 	'solo_season',
 	'season_deleted',
 	'season_closed',
+	'season_past',
 	'question_archived',
 	'question_deleted',
 	'not_found'
@@ -190,6 +200,8 @@ export function refusalText(code: Refusal): string {
 			return messages.seasonDeleted;
 		case 'season_closed':
 			return messages.seasonClosed;
+		case 'season_past':
+			return answerMessages.pastOnEdit;
 		case 'question_archived':
 		case 'question_deleted':
 			return messages.questionGone;
