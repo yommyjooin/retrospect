@@ -505,7 +505,7 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 
 근거: flows 9절(12-03 "답 남기기가 닫힌다"), 대표 결정 12-26(원문 "1. 고칠수없음 2. ㅇㅇ"). 변경 등급: 동작 변경(승인됨). 전에는 지난 시즌에도 새 답과 본문 고치기를 받았다.
 
-- 지난 시즌: `clock() >= past_season_at`. `past_season_at` = `reveal_at` + `past_season_interval`(seasons 계약과 같은 함수). `POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 두 값과, 잠금을 얻은 뒤의 `clock()`으로 판단한다. 그래서 시즌 주인의 전환일 바꾸기의 앞이나 뒤에 일어난 것처럼 끝난다.
+- 지난 시즌: `clock() >= past_season_at`. `past_season_at` = `reveal_at` + `past_season_interval`(seasons 계약과 같은 함수). `POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 두 값과, 그 요청을 처리하기 시작한 시점의 `clock()`(다른 판정과 같은 값)으로 판단한다. 그래서 시즌 주인이 간격을 바꾼 요청이 먼저 끝나면 바뀐 간격으로 판정한다.
 - `POST /invites/{code}/answers`: 6a에서 `409 season_past`. 닫힌 시즌이면서 지난 시즌이면 `season_past`다. 시즌 주인, 혼자 시즌, 나만 보는 답(`is_private: true`), 공개 뒤 질문도 같다. 답 행과 행동 이벤트가 생기지 않는다. 1–6단계의 오류가 먼저다.
 - `PATCH /answers/{answer_id}`: ⑤a 다음 ⑤a-2. 지난 시즌이고 `body` 키가 있으면 `409 season_past`다. `is_private` 값, 그 답의 지금 `is_private`와 상관없다. 거절되면 `body`·`is_private` 모두 그대로다.
   - `body`가 없는 `{"is_private": true}`와 `{"is_private": false}`는 ⑤a-2에 걸리지 않는다. 뒤 단계는 그대로다: 닫힌 시즌의 `is_private: false`는 `409 season_closed`, 마지막 보이는 답의 나만 보기는 `409 last_visible_answer`.
