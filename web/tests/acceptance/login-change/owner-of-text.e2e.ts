@@ -1,6 +1,6 @@
 // 쓰던 글의 주인과 지금 계정이 다를 때(#754 "일어난 일" 15·16, "글의 주인" 표, 문장 22–29. Q1-754d B).
 // 이 탭에서 로그인해 계정이 바뀌는 길(12)은 ../leave-other-account가 본다.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { draftKeys, localStorageText } from "../auth-check-failure/helpers";
 import {
   holdNext,
@@ -20,6 +20,7 @@ import {
 import { saveButton } from "../flow-02/helpers";
 import { skipButton } from "../flow-03-reveal/helpers";
 import { watchStatusText } from "../history-entries/helpers";
+import { letFramesPass } from "../invite-card/card-device";
 import { loginSheet, sheetCloseIn } from "../read-sheet-login/helpers";
 import {
   A,
@@ -32,6 +33,8 @@ import {
   LOGGED_IN,
   Q,
   SEEN,
+  SUMMARY,
+  YARD,
   backArrow,
   closeAll,
   endSessionOnServer,
@@ -397,3 +400,154 @@ test("s29_leave_pressed_while_the_account_is_being_checked_sends_nothing_and_end
   expect(seen()).toEqual([]);
   await expectEmptyWriter(t, 1);
 });
+
+/**
+ * 지금부터 이 탭의 시즌 요약 요청은 네트워크를 거치지 않고 바로 답을 받는다. 내용은 부른 때의 계정으로 정한다.
+ * 요약이 가장 빨리 오는 순서를 만든다. 돌려주는 값: 그렇게 답한 요청 수
+ */
+async function answerSummaryAtOnce(t: Tabs): Promise<() => Promise<number>> {
+  const path = `${YARD.replace("/i/", "/invites/")}/summary`;
+  const { api } = t.world;
+  const reply = await api.overrides.get(SUMMARY)?.(
+    { method: "GET", path, url: `http://api${path}`, body: null, headers: {} },
+    api,
+  );
+  expect(reply?.status).toBe(200);
+  await t.a.evaluate(
+    ([suffix, body]) => {
+      const w = window as unknown as { __atOnce626: number };
+      w.__atOnce626 = 0;
+      const usual = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (!new URL(url, location.href).pathname.endsWith(suffix))
+          return usual(input, init);
+        w.__atOnce626 += 1;
+        return Promise.resolve(
+          new Response(body, {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      };
+    },
+    [path, JSON.stringify(reply?.body)] as const,
+  );
+  return () =>
+    t.a.evaluate(
+      () => (window as unknown as { __atOnce626: number }).__atOnce626,
+    );
+}
+
+/**
+ * 지금부터 이 탭의 기록 되돌리기를 미룬다. 브라우저는 되돌리기를 늘 나중에 끝내므로 느린 기기와 같다.
+ * 글쓰기를 닫기로 정한 뒤 실제로 닫히기까지의 틈을 만든다. 돌려주는 함수를 부르면 미룬 것을 차례로 한다
+ */
+async function delayHistoryBack(p: Page): Promise<() => Promise<void>> {
+  await p.evaluate(() => {
+    const go = history.go.bind(history);
+    const waiting: number[] = [];
+    history.back = () => void waiting.push(-1);
+    history.go = (n = 0) => void waiting.push(n);
+    (window as unknown as { __goOn626: () => void }).__goOn626 = () => {
+      history.back = () => go(-1);
+      history.go = go;
+      for (const n of waiting.splice(0)) go(n);
+    };
+  });
+  return () =>
+    p.evaluate(() =>
+      (window as unknown as { __goOn626: () => void }).__goOn626(),
+    );
+}
+
+// "일어난 일" 15 × 01-entry 1-C "로그인 전 모습 × 다른 탭 로그인 알림의 다시 확인이 도는 중 × '남기기'"(#626).
+// 응답의 순서와 상관없이 결과는 같다:
+// summary_first 요약이 바로 온다. summary_late 요약이 가장 늦게 온다. writer_closes_late 요약이 바로 오고 글쓰기가 닫히는 일이 더 늦다
+for (const who of ["another_account", "new_account", "same_account"] as const) {
+  for (const order of [
+    "summary_first",
+    "summary_late",
+    "writer_closes_late",
+  ] as const) {
+    test(`row15_leave_pressed_during_the_recheck_after_the_401_${who === "same_account" ? "is_left_exactly_once" : "sends_nothing"}__${who}__${order}`, async ({
+      context,
+    }) => {
+      const t = await openTabs(context, linkSeason());
+      const left = await watchStatusText(t.a, "__left626", LEFT);
+      await openYard(t);
+      await leaveMeets401(t);
+      await closeLoginSheet(t);
+      const seen = await watch(t.a, {
+        "로그인 시트": only("휴대폰 번호로 로그인"),
+        "닉네임 짓기": "이 이름으로 남기기",
+        "남기기 실패 띠": "남기지 못했어요",
+        로그인했어요: only(LOGGED_IN),
+      });
+
+      // 다른 탭에서 로그인한다. 이 탭의 다시 확인은 응답을 기다린다
+      t.world.next =
+        who === "same_account"
+          ? A
+          : who === "another_account"
+            ? B
+            : newcomer(t);
+      const held = holdNext(t.world.api, "GET /auth/me", { page: t.a });
+      await t.b.goto("/");
+      await t.b.bringToFront();
+      await phoneLogin(t.b).click();
+      await phoneField(t.b).fill("01012345678");
+      await requestCode(t.b).click();
+      await otpField(t.b).fill("123456");
+      await held.arrived;
+      await t.a.bringToFront();
+      const first = order !== "summary_late";
+      const atOnce = first ? await answerSummaryAtOnce(t) : null;
+      const goOn =
+        order === "writer_closes_late" ? await delayHistoryBack(t.a) : null;
+      const late = first ? null : t.world.hold(SUMMARY);
+
+      await leaveButton(t.a).click();
+      await letFramesPass(t.a);
+      await expect(paper(t.a)).toHaveValue(BODY);
+      expect(t.world.sent(LEAVE)).toBe(1);
+      held.release();
+
+      if (atOnce) await expect.poll(atOnce).toBeGreaterThan(0);
+      if (goOn) {
+        if (who === "same_account")
+          await expect.poll(() => t.world.sent(LEAVE)).toBe(2);
+        await settle(t.a, t.tracker);
+        // 닫히기를 기다리는 사이에도 로그인 시트와 닉네임 짓기는 열리지 않는다
+        expect(seen()).toEqual([]);
+        await goOn();
+      }
+      if (late) {
+        await expect.poll(late.count).toBeGreaterThan(0);
+        // 앞 계정의 글은 요약을 기다리지 않고 닫힌다(이 탭이 그 로그인을 아는 순간)
+        if (who !== "same_account") await expect(paper(t.a)).toHaveCount(0);
+        await letFramesPass(t.a);
+        late.release();
+      }
+
+      await expect(paper(t.a)).toHaveCount(0);
+      if (who === "same_account") await expect(toast(t.a, LEFT)).toBeVisible();
+      await settle(t.a, t.tracker);
+      await t.a.clock.runFor(1000);
+      await settle(t.a, t.tracker);
+
+      expect(seen()).toEqual([]);
+      expect(await localStorageText(t.a)).not.toContain(BODY);
+      await expect(yardSheet(t.a)).toBeVisible();
+      if (who === "same_account") {
+        expect(authorsOf(t, BODY)).toEqual([A.id]);
+        expect(t.world.sent(LEAVE)).toBe(2);
+        expect(left()).toBe(1);
+      } else {
+        expect(authorsOf(t, BODY)).toEqual([]);
+        expect(t.world.sent(LEAVE)).toBe(1);
+        expect(left()).toBe(0);
+      }
+    });
+  }
+}

@@ -128,11 +128,14 @@ test.describe("leave while the session check is running (flows 1-C #626)", () =>
     }) => {
       const y = await pendingYard(context, { clock: f.how === undefined });
       await writeAnswer(y.a, BODY);
+      // 확인이 시작한 뒤 10초가 지나서 누른다. 누를 때 확인은 아직 돈다
+      if (f.how === undefined) await y.a.clock.fastForward(10_000);
       await pressLeave(y);
       await expectWaiting(y, 2);
+      await expect(y.a.getByText(LEAVE_FAILED)).toHaveCount(0);
       if (f.how === undefined) {
-        // 그 확인의 20초(확인이 시작한 때부터). 기다림에 새 20초 시계를 걸지 않는다
-        await y.a.clock.fastForward(20_000);
+        // 확인이 시작한 때부터 20초다. 누른 때부터 새 20초를 재면 띠가 아직 없다
+        await y.a.clock.fastForward(10_000);
       } else await y.checks.answer(1, f.how);
       await expect(y.a.getByText(LEAVE_FAILED).first()).toBeVisible();
       await expect(phoneLogin(y.a)).toHaveCount(0);

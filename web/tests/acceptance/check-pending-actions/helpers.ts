@@ -17,7 +17,7 @@ import {
   type Request,
   type Route,
 } from "@playwright/test";
-import { API_ORIGIN, type FakeApi } from "../flow-04/fake-api";
+import { API_ORIGIN, NOW, type FakeApi } from "../flow-04/fake-api";
 import {
   installSharedApi,
   OWNER_NICKNAME,
@@ -183,7 +183,7 @@ export interface PendingYard {
 
 /**
  * 세션 확인 중인 초대 마당(위 "생기는 길"). 끝나면 A의 확인 둘째(다른 탭 로그인 알림이 보낸 것, 0부터 1번)가 붙잡혀 있다.
- * clock: A의 시계를 가짜로 둔다(20초 시험). nickname: 로그인한 계정의 닉네임(null이면 닉네임 짓기 전).
+ * clock: A의 시계를 가짜 서버의 지금(NOW)에서 손으로 흘릴 수 있게 둔다(20초 시험). nickname: 로그인한 계정의 닉네임(null이면 닉네임 짓기 전).
  * before: B가 로그인하기 전에 할 일(다른 탭을 더 열 때).
  */
 export async function pendingYard(
@@ -205,7 +205,7 @@ export async function pendingYard(
   await b.goto("/");
   await expect(phoneLogin(b)).toBeVisible();
   const a = await context.newPage();
-  if (o.clock) await a.clock.install();
+  if (o.clock) await a.clock.install({ time: NOW });
   const checks = await holdChecks(a);
   const yard = `/i/${api.season.invite_code}`;
   await a.goto(yard);

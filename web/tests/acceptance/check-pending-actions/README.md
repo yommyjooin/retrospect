@@ -30,7 +30,7 @@
 - 마당: `../auth-late-check/helpers.ts` `installSharedApi`(flow-04 FakeApi를 BrowserContext에 건 것, 탭이 세션 하나를 나눠 씀), `serveLeaveAnswer`.
 - 읽기 시트: `../read-sheet-login/helpers.ts` `installReadSheetApi`(흐름 03). 탭마다 따로 건다. B가 로그인한 뒤 A의 가짜 서버도 로그인 상태로 두어 쿠키 나눔을 흉내 낸다. 로그인 알림은 브라우저가 보낸다.
 - `holdChecks`(page 길): 이 탭의 `GET /auth/me`를 서버에 닿기 전에 모두 붙잡는다. 붙잡은 확인마다 서버로 보내기(그때 서버 상태), 401, 503, 끊김 중 하나로 답한다. 보낸 확인 수를 센다.
-- 20초: A의 시계를 `page.clock.install()`로 두고 누른 뒤 `fastForward(20_000)`. 그 확인이 시작한 때부터 20초다.
+- 20초: A의 시계를 가짜 서버의 지금에 둔다(`page.clock.install({ time: NOW })`). 시각 없이 부르면 진짜 날짜가 되어, 가짜 시즌의 공개일이 지난 뒤로는 늘 실패한다. 확인이 시작한 뒤 10초를 흘리고 누른 다음 다시 10초를 흘린다. 누른 때부터 새 20초를 재는 구현은 띠가 나오지 않아 실패한다.
 - 누름이 처리된 표지는 쓰던 글이 `draft:*`에 저장된 것이다(표 첫 줄 "쓰던 글을 기기에 바로 저장"). 고정 시간 기다림은 없다.
 
 ## 시험과 계약
