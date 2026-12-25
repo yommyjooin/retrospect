@@ -15,7 +15,7 @@
 	import { contributeMessages as m } from './contribute-messages';
 	import type { ZoneWire } from './manage-wire';
 	import { zoneNames } from './owner-messages';
-	import { abilitiesOf, dropIndex, LONG_PRESS_MS, MOVE_SLOP, nextTicket, type ListDraft, type ListRow, type RowAction } from './question-list';
+	import { abilitiesOf, applyMove, dropIndex, LONG_PRESS_MS, MOVE_SLOP, nextTicket, type ListDraft, type ListRow, type RowAction } from './question-list';
 	import { ZONES } from './question-sets';
 	import SwipeRow from './SwipeRow.svelte';
 	import ZonePicker from './ZonePicker.svelte';
@@ -46,9 +46,11 @@
 		onlast?: () => void;
 		/** 보관·지우기·옮기기 실패를 토스트로 알린다(주인). 없으면 줄 안·목록 위 한 줄 */
 		onfail?: (text: string) => void;
+		/** 부르는 쪽의 요청이 가는 중이다(보관 되돌리기 등): 이 부품의 단추도 누를 수 없다("요청 중") */
+		busyOutside?: boolean;
 	};
 
-	let { rows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast, onfail }: Props = $props();
+	let { rows: sourceRows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast, onfail, busyOutside = false }: Props = $props();
 	const L = $derived({ addRow: labels?.addRow ?? m.addRow, addRowName: labels?.addRowName ?? m.addRowName, add: labels?.add ?? m.add, full: labels?.full ?? m.thirty });
 	const adding = $derived(canAdd ?? open);
 
@@ -63,10 +65,13 @@
 	/** 목록 맨 위에 서는 한 줄(요청이 거절돼 줄이 바뀐 경우) */
 	let note = $state<string | null>(null);
 	/** 보내는 중(요청은 한 번에 하나): 목록을 닫았다 다시 열어도 이어지도록 부르는 쪽의 `draft`가 들고 있는다 */
-	const busy = $derived(d.sending !== null);
+	const busy = $derived(d.sending !== null || busyOutside);
 	let revealedId = $state<string | null>(null);
 	let confirm = $state<{ id: string; error: string | null } | null>(null);
 	let lastSheet = $state(false);
+	/** 순서 요청이 가는 동안 보이는 차례(낙관적): 응답 전 줄은 놓은 자리에 있고, 실패하면 원래 자리로 돌아간다 */
+	let pendingMove = $state<{ id: string; to: number } | null>(null);
+	const rows = $derived(applyMove(sourceRows, pendingMove));
 	const confirmLine = $derived(confirm ? (rows.find((r) => r.id === confirm?.id)?.deleteLine ?? null) : null);
 	let discard = $state<{ then: () => void } | null>(null);
 	let hotId = $state<string | null>(null);
@@ -80,6 +85,12 @@
 	// 열려 있던 줄이 목록에서 사라졌다(주인이 보관·지움, 다른 기기에서 지움): 줄 상태를 접는다
 	$effect(() => {
 		if (d.openId !== null && openRow === null) d.openId = null;
+	});
+
+	// 열린 줄의 글이 잠기면(답이 달림) 칸은 저장된 글로 돌아간다. 고른 구역은 남는다
+	$effect(() => {
+		const r = openRow;
+		if (r !== null && r.kind === 'owner' && !abilitiesOf(r, open).text && d.draftText !== r.text) d.draftText = r.text;
 	});
 
 	/** 고친 열린 줄 또는 쓴 칸이 있다 */
@@ -235,6 +246,8 @@
 		if (d.sending !== ticket) return;
 		d.sending = null;
 		if (!res.ok) {
+			// 주인: 그사이 답이 달려 글이 잠겼다. 줄은 열린 채 잠긴 모양이 되고(부르는 쪽이 목록을 다시 받는다) 글 칸은 저장된 글로 돌아간다. 까닭 한 줄이 줄 안에 선다(flows 10 문장 21)
+			if (res.kind === 'locked' && r.kind === 'owner') return;
 			if (res.kind !== 'gone') return fail(r.id, res.kind);
 			// 그 질문이 없어졌다(주인이 보관·지움): 줄이 사라졌으므로 목록 위 한 줄로 알린다
 			if (d.openId === r.id) {
@@ -327,7 +340,15 @@
 		d.sending = ticket;
 		note = null;
 		fieldError = null;
-		const res = await onmove(id, to);
+		pendingMove = { id, to };
+		const sent = onmove(id, to);
+		// 줄이 놓은 자리로 옮겨 그려지면 브라우저가 포커스를 놓는다: 누른 단추로 다시 돌려 요청 중에도 포커스가 남게 한다
+		if (by !== 'drag') {
+			await tick();
+			document.getElementById(`${uid}-mv-${by}-${id}`)?.focus();
+		}
+		const res = await sent;
+		pendingMove = null;
 		if (d.sending !== ticket) return;
 		d.sending = null;
 		if (!res.ok) {
@@ -579,8 +600,9 @@
 					>
 						{#if d.openId === r.id}
 							{@const reason = r.lockReason ?? null}
-							{@const zoneCount = rows.filter((x) => x.zone === r.zone).length}
-							{@const at = rows.filter((x) => x.zone === r.zone).findIndex((x) => x.id === r.id)}
+							<!-- 옮기기 단추는 저장된 자리 기준이다: 요청 중에 줄이 놓은 자리로 먼저 보여도 누른 단추가 사라지지 않는다(포커스가 남는다) -->
+							{@const zoneCount = sourceRows.filter((x) => x.zone === r.zone).length}
+							{@const at = sourceRows.filter((x) => x.zone === r.zone).findIndex((x) => x.id === r.id)}
 							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 							<div class="card openrow" id="{uid}-o-{r.id}" role="group" aria-label={m.openRowName(r.text)} onkeydown={onRowKey}>
 								<label class="lbl" for="{uid}-f-{r.id}">{m.questionLabel}</label>
@@ -609,10 +631,10 @@
 									{#if ab.movable && zoneCount > 1}
 										<span class="mv">
 											{#if at > 0}
-												<button type="button" class="link" id="{uid}-mv-up-{r.id}" disabled={busy} onclick={() => moveBy(r.id, -1)}>{m.moveUp}</button>
+												<button type="button" class="link" id="{uid}-mv-up-{r.id}" aria-disabled={busy ? 'true' : undefined} onclick={() => moveBy(r.id, -1)}>{m.moveUp}</button>
 											{/if}
 											{#if at < zoneCount - 1}
-												<button type="button" class="link" id="{uid}-mv-down-{r.id}" disabled={busy} onclick={() => moveBy(r.id, 1)}>{m.moveDown}</button>
+												<button type="button" class="link" id="{uid}-mv-down-{r.id}" aria-disabled={busy ? 'true' : undefined} onclick={() => moveBy(r.id, 1)}>{m.moveDown}</button>
 											{/if}
 										</span>
 									{/if}

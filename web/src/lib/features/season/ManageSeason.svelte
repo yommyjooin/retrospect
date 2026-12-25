@@ -8,6 +8,7 @@
   - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
+	import { beforeNavigate, goto } from '$app/navigation';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { azitPathOf } from '#lib/features/azit/index.js';
@@ -103,8 +104,24 @@
 	let list = $state<{
 		leave: (then: () => void) => void;
 		isBusy: () => boolean;
+		isDirty: () => boolean;
 		focusRowById: (id: string) => void;
 	}>();
+	/** 버리지 않은 글(고친 열린 줄·쓴 더하기 칸)이 있나. ←·브라우저 뒤로·탭 이동이 모두 이 값 하나를 본다 */
+	const unsaved = () => view === 'questions' && (list?.isDirty() ?? false);
+	let leavingConfirmed = false;
+	beforeNavigate((nav) => {
+		if (leavingConfirmed || nav.willUnload || nav.to === null || !unsaved()) return;
+		nav.cancel();
+		const to = nav.to.url;
+		const delta = nav.type === 'popstate' ? nav.delta : undefined;
+		list?.leave(() => {
+			leavingConfirmed = true;
+			if (delta) history.go(delta);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- 막은 이동의 주소 그대로(이미 resolve를 거친 `nav.to.url`)
+			else void goto(to);
+		});
+	});
 	/** 지난 시즌: 전환일이 지났다(서버 409 season_past) */
 	const passed = $derived(nowMs >= Date.parse(s.transitionAt));
 	/** 다시 보이기·보관 되돌리기가 되는 시즌(열린 시즌, 공개 전·후) */
@@ -313,10 +330,11 @@
 	// --- 질문 목록 어댑터: 서버 응답을 `QuestionRows`의 결과로 옮긴다 ---
 	function failOf(code: string): ContributeFail {
 		switch (code) {
+			// 그사이 시즌이 공개·닫힘·지남: 한 일이 무엇이든 "지금은 바꿀 수 없어요. 화면을 다시 열어 주세요."(flows 10 경계)
 			case 'season_revealed':
 			case 'season_closed':
 			case 'season_past':
-				return 'closed';
+				return 'refused';
 			case 'duplicate_question':
 				return 'duplicate';
 			case 'too_many_questions':
@@ -603,6 +621,7 @@
 				guardLast={() => visible.length <= 1}
 				onlast={() => open({ kind: 'last' })}
 				onfail={showNotice}
+				busyOutside={busy}
 				labels={{ addRow: cm.addQuestion, addRowName: cm.addRowName, add: cm.add, full: cm.thirty }}
 			/>
 			{#if archived.length > 0}

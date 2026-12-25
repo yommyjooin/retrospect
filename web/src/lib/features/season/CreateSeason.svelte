@@ -12,6 +12,7 @@
 <script lang="ts">
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { tick, untrack } from 'svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
@@ -173,6 +174,24 @@
 		else then();
 	}
 
+	/** 버리지 않은 글(고친 열린 줄·쓴 더하기 칸)이 있나. ×·←·다음·브라우저 뒤로·탭 이동이 모두 이 값 하나를 본다 */
+	const unsaved = () => step === 2 && (list?.isDirty() ?? false);
+
+	// 브라우저 뒤로·탭 이동·다른 주소로 가는 모든 화면 안 이동: 버리지 않은 글이 있으면 막고 "버리기/계속 고치기"를 묻는다
+	let leavingConfirmed = false;
+	beforeNavigate((nav) => {
+		if (leavingConfirmed || nav.willUnload || nav.to === null || !unsaved()) return;
+		nav.cancel();
+		const to = nav.to.url;
+		const delta = nav.type === 'popstate' ? nav.delta : undefined;
+		list?.leave(() => {
+			leavingConfirmed = true;
+			if (delta) history.go(delta);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- 막은 이동의 주소 그대로(이미 resolve를 거친 `nav.to.url`)
+			else void goto(to);
+		});
+	});
+
 	function back() {
 		if (step > 1) guardStep(() => void show((step - 1) as Step));
 	}
@@ -190,8 +209,10 @@
 	const closeSheet = () => (sheet = null);
 
 	function quit() {
-		if (written) sheet = { kind: 'quit' };
-		else onquit();
+		guardStep(() => {
+			if (written) sheet = { kind: 'quit' };
+			else onquit();
+		});
 	}
 
 	// --- 질문 목록(2단계, 12-24 #737 안 A): 줄·더하기·옮기기는 `QuestionRows`, 이 화면은 기기 안 초안(`questions`)을 고친다 ---

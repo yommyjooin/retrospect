@@ -118,3 +118,17 @@ export function dropIndex(mids: readonly number[], from: number, dy: number): nu
 
 /** 마우스를 쓰는 컴퓨터인가. 안내 글만 고른다(몸짓은 누른 것의 `pointerType`으로 가른다, flows 10 "마우스") */
 export const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+/**
+ * 응답을 기다리는 동안 보이는 차례(낙관적 갱신): 줄 `id`를 같은 구역 안 `to`번(0부터)으로 옮긴 목록.
+ * 옮길 수 없으면(없는 줄·같은 자리) 그대로다. 구역 밖 줄의 자리는 바꾸지 않는다.
+ */
+export function applyMove<T extends { id: string; zone: string }>(rows: readonly T[], move: { id: string; to: number } | null): readonly T[] {
+	if (move === null) return rows;
+	const moving = rows.find((r) => r.id === move.id);
+	if (!moving) return rows;
+	const rest = rows.filter((r) => r.zone === moving.zone && r.id !== move.id);
+	rest.splice(Math.max(0, Math.min(move.to, rest.length)), 0, moving);
+	let n = 0;
+	return rows.map((r) => (r.zone === moving.zone ? (rest[n++] as T) : r));
+}

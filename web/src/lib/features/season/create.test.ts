@@ -4,6 +4,7 @@ import {
 	defaultTitle,
 	draftQuestion,
 	hasSameQuestion,
+	questionKey,
 	draftRevealQuestion,
 	insertAtZoneEnd,
 	insertAtZoneIndex,
@@ -120,11 +121,26 @@ describe('공개 시각(서울)', () => {
 	});
 });
 
-describe('hasSameQuestion: 공백·문장부호를 무시한 같은 글(05 Q5-17)', () => {
-	const list = [draftQuestion('지난날 첫 질문은?', 'past'), draftQuestion('다른 질문', 'present')];
+describe('questionKey·hasSameQuestion: 서버 question_text_key와 같다(05 Q5-17)', () => {
+	const list = [draftQuestion('지난날 첫 질문은?', 'past'), draftQuestion('1+1', 'present'), draftQuestion('Ab', 'present')];
+	it('공백과 문장부호(P)·Z를 지운다', () => {
+		expect(questionKey(' 지난날 첫 질문은 ? ')).toBe('지난날첫질문은');
+		expect(questionKey('가\u00a0나\u3000다\t라\x85마')).toBe('가나다라마');
+	});
+	it('기호(S)는 지우지 않는다: 1+1과 11은 다르다', () => {
+		expect(hasSameQuestion(list, '11')).toBe(false);
+		expect(hasSameQuestion(list, '1 + 1')).toBe(true);
+	});
+	it('대소문자를 바꾸지 않고 NFC도 하지 않는다', () => {
+		expect(hasSameQuestion(list, 'ab')).toBe(false);
+		expect(questionKey('\u1100\u1161')).not.toBe(questionKey('\uac00'));
+	});
 	it('공백·문장부호만 다르면 같다', () => {
 		expect(hasSameQuestion(list, ' 지난날 첫 질문은 ')).toBe(true);
 		expect(hasSameQuestion(list, '지난날 둘째 질문은 ?')).toBe(false);
+	});
+	it('빈 키끼리도 같다', () => {
+		expect(hasSameQuestion([draftQuestion('?!', 'past')], '...')).toBe(true);
 	});
 	it('자기 자신은 뺀다', () => {
 		expect(hasSameQuestion(list, '지난날 첫 질문은?', list[0]!.key)).toBe(false);

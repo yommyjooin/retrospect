@@ -110,16 +110,21 @@ export function moveToZoneIndex(list: readonly DraftQuestion[], key: number, toI
 	return list.map((x) => (x.zone === moving.zone ? (zoneItems[n++] as DraftQuestion) : x));
 }
 
-/** 글자 수(코드 포인트, 계약 문자 수와 같은 셈) */
-/** 같은 글 비교용: 공백·띄어쓰기·문장부호를 빼고 견준다(05 Q5-17, 서버와 같은 뜻) */
-export const questionKey = (text: string): string => text.normalize('NFC').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+/**
+ * 같은 글 비교 키(05 Q5-17). 서버 `rules.question_text_key`와 똑같다: 공백(`str.isspace()`)과 유니코드 범주 P·Z 글자를 모두 지운다.
+ * 기호(S)는 지우지 않고(`1+1`과 `11`은 다르다), 대소문자를 바꾸지 않고, NFC도 하지 않는다. 키가 같은 두 글은 같은 글이다(빈 키끼리도).
+ * `str.isspace()`는 Z 범주 말고 \t\n\v\f\r, \x1c–\x1f, \x85도 공백으로 본다.
+ */
+// eslint-disable-next-line no-control-regex -- 서버 `str.isspace()`가 공백으로 보는 제어 문자(\x1c–\x1f)를 같이 지운다
+export const questionKey = (text: string): string => text.replace(/[\p{P}\p{Z}\t\n\v\f\r\x1c-\x1f\x85]/gu, '');
 
 /** 목록에 있는 다른 질문(except 빼고)과 같은 글인가 */
 export function hasSameQuestion(list: readonly DraftQuestion[], text: string, except?: number): boolean {
 	const key = questionKey(text);
-	return key !== '' && list.some((x) => x.key !== except && questionKey(x.text) === key);
+	return list.some((x) => x.key !== except && questionKey(x.text) === key);
 }
 
+/** 글자 수(코드 포인트, 계약 문자 수와 같은 셈) */
 export const charCount = (s: string) => [...s].length;
 
 export function clampText(s: string, max: number): string {

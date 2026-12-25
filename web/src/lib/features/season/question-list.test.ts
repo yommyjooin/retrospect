@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { abilitiesOf, dropIndex, type ListRow } from './question-list';
+import { abilitiesOf,
+	applyMove, dropIndex, type ListRow } from './question-list';
 
 const base: ListRow = { id: 'q', text: '글', zone: 'past', note: null, kind: 'plain' };
 
@@ -34,5 +35,18 @@ describe('dropIndex: 끈 줄이 놓일 자리(#737 안 A)', () => {
 		expect(dropIndex(mids, 2, -20)).toBe(2);
 		expect(dropIndex(mids, 2, -110)).toBe(1);
 		expect(dropIndex(mids, 2, -5000)).toBe(0);
+	});
+});
+
+describe('applyMove: 응답을 기다리는 동안 보이는 차례', () => {
+	const r = (id: string, zone: string) => ({ id, zone });
+	const rows = [r('a', 'past'), r('b', 'past'), r('c', 'past'), r('x', 'present')];
+	it('같은 구역 안에서만 옮기고 다른 구역은 그대로다', () => {
+		expect(applyMove(rows, { id: 'a', to: 2 }).map((x) => x.id)).toEqual(['b', 'c', 'a', 'x']);
+		expect(applyMove(rows, { id: 'c', to: 0 }).map((x) => x.id)).toEqual(['c', 'a', 'b', 'x']);
+	});
+	it('없거나 null이면 그대로다', () => {
+		expect(applyMove(rows, null)).toBe(rows);
+		expect(applyMove(rows, { id: 'zz', to: 1 })).toBe(rows);
 	});
 });
