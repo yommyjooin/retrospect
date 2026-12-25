@@ -1,10 +1,12 @@
 """계약: `docs/architecture/contracts/answers.md` "지난 시즌 (#293)"의 잠금.
 
-`POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 `reveal_at`·전환 간격과, 잠금을 얻은 뒤의 `clock()`으로
-지난 시즌인지 판단한다. 그래서 전환일 바꾸기의 앞이나 뒤에 일어난 것처럼 끝난다.
+`POST`·`PATCH`는 시즌 행 잠금 아래에서 읽은 `reveal_at`·전환 간격과, 그 요청을 처리하기 시작한
+시점의 `clock()`으로 지난 시즌인지 판단한다. 그래서 간격을 바꾼 요청이 먼저 끝나면 바뀐 간격으로
+판정한다.
 
 방법: 테스트 연결이 시즌 행을 `FOR UPDATE`로 쥔 동안 요청을 보내고, 그 요청이 잠금을 기다리는 것을
-DB에서 본 뒤 시계나 시즌 행을 바꾸고 커밋한다. 시간 간격으로 순서를 맞추지 않는다.
+DB에서 본 뒤 시즌 행(또는 시계)을 바꾸고 커밋한다. 시간 간격으로 순서를 맞추지 않는다. 커밋 전에
+읽은 값으로 판단하면 결과가 반대가 되도록 값을 고른다(API로는 만들 수 없는 값도 있다).
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory, assert
 from tests.acceptance.support_contribute import hold_season_row, in_thread, wait_for_lock
 from tests.acceptance.support_past import SEASON_PAST, PastWorld, make_past_world
 from tests.acceptance.support_season_manage import answer_rows_full
-from tests.acceptance.support_zones import DAY, HOUR, US, put_past
+from tests.acceptance.support_zones import DAY, US, put_past
 
 KINDS = ["post", "patch"]
 
@@ -65,55 +67,46 @@ async def send_behind_a_lock(
 
 
 @pytest.mark.parametrize("kind", KINDS)
-async def test_a_write_that_got_the_lock_after_the_past_time_is_refused(
+async def test_a_write_waiting_behind_a_later_past_time_is_judged_by_the_new_interval(
     aapi: AnswerApi, auth_db: Any, kind: str
 ) -> None:
+    # 옛 간격(14일)으로는 지난 시즌, 새 간격(30일)으로는 아니다.
     w = make_past_world(aapi)
-    before = await answer_rows_full(auth_db, w.id)
-    w.go(w.past_at - US)
-    r = await send_behind_a_lock(auth_db, w, kind, clock_to=w.past_at)
-    assert_error(r, 409, SEASON_PAST)
-    assert await answer_rows_full(auth_db, w.id) == before
-
-
-@pytest.mark.parametrize("kind", KINDS)
-async def test_a_write_waiting_behind_a_later_past_time_is_accepted(
-    aapi: AnswerApi, auth_db: Any, kind: str
-) -> None:
-    # 바꾸기가 먼저 잠갔다: 옛 간격(14일)으로는 지난 시즌, 새 간격(30일)으로는 아니다.
-    w = make_past_world(aapi)
-    w.go(w.past_at - US)
-    r = await send_behind_a_lock(
-        auth_db, w, kind, clock_to=w.past_at + HOUR, past_season_interval=30 * DAY
-    )
+    w.go(w.past_at)
+    r = await send_behind_a_lock(auth_db, w, kind, past_season_interval=30 * DAY)
     assert_accepted(r, kind)
 
 
 @pytest.mark.parametrize("kind", KINDS)
-async def test_a_write_waiting_behind_an_earlier_past_time_is_refused(
+async def test_a_write_waiting_behind_an_earlier_past_time_is_judged_by_the_new_interval(
     aapi: AnswerApi, auth_db: Any, kind: str
 ) -> None:
-    # 공개 5일 뒤에 전환일을 1시간 뒤로 당겼고, 요청이 잠금을 얻었을 때 그 시각이 됐다.
+    # 옛 간격(14일)으로는 아직이고, 새 간격(5일)으로는 지난 시즌이다.
     w = make_past_world(aapi)
     before = await answer_rows_full(auth_db, w.id)
-    now = w.reveal_at + 5 * DAY
-    w.go(now)
-    r = await send_behind_a_lock(
-        auth_db, w, kind, clock_to=now + HOUR, past_season_interval=5 * DAY + HOUR
-    )
+    w.go(w.reveal_at + 5 * DAY)
+    r = await send_behind_a_lock(auth_db, w, kind, past_season_interval=5 * DAY)
     assert_error(r, 409, SEASON_PAST)
     assert await answer_rows_full(auth_db, w.id) == before
 
 
 @pytest.mark.parametrize("kind", KINDS)
-async def test_a_write_waiting_behind_a_later_reveal_day_uses_the_new_reveal_day(
+async def test_a_write_waiting_behind_a_later_reveal_day_is_judged_by_the_new_reveal_day(
     aapi: AnswerApi, auth_db: Any, kind: str
 ) -> None:
     w = make_past_world(aapi, interval=DAY)
-    w.go(w.reveal_at - US)
-    r = await send_behind_a_lock(
-        auth_db, w, kind, clock_to=w.past_at, reveal_at=w.reveal_at + 7 * DAY
-    )
+    w.go(w.past_at)
+    r = await send_behind_a_lock(auth_db, w, kind, reveal_at=w.reveal_at + 7 * DAY)
+    assert_accepted(r, kind)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_a_write_that_started_before_the_past_time_is_accepted_even_if_it_waited_past_it(
+    aapi: AnswerApi, auth_db: Any, kind: str
+) -> None:
+    w = make_past_world(aapi)
+    w.go(w.past_at - US)
+    r = await send_behind_a_lock(auth_db, w, kind, clock_to=w.past_at)
     assert_accepted(r, kind)
 
 
@@ -142,8 +135,9 @@ class StepClock:
 async def test_when_moving_the_past_time_later_wins_the_concurrent_write_is_accepted_too(
     answer_app_factory: AnswerAppFactory, auth_db: Any, kind: str
 ) -> None:
-    # 시각이 잠근 순서대로 오르므로, 바꾸기가 200이면 쓰기는 그 앞(아직 아님)이거나 뒤(미뤄짐)다.
-    # 쓰기가 409면 그보다 뒤에 잠근 바꾸기도 409다.
+    # 바꾸기는 잠근 뒤에 시계를 읽는다(seasons 계약). 쓰기가 먼저 잠가 409면 쓰기의 시각이 이미
+    # 전환 시각 이후이고, 그 뒤에 읽는 바꾸기도 409다. 바꾸기가 먼저 끝나 200이면 쓰기는 새 간격으로
+    # 판정한다. 그래서 바꾸기가 200이면 쓰기도 늘 된다.
     api = answer_app_factory(app_clock=StepClock())
     for lead in range(1, 9):
         w = make_past_world(api)
