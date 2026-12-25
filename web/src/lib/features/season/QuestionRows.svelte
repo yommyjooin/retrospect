@@ -826,6 +826,14 @@
 		outline: 2px solid var(--focus, var(--link));
 		outline-offset: 2px;
 	}
+	/* 누르면 2px 내려앉는다(system.md 3절, button.css와 같은 --btn-press-y). 밀기 덮개(.swipe)가 자르지 않게 줄(li) 전체가 내려앉는다.
+	   끌어 옮기는 줄은 li의 style transform이 이긴다 */
+	li:has(button.card.main:active) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
+	.addz:active:not(:disabled) {
+		transform: translateY(var(--btn-press-y, 2px));
+	}
 	.tx {
 		overflow-wrap: anywhere;
 	}
