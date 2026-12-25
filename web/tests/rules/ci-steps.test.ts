@@ -175,9 +175,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 터치 기기 날짜·시각 줄(#746) 두 파일
 		const dateTouch = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-touch\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTouch?.[1]?.split(' ').sort()).toEqual(['computer', 'rows']);
-		// 시즌 만들기 다듬기(#675) 여섯 파일
+		// 시즌 만들기 다듬기(#675) 일곱 파일
 		const createPolish = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/create-polish\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'season-name', 'step3-look', 'summary']);
+		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'list-double-press', 'season-name', 'step3-look', 'summary']);
 		// 둘러보기 말풍선(#462) 두 파일
 		const yardTour = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-tour\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(yardTour?.[1]?.split(' ').sort()).toEqual(['after', 'before']);
@@ -490,6 +490,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/auth-check-failure',
 			'tests/acceptance/answer-menu',
 			'tests/acceptance/create-polish/edit-create.e2e.ts',
+			'tests/acceptance/create-polish/list-double-press.e2e.ts',
 			'tests/acceptance/create-polish/season-name.e2e.ts',
 			'tests/acceptance/yard-loading/tree-focus.e2e.ts',
 			'tests/acceptance/feedback-737',
