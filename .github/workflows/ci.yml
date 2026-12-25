@@ -519,6 +519,10 @@ jobs:
           for f in chosen-card edit-create edit-manage list-double-press season-name step3-look summary; do
             grep -q "acceptance/create-polish/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 공개 전 마당의 움직임(#765)
+          for f in sheets-and-bubbles small-screen stars who-and-stop; do
+            grep -q "acceptance/before-reveal-motion/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 남기기 401 뒤 다른 계정(#757)
           grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           # 열어 둔 마당에서 로그인이 바뀜(#754)

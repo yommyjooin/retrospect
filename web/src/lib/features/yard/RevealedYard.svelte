@@ -29,11 +29,12 @@
 		waitingSeatCell,
 		waitingSeatCenterX
 	} from '#lib/scene/layout/index.js';
-	import { LivingYard, PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
 	import InviteBubbleText from './InviteBubbleText.svelte';
+	import YardMotion from './YardMotion.svelte';
+	import { createYardMotion } from './yard-motion.svelte';
 	import type { InviteText } from './invite-text';
 	import { messages } from './messages';
 	import FootRing from './FootRing.svelte';
@@ -106,17 +107,8 @@
 
 	// --- 움직임 멈춤(#714, WCAG 2.2.2): 마당의 모든 움직임(별 반짝·반짝 점·살아 있는 마당)을 멈추는 단추. 다시 누를 때까지 이 방문 동안.
 	// 이름이 "정지" ↔ "재생"으로 바뀌는 방식이다(aria-pressed 없음). 움직임 줄이기에서는 움직이는 것이 없어 단추도 없다.
-	let stopped = $state(false);
-	const held = $derived(stopped || covered);
-	/** 느린 기기에서 끈 단계 수(LivingYard가 알린다). 1 이상이면 앞 눈 겹을 그리지 않는다(#737 F7a) */
-	let slowDrops = $state(0);
-	let reduced = $state(typeof window === 'undefined' ? true : window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-	$effect(() => {
-		const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-		const on = () => (reduced = query.matches);
-		query.addEventListener('change', on);
-		return () => query.removeEventListener('change', on);
-	});
+	const motion = createYardMotion(() => covered);
+	const held = $derived(motion.held);
 
 
 	type Item = {
@@ -344,7 +336,7 @@
 </script>
 
 <div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
-	<Scene {input} paused={held} snow={slowDrops >= 1 ? 'back' : 'both'} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
+	<Scene {input} paused={held} snow={motion.snow} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
 				<div class="mids" aria-hidden="true">
@@ -464,12 +456,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<LivingYard paused={held} bind:drops={slowDrops} />
-	{#if !reduced}
-		<button type="button" class="stop" aria-label={stopped ? messages.moveResume : messages.moveStop} onclick={() => (stopped = !stopped)}>
-			<PixelIcon glyph={stopped ? 'play' : 'pause'} shadow />
-		</button>
-	{/if}
+	<YardMotion {motion} />
 	<YardTop title={season.title} {loggedIn} chip={messages.revealedChip} {head} {onback} {backLabel} {oninvite} {canInvite} />
 </div>
 
@@ -560,27 +547,6 @@
 	}
 	.orn.dim .ball {
 		filter: brightness(0.55) saturate(0.7);
-	}
-	/* 마당 멈춤 단추(#714): 머리 오른쪽 아래, 48px. 머리 단추·칩과 겹치지 않는다 */
-	.stop {
-		position: absolute;
-		right: 12px;
-		top: 62px;
-		z-index: 3;
-		width: 48px;
-		height: 48px;
-		display: grid;
-		place-items: center;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--tx);
-		cursor: pointer;
-		-webkit-tap-highlight-color: transparent;
-	}
-	.stop:focus-visible {
-		outline: 3px dotted #fff1a8;
-		outline-offset: -3px;
 	}
 	/* 이름표(2-2)·장식 말풍선(2-4): 종이, 먹 테두리, 꼬리 */
 	.ntag {

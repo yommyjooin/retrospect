@@ -1,4 +1,4 @@
-// #714 16: 살아 있는 마당 1단계(공개 후 마당만, PM 판단 Q2-714j A)를 화면에서 본다.
+// #714 16: 살아 있는 마당 1단계를 공개 후 마당에서 본다. 공개 전 마당(#765, Q2-714j B)은 ../before-reveal-motion/ 이 자세히 본다.
 // 명세: docs/design/flows/07-after-reveal.md "살아 있는 마당 (12-22 #714)" 규칙(1단계: 어디서·누름·금지 구역·이름표가 열림·멈춤·움직임 줄이기)과
 // 시험 문장 4·5·6. 씨앗·순서·그림 수(시험 문장 1–3)는 living-yard.test.ts(순수 함수)가 본다.
 // 시안 design/explorations/1222-714/azit-714-r2.md R2("자리", "성능 예산" 멈춤). 구현 코드를 보지 않았다.
@@ -53,7 +53,7 @@ async function watchZones(page: Page, zones: () => Promise<ZoneBox[]>, ms: numbe
   return { drawnShots, hits };
 }
 
-test.describe("where it lives (07 살아 있는 마당 '어디서', Q2-714j A)", () => {
+test.describe("where it lives (07 살아 있는 마당 '어디서')", () => {
   test("the_after_reveal_yard_has_living_layers_hidden_from_screen_readers", async ({ page }) => {
     await openYardFrozen(page, BIG);
     const layers = page.locator(LIVING);
@@ -70,13 +70,13 @@ test.describe("where it lives (07 살아 있는 마당 '어디서', Q2-714j A)",
     expect(await untilLivingChanges(page, clip, WATCH_MS), "살아 있는 마당 층이 바뀐다").not.toBeNull();
   });
 
-  test("the_yard_before_reveal_has_no_living_layers_and_no_stop_button", async ({ page }) => {
-    // PM 판단 Q2-714j A: 공개 전 마당은 지금 그대로(나중)
+  test("the_yard_before_reveal_has_living_layers_and_a_stop_button_too", async ({ page }) => {
+    // 12-25 대표 #765(Q2-714j B, 시험 문장 12). 앞 판: 공개 전 마당에는 없다
     await installBefore(page, { others: ["몽글", "눈오리", "가람"] });
     await page.goto(BEFORE_PATH);
     await expect(beforeTree(page)).toBeVisible();
-    await expect(page.locator(LIVING)).toHaveCount(0);
-    await expect(pauseButton(page)).toHaveCount(0);
+    await expect(page.locator(LIVING).first()).toBeAttached();
+    await expect(pauseButton(page)).toHaveCount(1);
     await expect(playButton(page)).toHaveCount(0);
   });
 });

@@ -175,6 +175,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 터치 기기 날짜·시각 줄(#746) 두 파일
 		const dateTouch = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-touch\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTouch?.[1]?.split(' ').sort()).toEqual(['computer', 'rows']);
+		// 공개 전 마당의 움직임(#765) 네 파일
+		const beforeMotion = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/before-reveal-motion\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(beforeMotion?.[1]?.split(' ').sort()).toEqual(['sheets-and-bubbles', 'small-screen', 'stars', 'who-and-stop']);
 		// 시즌 만들기 다듬기(#675) 일곱 파일
 		const createPolish = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/create-polish\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(createPolish?.[1]?.split(' ').sort()).toEqual(['chosen-card', 'edit-create', 'edit-manage', 'list-double-press', 'season-name', 'step3-look', 'summary']);

@@ -1,4 +1,4 @@
-// #737 F7a: 공개 후 마당의 눈 내림 두 겹(화면). 순수 값(개수·바퀴·층·씨앗)은 living-yard-737.test.ts.
+// #737 F7a: 공개 후 마당의 눈 내림 두 겹(화면). 공개 전 마당(#765)은 ../before-reveal-motion/ 이 자세히 본다. 순수 값(개수·바퀴·층·씨앗)은 living-yard-737.test.ts.
 // 명세: docs/design/flows/07-after-reveal.md "마당 값 (12-24 #737 F7a)" 눈 내림 표·상황 표·절대 일어나지 않는다, 시험 문장 10·11·12. e31a11d6.
 // 대표 원문(12-24 #737 7): "눈 오는 것도 넣어주고". 공개 이름 [data-living-snow]는 test-designer가 정했다(README).
 // 시간은 ../feedback-714-scene처럼 페이지 시계로 옮긴다. 눈 겹의 움직임은 Web Animations(getAnimations)의 재생 상태로 본다
@@ -119,11 +119,11 @@ test.describe("snow in the after reveal yard (07 시험 10·11·12)", () => {
     await expect.poll(() => runningIn(page)).toBe(0);
   });
 
-  test("the_yard_before_reveal_has_no_snow_layers", async ({ page }) => {
-    // 12: 공개 전 마당은 그대로(범위 밖)
+  test("the_yard_before_reveal_has_two_snow_layers_too", async ({ page }) => {
+    // 12: 12-25 대표 #765가 "공개 전 마당은 그대로"를 덮었다
     await installBefore(page);
     await page.goto(BEFORE_PATH);
     await expect(beforeTree(page)).toBeVisible();
-    await expect(page.locator(SNOW)).toHaveCount(0);
+    await expect(page.locator(SNOW)).toHaveCount(2);
   });
 });

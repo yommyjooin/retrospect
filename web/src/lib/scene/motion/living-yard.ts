@@ -258,8 +258,76 @@ function fits(boxes: readonly LivingBox[], ctx: Ctx): boolean {
 	return true;
 }
 
+/** 땅 사건을 놓을 자리의 범위: 왼쪽 x(xMin..xMax)와 바닥 y(bMin..bMax). 모두 정수 */
+type Range = { xMin: number; xMax: number; bMin: number; bMax: number };
+
+/**
+ * 땅 사건의 자리를 정한다(flows 07 Q2-765a B). 씨앗으로 한 자리를 뽑아 맞으면 그 자리다(자리가 넉넉하면 앞 값과 같다).
+ * 안 맞으면 12번 다시 뽑는 대신, 금지 구역을 뺀 맞는 자리 전부에서 씨앗으로 한 자리를 뽑는다. 맞는 자리가 하나도 없을 때만 null(건너뜀).
+ * `at(x0, bottom)`은 그 자리에 놓은 계획이다. 상자는 자리를 따라 옮겨 가는 것만 다르므로(정수 이동) 맞는 자리는 상자끼리의 겹침 구간으로 센다.
+ */
+export function settleGround(r: () => number, ctx: Ctx, range: Range, at: (x0: number, bottom: number) => EventPlan): EventPlan | null {
+	const { xMin, xMax, bMin, bMax } = range;
+	if (xMax < xMin || bMax < bMin) return null;
+	const x0 = xMin + int(r, xMax - xMin + 1);
+	const bottom = bMin + int(r, bMax - bMin + 1);
+	const first = at(x0, bottom);
+	if (fits(first.all, ctx)) return first;
+	// 같은 모양을 왼쪽 위 끝에 놓은 상자들로, 옮긴 만큼(dx, dy) 어느 금지 구역과 겹치는지 센다
+	const base = at(xMin, bMin).all;
+	const rows = bMax - bMin + 1;
+	const cols = xMax - xMin + 1;
+	const open: { dy: number; spans: [number, number][]; count: number }[] = [];
+	let total = 0;
+	for (let dy = 0; dy < rows; dy += 1) {
+		const bad: [number, number][] = [];
+		for (const b of base) {
+			for (const z of ctx.zones) {
+				const y0 = Math.floor(z.y - b.y - b.h) + 1;
+				const y1 = Math.ceil(z.y + z.h - b.y) - 1;
+				if (dy < y0 || dy > y1) continue;
+				bad.push([Math.floor(z.x - b.x - b.w) + 1, Math.ceil(z.x + z.w - b.x) - 1]);
+			}
+		}
+		bad.sort((p, q) => p[0] - q[0]);
+		const spans: [number, number][] = [];
+		let from = 0;
+		for (const [lo, hi] of bad) {
+			if (lo > from) spans.push([from, Math.min(lo - 1, cols - 1)]);
+			from = Math.max(from, hi + 1);
+			if (from >= cols) break;
+		}
+		if (from < cols) spans.push([from, cols - 1]);
+		const live = spans.filter(([a, b]) => b >= a);
+		const count = live.reduce((n, [a, b]) => n + (b - a + 1), 0);
+		if (count > 0) {
+			open.push({ dy, spans: live, count });
+			total += count;
+		}
+	}
+	if (total === 0) return null;
+	let k = int(r, total);
+	for (const row of open) {
+		if (k >= row.count) {
+			k -= row.count;
+			continue;
+		}
+		for (const [a, b] of row.spans) {
+			const n = b - a + 1;
+			if (k >= n) {
+				k -= n;
+				continue;
+			}
+			const plan = at(xMin + a + k, bMin + row.dy);
+			// 몸 밖으로 나가는 자리(바닥 쪽 경계 등)는 마지막으로 한 번 더 본다
+			return fits(plan.all, ctx) ? plan : null;
+		}
+	}
+	return null;
+}
+
 function buildRabbit(r: () => number, ctx: Ctx): EventPlan | null {
-	const dir = r() < 0.5 ? -1 : 1;
+	const dir: -1 | 1 = r() < 0.5 ? -1 : 1;
 	const hops = 3 + int(r, 3);
 	const L = 10 * UNIT;
 	const span = hops * L + RABBIT.w;
@@ -268,9 +336,10 @@ function buildRabbit(r: () => number, ctx: Ctx): EventPlan | null {
 	const jump = 3 * UNIT;
 	const bMin = ctx.bands.ground.y0 + RABBIT.h + jump;
 	const bMax = ctx.bands.ground.y1;
-	if (xMax < xMin || bMax < bMin) return null;
-	const x0 = xMin + int(r, xMax - xMin + 1);
-	const bottom = bMin + int(r, bMax - bMin + 1);
+	return settleGround(r, ctx, { xMin, xMax, bMin, bMax }, (x0, bottom) => rabbitAt(dir, hops, L, span, jump, x0, bottom));
+}
+
+function rabbitAt(dir: -1 | 1, hops: number, L: number, span: number, jump: number, x0: number, bottom: number): EventPlan {
 	const left = (p: number) => Math.round(dir === 1 ? x0 + p : x0 + span - RABBIT.w - p);
 
 	type K = { p: number; dy: number; pose: 'sit' | 'hop' };
@@ -311,8 +380,7 @@ function buildRabbit(r: () => number, ctx: Ctx): EventPlan | null {
 			all.push(box);
 		});
 	}
-	const plan: EventPlan = { kind: 'rabbit', duration: ks.length * STEP_MS, steps, prints, all };
-	return fits(all, ctx) ? plan : null;
+	return { kind: 'rabbit', duration: ks.length * STEP_MS, steps, prints, all };
 }
 
 function buildKids(r: () => number, ctx: Ctx): EventPlan | null {
@@ -324,9 +392,10 @@ function buildKids(r: () => number, ctx: Ctx): EventPlan | null {
 	const air = 2 * UNIT;
 	const bMin = ctx.bands.ground.y0 + KID.h + air;
 	const bMax = ctx.bands.ground.y1;
-	if (xMax < xMin || bMax < bMin) return null;
-	const xa = xMin + int(r, xMax - xMin + 1);
-	const bottom = bMin + int(r, bMax - bMin + 1);
+	return settleGround(r, ctx, { xMin, xMax, bMin, bMax }, (xa, bottom) => kidsAt(dist, air, xa, bottom));
+}
+
+function kidsAt(dist: number, air: number, xa: number, bottom: number): EventPlan {
 	const xb = xa + dist;
 	const top = bottom - KID.h;
 	const THROWS = 3;
@@ -399,8 +468,7 @@ function buildKids(r: () => number, ctx: Ctx): EventPlan | null {
 			all.push(box);
 		}
 	}
-	const plan: EventPlan = { kind: 'snowball_kids', duration: seq.length * STEP_MS, steps, prints, all };
-	return fits(all, ctx) ? plan : null;
+	return { kind: 'snowball_kids', duration: seq.length * STEP_MS, steps, prints, all };
 }
 
 function buildStar(r: () => number, ctx: Ctx): EventPlan | null {

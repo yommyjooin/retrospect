@@ -45,14 +45,21 @@ async function focusTreeByKeyboard(page: Page): Promise<void> {
 	expect(await isFocusVisible(page), '키보드 초점(:focus-visible)').toBe(true);
 }
 
-/** 답이 있는 사람(반짝 쉼 없음)의 마당. 첫 진입 안내(2.5초)가 지난 뒤의 사진을 'ref'로 둔다 */
-async function answeredYard(page: Page): Promise<TreeClip> {
+/**
+ * 답이 있는 사람(반짝 쉼 없음)의 마당. 첫 진입 안내(2.5초)가 지난 뒤의 사진을 'ref'로 둔다.
+ * still: "정지"를 눌러 마당을 세운 뒤 찍는다. #765부터 공개 전 마당에 눈이 내려, 버튼 상자 귀퉁이를 지나는 눈송이가 달라진 픽셀로 세어진다.
+ */
+async function answeredYard(page: Page, { still = false } = {}): Promise<TreeClip> {
 	await installApi(page, { others: OTHERS, mine: [{ question: 0, body: '뜨개질' }] });
 	await page.clock.install();
 	await freezeClock(page);
 	await page.goto(YARD_PATH);
 	await runUntilVisible(page, tree(page));
 	await page.clock.runFor(3_000);
+	if (still) {
+		await page.getByRole('button', { name: '정지', exact: true }).click();
+		await expect(page.getByRole('button', { name: '재생', exact: true })).toBeVisible();
+	}
 	const clip = await treeClip(tree(page));
 	await shoot(page, clip, 'ref');
 	return clip;
@@ -60,7 +67,7 @@ async function answeredYard(page: Page): Promise<TreeClip> {
 
 test.describe('keyboard focus on the tree (WCAG 2.4.7, tree-edge.md)', () => {
 	test('keyboard_focus_on_the_tree_shows_a_tree_shaped_gold_ring_with_a_navy_backing_and_no_box', async ({ page }) => {
-		const clip = await answeredYard(page);
+		const clip = await answeredYard(page, { still: true });
 		await focusTreeByKeyboard(page);
 		await page.clock.runFor(100);
 		await shoot(page, clip, 'focus');
@@ -88,7 +95,7 @@ test.describe('keyboard focus on the tree (WCAG 2.4.7, tree-edge.md)', () => {
 
 	test('closing_the_question_sheet_with_escape_returns_focus_to_the_tree_with_the_tree_ring_not_a_box', async ({ page }) => {
 		// 대표 실기기의 네모: 시트를 닫고 초점이 트리로 돌아올 때 생겼다(tree-edge.md). 키보드로 닫으면 표시는 트리 모양이다
-		const clip = await answeredYard(page);
+		const clip = await answeredYard(page, { still: true });
 		await focusTreeByKeyboard(page);
 		await page.keyboard.press('Enter');
 		await page.clock.runFor(300);
@@ -104,7 +111,7 @@ test.describe('keyboard focus on the tree (WCAG 2.4.7, tree-edge.md)', () => {
 
 	test('closing_the_question_sheet_by_touch_leaves_neither_a_box_nor_a_ring_on_the_tree', async ({ page }) => {
 		// tree-edge.md "구현 제안" 3: 터치로 닫았으면 표시 없음. 대표가 폰에서 본 네모가 없어야 한다
-		const clip = await answeredYard(page);
+		const clip = await answeredYard(page, { still: true });
 		await tree(page).tap({ force: true });
 		await page.clock.runFor(300);
 		await expect(questionSheet(page)).toBeVisible();
