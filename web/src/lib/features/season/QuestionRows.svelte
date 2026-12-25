@@ -64,6 +64,8 @@
 	let fieldError = $state<{ key: string; text: string } | null>(null);
 	/** 목록 맨 위에 서는 한 줄(요청이 거절돼 줄이 바뀐 경우) */
 	let note = $state<string | null>(null);
+	/** 주인 [저장]이 거절된 까닭 한 줄(열린 줄 안). 줄의 까닭(`lockReason`)이 같은 글로 서면 그쪽이 이긴다 */
+	let lockedNote = $state<{ id: string; text: string } | null>(null);
 	/** 보내는 중(요청은 한 번에 하나): 목록을 닫았다 다시 열어도 이어지도록 부르는 쪽의 `draft`가 들고 있는다 */
 	const busy = $derived(d.sending !== null || busyOutside);
 	let revealedId = $state<string | null>(null);
@@ -90,7 +92,11 @@
 	// 열린 줄의 글이 잠기면(답이 달림) 칸은 저장된 글로 돌아간다. 고른 구역은 남는다
 	$effect(() => {
 		const r = openRow;
-		if (r !== null && r.kind === 'owner' && !abilitiesOf(r, open).text && d.draftText !== r.text) d.draftText = r.text;
+		if (r === null || r.kind !== 'owner') return;
+		const ab = abilitiesOf(r, open);
+		if (!ab.text && d.draftText !== r.text) d.draftText = r.text;
+		// 구역도 저장된 값으로(구역을 더는 못 고르게 됐을 때만: question_locked에서는 고른 구역이 남는다)
+		if (!ab.zone && d.draftZone !== r.zone) d.draftZone = r.zone;
 	});
 
 	/** 고친 열린 줄 또는 쓴 칸이 있다 */
@@ -99,12 +105,13 @@
 	);
 
 	/** 버릴 것이 있으면 확인 시트를 먼저 띄우고, 없으면 바로 한다 */
-	function guard(then: () => void, onlyRow?: string) {
-		if (dirty && (onlyRow === undefined || d.openId === onlyRow)) discard = { then };
+	function guard(then: () => void) {
+		if (dirty) discard = { then };
 		else then();
 	}
 
 	function clearEdit() {
+		lockedNote = null;
 		d.openId = null;
 		d.addZone = null;
 		d.addText = '';
@@ -123,7 +130,7 @@
 	}
 
 	function openFor(r: ListRow) {
-		if (busy || !abilitiesOf(r, open).openable) return;
+		if (drag !== null || busy || !abilitiesOf(r, open).openable) return;
 		guard(() => {
 			clearEdit();
 			revealedId = null;
@@ -241,13 +248,18 @@
 		const ticket = nextTicket();
 		d.sending = ticket;
 		fieldError = null;
+		lockedNote = null;
 		note = null;
 		const res = await onsave(r.id, patch);
 		if (d.sending !== ticket) return;
 		d.sending = null;
 		if (!res.ok) {
-			// 주인: 그사이 답이 달려 글이 잠겼다. 줄은 열린 채 잠긴 모양이 되고(부르는 쪽이 목록을 다시 받는다) 글 칸은 저장된 글로 돌아간다. 까닭 한 줄이 줄 안에 선다(flows 10 문장 21)
-			if (res.kind === 'locked' && r.kind === 'owner') return;
+			// 주인: 그사이 답이 달렸거나 시즌이 공개·멈췄다. 줄은 열린 채 잠긴 모양이 되고(부르는 쪽이 목록을 다시 받는다) 글 칸은 저장된 글로 돌아간다.
+			// 까닭은 빨간 줄을 따로 더하지 않고 열린 줄의 까닭 한 줄 자리에 한 번만 선다. 다시 받지 못해도 보이게 이 줄이 먼저 쥔다(flows 10 문구 18·19·21)
+			if (r.kind === 'owner' && (res.kind === 'locked' || res.kind === 'revealed' || res.kind === 'stopped')) {
+				lockedNote = { id: r.id, text: res.kind === 'locked' ? m.lockedByAnswer : m.fail(res.kind) };
+				return;
+			}
 			if (res.kind !== 'gone') return fail(r.id, res.kind);
 			// 그 질문이 없어졌다(주인이 보관·지움): 줄이 사라졌으므로 목록 위 한 줄로 알린다
 			if (d.openId === r.id) {
@@ -326,8 +338,8 @@
 	function runAction(id: string, action: RowAction) {
 		if (action === 'delete') askDelete(id);
 		// 고친 글이 있는 줄은 빼기·보관하기 전에 같은 "버리기" 확인을 먼저 묻는다(지우기는 지우기 확인 시트 하나가 묻는다)
-		else if (action === 'remove') guard(() => doRemove(id), id);
-		else guard(() => void doArchive(id), id);
+		else if (action === 'remove') guard(() => doRemove(id));
+		else guard(() => void doArchive(id));
 	}
 
 	/** 같은 구역 안 to번(0부터)으로 옮긴다. 줄은 열린 채 둔다. 단추로 옮겼으면 포커스는 누른 단추(자리가 끝에 닿아 단추가 없어지면 남은 쪽), 끌어 옮겼으면 그 줄 */
@@ -466,10 +478,10 @@
 			void moveTo(r.id, dd.target, 'drag');
 		};
 		const up = (ev: PointerEvent) => {
-			if (ev.pointerId === pointerId) finish(false);
+				if (ev.pointerId === pointerId) finish(false);
 		};
 		const cancel = (ev: PointerEvent) => {
-			if (ev.pointerId === pointerId) finish(true);
+				if (ev.pointerId === pointerId) finish(true);
 		};
 		const key = (ev: KeyboardEvent) => {
 			if (ev.key === 'Escape') finish(true);
@@ -616,7 +628,7 @@
 						onclickcapture={dragClick}
 					>
 						{#if d.openId === r.id}
-							{@const reason = r.lockReason ?? null}
+							{@const reason = r.lockReason ?? (lockedNote?.id === r.id ? lockedNote.text : null)}
 							<!-- 옮기기 단추는 저장된 자리 기준이다: 요청 중에 줄이 놓은 자리로 먼저 보여도 누른 단추가 사라지지 않는다(포커스가 남는다) -->
 							{@const zoneCount = sourceRows.filter((x) => x.zone === r.zone).length}
 							{@const at = sourceRows.filter((x) => x.zone === r.zone).findIndex((x) => x.id === r.id)}
@@ -664,7 +676,7 @@
 							</div>
 						{:else if ab.openable}
 							<SwipeRow
-								enabled={!busy && ab.action !== null}
+								enabled={!busy && drag === null && ab.action !== null}
 								revealed={revealedId === r.id}
 								onreveal={(on) => (revealedId = on ? r.id : revealedId === r.id ? null : revealedId)}
 								onaction={() => ab.action && runAction(r.id, ab.action)}

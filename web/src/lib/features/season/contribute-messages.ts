@@ -47,6 +47,8 @@ export const contributeMessages = {
 	actionName: { delete: '지우기', remove: '빼기', archive: '보관하기' },
 	/** 밀어서 드러나는 단추 */
 	swipeName: { delete: '지우기', remove: '빼기', archive: '보관하기' },
+	/** 주인의 [저장]이 그사이 답이 달려 거절됐다(문구 21, `owner-messages.ts` lockedAnswered와 같은 글). 시즌 주인은 답이 달린 질문도 지우니 참여자 글을 쓰지 않는다 */
+	lockedByAnswer: '답이 달린 질문이라 글은 고칠 수 없어요.',
 	/** 옮기기 실패(끊김·5xx) 토스트(문구 10, 가안) */
 	moveFail: '순서를 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.',
 	moveUp: '위로 옮기기',
@@ -76,6 +78,11 @@ export const contributeMessages = {
 				return '질문을 적어 주세요.';
 			case 'too_many':
 				return '질문은 30개까지 둘 수 있어요.';
+			// 주인의 [저장]·옮기기 거절(flows 10 문구 18·19, `owner-messages.ts` lockedRevealed·lockedClosed와 같은 글)
+			case 'revealed':
+				return '공개된 뒤라 고칠 수 없어요.';
+			case 'stopped':
+				return '답 받기를 멈춘 시즌이라 고칠 수 없어요.';
 			case 'holds_last_answer':
 				return '이 질문에만 답을 남긴 사람이 있어요.';
 			case 'refused':

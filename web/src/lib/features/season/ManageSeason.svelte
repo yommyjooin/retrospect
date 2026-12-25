@@ -328,11 +328,14 @@
 	}
 
 	// --- 질문 목록 어댑터: 서버 응답을 `QuestionRows`의 결과로 옮긴다 ---
-	function failOf(code: string): ContributeFail {
+	/** `mode`: 거절 글을 한 일에 맞춘다. 추가는 "지금은 질문을 추가할 수 없어요.", 저장·옮기기는 공개·멈춤 글(flows 10 문구 18–20) */
+	function failOf(code: string, mode: 'add' | 'edit' | 'other'): ContributeFail {
 		switch (code) {
 			// 그사이 시즌이 공개·닫힘·지남: 한 일이 무엇이든 "지금은 바꿀 수 없어요. 화면을 다시 열어 주세요."(flows 10 경계)
 			case 'season_revealed':
+				return mode === 'add' ? 'closed' : mode === 'edit' ? 'revealed' : 'refused';
 			case 'season_closed':
+				return mode === 'add' ? 'closed' : mode === 'edit' ? 'stopped' : 'refused';
 			case 'season_past':
 				return 'refused';
 			case 'duplicate_question':
@@ -355,7 +358,7 @@
 	}
 
 	/** 요청 하나. 성공이면 시즌을 바꾼다. 거절은 코드를 줄 쪽 말로, 시즌이 바뀐 거절이면 다시 받는다 */
-	async function call(req: () => Promise<ManageResult>): Promise<ContributeResult> {
+	async function call(req: () => Promise<ManageResult>, mode: 'add' | 'edit' | 'other' = 'other'): Promise<ContributeResult> {
 		if (busy) return { ok: false, kind: 'failed' };
 		busy = true;
 		const res = await req();
@@ -371,14 +374,14 @@
 		}
 		if (res.kind === 'refused') {
 			if (['season_revealed', 'season_closed', 'season_past', 'question_locked'].includes(res.code)) void reload();
-			return { ok: false, kind: failOf(res.code) };
+			return { ok: false, kind: failOf(res.code, mode) };
 		}
 		return { ok: false, kind: 'failed' };
 	}
 
 	async function listAdd(zone: ZoneWire, text: string): Promise<ContributeResult> {
 		const before = new Set(s.questions.map((q) => q.id));
-		const res = await call(() => addQuestion(s.id, { text, zone }));
+		const res = await call(() => addQuestion(s.id, { text, zone }), 'add');
 		if (!res.ok) return res;
 		return { ok: true, questionId: s.questions.find((q) => !before.has(q.id))?.id };
 	}
@@ -386,15 +389,15 @@
 	/** 바뀐 키만 보낸다: `{text}`, `{zone}`, `{text, zone}` 가운데 하나 */
 	function listSave(id: string, patch: { text?: string; zone?: ZoneWire }): Promise<ContributeResult> {
 		const { text, zone } = patch;
-		if (text !== undefined && zone !== undefined) return call(() => patchQuestion(s.id, id, { text, zone }));
-		if (text !== undefined) return call(() => patchQuestion(s.id, id, { text }));
-		if (zone !== undefined) return call(() => patchQuestion(s.id, id, { zone }));
+		if (text !== undefined && zone !== undefined) return call(() => patchQuestion(s.id, id, { text, zone }), 'edit');
+		if (text !== undefined) return call(() => patchQuestion(s.id, id, { text }), 'edit');
+		if (zone !== undefined) return call(() => patchQuestion(s.id, id, { zone }), 'edit');
 		return Promise.resolve({ ok: true });
 	}
 
 	/** 구역 안 toIndex번(0부터)으로. 서버는 그 구역의 보이는 질문 가운데 1부터 센다. 글·구역은 보내지 않는다 */
 	const listMove = (id: string, toIndex: number): Promise<ContributeResult> =>
-		call(() => patchQuestion(s.id, id, { zone_index: toIndex + 1 }));
+		call(() => patchQuestion(s.id, id, { zone_index: toIndex + 1 }), 'edit');
 
 	/** 보관: 열린 시즌이면 "되돌리기" 토스트, 닫힌·지난 시즌이면 글만 */
 	async function listArchive(id: string): Promise<ContributeResult> {

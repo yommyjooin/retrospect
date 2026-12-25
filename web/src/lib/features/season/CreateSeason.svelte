@@ -209,8 +209,10 @@
 	const closeSheet = () => (sheet = null);
 
 	function quit() {
+		// 버릴 글이 있어 "버리기"를 거쳐 온 ×는 적은 내용이 있던 것이다: 그만두기 확인이 이어진다(flows 10 시험 40)
+		const hadUnsaved = unsaved();
 		guardStep(() => {
-			if (written) sheet = { kind: 'quit' };
+			if (written || hadUnsaved) sheet = { kind: 'quit' };
 			else onquit();
 		});
 	}
