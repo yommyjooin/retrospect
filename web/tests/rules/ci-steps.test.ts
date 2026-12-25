@@ -473,6 +473,8 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/date-time-desktop',
 			'tests/acceptance/date-time-touch',
 			'tests/acceptance/leave-other-account',
+			'tests/acceptance/past-season-yard-293/ended-card.e2e.ts',
+			'tests/acceptance/past-season-yard-293/turned-past.e2e.ts',
 			'tests/acceptance/login-change/leave-login.e2e.ts',
 			'tests/acceptance/login-change/other-tab.e2e.ts',
 			'tests/acceptance/login-change/owner-of-text.e2e.ts',
