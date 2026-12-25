@@ -10,12 +10,11 @@ import { installApi, q, type FakeApi, type SeedSeason } from './fake-api';
 import {
 	THIRTY_LINE,
 	addQuestion,
-	addQuestionButton,
 	anyStatusText,
 	dialog,
 	manageRow,
-	questionCard,
-	setDateTime
+	setDateTime,
+	zoneAddRow
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -351,105 +350,51 @@ test.describe('past season transition date', () => {
 	});
 });
 
-// --- 질문 더하기 (관리 · 질문 다듬기, 시안 C-11, flows 5 확정 표·분기표, 10-B "질문 다듬기") ---
+// --- 질문 더하기 (관리 · 질문 목록의 구역 더하기 줄, flows 10 "더하기 줄", 5 확정 표) ---
+// 요청 본문·자리·실패·거절·30개·닫힌 시즌은 ../create-polish/edit-manage.e2e.ts가 본다(12-24 #737 안 A)
 
 test.describe('adding a question in manage', () => {
-	async function openQuestions(page: Page): Promise<void> {
+	async function openAdd(page: Page): Promise<Locator> {
 		await manageRow(page, '질문').click();
-		await expect(page.getByRole('heading', { name: '질문 목록', exact: true })).toBeVisible();
+		await zoneAddRow(page, '오늘').click();
+		const field = page.locator('textarea');
+		await expect(field).toBeVisible();
+		return field;
 	}
-
+	const add = (page: Page) => page.getByRole('button', { name: '더하기', exact: true });
 	const addCalls = (api: FakeApi) => api.callsTo('POST /seasons/{id}/questions');
-
-	test('add_sheet_starts_on_today_and_sends_only_text_and_zone', async ({ page }) => {
-		const api = await openManage(page, {});
-		await openQuestions(page);
-		await addQuestionButton(page).click();
-		const sheet = dialog(page);
-		await expect(sheet.getByRole('radio', { name: '오늘', exact: true })).toBeChecked();
-		await sheet.locator('textarea').fill('요즘 자주 듣는 노래는?');
-		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-		await expect.poll(() => addCalls(api).length).toBe(1);
-		const call = addCalls(api)[0];
-		expect(call?.path).toBe(`/seasons/${api.season.id}/questions`);
-		expect(call?.body).toEqual({
-			text: '요즘 자주 듣는 노래는?',
-			zone: 'present'
-		});
-		// 시즌을 다시 만들거나 시즌 전체를 고치는 요청으로 보내지 않는다
-		expect(api.callsTo('POST /seasons')).toHaveLength(0);
-		expect(patchBodies(api)).toHaveLength(0);
-		await expect(sheet).toHaveCount(0);
-		await expect(page.getByText('요즘 자주 듣는 노래는?', { exact: true })).toBeVisible();
-	});
-
-	test('chosen_zone_is_sent_and_the_question_appears_at_the_end_of_that_zone', async ({ page }) => {
-		const past1 = q('지난날 첫 질문은?', 'past');
-		const past2 = q('지난날 둘째 질문은?', 'past');
-		const present1 = q('오늘 첫 질문은?', 'present');
-		const future1 = q('다가올 날 첫 질문은?', 'future');
-		const api = await openManage(page, {
-			questions: [past1, past2, present1, future1]
-		});
-		await openQuestions(page);
-		await addQuestion(page, '지난날에 더한 질문은?', '지난날');
-		await expect.poll(() => addCalls(api).length).toBe(1);
-		expect(addCalls(api)[0]?.body).toEqual({
-			text: '지난날에 더한 질문은?',
-			zone: 'past'
-		});
-		// 화면 차례: 지난날 둘째 < 더한 질문 < 오늘 첫(flows 5 "보탠 뒤", 고른 구역 맨 끝)
-		const y = async (t: string) => (await page.getByText(t, { exact: true }).first().boundingBox())?.y ?? NaN;
-		const [a, b, c] = [await y(past2.text), await y('지난날에 더한 질문은?'), await y(present1.text)];
-		expect(a).toBeLessThan(b);
-		expect(b).toBeLessThan(c);
-	});
 
 	test('an_empty_question_sends_nothing_and_shows_the_empty_question_line', async ({ page }) => {
 		const api = await openManage(page, {});
-		await openQuestions(page);
-		await addQuestionButton(page).click();
-		const sheet = dialog(page);
-		await sheet.locator('textarea').fill('   ');
-		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-		// 빈 질문 문구는 정함(시안 "문구": 흐름 02 5-3과 같음)
-		await expect(alertIn(sheet)).toHaveText(/^\s*질문을 적어 주세요\.\s*$/);
-		await expect(sheet).toBeVisible();
+		const field = await openAdd(page);
+		await field.fill('   ');
+		await add(page).click();
+		await expect(alertIn(page)).toHaveText(/^\s*질문을 적어 주세요\.\s*$/);
+		await expect(field).toBeVisible();
 		expect(addCalls(api)).toHaveLength(0);
 	});
 
 	test('question_field_stops_at_two_hundred_unicode_code_points_and_sends_them', async ({ page }) => {
 		const api = await openManage(page, {});
-		await openQuestions(page);
-		await addQuestionButton(page).click();
-		const field = dialog(page).locator('textarea');
+		const field = await openAdd(page);
 		const limit = '🎄'.repeat(200);
 		await field.focus();
 		await page.keyboard.insertText(limit);
 		await page.keyboard.insertText('🎄');
 		await expect(field).toHaveValue(limit);
-		await dialog(page).getByRole('button', { name: '더하기', exact: true }).click();
+		await add(page).click();
 		await expect.poll(() => addCalls(api).length).toBe(1);
 		expect((addCalls(api)[0]?.body as { text?: string }).text).toBe(limit);
-	});
-
-	test('thirty_visible_questions_replace_the_add_button_with_the_thirty_line', async ({ page }) => {
-		const visible = Array.from({ length: 30 }, (_v, i) => q(`보이는 질문 ${i + 1}번은?`, 'present'));
-		const api = await openManage(page, { questions: visible });
-		await openQuestions(page);
-		await expect(addQuestionButton(page)).toHaveCount(0);
-		await expect(page.getByText(THIRTY_LINE, { exact: true })).toBeVisible();
-		expect(addCalls(api)).toHaveLength(0);
 	});
 
 	test('twenty_nine_visible_questions_still_offer_add_and_the_thirtieth_is_sent', async ({ page }) => {
 		const visible = Array.from({ length: 29 }, (_v, i) => q(`보이는 질문 ${i + 1}번은?`, 'present'));
 		const api = await openManage(page, { questions: visible });
-		await openQuestions(page);
+		await manageRow(page, '질문').click();
 		await addQuestion(page, '서른째 질문은?');
-		await expect.poll(() => addCalls(api).length).toBe(1);
-		// 30개가 되면 버튼 대신 문장(흐린 버튼 없음)
-		await expect(addQuestionButton(page)).toHaveCount(0);
+		expect(addCalls(api)).toHaveLength(1);
+		// 30개가 되면 더하기 줄 대신 문장(흐린 버튼 없음)
+		await expect(page.getByRole('button', { name: /질문 더하기/ })).toHaveCount(0);
 		await expect(page.getByText(THIRTY_LINE, { exact: true })).toBeVisible();
 	});
 
@@ -460,75 +405,23 @@ test.describe('adding a question in manage', () => {
 			contributeDeadline: '2026-12-07T10:00:00+09:00'
 		});
 		expect(Date.parse(api.season.contribute_closes_at)).toBeLessThan(Date.parse('2026-12-08T10:00:00+09:00'));
-		await openQuestions(page);
+		await manageRow(page, '질문').click();
 		await addQuestion(page, '마감 뒤에 더한 질문은?');
-		await expect.poll(() => addCalls(api).length).toBe(1);
+		expect(addCalls(api)).toHaveLength(1);
 	});
 
-	test('closed_season_has_no_add_button', async ({ page }) => {
-		// 닫힌 시즌 질문 다듬기는 보관·지우기만(flows 10-B, Q10-10 "새 답 막힘"의 뜻대로 더하기 안 됨)
-		const x = q('닫힌 시즌의 질문은?', 'past');
-		const api = await openManage(page, {
-			closed: true,
-			others: ['귤껍질'],
-			questions: [x]
-		});
-		await openQuestions(page);
-		await expect(questionCard(page, x.text)).toBeVisible();
-		await expect(addQuestionButton(page)).toHaveCount(0);
-		expect(addCalls(api)).toHaveLength(0);
-	});
-
-	test('a_duplicate_question_keeps_the_sheet_and_the_typed_question_with_an_error', async ({ page }) => {
-		// 보이는 질문과 같은 글(공백·문장부호를 무시한 비교)은 막는다. 칸 아래 오류 한 문장, 쓴 질문은 칸에 남긴다
-		// (flows 5 Q5-17 "시즌 주인의 더하기·고치기에도 같은 비교", 계약 #280 409 duplicate_question).
+	test('a_duplicate_question_keeps_the_field_and_the_typed_question_with_an_error', async ({ page }) => {
+		// 보이는 질문과 같은 글(공백·문장부호를 무시한 비교)은 막는다(flows 5 Q5-17, 계약 #280 409 duplicate_question).
 		// 화면이 먼저 막든 서버가 거절하든 결과는 같다
 		const api = await openManage(page, {
 			questions: [q('올해 가장 큰 일은?', 'past'), q('요즘 즐거운 일은?', 'present')]
 		});
-		await openQuestions(page);
-		await addQuestionButton(page).click();
-		const sheet = dialog(page);
+		const field = await openAdd(page);
 		const typed = ' 올해  가장 큰 일은 ? ';
-		await sheet.locator('textarea').fill(typed);
-		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-		await expect(alertIn(sheet)).toHaveCount(1);
-		await expect(sheet).toBeVisible();
-		await expect(sheet.locator('textarea')).toHaveValue(typed);
+		await field.fill(typed);
+		await add(page).click();
+		await expect(alertIn(page)).toHaveCount(1);
+		await expect(field).toHaveValue(typed);
 		expect(api.season.questions.filter((x) => x.answer_phase === 'before_reveal')).toHaveLength(2);
-	});
-
-	test('a_duplicate_refusal_from_the_server_keeps_the_sheet_and_the_typed_question', async ({ page }) => {
-		// 다른 기기에서 같은 글을 먼저 더한 경우: 서버만 안다(계약 #280 ⑤ 409 duplicate_question)
-		const api = await openManage(page, {});
-		api.on('POST /seasons/{id}/questions', () => ({ status: 409, body: { error: 'duplicate_question' } }));
-		await openQuestions(page);
-		await addQuestionButton(page).click();
-		const sheet = dialog(page);
-		await sheet.locator('textarea').fill('다른 기기에서 더한 질문은?');
-		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-		await expect.poll(() => addCalls(api).length).toBe(1);
-		await expect(alertIn(sheet)).toHaveCount(1);
-		await expect(sheet).toBeVisible();
-		await expect(sheet.locator('textarea')).toHaveValue('다른 기기에서 더한 질문은?');
-	});
-
-	test('a_failed_add_keeps_the_sheet_and_the_typed_question', async ({ page }) => {
-		const api = await openManage(page, {});
-		api.on('POST /seasons/{id}/questions', () => ({
-			status: 503,
-			body: { error: 'unavailable' }
-		}));
-		await openQuestions(page);
-		await addQuestionButton(page).click();
-		const sheet = dialog(page);
-		await sheet.locator('textarea').fill('보내지 못할 질문은?');
-		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
-		await expect.poll(() => addCalls(api).length).toBe(1);
-		await expect(alertIn(page).first()).toBeVisible();
-		await expect(sheet).toBeVisible();
-		await expect(sheet.locator('textarea')).toHaveValue('보내지 못할 질문은?');
-		// 자동으로 다시 보내지 않는다
-		expect(addCalls(api)).toHaveLength(1);
 	});
 });

@@ -80,10 +80,10 @@
 | 1단계 | n일 챌린지 | 이름 정확히 "n일 챌린지, 준비 중"(쉼표 뒤 공백 허용), `aria-disabled="true"`, 안에 글 "준비 중". 누르거나 Space를 눌러도 고름이 바뀌지 않는다 | 정함 12-06 12차 보충 |
 | 1단계 | 관계 회고 설명 | 글 "곁에 있는 사람" | 정함 12-06 13차 |
 | 단계 공통 | 다음 | 버튼 "다음"(정확히). 질문 0개여도 켜져 있다 | 시안, 12-06 11차 7 |
-| 2단계 | 질문 카드 | 이름이 질문 전체로 시작하는 버튼(누르면 고치기 시트) | 시안 2-1 |
-| 2단계 | 고치기 시트 | `role=dialog` 안 버튼 "이 질문 빼기"(확인 없이 바로 뺀다) | 원본, 시안 "디자이너가 판단한 것" |
-| 2단계 | 더하기 | 버튼 "질문 더하기" → `dialog` 안 `role=radio` "지난날"·"오늘"·"다가올 날"(처음 "오늘"), `textarea` 하나, 버튼 "더하기" | 정함 12-04 / 원본 / TD: radio |
-| 2단계 | 30개 | "질문 더하기" 없음 + 글 정확히 "질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요." | flows 5 확정 표 |
+| 2단계 | 질문 줄 | `button` "{질문 글}, 열기". 자세한 것은 아래 "#737 시즌 주인의 질문 목록" | flows 10 "질문 목록 (12-24 #737 안 A)" |
+| 2단계 | 열린 줄 | 줄 안에서 고친다(시트 없음). 버튼 "빼기"(확인 없이 바로 뺀다) | 같은 절 |
+| 2단계 | 더하기 | 구역마다 버튼 "{구역}에 질문 더하기" → 그 자리에 `textarea` 하나, 버튼 "더하기"·"취소"(시트·구역 고르기 없음) | flows 10 "더하기 줄"(#737). 읽는 이름은 가안 |
+| 2단계 | 30개 | 더하기 줄 셋 없음 + 글 정확히 "질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요." | flows 5 확정 표 |
 | 2단계 | 0개로 다음 | 글이 있는 `role=alert` 하나(문구는 보지 않음) | flows 10 분기표(문구 content-writer) |
 | 3단계 | 시즌 이름 | 라벨 "시즌 이름". 빈 칸·공백만으로 다음 → `role=alert` + `aria-invalid="true"` | flows 10 분기표 |
 | 3단계 | 날짜·시각 | `input[type=date]` 하나(`min`=오늘, `max`=오늘 + 365일, 서울 날짜), `input[type=time]` 하나 | system.md 8-3, 시안 3-1 |
@@ -106,9 +106,8 @@
 | 시즌 관리 | 맨 아래 | 버튼 "시즌 지우기" / "답 받기 멈추기" / "답 다시 받기"(정확히) 중 상태에 맞는 것 | flows 10-C |
 | 관리 시트 | 저장 | 시트 안 버튼 "저장"(정확히) | 추천(시안 C-6–C-10) |
 | 질문 목록(관리) | 제목 / 정리 | `heading` "질문 목록" / 질문 시트 안 "보관"이 든 버튼, "지우기"가 든 버튼 → 확인 시트 버튼 "지우기"·"그대로 두기" / 보관한 질문 "다시 보이기"가 든 버튼 | 추천(시안 C-11–C-16), flows 5 |
-| 질문 고치기 시트(관리, #294) | 구역 / 글 / 저장 | `role=radio` "지난날"·"오늘"·"다가올 날"(지금 구역이 골라져 있음, 공개 전·열린 시즌만) / 답이 달린 질문은 고칠 수 있는 글 칸이 없다(칸이 없거나 읽기만) / 버튼 이름 정확히 "저장" 또는 "이대로 두기"(정해지지 않음, flows 5 "저장 버튼 이름은 designer 확인") | flows 5 화면 순서(12-12 대표 Q-295c), 시안 C-12 |
-| 질문 다듬기(만들기·관리, #674) | ≡ 손잡이 | `button`, 이름에 그 질문 글 전체 + "옮기기"(평소). 들렸을 때 `aria-pressed="true"`(이름은 "옮기기" 또는 "들었어요"가 들면 된다). 48×48 이상, 화면 안, 질문 카드 버튼 상자와 겹치지 않음. 질문 카드 버튼 이름은 질문 글로 시작하고 "옮기기"·"들었어요"가 없다. 이름이 "위로"·"아래로"인 버튼과 ▲▼ 없음. 보이는 공개 전 질문이 둘 이상인 구역의 질문마다 하나(가정 1). 보관한 질문·공개 후·닫힌 시즌은 없음 | 대표 12-17(말풍선 ≡), #674, 시안 azit-bubble-552 순서, a4-season #13. 이름 꼴은 TD |
-| 질문 다듬기(만들기·관리, #674) | 옮긴 뒤 알림 | 글이 있는 `role=status`가 생기거나 글이 바뀐다(문구는 보지 않음) | 시안 `order-dropped`(TD: 문구 없음) |
+| 질문 목록의 열린 줄(관리, #737) | 구역 / 글 / 저장 | 아래 "#737 시즌 주인의 질문 목록"의 공개 이름 표 | flows 10 같은 절 |
+| 질문 목록(만들기 2단계·관리, #737) | 줄·열린 줄·더하기 줄 | 아래 "#737 시즌 주인의 질문 목록"의 공개 이름 표 | flows 10 "질문 목록 (12-24 #737 안 A)" |
 | 마지막 질문 | 안내 | `dialog` 안 "시즌 지우기"가 든 버튼 | 시안 C-15 |
 | 시즌 지우기 | 확인 | `dialog` 안 버튼 "지우기". 409 `others_answered`면 `dialog` 안 버튼 "답 받기 멈추기"(C-19) | flows 10-C, 시안 C-18·C-19 |
 | 답 받기 멈추기 | 확인 | `dialog` 안 버튼 "답 받기 멈추기" + "그대로 두기", "지우기" 없음. 닫으면 `/i/{code}` + 토스트 | flows 10-C, 시안 C-17 |
@@ -147,12 +146,13 @@
 | `mock-reveal-question.test.ts` | (vitest, #191) 개발용 MSW 모의: 만든 링크 시즌의 `GET /invites/{code}`·`summary`가 공개 전 공개일 질문 `text: null`, 1밀리초 전 `null`·공개 시각부터 문장, before_reveal 문장은 그대로. `src/mocks/handlers`를 import해 응답만 본다 |
 | `manage-fields.e2e.ts` | (#294) 전환일은 `PUT /seasons/{id}/past-season-at`, 공개 후 지금 + 1시간 전 거절(Q-330a), `season_past` 거절, 지난 시즌은 `past_season_at`으로 판단(간격 5일·50일), 이름 고치기 `season_past` 거절, 질문 더하기 같은 글(화면·서버). (#194) 관리의 이름 고치기(저장 요청 본문 `{title}`만·화면·토스트, 40자, 41자는 보내지 않음, 공백만, 공개 후·닫힌 시즌 됨, 지난 시즌 잠김), 지난 시즌 전환일(줄에 `past_season_at` 날짜, 시트 `min`·`max`, 저장 본문 `{past_season_at}`만, 거절 시 시트 남음, 공개일을 바꾸면 응답의 새 전환일, 공개 후·닫힌 시즌 됨, 지난 시즌 잠김), 질문 더하기(기본 오늘·구역 맨 끝, 본문 `{text, zone}`만, 빈 글·유니코드 코드 포인트 200자 상한, 30개 문장, 보태기 마감 뒤에도 됨, 닫힌 시즌 없음, 실패 시 글 남음) |
 | `principles.e2e.ts` | 네 단계·더하기 시트·초대 시트·관리·공개일 시트: 48px·13px·자리표시자 없음, 관리에 숫자 없음 |
-| `question-drag.e2e.ts` | (#674) 만들기 2단계·관리 질문 다듬기의 ≡: ▲▼ 없음, 구역에 둘 이상일 때 질문마다 ≡(답 달린 질문 포함, 보관한 질문·하나뿐인 구역·공개 후·닫힌 시즌 없음), 48×48·화면 안·질문과 겹치지 않음, 질문 누르기 = 고치기 시트·≡ 누르기 = 들기(시트 없음), 들고 같은 구역 질문 누르기 = 그 자리(위·아래), 같은 ≡·Esc 취소, 다른 구역 질문 누르기·다른 구역으로 끌기는 구역을 넘지 않음, 마우스 끌기·손가락 끌기·길게 누르기 뒤 자리 누르기, ↑↓ 한 칸·초점 유지·구역 끝에서 넘지 않음(만들기 요청의 구역으로도 봄), Tab으로 질문 다음 ≡, 옮길 때마다 `role=status`, 만들기 요청의 차례, 관리는 옮길 때마다 `PATCH {zone_index}` 하나(구역 목록 1부터, 보관 빼고)·다시 열어도 차례·구역 끝에서 요청 없음·`zone` 키 없음·저장 실패면 저장된 차례 + 한 줄 |
+| `question-drag.e2e.ts` | (#737) 만들기 2단계·관리 질문 목록의 순서: 길게 눌러 끌기(손가락), "위로·아래로 옮기기", 고친 열린 줄에서 옮기기, 실패·요청 중, 마우스는 끌지 않음 |
+| `question-list.ts`(#737) | 질문 목록의 손잡이·문구(가안은 `COPY` 한 곳)·손가락 몸짓. `../create-polish/`의 목록 시험도 쓴다 |
 
 ## 명세를 읽은 방법
 
 - #294부터 모든 칸에 계약이 있다. 공개일 질문의 `zone`은 `null`이다(Q-295a). 만들기 요청에서 공개일 질문 항목의 `zone`은 서버가 무시하므로 보지 않는다.
-- ~~끌어서 순서 바꾸기(`{zone_index}`)는 e2e로 보지 않는다: 끌기 손잡이의 공개 이름이 명세에 없다(PR 질문).~~ #674에서 `question-drag.e2e.ts`로 본다(손잡이 이름은 위 표, TD). 가짜 API는 계약대로 받는다.
+- 순서 바꾸기는 `question-drag.e2e.ts`가 본다(#737).
 - 혼자 시즌 주인의 마당: `GET /invites/{code}`가 `404`이므로 `GET /seasons`의 `invite_code`로 찾는다(#171). 테스트는 "링크를 열 수 없음"이 아니고 머리에 "관리"가 있음을 본다.
 - "고칠 수 없는 줄은 › 없이 값만"(시안 C-3)과 "흐린 버튼은 두지 않는다"(flows 10-B)를 "그 줄 이름의 버튼이 없다(꺼진 버튼도 없다)"로 읽었다.
 - 시즌 주인 질문 시트의 "지우기"는 `dialog` 안 이름에 "지우기"가 든 첫 버튼("이 질문 지우기")으로 누른다. 마지막 질문은 확인 시트를 거치든 아니든 끝에 "시즌 지우기"가 든 버튼이 있는 시트가 나오면 된다.
@@ -192,7 +192,7 @@
 | ★질문 `zone` | #295 `zone`(공개일 질문 `null`), InviteSeason에도 | `fake-api.ts` |
 | ★`PATCH .../questions/{qid}` `{text?, zone?, position?, archived?}` | 키 묶음 다섯 중 하나(#295), 구역만 바꾸면 `{zone}` | `fake-api.ts`, `manage.e2e.ts` 보관·다시 보이기 본문 `toEqual` |
 | `400 invalid_questions`(질문 더하기) | `400 invalid_question_text`, `invalid_zone`, `409 duplicate_question`(#280·#295) | `fake-api.ts` |
-| 답 달린 질문은 고치기 시트에 글 칸 없음(구역도 없음) | 글만 잠그고 구역은 연다(Q-295c B, flows 5) | `manage.e2e.ts` `answered_question_sheet_locks_the_text_but_offers_the_zone_before_reveal`(옛 `editing_is_offered_only_for_unanswered_questions_before_reveal`) |
+| 답 달린 질문은 고치기 시트에 글 칸 없음(구역도 없음) | 글만 잠그고 구역은 연다(Q-295c B, flows 5) | `manage.e2e.ts` `../create-polish/edit-manage.e2e.ts` `the_text_of_an_answered_question_is_locked_…`(12-25에 옮김)(옛 `editing_is_offered_only_for_unanswered_questions_before_reveal`) |
 | `GET /season-options` 질문 문자열 | `{text, zone}` 객체(Q-295d) | `fake-api.ts`, `../flow-01c/fake-api.ts`, `../flow-14/fake-api.ts` |
 | 공개일 바꾸기 `invalid_body`가 `season_closed`보다 먼저 | `season_closed`(3a)가 먼저(#280) | `fake-api.ts` |
 | `stage`·지난 시즌 = 공개 + 14일 | `past_season_at`(공개 + 전환 간격, #330) | `fake-api.ts` |
@@ -206,53 +206,9 @@
 
 flows 0-15 "공유 결과 표(#357)"를 `invite-share.e2e.ts`에 더하고 가짜 기기 `share-device.ts`를 새로 뒀다. #291 테스트는 그대로 둔다. 주인 아닌 마당 머리는 `../flow-02/head-share.e2e.ts`. 상태: 구현 전(복사 대체·거절 뒤 복사·열린 동안 다시 누름 테스트가 실패하는 것이 정상).
 
-### #674 (2026-12-22, test-designer): 질문 다듬기 순서 바꾸기를 ≡ 손잡이로
+### ~~#674 ≡ 손잡이~~, ~~#675 편집 모드~~ (2026-12-22)
 
-대표 12-22 "줄 세개로 조정하는걸로 하기로 했던거 아니야?". `question-drag.e2e.ts`를 새로 두었다. ≡ 동작은 아지트 말풍선 쓰기 시트(대표 12-17, flows 11 "쓰기 시트" 순서 줄, 시안 azit-bubble-552 "순서")를 따른다. 말풍선의 20자·3개 상한·"첫째 말풍선" 이름·문구는 가져오지 않았다.
-
-바꾼 기존 테스트: `helpers.ts` `questionCard`가 이름에 "옮기기"·"들었어요"가 든 버튼(≡)을 빼고 찾는다. ≡ 이름에 질문 글이 들어 카드와 섞이지 않게 했다. ▲▼("위로"·"아래로")를 누르는 기존 인수 테스트는 없었다.
-
-명세에 없어 가정한 것(가장 덜 놀라운 쪽, 말풍선과 같게):
-
-1. 구역에 보이는 공개 전 질문이 하나면 그 질문에 ≡가 없다(말풍선 "칸이 1개면 ≡ 없음"). 다른 구역에 질문이 있어도 같다.
-2. ≡ 이름 꼴: 질문 글 전체 + "옮기기". 들렸을 때는 `aria-pressed="true"`. 말풍선의 "첫째 말풍선 옮기기"는 질문이 30개까지라 차례 말 대신 질문 글을 쓴다(#674 브리핑 "이름에 질문 글").
-3. 들린 동안 같은 구역 질문 카드를 누르면 놓기다. 고치기 시트를 열지 않는다(말풍선 "그 줄을 누르면 들린 줄이 그 줄 자리로").
-4. 들린 동안 다른 구역 질문을 누르거나 다른 구역으로 끌어 놓으면 구역을 넘지 않는다. 취소인지, 구역 끝에 붙는지는 보지 않는다. 구역 바꾸기 요청(`zone` 키)은 보내지 않는다.
-   - 정함(PM, #674 QA 1차): 들린 동안 다른 구역 질문 카드를 누르면 들기만 취소한다. 고치기 시트를 열지 않는다. 같은 구역 누름은 놓기다. 들린 동안 누름은 어느 쪽이든 시트를 열지 않는다. `create_while_lifted_pressing_a_question_in_another_zone_only_cancels_the_lift_without_a_sheet`(옛 이름 `…_does_not_take_it_out_of_its_zone`, Esc 뒤에 시트를 봐서 열린 시트를 놓쳤다).
-   - 끌어 놓기가 다른 구역이면 취소인지 구역 끝인지는 여전히 보지 않는다.
-5. ↑↓는 구역 안에서 한 칸이다. 구역 맨 위·맨 아래에서는 아무 일이 없다(말풍선 "맨 위에서 위쪽은 아무 일 없음").
-6. 관리 화면은 놓을 때마다 바로 `PATCH /seasons/{id}/questions/{qid}` `{zone_index}` 하나를 보낸다. 관리에는 목록 전체 저장 단추가 없고 계약이 질문마다 한 요청이다. 차례가 바뀌지 않았으면 요청이 없다.
-7. 관리의 저장이 실패하면 화면은 저장된 차례로 돌아가고 글이 있는 `role=alert` 또는 `role=status`로 알린다. 문구는 보지 않는다.
-8. 옮긴 뒤 알림은 글이 있는 `role=status`다. 문구는 정해지지 않아(content-writer) 글이 생기거나 바뀌는지만 본다.
-9. 길게 누르기는 ≡에서 시작한다. 질문 카드는 누르면 고치기 시트라 카드 위 길게 누르기는 보지 않는다.
-10. 손가락 끌기·길게 누르기는 Chromium CDP 터치(`Input.dispatchTouchEvent`)로 흉내 내고 WebKit은 건너뛴다. Tab 순서도 Chromium만(azit-bubble README 6).
-11. (#674 QA 1차) ≡를 1500ms 누르고 떼도 들린 채 남는다(`create_…`·`manage_a_long_press_of_1500ms_on_the_handle_stays_lifted_after_release`). 뒤따르는 click이 들기를 풀면 안 된다.
-
-변형 확인(버린 사본, 지금 CreateSeason에 ≡를 임시로 붙임): 구역 끝 ↑↓가 이웃 구역으로 옮기는 변형은 `create_arrow_keys_on_a_handle_…`·`create_arrow_keys_at_a_zone_edge_…`가, 알림 없는 변형은 `create_lift_then_press_…_and_announces`·`create_moving_by_keyboard_announces_each_move`가 잡았다. 화면 y 차례만으로는 구역 머리글 아래로 넘어간 것을 못 볼 수 있어 요청의 구역을 함께 본다.
-
-상태: 구현 전(새 테스트는 실패하는 것이 정상). `manage_has_no_handles_when_order_cannot_change_{after-reveal,closed}`는 지금도 통과한다(▲▼도 ≡도 없는 화면).
-
-### #675 (2026-12-22, test-designer): ≡ 는 편집 모드 안으로
-
-대표 12-22 #675 5절 "p2 ios 그대로로 해줘"(flows 10 "질문 다듬기의 편집 모드", 05 확정 표). 평소 줄은 [글 ›] 하나이고, "편집"을 누른 편집 모드에서만 [−][글][≡]이다. 편집 모드의 글은 버튼이 아니다. 들린 줄이 있으면 글을 눌러 그 자리에 놓는다(#674 그대로). 새 시험은 `../create-polish/`.
-
-바꾼 기존 테스트와 이유:
-
-| 파일 · 테스트 | 바꾼 것 | 이유 |
-|---|---|---|
-| `helpers.ts` `questionCard` | 이름에 "빼기"·"보관하기"가 든 버튼(편집 모드의 −, 이름 "{질문 글} 빼기")도 빼고 찾는다 | − 이름이 질문 글로 시작해 카드와 섞인다. 평소 모드에서는 결과가 같다 |
-| `create-steps.e2e.ts` `empty_season_name_blocks_next_with_an_error_under_the_field` | 3단계에서 "다음" 전에 이름 칸을 비운다(`fill('')`) | 연말 회고는 이름 칸을 "2026 연말 회고"로 미리 채운다(10 "시즌 이름 칸"). 빈 칸이 저절로 생기지 않는다 |
-| `question-drag.e2e.ts` `openCreateStep2`·`openManageQuestions` | 열고 나서 "편집"을 누른다(`{ edit: false }`면 누르지 않는다) | ≡ 는 편집 모드에서만 보인다 |
-| `question-drag.e2e.ts` 놓을 자리·끌기 목표(`create_lift_then_press_…` 둘, `create_while_lifted_…`, 끌기·길게 누르기 여섯, `manage_lift_then_press_…`, `manage_mouse_drag_…`, `manage_finger_drag_…`, `manage_a_long_press_…`, `manage_dragging_into_another_zone_…`) | `questionCard(…)` 대신 줄의 글(`rowText`)을 누르거나 목표로 삼는다 | 편집 모드의 글은 버튼이 아니다(`questionCard`는 버튼을 찾는다) |
-| `create_has_no_up_down_buttons_and_a_handle_per_question_in_zones_with_two_or_more` | 질문을 더할 때 "완료" → 더하기 → "편집". 평소 모드에 ≡ 0개도 본다 | 편집 모드에는 "+ 질문 더하기"가 없다 |
-| `create_handle_is_at_least_48px_…_does_not_overlap_its_question` → `…_does_not_overlap_its_minus`, `manage_handle_is_at_least_48px_and_does_not_overlap_its_question` → `…_its_minus` | 겹침을 같은 줄의 −와 본다 | 편집 모드에는 질문 카드 버튼이 없다. 누르는 자리는 −와 ≡다 |
-| `create_pressing_a_question_opens_its_edit_sheet_and_pressing_its_handle_lifts_it_without_a_sheet`, `manage_pressing_a_question_opens_its_sheet_and_pressing_its_handle_does_not` | 평소 모드에서 질문 → 고치기 시트를 보고, "편집"을 누른 뒤 ≡ 들기를 본다 | 두 동작이 다른 모드에 있다 |
-| `create_pressing_the_same_handle_again_or_escape_cancels_without_moving` | 끝의 "취소 뒤 질문 누르기는 고치기 시트"를 "편집 모드에서 글 누르기는 아무 일 없음 → '완료' 뒤 질문 누르기는 고치기 시트"로 | 편집 모드의 글은 눌러도 아무 일이 없다 |
-| `create_arrow_keys_on_a_handle_…`, `create_arrow_keys_at_a_zone_edge_…` | 평소 모드에서 질문을 더한 뒤 "편집" | 편집 모드에는 더하기가 없다 |
-| `create_handle_is_reached_by_tab_from_its_question_before_the_next_question` → `create_handle_is_reached_by_tab_from_its_minus_before_the_next_row` | − 에서 Tab → 그 줄 ≡, 다음 줄 − 보다 먼저 | 편집 모드 Tab 순서는 − → ≡ → 다음 줄 −(10 포커스 1). 글은 버튼이 아니다 |
-| `manage_has_no_handles_when_order_cannot_change_{after-reveal,closed}` | "편집"을 누른 뒤 − 는 있고 ≡ 는 없다 | Q10-675d 기본값 A: 공개 후·닫힌 시즌에도 "편집"이 있고 줄은 [−][글] |
-
-≡ 동작(들기·놓기·끌기·화살표·알림·요청)의 기대는 바꾸지 않았다.
+12-24 #737 안 A가 덮었다. 지금 규칙과 시험은 아래 "#737 시즌 주인의 질문 목록"이다.
 
 ### #737 (2026-12-24, test-designer): 보태기 마감을 시즌 주인이 정함
 
@@ -267,3 +223,71 @@ seasons 계약 "보태기 마감 정하기 (#737)"이 72시간 계산을 덮었�
 ### #737 초대장 (2026-12-24)
 
 초대 시트 제목·입구 이름·주 단추가 "초대장 보내기"로 바뀌었다(`invite-card-737.md` "0-15에서 바뀌는 것"). `helpers.ts`의 `inviteSheet`·`shareButton`, `invite-share.e2e.ts`의 주 단추 이름을 바꾸고, 시트를 연 뒤 카드 미리보기(`img`, 이름에 "초대장")를 기다린다. `share-device.ts`와 `invite-share.e2e.ts`의 가짜 기기는 `canShare`가 파일이 든 데이터에 false(링크 공유)라 0-15 표 줄을 그대로 본다. 파일 공유·카드 실패·닫힌 시즌은 `../invite-card/`.
+
+### #737 시즌 주인의 질문 목록 (2026-12-25, test-designer)
+
+명세: `docs/design/flows/10-season-manage.md` "질문 목록 (만들기 2단계·관리, 12-24 #737 안 A)", 문구 표, 시험 1–35. 문구 `docs/content/737f-season-manage-copy.md`. 계약 `seasons.md`.
+파일: 순서 = `question-drag.e2e.ts`(순), 만들기 = `../create-polish/edit-create.e2e.ts`(만), 관리 = `../create-polish/edit-manage.e2e.ts`(관), 두 번 누름 = `../create-polish/list-double-press.e2e.ts`(두). 만들기와 관리에서 같은 성질은 `create_`·`manage_`로 나란히 돈다.
+
+구현이 맞춰야 할 공개 이름:
+
+| 것 | 이름 | 근거 |
+|---|---|---|
+| 닫힌 줄 | `button` "{질문 글}, 열기" | 정함 |
+| 열린 줄의 글 칸 | `textarea`. 잠기면 고칠 수 있는 `textarea`가 없다 | 정함(글 칸) |
+| 구역 | `radio` "지난날"·"오늘"·"다가올 날". 공개 후·닫힌·지난 시즌은 누를 수 있는 radio가 없다 | 만들기·관리의 앞 이름 그대로 |
+| 열린 줄 단추 | "저장", "접기", "위로 옮기기"·"아래로 옮기기"(가안), 만들기 "빼기", 관리 "보관하기"·"지우기" | 정함·가안 |
+| 더하기 줄 | `button` "{구역}에 질문 더하기"(가안) → "더하기"·"취소" | 문구 표 16 |
+| 시트 | `dialog` 또는 `alertdialog`, 이름은 "이 질문을 지울까요?"·"고친 내용을 버릴까요?"·"마지막 질문은 뺄 수 없어요" | 문구 표 |
+| 토스트·옮김 알림 | `role=status` 또는 `role=alert`. 칸 아래 오류는 `role=alert` | 앞 규칙 그대로 |
+
+시험 문장 → 시험:
+
+| 문장 | 시험 |
+|---|---|
+| 1, 2 | (관) `deleting_by_{the_open_row,a_swipe_past_half,the_swiped_button}_asks_first_then_sends_one_delete` |
+| 3, 25 | (관) `archiving_by_{…}_happens_at_once_and_undo_shows_it_again` |
+| 4 | (만) `every_row_is_one_button_and_there_is_no_edit_mode_handle_or_minus`, (관) `rows_are_single_buttons_…` |
+| 5, 35 | (만)(관) `dragging_left_with_a_mouse_reveals_nothing_and_the_guide_names_no_finger_gesture`, `the_guide_line_is_there_after_{leaving_and_coming_back,a_reload}` |
+| 6 | (순) `…_by_keyboard_focus_stays_on_the_move_button_and_goes_to_the_other_one_at_the_end` |
+| 7 | (순) `…_holding_and_dragging_with_a_mouse_never_moves_a_row` |
+| 8 | (순) `…_move_down_in_the_open_row_moves_it_one_place_and_keeps_it_open`, (만) `the_open_row_has_…`, (관) `an_unanswered_question_has_…` |
+| 9 | (순) `…_long_press_then_drag_moves_the_row_and_stores_the_order` |
+| 10 | (순) `…_a_short_press_opens_the_row_and_a_long_press_without_moving_does_not`, `…_moving_before_the_long_press_threshold_does_not_lift_the_row` |
+| 11 | (순) `…_a_drag_into_another_zone_stops_at_the_end_of_its_own_zone`, `…_a_drag_up_into_another_zone_…` |
+| 12 | (순) `a_failed_drag_waits_at_the_dropped_place_then_returns_with_one_toast` |
+| 13 | (순) `…_first_row_has_no_up_last_row_has_no_down_and_a_lone_row_has_neither` |
+| 14 | (순) `move_sends_only_zone_index_keeps_the_typed_text_and_save_then_sends_only_text` |
+| 15 | (순) `a_failed_move_returns_the_row_and_keeps_it_open_with_the_typed_text` |
+| 16 | (순) `a_failed_save_after_a_move_keeps_the_new_place_and_save_works_again` |
+| 17 | (순) `…_folding_after_a_move_discards_the_text_and_the_zone_but_not_the_order` |
+| 18 | (만) `leaving_an_edited_row_by_…`(여섯 길), (관) `pressing_another_row_with_an_edited_row_open_asks_…`, `leaving_the_screen_with_an_edited_row_asks_first` |
+| 19, 20 | (관) `the_text_of_an_{answered,contributed}_question_is_locked_…`, `only_a_contributed_row_shows_who_added_it_…`, `a_contributed_unanswered_question_is_deleted_by_swiping` |
+| 21 | (관) `an_answer_that_arrived_meanwhile_locks_the_open_row_with_the_saved_text_and_keeps_the_zone` |
+| 22 | (만) `removing_by_{…}_happens_at_once_and_undo_returns_the_row_to_its_place` |
+| 23 | (만) `removing_every_row_leaves_three_add_rows_and_next_shows_one_error_that_undo_clears` |
+| 24 | (관) "the last visible question" 묶음 |
+| 26 | (관) `archiving_offers_undo_and_show_again_only_when_the_server_would_accept__{after_reveal,closed,closed_after_reveal,past_season}` |
+| 27 | (관) `a_refusal_because_of_someones_only_answer_keeps_the_row_without_undo` |
+| 28 | (관) `the_open_row_only_offers_archive_delete_and_fold_with_the_reason__…`, (순) `a_long_press_lifts_nothing_and_there_are_no_move_buttons__…` |
+| 29 | (두) `a_second_{tap,mouse}_at_the_same_place_…`, `a_second_tap_at_the_swiped_button_deletes_nothing__…` |
+| 30 | (두) `buttons_that_open_a_sheet_are_right_of_the_center_…`, `the_last_question_guide_has_its_season_button_left_of_the_center__…`, `swiped_buttons_are_right_of_the_center__…` |
+| 31 | (두) "keyboard" 묶음 |
+| 32 | (두) "one request for two presses" 묶음 |
+| 33 | (관) `the_past_add_row_sends_text_and_zone_once_…`, `a_refused_add_keeps_the_field_and_the_text_with_one_line__…`, (만) `the_add_row_of_…` |
+| 34 | (만) `thirty_rows_have_no_add_row_…`, (관) `thirty_visible_questions_have_no_add_row_…` |
+
+없애거나 바꾼 옛 시험:
+
+| 옛 시험 | 한 일 | 이유 |
+|---|---|---|
+| `question-drag.e2e.ts` 모두(#674·#675) | 새로 씀. 순서 저장, `{zone_index}`만, 다시 열어도 그대로, 구역을 넘지 않음, 실패면 되돌아감은 새 조작으로 옮김 | ≡·들기·화살표 키가 없어짐 |
+| `../create-polish/edit-create.e2e.ts`·`edit-manage.e2e.ts` 모두 | 새로 씀. 되돌리기, 토스트 교체, 30개, 마지막 질문, 거절, 아무 줄 빼기 성질은 옮김 | 편집 모드·−·고치기 시트가 없어짐 |
+| `manage.e2e.ts` "tidying questions" | 다시 보이기 하나만 남김. 나머지는 (관)이 같은 문장을 봄 | 고치기 시트가 없어짐 |
+| `manage-fields.e2e.ts` "adding a question in manage" | 빈 글·200자·29개·마감 뒤·같은 글만 남기고 칸으로 바꿈. 요청 본문·자리·실패·30개·닫힌 시즌은 (관) | 더하기 시트가 없어짐 |
+| `create-steps.e2e.ts` 2단계 | 더하기 줄·열린 줄 "빼기"로 바꿈. `add_sheet_starts_on_today_…`는 구역 고르기가 없어 "더하기 줄의 구역 끝"으로, `removing_a_question_while_creating_…`는 (만)으로 | 같음 |
+| `../create-polish/step3-look.e2e.ts` 2단계·관리 "+ 질문 더하기" 둘 | 없앰 | 작은 단추가 구역마다의 더하기 줄로 바뀜 |
+| `../feedback-737/season-manage-copy.e2e.ts` "question sheet lines" | 없앰. 문구 21·29–31은 (관) | 시트가 열린 줄로 바뀜 |
+| `../contribute-737/deadline.e2e.ts` `owner_editing_the_text_of_a_contributed_question_…` | 없앰. (관) `the_text_of_an_contributed_question_is_locked_…` | 처음부터 잠김이 정해짐 |
+
+보지 않는 것: 펜(`pointerType: pen`, Playwright가 내지 못함), 손가락 몸짓의 WebKit(CDP가 없음), 토스트가 떠 있는 시간, 끄는 중 스크롤, 들린 줄의 모양.

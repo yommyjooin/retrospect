@@ -1,23 +1,21 @@
-// #675 1절: 3단계 "공개일 · 시즌 이름"의 모양과 2단계·관리 "+ 질문 더하기".
+// #675 1절: 3단계 "공개일 · 시즌 이름"의 모양. 2단계·관리의 더하기 줄은 edit-create·edit-manage가 본다(#737 안 A).
 // 명세: flows 10 "3단계 모양"(누르는 상자의 그림자, 질문 다듬기 줄의 그림자, 칩 자리, 질문 더하기 단추, 3개일 때, 0개일 때,
-// 2단계 "질문 더하기"), "공개일 질문 목록"(편집 모드가 없다), flows 05 확정 표("작은 보조 버튼 '+ 질문 더하기'").
+// "공개일 질문 목록"(편집 모드가 없다), flows 05 확정 표("작은 보조 버튼 '+ 질문 더하기'").
 // 대표 12-22 #675 "1절 R2"와 공개일 질문 묶음 안 B.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { installApi, q } from "../flow-04/fake-api";
+import { installApi } from "../flow-04/fake-api";
 import {
   REVEAL_CHIP,
   REVEAL_Q_YEAR_END,
   STEP3,
   YEAR_END,
-  addQuestionButton,
   dialog,
-  manageRow,
   questionCard,
   stepHeading,
   toStep2,
   toStep3,
 } from "../flow-04/helpers";
-import { boxOf, editButton } from "./helpers";
+import { boxOf } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -86,7 +84,10 @@ test.describe("step 3 look", () => {
     const texts = YEAR_END.map((x) => x.text);
     const [first, ...rest] = texts as [string, ...string[]];
     const shadows = await rowShadows(page, first, [...rest, "지난날", "오늘"]);
-    expect(shadows, "질문 다듬기 줄(질문 카드)은 그림자 없음(system.md 3절)").toEqual([]);
+    expect(
+      shadows,
+      "질문 다듬기 줄(질문 카드)은 그림자 없음(system.md 3절)",
+    ).toEqual([]);
   });
 
   test("reveal_chip_sits_on_the_reveal_heading_line_to_its_right", async ({
@@ -226,7 +227,7 @@ test.describe("step 3 look", () => {
     await toStep3(page);
     await expect(stepHeading(page, STEP3)).toBeVisible();
     await expect(
-      editButton(page),
+      page.getByRole("button", { name: "편집", exact: true }),
       "공개일 질문 목록은 편집 모드가 없다",
     ).toHaveCount(0);
   });
@@ -242,43 +243,3 @@ async function expectSmallAddButton(btn: Locator, row: Locator): Promise<void> {
   expect(Math.abs(b.x - r.x), "왼쪽 정렬").toBeLessThanOrEqual(2);
   expect(b.y, "줄들 아래").toBeGreaterThanOrEqual(r.y + r.height - 0.5);
 }
-
-test.describe("question tidying add button", () => {
-  test("step2_add_question_is_the_same_small_button", async ({ page }) => {
-    await installApi(page, { loggedIn: true });
-    await toStep2(page);
-    await expect(addQuestionButton(page)).toHaveCount(1);
-    await expect(addQuestionButton(page)).toContainText("+");
-    await expectSmallAddButton(
-      addQuestionButton(page),
-      questionCard(page, YEAR_END.at(-1)?.text ?? ""),
-    );
-  });
-
-  test("manage_add_question_is_the_same_small_button", async ({ page }) => {
-    const api = await installApi(page, {
-      loggedIn: true,
-      seasons: [
-        {
-          questions: [
-            q("지난날 질문은?", "past"),
-            q("오늘 질문은?", "present"),
-          ],
-        },
-      ],
-    });
-    await page.goto(`/i/${api.season.invite_code}/manage`);
-    await expect(
-      page.getByRole("heading", { name: "시즌 관리" }),
-    ).toBeVisible();
-    await manageRow(page, "질문").click();
-    await expect(
-      page.getByRole("heading", { name: "질문 목록", exact: true }),
-    ).toBeVisible();
-    await expect(addQuestionButton(page)).toContainText("+");
-    await expectSmallAddButton(
-      addQuestionButton(page),
-      questionCard(page, "오늘 질문은?"),
-    );
-  });
-});

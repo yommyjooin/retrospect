@@ -6,7 +6,7 @@ import { installApi } from './fake-api';
 import {
 	STEP2,
 	STEP3,
-	addQuestionButton,
+	YEAR_END,
 	createButton,
 	dialog,
 	inviteSheet,
@@ -14,10 +14,12 @@ import {
 	manageRow,
 	next,
 	openStep1,
+	ownerRow,
 	placeholderCount,
 	seasonNameField,
 	stepHeading,
-	visibleText
+	visibleText,
+	zoneAddRow
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -35,15 +37,13 @@ test('every_create_step_and_the_invite_sheet_meet_touch_text_and_no_placeholder_
 	await next(page).click();
 	await expect(stepHeading(page, STEP2)).toBeVisible();
 	await check(page, '2단계');
-	await addQuestionButton(page).click();
-	await expect(dialog(page)).toBeVisible();
-	await page.waitForTimeout(400);
-	await check(page, '질문 더하기 시트');
-	await page.keyboard.press('Escape');
-	await dialog(page)
-		.getByRole('button', { name: '닫기', exact: true })
-		.click({ timeout: 1000 })
-		.catch(() => undefined);
+	await ownerRow(page, YEAR_END[0]?.text ?? '').click();
+	await expect(page.getByRole('button', { name: '접기', exact: true })).toBeVisible();
+	await check(page, '2단계 열린 줄');
+	await zoneAddRow(page, '오늘').click();
+	await expect(page.getByRole('button', { name: '더하기', exact: true })).toBeVisible();
+	await check(page, '2단계 더하기 칸');
+	await page.getByRole('button', { name: '취소', exact: true }).click();
 	await next(page).click();
 	await expect(stepHeading(page, STEP3)).toBeVisible();
 	await check(page, '3단계');
@@ -68,6 +68,11 @@ test('manage_screen_meets_rules_and_shows_no_people_or_answer_numbers', async ({
 	const text = await visibleText(page);
 	expect(text).not.toMatch(/\d+\s*명/);
 	expect(text).not.toMatch(/답\s*\d+\s*개|\d+\s*개의?\s*답/);
+	await manageRow(page, '질문').click();
+	await page.getByRole('button', { name: /, 열기$/ }).first().click();
+	await expect(page.getByRole('button', { name: '접기', exact: true })).toBeVisible();
+	await check(page, '질문 목록의 열린 줄');
+	await page.goto(`/i/${api.season.invite_code}/manage`);
 	await manageRow(page, '공개일').click();
 	await expect(dialog(page)).toBeVisible();
 	await page.waitForTimeout(400);
