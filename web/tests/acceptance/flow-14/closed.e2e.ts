@@ -16,6 +16,7 @@ import {
 	expectedOrder,
 	openSeasonTab,
 	pathOf,
+	showsClosed,
 	upcomingChip,
 	visibleText
 } from './helpers';
@@ -86,14 +87,19 @@ test.describe('closed season cards', () => {
 		expect(normalizeInviteCode(decodeURIComponent(code))).toBe(normalizeInviteCode(closed.code));
 	});
 
-	test('closed_past_season_is_not_shown_like_any_past_season', async ({ page }) => {
-		// 닫힌 시즌은 stage를 바꾸지 않는다(계약). 지난 시즌은 시즌 탭에 없다([1/8 전])
-		const past = withClosed(seasonIn('지난 가을 소풍', codeOf(0), -20 * DAY, false), true);
-		const now = withClosed(seasonIn('겨울 산책', codeOf(1), 2 * DAY, false), false);
-		await installApi(page, { pages: [[past, now]] });
-		await openSeasonTab(page, now);
-		await expect(page.getByText(past.title)).toHaveCount(0);
-		expect(await cardCodesInOrder(page)).toEqual(codesOf([now]));
+	// #293(acceptance-change): 앞 판 `closed_past_season_is_not_shown_like_any_past_season`
+	test('closed_past_season_is_shown_like_any_past_season_without_the_closed_mark', async ({ page }) => {
+		// 닫힌 시즌은 stage를 바꾸지 않는다(계약). 지난 시즌은 모두 답을 받지 않아 "답 받기 멈춤"을 붙이지 않는다(flows 14 "지난 시즌 구역")
+		const device = Date.parse('2027-01-10T12:00:00+09:00');
+		await page.clock.install({ time: new Date(device) });
+		const past = withClosed(seasonIn('지난 가을 소풍', codeOf(0), -20 * DAY, false, device), true);
+		const active = withClosed(seasonIn('겨울 산책', codeOf(1), 2 * DAY, false, device), false);
+		await installApi(page, { pages: [[past, active]] });
+		await page.goto('/seasons');
+		await expect(page.getByRole('link', { name: '지난 가을 소풍, 2026년 12월 21일 공개', exact: true })).toBeVisible();
+		await expect(card(page, active, device)).toBeVisible();
+		expect(await visibleText(page)).not.toContain(CLOSED_CHIP);
+		expect(await cardCodesInOrder(page)).toEqual(codesOf([active, past]));
 	});
 
 	test('closed_and_open_cards_share_one_order_by_distance_to_reveal_at', async ({ page }) => {
@@ -137,7 +143,7 @@ test.describe('closed season cards', () => {
 				else await expect(page.getByText('답을 남기거나 만든 시즌이 여기에 모여요.', { exact: true })).toBeVisible();
 				for (const x of want) await expect(card(page, x)).toBeVisible();
 				expect(await cardCodesInOrder(page)).toEqual(codesOf(want));
-				await expect(page.getByRole('link', { name: new RegExp(CLOSED_CHIP) })).toHaveCount(want.filter((x) => x.closed).length);
+				await expect(page.getByRole('link', { name: new RegExp(CLOSED_CHIP) })).toHaveCount(want.filter(showsClosed).length);
 			}),
 			{ numRuns: 6 }
 		);

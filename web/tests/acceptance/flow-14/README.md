@@ -22,7 +22,7 @@
 - 서버를 띄우지 않는다. `fake-api.ts`가 `context.route`로 API 주소의 모든 요청을 받는다. 다른 폴더의 파일은 import하지 않는다. 예외: 공용 "정말 보인다" 검사 `../visible.ts`(#309).
 - `GET /seasons`는 계약 그대로 준다: `limit` 1–50(아니면 `400 invalid_limit`), `cursor`가 틀리면 `400 invalid_cursor`, 항목은 `OwnedSeasonItem`(SeasonDetail 키 + `is_owner: true` + `stage`. #360에서 `closed`·`others_answered`와 질문 `zone`·`archived`·`has_answers`를 더해 계약 모양으로 넓힘) 또는 `JoinedSeasonItem`(일곱 키, #322 `closed`). 시드 `closed`는 기본 `false`이고 #360 테스트는 값을 늘 적어 넣는다. 테스트는 `pages`로 여러 페이지를 준다.
 - 시즌 단계(`stage`)는 실제 시계 기준으로 공개 시각에서 정한다(공개 전 / 공개 뒤 14일 안 `revealed` / 그 뒤 `past`).
-- 정렬 성질은 fast-check로 본다(`card_order_and_membership_follow_the_rule_for_any_list`, 8회): 아무 목록·페이지 크기에서 카드 순서 = `past` 뺌 + `|reveal_at − 지금|` 오름차순(같으면 받은 순서).
+- 정렬 성질은 fast-check로 본다(`card_order_and_membership_follow_the_rule_for_any_list`, 8회): 아무 목록·페이지 크기에서 카드 순서 = `past`가 아닌 시즌의 `|reveal_at − 지금|` 오름차순(같으면 받은 순서) + `past` 시즌의 공개일 내림차순(#293).
 - 시간대 `Asia/Seoul`, 언어 `ko-KR`. 한국 날짜 검사 하나만 `America/New_York`.
 
 ## 구현이 맞춰야 할 공개 이름
@@ -46,10 +46,10 @@
 
 | 파일 | 보는 것 |
 | --- | --- |
-| `cards.e2e.ts` | 주인 시즌·답한 시즌 모두 카드, 답한 시즌만 있어도 카드, 칩 글자·"내가 만듦"은 주인만, `past` 안 보임, 정렬(가까운 순, 같은 공개 시각은 받은 순서, fast-check 성질), 카드 = 링크 하나 → `/i/{code}`, 모든 페이지를 `limit=50`으로 `next_cursor`가 `null`일 때까지, 마지막 페이지의 시즌도 함께 정렬, 다른 시간대에서도 한국 날짜, 숫자 없음(화면 글·카드 이름, 칩 날짜만 예외), 시즌마다 요약·상세를 부르지 않음, 탭 제목·머리글(머리글은 정말 보임 #408), 아래 탭 "시즌" 현재 탭·순서 |
-| `states.e2e.ts` | 빈 상태 문장 + 두 버튼("없어요" 없음), 빈 상태 말풍선이 정말 보임(#309: 뷰포트 안, 장면 조상에 잘리지 않음, 덮이지 않음. 계정이 비었을 때와 `past`만 있을 때), 빈 상태 말풍선 자리(#421: 360x640·360x740·390x844·1280x800에서 세로 중심 = 트리 가운데(트리 높이 6% 안), 별 빛 아래 8px·선물 위 8px·버튼 아래, 꼬리가 위쪽 가운데에 정말 그려지고 트리를 가리킴. 트리·별 빛·선물은 `yard-geometry.ts`가 canvas 픽셀로 잼), 카드가 있으면 빈 문장 없음, 빈 첫 페이지 뒤 다음 페이지, 불러오는 중(busy status, 카드·빈 문장·오류 없음, 두 버튼 쓸 수 있음, 만들기로 감), 실패 500·503·끊김(alert + 다시 시도하기, 빈 문장 없음), 다시 시도로 회복, 다시 실패해도 다시 시도, 실패 중 만들기로 감, 뒤 페이지 실패 → 받은 카드 없이 실패 화면·다시 시도는 첫 페이지부터(PM 정리 13), `past`만 → 빈 상태(PM 정리 14), 로그인 안 함 → `/` 웹 첫 주소 화면, 목록 401 → `/` 첫 화면(실패 문장 없음) |
+| `cards.e2e.ts` | 주인 시즌·답한 시즌 모두 카드, 답한 시즌만 있어도 카드, 칩 글자·"내가 만듦"은 주인만, `past`는 "지난 시즌" 구역에 "{날짜} 공개" 칩으로 보임(#293), 정렬(가까운 순, 그 아래 지난 시즌은 공개일 늦은 순, 같은 공개 시각은 받은 순서, fast-check 성질), 카드 = 링크 하나 → `/i/{code}`, 모든 페이지를 `limit=50`으로 `next_cursor`가 `null`일 때까지, 마지막 페이지의 시즌도 함께 정렬, 다른 시간대에서도 한국 날짜, 숫자 없음(화면 글·카드 이름, 칩 날짜만 예외), 시즌마다 요약·상세를 부르지 않음, 탭 제목·머리글(머리글은 정말 보임 #408), 아래 탭 "시즌" 현재 탭·순서 |
+| `states.e2e.ts` | 빈 상태 문장 + 두 버튼("없어요" 없음), 빈 상태 말풍선이 정말 보임(#309: 뷰포트 안, 장면 조상에 잘리지 않음, 덮이지 않음. 계정이 비었을 때), 빈 상태 말풍선 자리(#421: 360x640·360x740·390x844·1280x800에서 세로 중심 = 트리 가운데(트리 높이 6% 안), 별 빛 아래 8px·선물 위 8px·버튼 아래, 꼬리가 위쪽 가운데에 정말 그려지고 트리를 가리킴. 트리·별 빛·선물은 `yard-geometry.ts`가 canvas 픽셀로 잼), 카드가 있으면 빈 문장 없음, 빈 첫 페이지 뒤 다음 페이지, 불러오는 중(busy status, 카드·빈 문장·오류 없음, 두 버튼 쓸 수 있음, 만들기로 감), 실패 500·503·끊김(alert + 다시 시도하기, 빈 문장 없음), 다시 시도로 회복, 다시 실패해도 다시 시도, 실패 중 만들기로 감, 뒤 페이지 실패 → 받은 카드 없이 실패 화면·다시 시도는 첫 페이지부터(PM 정리 13), `past`만 → 지난 시즌 구역, 빈 상태 아님(#293이 PM 정리 14를 덮음), 로그인 안 함 → `/` 웹 첫 주소 화면, 목록 401 → `/` 첫 화면(실패 문장 없음) |
 | `entries.e2e.ts` | "새 시즌 만들기" → `/seasons/new` 1단계(목록·빈 상태), "코드로 들어가기" → 코드 화면, ← → `/seasons`(목록·빈 상태), 그 코드 화면에서 코드로 마당에 들어감. #261: 로그인한 `/` → `/seasons`(카드·빈 상태), 카드 마당에서 뒤로 → `/seasons` |
-| `closed.e2e.ts`(#360) | 닫힌 참여 시즌 카드가 목록에 남고 "답 받기 멈춤"·이름 ", 답 받기 멈춤", 열린 카드엔 없음(글·이름), 닫힌 시즌이 없으면 어디에도 없음, 공개 완료 + 닫힘 이름, 주인 + 닫힘 이름 차례(닫힘이 내가 만듦 앞), 닫힌 카드도 마당으로 감, 닫힌 지난 시즌도 안 보임, 닫힌·열린 카드가 한 순서(가까운 순), fast-check 성질(6회): 닫힘 값은 순서·포함을 바꾸지 않고 이름에 "답 받기 멈춤"이 든 카드 수 = 닫힌 카드 수 |
+| `closed.e2e.ts`(#360) | 닫힌 참여 시즌 카드가 목록에 남고 "답 받기 멈춤"·이름 ", 답 받기 멈춤", 열린 카드엔 없음(글·이름), 닫힌 시즌이 없으면 어디에도 없음, 공개 완료 + 닫힘 이름, 주인 + 닫힘 이름 차례(닫힘이 내가 만듦 앞), 닫힌 카드도 마당으로 감, 닫힌 지난 시즌은 보이고 "답 받기 멈춤"이 없음(#293), 닫힌·열린 카드가 한 순서(가까운 순), fast-check 성질(6회): 닫힘 값은 순서·포함을 바꾸지 않고 이름에 "답 받기 멈춤"이 든 카드 수 = 닫힌 카드 수 |
 | `routes.test.ts` | 라우트 id에 `/seasons`가 있다(`/seasons/new` 그대로) |
 
 ## 정하지 않아 보지 않는 것
@@ -57,6 +57,20 @@
 - 코드 화면의 주소와 탭 제목(시즌 탭에서 열었을 때, PM 정리 15: 구현이 정함). ←가 시즌 탭으로 가는 것만 본다.
 - 닫힘 표시 모양(점선 칩, 색). #360에서 글과 접근 이름은 본다.
 - 빈 상태의 눈 마당·트리 그림 모양, 점 셋 모양, 버튼 배치·폭(시안 확인 몫). #421부터 트리·별 빛·선물의 자리만 잰다(밤 테마 색 기준, `yard-geometry.ts` 머리 주석).
+
+## #293 지난 시즌 구역 (test-designer 12-26, acceptance-change)
+
+"지난 시즌은 시즌 탭에 없다"를 고정하던 시험을 flows 14 "지난 시즌 구역"으로 고쳤다. 새 시험은 `../past-season-tab-293`에 있다.
+
+| 앞 판 | 지금 |
+|---|---|
+| `past_seasons_are_not_shown_on_the_season_tab` | `past_seasons_are_shown_on_the_season_tab_with_the_past_chip` |
+| `closed_past_season_is_not_shown_like_any_past_season` | `closed_past_season_is_shown_like_any_past_season_without_the_closed_mark` |
+| `only_past_seasons_empty_line_is_really_visible` | `only_past_seasons_heading_and_card_are_really_visible_instead_of_the_empty_line` |
+| `only_past_seasons_shows_the_empty_state` | `only_past_seasons_shows_the_past_section_and_not_the_empty_state` |
+| `cards_are_ordered_by_distance_between_reveal_at_and_now` | 이름 그대로. 지난 시즌 둘이 참여 중 아래에 온다 |
+| `chip_text_is_visible_on_each_card_and_owner_mark_only_on_owned_cards` | 이름 그대로. "내가 만듦"은 지난 시즌까지 셋이다 |
+| fast-check 성질 둘 | 이름 그대로. `helpers.ts` `expectedOrder`가 지난 시즌을 넣는다 |
 
 ## #717 공개 칩 한국 날짜 시험의 시계 고정 (test-designer 12-23)
 

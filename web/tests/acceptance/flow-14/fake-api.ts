@@ -97,10 +97,10 @@ export function stageAt(revealAtMs: number, now = Date.now()): Stage {
 	return now < revealAtMs + 14 * DAY ? 'revealed' : 'past';
 }
 
-/** 지금부터 offsetMs 뒤에 공개하는 시즌. 단계는 공개 시각에서 정한다 */
-export function seasonIn(title: string, code: string, offsetMs: number, owner: boolean): SeasonSeed {
-	const at = Date.now() + offsetMs;
-	return { title, code, revealAt: iso(at), stage: stageAt(at), owner };
+/** 지금부터 offsetMs 뒤에 공개하는 시즌. 단계는 공개 시각에서 정한다. 기기 시계를 고정한 시험은 그 시각을 now로 준다 */
+export function seasonIn(title: string, code: string, offsetMs: number, owner: boolean, now = Date.now()): SeasonSeed {
+	const at = now + offsetMs;
+	return { title, code, revealAt: iso(at), stage: stageAt(at, now), owner };
 }
 
 export function toItem(s: SeasonSeed): SeasonItem {
