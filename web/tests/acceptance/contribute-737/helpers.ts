@@ -6,7 +6,7 @@ import { installApi, type FakeApi, type FakeApiOptions, type Zone, type ZonedQue
 import { BEFORE_REVEAL_NOW, pinDeviceClock } from '../flow-01/helpers';
 import { allTextAndLabels, escapeRe, openSheet, openYard, questionSheet } from '../flow-02/helpers';
 import { seedMine } from '../feedback-737/helpers';
-import { centered } from '../flow-04/question-list';
+import { centered, swipeSettled } from '../flow-04/question-list';
 
 export { escapeRe, questionSheet };
 
@@ -182,6 +182,7 @@ export async function touch(page: Page, target: Locator, o: { dx?: number; holdM
 	}
 	await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	await cdp.detach();
+	if (o.dx) await swipeSettled(page);
 }
 
 /** 같은 자리를 잇달아 두 번 누른다. 첫 누름에 단추가 사라져도 둘째 누름은 그 자리로 간다 */

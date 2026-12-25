@@ -411,11 +411,20 @@ export async function twoFingerDrag(
 	await send('touchEnd', []);
 	await cdp.detach();
 }
+/**
+ * 민 줄이 자리를 잡을 때까지. 손을 뗀 바로 뒤의 누름은 브라우저가 click으로 치지 않는다(Linux Chromium: 65ms 뒤의 누름은
+ * pointerdown·up만 온다, #778). 먼저 두 번 그리게 두어 되돌아가는 움직임이 시작된 뒤에 잰다
+ */
+export async function swipeSettled(page: Page): Promise<void> {
+	await frames(page, 2);
+	await motionDone(page);
+}
 /** 줄을 왼쪽으로 민다. part는 줄 폭에 대한 비율(0.25 = 단추가 드러난 채 머묾, 0.7 = 절반을 넘김) */
 export async function swipe(page: Page, text: string, part: number): Promise<void> {
 	const b = await centered(page, row(page, text));
 	const x = b.x + b.width * 0.85;
 	await touch(page, row(page, text), { at: 0.85, to: { x: Math.max(2, x - b.width * part) } });
+	await swipeSettled(page);
 }
 /** 길게 눌러 들고 목표 줄의 아래쪽 끝(after) 또는 위쪽 끝(before)까지 끌어 놓는다 */
 export async function drag(page: Page, text: string, side: 'before' | 'after', target: string, o: Touch = {}) {
