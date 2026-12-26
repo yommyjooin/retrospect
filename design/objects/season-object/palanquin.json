@@ -23,7 +23,7 @@
       "rect": [4, 4, 60, 31]
     }
   ],
-  "colors": { "K": "#1B1530", "A": "#A89A84", "B": "#6E8480", "C": "#566A68", "D": "#8A606C", "E": "#6E4A56", "F": "#4E444E", "G": "#8A7480", "H": "#A8A096", "I": "#7E766E", "J": "#8A746C", "L": "#6A5852", "M": "@pattern", "N": "#66544E", "O": "#FFE08A", "P": "#FFD45A", "Q": "#4AA88E", "R": "#2E7E6A", "S": "#E8485A", "T": "#B8304A", "U": "#FFE27A", "V": "#5A2A3E", "X": "#F5C842", "Y": "#F58AA5", "Z": "#B9A0F0", "a": "#F5A623", "b": "#FFFFFF", "c": "#C98A4B", "d": "#94602E" },
+  "colors": { "K": "#1B1530", "A": "#A89A84", "B": "#6E8480", "C": "#566A68", "D": "#8A606C", "E": "#6E4A56", "F": "#4E444E", "G": "#8A7480", "H": "#A8A096", "I": "#7E766E", "J": "#8A746C", "L": "#6A5852", "M": "@pattern", "N": "#66544E", "O": "#FFE08A", "P": "#FFD45A", "Q": "#4AA88E", "R": "#2E7E6A", "S": "#E8485A", "T": "#B8304A", "U": "#FFE27A", "V": "#5A2A3E", "X": "#F5C842", "Y": "#F58AA5", "Z": "#B9A0F0", "a": "#F5A623", "b": "#FFFFFF", "c": "#C98A4B", "d": "#94602E", "e": "#EBC48E" },
   "rows": [
     "................................................................",
     "................................................................",
@@ -202,8 +202,8 @@
       "......KSSSKUUUVVVVXXXKTTTK......",
       "......KSSSKUUUVVVVXXXKTTTK......",
       "......KSSSKUUUVVVVXXXKTTTK......",
-      "......KSSSKUUVVVVVVXXKTTTK......",
-      ".KKKKKKKKKKUUVVYYVVXXKKKKKKKKKK.",
+      ".KKKKKKKKKKUUVVVVVVXXKKKKKKKKKK.",
+      "KeeeeeeeeeKUUVVYYVVXXKeeeeeeeeeK",
       "KcccccccccKUUVVYYVVXXKcccccccccK",
       "KcccccccccKUVVVVVVVVXKcccccccccK",
       ".KKKKKKKKKKUVVVVVVVVXKKKKKKKKKK.",

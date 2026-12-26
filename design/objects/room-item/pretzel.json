@@ -5,7 +5,7 @@
   "category": "small",
   "place": "table",
   "size": [20, 19],
-  "anchor": [10, 19],
+  "anchor": [10, 18],
   "colors": { "K": "#2B1A3A", "A": "#B8682E", "B": "#E8A05A", "C": "#FFFFFF" },
   "rows": [
     "....KK........KK....",

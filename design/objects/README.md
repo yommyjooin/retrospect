@@ -832,8 +832,8 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 - `magic-pot` 보글보글 끓는 마법 솥 — 담기. 세로로 세 칸. 공개 후 장작에 불이 붙고 솥이 끓어 방울이 오른다 (배경 `firefly-forest`)
 - `palanquin` 꽃잎 날리는 꽃가마 — 담기. 세로로 세 칸. 공개 후 창이 열려 꽃이 보이고 꽃잎이 날린다 (배경 `spring-field`)
-- `pocket-watch` 뚜껑이 딸깍 회중시계 — 걸기. 세로로 세 칸. 공개 후 뚜껑이 열리고 시계판이 보인다 (배경 `moon`)
-- `doll-house` 방마다 불 켠 인형의 집 — 가구, 네 방향. 뒤는 창 둘이 있는 벽이다
+- `pocket-watch` 뚜껑이 딸깍 회중시계 — 담기. 세로로 세 칸. 공개 후 뚜껑이 열리고 시계판이 보인다 (배경 `moon`)
+- `mini-golf` 통 하고 치는 미니 골프 — 가구, 네 방향
 - `diner-booth` 마주 앉아 먹는 식당 자리 — 가구, 네 방향
 - `pottery-wheel` 빙글빙글 빚는 도자기 물레 — 가구, 네 방향
 - `armadillo` 갑옷 입은 아르마딜로 — 동물 친구, 좌우만
@@ -842,4 +842,4 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `headphones` 혼자 듣고 싶은 날 헤드폰 — 작은 소품, 탁자 위
 - `jogakbo` 자투리 천을 이은 조각보 — 벽 장식
 - `wallpaper-key` 찰칵 열리는 열쇠 벽지 — 벽지
-- `flooring-button` 또각또각 커다란 단추 바닥 — 바닥
+- `flooring-maze` 헤매도 괜찮은 미로 바닥 — 바닥
