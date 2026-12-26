@@ -8,13 +8,17 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   BODY,
   ME,
+  q,
   PRIVATE_BODIES_OF_OTHERS,
   installApi,
   seedsWithoutMe,
   seoulDay,
   type FakeApi,
 } from "../flow-03/fake-api";
-import { readTree, wholeDom } from "../flow-03/helpers";
+import { realReload } from "../clock";
+import { seenFromStart } from "../seen-from-start";
+import { sheetCloseIn } from "../read-sheet-login/helpers";
+import { REPLAY, YARD_PATH, openReadSheet, openYard, readTree, wholeDom } from "../flow-03/helpers";
 import { mixedSequenceProblems, type Card } from "./flip-rules";
 import {
   END,
@@ -25,7 +29,9 @@ import {
   flipScreen,
   flipState,
   goTreeButton,
+  mixedEntry,
   openMixedFlip,
+  openQuestionFlip,
   parseLine,
   readSheet,
   walkToEnd,
@@ -154,6 +160,47 @@ test.describe("mixed flip end and leaving (4-5)", () => {
     await expect(readTree(page)).toBeVisible();
     await expect(readSheet(page)).toHaveCount(0);
   });
+
+  // 넘겨보기는 새로고침하면 닫힌 채 다시 연다(#744). 한 번도 그려지지 않는 것을 문서 시작부터 본다
+  test("the_flip_is_not_drawn_even_once_after_a_reload", async ({ page }) => {
+    await installApi(page);
+    await openQuestionFlip(page, q(0), ME);
+    const next = "다음 답";
+    await expect(page.getByRole("button", { name: next, exact: true })).toBeVisible();
+    const seen = await seenFromStart(page);
+    await realReload(page);
+    await expect(readTree(page)).toBeVisible();
+    await expect(flipBack(page)).toHaveCount(0);
+    const { buttons } = await seen();
+    expect(buttons.some((b) => b.startsWith("트리: ")), "지켜보기가 마당을 봤다").toBe(true);
+    expect(buttons).not.toContain(next);
+  });
+
+  // 다시 보기는 읽기 시트에서 연다(06 "위 줄 × 다시 보기"). 그래서 넘겨보기의 ←는 들어온 시트로 간다(README 공개 이름).
+  // 그 뒤 ×도 브라우저 뒤로 한 번도 시트를 한 번에 닫는다(뒤로는 PM 12-26 #744)
+  for (const how of ["back_once", "close_button"] as const) {
+    test(`after_a_replay_the_mixed_flip_goes_back_to_the_read_sheet__then_${how}`, async ({ page }) => {
+      await installApi(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openYard(page);
+      await openReadSheet(page);
+      await page.getByRole("button", { name: REPLAY, exact: true }).click();
+      await mixedEntry(page).click();
+      await flipBack(page).click();
+      await expect(flipBack(page)).toHaveCount(0);
+      await expect(readSheet(page)).toBeVisible();
+      await expect(mixedEntry(page), "연출 끝 장면이 다시 나오지 않는다").toHaveCount(0);
+      if (how === "close_button") await sheetCloseIn(readSheet(page)).click();
+      else await page.evaluate(() => history.back());
+      await expect(readSheet(page), "한 번에 닫힌다").toHaveCount(0);
+      await expect(readTree(page)).toBeVisible();
+      await expect(flipBack(page)).toHaveCount(0);
+      await expect(mixedEntry(page)).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe(YARD_PATH);
+      await page.evaluate(() => history.back());
+      await expect.poll(() => page.url(), { message: "시트가 닫힌 마당에서 뒤로 한 번이면 떠난다" }).toBe("about:blank");
+    });
+  }
 
   test("back_arrow_from_the_mixed_flip_goes_to_the_yard", async ({ page }) => {
     await installApi(page, { revealSeenAt: null });

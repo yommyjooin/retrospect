@@ -93,6 +93,16 @@ export const snowRunning = (page: Page): Promise<number> =>
 		SNOW
 	);
 
+/**
+ * 눈의 재생·멈춤이 끝날 때까지 기다린다. playState는 멈춤을 부른 순간 paused가 되지만 그림은 다음 프레임까지 더 간다.
+ * 그 끝은 애니메이션의 ready가 알린다. 사진을 찍기 전에 부른다
+ */
+export const snowSettled = (page: Page): Promise<void> =>
+	page.evaluate(async (sel) => {
+		const all = Array.from(document.querySelectorAll(sel)).flatMap((el) => el.getAnimations({ subtree: true }));
+		await Promise.all(all.map((a) => a.ready));
+	}, SNOW);
+
 /** 사건과 눈이 서 있다: 사건 칸 둘이 지날 동안 그림이 같고 재생 중인 눈이 없다 */
 export async function expectHeld(page: Page, why: string): Promise<void> {
 	await expect(page.locator(SNOW), `${why}: 눈 겹은 남아 있다`).toHaveCount(2);

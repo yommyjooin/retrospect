@@ -1,6 +1,7 @@
 // 남기기가 401(세션 끝남)을 받은 뒤의 로그인(#757). A의 글은 A의 답으로만 남는다.
 // 문장과 근거는 README.md의 표에 있다.
 import { expect, test } from "@playwright/test";
+import { realReload } from "../clock";
 import { draftKeys, localStorageText } from "../auth-check-failure/helpers";
 import { phoneLogin, settle } from "../auth-late-check/helpers";
 import { nicknameConfirm, nicknameField } from "../flow-01/helpers";
@@ -101,6 +102,8 @@ for (const [when, revealed] of [
     const now = await look(t.a);
     expect(now.people).toMatch(new RegExp(`${B.nickname}\\s*\\(나\\)`));
     expect(now.people).not.toMatch(new RegExp(`${A.nickname}\\s*\\(나\\)`));
+    // 연 시트는 새로고침하면 다시 열린다. 닫고 새로 연다
+    await closeAll(t.a);
     await t.a.reload();
     if (revealed) await expect(skipButton(t.a)).toBeVisible();
     else expect(await look(t.a)).toEqual(now);
@@ -300,14 +303,11 @@ for (const way of ["phone", "kakao"] as const) {
       });
       await openYard(t);
       await leaveMeets401(t);
-      await t.a.reload();
-      // 새 답 글쓰기와 시트는 새로고침하면 닫힌 채 열린다(web-client-parts.md 1-3). 마당에서 다시 연다
-      await expect(tree(t.a)).toBeVisible();
+      await realReload(t.a);
+      // 새로고침하면 글쓰기와 로그인 시트가 다시 열린다(03 "글쓰기·로그인 중 새로고침"). 로그인 시트만 닫고 이어 쓴다
+      await expect(phoneLogin(t.a)).toBeVisible();
       await settle(t.a, t.tracker);
-      await expect(paper(t.a)).toHaveCount(0);
-      await expect(t.a.getByRole("dialog")).toHaveCount(0);
-      await openWriter(t.a, 1);
-      await expect(paper(t.a)).toHaveValue(BODY);
+      await closeLoginSheet(t, BODY);
       await paper(t.a).fill(longer);
       await leaveButton(t.a).click();
       await expect(phoneLogin(t.a)).toBeVisible();

@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import { refuseOtherAccount } from '../x-account';
+import { installClock } from '../clock';
 
 /** 웹이 부르는 API 주소(흐름 01 README "API 주소"와 같은 규칙) */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -301,7 +302,7 @@ function cors(req: Request): Record<string, string> {
 
 /** 브라우저 시계를 NOW에 두고(시간은 흐른다) 이 페이지의 API 요청을 모두 가짜 API로 보낸다. 페이지를 열기 전에 부른다 */
 export async function installApi(page: Page, options: FakeApiOptions = {}): Promise<FakeApi> {
-	await page.clock.install({ time: NOW });
+	await installClock(page, { time: NOW });
 	const api = new FakeApi(options);
 	await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
 		const req = route.request();

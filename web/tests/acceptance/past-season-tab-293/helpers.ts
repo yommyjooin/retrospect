@@ -1,6 +1,7 @@
 // #293 조각 1(시즌 탭 "지난 시즌" 구역)의 손잡이. 가짜 API와 카드 이름 규칙은 ../flow-14의 것을 쓴다.
 // 기기 시계는 시험마다 page.clock.install로 고정한다. 서버가 주는 단계(stage)는 시드에 직접 적는다(전환 간격은 시즌마다 다르다, #330).
 import type { Page } from '@playwright/test';
+import { installClock } from '../clock';
 import { installApi, normalizeInviteCode, type FakeApi, type SeasonSeed, type Stage } from '../flow-14/fake-api';
 import { LIST_HEADING, PAST_HEADING, SEASON_TAB_PATH } from '../flow-14/helpers';
 
@@ -21,7 +22,7 @@ export function season(
 
 /** 기기 시계를 고정하고 가짜 API를 단 뒤 시즌 탭을 연다 */
 export async function openTab(page: Page, pages: SeasonSeed[][], now: string = NOW): Promise<FakeApi> {
-	await page.clock.install({ time: new Date(now) });
+	await installClock(page, { time: new Date(now) });
 	const api = await installApi(page, { pages });
 	await page.goto(SEASON_TAB_PATH);
 	return api;

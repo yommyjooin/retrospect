@@ -7,6 +7,7 @@
 // 찾는 대조로 쓴다: 끝 사진(아무것도 하지 않은 때)과 키보드 초점 사진의 차이가 트리 둘레 자리다. 끝 사진에 늘 켜진 선이 있으면 이 자리가 비지 않는다.
 // 시간으로 기다리지 않는다: 페이지 시계를 멈추고(page.clock) runFor로만 옮기며, 옮길 때마다 트리 둘레 화면 사진의 픽셀을 센다.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { installClock } from "../clock";
 import { installApi as installFlow01 } from "../flow-01/fake-api";
 import {
   installApi as installAfter,
@@ -124,7 +125,7 @@ async function expectNoPulse(
 
 /** 이 기기 첫 진입을 지나(초대 말풍선이 뜰 수 있다) 시계를 멈추고 두 번째 진입에 선다 */
 async function secondEntryFrozen(page: Page): Promise<TreeClip> {
-  await page.clock.install();
+  await installClock(page);
   await page.goto(YARD_PATH);
   await expect(tree(page)).toBeVisible();
   await tree(page).click({ force: true });
@@ -174,7 +175,7 @@ async function hideInviteBubble(page: Page): Promise<void> {
 
 /** 첫 진입부터 시계를 멈추고 연다 */
 async function firstEntryFrozen(page: Page): Promise<TreeClip> {
-  await page.clock.install();
+  await installClock(page);
   await freezeClock(page);
   await page.goto(YARD_PATH);
   await runUntilVisible(page, tree(page));

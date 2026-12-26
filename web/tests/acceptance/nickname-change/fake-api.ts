@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import type { Page, Request, Route } from "@playwright/test";
 import { refuseOtherAccount } from "../x-account";
+import { installClock } from "../clock";
 
 /** 웹이 부르는 API 주소(흐름 01 README "API 주소"와 같은 규칙) */
 export const API_ORIGIN = new URL(
@@ -474,7 +475,7 @@ export async function installApi(
   page: Page,
   options: FakeApiOptions = {},
 ): Promise<FakeApi> {
-  await page.clock.install({ time: NOW });
+  await installClock(page, { time: NOW });
   const api = new FakeApi(options);
   await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
     const req = route.request();

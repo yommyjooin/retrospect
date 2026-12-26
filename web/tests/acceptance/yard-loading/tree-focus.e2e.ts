@@ -3,6 +3,7 @@
 // (tree-pulse.md "접근성" 키보드 초점, tree-edge.md "상태 나누기"). 12-22 #714 R2: 마당에는 반짝 쉼이 없다(공개일 연출에서만). 초점 선만 남는다.
 // 터치로 시트를 닫으면 표시 없음(tree-edge.md "구현 제안" 3). 고대비(forced-colors)에서는 네모 outline을 그대로 둔다(tree-edge.md).
 import { expect, test, type Page } from '@playwright/test';
+import { installClock } from '../clock';
 import { installApi } from '../flow-02/fake-api';
 import { YARD_PATH, questionSheet, tree } from '../flow-02/helpers';
 import {
@@ -51,7 +52,7 @@ async function focusTreeByKeyboard(page: Page): Promise<void> {
  */
 async function answeredYard(page: Page, { still = false } = {}): Promise<TreeClip> {
 	await installApi(page, { others: OTHERS, mine: [{ question: 0, body: '뜨개질' }] });
-	await page.clock.install();
+	await installClock(page);
 	await freezeClock(page);
 	await page.goto(YARD_PATH);
 	await runUntilVisible(page, tree(page));
@@ -145,7 +146,7 @@ test.describe('keyboard focus ring for a person without answers (#714 R2: 반짝
 	test('for_a_person_without_answers_the_tree_edge_shows_only_while_the_keyboard_focus_is_on_the_tree', async ({ page }) => {
 		await installApi(page, { others: OTHERS });
 		// 이 기기 첫 진입(초대 말풍선)을 지나 두 번째 진입에서 잰다(앞 판에서 반짝 쉼이 뜨던 진입)
-		await page.clock.install();
+		await installClock(page);
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
 		await tree(page).click({ force: true });

@@ -21,6 +21,7 @@ import {
   answerCard,
   nameTag,
   openMyCardEditor,
+  closeReadSheet,
   openReadSheet,
   openYard,
   ornament,
@@ -94,6 +95,7 @@ test.describe("private answers of others are nowhere", () => {
       BODY.garamQ0.slice(0, 8),
     );
     api.makePrivate("가람", q(0));
+    await closeReadSheet(page);
     await reenter(page);
     await openReadSheet(page);
     await unfold(page, q(0));

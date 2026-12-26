@@ -2,6 +2,7 @@
 // 명세: docs/design/flows/14-season-list.md "지난 시즌 구역"(두 표)·"경계", 09-past-season.md "1/8 조각" 1줄·"전환 순간의 경계",
 // 문구 docs/content/past-season-copy-293.md 1-1, 계약 contracts/seasons.md "`GET /seasons`"(stage, next_cursor).
 import { expect, test } from '@playwright/test';
+import { installClock } from '../clock';
 import fc from 'fast-check';
 import { DAY, codeOf, cursorOf, installApi, type SeasonSeed, type Stage } from '../flow-14/fake-api';
 import {
@@ -189,7 +190,7 @@ test.describe('past seasons across pages', () => {
 		const [c, w] = [christmas(), walk()];
 		let release = () => {};
 		const gate = new Promise<void>((r) => (release = r));
-		await page.clock.install({ time: new Date(NOW_MS) });
+		await installClock(page, { time: new Date(NOW_MS) });
 		const api = await installApi(page, { pages: [[c], [w]] });
 		let held = 0;
 		api.on('GET /seasons', async (call) => {
@@ -212,7 +213,7 @@ test.describe('past seasons across pages', () => {
 
 	test('failure_on_a_later_page_drops_the_received_past_seasons_and_retry_brings_them_back', async ({ page }) => {
 		const [c, a] = [christmas(), autumn()];
-		await page.clock.install({ time: new Date(NOW_MS) });
+		await installClock(page, { time: new Date(NOW_MS) });
 		const api = await installApi(page, { pages: [[c], [a]] });
 		api.on('GET /seasons', (call) =>
 			call.query.get('cursor') !== null ? { status: 500, body: { error: 'internal' } } : undefined
