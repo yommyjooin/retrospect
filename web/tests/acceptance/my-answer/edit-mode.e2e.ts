@@ -329,11 +329,12 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
     await discardConfirm(page).click();
     await expectReadMode(page, OLD);
     await page.reload();
-    if (await writer(page).isVisible()) {
-      await expectReadMode(page, OLD);
-      await closeRead(page).click();
-    }
-    if (!(await questionSheet(page).isVisible())) await openSheet(page);
+    // 내 답 읽기가 다시 열린다. 고치기로 열리지 않는다(03 "그만 고치기"로 돌아온 기록)
+    await expect(writer(page)).toBeVisible();
+    await expectReadMode(page, OLD);
+    await closeRead(page).click();
+    await expect(writer(page)).toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
     await mineRow(page, q(0)).click();
     await expectReadMode(page, OLD);
     await tapToEdit(page);

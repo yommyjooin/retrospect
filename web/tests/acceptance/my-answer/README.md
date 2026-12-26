@@ -362,4 +362,4 @@
 
 ### 새로고침 뒤 다시 열린 화면을 쓴다 (acceptance-change, 12-26 #744)
 
-`03-answer.md` "글쓰기·로그인 중 새로고침": 질문 시트와 새 답 글쓰기가 다시 열린다. 그래서 새로고침 뒤에 트리를 누르지 않고 다시 열린 것을 쓴다. 지키는 것은 그대로다: `already-answered`의 `phone_path_after_reload_…`, `preview`의 `property_preview_never_shows_…`, `read-mode`의 `read_mode_shows_the_body_another_device_left_…`(시트), `new-answer`의 `new_answer_draft_survives_a_reload_…`(글쓰기).
+`03-answer.md` "글쓰기·로그인 중 새로고침": 질문 시트와 새 답 글쓰기가 다시 열린다. 그래서 새로고침 뒤에 트리를 누르지 않고 다시 열린 것을 쓴다. 지키는 것은 그대로다: `already-answered`의 `phone_path_after_reload_…`, `preview`의 `property_preview_never_shows_…`, `read-mode`의 `read_mode_shows_the_body_another_device_left_…`(시트), `new-answer`의 `new_answer_draft_survives_a_reload_…`(글쓰기). `edit-mode`의 `after_stop_editing_reload_and_reopen_…`은 내 답 읽기가 다시 열리는 것을 조건 없이 기대한다(앞 판은 화면이 그려지기 전에 `isVisible()`로 갈래를 나눠 트리를 눌렀다).
