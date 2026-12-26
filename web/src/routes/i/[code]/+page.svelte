@@ -2041,7 +2041,7 @@
 			if (sentView === 'edit') {
 				await discardSent({ code, questionId: sentQid, edit: true }, sentBody);
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (sentLoaded) await discardSent({ code, questionId: sentQid }, sentBody);
+				if (sentLoaded) await (await drafts()).discard({ code, questionId: sentQid }); // 불러온 임시 저장된 글은 보낸 글과 달라도 이제 남긴 답이다
 			} else if (action.kind === 'leave') await discardSent({ code, questionId: sentQid }, sentBody);
 			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			// 글 지우기를 기다리는 사이 로그인이 바뀌었다: 보낸 계정의 일은 끝났다. 화면·토스트·연출은 지금 계정의 것이라 건드리지 않는다(#754 10·11)
