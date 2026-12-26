@@ -2146,16 +2146,14 @@
 		try {
 			if (!(await readyToFlip())) return;
 			// 다시 보기였으면 연출 기록을 읽기 시트 기록으로 바꿔서(돌아오면 연출이 아니라 시트) 그 위에 넘겨보기를 쌓는다
-			// 연출 기록 한 칸을 돌아가(돌아오면 연출이 아니라 읽기 시트) 그 위에 넘겨보기를 쌓는다. 기록을 바꿔 끼우면 같은 시트가 두 칸이 되어 시트 ×가 두 번 걸린다.
-			// 돌아가기가 끝난 신호는 기록의 변화(`page.state.reveal`이 사라짐)다
+			// 다시 보기였으면 연출 칸을 넘겨보기로 한 번에 바꿔 끼운다(돌아오면 연출이 아니라 아래 읽기 시트, [sheet, flip]). 기록 이동도 기다림도 없다.
+			// 시트 칸을 더 만들지 않는다(같은 시트가 두 칸이면 시트 ×가 두 번 걸린다)
+			const flip = { mode: 'mixed' as const, target: '' };
 			if (page.state.reveal) {
-				history.back();
-				await new Promise<void>((done) => {
-					const check = () => (page.state.reveal === undefined ? done() : requestAnimationFrame(check));
-					check();
-				});
+				flipReplacedReveal = true;
+				void replaceLayer((s) => ({ ...s, reveal: undefined, flip }), 'flip');
 			}
-			void pushLayer('flip', (s) => ({ ...s, flip: { mode: 'mixed', target: '' } }));
+			else void pushLayer('flip', (s) => ({ ...s, flip }));
 			// 한 통씩 끝 장에서 도착 장면이 뜬다(①): 연출을 닫을 때의 장면은 쓰지 않는다
 			arrivalAfterReveal = false;
 			firstReveal = false;
@@ -2174,6 +2172,14 @@
 	}
 
 	const flipOpen = $derived(!staleLayers && page.state.flip !== undefined && canRead);
+	/**
+	 * 연출 칸을 넘겨보기로 바꿔 끼운 직후다(`readMixed`): 연출 동안 읽기 시트는 그려지지 않았다. 시트가 넘겨보기와 같은 때 새로 그려지면 `Sheet`가 옆 요소인 넘겨보기를 inert로 막으므로
+	 * 넘겨보기가 닫힐 때까지 시트를 그리지 않는다(닫히면 시트가 그려진다)
+	 */
+	let flipReplacedReveal = $state(false);
+	$effect(() => {
+		if (!flipOpen) untrack(() => (flipReplacedReveal = false));
+	});
 
 
 	// --- 카카오에서 돌아옴 ---
@@ -2586,7 +2592,7 @@
 			onclose={() => history.back()}
 		/>
 	{/if}
-	{#if sheetOpen && revealed && !revealOpen}
+	{#if sheetOpen && revealed && !revealOpen && !flipReplacedReveal}
 		<ReadSheet
 			questions={season.questions}
 			{canRead}
