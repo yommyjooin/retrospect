@@ -1065,7 +1065,7 @@
 		}
 		if (own === null || view === 'new') {
 			// 새 답의 쓰던 글은 닫힌 시즌만 건드리지 않는다. 지난 시즌에서 남기기로 돌아온 길(카카오)은 쓰던 글을 보내 서버 거절(season_past)을 받는다(#293)
-			const draft = season.closed ? null : await store.load({ code, questionId });
+			const draft = season.closed ? null : await ownDraft(store, { code, questionId });
 			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '', temp: false, loaded: false };
 		}
 		// 임시 저장된 글(#458): 새 답 쓰던 글 칸의 글. 30일이 지났으면 지운다(마지막으로 고친 때부터, 03 "지워지는 때")
@@ -1084,10 +1084,23 @@
 			if (!closed) await store.discard({ code, questionId, edit: true });
 			return { question, body: own.body, mine: own, mode, view: 'read', base: own.body, temp, loaded: false };
 		}
-		const draft = await store.load({ code, questionId, edit: true });
+		const draft = await ownDraft(store, { code, questionId, edit: true });
 		const mine = draft !== null && draft.baseAnswerId === own.id;
 		const body = mine ? draft.body : own.body;
 		return { question, body, mine: own, mode, view: 'edit', base: own.body, temp, loaded: mine && draft.loaded === true };
+	}
+
+	/**
+	 * 쓰던 글을 불러온다. 주인이 이 계정이 아닌 글은 앞 계정의 글이라 보이지 않고 지운다(#754·#757: 로그인 때 남의 글은 지운다).
+	 * 남기면 이어 쓴 글의 주인이 앞 계정으로 남아 보낼 수 없다(#755)
+	 */
+	async function ownDraft(store: Awaited<ReturnType<typeof drafts>>, at: { code: string; questionId: string; edit?: boolean }) {
+		const d = await store.load(at);
+		if (d !== null && !isBlankAnswer(d.body) && d.ownerUserId !== null && auth.userId !== null && d.ownerUserId !== auth.userId) {
+			await store.discard(at);
+			return null;
+		}
+		return d;
 	}
 
 	/** 준비한 글쓰기를 화면에 올린다. 고치기면 바뀐 글 비교 기준을 잡는다 */
