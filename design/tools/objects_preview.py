@@ -30,14 +30,17 @@ def scene(text, found):
     """'이름:no-rug,cake@2,3'을 치울 자리와 물건으로 나눈다"""
     label, _, body = text.partition(":")
     clear, items = [], []
-    for name, i, j in re.findall(r"([a-z0-9-]+)(?:@([\d.]+),([\d.]+))?", body):
+    for name, i, j in re.findall(r"([A-Za-z0-9-]+)(?:@([\d.]+),([\d.]+))?", body):
         if name.startswith("no-"):
             if name[3:] not in CLEAR:
                 raise SystemExit(f"치울 수 없는 자리: {name}. {CLEAR} 가운데 하나다")
             clear.append(name[3:])
+        elif name not in found:
+            raise SystemExit(f"{label}: 없는 물건: {name}")
         else:
             items.append({"d": found[name], **({"at": [float(i), float(j)]} if i else {})})
-    if "table" in clear and any(e["d"].get("place") == "table" for e in items):
+    no_table = "table" in clear and not any(e["d"].get("slot") == "table" and "at" not in e for e in items)
+    if no_table and any(e["d"].get("place") == "table" for e in items):
         raise SystemExit(f"{label}: 상을 치운 방에는 탁자 위 물건을 놓을 수 없다")
     return {"label": label, "clear": clear, "items": items}
 

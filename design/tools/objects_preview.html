@@ -74,19 +74,23 @@ D.items.forEach((d,k)=>{
  e.flat=flat;R[list].push(e);
 });
 // 갈아 끼우기: 기본 묶음을 비우고 그 자리에 아이템을 그린다(뒤 물건을 가리는 순서가 그대로다)
-const SLOT={shelf:fp(.375,2.95),seat:fp(2.025,3.725),table:fp(3.925,3.05),curtain:[279,123],rug:fp(2.25,3.15)};
+const SLOT={shelf:fp(.375,2.95),seat:fp(2.025,3.725),table:fp(3.925,3.05),curtain:[279,123],rug:fp(3,3.9)};
 const dark=c=>'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*.92).toString(16).padStart(2,'0')).join('');
+const NS='http://www.w3.org/2000/svg';
+function image(c,at){const im=document.createElementNS(NS,'image');['x','y','width','height'].forEach((k,i)=>im.setAttribute(k,at[i]));im.setAttribute('href',c.toDataURL());im.style.imageRendering='pixelated';return im}
+// 자리에 놓인 가구의 깊이(칸 i+j). 자유롭게 놓은 물건과 함께 뒤에서 앞으로 줄을 세운다
+const DEPTH={shelf:3.325,seat:5.75,table:6.975};
 function swap(svg,part,e,marks){
  const d=e.d,c=el('canvas'),g=c.getContext('2d'),gs=[...svg.querySelectorAll(`[data-g=${part}]`)],col=(x,y)=>d.colors[d.rows[y][x]];let at=[0,0,390,400];c.width=390;c.height=400;
  if(part==='wallpaper'){const [w,h]=d.size;for(let i=0;i<90;i++)for(let r=0;r<h;r++){const k=col(i%w,r),y=160+i-2*(h-r)+1;g.fillStyle=dark(k);g.fillRect(195+i*2,y,2,2);g.fillStyle=k;g.fillRect(193-i*2,y,2,2)}marks.push([e.k+1,60,175])}
  else if(part==='flooring'){const [w,h]=d.size;for(let y=160;y<340;y++)for(let x=15;x<375;x++){const u=(x+.5-195)/30,v=(y+.5-160)/15,i=(u+v)/2,j=(v-u)/2;if(i>=0&&j>=0&&i<6&&j<6){g.fillStyle=col(Math.floor(i*15)%w,Math.floor(j*15)%h);g.fillRect(x,y,1,1)}}marks.push([e.k+1,195,318])}
  else{const s=cells(d),p=SLOT[part];c.width=s.w*2;c.height=s.h*2;draw(g,s,2,0,0);at=[Math.round(p[0]-s.a[0]*2),Math.round(p[1]-s.a[1]*2),s.w*2,s.h*2];marks.push(part==='curtain'?[e.k+1,at[0]+14,at[1]+84]:[e.k+1,at[0]+s.w,at[1]+s.h*2-6])}
- const im=document.createElementNS('http://www.w3.org/2000/svg','image');['x','y','width','height'].forEach((k,i)=>im.setAttribute(k,at[i]));im.setAttribute('href',c.toDataURL());im.style.imageRendering='pixelated';
- gs.forEach(q=>q.replaceChildren());gs[gs.length-1].append(im)}
+ gs.forEach(q=>q.replaceChildren());gs[gs.length-1].append(image(c,at))}
 const scenes=D.scenes.map(q=>{open();rooms.pop();const T=R;T.clear=q.clear;T.label=q.label;
  q.items.forEach(({d,at})=>{const e={d,at,k:0,flat:d.category==='floor'&&d.place==='floor'},part=d.part||(!at&&d.slot);
   if(part)T.s[part]=e;else T[d.kind==='season-object'||d.place==='floor'?'f':d.place==='wall'?'w':d.place==='table'?'t':'n'].push(e)});return T});
-const room=(R,to)=>{const box=el('div','room');box.append(document.getElementById('base').content.cloneNode(true));const c=el('canvas');c.width=780;c.height=680;const g=c.getContext('2d');g.scale(2,2);g.translate(0,-22);
+const room=(R,to)=>{const box=el('div','room');box.append(document.getElementById('base').content.cloneNode(true));const c=el('canvas');c.width=780;c.height=680;const top=c.getContext('2d');top.scale(2,2);top.translate(0,-22);
+ const svg=box.querySelector('svg'),layer=()=>{const q=el('canvas');q.width=390;q.height=400;return q.getContext('2d')},asG=g=>{const q=document.createElementNS(NS,'g');q.append(image(g.canvas,[0,0,390,400]));return q};let g=layer();
  const marks=[],put=(e,p,flip)=>{const o=e.d.kind==='season-object'?{keep:1}:{},s=cells(e.d,o),x=Math.round(p[0]-(flip?s.w-s.a[0]:s.a[0])*2),y=Math.round(p[1]-s.a[1]*2);
   if(e.d.glow){const q=e.d.glow,G=g.createRadialGradient(x+q.at[0]*2,y+q.at[1]*2,4,x+q.at[0]*2,y+q.at[1]*2,q.radius*2);G.addColorStop(0,q.color+'66');G.addColorStop(1,q.color+'00');g.fillStyle=G;g.fillRect(0,0,390,400)}
   draw(g,s,2,x,y,flip);marks.push([e.k+1,x+s.w,y+s.h*2])};
@@ -96,10 +100,13 @@ const room=(R,to)=>{const box=el('div','room');box.append(document.getElementByI
  if(R.n.length){const rw=(i,h)=>[195+30*i,160+15*i-h],path=l=>{g.beginPath();l.forEach(p=>g.lineTo(...p))};g.save();path([rw(1.95,106),rw(3.65,106),rw(3.65,52),rw(1.95,52)]);g.clip();
   R.n.forEach(e=>{put(e,[195+30*2.8,160+15*2.8-79]);marks[marks.length-1][2]+=4});g.restore();g.strokeStyle='#7A4A26';g.lineWidth=3;path([rw(2.8,106),rw(2.8,52)]);g.stroke();path([rw(1.95,79),rw(3.65,79)]);g.stroke()}
  R.w.forEach((e,i)=>{const [side,t,h]=WALL[i],p=side==='r'?fp(t,0):fp(0,t);put(e,[p[0],p[1]-h],side==='l')});
- R.f.filter(e=>e.flat).forEach(e=>put(e,fp(...(e.at||[4.35,4.95]))));
+ const back=g;g=layer();R.f.filter(e=>e.flat).forEach(e=>put(e,fp(...(e.at||[4.35,4.95]))));const flat=g;
  const fl=R.f.filter(e=>!e.flat).map((e,i)=>({e,p:e.at||FLOOR[i]}));
  R.t.forEach(e=>fl.push({e,p:[3.95,3.1],up:16}));
- fl.sort((a,b)=>a.p[0]+a.p[1]-b.p[0]-b.p[1]).forEach(({e,p,up})=>{const q=fp(...p);put(e,[q[0],q[1]-(up||0)])});
+ const seq=Object.entries(DEPTH).map(([k,z])=>({z,q:svg.querySelector(`[data-g=${k}]`)}));
+ fl.forEach(({e,p,up})=>{const q=fp(...p);g=layer();put(e,[q[0],q[1]-(up||0)]);seq.push({z:p[0]+p[1],q:asG(g)})});
+ // 뒤에서 앞으로: 벽과 창 → 러그 → 가구와 물건(깊이 순)
+ svg.append(asG(back),svg.querySelector('[data-g=rug]'),asG(flat),...seq.sort((a,b)=>a.z-b.z).map(o=>o.q));g=top;
  g.font='bold 13px Galmuri11,sans-serif';g.textAlign='center';if(!R.clear)marks.forEach(([n,x,y])=>{g.fillStyle='#2B1A3A';g.fillRect(x-11,y-1,22,17);g.fillStyle='#F5C842';g.fillRect(x-10,y,20,15);g.fillStyle='#2B1A3A';g.fillText(n,x,y+12)});
  box.append(c);if(R.label){const f=el('figure');f.append(box,el('figcaption','',R.label));to.append(f)}else to.append(box)};
 rooms.forEach(R=>room(R,document.getElementById('rooms')));

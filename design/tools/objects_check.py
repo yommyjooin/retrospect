@@ -180,7 +180,7 @@ def check(d, path=None):
             err.append(f"place: {d['category']}인데 {d['place']}에 놓는다")
         if d["category"] == "floor" and "slot" not in d:
             err.append("slot: 바닥에 까는 것은 rug 자리를 적는다")
-        if "slot" in d and (SLOTS.get(d["slot"]) != d["category"] or d["place"] != "floor"):
+        if "slot" in d and (SLOTS.get(str(d["slot"])) != d["category"] or d["place"] != "floor"):
             err.append(f"slot: {d['slot']!r}는 {d['category']}의 자리가 아니다. 자리와 종류: {SLOTS}")
         if d["place"] == "window" and (size != WINDOW_SIZE or d["anchor"] != WINDOW_ANCHOR):
             err.append(f"창밖 풍경은 크기 {WINDOW_SIZE}, 기준점 {WINDOW_ANCHOR}이다")
