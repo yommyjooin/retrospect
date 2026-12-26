@@ -1,0 +1,31 @@
+{
+  "id": "megaphone",
+  "names": ["여기 좀 보세요 확성기", "확성기"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 19],
+  "anchor": [15, 18],
+  "colors": { "K": "#2B1A3A", "A": "#FFFFFF", "B": "#B02C44", "C": "#FF7A84", "D": "#FFE27A", "E": "#C8CCDC", "F": "#D03A50", "G": "#5E5A78" },
+  "rows": [
+    "....KK................",
+    "...KAAK...............",
+    "..KAAAAK..............",
+    ".KAABBAAKKK...........",
+    ".KABBBBAKCCKKK........",
+    "KAABBBBAAKCCCCKKKKKKK.",
+    "KAABBBBAAKCCCCKAAAAAAK",
+    "KAABBBBAAKCCCCKAAAAAAK",
+    "KABBDDBBAKCCCCKAAAAAAK",
+    "KABBDDBBAKCCCCKEEEEEEK",
+    "KABBDDBBAKFFFFKEEEEEEK",
+    "KAABBBBAAKFFFFKEEEEEEK",
+    "KAABBBBAAKFFFFFKKKKKK.",
+    "KAABBBBAAKFFKKKGGK....",
+    ".KABBBBAKFKKKGGGGK....",
+    ".KAABBAAKK...KGGGGK...",
+    "..KAAAAK.....KGGGGK...",
+    "...KAAK......KGGGGK...",
+    "....KK........KKKK...."
+  ]
+}
