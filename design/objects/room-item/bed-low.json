@@ -9,7 +9,7 @@
   "size": [61, 38],
   "anchor": [31, 23],
   "footprint": [1.5, 2.3],
-  "colors": { "K": "#2B1A3A", "A": "#FFFFFF", "B": "#ECE6F1", "C": "#FFE9A0", "D": "#FFF6E4", "E": "#C8BED9", "F": "#FFB9A8", "G": "#F5C844", "H": "#C88A2A", "I": "#FFD8CC", "J": "#D9A066", "L": "#8A5A2C", "M": "#F08C7D", "N": "#C06059", "O": "#B97C43" },
+  "colors": { "K": "#2B1A3A", "A": "#FFFFFF", "B": "#ECE6F1", "C": "#FFE9A0", "D": "#FFF6E4", "E": "#C8BED9", "F": "#FFB9A8", "G": "#F5C844", "H": "#C88A2A", "I": "#FFD8CC", "J": "#D9A066", "L": "#8A5A2E", "M": "#F08C7D", "N": "#C06059", "O": "#B97C45" },
   "swap": ["OL", "BE", "GH", "MN"],
   "rows": [
     "...................................KKK.......................",
@@ -100,7 +100,7 @@
     {"id": "sky", "name": "하늘", "colors": {"F": "#9ABEEE", "I": "#B9D2F4", "M": "#69A7E6", "N": "#2B93D0", "J": "#FAF8F5", "L": "#DECABE", "O": "#F3EEE7"}},
     {"id": "mint", "name": "민트", "colors": {"F": "#92D1C8", "I": "#ACDCD5", "M": "#6AC0AE", "N": "#439377"}},
     {"id": "lemon", "name": "레몬", "colors": {"F": "#F7DE70", "I": "#F9E692", "M": "#F4C539", "N": "#C58114"}},
-    {"id": "lilac", "name": "라일락", "colors": {"F": "#CCB5EB", "I": "#E0D1F3", "M": "#A787DE", "N": "#674BC7", "J": "#B4866D", "L": "#643B34", "O": "#93644C"}},
+    {"id": "lilac", "name": "라일락", "colors": {"F": "#CCB5EB", "I": "#E0D1F3", "M": "#A787DE", "N": "#674BC7", "J": "#B3856C", "L": "#643B34", "O": "#93654C"}},
     {"id": "sky-check", "name": "하늘 체크", "colors": {"F": "#9ABEEE", "I": "#B9D2F4", "M": "#69A7E6", "N": "#2B93D0", "J": "#FAF8F5", "L": "#DECABE", "O": "#F3EEE7"}, "print": {"kind": "check", "colors": {"F": "#E6EEF8", "I": "#7EA6DD", "M": "#BAD3EC", "N": "#7CB5D6"}}}
   ]
 }
