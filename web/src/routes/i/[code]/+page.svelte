@@ -36,6 +36,8 @@
 	import {
 		AnswerFlip,
 		answerMessages,
+		SendLedger,
+		type Send,
 		doneNotice,
 		draftExpired,
 		leavingForFirstAddress,
@@ -964,19 +966,22 @@
 	let failedText = $state<string | null>(null);
 	/** #458: 이미 남긴 답이 있어 새 답을 남기지 못했다 */
 	let alreadyBand = $state(false);
-	let busy = $state(false);
-	/** 보내는 중인 글쓰기의 질문(`act`·`sendInner`가 정한다). 입력칸 막음은 그 글쓰기에만 건다: 앞 글쓰기의 응답을 기다리는 사이 연 다른 질문은 글을 받는다(#742). 글쓰기가 아닌 일(`null`)은 새 답이 아닌 모양만 막는다 */
-	let busyQid = $state<string | null>(null);
-	$effect(() => {
-		if (!busy) busyQid = null;
-	});
 	/**
-	 * 지금 열린 글쓰기가 보내는 중(또는 보내기 전 기다림)인 그 글쓰기다. 막음은 보내는 그 글쓰기에만 건다: 앞 글쓰기의 응답을 기다리는 사이 연 다른 질문의 글쓰기는
-	 * 글을 받고 ×도 되고 보낼 수도 있다(#742, #454). 글쓰기가 아닌 일(`busyQid` null: 지우기)은 새 답이 아닌 모양만 막는다
+	 * 보내는 요청의 목록(#454). 요청 하나가 항목 하나를 만들고 자기 항목만 바꾸고 지운다. 키는 글쓰기의 질문 id다(지우기도 그 답의 질문).
+	 * 막음은 그 질문의 글쓰기에만 건다: 앞 글쓰기의 응답을 기다리는 사이 연 다른 질문은 글을 받고 ×도 되고 보낼 수도 있다(#742)
 	 */
-	const busyHere = $derived(busy && writer !== null && (busyQid === null ? writer.mode !== 'new' : busyQid === writer.question.id));
-	/** 답 요청이 서버로 나가 응답·시간 제한을 기다리는 중인 글쓰기다(요청 상태 `data.writing`에서 파생, #454). 닫기 ×·Esc·뒤로가 막힌다. 보내기 전 기다림은 아니다 */
-	const sendingHere = $derived(busyHere && data.writing);
+	const ledger = new SendLedger();
+	/** 지금 열린 글쓰기가 보내는 중(또는 보내기 전 기다림)이다 */
+	const busyHere = $derived(writer !== null && ledger.busy(writer.question.id));
+	/** 지금 열린 글쓰기의 요청이 서버로 나가 응답·시간 제한을 기다리는 중이다(목록에서 파생, #454). 닫기 ×·Esc·뒤로가 막힌다. 보내기 전 기다림은 아니다 */
+	const sendingHere = $derived(writer !== null && ledger.sending(writer.question.id));
+	/** 지금 열린 글쓰기가 하는 일의 종류(지우기는 글자를 바꾸지 않는다) */
+	const busyKind = $derived.by(() => {
+		const k = writer ? ledger.kind(writer.question.id) : null;
+		return k === null || k === 'delete' ? null : (k as AnswerAction['kind']);
+	});
+	/** 보내기 전에 기다리는 `act()`의 항목(`waiting`과 같이 취소한다) */
+	let waitingSend: Send | null = null;
 	/** 나만 보기 확인 시트 안 실패 한 문장(03 "빈 상태, 로딩, 오류" 나만 보기 실패). 시트가 닫히면 비운다 */
 	let privateFailure = $state<string | null>(null);
 	$effect(() => {
@@ -1247,27 +1252,33 @@
 		const qid = own.questionId;
 		const run = (deleteRun += 1);
 		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
-		busy = true; // 두 번 눌러도 한 번만 보낸다
+		const h = ledger.begin(qid, 'delete'); // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
 		const ready = await judge.ready();
 		if (!open() || ready.kind === 'stale') {
-			busy = false;
+			h.end();
 			return;
 		}
 		if (ready.kind === 'login') {
-			busy = false;
+			h.end();
 			await deleteLoggedOut();
 			return;
 		}
 		if (ready.kind === 'stay') {
-			busy = false;
+			h.end();
 			deleteFailure = ready.failure;
 			return;
 		}
 		writeTicket = data.ticket();
-		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id), { succeeded: (r) => r.kind === 'done' });
+		const sentDelete = await data.write(
+			() => {
+				h.leave();
+				return deleteDiaryAnswer(own.id);
+			},
+			{ succeeded: (r) => r.kind === 'done' }
+		);
 		writeTicket = null;
-		busy = false;
+		h.end();
 		// 보낸 때와 로그인이 달라졌다(#754 12): 마당·로그인은 그대로다. 같은 계정이면 한 번 다시 받는다
 		if (sentDelete.kind === 'stale') {
 			if (sentDelete.sameAccount) await refreshViewer(code, true);
@@ -1798,7 +1809,8 @@
 		if (!waiting) return;
 		waiting.abort();
 		waiting = null;
-		busy = false;
+		waitingSend?.end();
+		waitingSend = null;
 		pending = null;
 	}
 
@@ -1809,9 +1821,10 @@
 
 	async function act(action: AnswerAction | null) {
 		if (!action) return;
-		if (busyHere) return;
-		busy = true; // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
-		busyQid = writer?.question.id ?? null;
+		const key = writer?.question.id;
+		if (!key || busyHere) return;
+		const h = ledger.begin(key, action.kind); // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
+		waitingSend = h;
 		pending = action;
 		const press = new AbortController();
 		waiting = press;
@@ -1836,7 +1849,8 @@
 			if (gone()) return;
 			if (end === 'failed') {
 				waiting = null;
-				busy = false;
+		waitingSend = null;
+				h.end();
 				alreadyBand = false;
 				failedText = null;
 				failedBand = true;
@@ -1853,7 +1867,8 @@
 			} else if (auth.status === 'unknown' && !gone()) {
 				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
 				waiting = null;
-				busy = false;
+		waitingSend = null;
+				h.end();
 				alreadyBand = false;
 				failedBand = true;
 				return;
@@ -1867,12 +1882,13 @@
 			return;
 		}
 		waiting = null;
+		waitingSend = null;
 		if (auth.status !== 'in' || auth.nickname === null) {
-			busy = false;
+			h.end();
 			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
 			return;
 		}
-		await send();
+		await send(h);
 	}
 
 	/** 이 시즌에서 보이는 내 답(나만 보는 답이 아닌 답)이 이 답 하나뿐인가. 혼자 시즌은 서버가 정한다(링크 시즌은 주인도 같은 규칙, 12-10 결정 9) */
@@ -1912,23 +1928,26 @@
 	);
 
 	let sendSeq = 0;
-	async function send() {
+	async function send(handle?: Send) {
+		const key = writer?.question.id;
+		if (!key) return;
+		const h = handle ?? ledger.begin(key, pending?.kind ?? 'leave');
 		const id = ++sendSeq;
 		actionInFlight = true;
 		writeTicket = data.ticket();
 		try {
-			await sendInner();
+			await sendInner(h);
 		} finally {
+			h.end(); // 자기 항목만 지운다
 			// 더 새로 시작한 보내기가 있으면 그쪽이 쥔 값을 풀지 않는다
 			if (id === sendSeq) {
 				actionInFlight = false;
 				writeTicket = null;
-				busy = false;
 			}
 		}
 	}
 
-	async function sendInner() {
+	async function sendInner(h: Send) {
 		const action = pending;
 		if (!action || !writer || !season) return;
 		// 보낼 때의 질문·모양을 잡아 둔다: 응답은 몇 초 뒤에 온다. 그사이 다른 질문 글쓰기로 옮겼으면 그쪽을 닫거나 지우지 않는다(#737 QA 2)
@@ -1936,8 +1955,6 @@
 		const sentView = writer.view;
 		const sentLoaded = writer.loaded;
 		const code = season.code;
-		busy = true;
-		busyQid = sentQid;
 		failedBand = false;
 		failedText = null;
 		privateFailure = null;
@@ -1952,10 +1969,17 @@
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
 		/** 보낸 그 글쓰기가 지금도 열려 있다. 뒤로 나갔으면(`writer` 값은 남아 있어도 기록이 닫혔다) 아니다(#454) */
 		const writerStillHere = () => writerOpen && writer?.question.id === sentQid;
-		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
+		const sent = await data.write(
+			() => {
+				h.leave();
+				return sendAnswer(action);
+			},
+			{ blocked, succeeded: (r) => r.kind === 'done' }
+		);
 		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
-		// 다른 질문 글쓰기가 이어 보내는 중이면(busyQid가 그쪽) 그 글쓰기의 보내는 중을 풀지 않는다
-		if (!(sent.kind === 'done' && sent.value.kind === 'done') && busyQid === sentQid) busy = false;
+		// 자기 항목만 바꾸고 지운다: 다른 글쓰기가 이어 보내는 중이어도 그쪽의 보내는 중을 풀지 않는다
+		h.arrived();
+		if (!(sent.kind === 'done' && sent.value.kind === 'done')) h.end();
 		if (sent.kind === 'blocked') {
 			pending = null;
 			orphan = { toast: false, keepSheet: true };
@@ -1993,7 +2017,7 @@
 			revealAfterLeave = false;
 			if (!stillHere) {
 				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
-				busy = false;
+				h.end();
 				notice(doneNotice(action.kind));
 				await refreshViewer(code, true);
 				return;
@@ -2008,7 +2032,7 @@
 				restoreQ = leftQuestionId;
 				backToSheet();
 			} else backToYard();
-			busy = false; // 글쓰기가 닫혔다: 이어지는 요약·목록 받기는 다음 글을 막지 않는다
+			h.end(); // 글쓰기가 닫혔다: 이어지는 요약·목록 받기는 다음 글을 막지 않는다
 			const opensAtClose = yardOpens;
 			// 토스트는 연출이 열리면 닫을 때, 아니면 지금(요약을 기다리면 결과가 난 뒤 한 번)
 			if (!knownNewcomer && !needSummary) {
@@ -2062,6 +2086,7 @@
 			} else if (res.kind === 'failed') {
 				// 거절은 그 거절의 지금 문장을, 그 밖은 누른 일의 실패 문장을 알린다. 지금 연 글쓰기의 글·모양·띠는 건드리지 않는다(#744 3)
 				if (res.error === 'season_closed') notice(answerMessages.seasonClosedWhileWriting);
+				else if (res.error === 'last_visible_answer') notice(answerMessages.lastVisible);
 				else if (res.error === 'already_answered') {
 					// 앞 글은 임시 저장된 글이 된다(#458): 그 글에 이 계정을 붙인다. "남긴 답 보기"는 없다
 					notice(answerMessages.alreadyBand);
@@ -2772,7 +2797,7 @@
 				ontempdelete={askDeleteTemp}
 				busy={busyHere}
 				sending={sendingHere}
-				busyKind={pending?.kind ?? null}
+				busyKind={busyKind}
 				failedText={failedText}
 				locked={busyHere}
 				reading={writer.view === 'read'}

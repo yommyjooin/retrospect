@@ -19,13 +19,14 @@
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
+	import { AnswerList, PaperWriter, SendLedger, answerMessages, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
+	import { notice as carried, showNotice, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import AnswerMenu from './AnswerMenu.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
 	import { DeleteJudge } from './delete-judge.svelte';
@@ -57,17 +58,30 @@
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number } | null>(null);
 	let toastKey = 0;
-	/** 이 화면이 아직 있다. 뒤로 나간 사이 온 결과는 시즌 목록 화면이 보인다(`diary.notice`, #454) */
+	/** 이 화면이 아직 있다. 떠난 뒤 온 응답은 이동하지 않고 토스트만 한다: 응답이 온 때 있는 화면이 한 번 보인다(`showNotice`, #454) */
 	let alive = true;
 	onDestroy(() => (alive = false));
 	function say(text: string) {
 		if (!alive) {
-			diary.notice = text;
+			showNotice(text);
 			return;
 		}
 		toastKey += 1;
 		toast = { text, key: toastKey };
 	}
+	/** 시즌 목록 화면으로 넘기는 토스트(`handOff`)를 이 화면이 먼저 받지 않게 한다 */
+	let handingOff = false;
+	function handOff(text: string) {
+		handingOff = true;
+		showNotice(text);
+		toList(false);
+	}
+	// 다른 화면(떠난 시즌 안 화면의 늦은 응답 등)이 남긴 토스트
+	$effect(() => {
+		if (handingOff || carried.text === null) return;
+		const t = takeNotice();
+		if (t) say(t);
+	});
 
 	// --- 목록으로 ---
 	// 시즌 목록 화면으로 가는 길이면 목록이 받은 것을 그대로 쓴다(바뀐 것이 있을 때만 다시 받는다). 메뉴만 닫는 뒤로 가기는 세지 않는다
@@ -87,7 +101,9 @@
 	/** 이 시즌이 내 다이어리에 없다: 시즌 목록 화면 + 토스트(방금 띄운 문장이 있으면 그 문장) */
 	function gone() {
 		closeOverlay();
-		diary.notice = toast?.text ?? messages.seasonMissing;
+		if (!alive) return; // 떠난 화면은 옮기지 않는다(#454)
+		handingOff = true;
+		showNotice(toast?.text ?? messages.seasonMissing);
 		toast = null;
 		toList(true);
 	}
@@ -117,6 +133,7 @@
 	/** 서버가 받지 않은 뒤 이 시즌을 다시 받는다(처음부터 limit 50, 찾으면 멈춘다) */
 	async function reload() {
 		const r = await diary.fetchSeason(seasonId);
+		if (!alive) return;
 		if (r === 'login') onunauthorized();
 		else if (r === 'missing') gone();
 	}
@@ -124,12 +141,10 @@
 	// --- 확인 창 ---
 	type Overlay = { kind: 'private' | 'delete'; id: string; fromWriter?: boolean };
 	let overlay = $state<Overlay | null>(null);
-	let busy = $state(false);
-	/** 보내는 중이거나 보내기 전 기다리는 답(그 답의 글쓰기·창만 막는다: 앞 답의 응답을 기다리는 사이 다른 답은 고칠 수 있다, #454) */
-	let busyId = $state<string | null>(null);
-	/** 답 요청이 서버로 나가 응답·시간 제한을 기다리는 중이다. 그 요청의 `busyId`와 누른 일 */
-	let inflight = $state<{ id: string; kind: 'edit' | 'save_private' | 'make_private' | 'leave_again' | 'delete' } | null>(null);
-	const busyOn = (id: string | undefined) => busy && busyId !== null && busyId === id;
+	/** 보내는 요청의 목록(#454). 키는 답 id. 요청 하나가 자기 항목만 바꾸고 지운다: 늦게 누른 요청이 앞 요청의 막음을 덮거나 풀지 않는다 */
+	const ledger = new SendLedger();
+	const busyOn = (id: string | undefined) => ledger.busy(id);
+	const sendingOn = (id: string | undefined) => ledger.sending(id);
 	let sheetFailure = $state<string | null>(null);
 
 	const target = $derived<Found | null>(overlay ? findAnswer(diary.seasons, overlay.id) : null);
@@ -176,10 +191,15 @@
 	/** 실패 띠의 글(응답을 받지 못한 때 "…확인하지 못했어요"). `null`이면 글쓰기 모양별 지금 문장 */
 	let failedText = $state<string | null>(null);
 	const writerOpen = $derived(page.state.writer !== undefined && writer !== null);
-	const sendingOn = (id: string | undefined) => busyOn(id) && inflight !== null && inflight.id === id;
 	/** 열린 글쓰기의 답이 보내는 중(또는 기다리는 중)이다. 다른 답의 글쓰기는 글을 받고 ×도 된다 */
 	const writerBusy = $derived(writerOpen && busyOn(writer?.found.answer.id));
 	const writerSending = $derived(writerOpen && sendingOn(writer?.found.answer.id));
+	const writerKind = $derived.by(() => {
+		const k = writerBusy ? ledger.kind(writer?.found.answer.id) : null;
+		return k === null || k === 'delete' ? null : (k as 'edit' | 'save_private' | 'make_private' | 'leave_again');
+	});
+	/** 그 답의 글쓰기가 이 화면에 지금 열려 있다. 화면을 떠났거나 다른 답의 글쓰기가 열려 있으면 아니다 */
+	const writerFor = (id: string) => alive && writerOpen && writer?.found.answer.id === id;
 	// 글쓰기가 닫혔는데 초점이 문서 바탕으로 떨어졌다(열었던 메뉴 줄이 사라졌다): 그 답의 ⋯로 돌려준다(#293)
 	let wasWriterOpen = false;
 	let lastWriterAnswer = '';
@@ -236,16 +256,29 @@
 	const writerPast = $derived(writer ? (writerFound()?.season.isPast ?? writer.found.season.isPast) : false);
 
 	// --- 요청 결과 ---
-	/** 서버가 받지 않는 요청: 열린 것을 닫고 토스트 + 이 시즌 다시 받기(분기표 3) */
-	function refused(code: Parameters<typeof refusalText>[0]) {
+	/**
+	 * 서버가 받지 않는 요청(그 답 `id`의 것): 그 답의 열린 것을 닫고 토스트 + 이 시즌 다시 받기(분기표 3).
+	 * 다른 답의 글쓰기·창은 건드리지 않는다. 화면을 떠났으면 옮기거나 닫지 않고 토스트만 한다(#454)
+	 */
+	function refused(code: Parameters<typeof refusalText>[0], id: string) {
+		const here = writerFor(id);
+		const windowHere = alive && overlay?.id === id;
+		if (!alive) {
+			// 시즌이 닫히거나 지난 시즌이 된 것은 받아 둔 값에 맞춰 둔다(화면은 옮기지 않는다)
+			const sid = findAnswer(diary.seasons, id)?.season.id ?? seasonId;
+			if (code === 'season_closed') diary.markClosed(sid);
+			if (code === 'season_past') diary.markPast(sid);
+			say(code === 'season_closed' ? answerMessages.seasonClosedWhileWriting : refusalText(code));
+			return;
+		}
 		// 글쓰기에서 질문이 없어졌다: 글쓰기와 글을 남기고 문장만 보인다(flows 3). 확인 창에서 온 것은 아래대로
-		if (isQuestionGone(code) && writerOpen && !overlay) {
+		if (isQuestionGone(code) && here && !windowHere) {
 			refusedInWriter = true;
 			say(refusalText(code));
 			return;
 		}
 		// 글쓰기를 연 사이 시즌이 닫힘: 글쓰기는 닫지 않고 읽기 전용으로 바꾼다(#426, 서버 본문, 쓰던 글은 기기에 남는다)
-		if (code === 'season_closed' && writerOpen && !overlay) {
+		if (code === 'season_closed' && here && !windowHere) {
 			// 다시 받지 못해도 그 시즌은 바로 닫힘으로 둔다(글쓰기가 고칠 수 있는 채로 남지 않게)
 			diary.markClosed(writer?.found.season.id ?? seasonId);
 			say(answerMessages.seasonClosedWhileWriting);
@@ -253,49 +286,51 @@
 			return;
 		}
 		// 글쓰기를 연 사이 지난 시즌이 됨(#293): 같은 모양. 쓰던 글은 기기에 남고 다시 보내지 않는다
-		if (code === 'season_past' && writerOpen && !overlay) {
+		if (code === 'season_past' && here && !windowHere) {
 			diary.markPast(writer?.found.season.id ?? seasonId);
 			say(answerMessages.pastOnEdit);
 			void reload();
 			return;
 		}
 		// 글쓰기 아래 확인 창에서 마지막 보이는 답·혼자 시즌 거절: 확인 창만 닫고 글쓰기에 머문다(글 그대로, #425 C-414b)
-		if ((code === 'last_visible_answer' || code === 'solo_season') && overlay?.fromWriter && writerOpen) {
+		if ((code === 'last_visible_answer' || code === 'solo_season') && windowHere && overlay?.fromWriter && here) {
 			closeOverlay();
 			say(refusalText(code));
 			void reload();
 			return;
 		}
-		closeOverlay();
-		closeWriter();
+		if (windowHere) closeOverlay();
+		if (here) closeWriter();
 		say(refusalText(code));
 		void reload();
 	}
 
-	/** 결과 하나를 다룬다 */
+	/**
+	 * 요청 하나의 결과를 다룬다(`h`: 그 요청의 항목. 마당과 같은 순서, #454):
+	 * ① 누른 때와 로그인 표가 다르면 앞 계정의 응답이다: 아무것도 하지 않는다 ② 화면을 떠났으면 옮기지 않고 토스트만 ③ 그 답의 글쓰기·창이 열려 있으면 그 자리에, 아니면 토스트
+	 */
 	function settle(
 		res: ActionResult,
+		h: Send,
 		ok: (r: Extract<ActionResult, { kind: 'done' }>) => void,
 		failed: (unsure: boolean) => void
 	) {
+		if (!h.sameLogin()) return;
 		if (res.kind === 'done') ok(res);
-		else if (res.kind === 'login') onunauthorized();
-		else if (res.kind === 'refused') refused(res.code);
+		else if (res.kind === 'login') {
+			if (alive) onunauthorized();
+			else failed(false); // 떠난 화면은 옮기지 않는다: 누른 일의 실패 문장만 알린다
+		} else if (res.kind === 'refused') refused(res.code, h.key);
 		else failed(res.unsure);
 	}
 
-	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string, kind: NonNullable<typeof inflight>['kind']) {
-		busy = true;
-		busyId = id;
-		inflight = { id, kind };
+	/** 답 하나를 고치는 요청을 보낸다. 항목은 응답이 오면 바로 지운다(성공 뒤 글쓰기가 닫히는 것은 `wroteDone`) */
+	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string, kind: string) {
+		const h = ledger.begin(id, kind);
+		h.leave();
 		const res = await patchDiaryAnswer(id, p, before);
-		// 더 늦게 나간 다른 답의 요청이 쥔 값은 풀지 않는다
-		if (busyId === id) {
-			busy = false;
-			busyId = null;
-		}
-		if (inflight?.id === id) inflight = null;
-		return res;
+		h.end();
+		return { res, h };
 	}
 
 	// --- 메뉴의 줄 ---
@@ -314,9 +349,10 @@
 	/** 다시 남기기: 확인 없이 바로 보낸다. 실패하면 토스트 */
 	async function leaveAgain(t: Found) {
 		if (busyOn(t.answer.id)) return;
-		const res = await run(t.answer.id, { is_private: false }, t.answer.body, 'leave_again');
+		const { res, h } = await run(t.answer.id, { is_private: false }, t.answer.body, 'leave_again');
 		settle(
 			res,
+			h,
 			(r) => {
 				diary.patch(t.answer.id, { body: r.body, isPrivate: r.isPrivate });
 				say(answerMessages.leftAgain);
@@ -330,15 +366,16 @@
 		if (!t || busyOn(t.answer.id)) return;
 		const fromWriter = overlay?.fromWriter === true;
 		sheetFailure = null;
-		const res = await run(t.answer.id, { is_private: true }, t.answer.body, 'make_private');
+		const { res, h } = await run(t.answer.id, { is_private: true }, t.answer.body, 'make_private');
 		// 응답 전에 창이 닫혔을 수 있다(뒤로, #454): 이 창이 그 답의 창으로 아직 열려 있을 때만 창을 닫고 글쓰기를 닫는다
 		const windowOpen = () => alive && overlay?.kind === 'private' && overlay.id === t.answer.id;
 		settle(
 			res,
+			h,
 			(r) => {
 				diary.patch(t.answer.id, { body: r.body, isPrivate: r.isPrivate });
 				if (windowOpen()) closeOverlay();
-				if (fromWriter && writerOpen && writer?.found.answer.id === t.answer.id) closeWriter();
+				if (fromWriter && writerFor(t.answer.id)) closeWriter();
 				say(answerMessages.madePrivate);
 			},
 			(unsure) => {
@@ -353,48 +390,39 @@
 		const t = target;
 		if (!t || busyOn(t.answer.id)) return;
 		sheetFailure = null;
-		busy = true;
-		busyId = t.answer.id;
-		const done = () => {
-			if (busyId === t.answer.id) {
-				busy = false;
-				busyId = null;
-			}
-		};
+		const h = ledger.begin(t.answer.id, 'delete');
 		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
 		const ready = await judge.ready();
 		if (ready.kind === 'stale') {
-			done();
+			h.end();
 			return;
 		}
 		if (ready.kind === 'login') {
-			done();
+			h.end();
+			if (!alive) return;
 			closeOverlay();
 			onunauthorized();
 			return;
 		}
 		if (ready.kind === 'stay') {
-			done();
+			h.end();
 			sheetFailure = ready.failure;
 			return;
 		}
-		inflight = { id: t.answer.id, kind: 'delete' };
+		h.leave();
 		const res = await deleteDiaryAnswer(t.answer.id);
-		if (inflight?.id === t.answer.id) inflight = null;
-		done();
+		h.end();
 		const windowOpen = () => alive && overlay?.kind === 'delete' && overlay.id === t.answer.id;
 		settle(
 			res,
+			h,
 			() => {
 				const last = t.season.answers.length === 1;
 				diary.remove(t.answer.id);
 				if (windowOpen()) closeOverlay();
-				say(messages.deleted);
-				// 그 시즌의 마지막 답이면 시즌 줄이 없어진다: 토스트와 함께 시즌 목록 화면으로
-				if (last) {
-					diary.notice = messages.deleted;
-					toList(false);
-				}
+				// 그 시즌의 마지막 답이면 시즌 줄이 없어진다: 토스트와 함께 시즌 목록 화면으로. 떠난 화면은 옮기지 않고 토스트만(#454)
+				if (last && alive) handOff(messages.deleted);
+				else say(messages.deleted);
 			},
 			(unsure) => {
 				const line = unsure ? messages.deleteUnsure : messages.deleteFailed;
@@ -415,7 +443,7 @@
 		await (await drafts()).discard({ code: DRAFT_CODE, questionId: found.answer.questionId });
 		diary.patch(found.answer.id, r);
 		// 응답 전에 뒤로 나갔다면(그 사이 다른 답의 글쓰기를 열었을 수 있다) 열린 글쓰기를 닫지 않는다(#454)
-		if (writerOpen && writer?.found.answer.id === found.answer.id) closeWriter();
+		if (writerFor(found.answer.id)) closeWriter();
 		say(text);
 	}
 
@@ -426,8 +454,8 @@
 		failedText = null;
 		const { found } = w;
 		const done = writerMode === 'private' ? answerMessages.savedPrivate : answerMessages.releft;
-		const res = await run(found.answer.id, { body }, found.answer.body, writerMode === 'private' ? 'save_private' : 'edit');
-		settle(res, (r) => void wroteDone(found, r, done), (unsure) => writerFailed(found.answer.id, unsure));
+		const { res, h } = await run(found.answer.id, { body }, found.answer.body, writerMode === 'private' ? 'save_private' : 'edit');
+		settle(res, h, (r) => void wroteDone(found, r, done), (unsure) => writerFailed(found.answer.id, unsure));
 	}
 
 	async function leaveAgainFromWriter(body: string) {
@@ -437,14 +465,14 @@
 		failedText = null;
 		const { found } = w;
 		// 지난 시즌은 본문을 고칠 수 없다(409 season_past): 본문 없이 {is_private: false}만 보낸다. 보이는 글은 서버의 내 답이다(#293)
-		const res = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body, 'leave_again');
-		settle(res, (r) => void wroteDone(found, r, answerMessages.leftAgain), (unsure) => writerFailed(found.answer.id, unsure));
+		const { res, h } = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body, 'leave_again');
+		settle(res, h, (r) => void wroteDone(found, r, answerMessages.leftAgain), (unsure) => writerFailed(found.answer.id, unsure));
 	}
 
 	/** 글쓰기에서 보낸 일이 하지 못했다: 그 글쓰기가 열려 있으면 띠, 뒤로 나갔거나 다른 답의 글쓰기를 열었으면 토스트(#454). 열린 다른 글쓰기는 건드리지 않는다 */
 	function writerFailed(id: string, unsure: boolean) {
 		const line = unsure ? answerMessages.unsureSave : answerMessages.failedSave;
-		if (writerOpen && writer?.found.answer.id === id) {
+		if (writerFor(id)) {
 			failedText = unsure ? line : null;
 			failedBand = true;
 		} else say(line);
@@ -589,7 +617,7 @@
 			failedText={failedText}
 			busy={writerBusy}
 			sending={writerSending}
-			busyKind={writerBusy && inflight ? (inflight.kind === 'delete' ? null : inflight.kind) : null}
+			busyKind={writerKind}
 			noSwitch={writer.found.season.isSolo}
 			closed={writerClosed}
 			past={writerPast}
