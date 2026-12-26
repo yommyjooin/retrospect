@@ -1,0 +1,27 @@
+{
+  "id": "egg-pan",
+  "names": ["톡 터질 듯한 달걀 프라이팬", "달걀 프라이팬"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 15],
+  "anchor": [9, 13],
+  "colors": { "K": "#2B1A3A", "A": "#E0A45A", "B": "#5E3A1C", "C": "#6A6488", "D": "#C98A4B", "E": "#FFFFFF", "F": "#4A4568", "G": "#F5B02A", "H": "#FFE89A", "I": "#3F3A58", "J": "#DDE3F2" },
+  "rows": [
+    "...................K..",
+    "................KKKAK.",
+    ".....KKKKKK..KKKAAABK.",
+    "...KKCCCCCCKKDDDDDDDDK",
+    "..KCCEEEEEFCCKDDDDDDK.",
+    ".KCFEEGHHGEEFCKDDDKK..",
+    "KCFEEGGGGGGEFFCKKK....",
+    "KCFEEGGGGGGEEFCK......",
+    "KCFEEEGGGGEEFFCK......",
+    "KICFEEEEEEEFFCIK......",
+    "KIICCJJJJFFCCIIK......",
+    ".KIIICCCCCCIIIK.......",
+    "..KIIIIIIIIIIK........",
+    "...KKIIIIIIKK.........",
+    ".....KKKKKK..........."
+  ]
+}
