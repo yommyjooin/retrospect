@@ -1,0 +1,29 @@
+{
+  "id": "tteokbokki",
+  "names": ["매콤 달콤 떡볶이 한 접시", "떡볶이"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 17],
+  "anchor": [10, 15],
+  "colors": { "K": "#2B1A3A", "A": "#FFB48A", "B": "#F5703E", "C": "#C8321E", "D": "#FFFFFF", "E": "#8FD66A", "F": "#F5B02A", "G": "#C9D0E6", "H": "#5DB46A" },
+  "rows": [
+    "..........K.........",
+    "........KKAK........",
+    ".....KKKAABKKKKKK...",
+    "...KKCAABBKCCKDDDK..",
+    "..KCCABBKECCKDDDDDK.",
+    ".KCCCBKKCCCAKDDFFDK.",
+    "KCCAEKBKCCABKDDFFDKK",
+    "KCABBKKCCABKKDDDDDKK",
+    "KCBKKCCAABKKCKDDDKCK",
+    ".KKCCCABBKKCCEKKKCK.",
+    ".KKCCCBKKCECCCCCCKK.",
+    ".KDKKCKCCCCCCCCKKGK.",
+    "..KHHKKKKKKKKKKHHK..",
+    "..KDDDDDDDDGGGGGGK..",
+    "..KDDDDDDDDGGGGGGK..",
+    "...KDDDDDDDGGGGGK...",
+    "....KKKKKKKKKKKK...."
+  ]
+}

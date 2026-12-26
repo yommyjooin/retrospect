@@ -699,3 +699,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `folding-fan` 매화 가지 접이 부채 — 벽 장식
 - `wallpaper-butterfly` 나풀나풀 나비 벽지 — 벽지
 - `flooring-rainbow` 한 줄씩 밟는 무지개 바닥 — 바닥
+
+### 묶음 36 (2026-12-26)
+
+- `stone-cairn` 소원 하나씩 쌓는 돌탑 — 담기. 세로로 세 칸. 공개 후 옆에 놓인 돌까지 쌓여 탑이 높아지고 꽃이 핀다 (배경 `windy-hill`)
+- `cotton-candy` 몽글몽글 솜사탕 기계 — 꽂기. 세로로 세 칸. 공개 후 막 감기던 작은 솜사탕이 세 가지 색으로 크게 피어난다 (배경 `beach`)
+- `watermill` 쉬지 않아도 되는 물레방아 — 걸기. 세로로 세 칸. 공개 후 물이 흐르고 창에 불이 켜지고 굴뚝에서 연기가 난다 (배경 `after-rain`)
+- `bakery-case` 갓 구운 냄새 나는 빵 진열장 — 가구, 네 방향
+- `tractor` 덜컹덜컹 꼬마 트랙터 — 가구, 네 방향
+- `bus-stop` 천천히 와도 되는 버스 정류장 — 가구, 네 방향
+- `chameleon` 꼬리 돌돌 만 카멜레온 — 동물 친구, 좌우만
+- `ostrich` 성큼성큼 긴 다리 타조 — 동물 친구, 좌우만
+- `tteokbokki` 매콤 달콤 떡볶이 한 접시 — 작은 소품, 탁자 위
+- `nutcracker` 또각또각 호두까기 인형 — 작은 소품, 탁자 위
+- `ski-pair` 눈 오는 날의 스키 한 쌍 — 벽 장식
+- `wallpaper-acorn` 데굴데굴 도토리 벽지 — 벽지
+- `flooring-chalk` 마음껏 그린 분필 낙서 바닥 — 바닥
