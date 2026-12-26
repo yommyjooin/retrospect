@@ -985,7 +985,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 - 물건 184개에 스타일 549개: 가구 105, 러그 6, 조명 7, 소품 36, 동물 30.
 - 소파, 침대, 서랍장, 러그처럼 방의 색을 정하는 물건은 `cherry`, `sky`, `mint`, `lemon`, `lilac`, `cream` 가운데서 고른다. 원래 색과 비슷한 것은 뺀다. 물건마다 가진 스타일은 JSON의 `styles`를 본다. `rug-check`는 체크가 보이지 않아 `cream`도 뺐다.
-- 방에 채운 크기: 침실 8개와 거실 9개는 여유가 있다. 바닥 넓이가 4칸을 넘는 가구 17개는 네 개만 놓아도 방이 찬다.
+- 방에 채운 크기: 침실 8개와 거실 9개는 여유가 있다. 바닥 넓이가 4칸을 넘는 가구는 네 개만 놓아도 방이 찬다.
 
 ### 모양이 다른 소파, 침대, 조명 (2026-12-27)
 
@@ -1004,7 +1004,24 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 | `lamp-tripod` | 세 다리로 선 나무 스탠드 | 0.75×0.75 |
 | `lamp-desk` | 고개 숙인 책상 스탠드 | 탁자 위 |
 
-바닥이 4칸을 넘는 가구 17개(이 10개는 빼고 셈)에 대한 designer 의견(대표 결정 전):
+### 큰 가구의 크기 (2026-12-27)
 
-- 큰 채로 둔다. 방의 주인공이 되는 것 7개: `trampoline`, `rowboat`, `pool-table`, `kiddie-pool`, `wooden-platform`, `skate-ramp`, `ping-pong-table`.
-- 줄인다. 다른 물건과 함께 놓는 것 10개: `bed`, `picnic-table`, `veggie-bed`, `drum-kit`, `tractor`, `sandbox`, `bumper-car`, `foosball-table`, `flower-cart`, `chess-table`.
+바닥이 4칸을 넘던 가구 17개를 하나씩 보고 나눴다. 대표 12-27: 10개를 작게 다시 그리는 것에 "응".
+
+- **큰 채로 둔 7개**: `trampoline`, `rowboat`, `pool-table`, `kiddie-pool`, `wooden-platform`, `skate-ramp`, `ping-pong-table`. 방의 주인공이 된다.
+- **작게 다시 그린 10개**: 다른 물건과 함께 놓는다. id, 이름, 스타일은 그대로다.
+
+| id | 전 | 지금 |
+|---|---|---|
+| `bed` | 3.1×1.9 | 2.4×1.5 |
+| `picnic-table` | 2.4×2.4 | 1.8×1.8 |
+| `veggie-bed` | 3×1.75 | 2.1×1.35 |
+| `drum-kit` | 2.6×1.8 | 2×1.45 |
+| `tractor` | 2.7×1.7 | 2×1.3 |
+| `sandbox` | 2.4×1.85 | 1.85×1.6 |
+| `bumper-car` | 2.6×1.7 | 1.95×1.35 |
+| `foosball-table` | 2.7×1.55 | 2×1.35 |
+| `flower-cart` | 2.9×1.4 | 2.2×1.1 |
+| `chess-table` | 3.1×1.3 | 2.4×1.15 |
+
+새 가구는 바닥 4칸 안으로 그린다. 방의 주인공이 되는 것과 `sofa-corner`, `bed-round`(4.2칸)만 넘는다.
