@@ -5,6 +5,7 @@
 // 시간을 정해 기다리지 않는다: 기록 이동은 popstate를, 저장은 기기 저장소에 글이 생기는 것을 기다린다.
 import { expect, test, type Page } from "@playwright/test";
 import { installApi, q, type FakeApi } from "../flow-02/fake-api";
+import { seenFromStart } from "../seen-from-start";
 import {
   openSheet,
   openYard,
@@ -496,6 +497,62 @@ test.describe("reload with a confirm window open leaves no empty history entry (
     await expectBacksFromRead(page);
     expect(answerWrites(api), "아무것도 보내지 않았다").toHaveLength(sent);
   });
+});
+
+// ⑩에 이어: 닫힌 채 다시 연다는 것은 한 번도 그려지지 않는다는 것이다. 마지막 모습이 아니라 문서 시작부터 나타난 창을 모두 적는다
+test.describe("a confirm window is never drawn after a reload (#744)", () => {
+  const dialogNames = (page: Page) =>
+    page.locator('[role="dialog"], [role="alertdialog"]').evaluateAll((all) =>
+      all.map((el) => {
+        const by = el.getAttribute("aria-labelledby");
+        const name =
+          el.getAttribute("aria-label") ??
+          (by === null ? null : document.getElementById(by)?.textContent) ??
+          "(이름 없음)";
+        return name.replace(/\s+/g, " ").trim();
+      }),
+    );
+  const WINDOWS = {
+    delete_window: async (page: Page) => {
+      await openDeleteWindow(page);
+    },
+    make_private_window: async (page: Page) => {
+      await toPrivateIn(page).click();
+    },
+    leave_edit_window: async (page: Page) => {
+      await tapToEdit(page);
+      await appendText(page, " 가나다라");
+      await saved(page, TYPED);
+      await closeEdit(page).click();
+      await expect(discardSheet(page)).toBeVisible();
+    },
+  };
+  for (const [name, openWindow] of Object.entries(WINDOWS)) {
+    test(`${name}_is_not_drawn_even_once_after_a_reload`, async ({ page }) => {
+      await openRead(page);
+      const under = await dialogNames(page);
+      expect(under.length).toBeGreaterThan(0);
+      await openWindow(page);
+      await expect
+        .poll(async () => (await dialogNames(page)).length, {
+          message: "확인 창이 열렸다",
+        })
+        .toBeGreaterThan(under.length);
+      const windows = (await dialogNames(page)).filter(
+        (n) => !under.includes(n),
+      );
+      expect(windows, "확인 창의 이름이 아래 화면과 다르다").not.toEqual([]);
+      const seen = await seenFromStart(page);
+      await page.reload();
+      await expect(writer(page)).toBeVisible();
+      await settled(writer(page));
+      const { dialogs } = await seen();
+      expect(dialogs, "지켜보기가 다시 열린 글쓰기를 봤다").toEqual(
+        expect.arrayContaining(await dialogNames(page)),
+      );
+      for (const w of windows) expect(dialogs).not.toContain(w);
+    });
+  }
 });
 
 // ⑪ 시트 → 고치기(바뀐 글 있음)에서 뒤로를 한꺼번에 마당까지: 확인 없이 끝나지 않는다(03 "고치기에서 나가기" 뒤로 줄).

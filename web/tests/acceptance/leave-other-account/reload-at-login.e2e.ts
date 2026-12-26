@@ -243,3 +243,67 @@ test("login_sheet_reloaded_after_a_login_elsewhere_goes_to_the_writer_without_an
   await expectWriterKept(t);
   await expectBacksOneByOne(t.a);
 });
+
+// --- 새로고침한 뒤 로그인 상태를 모른다(503): 글쓰기와 글이 남고, 로그인 시트의 칸이 남지 않는다 ---
+
+/** 이 탭의 요청 하나가 풀 때까지 503이다 */
+async function failing(p: Page, path: string): Promise<() => void> {
+  let on = true;
+  const origin = new URL(p.url()).origin;
+  await p.route(
+    (u) => u.pathname === path,
+    (r) =>
+      on && r.request().method() !== "OPTIONS"
+        ? r.fulfill({
+            status: 503,
+            headers: {
+              "access-control-allow-origin": origin,
+              "access-control-allow-credentials": "true",
+            },
+            json: { error: "unavailable" },
+          })
+        : r.fallback(),
+  );
+  return () => {
+    on = false;
+  };
+}
+
+for (const [name, path, who] of [
+  ["session_check", "/auth/me", null],
+  ["profile", "/me/profile", A],
+] as const) {
+  test(`login_sheet_reloaded_while_the_${name}_answers_503_keeps_the_writer_without_an_empty_entry`, async ({
+    context,
+  }) => {
+    const t = await open(context);
+    await askLogin(t);
+    t.world.become(who);
+    await failing(t.a, path);
+    await realReload(t.a);
+    await expect(paper(t.a)).toHaveValue(BODY);
+    await settle(t.a, t.tracker);
+    await expect(paper(t.a)).toHaveValue(BODY);
+    expect(t.world.sent(LEAVE)).toBe(0);
+    await expectBacksOneByOne(t.a);
+  });
+}
+
+test("leave_pressed_after_a_reload_with_a_503_session_check_opens_one_login_sheet_that_closes_at_once", async ({
+  context,
+}) => {
+  const t = await open(context);
+  await askLogin(t);
+  const recover = await failing(t.a, "/auth/me");
+  await realReload(t.a);
+  await expect(paper(t.a)).toHaveValue(BODY);
+  await settle(t.a, t.tracker);
+  recover();
+  await leaveButton(t.a).click();
+  await expect(phoneLogin(t.a), "로그인 시트는 하나").toHaveCount(1);
+  await expect(phoneLogin(t.a)).toBeVisible();
+  await sheetCloseIn(loginSheet(t.a).last()).click();
+  await expect(phoneLogin(t.a), "한 번에 닫힌다").toHaveCount(0);
+  await expectWriterKept(t);
+  await expectBacksOneByOne(t.a);
+});

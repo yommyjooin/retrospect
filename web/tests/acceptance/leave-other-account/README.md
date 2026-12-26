@@ -45,5 +45,6 @@
 | 다시 여는 단계는 그때의 로그인 상태를 따른다(PM 12-26, `04-login.md`): 로그인 전이면 처음 단계 | `login_sheet_reloaded_at_the_number_step_…`, `login_sheet_reloaded_at_the_code_step_…` |
 | 위 × 로그인했고 닉네임이 없으면 닉네임 단계. 그 단계를 마쳐도 답을 보내지 않는다. "남기기"를 다시 누르면 나간다(PM 12-26) | `login_sheet_reloaded_at_the_naming_step_opens_it_again_and_finishing_it_does_not_send` |
 | 위 × 다른 탭에서 로그인했고 닉네임이 있으면 로그인 시트 없이 글쓰기. 뒤로가 한 칸씩이다 | `login_sheet_reloaded_after_a_login_elsewhere_goes_to_the_writer_without_an_empty_entry` |
+| 새로고침한 뒤 `GET /auth/me`나 `GET /me/profile`이 503: 글쓰기와 글이 보이고 빈 기록 칸이 없다. 남기기를 누르면 로그인 시트 하나가 열리고 한 번에 닫힌다(#744 QA 2차) | `login_sheet_reloaded_while_the_{session_check,profile}_answers_503_…`, `leave_pressed_after_a_reload_with_a_503_session_check_…` |
 
 `page.clock`은 `performance`를 바꿔 `getEntriesByType`이 빈 목록이 된다. 웹은 새로고침을 새 방문으로 읽는다. 그래서 시계는 `../clock.ts`의 `installClock`·`startClockAt`으로 깐다(진짜 값을 돌려놓는다).
