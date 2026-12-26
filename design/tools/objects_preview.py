@@ -66,7 +66,9 @@ def main():
     if a.blind:
         items = [{**d, "id": f"n{i + 1}", "names": [""], "zones": [{**z, "name": ""} for z in d["zones"]]} if "zones" in d else {**d, "id": f"n{i + 1}", "names": [""]} for i, d in enumerate(items)]
     room = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_room.mjs")], check=True, capture_output=True, text=True).stdout.strip()
-    data = {"items": items, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
+    faces = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_faces.mjs")], check=True, capture_output=True, text=True).stdout
+    yards = [(d, found[d["backdrop"]]) for d in items if d["kind"] == "season-object"]
+    data = {"items": items, "people": json.loads(faces), "yards": yards, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
     page = (TOOLS / "objects_preview.html").read_text("utf-8")
     for key, value in {
         "__TITLE__": html.escape(a.title),

@@ -14,14 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 OBJECTS = ROOT / "objects"
 FIXTURES = Path(__file__).resolve().parent / "objects_fixtures"
 SHARED = json.loads((OBJECTS / "shared.json").read_text("utf-8"))
-KINDS = ("season-object", "room-item", "room-skin")
+KINDS = ("season-object", "room-item", "room-skin", "yard-backdrop")
 CATEGORIES = ("furniture", "wall", "light", "floor", "window", "small", "animal")
 PLACES = ("floor", "wall", "table", "window")
 COMMON = {"id", "names", "kind", "size", "colors", "rows", "anchor"}
 FIELDS = {
-    "season-object": COMMON | {"method", "axis", "zones", "attach", "states", "keepsake"},
+    "season-object": COMMON | {"method", "axis", "zones", "backdrop", "seats", "states", "keepsake"},
     "room-item": COMMON | {"category", "place", "slot", "footprint", "glow"},
     "room-skin": COMMON | {"part"},
+    "yard-backdrop": COMMON | {"after"},
 }
 OPTIONAL = {"glow", "footprint", "slot"}
 PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
@@ -36,11 +37,15 @@ TABLE_MAX = (22, 24)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
 # 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
 ZONE = {"id", "name", "rect"}
 PATCH = {"at", "rows"}
-STAGE = {"past", "now", "next"}
 KEEPSAKE = {"size", "anchor", "rows"}
 GLOW = {"at", "radius", "color"}
 CATEGORY_PLACE = {"wall": "wall", "window": "window", "floor": "floor"}  # 종류가 곧 놓는 곳인 것
-MANY = 10  # 구역 하나에 쌓는 만큼(대표 12-26). 넘치는 답은 오브제 밖에 둔다
+SEATS = 10  # 오브제에 다는 얼굴(대표 12-26). 넘치는 사람은 바닥에 선다
+SEAT = SHARED["seatSize"]  # 얼굴 자리 한 변(칸). 390 폭 마당에서 48px
+SEAT_COVER = 0.5  # 얼굴 자리가 오브제 그림 위에 걸치는 넓이
+YARD_SIZE = [130, 160]  # 앱 마당(130x96칸) 위로 24줄, 아래로 40줄을 더한 크기
+YARD_ANCHOR = [65, 104]  # 오브제의 바닥 기준점이 놓이는 칸
+YARD_TOP = 34  # 위에서 이 줄까지 마당 머리의 흰 글씨가 놓인다. 바탕 하늘은 대비 4.5 이상이다
 MIN_ZONE = 16
 HEX = re.compile(r"^#[0-9A-F]{6}$")
 ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
@@ -57,16 +62,12 @@ def keys(value, allowed, where, optional=()):
 
 def inner_keys(d):
     err = []
-    if d["kind"] == "room-skin":
+    if d["kind"] in ("room-skin", "yard-backdrop"):
         return []
     if d["kind"] == "room-item":
         return keys(d["glow"], GLOW, "glow") if "glow" in d else []
     for i, z in enumerate(d["zones"]):
         err += keys(z, ZONE, f"zones[{i}]")
-    for i, st in enumerate(d["attach"]):
-        err += keys(st, STAGE, f"attach[{i}]", ("patches",))
-        for p in st.get("patches", []):
-            err += keys(p, PATCH, f"attach[{i}].patches")
     for name, plist in d["states"].items():
         for p in plist:
             err += keys(p, PATCH, f"states.{name}")
@@ -97,32 +98,30 @@ def patch(p, size, colors, where):
     return err
 
 
-def ornament_box(method, stage, x, y):
-    """장식 하나가 차지하는 칸(테두리 1칸 포함). [x0, y0, x1, y1) """
-    m = SHARED["methods"][method]["stages"][stage]
-    w, h, stem = len(m["before"][0]), len(m["before"]), m["stem"]
-    if method == "hang":  # 붙는 점 = 고리 위 끝
-        left = x - w // 2
-        return left - 1, y, left + w + 1, y + stem + h + 1
-    if method == "stick":  # 붙는 점 = 막대 아래 끝
-        return x - 1, y - stem - h - 1, x + w + 1, y
-    return x - 1, y - h, x + w + 1, y + 2  # 담기: 붙는 점 = 쪽지 왼쪽 아래 칸
+def contrast_white(c):
+    """흰 글씨와의 대비"""
+    v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lum = sum(k * (x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4) for k, x in zip((0.2126, 0.7152, 0.0722), v))
+    return 1.05 / (lum + 0.05)
 
 
-def paper_box(method, stage, x, y):
-    """장식에서 고리 끈과 막대를 뺀 쪽지의 칸(테두리 1칸 포함)"""
-    x0, y0, x1, y1 = ornament_box(method, stage, x, y)
-    stem = SHARED["methods"][method]["stages"][stage]["stem"]
-    if method == "hang":
-        return x0, y0 + stem - 1, x1, y1
-    if method == "stick":
-        return x0, y0, x1, y1 - stem + 1
-    return x0, y0, x1, y1
-
-
-def covers(a, b):
-    """쪽지 a의 칸이 쪽지 b의 몸(테두리를 뺀 칸)을 덮는가"""
-    return a[0] < b[2] - 1 and b[0] + 1 < a[2] and a[1] < b[3] - 1 and b[1] + 1 < a[3]
+def yard(d):
+    """마당 배경: 빈 칸이 없고, 위쪽은 흰 글씨가 읽히게 어둡다"""
+    err = []
+    if any("." in r for r in d["rows"]):
+        err.append("빈 칸: 마당 배경은 빈 칸이 없어야 한다")
+    for ch, c in d["after"].items():
+        if ch not in d["colors"] or not HEX.match(c):
+            err.append(f"after: '{ch}'={c}는 colors에 있는 글자와 #RRGGBB여야 한다")
+    if err:
+        return err
+    for name, colors in (("공개 전", d["colors"]), ("공개 후", {**d["colors"], **d["after"]})):
+        for y, row in enumerate(d["rows"][:YARD_TOP]):
+            main = max(sorted(set(row)), key=row.count)
+            if contrast_white(colors[main]) < 4.5:
+                err.append(f"위쪽이 밝다: {name} {y}번째 줄 {colors[main]}")
+                break
+    return err
 
 
 def check(d, path=None):
@@ -150,6 +149,8 @@ def check(d, path=None):
             err.append(f"kind: {kind}인데 {path.parent.name}/ 폴더에 있다")
     if not ID.fullmatch(d["id"]):
         err.append(f"id: {d['id']!r}는 영어 소문자와 -만 쓴다")
+    if kind == "yard-backdrop" and (d["size"] != YARD_SIZE or d["anchor"] != YARD_ANCHOR):
+        err.append(f"마당 배경은 크기 {YARD_SIZE}, 기준점 {YARD_ANCHOR}이다")
     if kind == "season-object" and (d["size"] != SEASON_SIZE or d["anchor"] != SEASON_ANCHOR):
         err.append(f"시즌 오브제는 크기 {SEASON_SIZE}, 기준점 {SEASON_ANCHOR}이다")
     if not d["names"] or not all(n.strip() for n in d["names"]):
@@ -205,6 +206,8 @@ def check(d, path=None):
             err.append(f"바닥 크기: {w}x{h}, {FLOOR_CELLS}을 나누는 수여야 한다")
         if tiled and "." in used:
             err.append("빈 칸: 벽지와 바닥은 빈 칸이 없어야 한다")
+    elif kind == "yard-backdrop":
+        err += [] if err else yard(d)
     else:
         err += season(d, used)
     for ch in sorted(set(colors) - used) if not err else []:
@@ -240,40 +243,26 @@ def season(d, used):
         for p in plist:
             err += patch(p, size, colors, f"states.{name}")
             used |= set("".join(p["rows"]))
-    stages = d["attach"]
-    if len(stages) != 3:
-        err.append("attach: 단계가 셋이어야 한다")
-    for s, st in enumerate(stages):
-        for p in st.get("patches", []):
-            err += patch(p, size, colors, f"attach[{s}]")
-            used |= set("".join(p["rows"]))
+    if not (OBJECTS / "yard-backdrop" / f"{d['backdrop']}.json").exists():
+        err.append(f"backdrop: 마당 배경 {d['backdrop']!r}가 없다")
     if err or grid(d["rows"], size, colors, "rows"):
         return err  # 줄이나 덧그림 자리가 틀리면 겹쳐 볼 수 없다
-    for s, st in enumerate(stages):
-        bodies = {name: layered(d, st, name) for name in ("before", "after")}
-        if bodies["before"] == bodies["after"]:
-            err.append(f"공개 전과 후가 같다: 단계 {s}")
-        papers = [paper_box(method, s, x, y) for z in zones for x, y in st[z["id"]]]
-        hit = sum(covers(a, b) for i, a in enumerate(papers) for b in papers[:i])
-        if hit and s < 2:  # 단계 2는 작은 표시를 촘촘히 쌓는다
-            err.append(f"장식이 서로 덮는다: 단계 {s} {hit}쌍")
-        for z in zones:
-            pts = st[z["id"]]
-            if len({tuple(p) for p in pts}) != len(pts):
-                err.append(f"붙는 곳이 같은 자리: {z['id']} 단계 {s}")
-            if s == 2 and len(pts) < MANY:
-                err.append(f"붙는 곳이 모자란다: {z['id']} {len(pts)}곳, {MANY}곳 이상이어야 한다")
-            if not pts:
-                err.append(f"붙는 곳이 없다: {z['id']} 단계 {s}")
-            r = z["rect"]
-            for x, y in pts:
-                b = ornament_box(method, s, x, y)
-                if b[0] < r[0] or b[1] < r[1] or b[2] > r[2] or b[3] > r[3]:
-                    err.append(f"장식이 구역 밖: {z['id']} 단계 {s} [{x}, {y}]")
-                    continue
-                for name, body in bodies.items():
-                    if any(body[v][u] == "." for u, v in supports(method, s, x, y)):
-                        err.append(f"장식이 허공: {z['id']} 단계 {s} {name} [{x}, {y}]")
+    bodies = {name: layered(d, name) for name in ("empty", "after")}
+    if layered(d, "before") == bodies["after"]:
+        err.append("공개 전과 후가 같다")
+    seats = [tuple(p) for p in d["seats"]]
+    if len(seats) != SEATS:
+        err.append(f"seats: 얼굴 자리가 {len(seats)}곳, {SEATS}곳이어야 한다")
+    for i, (x, y) in enumerate(seats):
+        if not (0 <= x <= size[0] - SEAT and 0 <= y <= size[1] - SEAT):
+            err.append(f"얼굴 자리가 그림 밖: {i} [{x}, {y}]")
+            continue
+        if any(abs(x - u) < SEAT and abs(y - v) < SEAT for u, v in seats[:i]):
+            err.append(f"얼굴 자리 겹침: {i} [{x}, {y}]")
+        for name, body in bodies.items():
+            hooked = d["method"] == "hang" and y > 0 and body[y - 1][x + SEAT // 2 - 1] != "."  # 줄에 고리로 매달린 얼굴
+            if not hooked and sum(body[y + b][x + a] != "." for b in range(SEAT) for a in range(SEAT)) < SEAT_COVER * SEAT * SEAT:
+                err.append(f"얼굴 자리가 허공: {i} {name} [{x}, {y}]")
     k = d["keepsake"]
     err += grid(k["rows"], k["size"], colors, "keepsake")
     used |= set("".join(k["rows"]))
@@ -284,25 +273,15 @@ def season(d, used):
     return err
 
 
-def layered(d, stage, state):
-    """바탕 → 단계 덧그림 → 상태 덧그림 순서로 겹친 칸"""
+def layered(d, state):
+    """바탕에 상태 덧그림을 겹친 칸"""
     g = [list(r) for r in d["rows"]]
-    for p in stage.get("patches", []) + d["states"][state]:
+    for p in d["states"][state]:
         for j, row in enumerate(p["rows"]):
             for i, ch in enumerate(row):
                 if ch != ".":
                     g[p["at"][1] + j][p["at"][0] + i] = "." if ch == ERASE else ch
     return g
-
-
-def supports(method, stage, x, y):
-    """장식을 받치는 칸: 걸기는 고리 점, 꽂기는 막대 끝 바로 위 칸, 담기는 쪽지 아래 줄"""
-    if method == "hang":
-        return [(x, y)]
-    if method == "stick":
-        return [(x, y - 1)]
-    w = len(SHARED["methods"][method]["stages"][stage]["before"][0])
-    return [(x + i, y) for i in range(w)]
 
 
 def load(path):
@@ -335,10 +314,6 @@ def self_test():
         "bad-zone-overlap.json": "구역 겹침",
         "bad-unknown-color.json": "모르는 색",
         "bad-anchor.json": "기준점이 그림 밖",
-        "bad-attach-outside.json": "장식이 구역 밖",
-        "bad-attach-air.json": "장식이 허공",
-        "bad-stick-top.json": "장식이 구역 밖",
-        "bad-after-air.json": "장식이 허공",
         "bad-inner-price.json": "모르는 값",
         "bad-patch-outside.json": "덧그림이 그림 밖",
         "bad-patch-empty.json": "덧그림이 비었다",
@@ -347,10 +322,17 @@ def self_test():
         "bad-window-size.json": "창밖 풍경은",
         "bad-footprint-place.json": "footprint: 바닥에",
         "bad-floor-big.json": "바닥에 크다",
-        "bad-overlap.json": "장식이 서로 덮는다",
         "bad-rug-slot.json": "slot:",
         "bad-rug-big.json": "바닥에 크다",
         "bad-slot.json": "slot:",
+        "bad-seat-air.json": "얼굴 자리가 허공",
+        "bad-seat-outside.json": "얼굴 자리가 그림 밖",
+        "bad-seat-overlap.json": "얼굴 자리 겹침",
+        "bad-seat-count.json": "seats: 얼굴 자리가 9곳",
+        "bad-backdrop-name.json": "backdrop:",
+        "bad-yard-hole.json": "빈 칸",
+        "bad-yard-light-top.json": "위쪽이 밝다",
+        "bad-yard-after.json": "after:",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",
         "bad-flooring-hole.json": "빈 칸",
