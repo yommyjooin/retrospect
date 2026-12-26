@@ -31,6 +31,7 @@ FLOOR_CELLS = 90  # 바닥 한 변
 WINDOW_SIZE = [26, 39]  # 26x27칸을 벽 기울기로 눕힌 크기
 WINDOW_ANCHOR = [13, 20]
 FLOOR_MAX = (80, 66)  # 바닥 물건 '크게'
+RUG_MAX = (120, 60)  # 러그 자리. 기본 체크 러그가 107x54칸이다
 TABLE_MAX = (22, 24)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
 # 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
 ZONE = {"id", "name", "rect"}
@@ -184,8 +185,9 @@ def check(d, path=None):
             err.append(f"slot: {d['slot']!r}는 {d['category']}의 자리가 아니다. 자리와 종류: {SLOTS}")
         if d["place"] == "window" and (size != WINDOW_SIZE or d["anchor"] != WINDOW_ANCHOR):
             err.append(f"창밖 풍경은 크기 {WINDOW_SIZE}, 기준점 {WINDOW_ANCHOR}이다")
-        if d["place"] == "floor" and (w > FLOOR_MAX[0] or h > FLOOR_MAX[1]):
-            err.append(f"바닥에 크다: {w}x{h}, {FLOOR_MAX[0]}x{FLOOR_MAX[1]}칸까지다")
+        most = RUG_MAX if d["category"] == "floor" else FLOOR_MAX
+        if d["place"] == "floor" and (w > most[0] or h > most[1]):
+            err.append(f"바닥에 크다: {w}x{h}, {most[0]}x{most[1]}칸까지다")
         if d["place"] == "table" and (w > TABLE_MAX[0] or h > TABLE_MAX[1]):
             err.append(f"탁자 위에 크다: {w}x{h}, {TABLE_MAX[0]}x{TABLE_MAX[1]}칸까지다")
         if "footprint" in d and d["place"] != "floor":

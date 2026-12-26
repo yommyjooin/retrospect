@@ -37,7 +37,8 @@ def scene(text, found):
             clear.append(name[3:])
         else:
             items.append({"d": found[name], **({"at": [float(i), float(j)]} if i else {})})
-    if "table" in clear and any(e["d"].get("place") == "table" for e in items):
+    no_table = "table" in clear and not any(e["d"].get("slot") == "table" and "at" not in e for e in items)
+    if no_table and any(e["d"].get("place") == "table" for e in items):
         raise SystemExit(f"{label}: 상을 치운 방에는 탁자 위 물건을 놓을 수 없다")
     return {"label": label, "clear": clear, "items": items}
 

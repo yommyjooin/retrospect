@@ -1,0 +1,33 @@
+{
+  "id": "cushion-gold",
+  "names": ["노란 방석", "네모 방석"],
+  "kind": "room-item",
+  "category": "furniture",
+  "place": "floor",
+  "slot": "seat",
+  "size": [30, 19],
+  "anchor": [15, 11],
+  "footprint": [0.95, 0.95],
+  "colors": { "K": "#2B1A3A", "A": "#F5C842", "B": "#D9A21B", "C": "#B8860B" },
+  "rows": [
+    ".............KKKK.............",
+    "...........KKAAAAKK...........",
+    ".........KKAAAAAAAAKK.........",
+    ".......KKAAAAAAAAAAAAKK.......",
+    ".....KKAAAAAAAAAAAAAAAAKK.....",
+    "...KKAAAAAAAAAAAAAAAAAAAAKK...",
+    ".KKAAAAAAAAAAAAAAAAAAAAAAAAKK.",
+    "KAAAAAAAAAAAAAAAAAAAAAAAAAAAAK",
+    "KBBAAAAAAAAAAAAAAAAAAAAAAAACCK",
+    "KBBBBAAAAAAAAAAAAAAAAAAAACCCCK",
+    "KBBBBBBAAAAAAAAAAAAAAAACCCCCCK",
+    ".KBBBBBBBAAAAAAAAAAAACCCCCCCK.",
+    "..KKBBBBBBBAAAAAAAACCCCCCCKK..",
+    "....KKBBBBBBBAAAACCCCCCCKK....",
+    "......KKBBBBBBBCCCCCCCKK......",
+    "........KKBBBBBCCCCCKK........",
+    "..........KKBBBCCCKK..........",
+    "............KKBCKK............",
+    "..............KK.............."
+  ]
+}
