@@ -25,6 +25,7 @@
 		auth,
 		type AuthStatus,
 		leaveToNewDocument,
+		leavingForAccount,
 		loginNoticeText,
 		willOpenNewDocument,
 		signalFirstAddressShown,
@@ -152,7 +153,8 @@
 		if (sheetAccount === null) sheetAccount = id;
 		else if (id !== sheetAccount) {
 			sheetAccount = null;
-			accountExit.start(pushed);
+			// 시트를 닫는 길은 하나다: 다른 탭 알림의 `closeSheet()`가 이미 닫는 중이면 그쪽이 맡는다(뒤로 두 번 가지 않는다, #755 QA 2)
+			if (!sheetClosing) accountExit.start(pushed);
 		}
 	});
 
@@ -162,7 +164,7 @@
 		const n = auth.tabLogins;
 		if (n === seenTabLogins) return;
 		seenTabLogins = n;
-		if (page.state.login) closeSheet();
+		if (page.state.login && !leavingForAccount()) closeSheet();
 	});
 
 	function openSheet(state: NonNullable<App.PageState['login']>) {

@@ -6,7 +6,8 @@ import { tick } from 'svelte';
 import type { AccountRefusal } from '#lib/api/index.js';
 import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 import { messages } from './messages';
-import { auth, awaitRunningCheck } from './state.svelte';
+import { onLogin } from './events';
+import { auth, awaitRunningCheck, sessionEpoch } from './state.svelte';
 
 /** 시즌 탭으로 나가는 화면이 끝나면 띄울 토스트(나가는 동안 옛 화면에서 시간을 다 쓰지 않게) */
 let deferred: string | null = null;
@@ -32,25 +33,31 @@ export function releaseDeferredToast(): void {
 /** 지금 이 탭이 아는 계정(로그인이 확인된 때만) */
 export const knownAccount = (): string | null => (auth.status === 'in' ? auth.userId : null);
 
-/** 같은 계정으로 이미 토스트를 띄웠다(거절이 여럿이어도 토스트는 한 번이다). 같은 계정이 확인되면 비운다 */
-let toastedFor: string | null = null;
+/**
+ * 토스트를 띄운 세션 세대(`sessionEpoch`). 같은 세대의 거절은 같은 일이라 토스트가 한 번이다(확인이 끝난 뒤 늦게 도착한 거절도 포함).
+ * 세대는 새 세션·다른 계정이 확인될 때만 오르므로, 계정이 또 바뀐 뒤의 거절은 새 일이라 다시 띄운다(#755 QA 5)
+ */
+let toastedEpoch = -1;
 /** 함께 기다리는 거절 중에 저장을 누른 요청이 있었다(없으면 토스트가 없다) */
 let anyLoud = false;
 /** 도는 처리 하나(거절이 여럿이면 확인도 이동도 토스트도 한 번이라 같은 처리를 함께 기다린다) */
 let running: Promise<AccountRefusal> | null = null;
 
 async function settle(sent: string): Promise<AccountRefusal> {
-	// 이미 다른 계정으로 확인된 탭: 한 번 알린 뒤에는 다시 확인하지 않는다
-	if (toastedFor === sent && auth.status === 'in' && auth.userId !== sent) return 'other';
-	const end = await awaitRunningCheck(true);
-	if (end === 'out') return 'out';
-	if (end === 'failed') return 'failed';
-	if (auth.userId === sent) {
-		toastedFor = null;
-		return 'same';
-	}
-	if (toastedFor !== sent && anyLoud) {
-		toastedFor = sent;
+	// 계정이 바뀐 것은 `GET /auth/me`만으로 정해진다(알림 `replaced`). 프로필 읽기가 늦어도 기다리지 않는다
+	let off = (): void => undefined;
+	const replaced = new Promise<'replaced'>((resolve) => {
+		off = onLogin((_id, _from, extra) => {
+			if (extra?.replaced === true) resolve('replaced');
+		});
+	});
+	const first = await Promise.race([awaitRunningCheck(true), replaced]);
+	off();
+	if (first === 'out') return 'out';
+	if (first === 'failed') return 'failed';
+	if (first !== 'replaced' && auth.userId === sent) return 'same';
+	if (anyLoud && toastedEpoch !== sessionEpoch()) {
+		toastedEpoch = sessionEpoch();
 		await announce(messages.accountChanged);
 	}
 	return 'other';

@@ -78,6 +78,8 @@ export async function requestDeleteCode(): Promise<CodeResult> {
 export type ConfirmResult =
 	/** 204, 또는 이미 지워져 401(다시 확인 때, flows 12 분기표) */
 	| { kind: 'deleted' }
+	/** 거절(409 account_changed) 뒤 세션 확인이 401이다(#755). 지워진 것이 아니다: 웹 첫 주소, 토스트 없음 */
+	| { kind: 'unauthorized' }
 	| { kind: 'invalid_code' }
 	| { kind: 'wait'; wait: Wait }
 	/** 503: 아무것도 지워지지 않았다. "다시 확인"(12-07) */
@@ -88,6 +90,7 @@ export type ConfirmResult =
 export async function confirmDelete(code: string): Promise<ConfirmResult> {
 	const api = await startSession();
 	const res = await send(api, 'POST', '/me/delete', { body: { code } });
+	if (!res.ok && res.status === 401 && res.error === 'account_changed') return { kind: 'unauthorized' };
 	if (res.ok || res.status === 401) return { kind: 'deleted' };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 429) {

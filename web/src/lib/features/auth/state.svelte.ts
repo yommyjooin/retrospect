@@ -182,6 +182,9 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 		}
 		const before = auth.userId;
 		const wasIn = auth.status === 'in';
+		// 이 탭이 로그인한 줄 알던 계정과 다른 계정이다: "계정이 바뀌었다"는 `GET /auth/me`만으로 정해진다(#755 QA 1).
+		// 계정이 바뀌는 것과 알림(#754 14)이 한 번에 일어난다. 프로필 읽기는 그 뒤의 일이라 실패해도 알림은 이미 갔고, 읽는 동안에도 앞 계정의 닉네임·얼굴이 새 계정 것처럼 남지 않는다
+		const replaced = wasIn && before !== null && before !== res.data.user.id;
 		if (before !== res.data.user.id) {
 			epoch += 1;
 			clearLists();
@@ -189,6 +192,13 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			identityGen += 1;
 		}
 		setUser(res.data.user);
+		if (replaced) {
+			auth.nickname = null;
+			auth.icon = null;
+			auth.iconChangeable = null;
+			auth.nicknameChangeable = null;
+			emitLogin(res.data.user.id, mark.from ?? 'check', { replaced: true });
+		}
 		const read = await readProfile();
 		if (read === 'stale') return;
 		if (read === 'failed') {
@@ -205,11 +215,8 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			auth.status = 'in';
 			auth.checkFailed = false;
 		}
-		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
-			// 이 탭이 로그인한 줄 알던 계정(앞 계정)과 다른 계정이 됐으면 알림에 싣는다(#754 14). 길(다른 탭·세션 확인)과 상관없다.
-			// 앞 계정은 요약 응답이 아니라 여기서 userId를 바꾸기 직전 값이다
-			if (wasIn && before !== null && before !== auth.userId) emitLogin(auth.userId, mark.from ?? 'check', { replaced: true });
-			else emitLogin(auth.userId, mark.from ?? 'check');
+		if (!replaced && (before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
+			emitLogin(auth.userId, mark.from ?? 'check');
 		}
 		unannounced = null;
 	} catch (error) {

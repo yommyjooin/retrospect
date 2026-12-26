@@ -78,6 +78,11 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 		await clearKakaoReturn();
 		return { kind: 'back', to: from, line: verdict === 'cancel' ? null : 'failed' };
 	}
+	// 떠나기 전 누른 순간의 계정이 없으면 보내지 않는다(#755): 돌아온 페이지가 읽는 계정을 실으면 다른 계정이 지워질 수 있다
+	if (info.account === null) {
+		await clearKakaoReturn();
+		return { kind: 'back', to: from, line: 'failed' };
+	}
 	await markKakaoSent();
 	const res = await deleteWithKakao({ code: params.code, state: params.state }, info.account);
 	await clearKakaoReturn();

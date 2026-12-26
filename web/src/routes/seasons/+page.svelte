@@ -59,12 +59,15 @@
 			<CodeEntry onback={closeCode} />
 		{/if}
 		<div hidden={codeOpen && gate.ready}>
-			<SeasonTab
-				oncreate={() => void goto(resolve('/seasons/new'))}
-				oncode={() => void pushState('', { code: true })}
-				onunauthorized={unauthorized}
-				blocked={gate.failed ? { retry: () => void gate.run(true) } : undefined}
-			/>
+			<!-- 다른 계정으로 바뀐 것을 알면 지금 계정으로 다시 받는다(#755 QA 4) -->
+			{#key auth.userId}
+				<SeasonTab
+					oncreate={() => void goto(resolve('/seasons/new'))}
+					oncode={() => void pushState('', { code: true })}
+					onunauthorized={unauthorized}
+					blocked={gate.failed ? { retry: () => void gate.run(true) } : undefined}
+				/>
+			{/key}
 			<TabBar items={APP_TABS} current="/seasons" />
 		</div>
 	{/key}

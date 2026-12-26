@@ -18,7 +18,7 @@ interface GateOptions {
 	initialReady?: boolean;
 	/**
 	 * 화면을 그리는 사이 로그인한 계정이 바뀐 것을 알았을 때(#755, Q1-755a A). 기본 `seasons`: 문이 닫혀(`ready`가 거짓이 된다) 앞 계정의 화면을 그리지 않고 시즌 탭으로 replace.
-	 * `stay`: 저장이 없는 보기 화면(시즌 탭·다이어리 목록·더보기·남의 아지트 첫 화면)은 머문다. 그 화면이 이미 로그인 알림으로 다시 받는다
+	 * `stay`: 저장이 없는 보기 화면(시즌 탭·다이어리 목록·더보기)은 머문다. 화면이 계정 id로 `{#key}`를 걸어 지금 계정의 자료를 다시 받는다
 	 */
 	onSwitch?: 'seasons' | 'stay';
 }
@@ -38,6 +38,8 @@ export class AccountExit {
 	#pop = true;
 
 	constructor() {
+		// 화면이 사라지면 나가는 중 표시를 되돌린다(막지 않을 "나갈까요?" 확인이 계속 열려 있지 않게)
+		$effect(() => () => setLeavingForAccount(false));
 		$effect(() => {
 			if (!this.#leaving) return;
 			const stacked = this.#pop && Object.keys(page.state).some((k) => OVERLAY_KEYS.has(k));
@@ -53,6 +55,11 @@ export class AccountExit {
 				});
 			});
 		});
+	}
+
+	/** 나가는 중이다 */
+	get active(): boolean {
+		return this.#leaving;
 	}
 
 	start(pop = true): void {
@@ -75,6 +82,8 @@ export class SessionGate {
 		return this.#open && !this.#switched;
 	}
 	set ready(value: boolean) {
+		// 문이 닫힌 뒤 늦게 끝난 `run()`이 다시 열지 않는다(나가는 중)
+		if (value && this.#exit.active) return;
 		this.#open = value;
 		this.#account = value && auth.status === 'in' ? auth.userId : null;
 	}

@@ -38,7 +38,10 @@
 </svelte:head>
 
 {#if gate.ready}
-	<DiaryList onunauthorized={unauthorized} />
+	<!-- 다른 계정으로 바뀐 것을 알면 지금 계정으로 다시 받는다(#755 QA 4) -->
+	{#key auth.userId}
+		<DiaryList onunauthorized={unauthorized} />
+	{/key}
 	<TabBar items={APP_TABS} current="/diary" />
 {:else if gate.failed}
 	<Offline
