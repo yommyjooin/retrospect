@@ -52,7 +52,8 @@ function refused(outcome: AccountRefusal): ApiResult<never> {
 }
 
 /** `quietRefusal`: 저장을 누르지 않은 요청(연출 본 기록 등). 계정이 바뀌어 거절돼도 토스트를 띄우지 않는다(#755) */
-export type SendOptions = RequestOptions & { readonly quietRefusal?: boolean };
+/** `onRefusal`: 계정 거절(409 account_changed)을 받은 순간 한 번 부른다. 그 뒤 세션 확인을 기다리는 동안에는 서버가 답을 이미 준 것이라 "보내는 중"이 아니다(#454) */
+export type SendOptions = RequestOptions & { readonly quietRefusal?: boolean; readonly onRefusal?: () => void };
 
 /**
  * 요청을 보내고 결과를 돌려준다. 던지지 않는다(취소 신호로 멈춘 요청만 던진다).
@@ -64,7 +65,7 @@ export async function send<T>(
 	path: ApiPath,
 	sendOptions: SendOptions = {}
 ): Promise<ApiResult<T>> {
-	const { quietRefusal = false, ...rest } = sendOptions;
+	const { quietRefusal = false, onRefusal, ...rest } = sendOptions;
 	let options: RequestOptions = rest;
 	// 누른 때 화면이 아는 계정(#755). 요청이 나가는 때나 응답이 오는 때의 값이 아니다. 명시한 값(`options.account`)이 이긴다
 	const account = options.account !== undefined ? options.account : currentAccount();
@@ -80,7 +81,10 @@ export async function send<T>(
 		// 계정이 바뀐 줄 모르고 보낸 쓰기가 거절됐다(#755): 한 곳에서 확인하고 결과를 부르는 쪽이 이미 아는 모양으로 바꿔 돌려준다. 다시 보내지 않는다
 		if (res.status === 409 && errorCode(res.data) === 'account_changed' && typeof account === 'string') {
 			const handle = accountChangedHandler();
-			if (handle !== null) return refused(await handle(account, quietRefusal));
+			if (handle !== null) {
+				onRefusal?.();
+				return refused(await handle(account, quietRefusal));
+			}
 		}
 		// 세션이 끝났다: 받아 둔 목록을 비운다
 		if (res.status === 401) clearLists();

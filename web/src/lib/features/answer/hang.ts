@@ -120,7 +120,7 @@ export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): A
  * 답에 하는 일을 서버에 보낸다. 새 답은 POST, 나머지는 PATCH.
  * `account`: 누른 순간 화면이 아는 계정(#755). 누름과 이 호출 사이에 기다림이 있는 화면(마당 남기기)이 넘긴다. 없으면 부른 때 읽는다
  */
-export async function sendAnswer(action: AnswerAction, account?: string | null): Promise<AnswerResult> {
+export async function sendAnswer(action: AnswerAction, account?: string | null, onRefusal?: () => void): Promise<AnswerResult> {
 	const api = await startSession();
 	const res = await withTimeLimit((signal) =>
 		action.kind === 'leave'
@@ -128,13 +128,15 @@ export async function sendAnswer(action: AnswerAction, account?: string | null):
 					params: { code: action.code },
 					body: { question_id: action.questionId, body: clampAnswer(action.body) },
 					signal,
-					account
+					account,
+					onRefusal
 				})
 			: send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
 					params: { answer_id: action.answerId },
 					body: patchBodyOf(action),
 					signal,
-					account
+					account,
+					onRefusal
 				})
 	);
 	if (res.ok) {

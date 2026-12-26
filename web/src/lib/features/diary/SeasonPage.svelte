@@ -337,7 +337,7 @@
 	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string, kind: string) {
 		const h = ledger.begin(id, kind);
 		h.leave();
-		const res = await patchDiaryAnswer(id, p, before);
+		const res = await patchDiaryAnswer(id, p, before, undefined, () => h.arrived());
 		h.end();
 		return { res, h };
 	}
@@ -425,7 +425,7 @@
 			return;
 		}
 		h.leave();
-		const res = await deleteDiaryAnswer(t.answer.id, pressedAccount);
+		const res = await deleteDiaryAnswer(t.answer.id, pressedAccount, () => h.arrived());
 		h.end();
 		const windowOpen = () => alive && overlay?.kind === 'delete' && overlay.id === t.answer.id;
 		settle(

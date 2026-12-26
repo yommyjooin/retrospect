@@ -37,7 +37,8 @@ export async function patchDiaryAnswer(
 	answerId: string,
 	patch: AnswerPatchWire,
 	previousBody: string,
-	account?: string | null
+	account?: string | null,
+	onRefusal?: () => void
 ): Promise<ActionResult> {
 	const api = await startSession();
 	const res = await withTimeLimit((signal) =>
@@ -45,7 +46,8 @@ export async function patchDiaryAnswer(
 			params: { answer_id: answerId },
 			body: patch,
 			signal,
-			account
+			account,
+			onRefusal
 		})
 	);
 	if (res.ok) {
@@ -58,10 +60,10 @@ export async function patchDiaryAnswer(
 }
 
 /** 답 지우기(DELETE, 완전히 지운다) */
-export async function deleteDiaryAnswer(answerId: string, account?: string | null): Promise<ActionResult> {
+export async function deleteDiaryAnswer(answerId: string, account?: string | null, onRefusal?: () => void): Promise<ActionResult> {
 	const api = await startSession();
 	const res = await withTimeLimit((signal) =>
-		send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, signal, account })
+		send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, signal, account, onRefusal })
 	);
 	if (res.ok) return { kind: 'done', body: '', isPrivate: false };
 	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };

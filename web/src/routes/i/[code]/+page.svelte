@@ -1282,7 +1282,7 @@
 		const sentDelete = await data.write(
 			() => {
 				h.leave();
-				return deleteDiaryAnswer(own.id, pressedAccount);
+				return deleteDiaryAnswer(own.id, pressedAccount, () => h.arrived());
 			},
 			{ succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true }
 		);
@@ -1983,7 +1983,7 @@
 		const sent = await data.write(
 			() => {
 				h.leave();
-				return sendAnswer(action, sentAccount);
+				return sendAnswer(action, sentAccount, () => h.arrived());
 			},
 			{ blocked, succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true }
 		);
