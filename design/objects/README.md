@@ -553,3 +553,20 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wallpaper-balloon` 두둥실 풍선 벽지 — 벽지
 - `flooring-puzzle` 딱 맞춘 퍼즐 조각 바닥 — 바닥
 - 고친 것(묶음 25): `octopus`(편지 자리), `jukebox`(판과 음표 자리), `elephant`(꼬리), `school-desk`(다리 테두리)
+
+### 묶음 27 (2026-12-26)
+
+- `magic-hat` 깜짝 마술 모자 — 담기. 세로로 세 칸. 공개 전에는 천 아래로 귀 모양이 솟아 있고, 공개 후 토끼와 카드가 나온다 (배경 `festival`)
+- `beehive` 꿀이 흐르는 꿀벌 집 — 담기. 세로로 세 칸. 공개 후 문에 불이 켜지고 꿀이 흐르고 벌이 모인다 (배경 `spring-field`)
+- `compass` 길을 찾는 나침반 — 담기. 세로로 세 칸. 공개 후 뚜껑이 열리고 바늘이 보인다 (배경 `harbor`)
+- `hammock` 낮잠 자는 줄무늬 해먹 — 가구, 네 방향
+- `water-dispenser` 꼴꼴 물통 얹은 정수기 — 가구, 네 방향
+- `lemonade-stand` 새콤달콤 레모네이드 가게 — 가구, 네 방향
+- `giraffe` 목이 긴 아기 기린 — 동물 친구, 좌우만
+- `otter` 조개 안고 누운 수달 — 동물 친구, 좌우만
+- `onigiri` 김 두른 삼각 주먹밥 — 작은 소품, 탁자 위
+- `chocolate-bar` 은박 벗긴 판 초콜릿 — 작은 소품, 탁자 위
+- `key-rack` 열쇠 세 개 걸이판 — 벽 장식
+- `wallpaper-fish` 뻐끔뻐끔 물고기 벽지 — 벽지
+- `flooring-piano` 밟고 싶은 피아노 건반 바닥 — 바닥
+- 고친 것(묶음 26): `macaron`(두 껍질의 높이와 색), `ink-quill`(공개 전의 말아 둔 종이)
