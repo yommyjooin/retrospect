@@ -1,0 +1,32 @@
+{
+  "id": "picnic-basket",
+  "names": ["소풍 바구니", "체크 천 바구니"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "floor",
+  "size": [23, 19],
+  "anchor": [11, 17],
+  "footprint": [0.47, 0.31],
+  "colors": { "K": "#2B1A3A", "A": "#8A5A2B", "B": "#F0C987", "C": "#D9A24E", "D": "#FFFFFF", "E": "#E8485A", "F": "#C99A5E", "G": "#8C5A35" },
+  "rows": [
+    ".........KKKKK.........",
+    ".......KKAAAAAKK.......",
+    ".....KKAAAAAAAAAKK.....",
+    "....KAAAKKKKKKKAAAK....",
+    "...KABBBK......KAAAK...",
+    "...KABBBKKKKKK..KAAK...",
+    "...KACCCKDEDDEKKKKAK...",
+    ".KKEDCCCEEDEEDDEDDEDK..",
+    "KDEEDCCCEEDEEDDEDDEDDK.",
+    "KFDDECCCDDEDDEEDEEDEEGK",
+    ".KFFDEEDEEDEEDDEDDEDGK.",
+    ".KFFGFFGFFGFFGGEDDEGGK.",
+    ".KGGFGGFGGFGGFFGEEDFFK.",
+    ".KGGFGGFGGFGGFFGFEGFFK.",
+    ".KFFGFFGFFGFFGGFGGFGGK.",
+    ".KGGFGGFGGFGGFFGFFGFFK.",
+    "..KGFGGFGGFGGFFGFFGFK..",
+    "..KFGFFGFFGFFGGFGGFGK..",
+    "...KKKKKKKKKKKKKKKKK..."
+  ]
+}

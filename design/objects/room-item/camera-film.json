@@ -1,0 +1,25 @@
+{
+  "id": "camera-film",
+  "names": ["필름 카메라", "작은 카메라"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [16, 12],
+  "anchor": [8, 9],
+  "footprint": [0.3, 0.15],
+  "colors": { "K": "#2B1A3A", "A": "#C9CCEB", "B": "#E8485A", "C": "#8E97B8", "D": "#3A3450", "E": "#2B2840", "F": "#FFE08A", "G": "#FFFFFF", "H": "#3E7FC6" },
+  "rows": [
+    ".....KKKKKK.....",
+    "..KKKAAAAAAK....",
+    ".KBBKAAAAAAKKKK.",
+    "KAAAAAAAAAAAAAAK",
+    "KAAAAACCCCAAAAAK",
+    "KDDDDCEEEECDFFDK",
+    "KDDDCEEGHEECDDDK",
+    "KDDDCEHHHHECDDDK",
+    "KDDDCEEHHEECDDDK",
+    "KDDDDCEEEECDDDDK",
+    "KDDDDDCCCCDDDDDK",
+    ".KKKKKKKKKKKKKK."
+  ]
+}
