@@ -1,0 +1,33 @@
+{
+  "id": "magnet",
+  "names": ["찰싹 달라붙는 말굽 자석", "자석"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 21],
+  "anchor": [10, 20],
+  "colors": { "K": "#2B1A3A", "A": "#F0505A", "B": "#B82C40", "C": "#FFB0A8", "D": "#FFFFFF", "E": "#C8CCDC" },
+  "rows": [
+    ".......KKKKKK.......",
+    ".....KKAAAAAAKK.....",
+    "....KAAAAAAAABBK....",
+    "...KAAAAAAAAABBBK...",
+    "..KAAAAAAAAAABBBBK..",
+    ".KAAACAAAAAAABBBBBK.",
+    ".KAACAAAAKKAABBBBBK.",
+    "KAAACAAKK..KKBBBBBBK",
+    "KAACAAAK....KBBBBBBK",
+    "KAAAAAK......KBBBBBK",
+    "KAAAAAK......KBBBBBK",
+    "KAAAAAK......KBBBBBK",
+    "KAAAAAK......KBBBBBK",
+    "KAAAAAK......KBBBBBK",
+    "KAAAAAK......KBBBBBK",
+    "KDDDDDK......KEEEEEK",
+    "KDDDDDK......KEEEEEK",
+    "KDDDDDK......KEEEEEK",
+    "KDDDDDK......KEEEEEK",
+    "KDDDDDK......KEEEEEK",
+    ".KKKKK........KKKKK."
+  ]
+}
