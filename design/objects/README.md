@@ -191,3 +191,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `mushroom-lamp` 버섯 조명 — 조명, 탁자 위
 - `wall-shelf` 작은 벽 선반 — 벽 장식
 - `umbrella-stand` 우산꽂이 — 작은 소품
+
+### 묶음 7 (2026-12-26)
+
+- `sailboat` 돛단배 — 걸기. 공개 후 해가 뜨고 깃발이 오른다
+- `suitcase` 여행 가방 — 담기. 가로로 세 칸. 공개 후 가방이 열린다
+- `wallpaper-tartan` 초록 격자 벽지 — 벽지
+- `curtain-forest` 숲색 별 커튼 — 커튼
+- `window-village` 눈 오는 마을 창 — 창밖 풍경
+- `rug-star` 별 러그 — 바닥
+- `fireplace` 벽돌 벽난로 — 가구, 불빛
+- `piano` 갈색 피아노 — 가구
+- `penguin` 목도리 펭귄 — 동물 친구
+- `camera-film` 필름 카메라 — 작은 소품, 탁자 위
+- `picnic-basket` 소풍 바구니 — 작은 소품
+- `mirror-round` 금테 거울 — 벽 장식
