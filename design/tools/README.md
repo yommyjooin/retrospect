@@ -9,3 +9,12 @@ python design/tools/check.py design/current/*.html --shots /tmp/shots  # 점검 
 ```
 점검 항목: 콘솔 오류, 48px 미만 터치 대상, 13px 미만 글자, WCAG AA 대비. 하나라도 있으면 종료 코드 1.
 숫자로 판정되는 것만 본다. "흥미로운가, 원칙에 맞나"는 사람·에이전트가 스크린샷으로 본다.
+
+## 오브제 공방
+
+```
+python design/tools/objects_check.py                        # 그림 데이터 점검(표준 라이브러리만)
+python design/tools/objects_check.py --self-test            # objects_fixtures/의 틀린 파일을 잡는지
+python design/tools/objects_preview.py -o /tmp/objects.html # 미리보기 한 장(node 22.18 이상 필요)
+```
+점검 항목: 줄 길이, 모르는 색 글자, 구역 겹침, 기준점, 같은 id, 장식이 구역 밖이나 허공에 있는지. 형식은 `../objects/README.md`.

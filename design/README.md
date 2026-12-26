@@ -8,6 +8,7 @@
 |---|---|---|
 | `current/` | 지금 진행 중인 안(a4). 공통 CSS `a4-base.css` + 화면 묶음별 `.html`·`.md` | designer가 고친다. 고치면 `tools/check.py`를 돌린다 |
 | `explorations/<날짜>-<주제>/` | 지난 탐색. 대표 반응은 `docs/design/README.md` | 읽기 전용. 고치지 않고 새 탐색은 새 폴더 |
+| `objects/` | 시즌 오브제와 방 물건의 픽셀 그림 데이터(JSON) | 형식과 목록은 `objects/README.md`. 고치면 `tools/objects_check.py`를 돌린다 |
 | `tools/` | 점검·스크린샷 도구 | 사람과 에이전트가 같은 명령으로 쓴다 |
 
 ## 시안 파일 규칙

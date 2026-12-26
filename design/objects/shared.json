@@ -1,0 +1,46 @@
+{
+  "note": "모든 시즌 오브제가 함께 쓰는 값: 시즌 색, 무늬, 방식별 장식. 출처 design/current/a4-objects.html",
+  "slots": ["acc", "acc2", "acc3", "pat", "frost", "frost2", "ribbon", "pattern"],
+  "palettes": {
+    "fir": { "name": "전나무", "acc": "#D7263D", "acc2": "#9E1B2E", "acc3": "#F06A7A", "pat": "#FFF6EC", "frost": "#FFF7EE", "frost2": "#E6D9C8", "ribbon": "#D7263D" },
+    "night": { "name": "밤", "acc": "#FF8A1F", "acc2": "#B85A0E", "acc3": "#FFB870", "pat": "#22306B", "frost": "#3A4C9A", "frost2": "#283673", "ribbon": "#F5C842" },
+    "berry": { "name": "딸기", "acc": "#E2557F", "acc2": "#A8325A", "acc3": "#F79AB6", "pat": "#FFFFFF", "frost": "#FFD9E4", "frost2": "#F2B3C8", "ribbon": "#E2557F" }
+  },
+  "patterns": ["check", "dots", "stripe"],
+  "ornamentColors": {
+    "K": "#1B1530",
+    "W": "#FFFFFF",
+    "w": "#C9CCEB",
+    "R": "#D7263D",
+    "open": ["#F5C842", "#7FD4FF", "#FF8FA0", "#9EE6A0", "#FFB870", "#C9A8F0"]
+  },
+  "methods": {
+    "hang": {
+      "name": "걸기",
+      "stem": "#B07A4A",
+      "stages": [
+        { "stem": 2, "before": ["WWWWW", "WwWwW", "WWRWW", "WWWWW"], "after": [".CCC.", "WCCCW", "WwCwW", "WWWWW"] },
+        { "stem": 1, "before": ["WWWW", "WRwW", "WWWW"], "after": ["CCCC", "WCCW", "WWWW"] },
+        { "stem": 1, "before": ["WRW", "WWW"], "after": ["CCC", "WWW"] }
+      ]
+    },
+    "stick": {
+      "name": "꽂기",
+      "stem": "#C9A06A",
+      "stages": [
+        { "stem": 4, "before": ["WWWW", "WWRW", "WWWW"], "after": ["CCCC", "CWWC", "CCCC"] },
+        { "stem": 3, "before": ["WWW", "WRW"], "after": ["CCC", "CWC"] },
+        { "stem": 2, "before": ["WR", "WW"], "after": ["CC", "CW"] }
+      ]
+    },
+    "put": {
+      "name": "담기",
+      "stem": "#C9A06A",
+      "stages": [
+        { "stem": 0, "before": ["WWWWW", "WwRwW", "WWWWW"], "after": ["CCCCC", "CWWWC", "CCCCC"] },
+        { "stem": 0, "before": ["WWWW", "WRwW"], "after": ["CCCC", "CWWC"] },
+        { "stem": 0, "before": ["WWW", "WRW"], "after": ["CCC", "CWC"] }
+      ]
+    }
+  }
+}

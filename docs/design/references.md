@@ -671,3 +671,22 @@
 - URL: https://medium.com/kitfox-games/designing-for-coziness-d33d2519a59e · https://www.gamesradar.com/video-game-animals-stray-ghost-of-tsushima
 - 가져올 점: 배경 동물은 "있는 것만으로" 세계가 살아 있게 한다. 안전·부드러움·풍성함이 아늑함이다. 우리는 눌러야 하는 것이 아니라 보는 것만으로 되는 배경으로 둔다.
 - 피할 점: 동물 행동을 많이 관리하는 큰 시스템(우리는 규칙표 하나). 소리로 알리기(소리 없음). 배경에 목표·수집을 붙이는 것.
+
+## 12-26 오브제 공방 (시즌 오브제와 방 물건 그림)
+
+그림은 모두 새로 그렸다. 아래에서는 원리만 가져왔다. 검색 결과 요약으로만 확인했고 원문 그림은 쓰지 않았다.
+
+### R-1. 아이소메트릭 픽셀 그림 기초 (Pixel Parmesan, Slynyrd Pixelblog 54)
+- URL: https://pixelparmesan.com/fundamentals-of-isometric-pixel-art/ · https://www.slynyrd.com/blog/2025/1/23/pixelblog-54-isometric-pixel-art
+- 가져올 점: 가로 2칸에 세로 1칸인 기울기. 우리 방 바닥(30:15)과 같아서 방 물건이 바닥에 맞는다.
+- 피할 점: 방 그림과 다른 각도로 그린 물건을 섞는 것.
+
+### R-2. 작은 픽셀 그림 순서 (Adobe "How to make pixel art")
+- URL: https://www.adobe.com/uk/products/firefly/discover/how-to-make-pixel-art.html
+- 가져올 점: 윤곽을 먼저 정하고 1칸 테두리를 두른다. 빛은 한 방향(왼쪽 위)에서만 온다.
+- 피할 점: 작은 크기에서 뭉개지는 자잘한 무늬. 첫 담요 시안이 체크 무늬 때문에 덤불로 보여 걸이에 넌 모양으로 바꿨다.
+
+### R-3. 방 꾸미기 게임의 물건 갈래 (Cozy Interiors, Cozy Home Designer 상점 설명)
+- URL: https://store.steampowered.com/app/4553170/Cozy_Interiors/
+- 가져올 점: 가구만이 아니라 벽 장식, 조명, 러그, 식물, 동물로 갈래를 넓힌다.
+- 피할 점: 물건 개수 자랑, 도감 채우기, 희귀 등급. 물건 그림은 가져오지 않는다.
