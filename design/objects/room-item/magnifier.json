@@ -1,0 +1,31 @@
+{
+  "id": "magnifier",
+  "names": ["작은 것도 크게 돋보기", "돋보기"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 19],
+  "anchor": [11, 17],
+  "colors": { "K": "#2B1A3A", "A": "#F5C842", "B": "#CDE8FA", "C": "#FFFFFF", "D": "#9CCBF0", "E": "#C98A4B" },
+  "rows": [
+    "......KKKKK...........",
+    "....KKAAAAAKK.........",
+    "...KAAAKKKAAAK........",
+    "..KAAKKBBCKKAAK.......",
+    ".KAAKBBBCCBBKAAK......",
+    ".KAKBBBCCBBBBKAK......",
+    "KAAKBBCCBBBBDKAAK.....",
+    "KAKBBCCBBBBDDDKAK.....",
+    "KAKBCCBBBBDDDDKAK.....",
+    "KAKCCBBBBDDDDDKAK.....",
+    "KAAKBBBBDDDDDKAAK.....",
+    ".KAKBBBDDDDDDKAK......",
+    ".KAAKBDDDDDDKAAK......",
+    "..KAAKKDDDKKAAKEK.....",
+    "...KAAAKKKAAAKEEEKK...",
+    "....KKAAAAAKK.KEEEEK..",
+    "......KKKKK....KKEEEK.",
+    ".................KEEEK",
+    "..................KKK."
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "sushi",
+  "names": ["한입에 쏙 초밥 두 점", "초밥"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 17],
+  "anchor": [10, 15],
+  "colors": { "K": "#2B1A3A", "A": "#FF8A5A", "B": "#2A3F4E", "C": "#FFD8C0", "D": "#FFE27A", "E": "#F5C04A", "F": "#FFFFFF", "G": "#D6D0E2", "H": "#E8B878", "I": "#C98A4B", "J": "#94602E" },
+  "rows": [
+    ".....K........KKK....",
+    "..KKKAKKK...KKBBBKK..",
+    ".KAACAAACK.KDDBBBDDK.",
+    "KCAAACAAACKDDDBBBDDDK",
+    "KACAAACAAAKEEEBBBEEEK",
+    "KAACAAACAAKEEEBBBEEEK",
+    "KAAACKAACAKEEEBBBEEEK",
+    "KCKKKFKKKCKEKKBBBKKEK",
+    "KKGFFFFGFKKKGFBBBGFKK",
+    "KFFFFGFFFFKFFFBBBFFFK",
+    ".KFGFFFFGKKKFGBBBFGK.",
+    "KHKKKKKKKHHHKKKKKKKHK",
+    "KIIIIIIIIIIIIIIIIIIIK",
+    "KIIIIIIIIIIIIIIIIIIIK",
+    ".KKKKKKKKKKKKKKKKKKK.",
+    "..KJJJK.......KJJJK..",
+    "...KKK.........KKK..."
+  ]
+}

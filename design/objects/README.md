@@ -747,3 +747,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `tennis-racket` 통통 튀는 테니스 라켓 — 벽 장식
 - `wallpaper-umbrella` 토독토독 우산 벽지 — 벽지
 - `flooring-mosaic` 조각조각 모자이크 바닥 — 바닥
+
+### 묶음 39 (2026-12-26)
+
+- `moon-swing` 별밤에 흔들흔들 초승달 그네 — 걸기. 세로로 세 칸. 공개 후 달이 노랗게 빛나고 줄에 꽃이 핀다 (배경 `snow-mountain`)
+- `coral-reef` 알록달록 깨어나는 산호초 — 담기. 세로로 세 칸. 공개 후 산호에 색이 들고 물고기 셋이 온다 (배경 `undersea`)
+- `waterfall` 무지개 걸리는 숲속 폭포 — 담기. 세로로 세 칸. 공개 후 물줄기가 넓어지고 무지개가 뜬다 (배경 `spring-field`)
+- `theater-seats` 불이 꺼지면 시작 영화관 의자 — 가구, 네 방향
+- `ticket-booth` 한 장 주세요 꼬마 매표소 — 가구, 네 방향. 값은 적지 않는다
+- `recycle-bins` 가지런히 나누는 분리수거함 — 가구, 네 방향. 캔, 병, 종이
+- `rhino` 쿵쿵 걷는 코뿔소 — 동물 친구
+- `pelican` 부리 가득 담는 펠리컨 — 동물 친구
+- `sushi` 한입에 쏙 초밥 두 점 — 작은 소품, 탁자 위
+- `magnifier` 작은 것도 크게 돋보기 — 작은 소품, 탁자 위
+- `thermometer` 오늘은 몇 도 나무 온도계 — 벽 장식
+- `wallpaper-apple` 아삭아삭 사과 벽지 — 벽지
+- `flooring-argyle` 마름모 줄지은 아가일 바닥 — 바닥
