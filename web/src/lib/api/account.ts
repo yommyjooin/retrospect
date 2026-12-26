@@ -9,6 +9,7 @@
  */
 export class AccountBinding {
 	#id: string | null;
+	#ended = false;
 
 	constructor(id: string | null = null) {
 		this.#id = id;
@@ -17,6 +18,19 @@ export class AccountBinding {
 	/** 묶인 계정 id. 비어 있으면 null */
 	get id(): string | null {
 		return this.#id;
+	}
+
+	/** 이 묶음이 보낸 쓰기가 서버의 401을 받았다: 이 계정의 로그인은 끝났다 */
+	get ended(): boolean {
+		return this.#ended;
+	}
+
+	/**
+	 * 서버의 401을 받았다(#755). 어느 화면이 보냈든 이 묶음으로는 더 보내지 않는다(로컬 401): 로그아웃을 안 뒤 쿠키가 다른 계정의 것이 되어도 앞 계정으로 보내지 않는다.
+	 * 다시 로그인하면 화면이 새 묶음을 만든다(`followAccount`)
+	 */
+	end(): void {
+		this.#ended = true;
 	}
 
 	/** 비어 있을 때만 채운다. 이미 있으면 바꾸지 않는다 */

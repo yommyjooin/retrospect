@@ -20,6 +20,7 @@
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { AccountExit } from './session-gate.svelte';
 	import {
 		auth,
@@ -156,6 +157,22 @@
 			// 시트를 닫는 길은 하나다: 다른 탭 알림의 `closeSheet()`가 이미 닫는 중이면 그쪽이 맡는다(뒤로 두 번 가지 않는다, #755 QA 2)
 			if (!sheetClosing) accountExit.start(pushed);
 		}
+	});
+
+	// 시트가 이미 열린 채 이 화면이 열렸고 그사이 다른 탭의 로그인을 알았다(앞 화면이 로그인 전 모습이 되어 시트를 넘겨주는 동안 새 계정이 확인된 경우, #755):
+	// 이 탭은 이미 로그인했다. 로그인이 할 일은 끝났으니 시트를 닫고 시즌 탭으로 간다. 시트가 나타날 때 한 번만 본다(번호 확인을 마치고 시트 안에서 이어 가는 길은 건드리지 않는다)
+	let judgedLogin = false;
+	$effect(() => {
+		const l = page.state.login;
+		if (l === undefined) {
+			judgedLogin = false;
+			return;
+		}
+		if (judgedLogin) return;
+		judgedLogin = true;
+		untrack(() => {
+			if (auth.status === 'in' && l.start !== 'nickname' && !sheetClosing && !leavingForAccount()) closeSheet();
+		});
 	});
 
 	// 다른 탭의 로그인을 따라갔다: 열린 로그인 시트는 닫는다(이미 로그인됐다)

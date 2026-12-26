@@ -303,6 +303,8 @@ export async function awaitRunningCheck(untilEnd = false): Promise<'in' | 'out' 
 			if (runningCheck() === waiting) break;
 		}
 	}
+	// 기다린 확인이 실패로 끝났다: 로그인함이던 탭도 `failed`다(`untilEnd`: 계정을 확인하려던 호출이 읽는다, #755)
+	if (untilEnd && current.lost) return 'failed';
 	if (auth.status === 'in') return 'in';
 	// 실패 먼저: 실패로 끝난 확인을 로그인 전으로 읽지 않는다(`unknown`인데 정하지 못한 중단도 실패 갈래)
 	if (current.lost || auth.checkFailed || auth.status === 'unknown') return 'failed';
@@ -369,6 +371,8 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
 export function markLoggedOut(): void {
+	// 이미 로그인 전이다(#755): 다시 적지 않는다. 같은 일을 또 적으면 상태 세대가 올라 도는 확인(다른 탭 로그인을 따라가는 확인)의 응답이 늦은 것으로 버려진다
+	if (auth.status === 'out') return;
 	// 받아 둔 목록(시즌 탭·다이어리·내 아지트)은 앞 계정 것이다(list-cache.ts)
 	clearLists();
 	stateGen += 1;

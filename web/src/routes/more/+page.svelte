@@ -14,6 +14,7 @@
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Loading from '#lib/ui/Loading.svelte';
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../app-tabs';
 
@@ -63,3 +64,5 @@
 {:else}
 	<Loading dots={1000} background="var(--paper)" />
 {/if}
+<!-- 계정이 바뀌어 처리하지 못했다는 토스트(W-755a)가 이 화면에서 보인다(#755) -->
+<NoticeToast />

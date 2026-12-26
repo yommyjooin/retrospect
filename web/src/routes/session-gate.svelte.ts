@@ -37,6 +37,8 @@ export class AccountExit {
 	#leaving = $state(false);
 	/** 위 칸을 돌아가는가. 시트가 이 화면 자신의 기록 칸에 실려 있으면(`pushState`가 아니라 바꿔 넣은 상태) 돌아가지 않는다 */
 	#pop = true;
+	/** 시즌 탭으로 주소를 바꾸는 중 */
+	#going = false;
 
 	constructor() {
 		// 화면이 사라지면 나가는 중 표시를 되돌린다(막지 않을 "나갈까요?" 확인이 계속 열려 있지 않게)
@@ -49,8 +51,12 @@ export class AccountExit {
 					history.back();
 					return;
 				}
-				this.#leaving = false;
+				// 주소를 바꾸는 동안에도 나가는 중이다: 앞 화면이 시트를 다시 그리지 않는다(`active`). 주소가 바뀌면 `page.state`가 바뀌어 효과가 또 돌므로 한 번만 보낸다
+				if (this.#going) return;
+				this.#going = true;
 				void goto(resolve('/seasons'), { replaceState: true }).finally(() => {
+					this.#going = false;
+					this.#leaving = false;
 					setLeavingForAccount(false);
 					releaseDeferredToast();
 				});
@@ -98,7 +104,7 @@ export class SessionGate {
 	 * 앞 계정의 화면이 새 계정의 자료로 한 번도 다시 그려지지 않는다(#755)
 	 */
 	get ready(): boolean {
-		return this.#open && !this.#switched && !this.#settling;
+		return this.#open && !this.#moved && !this.#settling;
 	}
 	set ready(value: boolean) {
 		// 문이 닫힌 뒤 늦게 끝난 `run()`이 다시 열지 않는다(나가는 중)
@@ -135,7 +141,9 @@ export class SessionGate {
 		// 머무는 화면(#755): 계정이 바뀌면 위 시트를 닫고(기록 칸을 하나씩 돌아감) 지금 계정으로 새로 연다
 		$effect(() => {
 			if (this.#options.onSwitch !== 'stay' || !this.#open) return;
-			if (!this.#settling && !this.#moved) return;
+			// `#settling`은 이 효과가 쓰는 값이라 읽어도 의존으로 잡지 않는다(잡으면 기록 칸을 돌아가기 전에 효과가 또 돌아 두 칸을 돌아간다). 칸 하나를 돌아가면 `page.state`가 바뀌어 효과가 다시 돈다
+			const settling = untrack(() => this.#settling);
+			if (!settling && !this.#moved) return;
 			const stacked = Object.keys(page.state).some((k) => OVERLAY_KEYS.has(k));
 			untrack(() => {
 				if (stacked) {
@@ -182,9 +190,16 @@ export class SessionGate {
 				this.ready = true;
 				return;
 			}
+			// 불러오는 사이 다른 계정이 확인됐다: 불러온 것은 앞 계정의 자료다. 열지 않고 지금 계정으로 나간다(시즌 탭) 또는 다시 연다(머무는 화면)(#755)
+			const started = auth.userId;
 			return (async () => {
 				const go = await onIn();
 				if (go === false || !here()) return;
+				if (auth.status === 'in' && auth.userId !== null && auth.userId !== started) {
+					if (this.#options.onSwitch === 'stay') return this.#decide(here, retry);
+					this.#exit.start();
+					return;
+				}
 				this.ready = true;
 			})();
 		}

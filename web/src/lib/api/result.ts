@@ -72,11 +72,13 @@ export type AccountlessPath = Extract<ApiPath, `/auth/${string}`>;
 
 /**
  * 묶인 계정과 지금 계정을 견준다(#755). 맞으면 보낼 계정 id를, 아니면 보내지 않고 이미 있는 갈래의 결과를 돌려준다.
+ * - 묶음이 401을 받은 적이 있으면 보내지 않고 401로 끝난다(로그아웃이 확인됐다)
  * - 지금 계정을 모르면(`now` 없음) 확인을 한 번 거친다: 로그아웃이 확인된 때만 401, 확인이 실패하면 보통의 서버 오류 줄이다(글은 그대로)
  * - 묶음이 비어 있으면 지금 계정으로 채운다(로그인이 확인된 때 한 번)
  * - 다르면 거절 처리(토스트·이동)를 부르고 `stale_session`(다른 계정) 또는 그 확인 결과로 끝낸다
  */
 async function bound(binding: AccountBinding, quiet: boolean): Promise<string | ApiResult<never>> {
+	if (binding.ended) return refused('out');
 	let now = currentAccount();
 	if (now === null) {
 		const settled = await settleAccount();
@@ -133,6 +135,8 @@ export async function send<T>(
 			// 상태도 화면도 바꾸지 않게 로그아웃으로 이어지는 401로 돌려주지 않는다: 끊긴 요청과 같은 모양
 			return { ok: false, status: 0, error: 'stale_session', retryAfter: null };
 		}
+		// 묶인 쓰기의 401: 이 계정의 로그인은 끝났다. 그 묶음으로는 더 보내지 않는다(어느 화면이 보냈든)
+		if (res.status === 401 && binding !== undefined && account !== null) binding.end();
 		// 5xx는 오류 보고로 모은다: 서버 경로 틀·상태·X-Request-Id만(web-client-auth.md 7-1 1). 4xx는 정상 흐름이다
 		if (res.status >= 500) reportApiFailure(path, res.status, res.headers.get('X-Request-Id'));
 		if (res.ok) return { ok: true, status: res.status, data: res.data as T };

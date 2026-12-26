@@ -1050,6 +1050,8 @@
 		const own = (answerId === null ? undefined : myAnswers.find((a) => a.id === answerId && a.questionId === questionId)) ?? myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
 		const store = await drafts();
+		// 기기의 글이 이 탭이 아는 계정의 글이 아니다(#755 "글쓰기를 열 때 기기의 글"): 보이지 않고 열지도 않은 채 세션을 먼저 확인한다
+		if ((await verifyDeviceText(store, code, questionId)) === 'stop') return null;
 		// 로그인 시트를 연 채 새로고침(03 #506): 세션이 없어 서버의 내 답을 모른다. 고치기 저장분으로 불러온 고치기를 다시 연다.
 		// 서버 본문·나만 보기 여부는 로그인이 끝난 뒤 받는다(afterLogin). 그 전에는 보내지 않는다(로그인 시트가 위에 있다)
 		if (own === null && view === 'edit' && !closed && auth.status !== 'in') {
@@ -1098,12 +1100,42 @@
 	}
 
 	/**
+	 * 글쓰기를 열기 전에 기기의 글의 주인을 본다(#755). 이 탭이 계정을 아는데(로그인함) 그 질문의 비지 않은 글의 주인이 다른 계정이면 글을 보이지 않고 세션을 확인한다. 확인 전에는 지우지 않는다.
+	 * - 다른 계정: 열지 않는다(확인이 이미 "일어난 일" 14를 시작했다). 글은 남는다: 확인된 계정이 주인이면 다음에 열 때 보인다
+	 * - 같은 계정: 그 글 없이 연다. 이때 지운다
+	 * - 로그아웃(401): 열지 않는다(로그인이 끝난 때의 처리). 글은 남는다
+	 * - 확인 실패: 열지 않는다. 토스트 + 다시 시도. 글은 남는다
+	 * 이 탭이 계정을 모르는 때는 묻지 않는다(그 기기가 마지막으로 안 계정의 글이 보인다: 알려진 예외, #854)
+	 */
+	async function verifyDeviceText(store: Awaited<ReturnType<typeof drafts>>, code: string, questionId: string): Promise<'open' | 'stop'> {
+		const known = auth.status === 'in' ? auth.userId : null;
+		if (known === null) return 'open';
+		const ats = [{ code, questionId }, { code, questionId, edit: true }];
+		await Promise.all(ats.map((at) => store.load(at)));
+		const others = ats.filter((at) => {
+			const id = store.ownerOfDraft(at);
+			return typeof id === 'string' && id !== known;
+		});
+		if (others.length === 0) return 'open';
+		const logouts = auth.tabLogouts;
+		const end = await awaitRunningCheck(true);
+		if (auth.tabLogouts !== logouts) return 'stop';
+		if (end === 'failed') {
+			retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'writer', questionId };
+			return 'stop';
+		}
+		if (end === 'out' || auth.userId !== known) return 'stop';
+		for (const at of others) await store.discard(at);
+		return 'open';
+	}
+
+	/**
 	 * 쓰던 글을 불러온다. 주인이 이 계정이 아닌 글은 앞 계정의 글이라 보이지 않고 지운다(#754·#757: 로그인 때 남의 글은 지운다).
 	 * 남기면 이어 쓴 글의 주인이 앞 계정으로 남아 보낼 수 없다(#755)
 	 */
 	async function ownDraft(store: Awaited<ReturnType<typeof drafts>>, at: { code: string; questionId: string; edit?: boolean }) {
 		const d = await store.load(at);
-		if (d !== null && !isBlankAnswer(d.body) && d.ownerUserId !== null && auth.userId !== null && d.ownerUserId !== auth.userId) {
+		if (d !== null && !isBlankAnswer(d.body) && d.ownerUserId !== null && auth.status === 'in' && auth.userId !== null && d.ownerUserId !== auth.userId) {
 			await store.discard(at);
 			return null;
 		}
@@ -1601,7 +1633,7 @@
 		(auth.status === 'unknown' && !auth.checkFailed) || (auth.status === 'out' && isCheckRunning());
 
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
-	let retryToast = $state<{ text: string; key: number; retry?: 'summary' } | null>(null);
+	let retryToast = $state<{ text: string; key: number; retry?: 'summary' | 'writer'; questionId?: string } | null>(null);
 	/** 읽기 시트의 로그인 링크가 확인을 기다리는 중(없으면 `null`). 읽기 시트를 닫으면 취소한다: 확인 결과로 로그인 시트를 열지 않는다(flows 1-C, #626) */
 	let readWait: AbortController | null = null;
 	$effect(() => {
@@ -1956,7 +1988,8 @@
 		if (!(sent.kind === 'done' && sent.value.kind === 'done')) busy = false;
 		if (sent.kind === 'blocked') {
 			pending = null;
-			orphan = { toast: false, keepSheet: true };
+			// 누른 저장이 글의 주인이 다른 계정이라 나가지 않았다: 저장하지 못했다는 토스트(W-755a)
+			orphan = { toast: false, changed: true, keepSheet: true };
 			return;
 		}
 		if (sent.kind === 'stale') {
@@ -2317,7 +2350,7 @@
 	 * 쓰던 글·열린 답의 주인이 지금 계정이 아니다(#754 12·14·15·16, "글의 주인" 표): 앞 계정의 글을 모두 지우고 보내지 않는다. 글쓰기까지 닫는다.
 	 * 마당은 새로 로그인한 계정으로 다시 받는다(03 #506). 토스트는 이 탭에서 로그인했을 때만(12·16), 다른 탭·세션 확인이 알려 준 15·14는 없다
 	 */
-	async function leaveOtherAccount(opts: { toast: boolean; keepSheet: boolean }) {
+	async function leaveOtherAccount(opts: { toast: boolean; changed?: boolean; keepSheet: boolean }) {
 		orphan = null;
 		if (!writer || !season) return;
 		const code = season.code;
@@ -2335,13 +2368,14 @@
 		else backToYard();
 		await refreshViewer(code, true, true);
 		if (opts.toast) notice(authMessages.loggedIn);
+		else if (opts.changed === true) notice(authMessages.accountChanged);
 	}
 
 	/**
 	 * 글의 주인이 지금 계정이 아니라서 글쓰기를 닫아야 하는 자리(#754). 로그인 알림(`onDraftsLogin`)과 보내기 직전 견주기가 적고, 효과 하나가 로그인 시트가 닫힌 뒤 닫는다.
 	 * 시트가 열려 있는 동안은 두고 본다(시트의 마무리가 `afterLogin`이다)
 	 */
-	let orphan = $state<{ toast: boolean; keepSheet: boolean } | null>(null);
+	let orphan = $state<{ toast: boolean; changed?: boolean; keepSheet: boolean } | null>(null);
 	/** 이 글쓰기를 연 때의 계정(없으면 null). 내 답 읽기·고치기의 주인이다: 그 답은 이 계정의 것이다("글의 주인" 표) */
 	let writerOwner: string | null = null;
 	let writerKey = '';
@@ -2380,8 +2414,10 @@
 			sessionLost = false;
 			if (!writer) return;
 			const toast = from === 'this-tab';
+			// 누른 동작이 확인을 기다리는 중에 다른 계정으로 확인됐다: 저장하지 못했다는 토스트(W-755a)
+			const changed = from === 'check' && (actionInFlight || waiting !== null);
 			orphanDecision = textIsOtherAccounts(userId).then((other) => {
-				if (other) orphan = { toast, keepSheet: from === 'other-tab' };
+				if (other) orphan = { toast, changed, keepSheet: from === 'other-tab' };
 			});
 		})
 	);
@@ -2847,8 +2883,10 @@
 		onclick: () => {
 			// 누르는 순간 닫는다(누른 버튼에 포커스가 남아 시간이 멈추므로 부르는 쪽이 닫는다). 다시 실패하면 새 key로 다시 나온다
 			const summary = retryToast?.retry === 'summary';
+			const writerQ = retryToast?.retry === 'writer' ? season?.questions.find((q) => q.id === retryToast?.questionId) : undefined;
 			retryToast = null;
 			if (summary && season) void receiveSummary(season.code);
+			else if (writerQ) void openWriter(writerQ);
 			else void pressReadLogin();
 		}
 	}}

@@ -45,7 +45,7 @@ export function followAccount(binding: AccountBinding, id: string): AccountBindi
 		binding.fill(id);
 		return binding;
 	}
-	return binding.id === id ? binding : new AccountBinding(id);
+	return binding.id === id && !binding.ended ? binding : new AccountBinding(id);
 }
 
 /** 묶음이 비어 있고 지금 계정이 확인됐으면 채운다(불러오기를 시작할 때, #755) */
