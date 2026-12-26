@@ -1,0 +1,40 @@
+{
+  "id": "lava-lamp",
+  "names": ["분홍 라바 램프", "몽글몽글 램프"],
+  "kind": "room-item",
+  "category": "light",
+  "place": "table",
+  "size": [11, 23],
+  "anchor": [5, 20],
+  "glow": {
+    "at": [5.4, 10.600000000000001],
+    "radius": 20,
+    "color": "#FF9AB5"
+  },
+  "colors": { "K": "#2B1A3A", "A": "#8E97B8", "B": "#F28BA8", "C": "#FFC9DA", "D": "#E8485A", "E": "#C8283B", "F": "#D9DDEB" },
+  "rows": [
+    "....KKKK...",
+    "...KAAAAK..",
+    "..KAAAAAK..",
+    "..KAAAAAK..",
+    "...KBBBBK..",
+    "..KCBDBBK..",
+    "..KCDDDBBK.",
+    "..KCDDDBBK.",
+    "..KCDDDBBK.",
+    ".KCCBBBBBK.",
+    ".KCCBBBBBK.",
+    ".KCCBDDDDBK",
+    ".KCCBDDDDBK",
+    "KCCCBEDDBBK",
+    ".KCEEEEBBBK",
+    ".KCEEEEEBBK",
+    ".KCCEEEBBK.",
+    "..KCBBBBBK.",
+    "..KFFAAAAK.",
+    ".KFFFAAAAK.",
+    ".KFFFAAAAAK",
+    ".KFFFAAAAAK",
+    "..KKKKKKKK."
+  ]
+}

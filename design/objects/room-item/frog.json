@@ -1,0 +1,30 @@
+{
+  "id": "frog",
+  "names": ["웃는 개구리", "초록 개구리"],
+  "kind": "room-item",
+  "category": "animal",
+  "place": "floor",
+  "size": [22, 17],
+  "anchor": [11, 14],
+  "footprint": [0.38, 0.25],
+  "colors": { "K": "#2B1A3A", "A": "#6CC070", "B": "#FFFFFF", "C": "#A9E08A", "D": "#F79AB6", "E": "#2F6A3A", "F": "#EAF7D8", "G": "#5DAE62", "H": "#4E9A57" },
+  "rows": [
+    ".....KKKK....KKKK.....",
+    "....KABBAK..KABBAK....",
+    "...KABKKBAK.KAKKBAK...",
+    "...KABKKBAKKABKKBAK...",
+    "...KAAKKAACCAAKKAAK...",
+    "....KAAAACCAAAAAAK....",
+    "....KCCCCAAAAAAAAK....",
+    "...KCCCCAAAAAAAAAAK...",
+    "..KCDDCAAAAAAAAADDAK..",
+    "..KCCAAEFFFFFFAEAAAK..",
+    "..KCAAFFEEEEEEEFAAAK..",
+    "..KKAAFFFFFFFFFFFAAK..",
+    ".KGGGGFFFFFFFFFFGGGGK.",
+    "KGGGGGFFFFFFFFFFGGGGGK",
+    ".KGGGGKHAAFFAAHKGGGGK.",
+    "..KKKK.KAAKKAAK.KKKK..",
+    "........KK..KK........"
+  ]
+}

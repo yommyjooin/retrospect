@@ -266,3 +266,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `cuckoo-clock` 뻐꾸기시계 — 벽 장식
 - `sewing-machine` 민트 재봉틀 — 작은 소품, 탁자 위
 - `tulip-vase` 튤립 꽃병 — 작은 소품, 탁자 위
+
+### 묶음 12 (2026-12-26)
+
+- `rocket` 별로 떠나는 로켓 — 걸기. 공개 후 창에 불이 켜지고 불꽃을 뿜는다
+- `whale` 물 뿜는 고래 — 걸기. 공개 후 물을 뿜는다
+- `wallpaper-space` 우주 벽지 — 벽지
+- `flooring-tatami` 초록 돗자리 바닥 — 바닥
+- `window-meteor` 별똥별 창 — 창밖 풍경
+- `shelf-house` 인형 집 책장 — 책장 자리
+- `cushion-star` 별 방석 — 방석 자리
+- `sunflower` 해바라기 화분 — 작은 소품
+- `frog` 웃는 개구리 — 동물 친구
+- `xylophone` 무지개 실로폰 — 작은 소품
+- `lava-lamp` 분홍 라바 램프 — 조명, 탁자 위
+- `photo-string` 집게로 건 사진 줄 — 벽 장식
