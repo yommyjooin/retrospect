@@ -1743,7 +1743,9 @@
 
 	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
 	function backToSheet() {
-		goBack(popsAbove(stackOf(page.state), 'sheet'));
+		// 시트가 없으면(브라우저 뒤로를 여러 번 눌러 마당까지 갔다가 고치기가 다시 쌓은 글쓰기 `reenterEdit`) 글쓰기 층만 닫는다
+		const st = stackOf(page.state);
+		goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
 	}
 
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
