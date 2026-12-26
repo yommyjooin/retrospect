@@ -11,7 +11,8 @@
 
   --sizes chair-red,puppy 로 고른 물건을 방 안 크기로 나란히 세운다.
 
-크기는 셋이다: 기념품(칸 하나 = 1px, 2px), 기본(칸 하나 = 3px), 390 폭 방 안(칸 하나 = 2px).
+크기: 기념품은 칸 하나 = 1px·2px, 시즌 오브제는 2px·4px, 마당은 6px, 방 물건은 3px, 390 폭 방 안은 2px.
+마당은 시즌 오브제마다 하나씩, 그 오브제의 배경과 함께 그린다. 배경만 따로 그리지 않는다.
 방 바탕은 web의 방 그림을 node로 읽는다(objects_room.mjs, node 22.18 이상). 결과 HTML은 커밋하지 않는다.
 """
 import argparse, html, json, re, subprocess
@@ -66,7 +67,9 @@ def main():
     if a.blind:
         items = [{**d, "id": f"n{i + 1}", "names": [""], "zones": [{**z, "name": ""} for z in d["zones"]]} if "zones" in d else {**d, "id": f"n{i + 1}", "names": [""]} for i, d in enumerate(items)]
     room = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_room.mjs")], check=True, capture_output=True, text=True).stdout.strip()
-    data = {"items": items, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
+    faces = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_faces.mjs")], check=True, capture_output=True, text=True).stdout
+    yards = [(d, found[d["backdrop"]]) for d in items if d["kind"] == "season-object"]
+    data = {"items": items, "people": json.loads(faces), "yards": yards, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
     page = (TOOLS / "objects_preview.html").read_text("utf-8")
     for key, value in {
         "__TITLE__": html.escape(a.title),

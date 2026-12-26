@@ -1,165 +1,235 @@
 {
-  "id": "bad-same-states",
-  "names": ["생일 케이크", "3층 케이크"],
-  "kind": "season-object",
-  "method": "stick",
-  "axis": "v",
-  "size": [64, 72],
-  "anchor": [32, 67],
-  "zones": [
-    {
-      "id": "past",
-      "name": "아래층",
-      "rect": [0, 45, 64, 72]
-    },
-    {
-      "id": "now",
-      "name": "가운데층",
-      "rect": [0, 28, 64, 45]
-    },
-    {
-      "id": "next",
-      "name": "촛불",
-      "rect": [0, 0, 64, 28]
-    }
-  ],
-  "colors": { "K": "#1B1530", "A": "#FFFFFF", "B": "#E6D9C8", "C": "@acc", "D": "@acc2", "E": "@frost", "F": "@frost2", "G": "@pattern", "H": "#F4F6FF", "I": "#AEB1DD", "J": "#FF8A1F", "L": "#F5C842", "M": "#FFF1A8" },
-  "rows": [
-    "................................................................",
-    "................................................................",
-    "................................................................",
-    "................................................................",
-    "................................................................",
-    "................................................................",
-    ".........................K.....K.....K..........................",
-    "........................KKKK..KKKK..KKKK........................",
-    "........................KABK..KABK..KABK........................",
-    "........................KABK..KABK..KABK........................",
-    "........................KCDK..KCDK..KCDK........................",
-    "........................KCDK..KCDK..KCDK........................",
-    "........................KABK..KABK..KABK........................",
-    "........................KABK..KABK..KABK........................",
-    "........................KCDK..KCDK..KCDK........................",
-    "....................KKKKKCDKKKKCDKKKKCDKKKKK....................",
-    "...................KEEEEKABKEEKABKEEKABKEEEEK...................",
-    "..................KEEEEEKABKEEKABKEEKABKEEEEEK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
-    "..................KEEFEFEFEFEFEFEFEFEFEFEFEEFK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEEEFK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEEEFK..................",
-    "..................KEEEEEEEEEEEEEEEEEEEEEEEFFFK..................",
-    "..................KGEEEEEEEEEEEEEEEEEEEEEFFFGK..................",
-    "..................KGGGGEEGGGGGGGGGEEGGGGGGGGGK..................",
-    "..................KGGGGGGGGGGGGGGGGGGGGGGGGGGK..................",
-    "..................KGGGGGGGGGGGGGGGGGGGGGGGGGGK..................",
-    "..................KGGGGGGGGGGGGGGGGGGGGGGGGGGK..................",
-    "................KKKEGGGGGGGGGGGGGGGGGGGGGGGGFKKK................",
-    ".............KKKEEEEEEEEEEEEEEEEEEEEEEEEEFFFFEEEKKK.............",
-    "............KEEEEEEFEEEEEEEEEEEEEEEEEEEEEFFFFEEEEEEK............",
-    "...........KEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFEEEEEEEEK...........",
-    "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK...........",
-    "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK...........",
-    "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK...........",
-    "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK...........",
-    "...........KEEEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFK...........",
-    "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK...........",
-    "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK...........",
-    "...........KGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEGK...........",
-    "...........KGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEGGK...........",
-    "...........KGEGGGGGGGGGEEGGGGGGGGGEEGGGGGGGGGEEGGGGGK...........",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...........",
-    "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...........",
-    "...........KEGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFK...........",
-    "........KKKKEEEEGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFFFFKKKK........",
-    "......KKEEEEFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFEEEEKK......",
-    ".....KEEEEEEEFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFEEEEEEEK.....",
-    ".....KEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEEEEEEEEEK.....",
-    ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.....",
-    ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.....",
-    ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.....",
-    ".....KEEEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFK.....",
-    ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK.....",
-    ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK.....",
-    ".....KGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFEGK.....",
-    ".....KGGGGGGEEEEEGGGGGGEEEEEGGGGGGEEEEEGGGGGGEEEEEGGGGGGEGK.....",
-    ".....KGGGGGGEEGGGGGGGGGEEGGGGGGGGGEEGGGGGGGGGEEGGGGGGGGGEGK.....",
-    ".....KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.....",
-    ".....KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.....",
-    "...KKKEEGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFFKKK...",
-    "..KHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFFHHHK..",
-    ".KHHHHFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFFHHHHK.",
-    ".KIHHHHHFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFHHHHHIK.",
-    "..KIIIIHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIK..",
-    "...KKKKIIIIIIIIHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIKKKK...",
-    ".......KKKKKKKKIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIKKKKKKKK.......",
-    "...............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...............",
-    "................................................................"
-  ],
-  "states": {
-    "empty": [],
-    "before": [],
-    "after": []
+ "id": "bad-same-states",
+ "names": [
+  "생일 케이크",
+  "3층 케이크"
+ ],
+ "kind": "season-object",
+ "method": "stick",
+ "axis": "v",
+ "size": [
+  64,
+  72
+ ],
+ "anchor": [
+  32,
+  67
+ ],
+ "zones": [
+  {
+   "id": "past",
+   "name": "아래층",
+   "rect": [
+    0,
+    45,
+    64,
+    72
+   ]
   },
-  "attach": [
-    {
-      "past": [[25, 55], [49, 55], [7, 55], [37, 55], [31, 55], [19, 55], [13, 55], [43, 55]],
-      "now": [[25, 39], [43, 39], [13, 39], [31, 39], [19, 39], [37, 39]],
-      "next": [[26, 22], [38, 22], [32, 22], [20, 22]]
-    },
-    {
-      "past": [[31, 56], [7, 56], [53, 53], [19, 56], [41, 53], [25, 53], [47, 56], [13, 53], [33, 53], [39, 56], [29, 53], [27, 56], [35, 56], [23, 56], [37, 53], [21, 53], [43, 56], [17, 53], [15, 56], [45, 53], [11, 56], [49, 53], [51, 56], [9, 53]],
-      "now": [[31, 37], [13, 40], [49, 40], [23, 37], [39, 37], [29, 40], [37, 40], [21, 40], [15, 37], [47, 37], [33, 40], [27, 37], [35, 37], [25, 40], [41, 40], [19, 37], [43, 37], [17, 40], [45, 40]],
-      "next": [[32, 23], [20, 23], [42, 20], [26, 20], [34, 20], [40, 23], [30, 20], [28, 23], [36, 23], [24, 23], [38, 20], [22, 20]]
-    },
-    {
-      "past": [[31, 52], [7, 56], [55, 56], [44, 50], [17, 50], [22, 56], [40, 56], [53, 50], [8, 50], [47, 54], [14, 54], [28, 56], [34, 56], [25, 52], [37, 52], [29, 50], [35, 50], [23, 50], [20, 54], [16, 56], [49, 52], [49, 56], [10, 52], [53, 54], [55, 52], [31, 56], [25, 56], [37, 56], [40, 52], [20, 50], [44, 54], [47, 50], [14, 50], [10, 56], [32, 54], [29, 54], [28, 52], [34, 52], [32, 50], [35, 54], [26, 54], [26, 50], [38, 54], [23, 54], [22, 52], [38, 50], [41, 54], [19, 52], [43, 52], [41, 50], [19, 56], [17, 54], [43, 56], [16, 52], [46, 52], [46, 56], [13, 52], [50, 54], [13, 56], [11, 54], [52, 52], [50, 50], [11, 50], [8, 54], [52, 56], [7, 52]],
-      "now": [[31, 36], [13, 40], [49, 40], [20, 34], [41, 34], [22, 40], [37, 40], [28, 40], [43, 40], [47, 34], [14, 34], [25, 36], [37, 36], [17, 38], [29, 34], [35, 38], [35, 34], [41, 38], [43, 36], [47, 38], [49, 36], [31, 40], [25, 40], [22, 36], [20, 38], [17, 34], [32, 38], [29, 38], [28, 36], [34, 36], [32, 34], [26, 38], [34, 40], [26, 34], [38, 38], [23, 38], [40, 36], [38, 34], [23, 34], [40, 40], [19, 36], [44, 38], [19, 40], [16, 36], [46, 36], [44, 34], [16, 40], [14, 38], [46, 40], [13, 36]],
-      "next": [[32, 19], [20, 23], [41, 23], [24, 17], [38, 15], [29, 23], [35, 23], [32, 15], [38, 19], [24, 21], [20, 19], [42, 17], [30, 17], [26, 19], [36, 17], [26, 15], [32, 23], [26, 23], [38, 23], [30, 21], [29, 19], [33, 21], [35, 19], [33, 17], [27, 21], [36, 21], [27, 17], [23, 19], [39, 21], [41, 19], [39, 17], [23, 23], [21, 21], [42, 21], [21, 17]]
-    }
-  ],
-  "keepsake": {
-    "size": [32, 36],
-    "anchor": [16, 34],
-    "rows": [
-      "................................",
-      "............KK.KK.KK............",
-      "............JJ.JJ.JJ............",
-      "...........KJJKJJKJJK...........",
-      "...........KMMKMMKMMK...........",
-      "...........KKKKKKKKKK...........",
-      "...........KAAKAAKAAK...........",
-      "...........KCCKCCKCCK...........",
-      "...........KAAKAAKAAK...........",
-      "..........KKCCKCCKCCKK..........",
-      ".........KEKAAKAAKAAKEK.........",
-      "........KEEEEEEEEEEEEEEK........",
-      "........KEEEEEEEEEEEEEEK........",
-      "........KEEEEEEEEEEEEEFK........",
-      "........KGEEEEEEEEEEEFGK........",
-      "........KGGGGGGGGGGGGGGK........",
-      ".......KKEGGGGGGGGGGGGFKK.......",
-      "......KEEFEEEEEEEEEEEFFEEK......",
-      ".....KEEEEFFFFFFFFFFFFEEEEK.....",
-      ".....KEEEEEEEEEEEEEEEEEEEEK.....",
-      ".....KEEEEEEEEEEEEEEEEEEEFK.....",
-      ".....KGEEEEEEEEEEEEEEEEFFGK.....",
-      ".....KGGGGGGGGGGGGGGGGGGGGK.....",
-      "....KKEGGGGGGGGGGGGGGGGGGFKK....",
-      "...KEEFEEEEEEEEEEEEEEEEFFFEEK...",
-      "..KEEEEFFFFFFFFFFFFFFFFFFEEEEK..",
-      "..KEEEEEEEEEEEEEEEEEEEEEEEEEEK..",
-      "..KEEEEEEEEEEEEEEEEEEEEEEEEEFK..",
-      "..KGEEEEEEEEEEEEEEEEEEEEEFFFGK..",
-      "..KGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
-      ".KKEGGGGGGGGGGGGGGGGGGGGGGGGFKK.",
-      "KHHFEEEEEEEEEEEEEEEEEEEEEFFFFHHK",
-      "KHHHFFFFFFFFFFFFFFFFFFFFFFFFHHHK",
-      "KIIIIHHHHHHHHHHHHHHHHHHHHHHIIIIK",
-      ".KKKKIIIIIIIIIIIIIIIIIIIIIIKKKK.",
-      ".....KKKKKKKKKKKKKKKKKKKKKK....."
-    ]
+  {
+   "id": "now",
+   "name": "가운데층",
+   "rect": [
+    0,
+    28,
+    64,
+    45
+   ]
+  },
+  {
+   "id": "next",
+   "name": "촛불",
+   "rect": [
+    0,
+    0,
+    64,
+    28
+   ]
   }
+ ],
+ "colors": {
+  "K": "#1B1530",
+  "A": "#FFFFFF",
+  "B": "#E6D9C8",
+  "C": "@acc",
+  "D": "@acc2",
+  "E": "@frost",
+  "F": "@frost2",
+  "G": "@pattern",
+  "H": "#F4F6FF",
+  "I": "#AEB1DD",
+  "J": "#FF8A1F",
+  "L": "#F5C842",
+  "M": "#FFF1A8"
+ },
+ "rows": [
+  "................................................................",
+  "................................................................",
+  "................................................................",
+  "................................................................",
+  "................................................................",
+  "................................................................",
+  ".........................K.....K.....K..........................",
+  "........................KKKK..KKKK..KKKK........................",
+  "........................KABK..KABK..KABK........................",
+  "........................KABK..KABK..KABK........................",
+  "........................KCDK..KCDK..KCDK........................",
+  "........................KCDK..KCDK..KCDK........................",
+  "........................KABK..KABK..KABK........................",
+  "........................KABK..KABK..KABK........................",
+  "........................KCDK..KCDK..KCDK........................",
+  "....................KKKKKCDKKKKCDKKKKCDKKKKK....................",
+  "...................KEEEEKABKEEKABKEEKABKEEEEK...................",
+  "..................KEEEEEKABKEEKABKEEKABKEEEEEK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEEEEK..................",
+  "..................KEEFEFEFEFEFEFEFEFEFEFEFEEFK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEEEFK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEEEFK..................",
+  "..................KEEEEEEEEEEEEEEEEEEEEEEEFFFK..................",
+  "..................KGEEEEEEEEEEEEEEEEEEEEEFFFGK..................",
+  "..................KGGGGEEGGGGGGGGGEEGGGGGGGGGK..................",
+  "..................KGGGGGGGGGGGGGGGGGGGGGGGGGGK..................",
+  "..................KGGGGGGGGGGGGGGGGGGGGGGGGGGK..................",
+  "..................KGGGGGGGGGGGGGGGGGGGGGGGGGGK..................",
+  "................KKKEGGGGGGGGGGGGGGGGGGGGGGGGFKKK................",
+  ".............KKKEEEEEEEEEEEEEEEEEEEEEEEEEFFFFEEEKKK.............",
+  "............KEEEEEEFEEEEEEEEEEEEEEEEEEEEEFFFFEEEEEEK............",
+  "...........KEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFEEEEEEEEK...........",
+  "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK...........",
+  "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK...........",
+  "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK...........",
+  "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK...........",
+  "...........KEEEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFK...........",
+  "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK...........",
+  "...........KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK...........",
+  "...........KGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEGK...........",
+  "...........KGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEGGK...........",
+  "...........KGEGGGGGGGGGEEGGGGGGGGGEEGGGGGGGGGEEGGGGGK...........",
+  "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...........",
+  "...........KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK...........",
+  "...........KEGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFK...........",
+  "........KKKKEEEEGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFFFFKKKK........",
+  "......KKEEEEFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFEEEEKK......",
+  ".....KEEEEEEEFFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFEEEEEEEK.....",
+  ".....KEEEEEEEEEEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEEEEEEEEEEK.....",
+  ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.....",
+  ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.....",
+  ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEK.....",
+  ".....KEEEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFEFK.....",
+  ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK.....",
+  ".....KEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFK.....",
+  ".....KGEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFEGK.....",
+  ".....KGGGGGGEEEEEGGGGGGEEEEEGGGGGGEEEEEGGGGGGEEEEEGGGGGGEGK.....",
+  ".....KGGGGGGEEGGGGGGGGGEEGGGGGGGGGEEGGGGGGGGGEEGGGGGGGGGEGK.....",
+  ".....KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.....",
+  ".....KGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGK.....",
+  "...KKKEEGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGFFKKK...",
+  "..KHHHEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFFHHHK..",
+  ".KHHHHFFEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEFFFFFFFHHHHK.",
+  ".KIHHHHHFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFHHHHHIK.",
+  "..KIIIIHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIK..",
+  "...KKKKIIIIIIIIHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIKKKK...",
+  ".......KKKKKKKKIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIKKKKKKKK.......",
+  "...............KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK...............",
+  "................................................................"
+ ],
+ "states": {
+  "empty": [],
+  "before": [],
+  "after": []
+ },
+ "keepsake": {
+  "size": [
+   32,
+   36
+  ],
+  "anchor": [
+   16,
+   34
+  ],
+  "rows": [
+   "................................",
+   "............KK.KK.KK............",
+   "............JJ.JJ.JJ............",
+   "...........KJJKJJKJJK...........",
+   "...........KMMKMMKMMK...........",
+   "...........KKKKKKKKKK...........",
+   "...........KAAKAAKAAK...........",
+   "...........KCCKCCKCCK...........",
+   "...........KAAKAAKAAK...........",
+   "..........KKCCKCCKCCKK..........",
+   ".........KEKAAKAAKAAKEK.........",
+   "........KEEEEEEEEEEEEEEK........",
+   "........KEEEEEEEEEEEEEEK........",
+   "........KEEEEEEEEEEEEEFK........",
+   "........KGEEEEEEEEEEEFGK........",
+   "........KGGGGGGGGGGGGGGK........",
+   ".......KKEGGGGGGGGGGGGFKK.......",
+   "......KEEFEEEEEEEEEEEFFEEK......",
+   ".....KEEEEFFFFFFFFFFFFEEEEK.....",
+   ".....KEEEEEEEEEEEEEEEEEEEEK.....",
+   ".....KEEEEEEEEEEEEEEEEEEEFK.....",
+   ".....KGEEEEEEEEEEEEEEEEFFGK.....",
+   ".....KGGGGGGGGGGGGGGGGGGGGK.....",
+   "....KKEGGGGGGGGGGGGGGGGGGFKK....",
+   "...KEEFEEEEEEEEEEEEEEEEFFFEEK...",
+   "..KEEEEFFFFFFFFFFFFFFFFFFEEEEK..",
+   "..KEEEEEEEEEEEEEEEEEEEEEEEEEEK..",
+   "..KEEEEEEEEEEEEEEEEEEEEEEEEEFK..",
+   "..KGEEEEEEEEEEEEEEEEEEEEEFFFGK..",
+   "..KGGGGGGGGGGGGGGGGGGGGGGGGGGK..",
+   ".KKEGGGGGGGGGGGGGGGGGGGGGGGGFKK.",
+   "KHHFEEEEEEEEEEEEEEEEEEEEEFFFFHHK",
+   "KHHHFFFFFFFFFFFFFFFFFFFFFFFFHHHK",
+   "KIIIIHHHHHHHHHHHHHHHHHHHHHHIIIIK",
+   ".KKKKIIIIIIIIIIIIIIIIIIIIIIKKKK.",
+   ".....KKKKKKKKKKKKKKKKKKKKKK....."
+  ]
+ },
+ "backdrop": "festival",
+ "seats": [
+  [
+   26,
+   40
+  ],
+  [
+   3,
+   62
+  ],
+  [
+   44,
+   63
+  ],
+  [
+   19,
+   14
+  ],
+  [
+   45,
+   32
+  ],
+  [
+   20,
+   56
+  ],
+  [
+   13,
+   30
+  ],
+  [
+   35,
+   16
+  ],
+  [
+   50,
+   47
+  ],
+  [
+   8,
+   46
+  ]
+ ]
 }
