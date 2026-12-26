@@ -102,6 +102,7 @@ export function addAccounts(api: BeforeApi): Accounts {
         is_private: false,
       });
       current = otherUserId;
+      (a as { userId: string }).userId = otherUserId;
     }
     a.loggedIn = true;
     verified += 1;

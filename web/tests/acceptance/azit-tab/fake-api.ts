@@ -6,6 +6,7 @@
 // (계약 "기념품 셈"이 서버 한 곳이라 두 응답의 received 목록이 같다).
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
+import { refuseOtherAccount } from '../x-account';
 
 /** 웹이 부르는 API 주소(흐름 01 README "API 주소"와 같은 규칙) */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -337,7 +338,8 @@ export async function installApi(page: Page, options: FakeApiOptions = {}): Prom
 		};
 		api.calls.push(call);
 		const override = api.overrides.get(routeKey(call.method, call.path));
-		const reply = (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
+		const reply =
+			refuseOtherAccount(call, api) ?? (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
 		if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
 		if (reply.abort) {
 			await route.abort('internetdisconnected');

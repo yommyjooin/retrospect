@@ -34,6 +34,7 @@ import {
 	type Question,
 	type Reply
 } from '../flow-01/fake-api';
+import { refuseOtherAccount } from '../x-account';
 
 export { API_ORIGIN, CODE, otherIcon, type Call, type Icon, type Question, type Reply };
 
@@ -657,7 +658,8 @@ export async function installApi(page: Page, options: FakeApiOptions = {}): Prom
 		};
 		api.calls.push(call);
 		const override = api.overrides.get(routeKey(call.method, call.path));
-		const reply = (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
+		const reply =
+			refuseOtherAccount(call, api) ?? (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
 		if (reply.hang) {
 			await page
 				.waitForEvent('requestfailed', {

@@ -20,6 +20,7 @@ import {
 } from "../flow-02/fake-api";
 import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
 import { readSheet } from "../flow-03/helpers";
+import { refuseOtherAccount } from "../x-account";
 
 export { dumpDeviceStorage, escapeRe, paper };
 
@@ -647,6 +648,8 @@ function cors(origin: string | undefined): Record<string, string> {
 }
 
 interface AnyFakeApi {
+  readonly loggedIn: boolean;
+  readonly userId: string;
   calls: Call[];
   overrides: Map<
     string,
@@ -701,6 +704,7 @@ export async function routeSameApi(page: Page, api: AnyFakeApi): Promise<void> {
         ) => Reply | undefined | Promise<Reply | undefined>)
       | undefined;
     const reply =
+      refuseOtherAccount(call, api) ??
       (override ? await override(call, api) : undefined) ??
       api.defaultReply(call);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));

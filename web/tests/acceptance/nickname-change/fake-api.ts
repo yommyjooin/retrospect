@@ -7,6 +7,7 @@
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from "node:crypto";
 import type { Page, Request, Route } from "@playwright/test";
+import { refuseOtherAccount } from "../x-account";
 
 /** 웹이 부르는 API 주소(흐름 01 README "API 주소"와 같은 규칙) */
 export const API_ORIGIN = new URL(
@@ -512,6 +513,7 @@ export async function installApi(
     api.calls.push(call);
     const override = api.overrides.get(`${call.method} ${call.path}`);
     const reply =
+      refuseOtherAccount(call, api) ??
       (override ? await override(call, api) : undefined) ??
       api.defaultReply(call);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
