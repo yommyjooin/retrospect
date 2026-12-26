@@ -855,7 +855,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `badger` 줄무늬 얼굴 오소리 — 동물 친구, 좌우만
 - `donkey` 귀가 쫑긋 당나귀 — 동물 친구, 좌우만
 - `spinning-top` 쓰러져도 다시 돌리는 팽이 — 작은 소품, 탁자 위
-- `flashlight` 어두운 데를 비추는 손전등 — 작은 소품, 탁자 위
+- `pineapple` 잎이 삐죽한 파인애플 — 작은 소품, 탁자 위
 - `crossed-oars` 물가에서 가져온 노 두 개 — 벽 장식
 - `wallpaper-teacup` 김이 모락모락 찻잔 벽지 — 벽지
 - `flooring-court` 통통 튀는 농구 코트 바닥 — 바닥. 방 전체에 코트 하나가 깔린다

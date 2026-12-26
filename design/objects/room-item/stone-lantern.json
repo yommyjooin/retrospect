@@ -9,6 +9,11 @@
   "size": [34, 52],
   "anchor": [17, 43],
   "footprint": [1.1, 1.1],
+  "glow": {
+    "at": [17, 19],
+    "radius": 16,
+    "color": "#FFD45A"
+  },
   "colors": { "K": "#2B1A3A", "A": "#D8DCE8", "B": "#A8AEC0", "C": "#747A94", "D": "#A8AEC1", "E": "#747A95", "F": "#FFE27A", "G": "#F5B83A", "H": "#7ED07A" },
   "swap": ["FG", "DE", "BC"],
   "rows": [
