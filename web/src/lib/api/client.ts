@@ -5,6 +5,7 @@
 //   로그인 때 쿠키를 주고 본문 token을 빼며, 쿠키로 하는 쓰기 요청에 이 헤더가 없으면 403 forbidden이다.
 // - 앱: credentials: 'omit' + Authorization: Bearer(D-2). 토큰 읽기 함수는 features/auth가 platform.session에서 넘긴다.
 // 이 파일은 토큰을 저장하지 않는다. 응답 본문의 token도 읽지 않는다.
+import { carriesAccount } from './account';
 import type { paths } from './schema';
 
 /** 플랫폼마다 다른 요청 방식. platform.session의 값을 features/auth.startSession()이 넘긴다. */
@@ -33,6 +34,11 @@ export interface RequestOptions {
 	readonly query?: Readonly<Record<string, string | number | undefined>>;
 	readonly body?: unknown;
 	readonly signal?: AbortSignal;
+	/**
+	 * `X-Account`에 실을 계정 id(#755). `send()`가 부른 때의 값을 채워 넘긴다. 로그인이 필요한 쓰기에만 싣는다(`carriesAccount`).
+	 * null·없음이면 싣지 않는다. 이 파일은 값을 읽지 않는다: 요청이 나가는 때가 아니라 누른 때의 값이어야 해서다
+	 */
+	readonly account?: string | null;
 }
 
 export interface ApiClient {
@@ -67,6 +73,7 @@ export function createApiClient({ baseUrl, transport, fetch: f }: ApiClientOptio
 			const headers = new Headers({ Accept: 'application/json' });
 			if (options.body !== undefined) headers.set('Content-Type', 'application/json');
 			if (transport.client !== null) headers.set('X-Client', transport.client);
+			if (typeof options.account === 'string' && carriesAccount(method, path)) headers.set('X-Account', options.account);
 			const auth = await transport.authorization();
 			if (auth !== null) headers.set('Authorization', auth);
 			const res = await doFetch(buildUrl(baseUrl, path.replace(/^\//, ''), options), {

@@ -283,14 +283,15 @@ export const isCheckRunning = (): boolean => running !== null;
 /**
  * 로그인이 필요한 동작이 세션 확인 중(`unknown`, 실패 아님)이거나 다른 탭 로그인의 다시 확인이 도는 중에 눌렸다(#626, flows 01-entry 1-C "세션 확인 중 × 로그인이 필요한 동작").
  * 도는 확인이 있으면 새 `GET /auth/me`를 보내지 않고 그 확인(다른 탭 로그인이 시작한 새 확인까지)이 끝나기를 기다린다. 도는 확인이 없으면 새로 확인한다.
+ * `untilEnd`: 로그인함으로 보여도 도는 확인이 끝날 때까지 기다린다(#755 저장 거절: 도는 확인이 계정이 바뀐 것을 알리는 중일 수 있다).
  * 기다림에 새 20초 시계를 걸지 않는다: 기다린 확인의 20초(`screenWait`)가 끝이다. 끝: 로그인함 `in`, 401 `out`, 확인 실패 `failed`(그 동작의 끊김 규칙, 다시 확인하지 않는다).
  */
-export async function awaitRunningCheck(): Promise<'in' | 'out' | 'failed'> {
+export async function awaitRunningCheck(untilEnd = false): Promise<'in' | 'out' | 'failed'> {
 	if (!runningCheck()) await recheckSession();
 	else {
 		// 이 확인의 실패는 이 동작이 받는다(`settleSession`과 같다)
 		current.screen = true;
-		for (let waiting = runningCheck(); waiting && auth.status !== 'in'; waiting = runningCheck()) {
+		for (let waiting = runningCheck(); waiting && (untilEnd || auth.status !== 'in'); waiting = runningCheck()) {
 			await (screenWait.get(waiting) ?? waiting);
 			if (runningCheck() === waiting) break;
 		}

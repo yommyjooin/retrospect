@@ -18,7 +18,7 @@
 	import { APP_TABS } from '../app-tabs';
 
 	// 세션 확인의 끝 셋(#609): 로그인함 → 더보기, 401 → 웹 첫 주소, 확인 실패 → 다이어리 "처음 불러오기 실패"와 같은 한 줄 + 다시 시도하기(항목을 그리지 않는다)
-	const gate = new SessionGate();
+	const gate = new SessionGate({ onSwitch: 'stay' });
 	let loggingOut = $state(false);
 
 	$effect(() => {

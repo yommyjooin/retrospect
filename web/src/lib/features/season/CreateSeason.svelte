@@ -13,6 +13,7 @@
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { leavingForAccount } from '#lib/features/auth/index.js';
 	import { tick, untrack } from 'svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
@@ -180,7 +181,7 @@
 	// 브라우저 뒤로·탭 이동·다른 주소로 가는 모든 화면 안 이동: 버리지 않은 글이 있으면 막고 "버리기/계속 고치기"를 묻는다
 	let leavingConfirmed = false;
 	beforeNavigate((nav) => {
-		if (leavingConfirmed || nav.willUnload || nav.to === null || !unsaved()) return;
+		if (leavingConfirmed || leavingForAccount() || nav.willUnload || nav.to === null || !unsaved()) return;
 		nav.cancel();
 		const to = nav.to.url;
 		const delta = nav.type === 'popstate' ? nav.delta : undefined;

@@ -33,7 +33,7 @@
 			const outcome = await finishKakaoDelete(params, info);
 			// 끝 토스트: 지워졌거나(204), 보낸 뒤 끊겨 돌아와 세션이 없다(보냄 표시가 있었을 때만, flows 12)
 			if (outcome.kind === 'deleted' || (outcome.kind === 'gone' && outcome.afterSent)) showNotice(deleteMessages.done);
-			else setDeleteHandoff(outcome);
+			else if (outcome.kind !== 'switched') setDeleteHandoff(outcome);
 			to = outcome.to;
 		} else {
 			const outcome = await finishKakaoLogin(params, info);
