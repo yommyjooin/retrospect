@@ -2005,6 +2005,8 @@
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
 		/** 보낸 그 글쓰기가 지금도 열려 있다. 뒤로 나갔으면(`writer` 값은 남아 있어도 기록이 닫혔다) 아니다(#454) */
 		const writerStillHere = () => alive && writerOpen && writer?.question.id === sentQid;
+		// 보낼 때 기기에 있던 임시 저장된 글(불러온 고치기가 남긴 글의 뿌리)
+		const tempAtSend = sentLoaded ? ((await store.load({ code, questionId: sentQid }))?.body ?? '') : '';
 		const sent = await data.write(
 			() => {
 				h.leave();
@@ -2041,7 +2043,7 @@
 			if (sentView === 'edit') {
 				await discardSent({ code, questionId: sentQid, edit: true }, sentBody);
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (sentLoaded) await (await drafts()).discard({ code, questionId: sentQid }); // 불러온 임시 저장된 글은 보낸 글과 달라도 이제 남긴 답이다
+				if (sentLoaded) await discardSent({ code, questionId: sentQid }, sentBody, tempAtSend); // 불러온 임시 저장된 글: 보낼 때 기기에 있던 글이거나 보낸 글일 때만 지운다(그 뒤 새로 쓴 글은 남긴다)
 			} else if (action.kind === 'leave') await discardSent({ code, questionId: sentQid }, sentBody);
 			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			// 글 지우기를 기다리는 사이 로그인이 바뀌었다: 보낸 계정의 일은 끝났다. 화면·토스트·연출은 지금 계정의 것이라 건드리지 않는다(#754 10·11)
