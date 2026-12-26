@@ -1,6 +1,6 @@
 {
   "id": "fridge",
-  "names": ["민트 냉장고", "동글 냉장고"],
+  "names": ["동글 냉장고", "냉장고"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -150,5 +150,12 @@
       "..............KKBBCCKK.............",
       "................KKKK..............."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"B": "#FBDAE0", "C": "#F495AD", "F": "#E44D88", "I": "#E5518B"}},
+    {"id": "sky", "name": "하늘", "colors": {"B": "#B3CEF3", "C": "#72ACE8", "F": "#2E96D4", "I": "#3298D5"}},
+    {"id": "lemon", "name": "레몬", "colors": {"B": "#F8E48B", "C": "#F4C844", "F": "#CC8514", "I": "#D08815"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#DCCCF1", "C": "#AD90E1", "F": "#6C50C9", "I": "#6F54CA"}},
+    {"id": "cream", "name": "크림", "colors": {"B": "#FAF5E9", "C": "#EFDCB8", "F": "#DBA974", "I": "#DCAC78"}}
+  ]
 }

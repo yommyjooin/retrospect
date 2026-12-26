@@ -1,6 +1,6 @@
 {
   "id": "lava-lamp",
-  "names": ["분홍 라바 램프", "몽글몽글 램프"],
+  "names": ["몽글몽글 램프", "라바 램프"],
   "kind": "room-item",
   "category": "light",
   "place": "table",
@@ -36,5 +36,9 @@
     ".KFFFAAAAAK",
     ".KFFFAAAAAK",
     "..KKKKKKKK."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"B": "#8ACEC0", "C": "#BFE4DF", "D": "#58B394", "E": "#3F8B71"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#C1ABE8", "C": "#EEE6F8", "D": "#8973D4", "E": "#6042C4"}}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "piano",
-  "names": ["갈색 피아노", "악보가 놓인 피아노"],
+  "names": ["악보가 놓인 피아노", "피아노"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -128,5 +128,13 @@
       "...........KKFFCCKK...........................",
       ".............KKKK............................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"C": "#F390A9", "F": "#F7B2C4"}},
+    {"id": "sky", "name": "하늘", "colors": {"C": "#6DA9E7", "F": "#8DBCEC"}},
+    {"id": "mint", "name": "민트", "colors": {"C": "#6DC2B0", "F": "#88CDBE"}},
+    {"id": "lemon", "name": "레몬", "colors": {"C": "#F4C63E", "F": "#F6D162"}},
+    {"id": "lilac", "name": "라일락", "colors": {"C": "#AA8BDF", "F": "#C0A9E8"}},
+    {"id": "cream", "name": "크림", "colors": {"C": "#EED9B3", "F": "#F4E7CE"}}
+  ]
 }

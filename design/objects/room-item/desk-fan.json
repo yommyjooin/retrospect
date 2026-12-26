@@ -1,6 +1,6 @@
 {
   "id": "desk-fan",
-  "names": ["민트 선풍기", "탁상 선풍기"],
+  "names": ["탁상 선풍기", "선풍기"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -32,5 +32,9 @@
     "..KEEEEEEEEEEK...",
     "...KKKKEEEKKK....",
     ".......KKK......."
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"A": "#92BFED", "E": "#57ABDD"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F6D266", "E": "#EA9F28"}}
   ]
 }

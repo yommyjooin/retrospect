@@ -1,6 +1,6 @@
 {
   "id": "typewriter",
-  "names": ["민트 타자기", "오래된 타자기"],
+  "names": ["오래된 타자기", "탁상 타자기"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -26,5 +26,9 @@
     ".KJJJJJJJJJJJJJJJJK",
     ".KJJJJJJJJJJJJJJJJK",
     "..KKKKKKKKKKKKKKKK."
+  ],
+  "styles": [
+    {"id": "lilac", "name": "라일락", "colors": {"F": "#C2ACE8", "G": "#F7F3FC", "J": "#947FDC"}},
+    {"id": "cream", "name": "크림", "colors": {"F": "#F5E8D1", "G": "#FCF9F2", "J": "#EBCAA6"}}
   ]
 }

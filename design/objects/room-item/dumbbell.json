@@ -26,5 +26,9 @@
     "..KCCKEEEEK.........",
     "...KCKKEEK..........",
     "....K..KK..........."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"A": "#8BCEC0", "B": "#BEE4DF", "C": "#6FC2B1", "E": "#4EAD8C"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#C2ADE9", "B": "#EEE6F8", "C": "#AB8DE0", "E": "#7F67D0"}}
   ]
 }

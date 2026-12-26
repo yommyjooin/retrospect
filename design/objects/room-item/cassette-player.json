@@ -1,6 +1,6 @@
 {
   "id": "cassette-player",
-  "names": ["분홍 카세트", "카세트 플레이어"],
+  "names": ["카세트 플레이어", "카세트"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -27,5 +27,9 @@
     ".........KKFFGFLLLLK",
     "...........KKFFLLKK.",
     ".............KKKK..."
+  ],
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"D": "#F8E284", "E": "#FBEEB8", "F": "#F3A72F", "L": "#B37512"}},
+    {"id": "mint", "name": "민트", "colors": {"D": "#A1D8D0", "E": "#C8E8E3", "F": "#62BD9E", "L": "#3C856C"}}
   ]
 }

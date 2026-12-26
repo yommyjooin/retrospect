@@ -1,6 +1,6 @@
 {
   "id": "gazebo",
-  "names": ["바람 드는 초록 지붕 정자", "초록 지붕 정자"],
+  "names": ["바람 드는 정자", "뾰족 지붕 정자"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -144,5 +144,11 @@
       "................................KKPQKK................................",
       "..................................KK.................................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"B": "#F7B6C7", "C": "#FDEAED", "D": "#F288A3", "E": "#E9699B"}},
+    {"id": "sky", "name": "하늘", "colors": {"B": "#91BFED", "C": "#C2D8F5", "D": "#66A5E6", "E": "#49A4DA"}},
+    {"id": "lemon", "name": "레몬", "colors": {"B": "#F6D266", "C": "#F9E89C", "D": "#F3C436", "E": "#E89818"}},
+    {"id": "cherry-stripe", "name": "벚꽃 줄무늬", "colors": {"B": "#F7B6C7", "C": "#FDEAED", "D": "#F288A3", "E": "#E9699B"}, "print": {"kind": "stripe", "colors": {"B": "#E27A95", "C": "#EDA8B3", "D": "#F7DAE1", "E": "#EEBBCF"}}}
+  ]
 }

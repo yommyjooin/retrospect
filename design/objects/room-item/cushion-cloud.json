@@ -32,5 +32,10 @@
     ".......KCCCCCCCCCCCCCCCCCCCCCK.......",
     "........KKCCCCCCCCKCCCCCCCCKK........",
     "..........KKKKKKKK.KKKKKKKK.........."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F7B7C7", "B": "#F286B0", "C": "#E65A91"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F6D267", "B": "#F3A934", "C": "#DA8F16"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#C3ADE9", "B": "#9783DD", "C": "#765CCC"}}
   ]
 }

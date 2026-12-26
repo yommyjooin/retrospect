@@ -1,6 +1,6 @@
 {
   "id": "toy-wagon",
-  "names": ["장난감 싣고 가는 파란 손수레", "손수레"],
+  "names": ["손수레", "장난감 싣고 가는 손수레"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -102,5 +102,10 @@
       "...........................KKNNNNKK..................",
       ".............................KKKK...................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"E": "#FCF4D0", "G": "#B47612", "I": "#F7DE71", "O": "#F2A325"}},
+    {"id": "mint", "name": "민트", "colors": {"E": "#DAEFEC", "G": "#3D866D", "I": "#93D2C9", "O": "#5ABA99"}},
+    {"id": "lilac", "name": "라일락", "colors": {"E": "#F7F3FC", "G": "#5B3DC3", "I": "#CDB6EB", "O": "#8D76DA"}}
+  ]
 }

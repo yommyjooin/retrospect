@@ -23,5 +23,9 @@
     "...KKKKKKKKKKKKKKK.",
     "....KSK..KSK..KSK..",
     "....KKK..KKK..KKK.."
+  ],
+  "styles": [
+    {"id": "yellow", "name": "노란", "colors": {"A": "#FBF0BE", "R": "#F5CF5B", "D": "#E49517"}},
+    {"id": "pink", "name": "분홍", "colors": {"A": "#FEF1F4", "R": "#F6A2BA", "D": "#E85A96"}}
   ]
 }

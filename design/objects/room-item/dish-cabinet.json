@@ -1,6 +1,6 @@
 {
   "id": "dish-cabinet",
-  "names": ["달그락달그락 민트 그릇장", "그릇장"],
+  "names": ["그릇장", "달그락달그락 그릇장"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -146,5 +146,10 @@
       ".........................KKCCGGKK..........",
       "...........................KKKK............"
     ]
-  }
+  },
+  "styles": [
+    {"id": "lilac", "name": "라일락", "colors": {"C": "#D4C1EE", "G": "#907ADB", "N": "#EEE6F8", "P": "#BDA6E7", "Q": "#907ADB"}},
+    {"id": "cream", "name": "크림", "colors": {"C": "#F8F2E1", "G": "#EAC7A0", "N": "#FCF9F2", "P": "#F4E6CC", "Q": "#EAC7A0"}},
+    {"id": "berry", "name": "딸기", "colors": {"C": "#E7767E", "G": "#DA2959", "N": "#EE9EA4", "P": "#E2596B", "Q": "#DA2959"}}
+  ]
 }

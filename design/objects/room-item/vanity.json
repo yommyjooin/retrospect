@@ -134,5 +134,13 @@
       "..........................KKGJKK............",
       "............................KK.............."
     ]
-  }
+  },
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"G": "#9BBFEF", "H": "#87B9EB", "I": "#298DC8", "J": "#5EB3E5"}},
+    {"id": "mint", "name": "민트", "colors": {"G": "#93D2C9", "H": "#83CBBC", "I": "#3F8C72", "J": "#61BD9D"}},
+    {"id": "lemon", "name": "레몬", "colors": {"G": "#F7DE71", "H": "#F6CF5B", "I": "#BC7B13", "J": "#F3A72E"}},
+    {"id": "lilac", "name": "라일락", "colors": {"G": "#CCB5EB", "H": "#BBA3E6", "I": "#6043C5", "J": "#937EDC"}},
+    {"id": "cream", "name": "크림", "colors": {"G": "#F6EED8", "H": "#F3E5CA", "I": "#D7A166", "J": "#EBC9A4"}},
+    {"id": "sky-dots", "name": "하늘 물방울", "colors": {"G": "#9BBFEF", "H": "#87B9EB", "I": "#298DC8", "J": "#5EB3E5"}, "print": {"kind": "dots", "colors": {"G": "#E8EFF9", "H": "#D5E4F4", "I": "#74B0D4", "J": "#B0D4EA"}}}
+  ]
 }

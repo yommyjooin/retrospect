@@ -1,6 +1,6 @@
 {
   "id": "floor-lamp",
-  "names": ["노란 갓 스탠드", "키 큰 스탠드"],
+  "names": ["키 큰 스탠드", "갓 스탠드"],
   "kind": "room-item",
   "category": "light",
   "place": "floor",
@@ -79,5 +79,11 @@
     "......KJJJJJJJJJJJJJJK......",
     ".......KJJJJJJJJJJJJK.......",
     "........KKKKKKKKKKKK........"
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"B": "#FEF1F4", "C": "#F286B0", "D": "#E5508A", "H": "#FEF1F4"}},
+    {"id": "sky", "name": "하늘", "colors": {"B": "#D2E2F8", "C": "#64B5E6", "D": "#3198D5", "H": "#DCE8F9"}},
+    {"id": "mint", "name": "민트", "colors": {"B": "#C0E4DF", "C": "#66BFA0", "D": "#469B7E", "H": "#C8E8E3"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#EFE8F9", "C": "#9883DD", "D": "#6E53CA", "H": "#F5F1FB"}}
   ]
 }

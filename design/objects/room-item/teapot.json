@@ -1,6 +1,6 @@
 {
   "id": "teapot",
-  "names": ["파란 찻주전자", "점무늬 주전자"],
+  "names": ["점무늬 주전자", "찻주전자"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -21,5 +21,9 @@
     "....KEEEEEEEKKK...",
     ".....KGGGGGK......",
     "......KKKKK......."
+  ],
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"B": "#F3A528", "C": "#F7E07A", "D": "#FCF3CB", "E": "#F4C946", "G": "#E49517"}},
+    {"id": "mint", "name": "민트", "colors": {"B": "#5DBB9B", "C": "#9AD5CC", "D": "#D6EEEA", "E": "#73C4B3", "G": "#4DAA8A"}}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "dresser-mint",
-  "names": ["민트 서랍장", "두 칸 서랍장"],
+  "names": ["두 칸 서랍장", "서랍장"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -115,5 +115,13 @@
       "..............KIHK..........................",
       "...............KK..........................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F9CCD4", "B": "#FEF1F4", "C": "#F5A5B9", "D": "#F183AE", "E": "#E86497", "F": "#FBDCE2"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#A6C6F0", "B": "#DCE8F9", "C": "#81B5EA", "D": "#60B4E5", "E": "#44A2D9", "F": "#B5D0F3"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F7E17D", "B": "#FBEFB8", "C": "#F5CD54", "D": "#F3A830", "E": "#E49517", "F": "#F8E58E"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#D3BFEE", "B": "#F5F1FB", "C": "#B79EE4", "D": "#9580DC", "E": "#7D65CF", "F": "#DDCEF2"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#F8F1E0", "B": "#FCF9F2", "C": "#F2E3C5", "D": "#ECCAA7", "E": "#E1B78A", "F": "#FBF6EB"}},
+    {"id": "cherry-dots", "name": "벚꽃 물방울", "colors": {"A": "#F9CCD4", "B": "#FEF1F4", "C": "#F5A5B9", "D": "#F183AE", "E": "#E86497", "F": "#FBDCE2"}, "print": {"kind": "dots", "colors": {"A": "#E58E9D", "B": "#F0ADBD", "C": "#DE6A87", "D": "#F6D5E2", "E": "#ECB6CB", "F": "#E99CAB"}}}
+  ]
 }

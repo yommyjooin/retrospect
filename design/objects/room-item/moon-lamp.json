@@ -34,5 +34,9 @@
     "...KFFFFFFFFFK.",
     "...KGGFFFFGGK..",
     "....KKKKKKKK..."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F6B0C2", "D": "#E96C9C"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#8BBBEC", "D": "#4BA5DA"}}
   ]
 }

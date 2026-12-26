@@ -1,6 +1,6 @@
 {
   "id": "rug-flower",
-  "names": ["분홍 꽃 러그", "꽃 모양 러그"],
+  "names": ["꽃 모양 러그", "꽃 러그"],
   "kind": "room-item",
   "category": "floor",
   "place": "floor",
@@ -40,5 +40,10 @@
     ".............KAAAABBBBBAAAAKKAAAABBBBBAAAAK.............",
     "..............KKKKAAAAAAKKK..KKKAAAAAAKKKK..............",
     "..................KKKKKK........KKKKKK.................."
+  ],
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#A36A10", "B": "#F7DF73", "C": "#FAEBA7"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#377962", "B": "#95D2C9", "C": "#BBE3DD"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#5438B4", "B": "#CEB7EB", "C": "#EBE3F7"}}
   ]
 }

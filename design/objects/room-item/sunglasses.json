@@ -1,6 +1,6 @@
 {
   "id": "sunglasses",
-  "names": ["햇살 가리는 빨간 선글라스", "선글라스"],
+  "names": ["선글라스", "햇살 가리는 선글라스"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -23,5 +23,9 @@
     ".KDDDDDDDK..KDDDDDDK.",
     "..KDDDDDK....KDDDDDK.",
     "...KKKKK......KKKKK.."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"D": "#F496AE", "F": "#FEF1F4"}},
+    {"id": "sky", "name": "하늘", "colors": {"D": "#73ADE8", "F": "#EDF3FC"}}
   ]
 }

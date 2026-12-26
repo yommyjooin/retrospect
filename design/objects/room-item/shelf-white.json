@@ -1,6 +1,6 @@
 {
   "id": "shelf-white",
-  "names": ["하얀 책장", "화분이 있는 책장"],
+  "names": ["화분이 있는 책장", "책장"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -140,5 +140,11 @@
       ".........KKEBKK.......................",
       "...........KK........................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F8C0CA", "B": "#F6AABD", "E": "#F289A4"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#9ABEEE", "B": "#86B8EB", "E": "#66A5E6"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#92D1C8", "B": "#81CABB", "E": "#67BFAD"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F7DE70", "B": "#F5CE59", "E": "#F3C436"}}
+  ]
 }

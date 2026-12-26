@@ -1,6 +1,6 @@
 {
   "id": "garden-bench",
-  "names": ["하얀 정원 벤치", "정원 벤치"],
+  "names": ["정원 벤치"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -129,5 +129,10 @@
       "..................................KCCEEK..............",
       "...................................KKKK..............."
     ]
-  }
+  },
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"D": "#F3C436", "E": "#F6D369"}},
+    {"id": "mint", "name": "민트", "colors": {"D": "#67BFAD", "E": "#8DCFC1"}},
+    {"id": "lilac", "name": "라일락", "colors": {"D": "#A585DE", "E": "#C4AFE9"}}
+  ]
 }

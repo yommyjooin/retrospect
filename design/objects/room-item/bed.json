@@ -134,5 +134,13 @@
       ".............................................KKECKK...........................",
       "...............................................KK............................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"H": "#F8BBCB", "L": "#E54F89", "M": "#F180AC", "A": "#FAF8F5", "B": "#FAF8F5", "C": "#DECABE", "E": "#EEE5DD", "N": "#CFB6A7"}},
+    {"id": "mint", "name": "민트", "colors": {"H": "#8FD0C2", "L": "#469A7D", "M": "#61BD9D"}},
+    {"id": "lemon", "name": "레몬", "colors": {"H": "#F6D36B", "L": "#CE8714", "M": "#F3A72E"}},
+    {"id": "lilac", "name": "라일락", "colors": {"H": "#C5B1EA", "L": "#6D52C9", "M": "#937EDC", "A": "#A7704F", "B": "#BE9175", "C": "#563129", "E": "#784C39", "N": "#3B231E"}},
+    {"id": "cream", "name": "크림", "colors": {"H": "#F6EAD4", "L": "#DBAB76", "M": "#EBC9A5", "A": "#FAF8F5", "B": "#FAF8F5", "C": "#DECABE", "E": "#EEE5DD", "N": "#CFB6A7"}},
+    {"id": "cherry-check", "name": "벚꽃 체크", "colors": {"H": "#F8BBCB", "L": "#E54F89", "M": "#F180AC", "A": "#FAF8F5", "B": "#FAF8F5", "C": "#DECABE", "E": "#EEE5DD", "N": "#CFB6A7"}, "print": {"kind": "check", "colors": {"H": "#E47E98", "L": "#E8A3BE", "M": "#F5D2E0"}}}
+  ]
 }

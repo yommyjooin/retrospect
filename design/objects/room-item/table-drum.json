@@ -1,6 +1,6 @@
 {
   "id": "table-drum",
-  "names": ["빨간 북 상", "장난감 북 상"],
+  "names": ["장난감 북 상", "북 상"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -36,5 +36,10 @@
     ".....KKHHHHHHHDHHHHDHHHHHHHKK.....",
     ".......KKHHHHHHHHHHHHHHHKKK.......",
     ".........KKKKKKKKKKKKKKK.........."
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"E": "#9BBFEF", "F": "#F2F7FD", "G": "#D2E2F8", "H": "#75AEE8"}},
+    {"id": "mint", "name": "민트", "colors": {"E": "#93D2C9", "F": "#F4FAFA", "G": "#C0E5DF", "H": "#73C4B3"}},
+    {"id": "lilac", "name": "라일락", "colors": {"E": "#CDB6EB", "F": "#F7F3FC", "G": "#EFE8F9", "H": "#AF92E1"}}
   ]
 }

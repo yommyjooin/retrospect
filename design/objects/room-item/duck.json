@@ -30,5 +30,9 @@
     "......KHHKKHHKK.........",
     "......KDDDDDDDDK........",
     ".......KKKKKKKK........."
+  ],
+  "styles": [
+    {"id": "snow", "name": "하얀 털", "colors": {"B": "#F9F7F6", "D": "#EDE7E4", "F": "#DCCFCB", "G": "#E8DEDB", "H": "#E4D8D5"}},
+    {"id": "pink", "name": "분홍", "colors": {"B": "#F8BDCA", "D": "#F38BA9", "F": "#EA6AA0", "G": "#F27EAF", "H": "#F175A9"}}
   ]
 }

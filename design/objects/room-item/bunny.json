@@ -37,5 +37,10 @@
     ".KAAAACCAAAAKKK..",
     ".KAAAAKCAAAAK....",
     "..KKKK.KKKKK....."
+  ],
+  "styles": [
+    {"id": "choco", "name": "초코 털", "colors": {"A": "#8A5A40"}},
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#A8A4B4"}},
+    {"id": "butter", "name": "크림 털", "colors": {"A": "#F0D8AC"}}
   ]
 }

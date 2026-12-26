@@ -35,5 +35,11 @@
     ".......KCCCCCKKKK...KKKKCCCCCK.......",
     "........KKKKK...........KKKKCK.......",
     "............................K........"
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#FEF1F4", "B": "#F6B0C2", "C": "#E86598", "D": "#EB79A5"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#D2E2F8", "B": "#8CBBEC", "C": "#45A2D9", "D": "#58ABDD"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#C0E5DF", "B": "#86CCBE", "C": "#4EAB8B", "D": "#5BB596"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#EFE8F9", "B": "#BFA8E7", "C": "#7E65CF", "D": "#8C77D5"}}
   ]
 }

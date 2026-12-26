@@ -1,6 +1,6 @@
 {
   "id": "beanbag",
-  "names": ["파란 빈백", "푹신한 빈백"],
+  "names": ["푹신한 빈백", "빈백"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -45,5 +45,13 @@
     ".......KKBBBBBBBBBBBBBBBBBBBBKK.......",
     ".........KKKBBBBBBBBBBBBBBKKK.........",
     "............KKKKKKKKKKKKKK............"
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#FDECF0", "B": "#E86598", "C": "#F5A0B6", "D": "#E23D7E", "E": "#FAD2DA"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#B5E0DA", "B": "#4EAC8B", "C": "#7AC7B7", "D": "#3F8C72", "E": "#A1D8D0"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F9E99F", "B": "#E69617", "C": "#F5CB4F", "D": "#BC7B13", "E": "#F8E284"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#E7DCF5", "B": "#7E66CF", "C": "#B499E3", "D": "#6043C5", "E": "#D7C5EF"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#FCF9F2", "B": "#E1B78B", "C": "#F1E1C1", "D": "#D7A166", "E": "#F9F3E4"}},
+    {"id": "cherry-stripe", "name": "벚꽃 줄무늬", "colors": {"A": "#FDECF0", "B": "#E86598", "C": "#F5A0B6", "D": "#E23D7E", "E": "#FAD2DA"}, "print": {"kind": "stripe", "colors": {"A": "#EDAABA", "B": "#EDB7CC", "C": "#DE6585", "D": "#E393B2", "E": "#E793A4"}}}
   ]
 }

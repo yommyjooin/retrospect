@@ -1,6 +1,6 @@
 {
   "id": "macaron",
-  "names": ["한 입 크기 분홍 마카롱", "마카롱"],
+  "names": ["마카롱", "한 입 크기 마카롱"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -28,5 +28,9 @@
     ".KFFFFFKKKKKKKKFFFFFK.",
     "..KKKKKKFFFFFFKKKKKK..",
     "........KKKKKK........"
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"A": "#87B8EB", "C": "#4EA7DB"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F5CE5A", "C": "#E99B1E"}}
   ]
 }

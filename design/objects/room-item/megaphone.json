@@ -31,5 +31,9 @@
     "............KGGGGK..",
     "............KGGGGK..",
     ".............KKKK..."
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"B": "#3C9ED7", "C": "#F2F7FD", "D": "#F2F7FD", "E": "#A2C3F0"}},
+    {"id": "lemon", "name": "레몬", "colors": {"B": "#DC9016", "C": "#FDF8E1", "D": "#FEFCF1", "E": "#F7E078"}}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "radio-cream",
-  "names": ["크림색 라디오", "오래된 라디오"],
+  "names": ["오래된 라디오", "라디오"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -32,5 +32,9 @@
     ".........KKGGEGGGKK...",
     "...........KKGGKK.....",
     ".............KK......."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"E": "#F6ABBF", "H": "#E5508A"}},
+    {"id": "sky", "name": "하늘", "colors": {"E": "#87B9EB", "H": "#3198D5"}}
   ]
 }

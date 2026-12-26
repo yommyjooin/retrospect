@@ -34,5 +34,10 @@
     "KFFFFKKKKFFFFFFKKGGK.KGGK....",
     ".KKKK....KKFFFK.KGGK.KGGK....",
     "...........KKK...KK...KK....."
+  ],
+  "styles": [
+    {"id": "blue", "name": "파란", "colors": {"A": "#AECBF2", "B": "#83B6EC", "C": "#2581BB", "E": "#409FD9"}},
+    {"id": "green", "name": "초록", "colors": {"A": "#A2D7AD", "B": "#7FC889", "C": "#3A7E3B", "E": "#4CA54D"}},
+    {"id": "violet", "name": "보라", "colors": {"A": "#D4C3ED", "B": "#B49DE2", "C": "#543CB4", "E": "#755FCA"}}
   ]
 }

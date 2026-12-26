@@ -41,5 +41,10 @@
     "......KDDDDDDDDKFFFFFFFFFFFFFFFFFFK......",
     ".......KKKKKKKKKKFFFFFFFFKKKKKKKKK.......",
     ".................KKKKKKKK................"
+  ],
+  "styles": [
+    {"id": "ink", "name": "까만 털", "colors": {"A": "#6A6178", "F": "#423E4C"}},
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#B7B4C1", "F": "#8B899D"}},
+    {"id": "snow", "name": "하얀 털", "colors": {"A": "#F9F7F6", "F": "#E0D3D0"}}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "sofa",
-  "names": ["민트 소파", "둘이 앉는 소파"],
+  "names": ["둘이 앉는 소파", "소파"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -102,5 +102,13 @@
       "...............................KKBBDDKK..............",
       ".................................KKKK................"
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#FAD4DB", "B": "#F49EB4", "D": "#EA75A3", "E": "#FDEDF0", "G": "#E75D93"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#ADCBF2", "B": "#7AB1E9", "D": "#54AADC", "E": "#C6DAF6", "G": "#3E9ED7"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F8E385", "B": "#F5CA4C", "D": "#E99E25", "E": "#F9E9A0", "G": "#DD9016"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#D8C7F0", "B": "#B397E3", "D": "#8973D4", "E": "#E7DDF6", "G": "#785FCD"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#F9F4E5", "B": "#F1E0BF", "D": "#E4C099", "E": "#FCF9F2", "G": "#DFB383"}},
+    {"id": "cherry-dots", "name": "벚꽃 물방울", "colors": {"A": "#FAD4DB", "B": "#F49EB4", "D": "#EA75A3", "E": "#FDEDF0", "G": "#E75D93"}, "print": {"kind": "dots", "colors": {"A": "#E795A4", "B": "#DD6483", "D": "#F0C6D6", "E": "#EDACB8", "G": "#EBB0C7"}}}
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "dinosaur",
-  "names": ["꼬마 초록 공룡", "아기 공룡"],
+  "names": ["아기 공룡", "꼬마 공룡"],
   "kind": "room-item",
   "category": "animal",
   "place": "floor",
@@ -53,5 +53,10 @@
     "..........KFAAFAAAAKKKKFCCFCCCCK..............",
     "..........KFAAFAAAAK..KFCCFCCCCK..............",
     "...........KKKKKKKK....KKKKKKKK..............."
+  ],
+  "styles": [
+    {"id": "pink", "name": "분홍", "colors": {"A": "#F8B4C7", "C": "#F16FA5"}},
+    {"id": "blue", "name": "파란", "colors": {"A": "#85B7EC", "C": "#43A5E2"}},
+    {"id": "violet", "name": "보라", "colors": {"A": "#B59EE3", "C": "#7963D1"}}
   ]
 }

@@ -39,5 +39,10 @@
     "..........KAABBBBBBBAAAAKKK....KKKAAAABBBBBBBAAK..........",
     "..........KAAAAAAAAAKKKK..........KKKKAAAAAAAAAK..........",
     "...........KKKKKKKKK..................KKKKKKKKK..........."
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"B": "#D9E7F9", "C": "#62B5E5"}},
+    {"id": "mint", "name": "민트", "colors": {"B": "#C6E7E2", "C": "#65BE9F"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#F3EEFA", "C": "#9782DD"}}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "armchair",
-  "names": ["민트 안락의자", "푹신한 의자"],
+  "names": ["푹신한 의자", "안락의자"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -108,5 +108,13 @@
       "....................KKHHKK....................",
       "......................KK......................"
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#FDECF0", "B": "#FEF1F4", "C": "#F49CB3", "D": "#E96E9E"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#C5DAF5", "B": "#F2F7FD", "C": "#79B0E9", "D": "#4EA6DB"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F9E99F", "B": "#FEFBEF", "C": "#F5CA4B", "D": "#E99B1E"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#E7DCF5", "B": "#F7F3FC", "C": "#B296E2", "D": "#846ED2"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#FCF9F2", "B": "#FCF9F2", "C": "#F1DFBE", "D": "#E3BC93"}},
+    {"id": "cherry-check", "name": "벚꽃 체크", "colors": {"A": "#FDECF0", "B": "#FEF1F4", "C": "#F49CB3", "D": "#E96E9E"}, "print": {"kind": "check", "colors": {"A": "#EDAABA", "B": "#F0ADBD", "C": "#DD6282", "D": "#EFBFD2"}}}
+  ]
 }

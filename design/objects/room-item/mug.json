@@ -17,5 +17,9 @@
     "KBBBBBBBK",
     "KBBBBBKK.",
     ".KKKKK..."
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"B": "#7FB4EA"}},
+    {"id": "lemon", "name": "레몬", "colors": {"B": "#F5CC52"}}
   ]
 }
