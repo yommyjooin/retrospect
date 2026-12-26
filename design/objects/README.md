@@ -843,3 +843,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `jogakbo` 자투리 천을 이은 조각보 — 벽 장식
 - `wallpaper-key` 찰칵 열리는 열쇠 벽지 — 벽지
 - `flooring-maze` 헤매도 괜찮은 미로 바닥 — 바닥
+
+### 묶음 45 (2026-12-27)
+
+- `circus-tent` 오늘 밤 막을 여는 서커스 천막 — 담기. 세로로 세 칸. 공개 후 천막에 색이 들고 막이 열린다 (배경 `festival`)
+- `viking-ride` 하나 둘 셋 만세 바이킹 — 담기. 세로로 세 칸. 공개 후 배가 기운다 (배경 `town`)
+- `birdcage` 새가 노래하는 새장 — 담기. 세로로 세 칸. 공개 후 문이 열리고 새가 밖으로 난다 (배경 `windy-hill`)
+- `step-shelf` 한 칸씩 올라가는 계단 책장 — 가구, 네 방향. 앞과 뒤가 다 트였다
+- `stone-lantern` 마당에 불 밝힌 석등 — 조명, 네 방향. 네 면의 모양이 같다
+- `juice-bar` 알록달록 한 잔 주스 바 — 가구, 네 방향. 뒤는 잔을 넣은 선반이다
+- `badger` 줄무늬 얼굴 오소리 — 동물 친구, 좌우만
+- `donkey` 귀가 쫑긋 당나귀 — 동물 친구, 좌우만
+- `spinning-top` 쓰러져도 다시 돌리는 팽이 — 작은 소품, 탁자 위
+- `pineapple` 잎이 삐죽한 파인애플 — 작은 소품, 탁자 위
+- `crossed-oars` 물가에서 가져온 노 두 개 — 벽 장식
+- `wallpaper-teacup` 김이 모락모락 찻잔 벽지 — 벽지
+- `flooring-court` 통통 튀는 농구 코트 바닥 — 바닥. 방 전체에 코트 하나가 깔린다
