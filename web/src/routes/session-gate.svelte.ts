@@ -69,6 +69,24 @@ export class AccountExit {
 	}
 }
 
+/**
+ * `{#key}`에 거는 계정 값(#755). 다른 계정이 확인됐을 때만 바뀐다: 로그아웃으로 `userId`가 null이 될 때는 마지막 계정 값을 그대로 둔다.
+ * 그래야 로그아웃에 화면을 새로 만들어 목록을 한 번 더 받고 401을 받는 일이 없다. 컴포넌트 안에서 만든다
+ */
+export class AccountKey {
+	#last = $state<string | null>(auth.userId);
+
+	constructor() {
+		$effect.pre(() => {
+			if (auth.userId !== null) this.#last = auth.userId;
+		});
+	}
+
+	get value(): string | null {
+		return auth.userId ?? this.#last;
+	}
+}
+
 export class SessionGate {
 	readonly #exit = new AccountExit();
 	#open = $state(false);
