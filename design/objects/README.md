@@ -891,3 +891,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `trumpet` 빠라밤 아침을 여는 나팔 — 벽 장식. 관이 끊기지 않게 정면으로 그렸다
 - `wallpaper-car` 부릉부릉 자동차 벽지 — 벽지. 아래는 찻길이다
 - `flooring-rail` 덜컹덜컹 기찻길 바닥 — 바닥. 줄이 곧게 이어진다
+
+### 묶음 48 (2026-12-27)
+
+- `crystal-ball` 별 하나가 떠오르는 수정구슬 — 담기. 세로로 세 칸. 공개 후 구슬 안에 색 안개와 별이 보인다 (배경 `firefly-forest`)
+- `candelabra` 세 불빛이 나란한 촛대 — 담기. 가로로 세 칸. 공개 후 초에 색이 들고 불이 켜진다 (배경 `desk`)
+- `big-drum` 둥둥 마음을 울리는 큰북 — 담기. 세로로 세 칸. 공개 후 색이 들고 받침에 꽃이 핀다 (배경 `festival`)
+- `canopy-bed` 꿈을 폭 감싸는 캐노피 침대 — 가구, 네 방향
+- `swing-set` 둘이서 나란히 타는 그네 — 가구, 네 방향
+- `air-hockey` 미끄러지듯 톡 치는 에어하키 — 가구, 네 방향. 점수판이 없다
+- `puffin` 알록달록 부리를 뽐내는 퍼핀 — 동물 친구, 좌우만
+- `leopard` 점무늬가 고운 표범 — 동물 친구, 좌우만
+- `megaphone` 여기 좀 보세요 확성기 — 작은 소품, 탁자 위
+- `broccoli` 작은 나무 같은 브로콜리 — 작은 소품, 탁자 위
+- `arrow-sign` 어디로든 가 보라는 화살표 표지판 — 벽 장식. 화살표가 끊기지 않게 정면으로 그렸다
+- `wallpaper-whale` 푸우 물 뿜는 고래 벽지 — 벽지. 아래는 바다다
+- `flooring-chocolate` 한 조각 떼고 싶은 초콜릿 바닥 — 바닥. 줄이 곧게 이어진다
