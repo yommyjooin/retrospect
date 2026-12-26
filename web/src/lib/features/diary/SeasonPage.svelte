@@ -20,13 +20,14 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { AnswerList, PaperWriter, SendLedger, answerMessages, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
+	import { markLoggedOut } from '#lib/features/auth/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { notice as carried, showNotice, takeNotice, tellNow } from '#lib/ui/notice/notice.svelte.js';
+	import { notice as carried, showNotice, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import AnswerMenu from './AnswerMenu.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
 	import { DeleteJudge } from './delete-judge.svelte';
@@ -58,12 +59,13 @@
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number } | null>(null);
 	let toastKey = 0;
-	/** 이 화면이 아직 있다. 떠난 뒤 온 응답은 이동하지 않고 토스트만 한다: 응답이 온 때 있는 화면이 한 번 보인다(`tellNow`, #454) */
+	/** 이 화면이 아직 있다. 떠난 뒤 온 응답은 이동하지 않고 토스트만 한다: 응답이 온 때 있는 화면이 한 번 보인다(`showNotice`, #454) */
 	let alive = true;
 	onDestroy(() => (alive = false));
 	function say(text: string) {
-		if (!alive) {
-			tellNow(text);
+		// 떠났거나 앞 토스트가 아직 보이면 온 차례로 담는다: 앞 토스트가 스스로 사라지는 끝남 신호에 이어서 보인다(`ui/notice`, #454)
+		if (!alive || toast !== null) {
+			showNotice(text);
 			return;
 		}
 		toastKey += 1;
@@ -78,7 +80,8 @@
 	}
 	// 다른 화면(떠난 시즌 안 화면의 늦은 응답 등)이 남긴 토스트
 	$effect(() => {
-		if (handingOff || carried.text === null) return;
+		// 자기 토스트가 비었을 때 하나씩 받는다(앞 글이 스스로 사라지는 끝남 신호에 이어서, #454)
+		if (handingOff || toast !== null || carried.text === null) return;
 		const t = takeNotice();
 		if (t) say(t);
 	});
@@ -319,7 +322,11 @@
 		if (res.kind === 'done') ok(res);
 		else if (res.kind === 'login') {
 			if (alive) onunauthorized();
-			else failed(false); // 떠난 화면은 옮기지 않는다: 누른 일의 실패 문장만 알린다
+			else {
+				// 떠난 화면은 옮기지 않는다: 세션이 끝난 것만 적고 누른 일의 실패 문장을 그 뒤에 담는다(로그아웃 전에 담은 글은 버려지므로, #454)
+				markLoggedOut();
+				failed(false);
+			}
 		} else if (res.kind === 'refused') refused(res.code, h.key);
 		else failed(res.unsure);
 	}

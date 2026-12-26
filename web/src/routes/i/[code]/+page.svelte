@@ -85,7 +85,7 @@
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
 	import { ArrivalScene, claimKeepsakeScene, seoulYear } from '#lib/features/azit/index.js';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { SKY } from '#lib/scene/index.js';
@@ -120,7 +120,7 @@
 		type LoadFailure,
 		type SeasonQuestion
 	} from '#lib/features/season/index.js';
-	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
+	import { notice as carried, showNotice, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
 		entryBubble,
 		inviteBubbleSeen,
@@ -267,13 +267,20 @@
 	const owner = $derived(viewer?.isOwner ? { visibility: source === 'mine-private' ? ('private' as const) : ('link' as const) } : null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
+	/** 이 화면이 아직 있다. 떠난 뒤 온 응답의 토스트는 있는 화면이 받는다(`showNotice`, #454) */
+	let alive = true;
+	onDestroy(() => (alive = false));
 	function notice(text: string) {
+		if (!alive) {
+			showNotice(text);
+			return;
+		}
 		toast = { text, key: (toast?.key ?? 0) + 1 };
 	}
 
 	// 다른 화면이 남긴 토스트(시즌 관리에서 닫은 뒤 "시즌을 닫았어요", #171)
 	$effect(() => {
-		if (carried.text === null) return;
+		if (toast !== null || carried.text === null) return;
 		const t = takeNotice();
 		if (t) notice(t);
 	});

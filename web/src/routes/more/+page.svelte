@@ -3,6 +3,7 @@
   조립만 한다: 세션 확인 → 더보기 화면(features/account) + 아래 탭(지금 탭은 더보기). 탭 목록은 ../app-tabs.ts 한 곳.
 -->
 <script lang="ts">
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -59,3 +60,4 @@
 {:else}
 	<Loading dots={1000} background="var(--paper)" />
 {/if}
+<NoticeToast />

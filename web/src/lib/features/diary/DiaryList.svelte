@@ -36,7 +36,7 @@
 	// 열릴 때(그리기 전): 다른 화면이 남긴 토스트를 보이고, 시즌 안 화면에서 돌아오는 길이면 받은 목록을 쓰고 아니면 처음부터 받는다
 	// 다른 화면이 남긴 토스트(시즌 안 화면에서 옮겨 오며, 떠난 시즌 안 화면의 늦은 응답)를 한 번 보인다. 쌓아 두지 않는다(`ui/notice`, #454)
 	$effect(() => {
-		if (carried.text === null) return;
+		if (toast !== null || carried.text === null) return;
 		const text = takeNotice();
 		if (text) say(text);
 	});

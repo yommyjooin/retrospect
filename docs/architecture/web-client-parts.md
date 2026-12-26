@@ -241,7 +241,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 ## 5. 보내는 중의 닫기와 20초 (#454)
 
 - 폴더: `web/src/lib/api/time-limit.ts` `withTimeLimit(run)`(20초, `setTimeout` + `AbortController`, `AbortSignal.timeout`을 쓰지 않는다. 넘기면 `{ ok: false, status: 0, error: 'timeout' }`). `features/answer/hang.ts`의 `sendAnswer`와 `features/diary/api.ts`의 `patchDiaryAnswer`·`deleteDiaryAnswer`가 쓴다. `isUnsure(error)`(`network`·`timeout`)이면 "…했는지 확인하지 못했어요. 한 번 더 눌러도 괜찮아요." 문장.
-- "보내는 중"은 새 값이 아니라 요청 상태에서 파생한다. 마당은 `busyHere`(열린 글쓰기의 질문이 누른 일의 질문과 같음)와 `YardData.writing`(요청이 서버로 나가 있는 수)의 곱, 다이어리는 `busyOn(id)`·`sendingOn(id)`.
+- "보내는 중"은 새 값이 아니라 보내는 요청의 목록에서 키마다 파생한다(`features/answer/sending.svelte.ts` `SendLedger`: 요청 하나가 `begin(키, 종류)`로 항목 하나를 만들고 자기 항목만 `leave`(서버로 나감)·`arrived`·`end`한다. 키는 마당이 질문 id, 다이어리가 답 id. 늦게 누른 요청이 앞 요청의 막음을 덮거나 풀지 않는다). 요청은 누른 때의 로그인 표(`Send.ticket`, `sameLogin()`)를 들고 다닌다: 응답이 올 때 표가 다르면 앞 계정의 응답이라 아무것도 하지 않는다.
 - 막는 곳: 종이 글쓰기 ×·Esc `PaperWriter.closeUnlessSending`, 확인 창·시트 `ConfirmWindow`의 `onclose`와 `Sheet closeDisabled`, 로그인 시트 `LoginSheet.onclose`·`backToPhone`(이어 보내는 중), ⋯ 메뉴 `AnswerMenu.disabled`. `aria-disabled`라 포커스를 잃지 않는다. 흐림은 `--dim`(.4, system.md 5-3).
-- 뒤로 가기는 맨 위 층만 닫고 요청은 끊지 않는다. 결과는 그 글쓰기·창이 아직 열려 있으면 그 자리, 아니면 토스트(다이어리는 시즌 목록 화면이 `diary.notice`로 한 번 보인다).
+- 뒤로 가기는 맨 위 층만 닫고 요청은 끊지 않는다. 결과는 그 답·질문의 글쓰기·창이 아직 열려 있으면 그 자리, 아니면 토스트다. 떠난 화면은 이동하지 않는다(401은 `markLoggedOut` 뒤 토스트). 늦은 토스트는 `ui/notice`의 `showNotice` 하나로 온 차례로 담고, 자리 있는 화면(`NoticeToast`나 `takeNotice`로 받는 화면)이 앞 토스트가 사라진 뒤 하나씩 보인다. 담을 때의 로그인 표가 지금과 다르면 버린다(`discardStaleNotices`). 기기에 저장하지 않는다.
 
