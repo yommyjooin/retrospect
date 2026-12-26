@@ -1,5 +1,6 @@
 // 흐름 01 화면을 따라가는 손잡이. 셀렉터는 역할·이름·명세의 입력 속성만 쓴다(README "구현이 맞춰야 할 공개 이름").
 import { expect, type Locator, type Page } from '@playwright/test';
+import { installClock } from '../clock';
 import { nameFromAriaSnapshot } from './aria-name';
 import { CODE, QUESTIONS, routeKey, type FakeApi, type Icon, type Question } from './fake-api';
 
@@ -440,5 +441,5 @@ export const SAME_YEAR_BEFORE_REVEAL = {
 
 /** 기기 시계를 time에서 흐르게 둔다(page.clock.install). 페이지를 열기 전에 부른다 */
 export async function pinDeviceClock(page: Page, time: string = BEFORE_REVEAL_NOW): Promise<void> {
-	await page.clock.install({ time: new Date(time) });
+	await installClock(page, { time: new Date(time) });
 }

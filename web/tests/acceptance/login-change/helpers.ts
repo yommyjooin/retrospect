@@ -7,6 +7,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { installClock } from "../clock";
 import {
   NOW,
   OWNER_ICON,
@@ -461,9 +462,9 @@ export async function openTabs(
   // 같은 문서에서는 skipKeepsake로 다시 적는다
   const world = new World(api, o);
   const a = await context.newPage();
-  await a.clock.install({ time: NOW });
+  await installClock(a, { time: NOW });
   const b = await context.newPage();
-  await b.clock.install({ time: NOW });
+  await installClock(b, { time: NOW });
   return { world, a, b, tracker: trackApi(a) };
 }
 
@@ -645,9 +646,13 @@ export async function look(
   return { head, questions, people: await panel.innerText() };
 }
 
-/** 지금 모습이 새로고침해서 연 모습과 같다(규칙 1). 시트는 닫혀 있어야 한다. 새로 연 모습을 돌려준다 */
+/**
+ * 지금 모습이 새로고침해서 연 모습과 같다(규칙 1). 시트는 닫혀 있어야 한다. 새로 연 모습을 돌려준다.
+ * look이 연 시트는 새로고침하면 다시 열린다(03 "글쓰기·로그인 중 새로고침"). 그래서 닫고 새로고침한다
+ */
 export async function expectSameAsFreshOpen({ a, tracker }: Tabs) {
   const now = await look(a);
+  await closeAll(a);
   await a.reload();
   await expect(tree(a)).toBeVisible();
   await settle(a, tracker);

@@ -498,6 +498,75 @@ test.describe("reload with a confirm window open leaves no empty history entry (
   });
 });
 
+// ⑪ 시트 → 고치기(바뀐 글 있음)에서 뒤로를 한꺼번에 마당까지: 확인 없이 끝나지 않는다(03 "고치기에서 나가기" 뒤로 줄).
+// 저장한 뒤 연 시트가 남는지 마당만 남는지는 이 경우의 명세가 없어 고정하지 않는다
+test.describe("one jump back to the yard while editing (#744)", () => {
+  async function jumpToYard(page: Page): Promise<FakeApi> {
+    const api = await installApi(page, {
+      mine: [{ question: 0, body: BASE }],
+    });
+    await openYard(page);
+    const yard = await page.evaluate(() => history.length);
+    await openSheet(page);
+    await mineRow(page, q(0)).click();
+    await expectReadMode(page, BASE);
+    await tapToEdit(page);
+    await appendText(page, " 가나다라");
+    await saved(page, TYPED);
+    await page.evaluate((yard) => {
+      history.go(yard - history.length);
+    }, yard);
+    await expect(discardSheet(page), "나가기를 묻는다").toBeVisible();
+    await expect(paper(page), "쓴 글이 그대로").toHaveValue(TYPED);
+    expect(answerWrites(api)).toHaveLength(0);
+    return api;
+  }
+
+  /** 뒤로 한 번마다 보이는 것이 하나씩 줄고 끝에 마당을 떠난다: 빈 기록 칸이 없다 */
+  async function expectEveryBackCloses(page: Page): Promise<void> {
+    const open = async () =>
+      (await writer(page).count()) + (await questionSheet(page).count());
+    for (let left = await open(); left > 0; left -= 1) {
+      await settled(tree(page));
+      await page.evaluate(() => history.back());
+      await expect.poll(open, { message: "뒤로 한 번에 하나가 닫힌다" }).toBe(left - 1);
+    }
+    await expect(tree(page)).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect
+      .poll(() => page.url(), { message: "빈 칸 없이 마당을 떠난다" })
+      .toBe("about:blank");
+  }
+
+  test("then_stay_and_save_closes_the_writer_and_leaves_no_empty_entry", async ({
+    page,
+  }) => {
+    const api = await jumpToYard(page);
+    await keepIn(discardSheet(page)).click();
+    await expect(discardSheet(page)).toHaveCount(0);
+    await expect(paper(page)).toHaveValue(TYPED);
+    await saveIn(page).click();
+    await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
+    await expect(writer(page)).toHaveCount(0);
+    await expect(tree(page)).toBeVisible();
+    expect(answerWrites(api)).toHaveLength(1);
+    expect(api.mine.map((a) => a.body)).toEqual([TYPED]);
+    await expectEveryBackCloses(page);
+  });
+
+  test("then_leave_returns_to_read_mode_and_leaves_no_empty_entry", async ({
+    page,
+  }) => {
+    const api = await jumpToYard(page);
+    await discardConfirm(page).click();
+    await expect(discardSheet(page)).toHaveCount(0);
+    await expectReadMode(page, BASE);
+    await expect.poll(() => deviceHas(page, "가나다라")).toBe(false);
+    expect(answerWrites(api)).toHaveLength(0);
+    await expectEveryBackCloses(page);
+  });
+});
+
 test.describe("a late failure is told once and the other writer is kept (F4)", () => {
   // ⑧ 문장은 앞부분만 본다(알림의 자리와 문장 전체는 명세에 없다, README "모호한 점")
   test("a_late_failure_of_the_first_question_shows_one_notice_and_keeps_the_second_text", async ({

@@ -43,7 +43,7 @@
 | 로그인 전에 쓴 새 답 → 남기기 → 로그인 시트 → 새로고침 → 로그인: 로그인 시트만 닫힌다. 글쓰기와 기기의 글이 그대로다. 저절로 보내지 않는다. "남기기"를 다시 누르면 그 계정의 답이다(PM 12-26) | `login_after_a_reload_keeps_the_writer_and_sends_only_when_leave_is_pressed_again__*` |
 | 새로고침 사이에 다른 계정이 됐거나, 401 뒤 새로고침하고 다른 계정으로 로그인하면 앞 계정의 글을 보이지도 보내지도 않는다(`03-answer.md` "새 답 남기기의 `401`과 계정", #754 #757) | `text_of_the_previous_account_is_not_shown_or_sent_when_the_reload_finds_another_account__*`, `text_that_met_401_is_erased_when_another_account_logs_in_after_a_reload__*` |
 | 다시 여는 단계는 그때의 로그인 상태를 따른다(PM 12-26, `04-login.md`): 로그인 전이면 처음 단계 | `login_sheet_reloaded_at_the_number_step_…`, `login_sheet_reloaded_at_the_code_step_…` |
-| 위 × 로그인했고 닉네임이 없으면 닉네임 단계 | `login_sheet_reloaded_at_the_naming_step_opens_the_naming_step_again` |
+| 위 × 로그인했고 닉네임이 없으면 닉네임 단계. 그 단계를 마쳐도 답을 보내지 않는다. "남기기"를 다시 누르면 나간다(PM 12-26) | `login_sheet_reloaded_at_the_naming_step_opens_it_again_and_finishing_it_does_not_send` |
 | 위 × 다른 탭에서 로그인했고 닉네임이 있으면 로그인 시트 없이 글쓰기. 뒤로가 한 칸씩이다 | `login_sheet_reloaded_after_a_login_elsewhere_goes_to_the_writer_without_an_empty_entry` |
 
-`page.clock`은 `performance`를 바꿔 `getEntriesByType`이 빈 목록이 된다. 웹은 새로고침을 새 방문으로 읽는다. 그래서 이 시험들은 `real-reload.ts`로 진짜 값을 돌려놓는다.
+`page.clock`은 `performance`를 바꿔 `getEntriesByType`이 빈 목록이 된다. 웹은 새로고침을 새 방문으로 읽는다. 그래서 시계는 `../clock.ts`의 `installClock`·`startClockAt`으로 깐다(진짜 값을 돌려놓는다).

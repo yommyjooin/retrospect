@@ -1,6 +1,7 @@
 // 남기기가 401(세션 끝남)을 받은 뒤의 로그인(#757). A의 글은 A의 답으로만 남는다.
 // 문장과 근거는 README.md의 표에 있다.
 import { expect, test } from "@playwright/test";
+import { realReload } from "../clock";
 import { draftKeys, localStorageText } from "../auth-check-failure/helpers";
 import { phoneLogin, settle } from "../auth-late-check/helpers";
 import { nicknameConfirm, nicknameField } from "../flow-01/helpers";
@@ -38,11 +39,6 @@ import {
   write,
   writeAndAskLogin,
 } from "./helpers";
-import {
-  keepRealPerformance,
-  realReload,
-  restoreNavigationType,
-} from "./real-reload";
 
 const BODY = "앞 계정이 남기려던 글이다";
 const OTHER_DRAFT = "앞 계정이 다른 질문에 쓰던 글이다";
@@ -106,6 +102,8 @@ for (const [when, revealed] of [
     const now = await look(t.a);
     expect(now.people).toMatch(new RegExp(`${B.nickname}\\s*\\(나\\)`));
     expect(now.people).not.toMatch(new RegExp(`${A.nickname}\\s*\\(나\\)`));
+    // 연 시트는 새로고침하면 다시 열린다. 닫고 새로 연다
+    await closeAll(t.a);
     await t.a.reload();
     if (revealed) await expect(skipButton(t.a)).toBeVisible();
     else expect(await look(t.a)).toEqual(now);
@@ -298,13 +296,11 @@ for (const way of ["phone", "kakao"] as const) {
       context,
     }) => {
       const longer = `${BODY} 그리고 새로고침 뒤에 이어 썼다`;
-      await keepRealPerformance(context);
       const t = await openTab(context, {
         loggedIn: A,
         owner: HOST,
         answers: [friend, ofA],
       });
-      await restoreNavigationType(t.a);
       await openYard(t);
       await leaveMeets401(t);
       await realReload(t.a);

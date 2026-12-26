@@ -5,6 +5,7 @@
 // 로그아웃 뒤 탭 A를 다시 불러오지 않는다: 다시 불러오면 메모리에 남은 앞 계정 값이 지워져 시험이 아무것도 보지 못한다.
 // 두 탭은 한 브라우저(context)가 가짜 서버 하나를 나눠 쓴다(../auth-late-check/helpers.ts).
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { installClock } from '../clock';
 import { NOW, type FakeApi, type SeedSeason } from '../flow-04/fake-api';
 import {
 	endSession,
@@ -57,10 +58,10 @@ async function twoTabs(context: BrowserContext, seed: SeedSeason = foreignSeason
 		seasons: [seed]
 	});
 	const a = await context.newPage();
-	await a.clock.install({ time: NOW });
+	await installClock(a, { time: NOW });
 	await fakeDevice(a, { share: 'files' });
 	const b = await context.newPage();
-	await b.clock.install({ time: NOW });
+	await installClock(b, { time: NOW });
 	return { api, a, b };
 }
 

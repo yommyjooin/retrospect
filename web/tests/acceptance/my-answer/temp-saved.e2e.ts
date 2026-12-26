@@ -6,6 +6,7 @@
 // 바꿔 남기기 확인 시트(불러온 고치기에서 남기기)는 replace-confirm.e2e.ts가 본다.
 // 계약: 새 계약 없음. 임시 저장 줄과 [지우기]는 기기 안의 일이다(서버 요청 없음).
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { installClock } from "../clock";
 import { q as qBefore, type FakeApi as BeforeApi } from "../flow-02/fake-api";
 import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
 import { BODY, SEEN_AT, q as qAfter, standardSeeds } from "../flow-03/fake-api";
@@ -536,7 +537,7 @@ test.describe("when the temp saved text is removed (03 지워지는 때: 마지�
     t0: number;
   }> {
     const t0 = Date.now();
-    await page.clock.install({ time: t0 });
+    await installClock(page, { time: t0 });
     const api = await makeTempSaved(page, {
       written: WRITTEN,
       existing: EXISTING,

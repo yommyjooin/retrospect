@@ -4,6 +4,7 @@
 // 문구 docs/content/otp-header-back-copy.md(← 이름 "번호 입력으로 돌아가기"). 계약 contracts/auth.md.
 // #379 구현 전 실패 예상: "code is not verified after 0:00"와 "lock at 0:00 (Q4-362a B)" 묶음.
 import { expect, test, type Page } from '@playwright/test';
+import { installClock } from '../clock';
 import { installApi, type FakeApi, type Reply } from './fake-api';
 import {
 	EXPIRED_LINE,
@@ -72,7 +73,7 @@ function gate(): { wait: Promise<void>; open: () => void } {
 }
 
 async function toOtpWithClock(page: Page, opts: Parameters<typeof installApi>[1] = {}): Promise<FakeApi> {
-	await page.clock.install();
+	await installClock(page);
 	const api = await installApi(page, opts);
 	await page.goto(YARD_PATH);
 	await openWriter(page, first());
@@ -310,7 +311,7 @@ test.describe('returning on a 503 record keeps line 21', () => {
 	});
 
 	test('same_number_after_request_503_then_resend_202_returns_with_the_sent_line', async ({ page }) => {
-		await page.clock.install();
+		await installClock(page);
 		const api = await installApi(page);
 		api.on('POST /auth/otp/request', () => UNAVAILABLE);
 		await toPhoneStep(page);

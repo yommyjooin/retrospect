@@ -2,6 +2,7 @@
 // 명세: 03-answer.md "글쓰기·로그인 중 새로고침", 04-login.md "번호·닉네임 단계에서 새로고침", PM 결정 12-26(저절로 보내지 않는다),
 // 03-answer.md "새 답 남기기의 401과 계정"(#757). 문장과 시험의 짝은 README.md에 있다.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { realReload } from "../clock";
 import { draftKeys, localStorageText } from "../auth-check-failure/helpers";
 import {
   otpField,
@@ -10,7 +11,7 @@ import {
   requestCode,
   settle,
 } from "../auth-late-check/helpers";
-import { nicknameField } from "../flow-01/helpers";
+import { nicknameConfirm, nicknameField } from "../flow-01/helpers";
 import { loginSheet, sheetCloseIn } from "../read-sheet-login/helpers";
 import {
   A,
@@ -39,11 +40,6 @@ import {
   writeAndAskLogin,
   yardSheet,
 } from "./helpers";
-import {
-  keepRealPerformance,
-  realReload,
-  restoreNavigationType,
-} from "./real-reload";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -57,9 +53,7 @@ async function open(
   context: BrowserContext,
   o: WorldOptions = {},
 ): Promise<Yard> {
-  await keepRealPerformance(context);
   const t = await openTab(context, { owner: HOST, answers: [friend], ...o });
-  await restoreNavigationType(t.a);
   await openYard(t);
   return t;
 }
@@ -209,7 +203,7 @@ for (const step of ["number", "code"] as const) {
   });
 }
 
-test("login_sheet_reloaded_at_the_naming_step_opens_the_naming_step_again", async ({
+test("login_sheet_reloaded_at_the_naming_step_opens_it_again_and_finishing_it_does_not_send", async ({
   context,
 }) => {
   const t = await open(context);
@@ -223,7 +217,18 @@ test("login_sheet_reloaded_at_the_naming_step_opens_the_naming_step_again", asyn
   await expect(phoneLogin(t.a)).toHaveCount(0);
   await expect(phoneField(t.a)).toHaveCount(0);
   await expect(paper(t.a)).toHaveValue(BODY);
-  expect(t.world.sent(LEAVE)).toBe(0);
+  // 단계를 마쳐도 답을 보내지 않는다. "남기기"를 다시 누르면 나간다(PM 12-26)
+  const seen = await watch(t.a, { 남겼어요: only(LEFT) });
+  await nicknameField(t.a).fill("새이름");
+  await nicknameConfirm(t.a).click();
+  await expect(nicknameField(t.a)).toHaveCount(0);
+  await expectWriterKept(t);
+  expect(seen()).toEqual([]);
+  await leaveButton(t.a).click();
+  await expect(toast(t.a, LEFT)).toBeVisible();
+  await settle(t.a, t.tracker);
+  expect(t.world.sent(LEAVE)).toBe(1);
+  expect(t.world.rows.filter((r) => r.body === BODY)).toHaveLength(1);
 });
 
 test("login_sheet_reloaded_after_a_login_elsewhere_goes_to_the_writer_without_an_empty_entry", async ({

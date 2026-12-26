@@ -9,6 +9,7 @@
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from "node:crypto";
 import type { Page, Route } from "@playwright/test";
+import { installClock } from "../clock";
 import { markTourSeen } from "../tour-seen";
 import {
   API_ORIGIN,
@@ -704,7 +705,7 @@ export async function installApi(
 ): Promise<FakeApi> {
   const api = new FakeApi(options);
   if (options.tourSeen !== false) await markTourSeen(page); // #462: 둘러보기 말풍선을 미리 봄(web-client.md 5절)
-  await page.clock.install({ time: new Date(NOW) });
+  await installClock(page, { time: new Date(NOW) });
   await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
     const req = route.request();
     const headers = cors(req.headers()["origin"]);

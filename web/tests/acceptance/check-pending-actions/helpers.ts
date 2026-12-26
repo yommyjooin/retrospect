@@ -17,6 +17,7 @@ import {
   type Request,
   type Route,
 } from "@playwright/test";
+import { installClock } from "../clock";
 import { API_ORIGIN, NOW, type FakeApi } from "../flow-04/fake-api";
 import {
   installSharedApi,
@@ -205,7 +206,7 @@ export async function pendingYard(
   await b.goto("/");
   await expect(phoneLogin(b)).toBeVisible();
   const a = await context.newPage();
-  if (o.clock) await a.clock.install({ time: NOW });
+  if (o.clock) await installClock(a, { time: NOW });
   const checks = await holdChecks(a);
   const yard = `/i/${api.season.invite_code}`;
   await a.goto(yard);

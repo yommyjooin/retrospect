@@ -526,6 +526,8 @@ for (const revealed of [false, true]) {
     const now = await look(t.a);
     expect(now.people).toMatch(new RegExp(`${B.nickname}\\s*\\(나\\)`));
     expect(now.people).not.toMatch(new RegExp(`${A.nickname}\\s*\\(나\\)`));
+    // 연 시트는 새로고침하면 다시 열린다. 닫고 새로 연다
+    await closeAll(t.a);
     await t.a.reload();
     if (revealed) await expect(skipButton(t.a)).toBeVisible();
     else expect(await look(t.a)).toEqual(now);
