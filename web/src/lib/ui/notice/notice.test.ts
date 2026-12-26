@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { bindNoticeLogin, discardStaleNotices, hideNotice, notice, showNotice, takeNotice } from './notice.svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { bindNoticeLogin, discardStaleNotices, notice, showNotice, takeNotice } from './notice.svelte';
 
 let ticket = 'anon';
 beforeEach(() => {
@@ -8,14 +8,16 @@ beforeEach(() => {
 	while (takeNotice() !== null);
 });
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('토스트 담기(ui/notice)', () => {
 	it('온 차례로 하나씩 올린다', () => {
 		showNotice('가');
 		showNotice('나');
 		expect(notice.text).toBe('가');
-		hideNotice();
+		expect(takeNotice()).toBe('가');
 		expect(notice.text).toBe('나');
-		hideNotice();
+		expect(takeNotice()).toBe('나');
 		expect(notice.text).toBeNull();
 	});
 
@@ -25,6 +27,15 @@ describe('토스트 담기(ui/notice)', () => {
 		expect(takeNotice()).toBe('가');
 		expect(takeNotice()).toBe('나');
 		expect(takeNotice()).toBeNull();
+	});
+
+	it('옮겨 갈 화면에서 보일 글은 떠나는 화면이 받아 가지 않는다', () => {
+		vi.stubGlobal('location', { pathname: '/more' });
+		showNotice('로그아웃했어요', { next: true });
+		expect(takeNotice()).toBeNull();
+		expect(notice.text).toBe('로그아웃했어요');
+		vi.stubGlobal('location', { pathname: '/' });
+		expect(takeNotice()).toBe('로그아웃했어요');
 	});
 
 	it('같은 글도 둘이다', () => {

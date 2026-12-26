@@ -36,7 +36,9 @@
 	import {
 		AnswerFlip,
 		answerMessages,
-		SendLedger,
+		answerKey,
+		answerSends,
+		discardSent,
 		type Send,
 		doneNotice,
 		draftExpired,
@@ -977,18 +979,39 @@
 	 * 보내는 요청의 목록(#454). 요청 하나가 항목 하나를 만들고 자기 항목만 바꾸고 지운다. 키는 글쓰기의 질문 id다(지우기도 그 답의 질문).
 	 * 막음은 그 질문의 글쓰기에만 건다: 앞 글쓰기의 응답을 기다리는 사이 연 다른 질문은 글을 받고 ×도 되고 보낼 수도 있다(#742)
 	 */
-	const ledger = new SendLedger();
+	const ledger = answerSends;
+	/** 이 화면이 낸 요청의 표: 떠났다 돌아온 화면이 앞 화면의 요청과 내 요청을 나눈다 */
+	const sendOwner = {};
+	/** 열린 글쓰기의 항목 키: 답이 있으면 답 id, 새 답이면 질문 id(다이어리와 같은 답을 같은 키로 부른다) */
+	const sendKey = $derived(writer === null ? null : answerKey(writer.mine?.id, writer.question.id));
 	/** 지금 열린 글쓰기가 보내는 중(또는 보내기 전 기다림)이다 */
-	const busyHere = $derived(writer !== null && ledger.busy(writer.question.id));
+	const busyHere = $derived(writer !== null && ledger.busy(sendKey));
 	/** 지금 열린 글쓰기의 요청이 서버로 나가 응답·시간 제한을 기다리는 중이다(목록에서 파생, #454). 닫기 ×·Esc·뒤로가 막힌다. 보내기 전 기다림은 아니다 */
-	const sendingHere = $derived(writer !== null && ledger.sending(writer.question.id));
+	const sendingHere = $derived(writer !== null && ledger.sending(sendKey));
 	/** 지금 열린 글쓰기가 하는 일의 종류(지우기는 글자를 바꾸지 않는다) */
 	const busyKind = $derived.by(() => {
-		const k = writer ? ledger.kind(writer.question.id) : null;
+		const k = writer ? ledger.kind(sendKey) : null;
 		return k === null || k === 'delete' ? null : (k as AnswerAction['kind']);
 	});
 	/** 보내기 전에 기다리는 `act()`의 항목(`waiting`과 같이 취소한다) */
 	let waitingSend: Send | null = null;
+	// 앞 화면(떠난 마당)이 낸 요청이 성공했다: 지금 화면의 그 답 글쓰기를 닫고 목록을 서버 값으로 맞춘다. 내 요청의 결과는 내 길이 다룬다
+	let seenDone = answerSends.done?.n ?? 0;
+	$effect(() => {
+		const d = answerSends.done;
+		untrack(() => {
+			if (!d || d.n <= seenDone) return;
+			seenDone = d.n;
+			if (d.owner === sendOwner || d.ticket !== loginTicket()) return;
+			if (season) void refreshViewer(season.code, true);
+			if (writer !== null && writerOpen && sendKey === d.key) {
+				replaceNext = null;
+				editBase = null;
+				if (page.state.sheet !== undefined && !firstReveal) backToSheet();
+				else backToYard();
+			}
+		});
+	});
 	/** 나만 보기 확인 시트 안 실패 한 문장(03 "빈 상태, 로딩, 오류" 나만 보기 실패). 시트가 닫히면 비운다 */
 	let privateFailure = $state<string | null>(null);
 	$effect(() => {
@@ -1259,7 +1282,7 @@
 		const qid = own.questionId;
 		const run = (deleteRun += 1);
 		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
-		const h = ledger.begin(qid, 'delete'); // 두 번 눌러도 한 번만 보낸다
+		const h = ledger.begin(answerKey(own.id, qid), 'delete', sendOwner); // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
 		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
 		const pressedAccount = auth.status === 'in' ? auth.userId : null;
@@ -1295,6 +1318,7 @@
 		}
 		if (sentDelete.kind !== 'done') return;
 		const res = sentDelete.value;
+		if (res.kind === 'done') h.succeeded(); // 떠났다 돌아온 화면이 그 답의 열린 글쓰기를 닫게 알린다
 		// 응답 전에 뒤로 창을 닫았을 수 있다(#454, 창만 닫히고 글쓰기는 보내는 중 모양). 결과는 창이 있으면 창에, 없으면 토스트로 알린다
 		const windowOpen = open();
 		const writerHere = () => writerOpen && writer?.question.id === qid;
@@ -1830,9 +1854,9 @@
 
 	async function act(action: AnswerAction | null) {
 		if (!action) return;
-		const key = writer?.question.id;
+		const key = sendKey;
 		if (!key || busyHere) return;
-		const h = ledger.begin(key, action.kind); // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
+		const h = ledger.begin(key, action.kind, sendOwner); // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
 		waitingSend = h;
 		pending = action;
 		const press = new AbortController();
@@ -1938,9 +1962,10 @@
 
 	let sendSeq = 0;
 	async function send(handle?: Send) {
-		const key = writer?.question.id;
+		const key = sendKey;
 		if (!key) return;
-		const h = handle ?? ledger.begin(key, pending?.kind ?? 'leave');
+		const h = handle ?? ledger.begin(key, pending?.kind ?? 'leave', sendOwner);
+		h.rebind(); // 로그인 전에 누른 항목은 지금 계정의 항목이 된다
 		const id = ++sendSeq;
 		actionInFlight = true;
 		writeTicket = data.ticket();
@@ -2011,12 +2036,13 @@
 			const leftQuestionId = sentQid;
 			// 남긴 순간 쓰던 글은 지운다(로그인 표와 상관없이: 보낸 계정의 글이다). 글쓰기를 닫기 전에 끝내 요약·목록을 받는 동안 기기에 남지 않게 한다
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
-			const store = await drafts();
+			// 보낸 글과 같은 기기의 글만 지운다: 요청이 가는 사이 같은 자리에 새로 쓴 글은 남는다(#454)
+			const sentBody = 'body' in action ? (action.body ?? '') : '';
 			if (sentView === 'edit') {
-				await store.discard({ code, questionId: sentQid, edit: true });
+				await discardSent({ code, questionId: sentQid, edit: true }, sentBody);
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (sentLoaded) await store.discard({ code, questionId: sentQid });
-			} else if (action.kind === 'leave') await store.discard({ code, questionId: sentQid });
+				if (sentLoaded) await discardSent({ code, questionId: sentQid }, sentBody);
+			} else if (action.kind === 'leave') await discardSent({ code, questionId: sentQid }, sentBody);
 			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			// 글 지우기를 기다리는 사이 로그인이 바뀌었다: 보낸 계정의 일은 끝났다. 화면·토스트·연출은 지금 계정의 것이라 건드리지 않는다(#754 10·11)
 			if (sentTicket !== data.ticket()) return;
@@ -2027,8 +2053,9 @@
 			const knownNewcomer = revealed && action.kind === 'leave' && (!canReadBefore || revealAfterLeave);
 			revealAfterLeave = false;
 			if (!stillHere) {
-				// 다른 질문 글쓰기로 옮겨 간 뒤에 도착한 응답: 그 글쓰기는 그대로 두고 답만 반영한다
+				// 다른 질문 글쓰기로 옮겨 간 뒤(또는 화면을 떠났다 돌아온 뒤)에 도착한 응답: 지금 화면의 그 답 글쓰기는 닫히게 알리고 답만 반영한다
 				h.end();
+				h.succeeded();
 				notice(doneNotice(action.kind));
 				await refreshViewer(code, true);
 				return;

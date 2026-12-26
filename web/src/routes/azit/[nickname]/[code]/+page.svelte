@@ -16,6 +16,7 @@
 	import { azitMessages } from '#lib/features/azit/index.js';
 	import { SeasonView, azitRoomPath } from '#lib/features/azit/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../../app-tabs';
 
@@ -80,3 +81,6 @@
 {:else}
 	<Loading dots={1000} background="var(--paper)" />
 {/if}
+
+<!-- 늦게 온 응답의 토스트 자리(다이어리에서 보낸 요청이 이 화면에서 끝나도 보인다, #454) -->
+<NoticeToast />

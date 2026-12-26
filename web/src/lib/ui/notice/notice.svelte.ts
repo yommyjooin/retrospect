@@ -3,11 +3,14 @@
 // 옮겨 간 화면이 그린다: 웹 첫 주소는 NoticeToast, 토스트가 따로 있는 화면(마당·다이어리)은 takeNotice()로 받아 제 토스트에 띄운다.
 // 알림 자리(role=status)를 화면마다 하나만 두려고 레이아웃에 두지 않는다.
 //
-// 늦게 온 응답의 토스트(#454)도 이 길 하나다: 온 차례로 담고, 자리 있는 화면이 하나씩 보인다. 다음 글은 앞 토스트가 스스로 사라지는 끝남 신호(`hideNotice`,
+// 늦게 온 응답의 토스트(#454)도 이 길 하나다: 온 차례로 담고, 자리 있는 화면이 하나씩 보인다. 다음 글은 앞 토스트가 스스로 사라지는 끝남 신호(NoticeToast가 자기 토스트가 끝나면
 // 받아 가는 화면은 자기 토스트가 비는 때)에 이어서 띄운다. 따로 시간을 재지 않는다. 기기에 저장하지 않는다.
 // 로그인이 바뀌면 그 전에 담은 글은 버린다: 글마다 담을 때의 로그인 표를 기억하고, 지금 표와 다르면 버린다(`discardStaleNotices`).
 // 바뀐 뒤에 담은 글(로그아웃·계정이 바뀌어 처리하지 못했다는 글)은 표가 지금과 같아 남는다.
-type Item = { readonly text: string; readonly ticket: string };
+/** `from`: 옮겨 갈 화면에서 보일 글이다(떠나는 화면의 주소). 그 주소의 화면은 이 글을 띄우지 않는다 */
+type Item = { readonly text: string; readonly ticket: string; readonly from?: string };
+const here = (): string => globalThis.location?.pathname ?? '';
+const waitsForNext = (i: { from?: string } | null): boolean => i?.from !== undefined && i.from === here();
 
 let ticketNow: () => string = () => '';
 /** 앞 문서가 이어 준 글의 표: 새 문서는 아직 누구의 로그인인지 모르는 때 받으므로 로그인이 확인돼도 버리지 않는다(앞 문서가 바뀐 뒤의 글만 맡겼다) */
@@ -24,6 +27,7 @@ class NoticeState {
 	text = $state<string | null>(null);
 	key = $state(0);
 	ticket = '';
+	from: string | undefined = undefined;
 	rest: Item[] = [];
 }
 
@@ -32,6 +36,7 @@ export const notice = new NoticeState();
 function setCurrent(item: Item | null): void {
 	notice.text = item?.text ?? null;
 	notice.ticket = item?.ticket ?? '';
+	notice.from = item?.from;
 	if (item) notice.key += 1;
 }
 
@@ -43,9 +48,12 @@ function advance(): void {
 	setCurrent(next !== undefined && valid(next, now) ? next : null);
 }
 
-/** 토스트를 띄운다(다음 화면에서도 보인다). 앞 글이 아직 있으면 그 뒤에 담는다 */
-export function showNotice(text: string): void {
-	const item: Item = { text, ticket: ticketNow() };
+/**
+ * 토스트를 띄운다(다음 화면에서도 보인다). 앞 글이 아직 있으면 그 뒤에 담는다.
+ * `next`: 곧 옮겨 갈 화면에서 보일 글이다(로그아웃·계정 삭제·시즌 닫기): 떠나는 화면은 띄우지 않는다(화면을 옮긴 뒤 한 번만 보이게)
+ */
+export function showNotice(text: string, opts?: { next?: boolean }): void {
+	const item: Item = { text, ticket: ticketNow(), from: opts?.next ? here() : undefined };
 	if (notice.text === null) setCurrent(item);
 	else notice.rest.push(item);
 }
@@ -57,15 +65,11 @@ export function showCarriedNotice(text: string): void {
 	else notice.rest.push(item);
 }
 
-/** 보이던 글이 사라졌다(토스트의 끝남 신호): 다음 글을 올린다 */
-export function hideNotice(): void {
-	advance();
-}
-
 /** 기다리는 글을 하나 꺼낸다(다음 글이 있으면 올려 둔다). 제 토스트가 있는 화면이 자기 토스트가 비었을 때 쓴다 */
 export function takeNotice(): string | null {
 	const t = notice.text;
 	if (t === null) return null;
+	if (waitsForNext(notice)) return null;
 	if (notice.ticket !== ticketNow() && notice.ticket !== CARRIED) {
 		advance();
 		return takeNotice();

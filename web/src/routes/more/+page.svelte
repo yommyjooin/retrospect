@@ -32,7 +32,7 @@
 	});
 
 	function loggedOut() {
-		showNotice(deleteMessages.logout.done);
+		showNotice(deleteMessages.logout.done, { next: true });
 		void goto(resolve('/'), { replaceState: true });
 	}
 

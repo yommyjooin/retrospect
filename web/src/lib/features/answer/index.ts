@@ -1,5 +1,5 @@
 // features/answer: 다른 기능과 routes가 쓰는 이름만 여기서 내보낸다(web-client.md 2-1).
-export { drafts, onDraftsLogin } from './drafts';
+export { discardSent, drafts, onDraftsLogin } from './drafts';
 export type { DraftsLogin } from './drafts';
 export { draftExpired } from './draft';
 export { sendAnswer, loadMyAnswers, isBlankAnswer, isUnsure, upsertAnswer, writerModeOf, doneNotice } from './hang';
@@ -28,4 +28,4 @@ export type { ListAnswer } from './list-item';
 export { default as RevealEnd } from './RevealEnd.svelte';
 export { bodyLocked, canShareAgain, lockNote } from './lock';
 export type { SeasonLock } from './lock';
-export { SendLedger, type Send, type SendKind } from './sending.svelte';
+export { SendLedger, answerSends, answerKey, type Send, type SendDone, type SendKind } from './sending.svelte';

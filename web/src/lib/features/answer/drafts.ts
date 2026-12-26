@@ -34,3 +34,13 @@ export function drafts(): Promise<DraftStore> {
 	});
 	return store;
 }
+
+/**
+ * 남긴 글의 기기 저장분을 지운다(#454): 보낸 글과 같은 글만. 요청이 가는 사이 같은 자리에 새로 쓴 글(떠났다 돌아와 쓴 글)은 남긴다.
+ * 비교는 앞뒤 공백을 떼고 한다(서버가 다듬어 돌려주므로)
+ */
+export async function discardSent(at: Parameters<DraftStore['discard']>[0], sentBody: string): Promise<void> {
+	const s = await drafts();
+	const d = await s.load(at);
+	if (d === null || d.body.trim() === sentBody.trim()) await s.discard(at);
+}

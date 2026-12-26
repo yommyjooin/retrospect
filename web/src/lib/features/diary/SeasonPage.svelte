@@ -19,8 +19,8 @@
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
-	import { markLoggedOut } from '#lib/features/auth/index.js';
+	import { AnswerList, PaperWriter, answerKey, answerMessages, answerSends, discardSent, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
+	import { loginTicket, markLoggedOut } from '#lib/features/auth/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { auth } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
@@ -48,7 +48,7 @@
 		questionStateTag,
 		type Row
 	} from './model';
-	import { diary, diarySends } from './store.svelte';
+	import { diary } from './store.svelte';
 
 	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
 	let { seasonId, onunauthorized }: { seasonId: string; onunauthorized: () => void } = $props();
@@ -146,9 +146,26 @@
 	type Overlay = { kind: 'private' | 'delete'; id: string; fromWriter?: boolean };
 	let overlay = $state<Overlay | null>(null);
 	/** 보내는 요청의 목록(#454). 키는 답 id. 요청 하나가 자기 항목만 바꾸고 지운다: 늦게 누른 요청이 앞 요청의 막음을 덮거나 풀지 않는다 */
-	const ledger = diarySends;
-	const busyOn = (id: string | undefined) => ledger.busy(id);
-	const sendingOn = (id: string | undefined) => ledger.sending(id);
+	const ledger = answerSends;
+	/** 이 화면이 낸 요청의 표(떠났다 돌아온 화면과 나눈다) */
+	const me = {};
+	const keyOf = (id: string | undefined) => (id === undefined ? null : answerKey(id, ''));
+	const busyOn = (id: string | undefined) => ledger.busy(keyOf(id));
+	const sendingOn = (id: string | undefined) => ledger.sending(keyOf(id));
+	const idOfKey = (key: string) => key.slice(2);
+	// 앞 화면이 낸 요청이 성공했다(떠났다 돌아온 화면): 그 답의 열린 글쓰기·창을 닫는다. 목록은 전역 저장소가 이미 맞췄다
+	let seenDone = answerSends.done?.n ?? 0;
+	$effect(() => {
+		const d = answerSends.done;
+		untrack(() => {
+			if (!d || d.n <= seenDone) return;
+			seenDone = d.n;
+			if (d.owner === me || d.ticket !== loginTicket() || !d.key.startsWith('a:')) return;
+			const id = idOfKey(d.key);
+			if (overlay?.id === id) closeOverlay();
+			if (writerFor(id)) closeWriter();
+		});
+	});
 	let sheetFailure = $state<string | null>(null);
 
 	const target = $derived<Found | null>(overlay ? findAnswer(diary.seasons, overlay.id) : null);
@@ -199,7 +216,7 @@
 	const writerBusy = $derived(writerOpen && busyOn(writer?.found.answer.id));
 	const writerSending = $derived(writerOpen && sendingOn(writer?.found.answer.id));
 	const writerKind = $derived.by(() => {
-		const k = writerBusy ? ledger.kind(writer?.found.answer.id) : null;
+		const k = writerBusy ? ledger.kind(keyOf(writer?.found.answer.id)) : null;
 		return k === null || k === 'delete' ? null : (k as 'edit' | 'save_private' | 'make_private' | 'leave_again');
 	});
 	/** 그 답의 글쓰기가 이 화면에 지금 열려 있다. 화면을 떠났거나 다른 답의 글쓰기가 열려 있으면 아니다 */
@@ -321,25 +338,30 @@
 	) {
 		// 계정 거절 뒤 확인이 로그인 전으로 끝난 401(`checked`)은 표가 이미 바뀌었어도 이 화면의 401 줄로 간다(#755)
 		if (!h.sameLogin() && !(res.kind === 'login' && res.checked === true)) return;
-		if (res.kind === 'done') ok(res);
-		else if (res.kind === 'login') {
+		if (res.kind === 'done') {
+			ok(res);
+			h.succeeded(); // 떠났다 돌아온 화면이 그 답의 열린 글쓰기를 닫게 알린다
+		} else if (res.kind === 'login') {
 			if (alive) onunauthorized();
 			else {
 				// 떠난 화면은 옮기지 않는다: 세션이 끝난 것만 적고 누른 일의 실패 문장을 그 뒤에 담는다(로그아웃 전에 담은 글은 버려지므로, #454)
 				markLoggedOut();
 				failed(false);
 			}
-		} else if (res.kind === 'refused') refused(res.code, h.key);
+		} else if (res.kind === 'refused') refused(res.code, idOfKey(h.key));
 		else failed(res.unsure);
 	}
 
 	/** 답 하나를 고치는 요청을 보낸다. 항목은 응답이 오면 바로 지운다(성공 뒤 글쓰기가 닫히는 것은 `wroteDone`) */
 	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string, kind: string) {
-		const h = ledger.begin(id, kind);
+		const h = ledger.begin(keyOf(id)!, kind, me);
 		h.leave();
-		const res = await patchDiaryAnswer(id, p, before, undefined, () => h.arrived());
-		h.end();
-		return { res, h };
+		try {
+			const res = await patchDiaryAnswer(id, p, before, undefined, () => h.arrived());
+			return { res, h };
+		} finally {
+			h.end(); // 예외가 나도 항목을 끝낸다
+		}
 	}
 
 	// --- 메뉴의 줄 ---
@@ -403,30 +425,29 @@
 		const t = target;
 		if (!t || busyOn(t.answer.id)) return;
 		sheetFailure = null;
-		const h = ledger.begin(t.answer.id, 'delete');
+		const h = ledger.begin(keyOf(t.answer.id)!, 'delete', me);
 		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
 		const pressedAccount = auth.status === 'in' ? auth.userId : null;
-		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
-		const ready = await judge.ready();
-		if (ready.kind === 'stale') {
-			h.end();
-			return;
+		let res: Awaited<ReturnType<typeof deleteDiaryAnswer>>;
+		try {
+			// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
+			const ready = await judge.ready();
+			if (ready.kind === 'stale') return;
+			if (ready.kind === 'login') {
+				if (!alive) return;
+				closeOverlay();
+				onunauthorized();
+				return;
+			}
+			if (ready.kind === 'stay') {
+				sheetFailure = ready.failure;
+				return;
+			}
+			h.leave();
+			res = await deleteDiaryAnswer(t.answer.id, pressedAccount, () => h.arrived());
+		} finally {
+			h.end(); // 어느 길로 끝나도(예외 포함) 자기 항목을 끝낸다
 		}
-		if (ready.kind === 'login') {
-			h.end();
-			if (!alive) return;
-			closeOverlay();
-			onunauthorized();
-			return;
-		}
-		if (ready.kind === 'stay') {
-			h.end();
-			sheetFailure = ready.failure;
-			return;
-		}
-		h.leave();
-		const res = await deleteDiaryAnswer(t.answer.id, pressedAccount, () => h.arrived());
-		h.end();
 		const windowOpen = () => alive && overlay?.kind === 'delete' && overlay.id === t.answer.id;
 		settle(
 			res,
@@ -455,7 +476,7 @@
 
 	/** 글쓰기에서 보낸 일이 끝났다: 쓰던 글을 지우고 값을 넣고 시즌 안 화면으로 돌아와 토스트 */
 	async function wroteDone(found: Found, r: { body: string; isPrivate: boolean }, text: string) {
-		await (await drafts()).discard({ code: DRAFT_CODE, questionId: found.answer.questionId });
+		await discardSent({ code: DRAFT_CODE, questionId: found.answer.questionId }, r.body);
 		diary.patch(found.answer.id, r);
 		// 응답 전에 뒤로 나갔다면(그 사이 다른 답의 글쓰기를 열었을 수 있다) 열린 글쓰기를 닫지 않는다(#454)
 		if (writerFor(found.answer.id)) closeWriter();
