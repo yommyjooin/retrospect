@@ -167,6 +167,8 @@ def check(d, path=None):
             err.append(f"창밖 풍경은 크기 {WINDOW_SIZE}, 기준점 {WINDOW_ANCHOR}이다")
         if d["place"] == "table" and (w > TABLE_MAX[0] or h > TABLE_MAX[1]):
             err.append(f"탁자 위에 크다: {w}x{h}, {TABLE_MAX[0]}x{TABLE_MAX[1]}칸까지다")
+        if "footprint" in d and d["place"] != "floor":
+            err.append("footprint: 바닥에 두는 물건에만 적는다")
         if "footprint" in d and not (len(d["footprint"]) == 2 and all(0 < v <= 6 for v in d["footprint"])):
             err.append(f"footprint: {d['footprint']}는 방 바닥(6x6) 안의 두 수가 아니다")
         if "glow" in d:
@@ -316,6 +318,7 @@ def self_test():
         "bad-season-anchor.json": "시즌 오브제는",
         "bad-table-big.json": "탁자 위에 크다",
         "bad-window-size.json": "창밖 풍경은",
+        "bad-footprint-place.json": "footprint: 바닥에",
         "bad-slot.json": "slot:",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",

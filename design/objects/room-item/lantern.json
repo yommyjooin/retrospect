@@ -6,7 +6,6 @@
   "place": "table",
   "size": [12, 20],
   "anchor": [6, 17],
-  "footprint": [0.26, 0.26],
   "glow": {
     "at": [6, 12],
     "radius": 18,

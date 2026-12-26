@@ -4,7 +4,7 @@
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
-  "size": [38, 36],
+  "size": [38, 35],
   "anchor": [19, 26],
   "footprint": [1.15, 1.15],
   "colors": { "K": "#2B1A3A", "A": "#8FB0EA", "B": "#3F5C9E", "C": "#5B7FC9", "D": "#2F4680", "E": "#7C9FE0" },
@@ -43,7 +43,6 @@
     ".....KKBBBBBBBBBBBBBBBBBBBBBBBBKK.....",
     ".......KKBBBBBBBBBBBBBBBBBBBBKK.......",
     ".........KKKBBBBBBBBBBBBBBKKK.........",
-    "............KKBKKKKKKKKKKK............",
-    "..............K......................."
+    "............KKKKKKKKKKKKKK............"
   ]
 }

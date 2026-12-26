@@ -1,0 +1,31 @@
+{
+  "id": "terrarium",
+  "names": ["유리병 정원", "작은 유리 정원"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [17, 19],
+  "anchor": [8, 17],
+  "colors": { "K": "#2B1A3A", "A": "#C98A4E", "B": "#E1F3FB", "C": "#BFE3EE", "D": "#5DBB6E", "E": "#4E9A57", "F": "#FFFFFF", "G": "#2F8A4E", "H": "#5DA86A", "I": "#E8485A", "J": "#7A4A26" },
+  "rows": [
+    ".....KKKKKKKK....",
+    "....KAAAAAAAAK...",
+    "....KAAAAAAAAK...",
+    "....KBBBBCCCK....",
+    "...KBBBBCCCCCK...",
+    "..KBBBBCCCDDDCK..",
+    ".KBBBECCCDDDDCCK.",
+    ".KBFEEEEGDDDCCCK.",
+    "KBBFCEEEGCCCCCCK.",
+    "KBBFCCCCGCCCCCCCK",
+    "KBCFDDDDGCCCCCCCK",
+    "KCCCCDDDGCCCCCCK.",
+    ".KCCCHHHGHHIICCK.",
+    ".KCHHHHHGHHHHHCK.",
+    ".KJHHHHHHHHHHHK..",
+    ".KJJJJHHHHHJJJJK.",
+    "..KJJJJJJJJJJJK..",
+    "...KKJJJJJJJKK...",
+    ".....KKKKKKK....."
+  ]
+}

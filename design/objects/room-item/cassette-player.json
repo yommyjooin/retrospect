@@ -6,7 +6,6 @@
   "place": "table",
   "size": [20, 18],
   "anchor": [10, 13],
-  "footprint": [0.49, 0.16],
   "colors": { "K": "#2B1A3A", "A": "#8E97B8", "B": "#C9CCEB", "C": "#6B678F", "D": "#F79AB6", "E": "#FFC9DA", "F": "#E2557F", "G": "#2B2840", "H": "#5A5680", "I": "#FFFFFF", "J": "#FFF6EC", "L": "#A8325A", "M": "#F5C842" },
   "rows": [
     "...KABBBK...........",
