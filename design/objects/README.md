@@ -763,3 +763,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `thermometer` 오늘은 몇 도 나무 온도계 — 벽 장식
 - `wallpaper-apple` 아삭아삭 사과 벽지 — 벽지
 - `flooring-argyle` 마름모 줄지은 아가일 바닥 — 바닥
+
+### 묶음 40 (2026-12-26)
+
+- `sunrise` 새해 첫 바다 위로 해돋이 — 꽂기. 세로로 세 칸. 공개 전에는 해가 물에 반쯤 잠겨 있고, 공개 후 둥실 떠올라 빛난다 (배경 `harbor`)
+- `accordion` 활짝 펼쳐 부르는 아코디언 — 담기. 가로로 세 칸. 공개 전에는 접혀 있고, 공개 후 주름이 펼쳐지고 음표 셋이 뜬다 (배경 `festival`)
+- `paper-boat` 비 그친 물웅덩이 종이배 — 꽂기. 세로로 세 칸. 공개 후 비가 그치고 배에 등과 깃발이 달린다 (배경 `after-rain`)
+- `fruit-stand` 오늘 들어온 과일 진열대 — 가구, 네 방향. 사과, 포도, 수박. 값은 적지 않는다
+- `dumbbell-rack` 하나 둘 알록달록 아령 거치대 — 가구, 네 방향
+- `record-bin` 한 장씩 넘겨 보는 음반 상자 — 가구, 네 방향
+- `gorilla` 듬직하게 앉은 고릴라 — 동물 친구, 좌우만
+- `skunk` 살랑살랑 꼬리 큰 스컹크 — 동물 친구, 좌우만
+- `pretzel` 소금 톡톡 프레첼 — 작은 소품, 탁자 위
+- `gamepad` 한 판만 더 게임 패드 — 작은 소품, 탁자 위
+- `violin` 벽에 걸어 둔 바이올린 — 벽 장식
+- `wallpaper-sailboat` 둥실둥실 돛단배 벽지 — 벽지
+- `flooring-bamboo` 나란히 엮은 대나무 바닥 — 바닥
