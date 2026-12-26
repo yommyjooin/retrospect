@@ -54,6 +54,7 @@ import {
   writer,
   type BeforeLoginOptions,
 } from "../my-answer/helpers";
+import { refuseOtherAccount } from "../x-account";
 
 // ----- 문구(docs/content/my-answer-read-edit-copy.md "#525 마당 내 답 지우기", 다이어리 문구 그대로) -----
 
@@ -179,6 +180,8 @@ export interface Yard {
   /** 다이어리 시즌 id(GET /me/diary) */
   readonly seasonId: string;
   loggedIn(): boolean;
+  /** 지금 세션의 계정 id */
+  userId(): string;
   revealed(): boolean;
   mine(): MyAnswer[];
   /** 서버에서 그 답을 지운다(다른 기기에서 지움과 같다) */
@@ -417,7 +420,11 @@ export async function addDeleteLayer(
     }
     if (isDelete && layer.deleteDelayMs > 0)
       await new Promise((r) => setTimeout(r, layer.deleteDelayMs));
-    const reply = handle(call.method, call.path, req.headers());
+    const reply =
+      refuseOtherAccount(
+        { ...call, headers: req.headers() },
+        { loggedIn: yard.loggedIn(), userId: yard.userId() },
+      ) ?? handle(call.method, call.path, req.headers());
     if (!reply) {
       await route.fallback();
       return;
@@ -461,6 +468,7 @@ export function yardOfBefore(api: BeforeApi, closed = false): Yard {
     questions: questionsOfBefore(api),
     seasonId,
     loggedIn: () => api.loggedIn,
+    userId: () => api.userId,
     revealed: () => api.isRevealed(),
     mine: () =>
       api.mine.map((a) => ({
@@ -492,6 +500,7 @@ export function yardOfAfter(api: AfterApi, closed = false): Yard {
     questions: api.questions,
     seasonId,
     loggedIn: () => api.loggedIn,
+    userId: () => api.userId,
     revealed: () => api.isRevealed(),
     mine: () =>
       api.answers
@@ -674,6 +683,7 @@ export async function installSolo(
     questions: s.questions,
     seasonId: s.id,
     loggedIn: () => api.loggedIn,
+    userId: () => api.userId,
     revealed,
     mine: () => mine.map((a) => ({ ...a })),
     remove: (id) => {

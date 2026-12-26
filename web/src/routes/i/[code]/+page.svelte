@@ -1238,6 +1238,8 @@
 		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
 		busy = true; // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
+		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
+		const pressedAccount = auth.status === 'in' ? auth.userId : null;
 		const ready = await judge.ready();
 		if (!open() || ready.kind === 'stale') {
 			busy = false;
@@ -1254,7 +1256,7 @@
 			return;
 		}
 		writeTicket = data.ticket();
-		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id), { succeeded: (r) => r.kind === 'done' });
+		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id, pressedAccount), { succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true });
 		writeTicket = null;
 		busy = false;
 		// 보낸 때와 로그인이 달라졌다(#754 12): 마당·로그인은 그대로다. 같은 계정이면 한 번 다시 받는다
@@ -1919,6 +1921,8 @@
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
+		// 누른 순간 화면이 아는 계정(#755 X-Account). 아래 기다림(글 저장소 열기) 뒤가 아니라 지금 잡는다
+		const sentAccount = auth.status === 'in' ? auth.userId : null;
 		const store = await drafts();
 		const at = { code, questionId: sentQid };
 		// 보내기 직전 견주기(안전판, "글의 주인" 표): 글이나 열린 답의 주인이 지금 계정이 아니면 보내지 않는다. 15와 같게 끝난다
@@ -1927,7 +1931,7 @@
 			foreign(store.ownerOfDraft(at)) ||
 			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
-		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
+		const sent = await data.write(() => sendAnswer(action, sentAccount), { blocked, succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true });
 		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
 		if (!(sent.kind === 'done' && sent.value.kind === 'done')) busy = false;
 		if (sent.kind === 'blocked') {

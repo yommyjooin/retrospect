@@ -31,6 +31,9 @@ export function readKakaoParams(url: { readonly searchParams: { get(name: string
 
 function toRecord(action: KakaoAction, from: string): KakaoReturn {
 	if (action.kind === 'hang') return { v: 1, action: 'hang', from, code: action.code, questionId: action.questionId };
+	// 계정 삭제는 떠나기 전 누른 순간의 계정을 함께 둔다(#755): 돌아와 새로 열린 페이지는 앞 계정을 모른다
+	if (action.kind === 'account_delete' && auth.status === 'in' && auth.userId !== null)
+		return { v: 1, action: 'account_delete', from, account: auth.userId };
 	return { v: 1, action: action.kind, from };
 }
 
@@ -81,19 +84,21 @@ export async function goKakao(action: KakaoAction, from: string, deps: KakaoLeav
 }
 
 /** 돌아온 주소에서 읽은 돌아갈 곳. 없으면(다른 탭·브라우저로 돌아옴) 그냥 로그인 + 웹 첫 주소 */
-export type KakaoReturnInfo = { action: KakaoAction; from: string; sent: boolean };
+export type KakaoReturnInfo = { action: KakaoAction; from: string; sent: boolean; account: string | null };
 
 export async function peekKakaoReturn(): Promise<KakaoReturnInfo> {
 	const r = await (await getPlatform()).tab.get('kakaoReturn');
-	if (r === null) return { action: { kind: 'login' }, from: '/', sent: false };
-	return { action: toAction(r), from: r.from, sent: r.sent === true };
+	if (r === null) return { action: { kind: 'login' }, from: '/', sent: false, account: null };
+	return { action: toAction(r), from: r.from, sent: r.sent === true, account: r.account ?? null };
 }
 
-/** 계정 삭제: 서버에 보내기 직전 "보냄"을 둔다(새로고침에 다시 보내지 않는다) */
+/** 계정 삭제: 서버에 보내기 직전 "보냄"을 둔다(새로고침에 다시 보내지 않는다). 계정 id는 이때 지운다(#755, 보내는 값은 이미 손에 있다) */
 export async function markKakaoSent(): Promise<void> {
 	const platform = await getPlatform();
 	const r = await platform.tab.get('kakaoReturn');
-	if (r !== null) await platform.tab.set('kakaoReturn', { ...r, sent: true });
+	if (r !== null) {
+		await platform.tab.set('kakaoReturn', { v: r.v, action: r.action, from: r.from, code: r.code, questionId: r.questionId, sent: true });
+	}
 }
 
 /** 다 썼다(flows 4절 화면 순서 8) */

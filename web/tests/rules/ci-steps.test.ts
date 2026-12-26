@@ -489,6 +489,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/login-change/leave-login.e2e.ts',
 			'tests/acceptance/login-change/other-tab.e2e.ts',
 			'tests/acceptance/login-change/owner-of-text.e2e.ts',
+			'tests/acceptance/unnoticed-account-switch',
 			'tests/acceptance/yard-tour',
 			'tests/acceptance/writer-inert/writer-inert.e2e.ts',
 			'tests/acceptance/read-sheet-login/link.e2e.ts',

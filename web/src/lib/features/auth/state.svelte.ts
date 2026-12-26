@@ -182,6 +182,9 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 		}
 		const before = auth.userId;
 		const wasIn = auth.status === 'in';
+		// 이 탭이 로그인한 줄 알던 계정과 다른 계정이다: "계정이 바뀌었다"는 `GET /auth/me`만으로 정해진다(#755 QA 1).
+		// 계정이 바뀌는 것과 알림(#754 14)이 한 번에 일어난다. 프로필 읽기는 그 뒤의 일이라 실패해도 알림은 이미 갔고, 읽는 동안에도 앞 계정의 닉네임·얼굴이 새 계정 것처럼 남지 않는다
+		const replaced = wasIn && before !== null && before !== res.data.user.id;
 		if (before !== res.data.user.id) {
 			epoch += 1;
 			clearLists();
@@ -189,6 +192,13 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			identityGen += 1;
 		}
 		setUser(res.data.user);
+		if (replaced) {
+			auth.nickname = null;
+			auth.icon = null;
+			auth.iconChangeable = null;
+			auth.nicknameChangeable = null;
+			emitLogin(res.data.user.id, mark.from ?? 'check', { replaced: true });
+		}
 		const read = await readProfile();
 		if (read === 'stale') return;
 		if (read === 'failed') {
@@ -205,11 +215,8 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			auth.status = 'in';
 			auth.checkFailed = false;
 		}
-		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
-			// 이 탭이 로그인한 줄 알던 계정(앞 계정)과 다른 계정이 됐으면 알림에 싣는다(#754 14). 길(다른 탭·세션 확인)과 상관없다.
-			// 앞 계정은 요약 응답이 아니라 여기서 userId를 바꾸기 직전 값이다
-			if (wasIn && before !== null && before !== auth.userId) emitLogin(auth.userId, mark.from ?? 'check', { replaced: true });
-			else emitLogin(auth.userId, mark.from ?? 'check');
+		if (!replaced && (before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
+			emitLogin(auth.userId, mark.from ?? 'check');
 		}
 		unannounced = null;
 	} catch (error) {
@@ -283,14 +290,15 @@ export const isCheckRunning = (): boolean => running !== null;
 /**
  * 로그인이 필요한 동작이 세션 확인 중(`unknown`, 실패 아님)이거나 다른 탭 로그인의 다시 확인이 도는 중에 눌렸다(#626, flows 01-entry 1-C "세션 확인 중 × 로그인이 필요한 동작").
  * 도는 확인이 있으면 새 `GET /auth/me`를 보내지 않고 그 확인(다른 탭 로그인이 시작한 새 확인까지)이 끝나기를 기다린다. 도는 확인이 없으면 새로 확인한다.
+ * `untilEnd`: 로그인함으로 보여도 도는 확인이 끝날 때까지 기다린다(#755 저장 거절: 도는 확인이 계정이 바뀐 것을 알리는 중일 수 있다).
  * 기다림에 새 20초 시계를 걸지 않는다: 기다린 확인의 20초(`screenWait`)가 끝이다. 끝: 로그인함 `in`, 401 `out`, 확인 실패 `failed`(그 동작의 끊김 규칙, 다시 확인하지 않는다).
  */
-export async function awaitRunningCheck(): Promise<'in' | 'out' | 'failed'> {
+export async function awaitRunningCheck(untilEnd = false): Promise<'in' | 'out' | 'failed'> {
 	if (!runningCheck()) await recheckSession();
 	else {
 		// 이 확인의 실패는 이 동작이 받는다(`settleSession`과 같다)
 		current.screen = true;
-		for (let waiting = runningCheck(); waiting && auth.status !== 'in'; waiting = runningCheck()) {
+		for (let waiting = runningCheck(); waiting && (untilEnd || auth.status !== 'in'); waiting = runningCheck()) {
 			await (screenWait.get(waiting) ?? waiting);
 			if (runningCheck() === waiting) break;
 		}

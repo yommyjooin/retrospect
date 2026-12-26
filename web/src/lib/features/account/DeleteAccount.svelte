@@ -248,6 +248,11 @@
 			confirming = false;
 			busy = false;
 		}
+		if (res.kind === 'unauthorized') {
+			stopTimers();
+			onunauthorized();
+			return;
+		}
 		if (res.kind !== 'deleted' && quitAfterConfirm) {
 			quitAfterConfirm = false;
 			stopTimers();

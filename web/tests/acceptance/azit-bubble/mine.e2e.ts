@@ -7,6 +7,7 @@ import { received, upcoming } from '../azit-tab/fake-api';
 import { COPY } from './copy';
 import { BUBBLE_EDITION_KEY, useNormalBubbleEdition } from './hidden-edition';
 import {
+	boxesOf,
 	Ticker,
 	clickBubble,
 	editButton,
@@ -54,11 +55,10 @@ test.describe('my azit bubbles', () => {
 	test('my_room_with_one_bubble_shows_it_above_my_icon_inside_the_room', async ({ page }) => {
 		await openMine(page, { bubbles: [B1], keepsakes: [received(2025)] });
 		await expectShown(page, ALL, B1);
+		const { icon, room } = await boxesOf(page, { icon: myIcon(page), room: myRoom(page) });
 		const [shown] = await shownTexts(page, [B1]);
-		const icon = await myIcon(page).boundingBox();
-		const room = await myRoom(page).boundingBox();
-		expect(shown && icon && room, '말풍선·내 아이콘·방 상자').toBeTruthy();
-		if (!shown || !icon || !room) return;
+		expect(shown, '말풍선 상자').toBeTruthy();
+		if (!shown) return;
 		const b = shown.box;
 		expect(b.y + b.height / 2, '말풍선 가운데가 내 아이콘 위쪽 1/4보다 위').toBeLessThan(icon.y + icon.height / 4);
 		expect(b.x < icon.x + icon.width && b.x + b.width > icon.x, '말풍선이 내 아이콘과 가로로 겹친다(머리 위)').toBe(true);

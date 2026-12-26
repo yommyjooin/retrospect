@@ -30,6 +30,7 @@ import {
   routeKey,
   type AnswerItem,
 } from "../flow-02/fake-api";
+import { refuseOtherAccount } from "../x-account";
 
 export {
   API_ORIGIN,
@@ -742,6 +743,7 @@ export async function installApi(
     api.calls.push(call);
     const override = api.overrides.get(routeKey(call.method, call.path));
     const reply =
+      refuseOtherAccount(call, api) ??
       (override ? await override(call, api) : undefined) ??
       api.defaultReply(call);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));

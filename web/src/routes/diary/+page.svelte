@@ -10,7 +10,7 @@
 	import { auth, markLoggedOut } from '#lib/features/auth/index.js';
 	import { untrack } from 'svelte';
 	import { stayingHere } from '../session-here';
-	import { SessionGate } from '../session-gate.svelte';
+	import { AccountKey, SessionGate } from '../session-gate.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { DiaryList, diary, diaryMessages } from '#lib/features/diary/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -19,7 +19,8 @@
 
 	// 세션 확인의 끝 셋(#609): 로그인함 → 목록, 401 → 웹 첫 주소, 확인 실패 → "처음 불러오기 실패" 줄 + 다시 시도하기
 	// 이미 로그인한 채 다른 탭에서 돌아왔으면 처음부터 그린다(목록 캐시, #714). 세션 확인은 그대로 돈다
-	const gate = new SessionGate({ initialReady: auth.status === 'in' });
+	const accountKey = new AccountKey();
+	const gate = new SessionGate({ initialReady: auth.status === 'in', onSwitch: 'stay' });
 	$effect(() => {
 		void untrack(() => gate.run());
 	});
@@ -38,7 +39,10 @@
 </svelte:head>
 
 {#if gate.ready}
-	<DiaryList onunauthorized={unauthorized} />
+	<!-- 다른 계정으로 바뀐 것을 알면 지금 계정으로 다시 받는다(#755 QA 4) -->
+	{#key accountKey.value}
+		<DiaryList onunauthorized={unauthorized} />
+	{/key}
 	<TabBar items={APP_TABS} current="/diary" />
 {:else if gate.failed}
 	<Offline

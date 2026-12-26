@@ -43,6 +43,11 @@ export function addAccounts(api: FakeApi, acc: Accounts): void {
   const sync = () => {
     api.loggedIn = acc.who !== null;
   };
+  // X-Account 확인(#755)이 보는 계정. 두 탭이 acc를 나누므로 읽을 때마다 acc로 정한다
+  const idOfA = api.userId;
+  Object.defineProperty(api, "userId", {
+    get: () => (acc.who === "B" ? B_ID : idOfA),
+  });
   api.on("GET /auth/me", (): Reply | undefined => {
     sync();
     if (acc.who === "B")

@@ -36,6 +36,7 @@ export {
 } from './state.svelte';
 export type { AuthStatus, LoginMethod } from './state.svelte';
 export { authMethods, loadAuthMethods } from './auth-methods.svelte';
+export { leavingForAccount, releaseDeferredToast, setLeavingForAccount } from './account-changed';
 export { onLogin, onLogout } from './events';
 export type { LoginFrom } from './events';
 export { FacePicker } from './faces';

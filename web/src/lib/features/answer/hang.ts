@@ -68,8 +68,11 @@ export function doneNotice(kind: AnswerAction['kind']): string {
 
 export type AnswerResult =
 	| { kind: 'done'; answer: OwnAnswer }
-	/** 로그인이 필요하다(401) */
-	| { kind: 'login' }
+	/**
+	 * 로그인이 필요하다(401).
+	 * `checked`: 저장이 계정 거절(409 account_changed)을 받은 뒤 세션 확인이 401로 끝났다(#755). 확인이 이미 이 탭을 로그인 전으로 바꿨다
+	 */
+	| { kind: 'login'; checked?: true }
 	/** 닉네임을 지어야 한다(409 nickname_required) */
 	| { kind: 'nickname' }
 	/** 하지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다 */
@@ -106,24 +109,29 @@ export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): A
 	}
 }
 
-/** 답에 하는 일을 서버에 보낸다. 새 답은 POST, 나머지는 PATCH */
-export async function sendAnswer(action: AnswerAction): Promise<AnswerResult> {
+/**
+ * 답에 하는 일을 서버에 보낸다. 새 답은 POST, 나머지는 PATCH.
+ * `account`: 누른 순간 화면이 아는 계정(#755). 누름과 이 호출 사이에 기다림이 있는 화면(마당 남기기)이 넘긴다. 없으면 부른 때 읽는다
+ */
+export async function sendAnswer(action: AnswerAction, account?: string | null): Promise<AnswerResult> {
 	const api = await startSession();
 	const res =
 		action.kind === 'leave'
 			? await send<AnswerResultWire>(api, 'POST', '/invites/{code}/answers', {
 					params: { code: action.code },
-					body: { question_id: action.questionId, body: clampAnswer(action.body) }
+					body: { question_id: action.questionId, body: clampAnswer(action.body) },
+					account
 				})
 			: await send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
 					params: { answer_id: action.answerId },
-					body: patchBodyOf(action)
+					body: patchBodyOf(action),
+					account
 				});
 	if (res.ok) {
 		const answer = own(res.data.answer);
 		return answer ? { kind: 'done', answer } : { kind: 'failed', error: 'unknown' };
 	}
-	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
 	if (res.error === 'nickname_required') return { kind: 'nickname' };
 	return { kind: 'failed', error: res.error };
 }

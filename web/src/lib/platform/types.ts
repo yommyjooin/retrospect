@@ -97,6 +97,11 @@ export interface KakaoReturn {
 	readonly questionId?: string;
 	/** account_delete만: 서버에 보내기 직전 true. 새로고침·다시 열기에 다시 보내지 않는다(flows 12절) */
 	readonly sent?: boolean;
+	/**
+	 * account_delete만(#755): 카카오로 떠나기 전 누른 순간 화면이 아는 계정 id. 돌아와 보낼 때 `X-Account`에 싣는다.
+	 * 페이지가 새로 열려 앱이 앞 계정을 잊기 때문이다. 서버에 보내기 직전에 지운다
+	 */
+	readonly account?: string;
 }
 export type TabStorageKey = 'kakaoReturn';
 

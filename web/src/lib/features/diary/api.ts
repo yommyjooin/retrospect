@@ -20,7 +20,8 @@ export async function loadDiaryPage(cursor: string | null, limit?: number): Prom
 
 export type ActionResult =
 	| { kind: 'done'; body: string; isPrivate: boolean }
-	| { kind: 'login' }
+	/** `checked`: 계정 거절 뒤 세션 확인이 401로 끝났다(#755). 확인이 이미 이 탭을 로그인 전으로 바꿨다 */
+	| { kind: 'login'; checked?: true }
 	/** 서버가 받지 않는 요청(다른 기기·시즌 상태 변화): 토스트 + 다시 불러오기 */
 	| { kind: 'refused'; code: Refusal }
 	/** 하지 못했다(끊김, 서버 오류, 그 밖): 그 자리에 머문다 */
@@ -35,28 +36,30 @@ function refusalOf(status: number, error: string): Refusal | null {
 export async function patchDiaryAnswer(
 	answerId: string,
 	patch: AnswerPatchWire,
-	previousBody: string
+	previousBody: string,
+	account?: string | null
 ): Promise<ActionResult> {
 	const api = await startSession();
 	const res = await send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
 		params: { answer_id: answerId },
-		body: patch
+		body: patch,
+		account
 	});
 	if (res.ok) {
 		const a = res.data.answer;
 		return { kind: 'done', body: a.body ?? previousBody, isPrivate: a.is_private === true };
 	}
-	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
 	return code ? { kind: 'refused', code } : { kind: 'failed' };
 }
 
 /** 답 지우기(DELETE, 완전히 지운다) */
-export async function deleteDiaryAnswer(answerId: string): Promise<ActionResult> {
+export async function deleteDiaryAnswer(answerId: string, account?: string | null): Promise<ActionResult> {
 	const api = await startSession();
-	const res = await send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId } });
+	const res = await send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, account });
 	if (res.ok) return { kind: 'done', body: '', isPrivate: false };
-	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
 	return code ? { kind: 'refused', code } : { kind: 'failed' };
 }

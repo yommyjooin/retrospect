@@ -21,6 +21,7 @@
 	import { page } from '$app/state';
 	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
+	import { auth } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
@@ -319,6 +320,8 @@
 		if (!t || busy) return;
 		sheetFailure = null;
 		busy = true;
+		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
+		const pressedAccount = auth.status === 'in' ? auth.userId : null;
 		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
 		const ready = await judge.ready();
 		if (ready.kind === 'stale') {
@@ -336,7 +339,7 @@
 			sheetFailure = ready.failure;
 			return;
 		}
-		const res = await deleteDiaryAnswer(t.answer.id);
+		const res = await deleteDiaryAnswer(t.answer.id, pressedAccount);
 		busy = false;
 		settle(
 			res,

@@ -7,6 +7,7 @@ import { CODE_XMAS, seasonPath } from '../azit-visit/helpers';
 import { COPY } from './copy';
 import { useNormalBubbleEdition } from './hidden-edition';
 import {
+	boxesOf,
 	O,
 	Ticker,
 	editButton,
@@ -56,10 +57,10 @@ test.describe('visited azit bubbles', () => {
 	test('visit_room_shows_the_owners_bubble_inside_the_room_not_mine', async ({ page }) => {
 		await openVisit(page, [B1]);
 		await expectShown(page, ALL, B1);
+		const { room } = await boxesOf(page, { room: ownerRoom(page) });
 		const [shown] = await shownTexts(page, [B1]);
-		const room = await ownerRoom(page).boundingBox();
-		expect(shown && room).toBeTruthy();
-		if (!shown || !room) return;
+		expect(shown, '말풍선 상자').toBeTruthy();
+		if (!shown) return;
 		expect(shown.box.y >= room.y - 1 && shown.box.y + shown.box.height <= room.y + room.height + 1, '방 그림 안').toBe(true);
 		expect(shown.box.x >= room.x - 1 && shown.box.x + shown.box.width <= room.x + room.width + 1, '방 그림 안').toBe(true);
 	});

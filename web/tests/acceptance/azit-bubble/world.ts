@@ -110,6 +110,35 @@ export async function clickBubble(page: Page, text: string): Promise<void> {
 	await page.mouse.move(1, 1);
 }
 
+export type Box = { x: number; y: number; width: number; height: number };
+
+/** 글꼴이 다 들어올 때까지. 글꼴이 바뀌면(font-display: swap) 글자 폭이 달라져 자리가 옮겨진다 */
+export const fontsReady = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+/**
+ * 견줄 상자들을 글꼴이 준비된 뒤 한 번의 evaluate로 함께 잰다(#755). boundingBox를 하나씩 부르면 두 잼 사이에 글꼴이 들어와
+ * 서로 다른 배치의 자리를 견주게 된다.
+ */
+export async function boxesOf<K extends string>(page: Page, targets: Record<K, Locator>): Promise<Record<K, Box>> {
+	const names = Object.keys(targets) as K[];
+	const handles = await Promise.all(names.map((k) => targets[k].elementHandle()));
+	const boxes = await page.evaluate(async (els) => {
+		await document.fonts.ready;
+		return els.map((el) => {
+			if (!el?.isConnected) return null;
+			const r = el.getBoundingClientRect();
+			return r.width > 0 && r.height > 0 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+		});
+	}, handles);
+	const out = {} as Record<K, Box>;
+	names.forEach((k, i) => {
+		const b = boxes[i];
+		if (!b) throw new Error(`${k} 상자가 없다`);
+		out[k] = b;
+	});
+	return out;
+}
+
 export const PUT_KEY = 'PUT /me/azit/bubbles';
 
 // ----- 남의 아지트 -----

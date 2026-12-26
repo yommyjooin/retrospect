@@ -18,6 +18,7 @@ import {
 	type Reply
 } from '../flow-04/fake-api';
 import { markTourSeen } from '../tour-seen';
+import { refuseOtherAccount } from '../x-account';
 
 export { NOW, OWNER_NICKNAME } from '../flow-04/fake-api';
 
@@ -112,7 +113,8 @@ export async function installSharedApi(
 		const call: Call = { method: req.method(), path: url.pathname, url: req.url(), body, headers: req.headers() };
 		api.calls.push(call);
 		const override = api.overrides.get(routeKey(call.method, call.path));
-		const reply = (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
+		const reply =
+			refuseOtherAccount(call, api) ?? (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
 		const key = routeKey(call.method, call.path);
 		const list = holds.get(api) ?? [];
 		const hold = list.find((h) => h.key === key && (h.page === undefined || h.page === req.frame().page()));
@@ -158,7 +160,15 @@ const holds = new WeakMap<FakeApi, Hold[]>();
  */
 export function holdNext(
 	api: FakeApi,
-	key: 'GET /auth/me' | 'GET /me/profile' | 'PUT /me/nickname' | 'PUT /me/icon' | 'POST /me/profile',
+	key:
+		| 'GET /auth/me'
+		| 'GET /me/profile'
+		| 'PUT /me/nickname'
+		| 'PUT /me/icon'
+		| 'POST /me/profile'
+		| 'POST /invites/{code}/answers'
+		| 'GET /seasons'
+		| 'GET /me/diary',
 	o: { page?: Page; onArrive?: () => void } = {}
 ): Held {
 	let release!: () => void;
