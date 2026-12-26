@@ -444,3 +444,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wallpaper-bubble` 보글보글 거품 벽지 — 벽지
 - `flooring-cloud` 구름 위 바닥 — 바닥
 - 고친 것: 배경 `undersea`의 빛줄기와 `after-rain`의 왼쪽 구름. 시즌 이름과 겹치지 않게 했다
+
+### 묶음 20 (2026-12-26)
+
+- `camping-tent` 숲속 캠핑 텐트 — 걸기. 가로로 세 칸. 공개 후 문이 열리고 안에 랜턴이 켜진다 (배경 `firefly-forest`)
+- `message-bottle` 바다에서 온 유리병 편지 — 담기. 공개 후 편지가 펼쳐지고 병 안에 돛단배가 뜬다 (배경 `beach`)
+- `scarecrow` 가을 들판 허수아비 — 꽂기. 공개 후 까마귀 두 마리가 앉고 모자에 꽃이 핀다 (배경 `autumn-field`)
+- `kitchen-sink` 설거지 끝난 싱크대 — 가구, 네 방향
+- `dog-house` 빨간 지붕 강아지 집 — 가구, 네 방향
+- `wood-stove` 주전자 올린 난로 — 조명, 네 방향
+- `panda` 대나무 든 판다 — 동물 친구, 좌우만
+- `cat-tower` 고양이 올라간 캣타워 — 동물 친구, 좌우만
+- `lunch-box` 매실밥 도시락 — 작은 소품, 탁자 위
+- `cork-board` 쪽지 붙인 코르크판 — 벽 장식
+- `wallpaper-rainbow` 꼬마 무지개 벽지 — 벽지
+- `flooring-sand` 모래사장 바닥 — 바닥
+- 고친 것: `rabbit-mortar`(공개 후)와 `pearl-clam`(기념품)
