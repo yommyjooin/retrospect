@@ -5,7 +5,7 @@
   "category": "animal",
   "place": "floor",
   "turn": "flip",
-  "size": [55, 46],
+  "size": [55, 45],
   "anchor": [27, 42],
   "footprint": [1.6, 0.9],
   "colors": { "K": "#2B1A3A", "A": "#5A5478", "B": "#3A3460", "C": "#FFFFFF", "D": "#F58AA5" },
@@ -51,10 +51,9 @@
     "..............KAAAAAAKAABBBBKAAAAAAKBKKKCCCCCCAAABK....",
     "..............KAAAAAAKABBBBBKAAAAAAKKBBKCCCCCAAAABK....",
     "..............KAAAAAAKKKBBBBKAAAAAAKBBBKCCAAAAAAAK.....",
-    "..............KAAAAAAKBBKKKKKAAAAAAKBBBKAAAAAAAAK......",
-    "..............KAAAAAAKBBBK..KAAAAAAKBBBKAAAAAAKK.......",
-    "..............KAAAAAAKBBBK..KAAAAAAKBBBKAAAAKK.........",
-    "...............KKKKKKKKKK....KKKKKKKKKK.KAKK...........",
-    ".........................................K............."
+    "..............KAAAAAAKBBKKKKKAAAAAAKBBBKAAAAAAAKK......",
+    "..............KAAAAAAKBBBK..KAAAAAAKBBBKKAAAKKK........",
+    "..............KAAAAAAKBBBK..KAAAAAAKBBBK.KKK...........",
+    "...............KKKKKKKKKK....KKKKKKKKKK................"
   ]
 }
