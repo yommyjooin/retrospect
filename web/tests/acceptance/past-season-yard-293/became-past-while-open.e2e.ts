@@ -25,7 +25,6 @@ import {
 	writeLines
 } from '../flow-03/helpers';
 import { flipBack } from '../flow-03-flip/helpers';
-import { closeWriter } from '../flow-01/helpers';
 import {
 	A,
 	B,
@@ -338,7 +337,8 @@ test.describe('the refusal of a new answer arrives after the writer was closed',
 			const held = hold(api, LEAVE);
 			await leaveButton(page).click();
 			await expect.poll(held.count).toBe(1);
-			await closeWriter(page).click();
+			// 12-26 #454 acceptance-change: 보내는 중의 ×는 닫지 않는다. 뒤로 나간다
+			await page.evaluate(() => history.back());
 			await expect(paper(page)).toHaveCount(0);
 			await expect(readSheet(page)).toBeVisible();
 			await unfold(page, q(0));

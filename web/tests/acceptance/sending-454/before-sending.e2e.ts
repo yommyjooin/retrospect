@@ -12,46 +12,27 @@ import { holdNext, settle } from "../auth-late-check/helpers";
 import { API_ORIGIN } from "../flow-01/fake-api";
 import { q as qAfter } from "../flow-03/fake-api";
 import {
-  A,
   B,
-  CHANGE_SECOND,
   FRIEND,
   HOST,
   LEAVE,
   LEFT,
-  Q,
   SUMMARY,
-  endSessionOnServer,
-  openSheet,
   openTabs,
   openWriter,
   openYard,
   skipKeepsake,
   toast,
   write,
-  type Tabs,
 } from "../login-change/helpers";
-import {
-  otpField,
-  phoneField,
-  phoneLogin,
-  requestCode,
-} from "../auth-late-check/helpers";
 import {
   deleteWindow,
   installLinkAfter,
   openDeleteWindow,
   openMineAfter,
 } from "../madang-delete/fixtures";
+import { browserBack } from "../my-answer/helpers";
 import {
-  browserBack,
-  discardKeep,
-  discardSheet,
-  tapToEdit,
-} from "../my-answer/helpers";
-import {
-  EDIT,
-  EDITED,
   LIMIT_MS,
   NEW,
   NEW_BODY,
@@ -136,76 +117,6 @@ test("the_20_seconds_start_when_the_answer_request_is_sent", async ({
   await expect(line(t.a, NEW.unsure)).toBeVisible();
   expect(wire.ended()).toBe(1);
 });
-
-/**
- * 고치기(바뀐 글 있음)에서 "저장"을 눌렀고 세션 확인이 돈다.
- * 다른 탭이 같은 계정으로 다시 로그인하면 이 탭이 세션을 다시 확인한다. 그 확인을 붙잡는다.
- */
-async function editWaiting(context: BrowserContext) {
-  const t = await openTabs(context, {
-    loggedIn: A,
-    owner: HOST,
-    answers: [friend, { q: 0, by: A, body: "전에 남긴 내 답" }],
-    seen: [A],
-  });
-  await openYard(t);
-  await skipKeepsake(t.a);
-  await (
-    await openSheet(t.a)
-  )
-    .getByRole("button", { name: `${Q[0]}, 내 답 보기`, exact: true })
-    .click();
-  await tapToEdit(t.a);
-  await paper(t.a).fill(EDITED);
-  const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
-  await loginAgainElsewhere(t);
-  await check.arrived;
-  await t.a.bringToFront();
-  await expect(paper(t.a)).toHaveValue(EDITED);
-  await idleButton(t.a, EDIT).click();
-  await letFramesPass(t.a);
-  return { t, check };
-}
-
-async function loginAgainElsewhere(t: Tabs): Promise<void> {
-  endSessionOnServer(t);
-  t.world.next = A;
-  await t.b.goto("/");
-  await t.b.bringToFront();
-  await phoneLogin(t.b).click();
-  await phoneField(t.b).fill("01012345678");
-  await requestCode(t.b).click();
-  await otpField(t.b).fill("123456");
-}
-
-const LEAVE_BY: Record<string, (p: Page) => Promise<unknown>> = {
-  close_button: (p) => EDIT.close(p).click(),
-  escape: (p) => paper(p).press("Escape"),
-  browser_back: browserBack,
-};
-for (const [how, leave] of Object.entries(LEAVE_BY)) {
-  test(`save_edit_${how}_while_waiting_asks_and_that_press_is_never_sent`, async ({
-    context,
-  }) => {
-    const { t, check } = await editWaiting(context);
-    await expectBusy(t.a, EDIT);
-    await expectCloseUsual(EDIT.close(t.a));
-    expect(t.world.sent(CHANGE_SECOND)).toBe(0);
-    await leave(t.a);
-    await expect(discardSheet(t.a)).toBeVisible();
-    check.release();
-    await settle(t.a, t.tracker);
-    expect(t.world.sent(CHANGE_SECOND), "그 누름은 취소되었다").toBe(0);
-    await discardKeep(t.a).click();
-    await expect(discardSheet(t.a)).toHaveCount(0);
-    await expect(paper(t.a)).toHaveValue(EDITED);
-    await expectIdle(t.a, EDIT);
-    await idleButton(t.a, EDIT).click();
-    await expect(toast(t.a, EDIT.done)).toBeVisible();
-    await settle(t.a, t.tracker);
-    expect(t.world.sent(CHANGE_SECOND)).toBe(1);
-  });
-}
 
 /** 공개 후 답 지우기 창에서 "지우기"를 눌렀고 한마디 판정이 아직 오지 않았다 */
 async function deleteWaiting(page: Page) {

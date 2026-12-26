@@ -52,11 +52,16 @@ async function expectNothingCloses(page: Page, wire: Wire): Promise<void> {
   await page.keyboard.press("Escape");
   await page.mouse.click(4, 4);
   await page.touchscreen.tap(4, 4);
-  for (const b of await page.getByRole("button", { name: LEAVING }).all()) {
-    const box = await b.boundingBox();
-    if (box)
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  }
+  // 하나가 화면을 닫아도 나머지를 기다리지 않게 자리를 먼저 모두 잰다
+  const spots = await page
+    .getByRole("button", { name: LEAVING })
+    .evaluateAll((all) =>
+      all.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x + r.width / 2, r.y + r.height / 2] as const;
+      }),
+    );
+  for (const [x, y] of spots) await page.mouse.click(x, y);
   await letFramesPass(page);
   await expect(layers(page)).toHaveCount(before);
   await expect(writer(page)).toBeAttached();
