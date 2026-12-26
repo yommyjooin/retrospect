@@ -236,3 +236,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `laundry-basket` 빨래 바구니 — 작은 소품
 - `balloons` 풍선 세 개 — 작은 소품
 - `wall-lamp` 갓 달린 벽등 — 조명, 벽
+
+### 묶음 10 (2026-12-26)
+
+- `carousel` 빙글빙글 회전목마 — 걸기. 공개 후 전구가 켜지고 목마가 오르내린다
+- `kite` 바람 부는 날의 연 — 걸기. 공개 후 구름 사이로 날고 꼬리가 바람에 날린다
+- `wallpaper-lemon` 레몬 벽지 — 벽지
+- `flooring-tile` 파란 무늬 타일 바닥 — 바닥
+- `window-mountain` 눈 덮인 산 창 — 창밖 풍경
+- `shelf-plants` 화분 선반 — 책장 자리
+- `cushion-watermelon` 수박 방석 — 방석 자리
+- `rocking-chair` 초록 방석 흔들의자 — 가구
+- `fox` 잠든 여우 — 동물 친구
+- `candle` 작은 촛불 — 조명, 탁자 위
+- `easel` 그림 이젤 — 작은 소품
+- `gumball` 알록달록 껌볼 기계 — 작은 소품

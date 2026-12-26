@@ -1,0 +1,36 @@
+{
+  "id": "candle",
+  "names": ["작은 촛불", "놋 촛대 촛불"],
+  "kind": "room-item",
+  "category": "light",
+  "place": "table",
+  "size": [15, 19],
+  "anchor": [7, 16],
+  "glow": {
+    "at": [7.2, 3.8],
+    "radius": 18,
+    "color": "#FFE08A"
+  },
+  "colors": { "K": "#2B1A3A", "A": "#FF9A2E", "B": "#FFF1A8", "C": "#5E3A1C", "D": "#FFFFFF", "E": "#FFF6E4", "F": "#E6D9C4", "G": "#F5C842", "H": "#B8860B" },
+  "rows": [
+    "......KK.......",
+    ".....KAAK......",
+    ".....KAAAK.....",
+    "....KABBAK.....",
+    ".....KBBAK.....",
+    ".....KAAK......",
+    ".....KCKKK.....",
+    "....KDEEFFK....",
+    "....KDEEFFK....",
+    "....KDEEFFK....",
+    "....KEEEFFK....",
+    "....KEEEFFK....",
+    "....KEEEFFK.K..",
+    "..KKKEEEFFKKGK.",
+    ".KGGGEEEFFGGGGK",
+    "KHGGGGGGGGGGGGK",
+    ".KHHHGGGGHHHGK.",
+    "..KHHHHHHHHKK..",
+    "...KKKKKKKK...."
+  ]
+}

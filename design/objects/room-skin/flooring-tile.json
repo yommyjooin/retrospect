@@ -1,0 +1,25 @@
+{
+  "id": "flooring-tile",
+  "names": ["파란 무늬 타일 바닥", "꽃 타일 바닥"],
+  "kind": "room-skin",
+  "part": "flooring",
+  "size": [15, 15],
+  "colors": { "K": "#FFFFFF", "A": "#CFE4F7", "B": "#5B9BE0", "C": "#F5C842" },
+  "rows": [
+    "KKKKKKKKKKKKKKK",
+    "KAAAAAABBAAAAAA",
+    "KAAAAABBBBAAAAA",
+    "KAAAABBBBBBAAAA",
+    "KAAABBBKKBBBAAA",
+    "KAABBBKKKKBBBAA",
+    "KABBBKKCCKKBBBA",
+    "KBBBKKCCCCKKBBB",
+    "KBBBKKCCCCKKBBB",
+    "KABBBKKCCKKBBBA",
+    "KAABBBKKKKBBBAA",
+    "KAAABBBKKBBBAAA",
+    "KAAAABBBBBBAAAA",
+    "KAAAAABBBBAAAAA",
+    "KAAAAAABBAAAAAA"
+  ]
+}
