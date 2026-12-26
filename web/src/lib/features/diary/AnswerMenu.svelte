@@ -28,8 +28,10 @@
 		labels?: Partial<Record<Row, string>>;
 		/** 답 요청이 나가 응답을 기다리는 중(#454): ⋯를 눌러도 메뉴가 열리지 않는다. 포커스는 그대로 */
 		disabled?: boolean;
+		/** 막힌 줄(#454): 그 답의 요청이 나가 있는 동안 나만 보기·지우기·다시 남기기. 보내는 중처럼 `aria-disabled`이고 눌러도 메뉴만 닫힌다 */
+		blocked?: (row: Row) => boolean;
 	};
-	let { answerId, rows, onpick, fit = false, labels = {}, disabled = false }: Props = $props();
+	let { answerId, rows, onpick, fit = false, labels = {}, disabled = false, blocked = () => false }: Props = $props();
 
 	let open = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
@@ -182,8 +184,10 @@
 	}
 	function select(row: Row) {
 		// 줄을 골라 고치기·확인 창이 포커스를 가져간다: 그때는 ⋯로 포커스를 돌려주지 않는다
-		close(row === 'leave_again');
-		onpick(row);
+		// 막힌 줄은 메뉴만 닫고(포커스는 ⋯로) 아무 일도 하지 않는다(#454)
+		const stopped = blocked(row);
+		close(row === 'leave_again' || stopped);
+		if (!stopped) onpick(row);
 	}
 	/** 눌림 모양: 줄 위에 눌려 있는 동안만. 줄 밖으로 가거나 떼면 사라진다(동작은 click 한 길) */
 	function rowMove(e: PointerEvent, row: Row, el: HTMLElement) {
@@ -303,6 +307,7 @@
 				class:dm-pressed={pressed === row}
 				role="menuitem"
 				tabindex="-1"
+				aria-disabled={blocked(row) || undefined}
 				data-highlighted={current === row ? '' : undefined}
 				onpointerdown={() => (pressed = row)}
 				onpointermove={(e) => rowMove(e, row, e.currentTarget)}

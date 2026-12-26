@@ -341,12 +341,14 @@
 	}
 
 	// --- 메뉴의 줄 ---
+	/** 그 답의 요청이 나가 있는 동안 막는 줄(메뉴의 "고치기"는 글쓰기를 여는 것이라 막지 않는다) */
+	const WRITES: readonly Row[] = ['private', 'delete', 'leave_again'];
 	function pick(answerId: string, row: Row) {
 		const t = findAnswer(diary.seasons, answerId);
 		if (!t) return;
 		const { season: s, answer } = t;
 		// 그 답의 요청이 나가 있는 동안 다른 쓰기는 창도 열지 않는다(#454). 고치기는 글쓰기를 다시 연다(보내는 중 모양)
-		if (row !== 'edit' && busyOn(answer.id)) return;
+		if (WRITES.includes(row) && busyOn(answer.id)) return;
 		if (row === 'edit') {
 			void openWriter(t);
 		} else if (row === 'private' || row === 'delete') {
@@ -522,7 +524,7 @@
 {#snippet cardMenu(a: ListAnswer)}
 	{@const f = season ? findAnswer([season], a.id) : null}
 	{#if f}
-		<AnswerMenu answerId={a.id} rows={rowsOf(f.season, f.answer)} labels={rowLabelsOf(f.season)} onpick={(row: Row) => pick(a.id, row)} />
+		<AnswerMenu answerId={a.id} rows={rowsOf(f.season, f.answer)} labels={rowLabelsOf(f.season)} blocked={(row: Row) => WRITES.includes(row) && busyOn(a.id)} onpick={(row: Row) => pick(a.id, row)} />
 	{/if}
 {/snippet}
 
