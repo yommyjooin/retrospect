@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/yommyjooin/retrospect/compare/v0.18.0...v0.19.0) (2026-12-26)
+
+
+### Features
+
+* **server:** [#755](https://github.com/yommyjooin/retrospect/issues/755) 화면의 계정과 로그인한 계정이 다르면 저장을 거절 ([#812](https://github.com/yommyjooin/retrospect/issues/812)) ([9cb543f](https://github.com/yommyjooin/retrospect/commit/9cb543f5e30077bafc74da9407663210ca06180e))
+
 ## [0.18.0](https://github.com/yommyjooin/retrospect/compare/v0.17.0...v0.18.0) (2026-12-26)
 
 
