@@ -1,0 +1,27 @@
+{
+  "id": "sunglasses",
+  "names": ["햇살 가리는 빨간 선글라스", "선글라스"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 15],
+  "anchor": [11, 14],
+  "colors": { "K": "#2B1A3A", "A": "#B02A3C", "B": "#FF8A96", "C": "#E8485A", "D": "#3A3460", "E": "#A9CDF0", "F": "#6A74B8" },
+  "rows": [
+    ".....KK........KK....",
+    "...KKAAK......KAAK...",
+    "..KAAAK........KAAK..",
+    ".KKKKKKKKKKKKKKKKKKK.",
+    "KBBBBBBBBBBBBBBBBBBBK",
+    "KCCCCCCCCCCCCCCCCCCCK",
+    "KDDDDDDDDDCCDDDDDDDDK",
+    "KDDDDDDDDDCCDDDDDDDDK",
+    "KDEEFFDDDDKKDEEFFDDDK",
+    "KDFFFFDDDDKKDFFFFDDDK",
+    "KDDDDDDDDDKKDDDDDDDDK",
+    "KDDDDDDDDDKKDDDDDDDDK",
+    ".KDDDDDDDK..KDDDDDDK.",
+    "..KDDDDDK....KDDDDDK.",
+    "...KKKKK......KKKKK.."
+  ]
+}
