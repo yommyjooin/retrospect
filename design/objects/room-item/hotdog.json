@@ -1,0 +1,25 @@
+{
+  "id": "hotdog",
+  "names": ["겨자 뿌린 핫도그", "핫도그"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 13],
+  "anchor": [11, 12],
+  "colors": { "K": "#2B1A3A", "A": "#E0A45A", "B": "#F5CF95", "C": "#F08A70", "D": "#D2503C", "E": "#FFE04A", "F": "#F0C080", "G": "#D9964A" },
+  "rows": [
+    ".....KKKKKKKKKKKK.....",
+    "....KABBBBBBBBBBAK....",
+    ".KKKAAAAAAAAAAAAAAKKK.",
+    "KCDKKKKKKKKKKKKKKKKDDK",
+    "KDDCCCEECCCCEECCCCEDDK",
+    "KDDDDEDDEDDEDDEDDEDDDK",
+    "KDDEEDDDDEEDDDDEEDDDDK",
+    ".KDKKKKKKKKKKKKKKKKDK.",
+    "..KFFFFFFFFFFFFFFFFK..",
+    "..KFFFFFFFFFFFFFFFFK..",
+    "..KAAAAAAAAAAAAAAAAK..",
+    "...KGGGGGGGGGGGGGGK...",
+    "....KKKKKKKKKKKKKK...."
+  ]
+}

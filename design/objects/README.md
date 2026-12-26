@@ -603,3 +603,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `record-frame` 좋아하는 노래 레코드 액자 — 벽 장식
 - `wallpaper-pineapple` 새콤한 파인애플 벽지 — 벽지
 - `flooring-honeycomb` 꿀 담은 벌집무늬 바닥 — 바닥
+
+### 묶음 30 (2026-12-26)
+
+- `peacock` 꼬리를 활짝 펴는 공작 — 꽂기. 세로로 세 칸. 공개 후 접은 꼬리가 부채처럼 펴진다 (배경 `spring-field`)
+- `dandelion` 소원 불어 보내는 민들레 — 꽂기. 세로로 세 칸. 공개 후 노란 꽃이 홀씨가 되어 날아간다 (배경 `windy-hill`)
+- `magic-lamp` 별 구름 피어나는 요술 램프 — 담기. 세로로 세 칸. 공개 후 별 구름이 피어난다 (배경 `desk`)
+- `trampoline` 방방 뛰는 트램펄린 — 가구, 네 방향
+- `drum-kit` 신나게 두드리는 드럼 세트 — 가구, 네 방향
+- `bbq-grill` 지글지글 바비큐 그릴 — 가구, 네 방향
+- `camel` 혹이 둘 달린 낙타 — 동물 친구, 좌우만
+- `pony` 갈기 고운 조랑말 — 동물 친구, 좌우만
+- `pizza` 치즈 가득한 피자 한 조각 — 작은 소품, 탁자 위
+- `hotdog` 겨자 뿌린 핫도그 — 작은 소품, 탁자 위
+- `butterfly-frame` 파란 나비 액자 — 벽 장식
+- `wallpaper-watermelon` 시원한 수박 조각 벽지 — 벽지
+- `flooring-ripple` 찰랑찰랑 물결 바닥 — 바닥
