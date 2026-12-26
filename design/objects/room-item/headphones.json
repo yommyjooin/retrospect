@@ -1,0 +1,32 @@
+{
+  "id": "headphones",
+  "names": ["혼자 듣고 싶은 날 헤드폰", "헤드폰"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 20],
+  "anchor": [11, 19],
+  "colors": { "K": "#2B1A3A", "A": "#F58AA5", "B": "#C85A7C", "C": "#6CC4B0", "D": "#3E8E80", "E": "#B8F0E0", "F": "#FFFFFF", "G": "#DCE0F0" },
+  "rows": [
+    ".......KKKKKKKK.......",
+    ".....KKAAAAAAABKK.....",
+    "....KAAAAAAAAABBBK....",
+    "...KAAAAAAAAAABBBBK...",
+    "..KAAAAAKKKKKKBBBBBK..",
+    "..KAAAAK......KBBBBK..",
+    ".KAAAAK........KBBBBK.",
+    ".KAAAK..........KBBBK.",
+    ".KAAAK..........KBBBK.",
+    ".KKKKKK........KKKKKK.",
+    "KCCCCCKK......KKDDDDDK",
+    "KCEECKFFK....KGGKDDDDK",
+    "KCEECKFFK....KGGKDDDDK",
+    "KCEECKFFK....KGGKDDDDK",
+    "KCEECKFFK....KGGKDDDDK",
+    "KCEECKFFK....KGGKDDDDK",
+    "KCEECKFFK....KGGKDDDDK",
+    "KCCCCKFFK....KGGKDDDDK",
+    "KCCCCCKK......KKDDDDDK",
+    ".KKKKKK........KKKKKK."
+  ]
+}

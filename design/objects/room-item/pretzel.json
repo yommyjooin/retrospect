@@ -1,0 +1,31 @@
+{
+  "id": "pretzel",
+  "names": ["소금 톡톡 매듭 프레첼", "프레첼"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 19],
+  "anchor": [10, 19],
+  "colors": { "K": "#2B1A3A", "A": "#B8682E", "B": "#E8A05A", "C": "#FFFFFF" },
+  "rows": [
+    "....KK........KK....",
+    "..KKAAKK....KKAAKK..",
+    ".KABBBAAK..KABBBAAK.",
+    "KABAAACAAKKKAACABAAK",
+    "KABAAAABAAKKAAAABAAK",
+    "KBAAKKAABAKAKKKKAAAK",
+    "KBAAK.KAAAAKAK.KABAK",
+    "KAAAK.KAABAKAK.KABAK",
+    "KBAAK..KAABAK..KBAAK",
+    "KABAK.KKAAAAAK.KBAAK",
+    "KACAAKBAKAACAAKAACAK",
+    "KAAAAKAAAKAABAABAAAK",
+    ".KABAAKAAKKAAAABAAK.",
+    ".KAABAAKK..KAABAAAK.",
+    "..KAABBAAKKABAAAAK..",
+    "...KAAACBBABACAAK...",
+    "....KAAAAAAAAAAK....",
+    ".....KKAAAAAAKK.....",
+    ".......KKKKKK......."
+  ]
+}
