@@ -37,6 +37,6 @@
   ],
   "styles": [
     {"id": "mint", "name": "민트", "colors": {"A": "#8CCFC1", "B": "#5DBB9A"}},
-    {"id": "lilac", "name": "라일락", "colors": {"A": "#C3AEE9", "B": "#8F79DA", "E": "#4E2C25", "G": "#8C5E42", "H": "#5F3D2D", "I": "#2F1C18"}}
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#C3AEE9", "B": "#8F79DA", "E": "#5D3730", "G": "#99694F", "H": "#6E4839", "I": "#2E1C19"}}
   ]
 }

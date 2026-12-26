@@ -43,7 +43,7 @@
     "..............KKKK..KKKK...KKKKKKKK......"
   ],
   "styles": [
-    {"id": "ink", "name": "까만 털", "colors": {"A": "#524B5D", "B": "#6B6179", "C": "#2B2931"}},
+    {"id": "ink", "name": "까만 털", "colors": {"A": "#645D71", "B": "#7D748C", "C": "#3D3A46"}},
     {"id": "butter", "name": "크림 털", "colors": {"A": "#EDD09B", "B": "#F3E1BF", "C": "#DC9F5E"}}
   ]
 }

@@ -56,7 +56,7 @@ def scene(text, found):
     """'이름:no-rug,cake@2,3'을 치울 자리와 물건으로 나눈다"""
     label, _, body = text.partition(":")
     clear, items = [], []
-    for name, style, i, j, view in re.findall(r"([A-Za-z0-9-]+)(?:/([a-z-]+))?(?:@([\d.]+),([\d.]+)(?:~([0-3]))?)?", body):
+    for name, style, i, j, view in re.findall(r"([A-Za-z0-9-]+)(?:/([a-z0-9-]+))?(?:@([\d.]+),([\d.]+)(?:~([0-3]))?)?", body):
         if name.startswith("no-"):
             if name[3:] not in CLEAR:
                 raise SystemExit(f"치울 수 없는 자리: {name}. {CLEAR} 가운데 하나다")

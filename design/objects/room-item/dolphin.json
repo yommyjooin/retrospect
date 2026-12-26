@@ -58,7 +58,7 @@
     "....................KKKKKKKKKKKKKKKKKKKK..................."
   ],
   "styles": [
-    {"id": "pink", "name": "분홍", "colors": {"A": "#EA699F", "B": "#F6A2BA", "F": "#FEF1F4", "G": "#FACBD6"}},
-    {"id": "violet", "name": "보라", "colors": {"A": "#745ECA", "B": "#A98FDE", "F": "#F1ECF9", "G": "#C8B2E8"}}
+    {"id": "pink", "name": "분홍", "colors": {"A": "#F386A5", "B": "#F9C5D0"}},
+    {"id": "violet", "name": "보라", "colors": {"A": "#9777D7", "B": "#C4ACE7"}}
   ]
 }

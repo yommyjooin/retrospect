@@ -133,8 +133,8 @@
     ]
   },
   "styles": [
-    {"id": "lemon", "name": "레몬", "colors": {"B": "#FBF1C1", "C": "#FCF2C5", "I": "#E89819", "J": "#F7E17C", "L": "#FAEBA7", "M": "#E99B1F", "N": "#BE7C13", "O": "#FDF6DA"}},
-    {"id": "mint", "name": "민트", "colors": {"B": "#CEEBE7", "C": "#D2ECE8", "I": "#4FAF8E", "J": "#9BD5CD", "L": "#BBE3DD", "M": "#54B191", "N": "#408E73", "O": "#E1F3F0"}},
-    {"id": "lilac", "name": "라일락", "colors": {"B": "#F7F3FC", "C": "#F7F3FC", "I": "#8169D1", "J": "#D3BFED", "L": "#ECE3F7", "M": "#856FD2", "N": "#6245C5", "O": "#F7F3FC"}}
+    {"id": "lemon", "name": "레몬", "colors": {"H": "#F7D46F", "I": "#F3A830", "J": "#F9E89C", "L": "#FCF2C8", "M": "#F3C437", "N": "#DD9116"}},
+    {"id": "mint", "name": "민트", "colors": {"H": "#91D1C4", "I": "#63BD9E", "J": "#B3DFD9", "L": "#D4EDE9", "M": "#68C0AD", "N": "#4BA586"}},
+    {"id": "lilac", "name": "라일락", "colors": {"H": "#C8B4EA", "I": "#9580DC", "J": "#E5DAF5", "L": "#F7F3FC", "M": "#A585DE", "N": "#785FCD"}}
   ]
 }

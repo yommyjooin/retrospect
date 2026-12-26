@@ -129,7 +129,7 @@
     {"id": "cherry", "name": "벚꽃", "colors": {"F": "#FDEBEE", "G": "#F7B9C9", "I": "#EA75A3", "A": "#F9F6F3", "B": "#EDE4DC", "C": "#D1B9AA"}},
     {"id": "mint", "name": "민트", "colors": {"F": "#B4E0D9", "G": "#8DCFC1", "I": "#58B394"}},
     {"id": "lemon", "name": "레몬", "colors": {"F": "#F9E89D", "G": "#F6D369", "I": "#E99E25"}},
-    {"id": "lilac", "name": "라일락", "colors": {"F": "#E6DBF5", "G": "#C4B0E9", "I": "#8A74D4", "A": "#966547", "B": "#764B38", "C": "#3E251F"}},
+    {"id": "lilac", "name": "라일락", "colors": {"F": "#E6DBF5", "G": "#C4B0E9", "I": "#8A74D4", "A": "#A36F54", "B": "#845644", "C": "#4D2F2A"}},
     {"id": "cream", "name": "크림", "colors": {"F": "#FCF9F2", "G": "#F5E9D3", "I": "#E5C099", "A": "#F9F6F3", "B": "#EDE4DC", "C": "#D1B9AA"}}
   ]
 }

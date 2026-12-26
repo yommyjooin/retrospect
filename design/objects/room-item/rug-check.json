@@ -72,7 +72,6 @@
     {"id": "sky", "name": "하늘", "colors": {"B": "#65A5E6", "C": "#8CBCEC"}},
     {"id": "mint", "name": "민트", "colors": {"B": "#67BFAD", "C": "#87CCBE"}},
     {"id": "lemon", "name": "레몬", "colors": {"B": "#F3C436", "C": "#F6D060"}},
-    {"id": "lilac", "name": "라일락", "colors": {"B": "#A584DE", "C": "#BFA8E7"}},
-    {"id": "cream", "name": "크림", "colors": {"B": "#EDD6AB", "C": "#F4E7CD"}}
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#A584DE", "C": "#BFA8E7"}}
   ]
 }

@@ -44,7 +44,7 @@
   "styles": [
     {"id": "lemon", "name": "레몬", "colors": {"F": "#F6D268", "H": "#F8E283", "I": "#F3AA34", "J": "#EA9F28"}},
     {"id": "mint", "name": "민트", "colors": {"F": "#8CCFC1", "H": "#A1D7D0", "I": "#66BFA0", "J": "#5AB495"}},
-    {"id": "lilac", "name": "라일락", "colors": {"F": "#C3AEE9", "H": "#D7C5EF", "I": "#9883DD", "J": "#8B76D4", "A": "#8A5D41", "B": "#623E2E", "D": "#2F1C18", "E": "#2F1C18"}},
+    {"id": "lilac", "name": "라일락", "colors": {"F": "#C3AEE9", "H": "#D7C5EF", "I": "#9883DD", "J": "#8B76D4", "A": "#98684E", "B": "#70493A", "D": "#3F2622", "E": "#2E1C19"}},
     {"id": "lemon-check", "name": "레몬 체크", "colors": {"F": "#F6D268", "H": "#F8E283", "I": "#F3AA34", "J": "#EA9F28"}, "print": {"kind": "check", "colors": {"F": "#F4E7C0", "H": "#F9F3D9", "I": "#ECCA91", "J": "#E5BF83"}}}
   ]
 }

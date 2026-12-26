@@ -151,6 +151,6 @@
   },
   "styles": [
     {"id": "white-wood", "name": "하얀 나무", "colors": {"A": "#FAF8F5", "B": "#FAF8F5", "C": "#F1EBE5", "D": "#D9C2B5", "H": "#C4A492", "M": "#E5D9CC"}},
-    {"id": "dark-wood", "name": "짙은 나무", "colors": {"A": "#A36D4D", "B": "#B9886B", "C": "#82533D", "D": "#4C2B24", "H": "#2F1C18", "M": "#64402F"}}
+    {"id": "dark-wood", "name": "짙은 나무", "colors": {"A": "#AC795E", "B": "#BD9580", "C": "#8F5E4A", "D": "#5B352F", "H": "#35201D", "M": "#724B3B"}}
   ]
 }

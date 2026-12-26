@@ -136,6 +136,6 @@
   },
   "styles": [
     {"id": "white-wood", "name": "하얀 나무", "colors": {"D": "#FAF8F5", "I": "#EBE2D8", "M": "#D2BAAD"}},
-    {"id": "dark-wood", "name": "짙은 나무", "colors": {"D": "#9F6B4B", "I": "#714836", "M": "#402620"}}
+    {"id": "dark-wood", "name": "짙은 나무", "colors": {"D": "#AA765B", "I": "#7F5342", "M": "#4F312B"}}
   ]
 }

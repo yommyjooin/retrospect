@@ -122,8 +122,8 @@
     ]
   },
   "styles": [
-    {"id": "lilac", "name": "라일락", "colors": {"B": "#765DCD", "C": "#B89EE5", "E": "#F7F3FC", "A": "#916245", "G": "#714835", "P": "#39221D"}},
-    {"id": "cream", "name": "크림", "colors": {"B": "#DEB181", "C": "#F2E3C6", "E": "#FCF9F2", "A": "#F7F4F0", "G": "#EBE1D8", "P": "#CEB4A5"}},
-    {"id": "berry", "name": "딸기", "colors": {"B": "#B1264C", "C": "#E05164", "E": "#FCEDEE"}}
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#765DCD", "C": "#B89EE5", "E": "#F7F3FC", "A": "#9E6C52", "G": "#7F5341", "P": "#482C28"}},
+    {"id": "berry", "name": "딸기", "colors": {"B": "#B1264C", "C": "#E05164", "E": "#FCEDEE"}},
+    {"id": "sky", "name": "하늘", "colors": {"B": "#3B9DD7", "C": "#82B6EA", "E": "#F2F7FD", "A": "#F7F4F0", "G": "#EBE1D8", "P": "#CEB4A5"}}
   ]
 }

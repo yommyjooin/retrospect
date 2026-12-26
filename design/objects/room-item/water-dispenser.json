@@ -142,8 +142,8 @@
     ]
   },
   "styles": [
-    {"id": "cherry", "name": "벚꽃", "colors": {"E": "#F8C2CC", "F": "#F17CA9", "B": "#FBDAE1", "L": "#F5A3B8"}},
-    {"id": "mint", "name": "민트", "colors": {"E": "#94D2C9", "F": "#5DBB9B", "B": "#A7DAD3", "L": "#7CC8B8"}},
-    {"id": "lemon", "name": "레몬", "colors": {"E": "#F7DE72", "F": "#F3A529", "B": "#F8E48C", "L": "#F5CC52"}}
+    {"id": "cherry", "name": "벚꽃", "colors": {"E": "#F9C7D0", "F": "#F181AD", "B": "#FCDFE5", "L": "#F6A8BC", "N": "#E34482"}},
+    {"id": "mint", "name": "민트", "colors": {"E": "#98D4CB", "F": "#61BD9D", "B": "#ABDCD5", "L": "#80CABA", "N": "#429176"}},
+    {"id": "lemon", "name": "레몬", "colors": {"E": "#F7E078", "F": "#F3A72E", "B": "#F9E691", "L": "#F5CE58", "N": "#C37F13"}}
   ]
 }

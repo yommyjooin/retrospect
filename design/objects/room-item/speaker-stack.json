@@ -136,8 +136,8 @@
     ]
   },
   "styles": [
-    {"id": "lemon", "name": "레몬", "colors": {"A": "#FBEFB9", "B": "#F5CD56", "C": "#F3A427", "G": "#F5CD55", "H": "#F9E58F", "I": "#F2A426", "M": "#E99E24"}},
-    {"id": "mint", "name": "민트", "colors": {"A": "#C9E8E4", "B": "#7FC9BA", "C": "#5CBB9A", "G": "#7FC9B9", "H": "#AADBD4", "I": "#5BBA9A", "M": "#58B394"}},
-    {"id": "berry", "name": "딸기", "colors": {"A": "#F0AAAF", "B": "#E15266", "C": "#D92758", "G": "#E15165", "H": "#EA858C", "I": "#D92757", "M": "#C92B56"}}
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#FBEEB6", "B": "#F5CC54", "C": "#F2A324", "G": "#F5CC53", "H": "#F8E48C", "I": "#F2A323"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#C6E7E3", "B": "#7DC8B9", "C": "#5ABA99", "G": "#7CC8B8", "H": "#A7DAD3", "I": "#59B998"}},
+    {"id": "berry", "name": "딸기", "colors": {"A": "#F0A8AD", "B": "#E04F63", "C": "#D82656", "G": "#E04F63", "H": "#E9828A", "I": "#D72656"}}
   ]
 }

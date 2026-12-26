@@ -123,8 +123,8 @@
     ]
   },
   "styles": [
-    {"id": "mint", "name": "민트", "colors": {"A": "#73C4B3", "B": "#6FC2B1", "C": "#4BA586", "L": "#95D2CA", "M": "#80CABA", "O": "#50B08F", "P": "#A6DAD2", "R": "#4CA888"}},
-    {"id": "lilac", "name": "라일락", "colors": {"A": "#AF92E1", "B": "#AB8DE0", "C": "#775ECD", "L": "#CEB8EC", "M": "#B9A0E5", "O": "#826AD1", "P": "#DBCBF1", "R": "#7B62CE"}},
-    {"id": "cream", "name": "크림", "colors": {"A": "#F0DDBA", "B": "#EFDAB5", "C": "#DFB283", "L": "#F7EFDA", "M": "#F3E4C7", "O": "#E2BA8F", "P": "#FAF5E9", "R": "#E0B587"}}
+    {"id": "cherry", "name": "벚꽃", "colors": {"J": "#FACFD7", "M": "#F38DA7", "L": "#F6A8BC"}},
+    {"id": "mint", "name": "민트", "colors": {"J": "#9ED6CE", "M": "#6BC1AF", "L": "#80CABA"}},
+    {"id": "lilac", "name": "라일락", "colors": {"J": "#D5C2EE", "M": "#A889DF", "L": "#B9A1E5"}}
   ]
 }

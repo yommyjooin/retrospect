@@ -1,6 +1,6 @@
 {
   "id": "throne",
-  "names": ["오늘은 내가 임금님 황금 의자", "임금님 의자"],
+  "names": ["임금님 의자", "오늘은 내가 임금님 의자"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
