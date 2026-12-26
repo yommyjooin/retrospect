@@ -619,3 +619,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `butterfly-frame` 파란 나비 액자 — 벽 장식
 - `wallpaper-watermelon` 시원한 수박 조각 벽지 — 벽지
 - `flooring-ripple` 찰랑찰랑 물결 바닥 — 바닥
+
+### 묶음 31 (2026-12-26)
+
+- `chrysalis` 나비가 되는 번데기 — 걸기. 세로로 세 칸. 공개 후 번데기에서 나비가 나온다 (배경 `firefly-forest`)
+- `geode` 보석이 숨은 원석 — 담기. 세로로 세 칸. 공개 후 돌이 갈라져 속의 결정이 보인다 (배경 `moon`)
+- `star-pinata` 사탕 쏟아지는 별 박 — 걸기. 세로로 세 칸. 공개 후 별에 구멍이 나고 사탕이 쏟아진다 (배경 `spring-field`)
+- `seesaw` 쿵덕쿵덕 시소 — 가구, 네 방향
+- `rowboat` 노 젓는 나룻배 — 가구, 네 방향
+- `sun-lounger` 햇볕 쬐는 선베드 — 가구, 네 방향
+- `zebra` 줄무늬 또렷한 얼룩말 — 동물 친구, 좌우만
+- `ladybug` 점 일곱 개 무당벌레 — 동물 친구, 좌우만
+- `egg-pan` 톡 터질 듯한 달걀 프라이팬 — 작은 소품, 탁자 위
+- `cheese` 구멍 송송 치즈 조각 — 작은 소품, 탁자 위
+- `surfboard` 벽에 건 여름 서핑보드 — 벽 장식
+- `wallpaper-cactus` 꼬마 선인장 벽지 — 벽지
+- `flooring-pebble` 동글동글 조약돌 바닥 — 바닥

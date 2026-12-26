@@ -1,0 +1,29 @@
+{
+  "id": "cheese",
+  "names": ["구멍 송송 치즈 조각", "치즈"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 17],
+  "anchor": [10, 16],
+  "colors": { "K": "#2B1A3A", "A": "#FFE89A", "B": "#E8B848", "C": "#FFF3C4", "D": "#F5C842", "E": "#C9861E", "F": "#E0A22E" },
+  "rows": [
+    "...........KKK......",
+    ".........KKAAAK.....",
+    ".......KKAAAAAAK....",
+    "......KAAAAAAAAAK...",
+    "....KKAAAAABBBAAAK..",
+    "..KKAAAAAAAAAAAAAAK.",
+    ".KAAAAAAAAAAAAAAAAAK",
+    "KCCCCCCCCCCCCCCCCCCK",
+    "KDDDDDDDDDDEDDDDDDDK",
+    "KDDEEEEDDDEEEDDDDDDK",
+    "KDEEEEEEDDEEEDEEEDDK",
+    "KDEEEEEEDDDEDEEEEEDK",
+    "KDEEEEEEDDDDDEEEEEDK",
+    "KDDEEEEDDEEDDEEEEEDK",
+    "KFFFFFFFFEEFFFEEEFFK",
+    "KFFFFFFFFEEFFFFFFFFK",
+    ".KKKKKKKKKKKKKKKKKK."
+  ]
+}
