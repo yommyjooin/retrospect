@@ -827,3 +827,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `ship-wheel` 바람 따라 돌리는 배 키 — 벽 장식
 - `wallpaper-pencil` 사각사각 연필 벽지 — 벽지. 아래는 줄 공책이다
 - `flooring-peppermint` 알싸하게 동글동글 박하사탕 바닥 — 바닥
+
+### 묶음 44 (2026-12-27)
+
+- `magic-pot` 보글보글 끓는 마법 솥 — 담기. 세로로 세 칸. 공개 후 장작에 불이 붙고 솥이 끓어 방울이 오른다 (배경 `firefly-forest`)
+- `palanquin` 꽃잎 날리는 꽃가마 — 담기. 세로로 세 칸. 공개 후 창이 열려 꽃이 보이고 꽃잎이 날린다 (배경 `spring-field`)
+- `pocket-watch` 뚜껑이 딸깍 회중시계 — 담기. 세로로 세 칸. 공개 후 뚜껑이 열리고 시계판이 보인다 (배경 `moon`)
+- `mini-golf` 통 하고 치는 미니 골프 — 가구, 네 방향
+- `diner-booth` 마주 앉아 먹는 식당 자리 — 가구, 네 방향
+- `pottery-wheel` 빙글빙글 빚는 도자기 물레 — 가구, 네 방향
+- `armadillo` 갑옷 입은 아르마딜로 — 동물 친구, 좌우만
+- `lemur` 꼬리가 줄무늬 여우원숭이 — 동물 친구, 좌우만
+- `pretzel` 소금 톡톡 매듭 프레첼 — 작은 소품, 탁자 위
+- `headphones` 혼자 듣고 싶은 날 헤드폰 — 작은 소품, 탁자 위
+- `jogakbo` 자투리 천을 이은 조각보 — 벽 장식
+- `wallpaper-key` 찰칵 열리는 열쇠 벽지 — 벽지
+- `flooring-maze` 헤매도 괜찮은 미로 바닥 — 바닥
