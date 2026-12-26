@@ -286,8 +286,8 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 ### 묶음 13 (2026-12-26)
 
-- `memory-chest` 추억 상자 — 담기. 공개 후 뚜껑이 열리고 편지와 별이 보인다. 잠긴 모양이 아니다
-- `pumpkin-house` 가을 호박 집 — 걸기. 공개 후 창에 불이 켜지고 단풍색 잎이 날린다
+- `memory-chest` 추억 상자 — 담기. 닫혀 있을 때도 뚜껑이 조금 들려 있다(잠긴 모양이 아니다). 공개 후 활짝 열리고 편지와 별이 보인다
+- `pumpkin-house` 가을 호박 집 — 걸기. 공개 후 창과 문 앞 등불에 불이 켜지고 단풍잎이 날린다
 - `wallpaper-cherry` 체리 벽지 — 벽지
 - `flooring-terrazzo` 알록달록 조각돌 바닥 — 바닥
 - `curtain-night` 별밤 커튼 — 커튼
