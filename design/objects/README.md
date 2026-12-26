@@ -916,7 +916,6 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `weather-vane` 바람이 오는 쪽을 보는 풍향계 — 꽂기. 세로로 세 칸. 공개 후 수탉과 화살표가 반대쪽으로 돌고, 수탉이 날개를 펴고, 지붕에 꽃이 핀다 (배경 `windy-hill`)
 - `envelope` 두근두근 뜯어보는 편지 봉투 — 담기. 가로로 세 칸. 공개 후 덮개가 열리고 편지가 올라온다 (배경 `town`)
 - `barber-chair` 푹 기대어 앉는 이발소 의자 — 가구, 네 방향
-- `balance-beam` 한 발 한 발 건너는 평균대 — 가구, 네 방향
 - `dollhouse` 작은 방이 네 개 인형의 집 — 가구, 네 방향. 앞은 방이 보이고 뒤는 문과 창이 있다
 - `bee` 윙윙 부지런한 꿀벌 — 동물 친구, 좌우만
 - `wolf` 아우우 달을 부르는 늑대 — 동물 친구, 좌우만
