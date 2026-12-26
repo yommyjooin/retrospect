@@ -8,6 +8,7 @@
 
   --scene "이름:no-rug,no-table,play-tent@2.4,3.4" 로 기본 가구를 치우거나 물건을 원하는 자리에 놓은 방을 더 그린다. 여러 번 쓸 수 있다.
     no-<자리>: rug, table, seat, shelf, curtain을 치운다. @i,j: 방 바닥 칸(뒤 구석이 0,0, 앞 구석이 6,6). @가 없고 slot이 있으면 그 자리에 놓는다.
+    @i,j~2: 방향. 0 앞, 1 앞을 뒤집음, 2 뒤, 3 뒤를 뒤집음. 1씩 더하면 90도씩 돈다.
 
   --sizes chair-red,puppy 로 고른 물건을 방 안 크기로 나란히 세운다.
 
@@ -26,20 +27,24 @@ PLACE = {"floor": "바닥에 놓기", "wall": "벽에 걸기", "table": "탁자 
 PART = {"wallpaper": "벽지", "flooring": "바닥", "curtain": "커튼", "shelf": "책장 자리", "seat": "방석 자리", "table": "상 자리", "rug": "러그 자리"}
 CLEAR = ("rug", "table", "seat", "shelf", "curtain")
 
+TURN = {"back": "네 방향", "flip": "좌우만"}
+
 
 def scene(text, found):
     """'이름:no-rug,cake@2,3'을 치울 자리와 물건으로 나눈다"""
     label, _, body = text.partition(":")
     clear, items = [], []
-    for name, i, j in re.findall(r"([A-Za-z0-9-]+)(?:@([\d.]+),([\d.]+))?", body):
+    for name, i, j, view in re.findall(r"([A-Za-z0-9-]+)(?:@([\d.]+),([\d.]+)(?:~([0-3]))?)?", body):
         if name.startswith("no-"):
             if name[3:] not in CLEAR:
                 raise SystemExit(f"치울 수 없는 자리: {name}. {CLEAR} 가운데 하나다")
             clear.append(name[3:])
         elif name not in found:
             raise SystemExit(f"{label}: 없는 물건: {name}")
+        elif int(view or 0) > {"back": 3, "flip": 1}.get(found[name].get("turn"), 0):
+            raise SystemExit(f"{label}: {name}은 그 방향으로 돌리지 않는다: ~{view}")
         else:
-            items.append({"d": found[name], **({"at": [float(i), float(j)]} if i else {})})
+            items.append({"d": found[name], **({"at": [float(i), float(j)], "view": int(view or 0)} if i else {})})
     no_table = "table" in clear and not any(e["d"].get("slot") == "table" and "at" not in e for e in items)
     if no_table and any(e["d"].get("place") == "table" for e in items):
         raise SystemExit(f"{label}: 상을 치운 방에는 탁자 위 물건을 놓을 수 없다")
@@ -69,7 +74,7 @@ def main():
     room = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_room.mjs")], check=True, capture_output=True, text=True).stdout.strip()
     faces = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_faces.mjs")], check=True, capture_output=True, text=True).stdout
     yards = [(d, found[d["backdrop"]]) for d in items if d["kind"] == "season-object"]
-    data = {"items": items, "people": json.loads(faces), "yards": yards, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
+    data = {"items": items, "people": json.loads(faces), "yards": yards, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "turn": TURN, "category": CATEGORY, "place": PLACE}
     page = (TOOLS / "objects_preview.html").read_text("utf-8")
     for key, value in {
         "__TITLE__": html.escape(a.title),

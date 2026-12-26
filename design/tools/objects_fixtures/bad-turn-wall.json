@@ -1,0 +1,51 @@
+{
+ "id": "bad-turn-wall",
+ "names": [
+  "둥근 벽시계",
+  "나무 테 시계"
+ ],
+ "kind": "room-item",
+ "category": "wall",
+ "place": "wall",
+ "size": [
+  19,
+  22
+ ],
+ "anchor": [
+  9,
+  11
+ ],
+ "colors": {
+  "K": "#2B1A3A",
+  "A": "#B8743F",
+  "B": "#5E3A1C",
+  "C": "#FFF6EC",
+  "D": "#7A4A26",
+  "E": "#D7263D"
+ },
+ "rows": [
+  "......K............",
+  "...KKKAKK..........",
+  "..KAAAAAAKK........",
+  ".KAAAABAAAAK.......",
+  "KAAACCCCCAAAK......",
+  "KAABCCCCCKCAAK.....",
+  "KAACCCCCCCCCBAK....",
+  "KAACCCCCCKCCCAAK...",
+  "KAAKCCCCCKCCCBDK...",
+  "KAACCCCCCKCCCCBDK..",
+  ".KACCCCCCKCCCCCDDK.",
+  ".KABCCCCCEKCCCCDDK.",
+  "..KABCCCCCCCCCCBDK.",
+  "..KADCCCCCCKCCKCDK.",
+  "...KDBCCCCCCKCCCDDK",
+  "....KDDCCCCCCKCBDDK",
+  "....KDDBCKCCCCCBDDK",
+  ".....KKDDCBCCCDDDK.",
+  ".......KDDDBDDDDDK.",
+  "........KDDDDDDDK..",
+  ".........KKKKDKK...",
+  ".............K....."
+ ],
+ "turn": "flip"
+}

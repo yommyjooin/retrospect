@@ -37,6 +37,10 @@
 | `place` | 놓는 곳: `floor` 바닥, `wall` 벽, `table` 탁자 위, `window` 창 |
 | `slot` | 선택. 기본 가구가 있던 자리: `shelf` 책장, `table` 낮은 상, `seat` 방석(아바타 자리), `rug` 러그. 기본으로 놓이는 자리일 뿐이다. 러그는 꼭 적는다 |
 | `footprint` | 선택. 바닥에 두는 물건이 바닥에서 차지하는 넓이(방 바닥 칸) `[i, j]`. 탁자 위 물건에는 적지 않는다 |
+| `turn` | 선택. 돌리는 법: `back` 네 방향, `flip` 좌우만. 없으면 돌리지 않는다 |
+| `back` | `turn`이 `back`일 때 꼭 있다. 뒷모습 그림. `size`, `anchor`, `rows`를 가진다. 색은 `colors`를 함께 쓴다 |
+| `faces` | `turn`이 `back`일 때 꼭 있다. `rows`의 앞이 보는 쪽: `left` 왼쪽 아래, `right` 오른쪽 아래 |
+| `swap` | 선택. 좌우로 뒤집을 때 서로 바꾸는 색 글자의 짝. 뒤집어도 왼쪽 면이 밝게 남는다 |
 | `glow` | 선택. 불빛 가운데 `at`, 반지름 `radius`(칸), 색 `color` |
 
 - 390 폭 방에서 칸 하나는 2px이다. 방 바닥 한 칸은 그림에서 가로 30칸, 세로 15칸 마름모다.
@@ -47,6 +51,27 @@
 - `slot`이 `table`이면 윗면 높이가 8칸, `seat`이면 앉는 높이가 4칸쯤이다. 탁자 위 물건과 아바타의 자리가 바뀌지 않는다.
 - 기본 러그, 상, 방석, 책장은 모두 치울 수 있고, 빈 자리는 다른 물건으로 꾸밀 수 있다(대표 12-26). 그래서 `slot`이 있는 물건도 다른 자리에 놓을 수 있고, `slot`이 없는 물건도 가운데에 놓을 수 있다. 치운 상태와 놓은 자리는 그림 데이터가 아니라 앱이 가진다(#738).
 - 치운 방과 자유롭게 꾸민 방은 미리보기의 `--scene`으로 본다.
+
+### 돌리기
+
+대표 결정(12-26 "둘다추천대로"): 앞뒤가 있는 가구만 네 방향으로 돌린다.
+
+| 방향 | 그림 |
+|---|---|
+| 0 | `rows` |
+| 1 | `rows`를 좌우로 뒤집고 `swap`의 색을 바꾼다 |
+| 2 | `back`의 `rows` |
+| 3 | `back`의 `rows`를 좌우로 뒤집고 `swap`의 색을 바꾼다 |
+
+- 방향 값이 1 커지면 90도 돈다. 3 다음은 0이다. `flip` 물건은 0과 1만 있다.
+- 도는 쪽은 `faces`마다 반대다. 앞이 보는 쪽이 `left`는 왼쪽 아래 → 오른쪽 아래 → 오른쪽 위 → 왼쪽 위로, `right`는 오른쪽 아래 → 왼쪽 아래 → 왼쪽 위 → 오른쪽 위로 바뀐다. 모두 같은 쪽으로 돌리려면 `right`에서는 1씩 뺀다.
+- `swap`이 없는 물건은 뒤집으면 밝은 면도 함께 뒤집힌다. 작은 물건, `easel`, `play-tent`, 그리고 오른쪽 면을 밝게 그린 `dresser-mint`, `fireplace`, `shelf-wood`가 아닌 책장이 그렇다.
+- 뒤집은 그림의 기준점 x는 폭에서 기준점 x를 뺀 값이다. `glow`의 `at`도 같다.
+- 방향 1과 3에서는 `footprint`의 두 수를 바꾼다.
+- 방향 2와 3에서는 `glow`를 그리지 않는다. 불이 앞을 본다(`fireplace`).
+- 러그, 벽 물건, 창밖 풍경, 방 바탕은 돌리지 않는다. 벽 물건은 왼쪽 벽에 걸 때만 뒤집는다.
+- 앞뒤가 있는 새 가구는 뒷모습을 함께 그린다.
+- 미리보기의 `--scene`에서 `sofa@3,4.9~2`처럼 방향을 적는다.
 
 ### 크기
 
@@ -375,3 +400,12 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `town` 작은 마을 — 공개 후 창에 불이 켜진다 (`backpack`, `clock-tower`, `mailbox`, `suitcase`, `train`)
 - `undersea` 바닷속 산호밭 — 공개 후 햇살과 물방울이 밝아진다 (`submarine`)
 - `windy-hill` 바람 부는 언덕 — 공개 후 땅에 가까운 하늘이 따뜻한 색이 된다 (`clothesline`, `hot-air-balloon`, `kite`)
+
+### 묶음 17 (2026-12-26): 돌리기
+
+새 물건은 없다. 있던 물건에 돌리는 법을 넣었다.
+
+- 네 방향 18개(뒷모습을 새로 그림): `aquarium`, `armchair`, `bed`, `chair-red`, `dresser-mint`, `easel`, `fireplace`, `fridge`, `piano`, `play-tent`, `rocking-chair`, `shelf-house`, `shelf-plants`, `shelf-toys`, `shelf-white`, `shelf-wood`, `sofa`, `tv-retro`
+- 좌우만 41개: `bathtub`, `beanbag`, `blanket-rack`, `book-stack`, `bunny`, `camera-film`, `cassette-player`, `cat-cushion`, `coat-rack`, `cushion-moon`, `desk-fan`, `duck`, `fawn`, `floor-lamp`, `fox`, `frog`, `globe`, `goldfish-bowl`, `guitar`, `hamster`, `hedgehog`, `moon-lamp`, `mug`, `owl`, `parrot`, `penguin`, `picnic-basket`, `puppy`, `radio-cream`, `record-player`, `sewing-machine`, `skateboard`, `teapot`, `teddy`, `telescope`, `toaster`, `toy-railway`, `turtle`, `typewriter`, `watering-can`, `xylophone`
+- 돌리지 않는 바닥·탁자 물건 33개: `ball-pit`, `balloons`, `basketball`, `bonsai`, `cactus`, `campfire`, `candle`, `cushion-cloud`, `cushion-donut`, `cushion-flower`, `cushion-gold`, `cushion-star`, `cushion-strawberry`, `cushion-watermelon`, `gumball`, `lantern`, `laundry-basket`, `lava-lamp`, `leaf-plant`, `mushroom-lamp`, `pancakes`, `snow-globe`, `stool-mushroom`, `sunflower`, `table-blanket`, `table-cookie`, `table-drum`, `table-log`, `table-round`, `table-wood`, `terrarium`, `tulip-vase`, `umbrella-stand`
+- 앞모습도 다시 그린 것: `tv-retro`, `easel`. 정면 그림이던 것을 방 기울기에 맞췄다

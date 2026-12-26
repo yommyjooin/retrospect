@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
+  "turn": "flip",
   "slot": "seat",
   "size": [34, 22],
   "anchor": [16, 12],

@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "small",
   "place": "table",
+  "turn": "flip",
   "size": [20, 17],
   "anchor": [9, 15],
   "colors": { "K": "#2B1A3A", "A": "#B9743A", "B": "#D9A066", "C": "#F6D29A", "D": "#D9DDEB", "E": "#FFC9C0", "F": "#F2917F", "G": "#D9705F", "H": "#FFE0D9", "I": "#8E97B8" },

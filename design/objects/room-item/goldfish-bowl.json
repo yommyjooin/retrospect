@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "animal",
   "place": "table",
+  "turn": "flip",
   "size": [18, 17],
   "anchor": [9, 15],
   "colors": { "K": "#2B1A3A", "A": "#E1EEFF", "B": "#DCEBFF", "C": "#E1F6FF", "D": "#8ED6F7", "E": "#FFFFFF", "F": "#5DB5E8", "G": "#FF8A1F", "H": "#D7502A", "I": "#2F8A4E", "J": "#5DBB6E", "L": "#F79AB6", "M": "#F5C842", "N": "#FFF6EC" },
