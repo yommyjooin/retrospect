@@ -896,7 +896,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 - `crystal-ball` 별 하나가 떠오르는 수정구슬 — 담기. 세로로 세 칸. 공개 후 구슬 안에 색 안개와 별이 보인다 (배경 `firefly-forest`)
 - `candelabra` 세 불빛이 나란한 촛대 — 담기. 가로로 세 칸. 공개 후 초에 색이 들고 불이 켜진다 (배경 `desk`)
-- `big-drum` 둥둥 마음을 울리는 큰북 — 담기. 세로로 세 칸. 공개 후 색이 들고 북채와 음표가 나온다 (배경 `festival`)
+- `big-drum` 둥둥 마음을 울리는 큰북 — 담기. 세로로 세 칸. 공개 후 색이 들고 받침에 꽃이 핀다 (배경 `festival`)
 - `canopy-bed` 꿈을 폭 감싸는 캐노피 침대 — 가구, 네 방향
 - `swing-set` 둘이서 나란히 타는 그네 — 가구, 네 방향
 - `air-hockey` 미끄러지듯 톡 치는 에어하키 — 가구, 네 방향. 점수판이 없다
