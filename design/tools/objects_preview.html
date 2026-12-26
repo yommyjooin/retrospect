@@ -25,6 +25,7 @@ figure{margin:0;text-align:center}figure canvas{display:block;margin:0 auto 6px;
 .yards{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));justify-items:center;gap:24px}.yards canvas{border:2px solid var(--line)}
 .bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px 18px}.set{display:flex;gap:4px}
 .set button{font:inherit;min-height:44px;padding:6px 12px;background:var(--deep);color:var(--ink);border:2px solid var(--line);cursor:pointer}.set button[aria-pressed=true]{background:var(--gold);color:#2B1A3A;font-weight:700}button:focus-visible{outline:3px solid #fff}
+.turn{grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr))}.turn .row{gap:8px;align-items:end;flex-wrap:wrap}
 </style></head><body><main>
 <h1>__TITLE__</h1><p>__INTRO__</p>
 <div id="yards"></div>
@@ -38,14 +39,15 @@ figure{margin:0;text-align:center}figure canvas{display:block;margin:0 auto 6px;
 const D=JSON.parse(document.getElementById('data').textContent),S=D.shared;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const PAT={check:(x,y)=>((x>>1)+(y>>1))%2===0,dots:(x,y)=>(x%4===1&&y%4===1)||(x%4===3&&y%4===3),stripe:(x,y)=>((x+y)>>1)%2===0};
-// 그림 하나를 칸 목록으로. o: state, pal, pattern, keep
+// 그림 하나를 칸 목록으로. o: state, pal, pattern, keep, view(0 앞, 1 앞을 뒤집음, 2 뒤, 3 뒤를 뒤집음. 1씩 더하면 90도씩 돈다)
 function cells(d,o={}){
- const P=S.palettes[o.pal||'fir'],pf=PAT[o.pattern||'check'],src=o.keep?d.keepsake:d,g=src.rows.map(r=>[...r]);
+ const P=S.palettes[o.pal||'fir'],pf=PAT[o.pattern||'check'],src=o.keep?d.keepsake:o.view>1?d.back:d,g=src.rows.map(r=>[...r]);
  const lay=p=>p.rows.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.')g[p.at[1]+j][p.at[0]+i]=c==='_'?'.':c}));
  if(o.state&&!o.keep)d.states[o.state].forEach(lay);
- const col=(c,x,y)=>{const v=d.colors[c];return v[0]!=='@'?v:v==='@pattern'?(pf(x,y)?P.acc:P.pat):P[v.slice(1)]};
- const out=[];g.forEach((r,y)=>r.forEach((c,x)=>{if(c!=='.')out.push([x,y,col(c,x,y)])}));
- return {w:src.size[0],h:src.size[1],a:src.anchor,out};
+ const flip=o.view%2===1,sw={};if(flip)(d.swap||[]).forEach(([a,b])=>{sw[a]=b;sw[b]=a});
+ const col=(c,x,y)=>{const v=d.colors[sw[c]||c];return v[0]!=='@'?v:v==='@pattern'?(pf(x,y)?P.acc:P.pat):P[v.slice(1)]};
+ const out=[];g.forEach((r,y)=>r.forEach((c,x)=>{if(c!=='.')out.push([flip?src.size[0]-1-x:x,y,col(c,x,y)])}));
+ return {w:src.size[0],h:src.size[1],a:flip?[src.size[0]-src.anchor[0],src.anchor[1]]:src.anchor,out};
 }
 // 얼굴 하나: 방식에 맞는 틀과 사람 얼굴. 자리 왼쪽 위(x, y)는 화면 px, h는 반 칸의 px
 function face(g,d,i,x,y,h){
@@ -102,12 +104,12 @@ function swap(svg,part,e,marks){
  else{const s=cells(d),p=SLOT[part];c.width=s.w*2;c.height=s.h*2;draw(g,s,2,0,0);at=[Math.round(p[0]-s.a[0]*2),Math.round(p[1]-s.a[1]*2),s.w*2,s.h*2];marks.push(part==='curtain'?[e.k+1,at[0]+14,at[1]+84]:[e.k+1,at[0]+s.w,at[1]+s.h*2-6])}
  gs.forEach(q=>q.replaceChildren());gs[gs.length-1].append(image(c,at))}
 const scenes=D.scenes.map(q=>{open();rooms.pop();const T=R;T.clear=q.clear;T.label=q.label;
- q.items.forEach(({d,at})=>{const e={d,at,k:0,flat:d.category==='floor'&&d.place==='floor'},part=d.part||(!at&&d.slot);
+ q.items.forEach(({d,at,view})=>{const e={d,at,view,k:0,flat:d.category==='floor'&&d.place==='floor'},part=d.part||(!at&&d.slot);
   if(part)T.s[part]=e;else T[d.kind==='season-object'||d.place==='floor'?'f':d.place==='wall'?'w':d.place==='table'?'t':'n'].push(e)});return T});
 const room=(R,to)=>{const box=el('div','room');box.append(document.getElementById('base').content.cloneNode(true));const c=el('canvas');c.width=780;c.height=680;const top=c.getContext('2d');top.scale(2,2);top.translate(0,-22);
  const svg=box.querySelector('svg'),layer=()=>{const q=el('canvas');q.width=390;q.height=400;return q.getContext('2d')},asG=g=>{const q=document.createElementNS(NS,'g');q.append(image(g.canvas,[0,0,390,400]));return q};let g=layer();
- const marks=[],put=(e,p,flip)=>{const o=e.d.kind==='season-object'?{keep:1}:{},s=cells(e.d,o),x=Math.round(p[0]-(flip?s.w-s.a[0]:s.a[0])*2),y=Math.round(p[1]-s.a[1]*2);
-  if(e.d.glow){const q=e.d.glow,G=g.createRadialGradient(x+q.at[0]*2,y+q.at[1]*2,4,x+q.at[0]*2,y+q.at[1]*2,q.radius*2);G.addColorStop(0,q.color+'66');G.addColorStop(1,q.color+'00');g.fillStyle=G;g.fillRect(0,0,390,400)}
+ const marks=[],put=(e,p,flip)=>{const o=e.d.kind==='season-object'?{keep:1}:{view:e.view||0},s=cells(e.d,o),x=Math.round(p[0]-(flip?s.w-s.a[0]:s.a[0])*2),y=Math.round(p[1]-s.a[1]*2);
+  if(e.d.glow&&!(e.view>1)){const q={...e.d.glow};if(e.view)q.at=[s.w-q.at[0],q.at[1]];const G=g.createRadialGradient(x+q.at[0]*2,y+q.at[1]*2,4,x+q.at[0]*2,y+q.at[1]*2,q.radius*2);G.addColorStop(0,q.color+'66');G.addColorStop(1,q.color+'00');g.fillStyle=G;g.fillRect(0,0,390,400)}
   draw(g,s,2,x,y,flip);marks.push([e.k+1,x+s.w,y+s.h*2])};
  (R.clear||[]).forEach(p=>box.querySelectorAll(`[data-g=${p}]`).forEach(q=>q.replaceChildren()));
  Object.entries(R.s).forEach(([part,e])=>swap(box.querySelector('svg'),part,e,marks));
@@ -134,7 +136,10 @@ if(se.length){list.append(el('h2','','시즌 오브제'));se.forEach(([d,k])=>{c
  r.append(pic(d,{state:'empty'},2,d.states.before.length?'처음':'공개 전'),...(d.states.before.length?[pic(d,{state:'before'},2,'공개 전')]:[]),pic(d,{state:'after'},2,'공개 후'),pic(d,{state:'after',n:10},4,'얼굴 열 명'));
  if(!D.blind)r.append(pic(d,{state:'after',pal:'night',pattern:'dots'},2,'밤 색'),pic(d,{state:'after',pal:'berry',pattern:'stripe'},2,'딸기 색'));
  r.append(pic(d,{keep:1},2,'방 안 기념품'),pic(d,{keep:1},1,'목록 기념품'));b.append(r);list.append(b)})}
-if(ro.length){list.append(el('h2','','방 물건'));const gr=el('div','grid');ro.forEach(([d,k])=>{const b=el('section','item'),a=el('div','art');a.append(pic(d,{},d.size[0]>60?2:3),pic(d,{},1));b.append(a,head(d,k));if(!D.blind)b.append(el('span','sub',d.part||d.slot?D.part[d.part||d.slot]:D.category[d.category]+' · '+D.place[d.place]));gr.append(b)});list.append(gr)}
+if(ro.length){list.append(el('h2','','방 물건'));const gr=el('div','grid');ro.forEach(([d,k])=>{const b=el('section','item'),a=el('div','art');a.append(pic(d,{},d.size[0]>60?2:3),pic(d,{},1));b.append(a,head(d,k));if(!D.blind)b.append(el('span','sub',d.part||d.slot?D.part[d.part||d.slot]+(d.turn?' · '+D.turn[d.turn]:''):D.category[d.category]+' · '+D.place[d.place]+(d.turn?' · '+D.turn[d.turn]:'')));gr.append(b)});list.append(gr)}
+// --- 돌리기: 방 안 크기로 네 방향 ---
+const tu=ro.filter(([d])=>d.turn==='back');
+if(tu.length){list.append(el('h2','','네 방향'));const gr=el('div','grid turn');tu.forEach(([d,k])=>{const b=el('section','item'),r=el('div','row');[0,1,2,3].forEach(v=>r.append(pic(d,{view:v},2,'')));b.append(r,head(d,k));gr.append(b)});list.append(gr)}
 // --- 크기 견주기: 방 안 크기 그대로 한 줄에 세운다 ---
 if(D.sizes.length){list.append(el('h2','','크기 견주기'),el('p','','방 안에서 보이는 크기 그대로입니다.'));const r=el('div','row');D.sizes.forEach(d=>r.append(pic(d,{},2,D.blind?'':d.names[0])));list.append(r)}
 }</script></body></html>

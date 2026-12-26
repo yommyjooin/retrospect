@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "animal",
   "place": "floor",
+  "turn": "flip",
   "size": [30, 21],
   "anchor": [13, 17],
   "footprint": [0.69, 0.39],

@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "light",
   "place": "floor",
+  "turn": "flip",
   "size": [28, 64],
   "anchor": [14, 60],
   "footprint": [0.55, 0.55],

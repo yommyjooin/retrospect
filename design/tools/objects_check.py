@@ -20,11 +20,12 @@ PLACES = ("floor", "wall", "table", "window")
 COMMON = {"id", "names", "kind", "size", "colors", "rows", "anchor"}
 FIELDS = {
     "season-object": COMMON | {"method", "axis", "zones", "backdrop", "seats", "states", "keepsake"},
-    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow"},
+    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow", "turn", "swap", "back"},
     "room-skin": COMMON | {"part"},
     "yard-backdrop": COMMON | {"after"},
 }
-OPTIONAL = {"glow", "footprint", "slot"}
+OPTIONAL = {"glow", "footprint", "slot", "turn", "swap", "back"}
+TURNS = ("back", "flip")  # back: 앞뒤 그림과 좌우 뒤집기로 네 방향, flip: 좌우만. 적지 않으면 돌리지 않는다
 PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
 SLOTS = {"shelf": "furniture", "table": "furniture", "seat": "furniture", "rug": "floor"}  # 기본 가구와 러그가 있던 자리 → 그 자리에 오는 종류
 WALL_ROWS = 63  # 벽 높이
@@ -65,7 +66,7 @@ def inner_keys(d):
     if d["kind"] in ("room-skin", "yard-backdrop"):
         return []
     if d["kind"] == "room-item":
-        return keys(d["glow"], GLOW, "glow") if "glow" in d else []
+        return (keys(d["glow"], GLOW, "glow") if "glow" in d else []) + (keys(d["back"], KEEPSAKE, "back") if "back" in d else [])
     for i, z in enumerate(d["zones"]):
         err += keys(z, ZONE, f"zones[{i}]")
     for name, plist in d["states"].items():
@@ -203,6 +204,7 @@ def check(d, path=None):
             g = d["glow"]
             if not (0 <= g["at"][0] <= w and 0 <= g["at"][1] <= h and g["radius"] > 0 and HEX.match(g["color"])):
                 err.append("glow: 가운데, 반지름, 색 가운데 틀린 값이 있다")
+        err += turn(d, used)
     elif kind == "room-skin":
         if d["part"] == "wallpaper" and h != WALL_ROWS:
             err.append(f"벽지 높이: {h}칸, {WALL_ROWS}칸이어야 한다")
@@ -216,6 +218,30 @@ def check(d, path=None):
         err += season(d, used)
     for ch in sorted(set(colors) - used) if not err else []:
         err.append(f"쓰지 않는 색: '{ch}'")
+    return err
+
+
+def turn(d, used):
+    """방 물건 돌리기: 방향 값, 뒷모습 그림, 뒤집을 때 바꾸는 색"""
+    err = []
+    if "turn" in d and (d["turn"] not in TURNS or d["place"] not in ("floor", "table") or d["category"] == "floor"):
+        err.append(f"turn: {d['turn']!r}는 {TURNS} 가운데 하나고, 바닥이나 탁자 위의 물건에만 적는다")
+    if ("back" in d) != (d.get("turn") == "back"):
+        err.append("back: turn이 back인 물건에만, 그리고 꼭 있어야 한다")
+    if "back" in d:
+        b = d["back"]
+        err += grid(b["rows"], b["size"], d["colors"], "back")
+        used |= set("".join(b["rows"]))
+        if not any(set(r) - {"."} for r in b["rows"]) or b["rows"] == d["rows"]:
+            err.append("back: 뒷모습이 비었거나 앞모습과 같다")
+        if not (0 <= b["anchor"][0] <= b["size"][0] and 0 <= b["anchor"][1] <= b["size"][1]):
+            err.append("back: 기준점이 그림 밖")
+        if b["size"][0] > FLOOR_MAX[0] or b["size"][1] > FLOOR_MAX[1]:
+            err.append(f"back: 바닥에 크다: {b['size']}")
+    if "swap" in d:
+        letters = "".join(d["swap"])
+        if "turn" not in d or not d["swap"] or any(len(p) != 2 for p in d["swap"]) or len(set(letters)) != len(letters) or set(letters) - set(d["colors"]):
+            err.append(f"swap: {d['swap']}는 colors에 있는 글자 둘씩의 짝이고, 한 글자는 한 번만 쓴다. turn이 있어야 한다")
     return err
 
 
@@ -340,6 +366,13 @@ def self_test():
         "bad-rug-slot.json": "slot:",
         "bad-rug-big.json": "바닥에 크다",
         "bad-slot.json": "slot:",
+        "bad-turn-name.json": "turn:",
+        "bad-turn-wall.json": "turn:",
+        "bad-back-missing.json": "back:",
+        "bad-back-row.json": "줄 길이: back",
+        "bad-back-same.json": "back:",
+        "bad-back-price.json": "모르는 값: back.price",
+        "bad-swap.json": "swap:",
         "bad-seat-air.json": "얼굴 자리가 허공",
         "bad-seat-outside.json": "얼굴 자리가 그림 밖",
         "bad-seat-overlap.json": "얼굴 자리 겹침",

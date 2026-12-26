@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
+  "turn": "flip",
   "size": [38, 35],
   "anchor": [19, 26],
   "footprint": [1.15, 1.15],

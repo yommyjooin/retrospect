@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "light",
   "place": "table",
+  "turn": "flip",
   "size": [15, 20],
   "anchor": [8, 17],
   "glow": {
