@@ -1,0 +1,25 @@
+{
+  "id": "gamepad",
+  "names": ["한 판만 더 게임 패드", "게임 패드"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 13],
+  "anchor": [11, 10],
+  "colors": { "K": "#2B1A3A", "A": "#A98AE0", "B": "#C4AAF0", "C": "#8460C0", "D": "#FFE27A", "E": "#FFF6E4", "F": "#FF8A96" },
+  "rows": [
+    "....KKKKKKKKKKKKKK....",
+    "..KKABBBBBBBBBBBBCKK..",
+    ".KAAABBBBBBBBBBBBCCCK.",
+    ".KAAKKKAAAAAAAADDCCCK.",
+    "KAAKKKKKAAEEAAADDCCCCK",
+    "KAAKKKKKAAAAAAAAAFFCCK",
+    "KAAAKKKAAAAAAAAAAFFCCK",
+    "KAAAAAAAAAAAAAAAACCCCK",
+    "KAAAAAAAAAAAAAAAACCCCK",
+    ".KAAAAAAAKKKKCCCCCCCK.",
+    ".KAAAAAAAK..KCCCCCCCK.",
+    "..KKAAAKK....KKCCCKK..",
+    "....KKK........KKK...."
+  ]
+}
