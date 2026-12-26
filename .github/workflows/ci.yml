@@ -192,7 +192,7 @@ jobs:
             uv run pytest -n 2 -m "not serial" --splits 5 --group "$GROUP" --splitting-algorithm least_duration --cov=app --cov-report= --durations=30
           fi
       # .coverage는 숨김 파일이라 include-hidden-files가 있어야 올라간다
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-server-${{ matrix.group }}
           path: server/.coverage
@@ -235,7 +235,7 @@ jobs:
         run: |
           echo "server-test=$TESTS"
           test "$TESTS" = "success"
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: coverage-server-*
           path: server/coverage-parts
@@ -597,14 +597,14 @@ jobs:
         run: |
           nproc
           npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/10 --reporter=github,json
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
         with:
           name: pw-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/pw-results.json
           retention-days: 7
       # 실패한 테스트의 error-context.md·화면(playwright.config.ts screenshot: only-on-failure)을 실패한 job에서만 올린다(#582).
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ failure() && steps.detect.outputs.present == 'true' }}
         with:
           name: pw-failures-${{ matrix.shard }}
@@ -700,14 +700,14 @@ jobs:
           tests/acceptance/contribute-737
           tests/acceptance/invite-card/card.e2e.ts
           tests/acceptance/invite-card/share.e2e.ts
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: pw-webkit-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/pw-results.json
           retention-days: 7
       # 실패한 테스트의 error-context.md·화면을 실패한 job에서만 올린다(#582).
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: ${{ failure() }}
         with:
           name: pw-webkit-failures-${{ matrix.shard }}
