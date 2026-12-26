@@ -371,7 +371,7 @@ frontend-dev: 공용 머리 부품 하나(예: `TabHead.svelte`)를 만들어 �
 
 | 자리 | 규칙 |
 |---|---|
-| 누른 단추 | 평소 모양 그대로 눌린 채(`.pressed`, 2px 내려앉음) 글만 "남기는 중…"("저장 중", "지우는 중…"은 단추마다 flows 03 "문구 자리")으로 바뀌고 뒤에 `PixelDots small`을 붙인다. 점: 6px, 색 `currentColor`(단추 글자색을 따라 강조 면·보조 면 모두 대비가 글자와 같다), 글자와 8 간격(`PixelDots`의 `margin-inline-start`, 단추의 `gap`은 0으로 겹치지 않게), 세로 가운데. 움직임은 7-1 그대로다. 점 줄은 `aria-hidden`. 단추에 `aria-busy="true"` + `aria-disabled="true"`. 바탕·테두리·높이는 평소 그대로(바탕을 쉬는 모양 `--paper2`로 바꾸지 않는다: 눌려서 일하는 중이지 못 누르는 단추가 아니다) |
+| 누른 단추 | 평소 모양 그대로 눌린 채(`.pressed`, 2px 내려앉음) 글만 "남기는 중…"("저장 중…", "지우는 중…"은 단추마다 flows 03 "문구 자리")으로 바뀌고 뒤에 `PixelDots small`을 붙인다. 점: 6px, 색 `currentColor`(단추 글자색을 따라 강조 면·보조 면 모두 대비가 글자와 같다), 글자와 8 간격(`PixelDots`의 `margin-inline-start`, 단추의 `gap`은 0으로 겹치지 않게), 세로 가운데. 움직임은 7-1 그대로다. 점 줄은 `aria-hidden`. 단추에 `aria-busy="true"` + `aria-disabled="true"`. 바탕·테두리·높이는 평소 그대로(바탕을 쉬는 모양 `--paper2`로 바꾸지 않는다: 눌려서 일하는 중이지 못 누르는 단추가 아니다) |
 | 움직임 줄이기 | `PixelDots`가 이미 점을 제자리에서 한 개씩 차례로 밝힌다. 그리고 글 "남기는 중…"이 있어 움직임 없이도 보내는 중임을 안다. 글을 줄이거나 점만 두지 않는다 |
 | 닫기 × | 자리·크기(48×48)·아이콘·`aria-label`은 그대로. 아이콘만 흐려진다: `opacity: .4`(토큰 `--dim`을 새로 둔다. 글자가 아닌 아이콘이라 8-5의 "흐림 없음"(글자 대비 규칙)과 부딪치지 않는다. 꺼진 부품은 WCAG 1.4.11 대비 예외). `disabled`를 쓰지 않고 `aria-disabled="true"`: 포커스를 잃지 않는다. 포커스 테두리는 평소 그대로 보인다(3px, `BackButton`의 `:focus-visible`). `cursor: default`, 눌러도 눌림 움직임이 없다 |
 | 확인 시트·창의 머무는 쪽 단추 | 위 × 규칙을 글자 단추에 맞춘 것: 글자는 흐리지 않는다(`--meta`처럼 대비 4.5:1을 지킨다: 8-5 "글자 버튼"과 같은 이유). 눌림·`aria-disabled`·`cursor: default`만 바뀐다. 동작 단추(위 첫 줄)는 `ConfirmWindow`의 `.pressed` + `aria-disabled`에 점·글만 더한다 |
