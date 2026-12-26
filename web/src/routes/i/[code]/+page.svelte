@@ -983,7 +983,6 @@
 	let recording = false;
 	/** 고치기 → 읽기로 돌아가려고 기록을 돌아가는 중(돌아오기 전에 모양이 안 어긋나게) */
 	let pendingNav = false;
-	/** "나가기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
 	/** 바뀐 글 있음: 입력칸 글이 기준 글과 다르다. 불러옴 표시가 있으면 글과 상관없이 늘 바뀐 글 있음이다(03 상태 이름) */
 	const editDirty = () => editBase !== null && (editText !== editBase || writer?.loaded === true);
 
@@ -1515,6 +1514,7 @@
 		const login = page.state.login;
 		const status = auth.status;
 		const nick = auth.nickname;
+		void auth.checkFailed;
 		untrack(() => {
 			if (login === undefined) {
 				if (hadLoginLayer) {
@@ -1526,7 +1526,15 @@
 				return;
 			}
 			hadLoginLayer = true;
-			if (loginOpenedHere || revivedStart !== null || revivedHandled || status === 'unknown') return;
+			if (loginOpenedHere || revivedStart !== null || revivedHandled) return;
+			// 세션 확인이 실패로 끝났다(503 등): 로그인 시트를 그릴 수 없으니 되살아난 칸을 한 번 돌아간다. 확인이 도는 동안은 기다린다
+			if (status === 'unknown') {
+				if (auth.checkFailed) {
+					revivedHandled = true;
+					history.back();
+				}
+				return;
+			}
 			if (status === 'in' && nick !== null) {
 				revivedHandled = true;
 				history.back();
@@ -2145,15 +2153,16 @@
 		mixedBusy = true;
 		try {
 			if (!(await readyToFlip())) return;
-			// 다시 보기였으면 연출 기록을 읽기 시트 기록으로 바꿔서(돌아오면 연출이 아니라 시트) 그 위에 넘겨보기를 쌓는다
 			// 다시 보기였으면 연출 칸을 넘겨보기로 한 번에 바꿔 끼운다(돌아오면 연출이 아니라 아래 읽기 시트, [sheet, flip]). 기록 이동도 기다림도 없다.
 			// 시트 칸을 더 만들지 않는다(같은 시트가 두 칸이면 시트 ×가 두 번 걸린다)
 			const flip = { mode: 'mixed' as const, target: '' };
 			if (page.state.reveal) {
 				flipReplacedReveal = true;
 				void replaceLayer((s) => ({ ...s, reveal: undefined, flip }), 'flip');
+			} else {
+				flipReplacedReveal = false;
+				void pushLayer('flip', (s) => ({ ...s, flip }));
 			}
-			else void pushLayer('flip', (s) => ({ ...s, flip }));
 			// 한 통씩 끝 장에서 도착 장면이 뜬다(①): 연출을 닫을 때의 장면은 쓰지 않는다
 			arrivalAfterReveal = false;
 			firstReveal = false;
@@ -2174,12 +2183,21 @@
 	const flipOpen = $derived(!staleLayers && page.state.flip !== undefined && canRead);
 	/**
 	 * 연출 칸을 넘겨보기로 바꿔 끼운 직후다(`readMixed`): 연출 동안 읽기 시트는 그려지지 않았다. 시트가 넘겨보기와 같은 때 새로 그려지면 `Sheet`가 옆 요소인 넘겨보기를 inert로 막으므로
-	 * 넘겨보기가 닫힐 때까지 시트를 그리지 않는다(닫히면 시트가 그려진다)
+	 * 넘겨보기가 열려 있는 동안 시트를 그리지 않는다(닫히면 시트가 그려진다). 넘겨보기 기록이 없으면 이 값은 시트를 숨기지 않고, 넘겨보기가 한 번 열렸다 닫히면 꺼진다
 	 */
 	let flipReplacedReveal = $state(false);
+	let sawFlip = false;
 	$effect(() => {
-		if (!flipOpen) untrack(() => (flipReplacedReveal = false));
+		const has = page.state.flip !== undefined;
+		untrack(() => {
+			if (has) sawFlip = true;
+			else if (sawFlip) {
+				sawFlip = false;
+				flipReplacedReveal = false;
+			}
+		});
 	});
+	const readSheetHidden = $derived(flipReplacedReveal && page.state.flip !== undefined);
 
 
 	// --- 카카오에서 돌아옴 ---
@@ -2592,7 +2610,7 @@
 			onclose={() => history.back()}
 		/>
 	{/if}
-	{#if sheetOpen && revealed && !revealOpen && !flipReplacedReveal}
+	{#if sheetOpen && revealed && !revealOpen && !readSheetHidden}
 		<ReadSheet
 			questions={season.questions}
 			{canRead}
