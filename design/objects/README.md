@@ -493,3 +493,4 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `pressed-flowers` 책갈피에 말린 꽃 액자 — 벽 장식
 - `wallpaper-paw` 고양이 발자국 벽지 — 벽지
 - `flooring-galaxy` 별이 깔린 밤하늘 바닥 — 바닥
+- 고친 것: `gimbap`, `photo-strip`, `flooring-snow`(묶음 21), `pearl-clam`(기념품)
