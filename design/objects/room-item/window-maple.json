@@ -5,7 +5,7 @@
   "category": "window",
   "place": "window",
   "size": [26, 39],
-  "anchor": [13, 19],
+  "anchor": [13, 20],
   "colors": { "A": "#F9C98A", "B": "#F06A3A", "C": "#F5C842", "D": "#D7263D", "E": "#FF8A1F", "F": "#FFE2B0", "G": "#D7502A", "H": "#FFE68A", "I": "#5E3A1C", "J": "#8E6BA8", "L": "#E3A04E", "M": "#B8743F", "N": "#C4622F" },
   "rows": [
     "AA........................",
