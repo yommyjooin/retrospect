@@ -542,6 +542,10 @@ jobs:
           for f in invite-404 late-replies leave-login other-tab owner-of-text solo; do
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 계정이 바뀐 것을 모르는 탭의 저장(#755)
+          for f in delete-by-kakao every-write leave other-results refused-screens; do
+            grep -q "acceptance/unnoticed-account-switch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 세션 확인 중 남기기·읽기 시트 로그인(#626)
           for f in close-while-waiting leave-while-checking read-sheet-login-while-checking typing-while-waiting; do
             grep -q "acceptance/check-pending-actions/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -671,6 +675,7 @@ jobs:
           tests/acceptance/login-change/leave-login.e2e.ts
           tests/acceptance/login-change/other-tab.e2e.ts
           tests/acceptance/login-change/owner-of-text.e2e.ts
+          tests/acceptance/unnoticed-account-switch
           tests/acceptance/yard-tour
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts
