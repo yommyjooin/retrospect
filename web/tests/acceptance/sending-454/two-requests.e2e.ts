@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   B1,
   B2,
+  B3,
   Q1,
   Q2,
   Q3,
@@ -25,6 +26,7 @@ import { q, type FakeApi } from "../flow-02/fake-api";
 import { openSheet, openYard } from "../flow-02/helpers";
 import { installLinkBefore, openDeleteWindow } from "../madang-delete/fixtures";
 import {
+  ACTIONS,
   ALREADY_BAND,
   answerElsewhere,
   browserBack,
@@ -35,6 +37,7 @@ import {
   phoneLoginFromLeave,
   privateConfirmSheet,
   privateMineRow,
+  tapToEdit,
   toPrivateIn,
   toastExactly,
 } from "../my-answer/helpers";
@@ -63,6 +66,7 @@ import {
   line,
   paper,
   press,
+  pressable,
   questionSheet,
   startNew,
   wireEach,
@@ -692,4 +696,101 @@ for (const { id, step, question, same, others } of [
     await idleButton(page, REMOVE).click();
     await sentCount(held, 2);
     expect(held[1]?.method).toBe("DELETE");
+  });
+
+for (const { id, step, question, body } of [
+  { id: "private", step: DIARY.private, question: Q1, body: B1 },
+  { id: "delete", step: DIARY.delete, question: Q1, body: B1 },
+  { id: "again", step: DIARY.again, question: Q3, body: B3 },
+])
+  test(`diary_menu_edit_of_an_answer_whose_${id}_is_sending_opens_the_writer_as_sending`, async ({
+    page,
+  }) => {
+    await openDiary(page, { seasons: [yearEnd()] });
+    const held = await wireEach(page);
+    await step.send(page);
+    await sentCount(held, 1);
+    await step.leave(page);
+    await chooseAction(page, question, ROW_EDIT);
+    await expect(paper(page)).toHaveValue(body);
+    await letFramesPass(page);
+    await expectCloseDimmed(writer(page).getByRole("button").first());
+    await paper(page).focus();
+    await page.keyboard.type("abc");
+    await expect(paper(page), "글을 받지 않는다").toHaveValue(body);
+    // 어느 단추를 눌러도 이 답의 요청은 하나다
+    for (const name of ["저장", ROW_LEAVE_AGAIN, ROW_PRIVATE, ROW_DELETE]) {
+      const b = pressable(writer(page), name);
+      if ((await b.count()) > 0) await press(page, b, "finger");
+    }
+    await letFramesPass(page);
+    await expect(privateSheet(page)).toHaveCount(0);
+    await expect(REMOVE.scope(page)).toHaveCount(0);
+    expect(held, "다시 보내지 않는다").toHaveLength(1);
+  });
+
+// 마당: 보내는 중인 그 답의 글쓰기를 다시 열어도(고치기는 뒤로 해도 머문다) 다른 쓰기의 창이 열리지 않는다
+const YARD_EDIT: Step = {
+  s: EDIT,
+  send: async (page) => {
+    await mineRow(page, q(0)).click();
+    await tapToEdit(page);
+    await paper(page).fill(EDITED);
+    await idleButton(page, EDIT).click();
+  },
+  leave: async (page) => {
+    await browserBack(page);
+    await letFramesPass(page);
+    await expect(paper(page)).toHaveValue(EDITED);
+  },
+  stillSending: (page) => busyAndPressed(page, EDIT),
+};
+
+for (const { id, step, reopen } of [
+  { id: "edit", step: YARD_EDIT, reopen: null },
+  {
+    id: "private",
+    step: YARD.private,
+    reopen: (page: Page) => mineRow(page, q(0)).click(),
+  },
+  {
+    id: "delete",
+    step: YARD.delete,
+    reopen: (page: Page) => mineRow(page, q(0)).click(),
+  },
+  {
+    id: "again",
+    step: YARD.again,
+    reopen: (page: Page) => privateMineRow(page, q(1)).click(),
+  },
+])
+  test(`yard_answer_whose_${id}_is_sending_opens_no_window_and_sends_nothing`, async ({
+    page,
+  }) => {
+    await PLACES[0]?.arrive(page);
+    const held = await wireEach(page);
+    await step.send(page);
+    await sentCount(held, 1);
+    await step.leave(page);
+    if (reopen) await reopen(page);
+    await expect(writer(page)).toBeVisible();
+    await letFramesPass(page);
+    for (const name of [ACTIONS, ROW_PRIVATE, ROW_LEAVE_AGAIN]) {
+      const b = pressable(writer(page), name);
+      for (const way of WAYS)
+        if ((await b.count()) > 0) await press(page, b, way);
+    }
+    await letFramesPass(page);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(REMOVE.scope(page)).toHaveCount(0);
+    await expect(TO_PRIVATE.scope(page)).toHaveCount(0);
+    expect(held, "다시 보내지 않는다").toHaveLength(1);
+    const got = answerEnds(page, "cut");
+    held[0]?.release("cut");
+    await got;
+    await expect(line(page, step.s.unsure)).toBeVisible();
+    if (step.s === EDIT) return;
+    await openDeleteWindow(page);
+    await idleButton(page, REMOVE).click();
+    await sentCount(held, 2);
   });

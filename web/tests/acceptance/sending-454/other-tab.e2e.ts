@@ -21,6 +21,7 @@ import {
 } from "../login-change/helpers";
 import { openDeleteWindow } from "../madang-delete/fixtures";
 import { tapToEdit } from "../my-answer/helpers";
+import { CHANGED } from "../unnoticed-account-switch/helpers";
 import {
   E401,
   E404,
@@ -31,6 +32,7 @@ import {
   NEW,
   NEW_BODY,
   REMOVE,
+  countSaid,
   letFramesPass,
   paper,
   pressNow,
@@ -43,7 +45,9 @@ import {
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const OUTCOMES: { id: string; outcome: Outcome | "time_limit" }[] = [
-  { id: "success", outcome: "server" },
+  { id: "success", outcome: "processed" },
+  // 놓은 때의 서버: 로그아웃이면 401, 다른 계정이면 409 account_changed(#755)
+  { id: "answer_of_the_server_now", outcome: "server" },
   { id: "server_error", outcome: E500 },
   { id: "unauthorized", outcome: E401 },
   { id: "not_found", outcome: E404 },
@@ -55,7 +59,7 @@ const OUTCOMES: { id: string; outcome: Outcome | "time_limit" }[] = [
 /** 보낸 답의 결과를 알리는 어떤 글이든, 그리고 로그인 시트 */
 const TOLD = {
   성공: "남겼어요|지웠어요|나만 봐요",
-  실패: "못했어요",
+  실패: "(?<!처리하지 )못했어요",
   거절: "답 받기를 멈췄어요|이미 있어요|이제 없어요",
   "로그인 시트": "휴대폰 번호로 로그인",
 };
@@ -95,7 +99,7 @@ async function sendingAsA(context: BrowserContext, s: Send) {
 for (const s of [NEW, EDIT, REMOVE])
   for (const to of ["logout", "other_account"] as const)
     for (const o of OUTCOMES)
-      test(`${s.id}_closes_when_another_tab_changes_the_login_and_a_late_${o.id}_says_nothing__${to}`, async ({
+      test(`${s.id}_closes_when_another_tab_changes_the_login_and_a_late_${o.id}_tells_no_result__${to}`, async ({
         context,
       }) => {
         const { t, wire } = await sendingAsA(context, s);
@@ -112,6 +116,7 @@ for (const s of [NEW, EDIT, REMOVE])
         }
         await expect(tree(t.a)).toBeVisible();
         const seen = await watch(t.a, TOLD);
+        const changed = await countSaid(t.a, CHANGED);
         if (o.outcome === "time_limit")
           await t.a.clock.runFor(LIMIT_MS + 1_000);
         else {
@@ -121,6 +126,9 @@ for (const s of [NEW, EDIT, REMOVE])
         }
         await letFramesPass(t.a);
         expect(seen()).toEqual([]);
+        expect(await changed()).toBe(
+          o.outcome === "server" && to === "other_account" ? 1 : 0,
+        );
         await expect(tree(t.a)).toBeVisible();
         await expect(writer(t.a)).toHaveCount(0);
         expect(wire.sent).toHaveLength(1);

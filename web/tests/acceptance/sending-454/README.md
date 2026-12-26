@@ -5,7 +5,7 @@
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 보고한다(`docs/engineering/testing.md`).
 
 명세: `docs/design/flows/03-answer.md` "보내는 중의 닫기 ×와 Esc", 같은 문서 "planner 판단: 고치기 중 `401`과 계정"의 #800 줄 둘, `login-change-754.md` "모두 닫힌다"(#800 1). 모양 `docs/design/system.md` 5-3. 문구 `docs/content/answer-sending-copy-454.md`.
-쓰지 않은 표: "보내는 중과 `409 account_changed`"(#755가 들어온 뒤).
+"보내는 중과 `409 account_changed`"(#755)는 `../unnoticed-account-switch`가 본다. 여기서는 로그인이 바뀐 뒤에 온 거절의 토스트가 한 번인 것만 본다.
 
 ## 실행
 
@@ -62,7 +62,8 @@
 | 늦은 토스트: 바로 한 번, 온 차례로 하나씩, 버림  | `after-leaving` `…_that_arrives_on_…`, `two_late_results_…`, `a_late_result_waits_…`, `a_result_still_waiting_…` |
 | 어느 화면이든(나만 보기 실패 + 지우기 실패)      | `after-leaving` `failed_make_private_and_…_on_…`, `yard_…_after_leaving_the_yard_…`                              |
 | `401`은 보이고 앞 로그인의 글은 버림, 웹 첫 주소 | `after-leaving` `unauthorized_while_another_toast_is_up_…`                                                       |
-| 같은 답의 두 번째 쓰기                           | `two-requests` `diary_menu_of_an_answer_whose_…`                                                                 |
+| 같은 답의 두 번째 쓰기, 메뉴의 고치기            | `two-requests` `diary_menu_of_…`, `diary_menu_edit_of_…`, `yard_answer_whose_…`                                  |
+| 글 둘이 기다릴 때 `/`를 엶                       | `after-leaving` `two_waiting_results_are_both_told_after_opening_the_first_address…`                             |
 | 보낼 때와 로그인이 다름                          | `other-tab`(마당, 다른 탭), `after-leaving` `…_of_the_account_before_…`(다이어리, 같은 탭)                       |
 | 뒤로 나간 뒤 `last_visible_answer`               | `after-leaving` `…_then_last_visible_answer_…`                                                                   |
 | #800 1·2·3                                       | `login-800`                                                                                                      |
@@ -80,4 +81,4 @@
 | `diary/helpers.ts` `LEAVE_AGAIN_FAILED`                                                                                    | 다시 남기기 `5xx` 문장을 "저장하지 못했어요. 다시 해 주세요."로 | C-454e: 마당 띠, 다이어리 토스트가 한 문장이 됐다. `diary/README.md` 문구 표도 고침 |
 | `diary/refusals` `delete_network_drop_…`, `past-season-yard-293/turned-past` `an_answer_saved_before_the_reply_was_lost_…` | 끊김의 문장을 W-454f로                                          | "시간 제한 (20초)"                                                                  |
 
-시험하지 않은 것: 시즌 관리 화면의 늦은 토스트(다이어리 가짜 서버에 관리할 시즌이 없다), "이미 열린 창의 확인 단추"가 막힘(같은 답의 요청이 나가 있는 동안 다른 창이 먼저 열려 있는 길을 화면에서 만들지 못했다).
+시험하지 않은 것: 시즌 관리 화면의 늦은 토스트(다이어리 가짜 서버에 관리할 시즌이 없다), "이미 열린 창의 확인 단추"가 막힘(같은 답의 요청이 나가 있는 동안 다른 창이 먼저 열려 있는 길을 화면에서 만들지 못했다). "/"에서 새 문서가 열릴 때 기다리던 글 둘(새 문서는 로그인 전 "/"에서만 열리고, 그 탭에는 나가 있는 답 요청이 없다).

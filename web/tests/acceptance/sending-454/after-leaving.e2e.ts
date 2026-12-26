@@ -1,6 +1,7 @@
 // 화면을 떠난 뒤에 온 답 요청의 결과(#454 QA 2·3·4·5). 명세: 03-answer.md "보내는 중의 뒤로"와 거절 줄.
 // 늦은 결과는 사람을 다른 곳으로 옮기지 않고, 온 때 있는 화면에 한 번만 말하고, 다른 계정에게는 말하지 않는다.
 import { expect, test, type Page } from "@playwright/test";
+import { CHANGED } from "../unnoticed-account-switch/helpers";
 import { installBeacon } from "../analytics/helpers";
 import { settle, trackApi } from "../auth-late-check/helpers";
 import {
@@ -50,6 +51,7 @@ import {
   REMOVE,
   TO_PRIVATE,
   answerEnds,
+  countSaid,
   deviceHas,
   expectIdle,
   idleButton,
@@ -77,7 +79,7 @@ const SECOND = "둘째 답에 이어 쓴 귤 이야기";
 /** 답 요청의 결과를 말하는 어떤 글이든 */
 const TOLD = {
   성공: "남겼어요|지웠어요|나만 봐요",
-  실패: "못했어요",
+  실패: "(?<!처리하지 )못했어요",
   거절: "답 받기를 멈췄어요|이미 있어요|이제 없어요|바꿀 수 없어요",
   "로그인 시트": "휴대폰 번호로 로그인",
 };
@@ -112,32 +114,6 @@ async function leftWhileSaving(
 async function goMore(page: Page): Promise<void> {
   await tabItem(page, "더보기").click();
   await expect.poll(() => pathname(page)).toBe(MORE);
-}
-
-/** 이 글이 새로 나타난 수를 센다(같은 문서 안) */
-async function countSaid(
-  page: Page,
-  text: string,
-): Promise<() => Promise<number>> {
-  await page.evaluate((want) => {
-    const w = window as unknown as { __said454: number };
-    w.__said454 = 0;
-    let on = false;
-    const check = () => {
-      const now = Array.from(
-        document.querySelectorAll('[role="status"], [role="alert"]'),
-      ).some((el) => el.textContent.includes(want));
-      if (now && !on) w.__said454 += 1;
-      on = now;
-    };
-    new MutationObserver(check).observe(document, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-  }, text);
-  return () =>
-    page.evaluate(() => (window as unknown as { __said454: number }).__said454);
 }
 
 // ----- 다이어리: 떠난 화면이 사람을 옮기지 않는다 -----
@@ -235,13 +211,18 @@ async function stopClock(page: Page): Promise<void> {
   await page.clock.pauseAt(now + 100);
 }
 
-/** 멈춘 시계를 아주 천천히(진짜 시간보다 느리게) 돌리면서 이 일을 한다. 토스트가 그사이 끝나지 않는다 */
+/** 멈춘 시계를 진짜 시간의 1/4 빠르기로 돌리면서 이 일을 한다. 느린 기계에서도 토스트가 그사이 끝나지 않는다 */
 async function slowly(page: Page, act: () => Promise<void>): Promise<void> {
   const state = { done: false };
   const doing = act().finally(() => {
     state.done = true;
   });
-  while (!state.done) await page.clock.runFor(10);
+  let last = performance.now();
+  while (!state.done) {
+    const step = Math.floor((performance.now() - last) / 4);
+    if (step > 0) last += step * 4;
+    await page.clock.runFor(step);
+  }
   await doing;
 }
 
@@ -488,6 +469,37 @@ for (const screen of [
     expect(seen(), "다시 말하지 않는다").toEqual([]);
   });
 
+// 로그인한 사람이 "/"를 열면 다른 화면으로 넘어간다. 문서가 새로 열리든 아니든 기다리던 글이 남는다
+for (const analytics of [false, true])
+  test(`two_waiting_results_are_both_told_after_opening_the_first_address${analytics ? "_with_analytics_on" : ""}`, async ({
+    page,
+  }) => {
+    if (analytics) await installBeacon(page);
+    const held = await privateAndDeleteSent(page);
+    await goInApp(page, MORE);
+    await stopClock(page);
+    await landHeld(page, held[0], E500);
+    await landHeld(page, held[1], "cut");
+    const [first, next] = [TO_PRIVATE.failed, REMOVE.unsure];
+    await expect(toastExactly(page, first)).toBeVisible();
+    await slowly(page, async () => {
+      await page.evaluate(() => {
+        const a = document.createElement("a");
+        a.href = "/";
+        document.body.append(a);
+        a.click();
+        a.remove();
+      });
+      await expect.poll(() => pathname(page)).toBe("/seasons");
+      await expect(tabItem(page, "시즌")).toBeVisible();
+    });
+    await expect(toastExactly(page, first)).toBeVisible();
+    await expect(toastExactly(page, next)).toHaveCount(0);
+    await untilGone(page, first);
+    await page.clock.runFor(500);
+    await expect(toastExactly(page, next)).toBeVisible();
+  });
+
 test("failed_make_private_then_saved_edit_of_another_answer_are_both_told_on_more", async ({
   page,
 }) => {
@@ -611,12 +623,14 @@ for (const how of ["reload", "logout"] as const)
 // ----- 다음 계정에게는 말하지 않는다 -----
 
 for (const e of [
-  { id: "success", outcome: "server" },
+  { id: "success", outcome: "processed" },
+  // 놓은 때의 서버가 다른 계정의 쓰기를 거절한다(#755): 말은 W-755a 하나다
+  { id: "account_changed", outcome: "server" },
   { id: "server_error", outcome: { status: 503, error: "unavailable" } },
   { id: "unauthorized", outcome: E401 },
   { id: "not_found", outcome: E404 },
 ] as const)
-  test(`diary_${e.id}_of_the_account_before_says_nothing_to_the_next_account`, async ({
+  test(`diary_${e.id}_of_the_account_before_tells_no_result_to_the_next_account`, async ({
     page,
   }) => {
     const { api, wire } = await leftWhileSaving(page);
@@ -626,6 +640,7 @@ for (const e of [
     await logInAsB(page, acc);
     const at = page.url();
     const seen = await watch(page, TOLD);
+    const changed = await countSaid(page, CHANGED);
     await land(page, wire, e.outcome);
     await page.clock.runFor(10_000);
     await letFramesPass(page);
@@ -635,6 +650,7 @@ for (const e of [
     await page.clock.runFor(10_000);
     await letFramesPass(page);
     expect(seen()).toEqual([]);
+    expect(await changed()).toBe(e.id === "account_changed" ? 1 : 0);
     expect(pathname(page)).toBe(DIARY_PATH);
     expect(wire.sent).toHaveLength(1);
   });

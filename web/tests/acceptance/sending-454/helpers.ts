@@ -1,5 +1,6 @@
 // 답을 보내는 중의 닫기·뒤로·20초(#454, #744 2·3)의 손잡이. 명세: docs/design/flows/03-answer.md "보내는 중의 닫기 ×와 Esc".
 // "보내는 중"은 답 요청(POST·PATCH·DELETE)을 가짜 서버에 닿기 전에 붙잡아 만든다. 고정 시간 기다림은 없다.
+import { randomUUID } from "node:crypto";
 import {
   expect,
   type Locator,
@@ -65,8 +66,9 @@ export const line = (scope: Page | Locator, text: string) =>
 
 // ----- 붙잡기 -----
 
-/** server: 가짜 서버의 평소 응답. cut: 연결이 끊김. 숫자·객체: 서버가 아무 일도 하지 않고 이 응답을 준다 */
-export type Outcome = "server" | "cut" | { status: number; error: string };
+/** processed: 보낸 계정의 일로 이미 처리된 성공이 늦게 온다(가짜 서버의 답은 바꾸지 않는다). server: 놓은 때의 가짜 서버가 응답한다(그사이 계정이 바뀌었으면 `409 account_changed`, #755). cut: 연결이 끊김. 숫자·객체: 서버가 아무 일도 하지 않고 이 응답을 준다 */
+export type Outcome =
+  "server" | "processed" | "cut" | { status: number; error: string };
 export const E500: Outcome = { status: 500, error: "internal" };
 export const E404: Outcome = { status: 404, error: "not_found" };
 export const E401: Outcome = { status: 401, error: "unauthorized" };
@@ -93,13 +95,40 @@ async function answerWith(route: Route, outcome: Outcome): Promise<void> {
   if (outcome === "server") return route.fallback();
   if (outcome === "cut") return route.abort("internetdisconnected");
   const origin = route.request().headers()["origin"];
+  const headers = {
+    "access-control-allow-origin": origin ?? "*",
+    "access-control-allow-credentials": "true",
+    "content-type": "application/json",
+  };
+  if (outcome === "processed") {
+    const method = route.request().method();
+    if (method === "DELETE") return route.fulfill({ status: 204, headers });
+    const raw = route.request().postData();
+    const sent = (raw ? JSON.parse(raw) : {}) as {
+      question_id?: string;
+      body?: string;
+      is_private?: boolean;
+    };
+    // 계약 answers.md AnswerItem
+    return route.fulfill({
+      status: method === "POST" ? 201 : 200,
+      headers,
+      body: JSON.stringify({
+        answer: {
+          id: randomUUID(),
+          question_id: sent.question_id ?? randomUUID(),
+          author_nickname: "앞사람",
+          body: sent.body ?? "앞 계정의 답",
+          is_mine: true,
+          is_private: sent.is_private ?? false,
+          created_at: "2026-12-10T10:00:00+09:00",
+        },
+      }),
+    });
+  }
   return route.fulfill({
     status: outcome.status,
-    headers: {
-      "access-control-allow-origin": origin ?? "*",
-      "access-control-allow-credentials": "true",
-      "content-type": "application/json",
-    },
+    headers,
     body: JSON.stringify({ error: outcome.error }),
   });
 }
@@ -497,4 +526,30 @@ export function answerEnds(page: Page, outcome: Outcome): Promise<unknown> {
   return outcome === "cut"
     ? page.waitForEvent("requestfailed", mine)
     : page.waitForEvent("requestfinished", mine);
+}
+
+/** 이 글이 새로 나타난 수를 센다(같은 문서 안) */
+export async function countSaid(
+  page: Page,
+  text: string,
+): Promise<() => Promise<number>> {
+  await page.evaluate((want) => {
+    const w = window as unknown as { __said454: number };
+    w.__said454 = 0;
+    let on = false;
+    const check = () => {
+      const now = Array.from(
+        document.querySelectorAll('[role="status"], [role="alert"]'),
+      ).some((el) => el.textContent.includes(want));
+      if (now && !on) w.__said454 += 1;
+      on = now;
+    };
+    new MutationObserver(check).observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }, text);
+  return () =>
+    page.evaluate(() => (window as unknown as { __said454: number }).__said454);
 }
