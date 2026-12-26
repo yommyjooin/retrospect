@@ -386,7 +386,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 ### 묶음 16 (2026-12-26): 마당 배경과 얼굴 자리
 
-시즌 오브제 30개 모두에 `backdrop`과 `seats`를 넣었다. 괄호는 이 배경을 쓰는 오브제다.
+시즌 오브제 30개 모두에 `backdrop`과 `seats`를 넣었다. 괄호는 이 배경을 쓰는 오브제다. 뒤 묶음의 오브제는 그 묶음의 절에 적는다.
 
 - `after-rain` 비 갠 뒤 — 공개 후 비가 그치고 무지개가 뜬다 (`umbrella`)
 - `autumn-field` 가을 들녘 — 공개 후 달과 노을이 밝아진다 (`harvest-shelf`, `pumpkin-house`)
