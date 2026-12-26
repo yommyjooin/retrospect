@@ -5,7 +5,7 @@
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
 - 계약: `docs/architecture/contracts/auth.md` "요청한 계정 확인 (X-Account)"
-- 화면: `docs/design/flows/login-change-754.md` "저장이 `409 account_changed`로 거절됨 (#755)", 문장 34–44
+- 화면: `docs/design/flows/login-change-754.md` "저장이 `409 account_changed`로 거절됨 (#755)", 문장 34–50
 - 문구: `docs/content/account-changed-copy-755.md` W-755a
 
 실행(`web/`): `PW_PORT=4455 npx playwright test tests/acceptance/unnoticed-account-switch --project=chromium-390 --workers=4 --fully-parallel`
@@ -30,7 +30,20 @@
 
 | 문장                                                                                                        | 테스트                                                                                                                                                                                                             |
 | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 싣는 계정: 누른 순간 화면이 아는 계정, 쓰기 모두                                                            | `every-write` `write_carries_the_account_that_pressed__{줄}`, `every_write_of_the_contract_that_needs_login_has_a_row`, 모든 시험의 끝 검사                                                                        |
+| 싣는 계정: 화면이나 시트를 연 계정, 쓰기 모두                                                               | `every-write` `write_carries_the_account_that_opened_the_screen__{줄}`, `every_write_of_the_contract_that_needs_login_has_a_row`, 모든 시험의 끝 검사                                                              |
+| 다른 계정이 된 것을 안 뒤 다시 눌러도 연 계정이 아닌 쓰기가 나가지 않음                                     | `every-write` `no_write_leaves_as_another_account_after_the_tab_learned_of_it__{줄}`                                                                                                                               |
+| 로그아웃이 확인된 뒤에는 보내지 않음                                                                        | `every-write` `no_write_leaves_after_the_logout_was_confirmed__{줄}`, `opened-by` `press_after_a_logout_elsewhere_sends_nothing_while_the_first_address_loads__{화면}`                                             |
+| 계정을 모르는 때 누름: 세션 확인 한 번, 실패하면 보통 실패 글과 글 남음                                     | `opened-by` `press_while_the_account_is_unknown_keeps_the_text_and_is_sent_after_the_check_succeeds`, `press_after_a_failed_check_never_makes_the_season_of_another_account`                                       |
+| 닉네임 시트는 계정이 바뀌면 닫히고 칸의 값이 사라짐. 더보기는 머문다                                        | `opened-by` `naming_sheet_closes_when_another_account_logs_in_elsewhere__…`, `refused_naming_closes_the_sheet_and_never_names_the_current_account__{more,first_address}`                                           |
+| 시즌 관리를 여는 중 계정이 바뀜                                                                             | `opened-by` `season_management_that_is_still_loading_never_shows_the_season_to_another_account`                                                                                                                    |
+| 연출 본 기록은 어긋나면 알림 없이 버림                                                                      | `opened-by` `reveal_record_of_the_previous_account_is_dropped_without_a_word`                                                                                                                                      |
+| 기기에 남은 앞 계정의 글은 보이지 않음, 주인이 없는 글은 이어짐                                             | `opened-by` `text_of_the_previous_account_left_on_the_device_is_not_shown_to_the_current_account__{new_answer,edit}`, `text_without_an_owner_goes_on_after_the_login_and_is_left_by_the_current_account`           |
+| 45 이 탭이 A로 아는데 쿠키와 기기의 글은 B의 것                                                             | `opened-by` `text_of_the_real_account_stays_on_the_device_when_a_stale_tab_opens_the_writer`                                                                                                                       |
+| 46 확인이 A                                                                                                 | `opened-by` `text_of_another_account_is_dropped_only_after_the_check_confirms_this_account`                                                                                                                        |
+| 47 확인이 `401`                                                                                             | `opened-by` `text_of_another_account_stays_on_the_device_when_the_check_says_logged_out`                                                                                                                           |
+| 48 확인이 `503`, 다시 시도                                                                                  | `opened-by` `text_of_another_account_stays_on_the_device_when_the_check_fails_and_retry_decides`                                                                                                                   |
+| 49 계정을 모르는 때 연 글이 A로 확인됨(#854)                                                                | `opened-by` `own_text_opened_before_the_account_is_known_stays_when_it_is_confirmed__{by_a_login_elsewhere,by_the_press}`                                                                                          |
+| 50 49에서 B로 확인됨                                                                                        | `opened-by` `text_opened_before_the_account_is_known_closes_when_another_account_is_confirmed__{by_a_login_elsewhere,by_the_press}`                                                                                |
 | 34·35 새 답 거절, 순서 셋                                                                                   | `leave` `s34_s35_refused_new_answer_shows_the_yard_of_the_current_account__{순서}`                                                                                                                                 |
 | 35 세션 확인이 거절보다 먼저 끝나도 토스트 한 번                                                            | `leave` `s35_toast_is_shown_once_when_the_session_check_ends_before_the_refusal`                                                                                                                                   |
 | 36 저절로 다시 보내지 않음, 새 글은 B의 답                                                                  | `leave` `s36_…`                                                                                                                                                                                                    |
@@ -84,6 +97,9 @@
 - 시즌 요약 실패 토스트와 W-755a가 겹치는 순간.
 - 마당 밖 화면이 알림이 아니라 세션 확인만으로 다른 계정을 아는 때(Q1-755a). 확인이 도는 때가 명세에 화면별로 없다.
 - 확인하는 동안 글쓰기를 닫았고 결과가 같은 계정·확인 실패·`401`인 때의 토스트: 규칙이 #454 가지의 `03-answer.md`에만 있다.
+- 쓰는 중인 글의 주인을 다시 적는 틀린 구현: 화면이 먼저 닫혀 보이지 않는다. 단위 시험 `../ui/draft.test.ts`가 본다.
+- 49·50에서 앱을 연 뒤 첫 확인이 멈춘 사이: 마당이 그려지지 않아("마당을 불러오고 있어요") 글쓰기를 열 수 없다. 첫 확인이 실패한 마당에서 본다.
+- 46의 "내 답이면 서버의 내 답": 다른 계정이 주인인 고치기 저장분이 이 계정의 답에 생기는 길을 화면에서 만들지 못했다. 확인된 계정이 B인 고치기는 `text_of_the_previous_account_left_on_the_device_…__edit`가 본다.
 - 머리가 둘인 요청: 서버 시험(`server/tests/acceptance`)이 본다.
 
 ## 브라우저 측정 (2026-12-26, Chromium 159, 빈 페이지, 한 번)
@@ -93,5 +109,3 @@ Playwright는 모든 탭을 보이는 탭으로 흉내 내서 `Page.setWebLifecy
 - 멈춘 탭: `freeze`가 왔고 타이머는 0번 돌았다. 멈춘 동안 보낸 `BroadcastChannel` 메시지 두 개가 순서대로 왔다. `resume`보다 먼저 왔다.
 - 뒤로 가기 캐시: 떠나 있는 동안 메시지가 오면 문서가 버려지고 뒤로 갈 때 새로 열린다. 메시지가 없으면 옛 문서가 그대로 살아난다(`pageshow` `persisted: true`).
 - WebKit: Playwright의 WebKit 27.2는 뒤로 갈 때 문서를 새로 열었다. 멈춤을 만드는 명령은 없다. iOS Safari의 멈춘 탭과 뒤로 가기 캐시는 재지 못했다.
-- 지우기·남기기를 부르는 곳이 누른 순간의 계정을 넘기지 않는 틀린 구현: 기다리는 사이 계정이 바뀐 것을 알면 화면이 보내기 전에 멈추므로 보이는 동작이 같다(12-26 뮤테이션).
-- 쓰는 중인 글의 주인을 다시 적는 틀린 구현: 화면이 먼저 닫혀 보이지 않는다. 단위 시험 `../ui/draft.test.ts`가 본다.

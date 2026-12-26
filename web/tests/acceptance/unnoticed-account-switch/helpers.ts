@@ -208,3 +208,17 @@ export async function switchUnnoticed(
     if (quiet) await settle(a, tracker);
   };
 }
+
+/** 지금부터 이 탭이 받는 앱 코드(js)를 붙잡는다. 돌려준 함수가 모두 푼다 */
+export async function holdScripts(page: Page): Promise<() => void> {
+  const waiting: (() => void)[] = [];
+  let open = false;
+  await page.route(/\/_app\/.*\.js/, async (route) => {
+    if (!open) await new Promise<void>((go) => waiting.push(go));
+    await route.continue();
+  });
+  return () => {
+    open = true;
+    for (const go of waiting) go();
+  };
+}

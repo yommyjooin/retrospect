@@ -1,4 +1,4 @@
-// 카카오 계정 삭제: 카카오로 떠나기 전에 누른 계정을 싣는다(login-change-754.md Q1-755b A, 대표 승인 12-26).
+// 카카오 계정 삭제: 카카오로 떠나기 전 계정 삭제 화면을 연 계정을 싣는다(login-change-754.md Q1-755b A, 대표 승인 12-26).
 // authorize_url은 같은 출처의 돌아온 주소다(../../e2e/kakao-delete.e2e.ts와 같은 방법).
 import type { Page } from "@playwright/test";
 import {
@@ -76,7 +76,7 @@ async function install(
   return api;
 }
 
-test("kakao_delete_carries_the_account_that_pressed_and_keeps_only_its_id_until_it_is_sent", async ({
+test("kakao_delete_carries_the_account_that_opened_the_screen_and_keeps_only_its_id_until_it_is_sent", async ({
   page,
   seen,
 }) => {

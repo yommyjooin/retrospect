@@ -40,25 +40,12 @@ import {
   deviceText,
   expect,
   expectNothingOfThePrevious,
+  holdScripts,
   test,
 } from "./helpers";
 import { ROWS } from "./screens";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
-
-/** 지금부터 이 탭이 받는 앱 코드(js)를 붙잡는다. 돌려준 함수가 모두 푼다 */
-async function holdScripts(page: Page): Promise<() => void> {
-  const waiting: (() => void)[] = [];
-  let open = false;
-  await page.route(/\/_app\/.*\.js/, async (route) => {
-    if (!open) await new Promise<void>((go) => waiting.push(go));
-    await route.continue();
-  });
-  return () => {
-    open = true;
-    for (const go of waiting) go();
-  };
-}
 
 /** 이 화면에만 있는 줄: 여섯 글자가 넘는 글과 입력칸 값. 짧은 이름("시즌 관리", 탭 이름)과 문서 제목을 읽어 주는 글은 불러오는 중에도 있다 */
 const linesOf = (page: Page) =>
