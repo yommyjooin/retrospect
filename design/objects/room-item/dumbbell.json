@@ -1,0 +1,29 @@
+{
+  "id": "dumbbell",
+  "names": ["오늘은 한 번만 드는 아령", "아령"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 17],
+  "anchor": [11, 15],
+  "colors": { "K": "#2B1A3A", "A": "#F0609A", "B": "#FF9AC0", "C": "#D8508A", "D": "#C8CCDC", "E": "#B83A70" },
+  "rows": [
+    "...KKK..........KKK...",
+    "..KAAAK........KAAAK..",
+    ".KKKAAK........KAAKKK.",
+    "KBBBKAK........KAKCCCK",
+    "KBBBKAK........KAKCCCK",
+    "KBBBKAK........KAKCCCK",
+    "KBBBKAKKKKKKKKKKAKCCCK",
+    "KBBBKAKDDDDDDDDKAKCCCK",
+    "KBBBKAKDDDDDDDDKAKCCCK",
+    "KCCCKEKDDDDDDDDKEKEEEK",
+    "KCCCKEKKKKKKKKKKEKEEEK",
+    "KCCCKEK........KEKEEEK",
+    "KCCCKEK........KEKEEEK",
+    "KCCCKEK........KEKEEEK",
+    ".KKKEEK........KEEKKK.",
+    "..KEEEK........KEEEK..",
+    "...KKK..........KKK..."
+  ]
+}

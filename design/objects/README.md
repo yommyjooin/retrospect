@@ -875,3 +875,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `ice-skates` 끈으로 묶어 걸어 둔 스케이트 — 벽 장식
 - `wallpaper-sock` 짝짝이도 좋은 양말 벽지 — 벽지
 - `flooring-lanes` 첨벙 헤엄치는 수영장 바닥 — 바닥. 줄이 곧게 이어진다
+
+### 묶음 47 (2026-12-27)
+
+- `gramophone` 나팔 가득 노래가 피는 축음기 — 담기. 세로로 세 칸. 공개 후 나팔에 색이 들고 꽃과 음표가 나온다 (배경 `desk`)
+- `pea-pod` 옹기종기 붙어 앉은 완두콩 — 꽂기. 세로로 세 칸. 공개 후 꼬투리가 벌어져 콩이 보인다 (배경 `spring-field`)
+- `parachute` 살포시 내려온 낙하산 — 걸기. 세로로 세 칸. 공개 후 천에 색이 들고 상자가 열린다 (배경 `windy-hill`)
+- `car-bed` 꿈나라로 달리는 자동차 침대 — 가구, 네 방향
+- `punching-bag` 속이 풀릴 때까지 샌드백 — 가구, 네 방향
+- `parasol-table` 그늘 아래 쉬는 파라솔 탁자 — 가구, 네 방향
+- `narwhal` 긴 뿔을 자랑하는 외뿔고래 — 동물 친구, 좌우만
+- `bison` 어깨가 듬직한 들소 — 동물 친구, 좌우만
+- `dumbbell` 오늘은 한 번만 드는 아령 — 작은 소품, 탁자 위
+- `eggplant` 반들반들 보랏빛 가지 — 작은 소품, 탁자 위
+- `trumpet` 빠라밤 아침을 여는 나팔 — 벽 장식
+- `wallpaper-car` 부릉부릉 자동차 벽지 — 벽지. 아래는 찻길이다
+- `flooring-rail` 덜컹덜컹 기찻길 바닥 — 바닥. 줄이 곧게 이어진다
