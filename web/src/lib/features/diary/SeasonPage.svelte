@@ -165,6 +165,8 @@
 			if (!d || d.n <= seenDone) return;
 			seenDone = d.n;
 			if (d.owner === me || d.ticket !== loginTicket() || !d.key.startsWith('a:')) return;
+			// 마당에서 보낸 요청이 성공했다: 이 시즌의 답을 서버 값으로 다시 받는다(마당은 이 저장소를 모른다)
+			void reload();
 			const id = idOfKey(d.key);
 			if (overlay?.id === id) closeOverlay();
 			if (writerFor(id)) closeWriter();
