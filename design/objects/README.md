@@ -710,7 +710,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `bus-stop` 천천히 와도 되는 버스 정류장 — 가구, 네 방향
 - `chameleon` 꼬리 돌돌 만 카멜레온 — 동물 친구, 좌우만
 - `ostrich` 성큼성큼 긴 다리 타조 — 동물 친구, 좌우만
-- `tteokbokki` 매콤 달콤 떡볶이 한 접시 — 작은 소품, 탁자 위
+- `tteokbokki` 매콤 달콤 떡볶이 한 그릇 — 작은 소품, 탁자 위
 - `nutcracker` 또각또각 호두까기 인형 — 작은 소품, 탁자 위
 - `ski-pair` 눈 오는 날의 스키 한 쌍 — 벽 장식
 - `wallpaper-acorn` 데굴데굴 도토리 벽지 — 벽지

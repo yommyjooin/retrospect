@@ -67,9 +67,9 @@
     "........KKKEEEEEKKDDKKKKKKKKKKKDDKKKKKKKKKKKDDKKEEEEEKKK........",
     ".......KEEEEKKKKFKDDKFFFFFFFFFKDDKFFFFFFFFFKDDKFKKKKEEEEK.......",
     "......KEEEEKFFFFFFKDDKFFFFFFFFKDDKFFFFFFFFKDDKFFFFFFKEEEEK......",
-    "......KEEEKFFFFBBBBBBBBBFFFFFFKDDKFFFFFFFFKDDKFFFFFFFKEEEK......",
-    ".......KEEEKFFFFFFKDDKFFFFFFFFKDDKFFFFBBBBBBBBBBFFFFKEEEK.......",
-    "........KKKEKKKKFFFKKFFFFFAAAAAAAAFFFFFFFFFKKFFFKKKKEKKK........",
+    "......KEEEKFFFFFFFKDDKFFFFFFFFKDDKFFFFFFFFKDDKFFFFFFFKEEEK......",
+    ".......KEEEKFFFFFFKDDKFFBBBBBFKDDKFBBBBBBFKDDKFFFFFFKEEEK.......",
+    "........KKKEKKKKFFFKKFFFFFFFFFFKKFFFFFFFFFFKKFFFKKKKEKKK........",
     ".........KGKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKHK.........",
     ".........KGGGGGGKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKHHHHHK..........",
     "..........KGGGGGGGGGIIIIIIIIIIIIIIIIIIIIIIIIHHHHHHHHHK..........",
@@ -146,9 +146,8 @@
           "...........................................................",
           "...........................................................",
           "...........................................................",
-          "............FFFKDDKFF......................................",
-          "...................................FFFFKDDKFF..............",
-          ".......................FFFFFKKF............................"
+          "...........................................................",
+          ".....................FFFFF......FFFFFF....................."
         ]
       }
     ]
