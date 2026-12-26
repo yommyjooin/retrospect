@@ -443,3 +443,4 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `music-box` 춤추는 오르골 — 작은 소품, 탁자 위
 - `wallpaper-bubble` 보글보글 거품 벽지 — 벽지
 - `flooring-cloud` 구름 위 바닥 — 바닥
+- 고친 것: 배경 `undersea`의 빛줄기와 `after-rain`의 왼쪽 구름. 시즌 이름과 겹치지 않게 했다
