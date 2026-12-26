@@ -688,7 +688,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 - `lucky-pouch` 복을 가득 담은 복주머니 — 담기. 세로로 세 칸. 공개 후 묶은 입구가 벌어지고 꽃 세 송이가 나온다 (배경 `town`)
 - `mirror-ball` 반짝반짝 도는 미러볼 — 걸기. 세로로 세 칸. 공개 후 회색 조각에 색이 들고 빛 조각이 흩어진다 (배경 `festival`)
-- `onggi-jars` 햇볕에 익어 가는 장독대 — 담기. 세로로 세 칸. 공개 후 큰 항아리의 뚜껑이 열려 꽃이 피고 나비와 새가 온다 (배경 `snow-mountain`)
+- `onggi-jars` 햇볕에 익어 가는 장독대 — 담기. 세로로 세 칸. 공개 후 큰 항아리의 뚜껑이 열려 꽃이 피고 나비와 새가 온다 (배경 `spring-field`)
 - `locker` 비밀 하나씩 넣는 사물함 — 가구, 네 방향
 - `bumper-car` 쿵쿵 부딪혀도 웃는 범퍼카 — 가구, 네 방향
 - `vaulting-box` 폴짝 뛰어넘는 뜀틀 — 가구, 네 방향
