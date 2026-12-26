@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/yommyjooin/retrospect/compare/v0.17.0...v0.18.0) (2026-12-26)
+
+
+### Features
+
+* [#293](https://github.com/yommyjooin/retrospect/issues/293) 지난 시즌을 읽기만 되게 함 (서버+마당) ([#801](https://github.com/yommyjooin/retrospect/issues/801)) ([fa58dfa](https://github.com/yommyjooin/retrospect/commit/fa58dfafedad5724970e86ce824eff2abccc0539))
+
 ## [0.17.0](https://github.com/yommyjooin/retrospect/compare/v0.16.0...v0.17.0) (2026-12-25)
 
 
