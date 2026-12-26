@@ -26,7 +26,7 @@ export const EFFECTS = {
   glow: { slot: 'back', name: '숨 쉬는 빛', when: '공개 전에 어울림', draw({ p, t, lv }) { const k = .5 + .5 * Math.sin(t / 1500), R = 30 + 3 * k; for (let y = -34; y <= 34; y++) for (let x = -34; x <= 34; x++) { const d = Math.hypot(x, y) / R; if (d < 1) p(CX + x, 50 + y, '#FFE9A0', (d < .45 ? .5 : d < .75 ? .3 : .15) * many(lv, .75, 1.2) * (.65 + .35 * k)); } } },
   rays: { slot: 'back', name: '퍼지는 빛살', when: '공개 후에 어울림', draw({ p, t, lv }) { for (let y = 2; y < 86; y++) for (let x = 0; x < W; x++) { const a = Math.atan2(y - 48, x - CX) + t / 14000, d = Math.hypot(x - CX, y - 48); if (((a / TAU * 12) % 1 + 1) % 1 < .5 && d > 8) p(x, y, '#FFF1A8', many(lv, .26, .42) * Math.max(0, 1 - d / 52)); } } },
   // ---------- 오브제
-  peek: { slot: 'object', name: '들썩임', when: '공개 전에 어울림', move({ t, lv }) { const k = t % many(lv, 5200, 3000); return k < 750 ? [[0, -1], [1, 0], [0, -1], [-1, 0], [0, -1], [0, 0]][Math.floor(k / 125)] : [0, 0]; } },
+  peek: { slot: 'object', name: '들썩임', when: '공개 전에 어울림', move({ t, lv }) { const P = many(lv, 5200, 3000), k = (t % P) - (P - 750); return k >= 0 ? [[0, -1], [1, 0], [0, -1], [-1, 0], [0, -1], [0, 0]][Math.floor(k / 125)] : [0, 0]; } },
   shine: { slot: 'object', name: '훑고 가는 빛', when: '언제나', draw({ p, t, lv, cells }) { const k = (t % many(lv, 5600, 3400)) / 1300; if (k > 1) return; const s = k * 150 - 10; for (const [x, y] of cells) { const d = x + y - s; if (d > 0 && d < 9) p(x, y, '#FFFFFF', d < 6 ? .5 : .25); } } },
   twinkle: { slot: 'object', name: '둘레 반짝임', when: '언제나', draw({ p, t, lv }) { each(many(lv, 6, 11), (i, a, b, c) => { const k = Math.sin(t / 700 + c * TAU), g = i / many(lv, 6, 11) * TAU; if (k > 0) plus(p, CX + (27 + a * 4) * Math.cos(g), 48 + (32 + b * 4) * Math.sin(g), i % 3 ? '#FFE27A' : '#FFFFFF', k); }); } },
   notes: { slot: 'object', name: '떠오르는 음표', when: '언제나', draw({ p, t, lv }) { each(many(lv, 3, 6), (i, a, b, c) => { const k = (t / 5200 + i / many(lv, 3, 6)) % 1, x = (i % 2 ? 48 : 9) + a * 6 + 2 * Math.sin(k * 9), y = 58 - k * 44, q = ['#FF9AB4', '#FFE27A', '#8CD8FF'][i % 3], f = Math.min(1, k * 5, (1 - k) * 4); ['..KKKKK', '..KCCCK', '..KCKKK', '..KCK..', 'KKKCK..', 'KCCCK..', 'KCCCK..', 'KKKKK..'].forEach((r, j) => [...r].forEach((m, n) => { if (m !== '.') p(Math.round(x) + n, Math.round(y) + j, m === 'K' ? '#1B1530' : q, f); })); }); } },
@@ -63,7 +63,7 @@ export const RECIPES = {
   'windy-hill': { before: ['clouds', 'petals', 'peek'], after: ['clouds', 'butterflies', 'rays', 'confetti'] }
 };
 
-/** 한 장면의 효과를 자리 순서로 그린다. scene: { t, since, list: [{id, level}], put(x,y,색,투명도,폭,높이), cells } */
+/** 한 장면의 효과를 자리 순서로 그린다. scene: { t, since, list: [{id, level}], put(x,y,색,투명도=1,폭=1,높이=1), cells } */
 export function drawSlot(slot, scene) {
   for (const { id, level } of scene.list) { const e = EFFECTS[id]; if (e && e.slot === slot && e.draw) e.draw({ p: scene.put, t: scene.t, since: scene.since, lv: level, cells: scene.cells }); }
 }
@@ -71,7 +71,10 @@ export function drawSlot(slot, scene) {
 export function objectMove({ t, list }) {
   const q = list.find((o) => EFFECTS[o.id]?.move); return q ? EFFECTS[q.id].move({ t, lv: q.level }) : [0, 0];
 }
-/** 목록에 넣고 빼기. 같은 자리에 있던 것은 빠진다 */
+/** 목록에 넣고 빼기. 같은 자리에 있던 것은 빠진다. 넷이 차 있으면 가장 먼저 넣은 것이 빠진다. 모르는 id는 넣지 않고, 목록에 있던 모르는 id는 그대로 둔다 */
 export function toggle(list, id, level = 1) {
-  return list.some((o) => o.id === id) ? list.filter((o) => o.id !== id) : [...list.filter((o) => EFFECTS[o.id].slot !== EFFECTS[id].slot), { id, level }];
+  if (list.some((o) => o.id === id)) return list.filter((o) => o.id !== id);
+  if (!EFFECTS[id]) return list;
+  const kept = list.filter((o) => EFFECTS[o.id]?.slot !== EFFECTS[id].slot), on = kept.filter((o) => EFFECTS[o.id]);
+  return [...(on.length >= MAX_ON ? kept.filter((o) => o !== on[0]) : kept), { id, level }];
 }
