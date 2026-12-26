@@ -38,6 +38,11 @@ import {
   write,
   writeAndAskLogin,
 } from "./helpers";
+import {
+  keepRealPerformance,
+  realReload,
+  restoreNavigationType,
+} from "./real-reload";
 
 const BODY = "앞 계정이 남기려던 글이다";
 const OTHER_DRAFT = "앞 계정이 다른 질문에 쓰던 글이다";
@@ -293,21 +298,20 @@ for (const way of ["phone", "kakao"] as const) {
       context,
     }) => {
       const longer = `${BODY} 그리고 새로고침 뒤에 이어 썼다`;
+      await keepRealPerformance(context);
       const t = await openTab(context, {
         loggedIn: A,
         owner: HOST,
         answers: [friend, ofA],
       });
+      await restoreNavigationType(t.a);
       await openYard(t);
       await leaveMeets401(t);
-      await t.a.reload();
-      // 새 답 글쓰기와 시트는 새로고침하면 닫힌 채 열린다(web-client-parts.md 1-3). 마당에서 다시 연다
-      await expect(tree(t.a)).toBeVisible();
+      await realReload(t.a);
+      // 새로고침하면 글쓰기와 로그인 시트가 다시 열린다(03 "글쓰기·로그인 중 새로고침"). 로그인 시트만 닫고 이어 쓴다
+      await expect(phoneLogin(t.a)).toBeVisible();
       await settle(t.a, t.tracker);
-      await expect(paper(t.a)).toHaveCount(0);
-      await expect(t.a.getByRole("dialog")).toHaveCount(0);
-      await openWriter(t.a, 1);
-      await expect(paper(t.a)).toHaveValue(BODY);
+      await closeLoginSheet(t, BODY);
       await paper(t.a).fill(longer);
       await leaveButton(t.a).click();
       await expect(phoneLogin(t.a)).toBeVisible();

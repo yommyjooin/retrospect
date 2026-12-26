@@ -28,7 +28,8 @@ import {
 	fixRandom,
 	openAs,
 	openFrozen,
-	snowRunning
+	snowRunning,
+	snowSettled
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR', actionTimeout: 10_000 });
@@ -225,6 +226,7 @@ test.describe('nothing new is revealed (22, 23, 25)', () => {
 		await pauseButton(page).click();
 		await expect(playButton(page)).toBeVisible();
 		await page.clock.runFor(500);
+		await snowSettled(page);
 		const clip = await viewportClip(page);
 		const before = await shot(page, clip, '', { scale: 'css' });
 		await page.clock.runFor(30_000);

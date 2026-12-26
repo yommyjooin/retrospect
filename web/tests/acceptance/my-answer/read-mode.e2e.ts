@@ -174,8 +174,11 @@ test.describe("read mode before reveal (03 내 답 읽기, 02)", () => {
     if (!mine) throw new Error("내 답이 없다");
     mine.body = "다른 기기에서 고쳐 남긴 새 글";
     await closeRead(page).click();
+    await expect(writer(page)).toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
     await page.reload();
-    await openSheet(page);
+    // 열려 있던 질문 시트가 다시 열린다(03 "글쓰기·로그인 중 새로고침")
+    await expect(questionSheet(page)).toBeVisible();
     await mineRow(page, q(0)).click();
     await expectReadMode(page, "다른 기기에서 고쳐 남긴 새 글");
   });

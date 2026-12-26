@@ -48,3 +48,7 @@
 | 별 값이 공개 전 옛 값 | `as_many_stars_twinkle_before_reveal_as_after_reveal` |
 | 멈춘 동안 사건 시계가 감 | `play_continues_the_event_from_where_it_stopped` |
 | 열두 번 뽑고 자리가 없으면 건너뜀(5181083e 앞) | `living-place.test.ts` 2개 |
+
+## 사진을 찍기 전에 (12-26 #744)
+
+`playState`는 멈춤을 부른 순간 `paused`가 되지만 눈 그림은 조금 더 간다. `passing_the_reveal_time_…`은 첫 사진 전에 `snowSettled`(애니메이션의 `ready`)를 기다린다. WebKit 30번: 앞 22번 실패, 뒤 0번 실패.

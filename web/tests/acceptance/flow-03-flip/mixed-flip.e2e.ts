@@ -14,7 +14,8 @@ import {
   seoulDay,
   type FakeApi,
 } from "../flow-03/fake-api";
-import { readTree, wholeDom } from "../flow-03/helpers";
+import { sheetCloseIn } from "../read-sheet-login/helpers";
+import { REPLAY, YARD_PATH, openReadSheet, openYard, readTree, wholeDom } from "../flow-03/helpers";
 import { mixedSequenceProblems, type Card } from "./flip-rules";
 import {
   END,
@@ -25,6 +26,7 @@ import {
   flipScreen,
   flipState,
   goTreeButton,
+  mixedEntry,
   openMixedFlip,
   parseLine,
   readSheet,
@@ -154,6 +156,41 @@ test.describe("mixed flip end and leaving (4-5)", () => {
     await expect(readTree(page)).toBeVisible();
     await expect(readSheet(page)).toHaveCount(0);
   });
+
+  // 다시 보기는 읽기 시트에서 연다(06 "위 줄 × 다시 보기"). 그래서 넘겨보기의 ←는 들어온 시트로 간다(README 공개 이름).
+  // 그 뒤 뒤로 한 번이 시트를 바로 닫는지는 명세가 없어 고정하지 않는다: 연출·넘겨보기가 되살아나지 않고 마당을 떠나지 않는 것만 본다
+  for (const how of ["back_once", "close_button"] as const) {
+    test(`after_a_replay_the_mixed_flip_goes_back_to_the_read_sheet__then_${how}`, async ({ page }) => {
+      await installApi(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openYard(page);
+      await openReadSheet(page);
+      await page.getByRole("button", { name: REPLAY, exact: true }).click();
+      await mixedEntry(page).click();
+      await flipBack(page).click();
+      await expect(flipBack(page)).toHaveCount(0);
+      await expect(readSheet(page)).toBeVisible();
+      await expect(mixedEntry(page), "연출 끝 장면이 다시 나오지 않는다").toHaveCount(0);
+      if (how === "close_button") {
+        await sheetCloseIn(readSheet(page)).click();
+        await expect(readSheet(page), "한 번에 닫힌다").toHaveCount(0);
+      } else {
+        const popped = page.evaluate(
+          () => new Promise<void>((done) => addEventListener("popstate", () => done(), { once: true })),
+        );
+        await page.evaluate(() => history.back());
+        await popped;
+      }
+      await expect(readTree(page)).toBeVisible();
+      await expect(flipBack(page)).toHaveCount(0);
+      await expect(mixedEntry(page)).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe(YARD_PATH);
+      if (how === "close_button") {
+        await page.evaluate(() => history.back());
+        await expect.poll(() => page.url(), { message: "시트가 닫힌 마당에서 뒤로 한 번이면 떠난다" }).toBe("about:blank");
+      }
+    });
+  }
 
   test("back_arrow_from_the_mixed_flip_goes_to_the_yard", async ({ page }) => {
     await installApi(page, { revealSeenAt: null });
