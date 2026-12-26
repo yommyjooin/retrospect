@@ -1,0 +1,37 @@
+{
+  "id": "mushroom-lamp",
+  "names": ["버섯 조명", "빨간 버섯 스탠드"],
+  "kind": "room-item",
+  "category": "light",
+  "place": "table",
+  "size": [17, 19],
+  "anchor": [8, 16],
+  "footprint": [0.27, 0.27],
+  "glow": {
+    "at": [8, 9],
+    "radius": 18,
+    "color": "#FFE08A"
+  },
+  "colors": { "K": "#2B1A3A", "A": "#FF8A7A", "B": "#E8485A", "C": "#FFF6EC", "D": "#C8283B", "E": "#FFE08A", "F": "#E6D9C4", "G": "#C98A4E" },
+  "rows": [
+    "......KKKKK......",
+    "....KKAAABBKK....",
+    "..KKAAAABBBBBK...",
+    ".KAAAAABBCCBBDK..",
+    ".KAAAABBBCCBBDDK.",
+    "KAAACCCBBBBBBDDDK",
+    "KAABBBBBBBBBBDDDK",
+    "KABBBBBBCBBCCDDDK",
+    "KBBBBBBBBBBCCDDDK",
+    ".KBEEEEEEEEEEEDK.",
+    "..KKKKCCCFFKKKK..",
+    ".....KCCCFFK.....",
+    ".....KCCCFFK.....",
+    ".....KCCCFFK.....",
+    "....KCCCCFFK.....",
+    "....KCCCCFFGK....",
+    "...KGGGGGGGGGK...",
+    "....KKGGGGGKK....",
+    "......KKKKK......"
+  ]
+}

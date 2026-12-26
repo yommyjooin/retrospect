@@ -176,3 +176,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `table-round` 체크 식탁보 둥근 상 — 상 자리
 - `cushion-cloud` 구름 방석 — 방석 자리
 - `cushion-strawberry` 딸기 방석 — 방석 자리
+
+### 묶음 6 (2026-12-26)
+
+- `train` 칙칙폭폭 기차 — 담기. 가로로 세 칸. 공개 후 창에 불이 켜지고 연기가 난다
+- `lighthouse` 바닷가 등대 — 걸기. 공개 후 불빛이 양쪽으로 나간다
+- `wallpaper-brick` 붉은 벽돌 벽지 — 벽지
+- `flooring-oak` 밝은 나무 바닥 — 바닥
+- `window-aurora` 오로라 창 — 창밖 풍경
+- `table-log` 통나무 상 — 상 자리
+- `cushion-donut` 도넛 방석 — 방석 자리
+- `dresser-mint` 민트 서랍장 — 가구
+- `hedgehog` 꼬마 고슴도치 — 동물 친구
+- `mushroom-lamp` 버섯 조명 — 조명, 탁자 위
+- `wall-shelf` 작은 벽 선반 — 벽 장식
+- `umbrella-stand` 우산꽂이 — 작은 소품
