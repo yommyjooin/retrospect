@@ -117,7 +117,7 @@ for (const s of [NEW, EDIT, REMOVE])
         else {
           wire.release(o.outcome);
           await settle(t.a, t.tracker);
-          await t.a.clock.runFor(1_000);
+          await t.a.clock.runFor(10_000);
         }
         await letFramesPass(t.a);
         expect(seen()).toEqual([]);

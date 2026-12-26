@@ -273,7 +273,7 @@ for (const screen of [
       await page.clock.runFor(10_000);
       await expect(toastExactly(page, e.text)).toHaveCount(0);
       await goDiary(page);
-      await page.clock.runFor(1_000);
+      await page.clock.runFor(10_000);
       await letFramesPass(page);
       expect(await said(), "한 번만 말한다").toBe(1);
     });
@@ -627,12 +627,12 @@ for (const e of [
     const at = page.url();
     const seen = await watch(page, TOLD);
     await land(page, wire, e.outcome);
-    await page.clock.runFor(1_000);
+    await page.clock.runFor(10_000);
     await letFramesPass(page);
     expect(page.url(), "이동하지 않는다").toBe(at);
     await tabItem(page, "다이어리").click();
     await expect(cover(page, B_TITLE)).toBeVisible();
-    await page.clock.runFor(1_000);
+    await page.clock.runFor(10_000);
     await letFramesPass(page);
     expect(seen()).toEqual([]);
     expect(pathname(page)).toBe(DIARY_PATH);

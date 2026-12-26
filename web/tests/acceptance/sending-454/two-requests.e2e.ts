@@ -478,6 +478,9 @@ const DIARY: Record<"again" | "private" | "delete", Step> = {
       const row = menu.getByRole("menuitem", { name: /^다시 남기/ });
       if ((await row.count()) > 0) await press(page, row, "finger");
       await letFramesPass(page);
+      // 막힌 줄은 메뉴를 닫지 않는다
+      if (await menu.isVisible()) await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
     },
   },
   private: {
