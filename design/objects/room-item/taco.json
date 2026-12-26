@@ -1,0 +1,29 @@
+{
+  "id": "taco",
+  "names": ["바삭하게 꽉 채운 타코", "타코"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 17],
+  "anchor": [11, 16],
+  "colors": { "K": "#2B1A3A", "A": "#E8485A", "B": "#8FD66A", "C": "#FFE27A", "D": "#6CC07E", "E": "#FFD88A", "F": "#F0B04A", "G": "#C98A2E" },
+  "rows": [
+    "............KKK.......",
+    "........KKKKAAAK......",
+    ".......KBBBKAAAKKKK...",
+    "......KKKBBKAAAKCCCK..",
+    ".....KCCCKBKKKKKCCCK..",
+    "....KKCCKKKKKKDKCCKKK.",
+    "...KAKKKEEFFFFKKKKAAAK",
+    "..KKKEEEEEFFFFFFKKAAAK",
+    "..KKEEEEEEFFFFFFFKAAAK",
+    "..KEEEEEEGFFFFFFFFKKK.",
+    ".KEEEEEEEEFFFFFFFFFKK.",
+    ".KEEEEEEEEFFFGFFFFFFKK",
+    ".KEEEGEEEEFFFFFFFFFFK.",
+    "KEEEEEEEEEFFFFFFFGFFK.",
+    "KEEEEEEEEEGFFFFFFFFFFK",
+    "KEEEEEEEEEFFFFFFFFFFFK",
+    ".KKKKKKKKKKKKKKKKKKKK."
+  ]
+}

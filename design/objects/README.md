@@ -683,3 +683,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wind-chime` 바람 불면 노래하는 풍경 — 벽 장식
 - `wallpaper-mushroom` 오종종 꼬마 버섯 벽지 — 벽지
 - `flooring-waffle` 노릇노릇 와플 바닥 — 바닥
+
+### 묶음 35 (2026-12-26)
+
+- `lucky-pouch` 복을 가득 담은 복주머니 — 담기. 세로로 세 칸. 공개 후 묶은 입구가 벌어지고 꽃 세 송이가 나온다 (배경 `town`)
+- `mirror-ball` 반짝반짝 도는 미러볼 — 걸기. 세로로 세 칸. 공개 후 회색 조각에 색이 들고 빛 조각이 흩어진다 (배경 `festival`)
+- `onggi-jars` 햇볕에 익어 가는 장독대 — 담기. 세로로 세 칸. 공개 후 큰 항아리의 뚜껑이 열려 꽃이 피고 나비와 새가 온다 (배경 `spring-field`)
+- `locker` 비밀 하나씩 넣는 사물함 — 가구, 네 방향
+- `bumper-car` 쿵쿵 부딪혀도 웃는 범퍼카 — 가구, 네 방향
+- `vaulting-box` 폴짝 뛰어넘는 뜀틀 — 가구, 네 방향
+- `kangaroo` 아기 품은 캥거루 — 동물 친구, 좌우만
+- `toucan` 부리 큰 왕부리새 — 동물 친구, 좌우만
+- `taco` 바삭하게 꽉 채운 타코 — 작은 소품, 탁자 위
+- `maracas` 찰찰 흔드는 마라카스 — 작은 소품, 탁자 위
+- `folding-fan` 매화 가지 접이 부채 — 벽 장식
+- `wallpaper-butterfly` 나풀나풀 나비 벽지 — 벽지
+- `flooring-rainbow` 한 줄씩 밟는 무지개 바닥 — 바닥
