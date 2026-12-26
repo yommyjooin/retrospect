@@ -1,0 +1,25 @@
+{
+  "id": "flooring-wood",
+  "names": ["갈색 나무 바닥", "나무 널 바닥"],
+  "kind": "room-skin",
+  "part": "flooring",
+  "size": [15, 15],
+  "colors": { "K": "#95592E", "A": "#B8743F" },
+  "rows": [
+    "KKKKKKKKKKKKKKK",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "KKKKKKKKKKKKKKK",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA",
+    "AAAAAAAAAAAAAAA"
+  ]
+}
