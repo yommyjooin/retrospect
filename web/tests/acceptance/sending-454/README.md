@@ -67,6 +67,13 @@
 | 보낼 때와 로그인이 다름                          | `other-tab`(마당, 다른 탭), `after-leaving` `…_of_the_account_before_…`(다이어리, 같은 탭)                       |
 | 뒤로 나간 뒤 `last_visible_answer`               | `after-leaving` `…_then_last_visible_answer_…`                                                                   |
 | #800 1·2·3                                       | `login-800`                                                                                                      |
+| 떠났다 돌아온 화면의 보내는 중                   | `return-while-sending` `…_still_sending_after_…`                                                                 |
+| 마당과 다이어리가 함께 안다                      | `return-while-sending` `edit_sent_in_the_diary_…`, `edit_sent_in_the_yard_…`                                     |
+| 늦은 성공은 뒤에 쓴 글을 지우지 않는다           | `return-while-sending` `text_written_after_a_…`, `text_loaded_again_…`, `text_written_in_another_tab_…`          |
+| 앞 계정의 보내는 중이 다음 계정을 안 막음        | `return-while-sending` `the_next_account_can_write_…`                                                            |
+| 옮겨 갈 화면의 글은 한 번                        | `handed-toasts` 모두. 로그아웃은 `../history-entries/logout-back`                                                |
+| 옮기면 이어 보임, 다 보였으면 끝(화면 여덟)      | `after-leaving` `a_late_result_shown_halfway_on_…`, `a_late_result_shown_to_its_end_on_…`                        |
+| 그 화면의 다른 토스트가 끝난 뒤에 보임           | `after-leaving` `toast_of_more_and_a_late_result_…`, `a_late_result_waits_…`                                     |
 
 시험이 없는 줄: 고치기(바뀐 글 있음)의 기다림(내 답을 연 사람은 이미 로그인한 것이 확인되어 "저장"이 바로 나간다. 다른 탭의 같은 계정 로그인으로 도는 다시 확인도 기다리지 않는다. 화면에서 만들 길을 찾지 못했다), 끌어내림(글쓰기에 끌어내림이 없다. "있으면"), 한글 조합 중 Esc(자동화가 조합을 만들지 못한다), 다른 탭 계정 삭제(로그아웃과 같은 알림이다).
 
@@ -81,4 +88,4 @@
 | `diary/helpers.ts` `LEAVE_AGAIN_FAILED`                                                                                    | 다시 남기기 `5xx` 문장을 "저장하지 못했어요. 다시 해 주세요."로 | C-454e: 마당 띠, 다이어리 토스트가 한 문장이 됐다. `diary/README.md` 문구 표도 고침 |
 | `diary/refusals` `delete_network_drop_…`, `past-season-yard-293/turned-past` `an_answer_saved_before_the_reply_was_lost_…` | 끊김의 문장을 W-454f로                                          | "시간 제한 (20초)"                                                                  |
 
-시험하지 않은 것: 시즌 관리 화면의 늦은 토스트(다이어리 가짜 서버에 관리할 시즌이 없다), "이미 열린 창의 확인 단추"가 막힘(같은 답의 요청이 나가 있는 동안 다른 창이 먼저 열려 있는 길을 화면에서 만들지 못했다). "/"에서 새 문서가 열릴 때 기다리던 글 둘(새 문서는 로그인 전 "/"에서만 열리고, 그 탭에는 나가 있는 답 요청이 없다).
+시험하지 않은 것: "이미 열린 창의 확인 단추"가 막힘(같은 답의 요청이 나가 있는 동안 다른 창이 먼저 열려 있는 길을 화면에서 만들지 못했다). "/"에서 새 문서가 열릴 때 기다리던 글 둘(새 문서는 로그인 전 "/"에서만 열리고, 그 탭에는 나가 있는 답 요청이 없다).

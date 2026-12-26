@@ -553,3 +553,25 @@ export async function countSaid(
   return () =>
     page.evaluate(() => (window as unknown as { __said454: number }).__said454);
 }
+
+export const pathname = (page: Page) => new URL(page.url()).pathname;
+
+/** 앱 안 이동(문서를 새로 열지 않음)으로 이 주소를 연다. 그 화면에 닿는 길마다 단추가 달라 링크 하나로 간다 */
+export async function goInApp(page: Page, path: string): Promise<void> {
+  await page.evaluate((href) => {
+    (window as unknown as { __same454: boolean }).__same454 = true;
+    const a = document.createElement("a");
+    a.href = href;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }, path);
+  await expect.poll(() => decodeURI(pathname(page))).toBe(path);
+  await letFramesPass(page);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __same454?: boolean }).__same454,
+    ),
+    "같은 문서다",
+  ).toBe(true);
+}

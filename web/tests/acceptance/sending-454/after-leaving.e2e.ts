@@ -36,7 +36,7 @@ import {
   tabItem,
   yearEnd,
 } from "../diary/helpers";
-import { CODE_NORMAL as CODE, q } from "../flow-02/fake-api";
+import { q } from "../flow-02/fake-api";
 import { phoneLogin } from "../flow-01c/helpers";
 import { watch } from "../login-change/helpers";
 import { logoutRow, logoutSheet, sheetConfirm } from "../more-logout/helpers";
@@ -54,10 +54,12 @@ import {
   countSaid,
   deviceHas,
   expectIdle,
+  goInApp,
   idleButton,
   letFramesPass,
   line,
   paper,
+  pathname,
   pressNow,
   questionSheet,
   sending,
@@ -69,10 +71,13 @@ import {
   type Send,
   type Wire,
 } from "./helpers";
+import { markTourSeen } from "../tour-seen";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const MORE = "/more";
+/** 보여 주는 형. 다이어리의 그 시즌을 마당·관리에서도 연다 */
+const CODE = "7K3M-Q9TD";
 /** 다이어리의 나만 보기는 가운데 창이다(#483) */
 const DIARY_PRIVATE: Send = { ...TO_PRIVATE, scope: privateSheet };
 const SECOND = "둘째 답에 이어 쓴 귤 이야기";
@@ -83,7 +88,6 @@ const TOLD = {
   거절: "답 받기를 멈췄어요|이미 있어요|이제 없어요|바꿀 수 없어요",
   "로그인 시트": "휴대폰 번호로 로그인",
 };
-const pathname = (page: Page) => new URL(page.url()).pathname;
 
 /** 결과를 놓고, 그것이 부른 요청과 그리기가 끝날 때까지 */
 async function land(page: Page, wire: Wire, outcome: Outcome): Promise<void> {
@@ -200,6 +204,39 @@ const LATE = [
   { id: "cut", outcome: "cut", text: EDIT.unsure },
 ] as const;
 
+/** 서버 오류 공용 문장(28) */
+const SERVER_LINE = "잠시 뒤에 다시 시도해 주세요.";
+
+/** 두 글이 알림 자리에 함께 있었던 적이 있는가 */
+async function countTogether(
+  page: Page,
+  one: string,
+  two: string,
+): Promise<() => Promise<boolean>> {
+  await page.evaluate(
+    ([x, y]) => {
+      const w = window as unknown as { __both454: boolean };
+      w.__both454 = false;
+      const has = (t: string) =>
+        Array.from(document.querySelectorAll('[role="status"]')).some((el) =>
+          el.textContent.includes(t),
+        );
+      new MutationObserver(() => {
+        if (has(x) && has(y)) w.__both454 = true;
+      }).observe(document, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    },
+    [one, two] as const,
+  );
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __both454: boolean }).__both454,
+    );
+}
+
 async function goDiary(page: Page): Promise<void> {
   await tabItem(page, "다이어리").click();
   await expect(cover(page, T_YEAR_END)).toBeVisible();
@@ -226,15 +263,72 @@ async function slowly(page: Page, act: () => Promise<void>): Promise<void> {
   await doing;
 }
 
-/** 이 토스트가 사라질 때까지 시계를 돌린다 */
+/** 이 토스트가 사라질 때까지 시계를 돌린다. 단추가 있는 토스트는 더 오래 보인다(12절 5초) */
 async function untilGone(page: Page, text: string): Promise<void> {
   await expect
-    .poll(async () => {
-      await page.clock.runFor(250);
-      return toastExactly(page, text).count();
-    })
+    .poll(
+      async () => {
+        await page.clock.runFor(250);
+        return toastExactly(page, text).count();
+      },
+      { intervals: [20] },
+    )
     .toBe(0);
 }
+
+// 늦은 토스트가 떠 있을 때 옮기면 다음 화면에서 이어 보인다. 다 보인 뒤에 옮기면 다시 나오지 않는다(PM 12-26)
+for (const from of [
+  { id: "yard", path: `/i/${CODE}` },
+  { id: "season_list_of_the_diary", path: DIARY_PATH },
+  { id: "another_season_of_the_diary", path: null },
+  { id: "my_azit", path: "/azit" },
+  { id: "azit_of_another", path: "/azit/솔방울" },
+  { id: "season_in_the_azit_of_another", path: `/azit/솔방울/${CODE}` },
+  { id: "season_tab", path: "/seasons" },
+  { id: "more", path: MORE },
+])
+  for (const when of ["halfway", "to_its_end"] as const)
+    test(`a_late_result_shown_${when}_on_${from.id}_${when === "halfway" ? "goes_on_on_the_next_screen" : "is_not_told_again_on_the_next_screens"}`, async ({
+      page,
+    }) => {
+      await markTourSeen(page);
+      await openDiary(page, {
+        seasons: [{ ...yearEnd(), code: CODE, owned: true }, solo()],
+      });
+      const held = await wireEach(page);
+      await leaveForMore(page, held, [[Q1, EDITED]]);
+      if (from.path === null) {
+        await goInApp(page, DIARY_PATH);
+        await cover(page, T_SOLO).click();
+        await expect(diaryAnswer(page, QS1)).toBeVisible();
+      } else if (from.path !== MORE) await goInApp(page, from.path);
+      const toast = toastExactly(page, EDIT.unsure);
+      const said = await countSaid(page, EDIT.unsure);
+      await stopClock(page);
+      await landHeld(page, held[0], "cut");
+      await expect(toast).toBeVisible();
+      const next = from.path === "/seasons" ? "/more/profile" : "/seasons";
+      if (when === "halfway") {
+        await slowly(page, () => goInApp(page, next));
+        await expect(toast, "옮긴 화면에서 이어 보인다").toBeVisible();
+        await untilGone(page, EDIT.unsure);
+        await page.clock.resume();
+      } else {
+        await untilGone(page, EDIT.unsure);
+        await page.clock.resume();
+        await goInApp(page, next);
+        await letFramesPass(page);
+        await expect(toast).toHaveCount(0);
+      }
+      const before = await said();
+      if (when === "to_its_end") expect(before, "한 번만 말한다").toBe(1);
+      for (const path of ["/azit/솔방울", DIARY_PATH]) {
+        await goInApp(page, path);
+        await letFramesPass(page);
+        await expect(toast).toHaveCount(0);
+      }
+      expect(await said(), "다시 말하지 않는다").toBe(before);
+    });
 
 for (const screen of [
   { id: "season_tab", tab: "시즌", path: "/seasons" },
@@ -383,26 +477,6 @@ test("a_late_result_waits_until_the_toast_of_that_screen_ends", async ({
   await expect(toastExactly(page, EDIT.unsure)).toBeVisible();
 });
 
-/** 앱 안 이동(문서를 새로 열지 않음)으로 이 주소를 연다. 그 화면에 닿는 길마다 단추가 달라 링크 하나로 간다 */
-async function goInApp(page: Page, path: string): Promise<void> {
-  await page.evaluate((href) => {
-    (window as unknown as { __same454: boolean }).__same454 = true;
-    const a = document.createElement("a");
-    a.href = href;
-    document.body.append(a);
-    a.click();
-    a.remove();
-  }, path);
-  await expect.poll(() => decodeURI(pathname(page))).toBe(path);
-  await letFramesPass(page);
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { __same454?: boolean }).__same454,
-    ),
-    "같은 문서다",
-  ).toBe(true);
-}
-
 /** 메뉴에서 연 창으로 보내고, 뒤로 나가 시즌 목록에 있다 */
 async function sendFromMenuThenBack(
   page: Page,
@@ -421,7 +495,9 @@ async function sendFromMenuThenBack(
 
 /** 나만 보기와 지우기를 보내고 시즌 목록에 있다 */
 async function privateAndDeleteSent(page: Page): Promise<HeldAnswer[]> {
-  await openDiary(page, { seasons: [yearEnd(), solo()] });
+  await openDiary(page, {
+    seasons: [{ ...yearEnd(), code: CODE, owned: true }, solo()],
+  });
   const held = await wireEach(page);
   await sendFromMenuThenBack(page, held, Q1, ROW_PRIVATE, DIARY_PRIVATE);
   await cover(page, T_YEAR_END).click();
@@ -435,11 +511,13 @@ for (const screen of [
   { id: "season_tab", path: "/seasons" },
   { id: "new_season", path: "/seasons/new" },
   { id: "yard", path: `/i/${CODE}` },
+  { id: "season_manage", path: `/i/${CODE}/manage` },
   { id: "more", path: MORE },
   { id: "profile_edit", path: "/more/profile" },
   { id: "account_delete", path: "/more/delete" },
   { id: "my_azit", path: "/azit" },
   { id: "azit_of_another", path: "/azit/솔방울" },
+  { id: "season_in_the_azit_of_another", path: `/azit/솔방울/${CODE}` },
 ])
   test(`failed_make_private_and_failed_delete_are_both_told_once_on_${screen.id}`, async ({
     page,
@@ -567,6 +645,68 @@ for (const analytics of [false, true])
     await expect(toastExactly(page, EDIT.done), "앞 로그인의 글").toHaveCount(
       0,
     );
+  });
+
+// 더보기에는 화면의 토스트(로그아웃 실패)와 늦은 결과의 토스트가 함께 있다. 화면의 것이 끝난 뒤 늦은 것이 보인다
+for (const order of ["screen_first", "late_first"] as const)
+  test(`toast_of_more_and_a_late_result_are_never_up_together__${order}`, async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [yearEnd()] });
+    api.on("POST /auth/logout", () => ({
+      status: 503,
+      body: { error: "unavailable" },
+      delayMs: 0,
+    }));
+    const held = await wireEach(page);
+    await leaveForMore(page, held, [[Q1, EDITED]]);
+    // 로그아웃을 붙잡아 시트를 뒤로 닫는다: 실패는 더보기의 토스트다(12절 "보내는 중 브라우저 뒤로")
+    let failLogout: () => void = () => undefined;
+    let asked = false;
+    const gate = new Promise<void>((done) => (failLogout = done));
+    await page.route("**/auth/logout", async (route) => {
+      if (route.request().method() === "POST") {
+        asked = true;
+        await gate;
+      }
+      await route.fallback();
+    });
+    await logoutRow(page).click();
+    await sheetConfirm(page).click();
+    await expect.poll(() => asked).toBe(true);
+    await browserBack(page);
+    await expect(logoutSheet(page)).toHaveCount(0);
+    // 포인터가 토스트 위에 있으면 보이는 시간이 멈춘다(12절 "되돌리기 토스트" 경계). 확인 단추 자리에서 치운다
+    await page.mouse.move(1, 1);
+    await stopClock(page);
+    const screen = toastExactly(page, SERVER_LINE);
+    const late = toastExactly(page, EDIT.unsure);
+    const both = await countTogether(page, SERVER_LINE, EDIT.unsure);
+    const screenUp = async () => {
+      const done = page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/auth/logout") && r.request().method() === "POST",
+      );
+      failLogout();
+      await done;
+      await slowly(page, () => expect(screen).toBeVisible());
+    };
+    if (order === "screen_first") {
+      await screenUp();
+      await landHeld(page, held[0], "cut");
+      await expect(screen).toBeVisible();
+      await expect(late, "화면의 토스트가 끝나길 기다린다").toHaveCount(0);
+      await untilGone(page, SERVER_LINE);
+      await page.clock.runFor(500);
+    } else {
+      await landHeld(page, held[0], "cut");
+      await expect(late).toBeVisible();
+      await screenUp();
+      await untilGone(page, SERVER_LINE);
+      await page.clock.runFor(500);
+    }
+    if (order === "screen_first") await expect(late).toBeVisible();
+    expect(await both(), "두 토스트가 겹친 적이 없다").toBe(false);
   });
 
 for (const how of ["reload", "logout"] as const)
