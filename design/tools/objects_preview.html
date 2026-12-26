@@ -49,28 +49,24 @@ function cells(d,o={}){
  const out=[];g.forEach((r,y)=>r.forEach((c,x)=>{if(c!=='.')out.push([flip?src.size[0]-1-x:x,y,col(c,x,y)])}));
  return {w:src.size[0],h:src.size[1],a:flip?[src.size[0]-src.anchor[0],src.anchor[1]]:src.anchor,out};
 }
-// 얼굴 하나: 방식에 맞는 틀과 사람 얼굴. 자리 왼쪽 위(x, y)는 화면 px, h는 반 칸의 px
-function face(g,d,i,x,y,h){
- const F=S.methods[d.method].frame,put=(a,b,c)=>{g.fillStyle=c;g.fillRect(x+a*h,y+b*h,h,h)};
- F.rows.forEach((r,j)=>[...r].forEach((c,k)=>{if(c!=='.')put(F.at[0]+k,F.at[1]+j,c==='C'?S.faceColors[i%6]:S.frameColors[c])}));
- D.people[i].face.out.forEach(([a,b,c])=>put(a+1,b+1,c))}
 function draw(ctx,s,px,ox,oy,flip){for(const [x,y,c] of s.out){ctx.fillStyle=c;ctx.fillRect(ox+(flip?s.w-1-x:x)*px,oy+y*px,px,px)}}
 function pic(d,o,px,label){const s=cells(d,o),c=el('canvas');c.width=s.w*px;c.height=s.h*px;const g=c.getContext('2d');draw(g,s,px,0,0);
- if(o.n)d.seats.slice(0,o.n).forEach(([x,y],i)=>face(g,d,i,x*px,y*px,px/2));
  const f=el('figure');f.append(c);if(label)f.append(el('figcaption','',label));c.setAttribute('role','img');c.setAttribute('aria-label',(d.names[0]||'그림')+' '+(label||''));return f}
 // --- 마당: 390 폭 휴대폰에서 보이는 만큼(가로 65칸). 칸 하나가 6px이다 ---
 if(D.yards.length){
- const X=6,LEFT=32.5,TOP=8,ROWS=128,st={after:true,n:10},host=document.getElementById('yards'),bar=el('div','bar'),grid=el('div','grid yards');
+ const X=6,LEFT=32.5,TOP=22,ROWS=128,st={after:true,n:10},host=document.getElementById('yards'),bar=el('div','bar'),grid=el('div','grid yards');
  host.append(el('h2','','마당'),bar,grid);
  const paint=(c,d,b)=>{const g=c.getContext('2d'),col=st.after?{...b.colors,...b.after}:b.colors,af=st.after;
   b.rows.slice(TOP,TOP+ROWS).forEach((r,y)=>[...r].forEach((k,x)=>{g.fillStyle=col[k];g.fillRect((x-LEFT)*X,y*X,X,X)}));
   const ox=(b.anchor[0]-d.anchor[0]-LEFT)*X,oy=(b.anchor[1]-d.anchor[1]-TOP)*X;draw(g,cells(d,{state:af?'after':'before'}),X,ox,oy);
-  if(af)d.seats.slice(0,Math.min(st.n,10)).forEach(([x,y],i)=>face(g,d,i,ox+x*X,oy+y*X,X/2));
-  // 공개 전에는 모두 바닥에 서고, 공개 후에는 열 명 뒤가 바닥에 선다
-  const from=af?10:0,rest=Math.max(0,st.n-from),show=rest>(af?5:10)?(af?4:8):rest;
-  [[32,127],[20,127],[44,127],[7,127],[32,115],[20,114],[44,114],[7,115],[58,115],[58,127]].slice(0,show).map((p,i)=>[p,i]).sort((a,b)=>a[0][1]-b[0][1]).forEach(([[cx,fy],i])=>{const f=D.people[from+i].small,x=(cx-4)*X-3,y=(fy-f.h)*X;
-   g.fillStyle='rgba(40,30,70,.22)';g.fillRect(x+9,fy*X-6,f.w*X-18,9);f.out.forEach(([p,q,k])=>{g.fillStyle=k;g.fillRect(x+p*X,y+q*X,X,X)})});
-  if(rest>show){const x=294,y=(118-TOP)*X,w=90;g.fillStyle='#8A5A2B';g.fillRect(x+w/2-6,y+30,12,20);g.fillStyle='#1B1530';g.fillRect(x-3,y-3,w+6,36);g.fillStyle='#F0CF9A';g.fillRect(x,y,w,30);g.fillStyle='#1B1530';g.font='bold 14px Galmuri11,sans-serif';g.textAlign='center';g.fillText('함께한 '+st.n+'명',x+w/2,y+20)}
+  // 열 명까지 오브제 앞 바닥에 두 줄로 선다. 둘레의 밝은 선이 사람을 바닥에서 떼어 놓는다
+  const n=Math.min(st.n,10),back=n>5?Math.floor(n/2):0;
+  D.people.slice(0,n).forEach(({small:f},i)=>{const front=i>=back,k=front?n-back:back,x=Math.round(195+((front?i-back:i)-(k-1)/2)*74.4-f.w*X/2),y=((n>5&&!front?122:n>5?138:132)-TOP-f.h)*X,has=new Set(f.out.map(q=>q[0]+','+q[1]));
+   g.fillStyle='rgba(30,22,60,.28)';g.fillRect(x+X,y+f.h*X-3,(f.w-2)*X,9);g.fillStyle='#FFF9EE';
+   f.out.forEach(([p,q])=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{if(!has.has((p+a)+','+(q+b)))g.fillRect(x+p*X+a*3,y+q*X+b*3,X,X)}));
+   f.out.forEach(([p,q,k])=>{g.fillStyle=k;g.fillRect(x+p*X,y+q*X,X,X)})});
+  // 공개 후에는 팻말이 늘 있다. 팻말은 [함께한 사람], 오브제는 모두의 답을 연다
+  if(af){const w=104,x=195-w/2,y=(141-TOP)*X;g.fillStyle='#1B1530';g.fillRect(x-3,y-3,w+6,36);g.fillStyle='#F0CF9A';g.fillRect(x,y,w,30);g.fillStyle='#1B1530';g.font='bold 14px Galmuri11,sans-serif';g.textAlign='center';g.fillText('함께한 '+st.n+'명',195,y+20)}
   g.font='bold 18px Galmuri11,sans-serif';g.textAlign='left';[[2,'#1B1530'],[0,'#FFFFFF']].forEach(([k,q])=>{g.fillStyle=q;g.fillText('←  우리의 시즌',16+k,34+k)})};
  const all=D.yards.map(([d,b])=>{const f=el('figure'),c=el('canvas');c.width=390;c.height=ROWS*X;c.setAttribute('role','img');c.setAttribute('aria-label',D.blind?'마당':d.names[0]+', '+b.names[0]);f.append(c);if(!D.blind)f.append(el('figcaption','',d.names[0]+' · '+b.names[0]));grid.append(f);return()=>paint(c,d,b)});
  const go=()=>{bar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.on()));all.forEach(f=>f())};
@@ -133,7 +129,7 @@ const list=document.getElementById('list');
 const head=(d,k)=>{const h=el('div','head');h.append(el('span','no',k+1));if(!D.blind)h.append(el('h3','',d.names[0]),el('span','sub',d.names.slice(1).join(', ')));return h};
 const se=D.items.map((d,k)=>[d,k]).filter(([d])=>d.kind==='season-object'),ro=D.items.map((d,k)=>[d,k]).filter(([d])=>d.kind.startsWith('room-'));
 if(se.length){list.append(el('h2','','시즌 오브제'));se.forEach(([d,k])=>{const b=el('section','season');b.append(head(d,k));const r=el('div','row');
- r.append(pic(d,{state:'empty'},2,d.states.before.length?'처음':'공개 전'),...(d.states.before.length?[pic(d,{state:'before'},2,'공개 전')]:[]),pic(d,{state:'after'},2,'공개 후'),pic(d,{state:'after',n:10},4,'얼굴 열 명'));
+ r.append(pic(d,{state:'empty'},2,d.states.before.length?'처음':'공개 전'),...(d.states.before.length?[pic(d,{state:'before'},2,'공개 전')]:[]),pic(d,{state:'after'},2,'공개 후'),pic(d,{state:'after'},4,'공개 후, 크게'));
  if(!D.blind)r.append(pic(d,{state:'after',pal:'night',pattern:'dots'},2,'밤 색'),pic(d,{state:'after',pal:'berry',pattern:'stripe'},2,'딸기 색'));
  r.append(pic(d,{keep:1},2,'방 안 기념품'),pic(d,{keep:1},1,'목록 기념품'));b.append(r);list.append(b)})}
 if(ro.length){list.append(el('h2','','방 물건'));const gr=el('div','grid');ro.forEach(([d,k])=>{const b=el('section','item'),a=el('div','art');a.append(pic(d,{},d.size[0]>60?2:3),pic(d,{},1));b.append(a,head(d,k));if(!D.blind)b.append(el('span','sub',d.part||d.slot?D.part[d.part||d.slot]+(d.turn?' · '+D.turn[d.turn]:''):D.category[d.category]+' · '+D.place[d.place]+(d.turn?' · '+D.turn[d.turn]:'')));gr.append(b)});list.append(gr)}
