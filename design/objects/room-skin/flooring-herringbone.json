@@ -1,0 +1,28 @@
+{
+  "id": "flooring-herringbone",
+  "names": ["빗살 나무 바닥", "지그재그 나무 바닥"],
+  "kind": "room-skin",
+  "part": "flooring",
+  "size": [18, 18],
+  "colors": { "K": "#8A5A34", "A": "#D9A56C", "B": "#C98F55" },
+  "rows": [
+    "KAAAAAAAAKAAAAAAAK",
+    "KAAAAAAAKKAAAAAAAA",
+    "KAAAAAAKBKKAAAAAAA",
+    "KAAAAAKBBKBKAAAAAA",
+    "KAAAAKBBBKBBKAAAAA",
+    "KAAAKBBBBKBBBKAAAA",
+    "KAAKBBBBBKBBBBKAAA",
+    "KAKBBBBBBKBBBBBKAA",
+    "KKBBBBBBBKBBBBBBKA",
+    "KBBBBBBBBKBBBBBBBK",
+    "KBBBBBBBKKBBBBBBBB",
+    "KBBBBBBKAKKBBBBBBB",
+    "KBBBBBKAAKAKBBBBBB",
+    "KBBBBKAAAKAAKBBBBB",
+    "KBBBKAAAAKAAAKBBBB",
+    "KBBKAAAAAKAAAAKBBB",
+    "KBKAAAAAAKAAAAAKBB",
+    "KKAAAAAAAKAAAAAAKB"
+  ]
+}

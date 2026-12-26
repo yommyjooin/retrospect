@@ -1,0 +1,29 @@
+{
+  "id": "sewing-machine",
+  "names": ["민트 재봉틀", "작은 재봉틀"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 17],
+  "anchor": [9, 14],
+  "colors": { "K": "#2B1A3A", "A": "#E8485A", "B": "#A9D8C8", "C": "#5BA896", "D": "#F5C842", "E": "#3F7A6E", "F": "#8A5A2B", "G": "#D9DDEB", "H": "#FFC9DA", "I": "#F79AB6", "J": "#C98A4E" },
+  "rows": [
+    "........KK...........",
+    ".......KAAK..........",
+    "..KKKKKKAAKKKKKK.....",
+    ".KBBBBBBBBBBBBBBKKK..",
+    ".KCCCCCCCCCCCCCCDDDK.",
+    ".KCCCCCDDDDCCCCDDDDDK",
+    ".KEEEECCCCCCCCCDFFDDK",
+    ".KEEEEKKKKKKEEEDDFDDK",
+    ".KEEEEK....KEEEDDDDDK",
+    ".KEEEEK....KEEEEKKKK.",
+    ".KKGKKKK...KEEEEK....",
+    "KHHHHHHHK..KEEEEK....",
+    "KIIIIIIIKKKKEEEEKK...",
+    "KJJJJJJJJJJJJJJJJJK..",
+    "KFFFFFFFFFFFFFFFFFK..",
+    "KFFFFFFFFFFFFFFFFFK..",
+    ".KKKKKKKKKKKKKKKKK..."
+  ]
+}

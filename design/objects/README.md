@@ -251,3 +251,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `candle` 작은 촛불 — 조명, 탁자 위
 - `easel` 그림 이젤 — 작은 소품
 - `gumball` 알록달록 껌볼 기계 — 작은 소품
+
+### 묶음 11 (2026-12-26)
+
+- `teacup` 김이 나는 찻잔 — 담기. 공개 후 김과 하트가 오른다
+- `umbrella` 비 갠 날의 우산 — 걸기. 공개 후 무지개가 뜬다
+- `wallpaper-wave` 파도 무늬 벽지 — 벽지
+- `flooring-herringbone` 빗살 나무 바닥 — 바닥
+- `curtain-gingham` 분홍 체크 커튼 — 커튼
+- `window-sunset` 노을 바다 창 — 창밖 풍경
+- `table-drum` 빨간 북 상 — 상 자리
+- `coat-rack` 외투 걸린 옷걸이 — 가구
+- `duck` 노란 아기 오리 — 동물 친구
+- `cuckoo-clock` 뻐꾸기시계 — 벽 장식
+- `sewing-machine` 민트 재봉틀 — 작은 소품, 탁자 위
+- `tulip-vase` 튤립 꽃병 — 작은 소품, 탁자 위

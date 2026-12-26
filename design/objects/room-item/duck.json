@@ -1,0 +1,30 @@
+{
+  "id": "duck",
+  "names": ["노란 아기 오리", "아기 오리"],
+  "kind": "room-item",
+  "category": "animal",
+  "place": "floor",
+  "size": [20, 17],
+  "anchor": [9, 15],
+  "footprint": [0.33, 0.22],
+  "colors": { "K": "#2B1A3A", "A": "#FFF3A0", "B": "#F5D23C", "C": "#FF8A1F", "D": "#F79AB6", "E": "#E8B92E", "F": "#D9A21B" },
+  "rows": [
+    "...........KKKK.....",
+    "..........KAAABK....",
+    ".........KAAABBBK...",
+    "........KAAABKKBBK..",
+    "........KAABBKKBBKK.",
+    "........KABBBBBBCCCK",
+    ".KK...KKKBBDDBBBCCK.",
+    "KBBKKKAAAABBBBBBKK..",
+    "KBBBBAAABBBBBBBK....",
+    ".KBBEEEEEEBBBBBK....",
+    ".KBBEEEEEEEBBBBK....",
+    ".KBBEEEEEEEBBBBBK...",
+    ".KBBBEEEEEBBBBBK....",
+    "..KBBBBBBBBBBBBK....",
+    "...KFFFFFFFFFFK.....",
+    "....KKFFFFFFKK......",
+    "......KKKKKK........"
+  ]
+}
