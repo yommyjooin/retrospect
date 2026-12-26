@@ -20,11 +20,12 @@ PLACES = ("floor", "wall", "table", "window")
 COMMON = {"id", "names", "kind", "size", "colors", "rows", "anchor"}
 FIELDS = {
     "season-object": COMMON | {"method", "axis", "zones", "backdrop", "seats", "states", "keepsake"},
-    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow", "turn", "swap", "back"},
+    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow", "turn", "faces", "swap", "back"},
     "room-skin": COMMON | {"part"},
     "yard-backdrop": COMMON | {"after"},
 }
-OPTIONAL = {"glow", "footprint", "slot", "turn", "swap", "back"}
+OPTIONAL = {"glow", "footprint", "slot", "turn", "faces", "swap", "back"}
+BACK_GAP = 2  # 앞뒤 그림에서 기준점 아래 길이의 차이(칸)
 TURNS = ("back", "flip")  # back: 앞뒤 그림과 좌우 뒤집기로 네 방향, flip: 좌우만. 적지 않으면 돌리지 않는다
 PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
 SLOTS = {"shelf": "furniture", "table": "furniture", "seat": "furniture", "rug": "floor"}  # 기본 가구와 러그가 있던 자리 → 그 자리에 오는 종류
@@ -228,19 +229,26 @@ def turn(d, used):
         err.append(f"turn: {d['turn']!r}는 {TURNS} 가운데 하나고, 바닥이나 탁자 위의 물건에만 적는다")
     if ("back" in d) != (d.get("turn") == "back"):
         err.append("back: turn이 back인 물건에만, 그리고 꼭 있어야 한다")
+    if ("faces" in d) != ("back" in d) or d.get("faces", "left") not in ("left", "right"):
+        err.append("faces: 네 방향 물건에만 left나 right를 적는다")
     if "back" in d:
         b = d["back"]
         err += grid(b["rows"], b["size"], d["colors"], "back")
         used |= set("".join(b["rows"]))
-        if not any(set(r) - {"."} for r in b["rows"]) or b["rows"] == d["rows"]:
+        if not any(set(r) - {"."} for r in b["rows"]) or b["rows"] in (d["rows"], [r[::-1] for r in d["rows"]]):
             err.append("back: 뒷모습이 비었거나 앞모습과 같다")
-        if not (0 <= b["anchor"][0] <= b["size"][0] and 0 <= b["anchor"][1] <= b["size"][1]):
-            err.append("back: 기준점이 그림 밖")
-        if b["size"][0] > FLOOR_MAX[0] or b["size"][1] > FLOOR_MAX[1]:
-            err.append(f"back: 바닥에 크다: {b['size']}")
+        most = TABLE_MAX if d["place"] == "table" else FLOOR_MAX
+        if b["size"][0] > most[0] or b["size"][1] > most[1]:
+            err.append(f"back: 크다: {b['size']}, {most[0]}x{most[1]}칸까지다")
+        if len(b["anchor"]) != 2 or any(type(v) is not int for v in b["anchor"]) or not (0 <= b["anchor"][0] <= b["size"][0] and 0 <= b["anchor"][1] <= b["size"][1]):
+            err.append("back: 기준점은 그림 안의 정수 둘이다")
+        elif abs((d["size"][1] - d["anchor"][1]) - (b["size"][1] - b["anchor"][1])) > BACK_GAP:
+            err.append(f"back: 돌릴 때 자리가 튄다. 기준점 아래가 앞은 {d['size'][1] - d['anchor'][1]}칸, 뒤는 {b['size'][1] - b['anchor'][1]}칸이다")
     if "swap" in d:
+        if not isinstance(d["swap"], list) or not all(isinstance(p, str) for p in d["swap"]):
+            return err + ["swap: 글자 둘씩의 배열이어야 한다"]
         letters = "".join(d["swap"])
-        if "turn" not in d or not d["swap"] or any(len(p) != 2 for p in d["swap"]) or len(set(letters)) != len(letters) or set(letters) - set(d["colors"]):
+        if "turn" not in d or not d["swap"] or any(len(p) != 2 or d["colors"].get(p[0]) == d["colors"].get(p[1]) for p in d["swap"]) or len(set(letters)) != len(letters) or set(letters) - set(d["colors"]):
             err.append(f"swap: {d['swap']}는 colors에 있는 글자 둘씩의 짝이고, 한 글자는 한 번만 쓴다. turn이 있어야 한다")
     return err
 
@@ -373,6 +381,9 @@ def self_test():
         "bad-back-same.json": "back:",
         "bad-back-price.json": "모르는 값: back.price",
         "bad-swap.json": "swap:",
+        "bad-swap-shape.json": "swap:",
+        "bad-back-jump.json": "back: 돌릴 때",
+        "bad-faces.json": "faces:",
         "bad-seat-air.json": "얼굴 자리가 허공",
         "bad-seat-outside.json": "얼굴 자리가 그림 밖",
         "bad-seat-overlap.json": "얼굴 자리 겹침",

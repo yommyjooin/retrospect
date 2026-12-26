@@ -18,4 +18,4 @@ python design/tools/objects_check.py --self-test            # objects_fixtures/�
 python design/tools/objects_preview.py -o /tmp/objects.html # 미리보기 한 장(node 22.18 이상 필요)
 python design/tools/objects_preview.py -o /tmp/objects.html --sizes chair-red,puppy # 방 안 크기로 나란히 세우기
 ```
-점검 항목: 줄 길이, 모르는 색 글자, 구역 겹침, 기준점, 같은 id, 얼굴 자리(`seats`)의 수·겹침·허공, 배경 이름(`backdrop`), 공개 전과 후가 다른지, 마당 배경의 크기·빈 칸·위쪽 밝기·공개 후 색, 벽지·바닥의 크기와 빈 칸, 기본 가구 자리(`slot`), 돌리는 법(`turn`, `back`, `swap`), 탁자 위 물건의 크기. 형식은 `../objects/README.md`.
+점검 항목: 줄 길이, 모르는 색 글자, 구역 겹침, 기준점, 같은 id, 얼굴 자리(`seats`)의 수·겹침·허공, 배경 이름(`backdrop`), 공개 전과 후가 다른지, 마당 배경의 크기·빈 칸·위쪽 밝기·공개 후 색, 벽지·바닥의 크기와 빈 칸, 기본 가구 자리(`slot`), 돌리는 법(`turn`, `faces`, `back`, `swap`), 탁자 위 물건의 크기. 형식은 `../objects/README.md`.

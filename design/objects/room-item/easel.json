@@ -5,6 +5,7 @@
   "category": "small",
   "place": "floor",
   "turn": "back",
+  "faces": "left",
   "size": [28, 53],
   "anchor": [15, 45],
   "footprint": [1.5, 0.8],

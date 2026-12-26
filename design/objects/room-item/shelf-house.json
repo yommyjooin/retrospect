@@ -5,6 +5,7 @@
   "category": "furniture",
   "place": "floor",
   "turn": "back",
+  "faces": "right",
   "slot": "shelf",
   "size": [42, 66],
   "anchor": [21, 56],

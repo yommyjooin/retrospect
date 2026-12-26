@@ -8,6 +8,7 @@
  "category": "furniture",
  "place": "floor",
  "turn": "back",
+ "faces": "left",
  "size": [
   26,
   43

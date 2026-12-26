@@ -5,6 +5,7 @@
   "category": "furniture",
   "place": "floor",
   "turn": "back",
+  "faces": "left",
   "size": [53, 45],
   "anchor": [26, 32],
   "footprint": [2.25, 1.15],
