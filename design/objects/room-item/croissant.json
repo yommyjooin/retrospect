@@ -1,0 +1,30 @@
+{
+  "id": "croissant",
+  "names": ["겹겹이 바삭한 크루아상", "크루아상"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 18],
+  "anchor": [11, 15],
+  "colors": { "K": "#2B1A3A", "A": "#FFE4AE", "B": "#A9622A", "C": "#F6C070", "D": "#E09A44" },
+  "rows": [
+    ".......KKK...........",
+    "....KKKAABKKK........",
+    "..KKCCAABAAAAKK......",
+    ".KCCCCCBAAAABBAKK....",
+    ".KCCCCBCCCCBABAAAK...",
+    "KDDCCBCCCCBCCBAAABK..",
+    "KDDDBCCCCBCCCBCAABAK.",
+    "KDDBDDDCBCCCCBCCCBAK.",
+    "KDBDDDDBDDCCCBCCCBCCK",
+    "KBDDDDBDDDDDCBCCBCCCK",
+    "KDDDDBDDDDDDDBCCBCCCK",
+    ".KKDKKKKKDDDDBDDBCCCK",
+    "...K.....KKDDBDDBDDCK",
+    "...........KBBDDBDDDK",
+    "............KDDDBDDK.",
+    "............KDDDBDDK.",
+    ".............KDDBKK..",
+    "..............KKK...."
+  ]
+}

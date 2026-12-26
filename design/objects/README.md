@@ -635,3 +635,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `surfboard` 벽에 건 여름 서핑보드 — 벽 장식
 - `wallpaper-cactus` 꼬마 선인장 벽지 — 벽지
 - `flooring-pebble` 동글동글 조약돌 바닥 — 바닥
+
+### 묶음 32 (2026-12-26)
+
+- `castle` 다리가 내려오는 언덕 위 성 — 꽂기. 세로로 세 칸. 공개 후 성문이 열려 다리가 내려오고 창에 불이 켜진다 (배경 `windy-hill`)
+- `beanstalk` 하늘까지 자라는 콩나무 — 걸기. 세로로 세 칸. 공개 후 새싹이 자라 구름 위의 작은 집에 닿는다 (배경 `after-rain`)
+- `stained-glass` 빛이 드는 색유리 창 — 꽂기. 세로로 세 칸. 공개 후 어둡던 유리에 색과 빛이 든다 (배경 `town`)
+- `pool-table` 딱 소리 나는 당구대 — 가구, 네 방향
+- `phone-booth` 동전 넣는 빨간 공중전화 — 가구, 네 방향
+- `chess-table` 한 수 고민하는 체스 탁자 — 가구, 네 방향
+- `tiger` 줄무늬 꼬리 세운 호랑이 — 동물 친구, 좌우만
+- `swan` 목이 우아한 하얀 백조 — 동물 친구, 좌우만
+- `croissant` 겹겹이 바삭한 크루아상 — 작은 소품, 탁자 위
+- `microphone` 한 곡 부르는 마이크 — 작은 소품, 탁자 위
+- `life-ring` 바다를 지키는 구명튜브 — 벽 장식
+- `wallpaper-ribbon` 살랑살랑 리본 벽지 — 벽지
+- `flooring-daisy` 데이지 꽃 흩뿌린 바닥 — 바닥
