@@ -1,0 +1,505 @@
+// 화면을 떠난 뒤에 온 답 요청의 결과(#454 QA 2·3·4·5). 명세: 03-answer.md "보내는 중의 뒤로"와 거절 줄.
+// 늦은 결과는 사람을 다른 곳으로 옮기지 않고, 온 때 있는 화면에 한 번만 말하고, 다른 계정에게는 말하지 않는다.
+import { expect, test, type Page } from "@playwright/test";
+import { settle, trackApi } from "../auth-late-check/helpers";
+import {
+  B_TITLE,
+  addAccounts,
+  logInAsB,
+  logOutFromMore,
+  type Accounts,
+} from "../diary/accounts";
+import type { FakeApi } from "../diary/fake-api";
+import {
+  B1,
+  B2,
+  DIARY_PATH,
+  LAST_VISIBLE,
+  Q1,
+  Q2,
+  Q3,
+  QS1,
+  ROW_DELETE,
+  ROW_EDIT,
+  ROW_LEAVE_AGAIN,
+  T_SOLO,
+  T_YEAR_END,
+  chooseAction,
+  cover,
+  openDiary,
+  solo,
+  tabItem,
+  yearEnd,
+} from "../diary/helpers";
+import { q } from "../flow-02/fake-api";
+import { phoneLogin } from "../flow-01c/helpers";
+import { watch } from "../login-change/helpers";
+import { logoutRow, logoutSheet, sheetConfirm } from "../more-logout/helpers";
+import { browserBack, toastExactly } from "../my-answer/helpers";
+import {
+  AGAIN,
+  E401,
+  E404,
+  E500,
+  EDIT,
+  EDITED,
+  REMOVE,
+  TO_PRIVATE,
+  answerEnds,
+  deviceHas,
+  expectIdle,
+  idleButton,
+  letFramesPass,
+  line,
+  paper,
+  pressNow,
+  questionSheet,
+  sending,
+  wireAnswers,
+  wireEach,
+  writer,
+  type HeldAnswer,
+  type Outcome,
+  type Wire,
+} from "./helpers";
+
+test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+
+const MORE = "/more";
+const SECOND = "둘째 답에 이어 쓴 귤 이야기";
+/** 답 요청의 결과를 말하는 어떤 글이든 */
+const TOLD = {
+  성공: "남겼어요|지웠어요|나만 봐요",
+  실패: "못했어요",
+  거절: "답 받기를 멈췄어요|이미 있어요|이제 없어요|바꿀 수 없어요",
+  "로그인 시트": "휴대폰 번호로 로그인",
+};
+const pathname = (page: Page) => new URL(page.url()).pathname;
+
+/** 결과를 놓고, 그것이 부른 요청과 그리기가 끝날 때까지 */
+async function land(page: Page, wire: Wire, outcome: Outcome): Promise<void> {
+  const tracker = trackApi(page);
+  const got = answerEnds(page, outcome);
+  wire.release(outcome);
+  await got;
+  await settle(page, tracker);
+  await letFramesPass(page);
+}
+
+/** 다이어리 첫 답의 고치기를 보내는 중 뒤로 나가 시즌 안 화면에 있다 */
+async function leftWhileSaving(
+  page: Page,
+): Promise<{ api: FakeApi; wire: Wire }> {
+  const api = await openDiary(page, { seasons: [yearEnd()] });
+  await chooseAction(page, Q1, ROW_EDIT);
+  await expect(paper(page)).toHaveValue(B1);
+  await paper(page).fill(EDITED);
+  const wire = await wireAnswers(page);
+  wire.hold();
+  await pressNow(page, EDIT, wire);
+  await browserBack(page);
+  await expect(paper(page)).toHaveCount(0);
+  return { api, wire };
+}
+
+async function goMore(page: Page): Promise<void> {
+  await tabItem(page, "더보기").click();
+  await expect.poll(() => pathname(page)).toBe(MORE);
+}
+
+/** 이 글이 새로 나타난 수를 센다(같은 문서 안) */
+async function countSaid(
+  page: Page,
+  text: string,
+): Promise<() => Promise<number>> {
+  await page.evaluate((want) => {
+    const w = window as unknown as { __said454: number };
+    w.__said454 = 0;
+    let on = false;
+    const check = () => {
+      const now = Array.from(
+        document.querySelectorAll('[role="status"], [role="alert"]'),
+      ).some((el) => el.textContent.includes(want));
+      if (now && !on) w.__said454 += 1;
+      on = now;
+    };
+    new MutationObserver(check).observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }, text);
+  return () =>
+    page.evaluate(() => (window as unknown as { __said454: number }).__said454);
+}
+
+// ----- 다이어리: 떠난 화면이 사람을 옮기지 않는다 -----
+
+test("diary_last_answer_deleted_after_back_stays_on_the_season_list", async ({
+  page,
+}) => {
+  await openDiary(
+    page,
+    { seasons: [solo([{ question: QS1, body: "하나뿐인 답" }]), yearEnd()] },
+    T_SOLO,
+  );
+  await chooseAction(page, QS1, ROW_DELETE);
+  const wire = await wireAnswers(page);
+  wire.hold();
+  await pressNow(page, REMOVE, wire);
+  await browserBack(page);
+  await expect(cover(page, T_SOLO)).toBeVisible();
+  expect(pathname(page)).toBe(DIARY_PATH);
+  const said = await countSaid(page, REMOVE.done);
+  await land(page, wire, "server");
+  await expect(cover(page, T_SOLO)).toHaveCount(0);
+  await expect(cover(page, T_YEAR_END)).toBeVisible();
+  expect(pathname(page), "앱 밖이나 다른 화면으로 가지 않는다").toBe(
+    DIARY_PATH,
+  );
+  expect(await said()).toBe(1);
+});
+
+test("diary_not_found_of_the_first_answer_does_not_close_the_writer_of_another_answer", async ({
+  page,
+}) => {
+  const { api, wire } = await leftWhileSaving(page);
+  await chooseAction(page, Q2, ROW_EDIT);
+  await expect(paper(page)).toHaveValue(B2);
+  await paper(page).fill(SECOND);
+  await expect.poll(() => deviceHas(page, SECOND)).toBe(true);
+  const at = page.url();
+  const s = api.season(T_YEAR_END);
+  s.answers.splice(s.answers.indexOf(api.answer(Q1)), 1);
+  await land(page, wire, E404);
+  await expect(paper(page)).toHaveValue(SECOND);
+  await expect(paper(page)).toBeEditable();
+  await expectIdle(page, EDIT);
+  expect(page.url()).toBe(at);
+  expect(await deviceHas(page, SECOND)).toBe(true);
+});
+
+for (const e of [
+  { id: "not_found", outcome: E404 },
+  {
+    id: "season_deleted",
+    outcome: { status: 409, error: "season_deleted" },
+  },
+  { id: "unauthorized", outcome: E401 },
+] as const)
+  test(`diary_${e.id}_on_another_tab_is_not_moved_by_the_left_screen_and_opens_nothing`, async ({
+    page,
+  }) => {
+    const { api, wire } = await leftWhileSaving(page);
+    await goMore(page);
+    if (e.id === "not_found") {
+      const s = api.season(T_YEAR_END);
+      s.answers.splice(s.answers.indexOf(api.answer(Q1)), 1);
+    } else if (e.id === "season_deleted")
+      api.season(T_YEAR_END).is_deleted = true;
+    await land(page, wire, e.outcome);
+    if (e.id === "unauthorized") {
+      // 떠난 화면은 옮기지 않는다. 지금 있는 더보기의 세션 규칙(12절 401: 웹 첫 주소)은 막지 않는다. 문장은 누른 것의 5xx 문장
+      expect([MORE, "/"]).toContain(pathname(page));
+      await expect(toastExactly(page, EDIT.failed)).toBeVisible();
+    } else expect(pathname(page)).toBe(MORE);
+    await expect(
+      page.getByRole("dialog").or(page.getByRole("alertdialog")),
+    ).toHaveCount(0);
+    expect(wire.sent).toHaveLength(1);
+  });
+
+// ----- 늦은 토스트: 온 때 있는 화면에 바로 한 번. 여럿이면 온 차례로 하나씩 -----
+
+const LATE = [
+  { id: "success", outcome: "server", text: EDIT.done },
+  { id: "server_error", outcome: E500, text: EDIT.failed },
+  { id: "cut", outcome: "cut", text: EDIT.unsure },
+] as const;
+
+async function goDiary(page: Page): Promise<void> {
+  await tabItem(page, "다이어리").click();
+  await expect(cover(page, T_YEAR_END)).toBeVisible();
+}
+
+/** 시계를 멈춘다. 토스트가 저절로 사라지지 않는다 */
+async function stopClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 100);
+}
+
+/** 멈춘 시계를 아주 천천히(진짜 시간보다 느리게) 돌리면서 이 일을 한다. 토스트가 그사이 끝나지 않는다 */
+async function slowly(page: Page, act: () => Promise<void>): Promise<void> {
+  const state = { done: false };
+  const doing = act().finally(() => {
+    state.done = true;
+  });
+  while (!state.done) await page.clock.runFor(10);
+  await doing;
+}
+
+/** 이 토스트가 사라질 때까지 시계를 돌린다 */
+async function untilGone(page: Page, text: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(250);
+      return toastExactly(page, text).count();
+    })
+    .toBe(0);
+}
+
+for (const screen of [
+  { id: "season_tab", tab: "시즌", path: "/seasons" },
+  { id: "more", tab: "더보기", path: MORE },
+])
+  for (const e of LATE)
+    test(`diary_${e.id}_that_arrives_on_${screen.id}_is_told_there_once_and_not_again_in_the_diary`, async ({
+      page,
+    }) => {
+      const { wire } = await leftWhileSaving(page);
+      await tabItem(page, screen.tab).click();
+      await expect.poll(() => pathname(page)).toBe(screen.path);
+      const said = await countSaid(page, e.text);
+      await land(page, wire, e.outcome);
+      await expect(toastExactly(page, e.text)).toBeVisible();
+      expect(pathname(page)).toBe(screen.path);
+      await page.clock.runFor(10_000);
+      await expect(toastExactly(page, e.text)).toHaveCount(0);
+      await goDiary(page);
+      await page.clock.runFor(1_000);
+      await letFramesPass(page);
+      expect(await said(), "한 번만 말한다").toBe(1);
+    });
+
+/** 시즌 안 화면에서 이 답들의 고치기를 보내는 중 더보기로 떠난다 */
+async function leaveForMore(
+  page: Page,
+  held: HeldAnswer[],
+  edits: readonly (readonly [question: string, text: string])[],
+): Promise<void> {
+  for (const [question, text] of edits) {
+    const before = held.length;
+    await chooseAction(page, question, ROW_EDIT);
+    await paper(page).fill(text);
+    await idleButton(page, EDIT).click();
+    await expect.poll(() => held.length).toBe(before + 1);
+    await browserBack(page);
+    await expect(paper(page)).toHaveCount(0);
+  }
+  await goMore(page);
+}
+
+async function twoLeftForMore(page: Page): Promise<HeldAnswer[]> {
+  await openDiary(page, { seasons: [yearEnd()] });
+  const held = await wireEach(page);
+  await leaveForMore(page, held, [
+    [Q1, EDITED],
+    [Q2, SECOND],
+  ]);
+  return held;
+}
+
+/** 멈춘 시계에서는 rAF도 멈춰 `settle`이 끝나지 않는다. 요청이 끝나기를 기다리고 시계를 조금씩(모두 0.1초) 돌린다 */
+async function landHeld(
+  page: Page,
+  one: HeldAnswer | undefined,
+  outcome: Outcome,
+): Promise<void> {
+  if (!one) throw new Error("붙잡은 요청이 없다");
+  const tracker = trackApi(page);
+  const got = answerEnds(page, outcome);
+  one.release(outcome);
+  await got;
+  for (let i = 0; i < 5; i += 1) {
+    await page.clock.runFor(20);
+    await expect.poll(() => tracker.inFlight()).toBe(0);
+  }
+}
+
+test("two_late_results_are_told_one_after_another_in_the_order_they_came", async ({
+  page,
+}) => {
+  const held = await twoLeftForMore(page);
+  await stopClock(page);
+  // 나중에 보낸 둘째가 먼저 왔다
+  await landHeld(page, held[1], "cut");
+  await landHeld(page, held[0], "server");
+  const next = toastExactly(page, EDIT.done);
+  await expect(toastExactly(page, EDIT.unsure)).toBeVisible();
+  await expect(next, "앞 글이 끝난 뒤에 보인다").toHaveCount(0);
+  await untilGone(page, EDIT.unsure);
+  await page.clock.runFor(500);
+  await expect(next).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(next).toHaveCount(0);
+});
+
+/** 이 토스트가 보인 동안(가짜 시계로 잰 0.25초 걸음 수). 1초 동안 없으면 끝난 것으로 본다 */
+async function stepsVisible(page: Page, text: string): Promise<number> {
+  await expect(toastExactly(page, text)).toBeVisible();
+  let steps = 0;
+  let gone = 0;
+  while (gone < 4 && steps < 200) {
+    await page.clock.runFor(250);
+    if ((await toastExactly(page, text).count()) > 0) {
+      steps += 1;
+      gone = 0;
+    } else gone += 1;
+  }
+  return steps;
+}
+
+test("two_late_results_with_the_same_words_are_told_twice", async ({
+  page,
+}) => {
+  await openDiary(page, { seasons: [yearEnd()] });
+  const held = await wireEach(page);
+  // 견줄 값: 같은 글 하나가 보이는 동안
+  await leaveForMore(page, held, [[Q1, EDITED]]);
+  await landHeld(page, held[0], "server");
+  const one = await stepsVisible(page, EDIT.done);
+  await goDiary(page);
+  await cover(page, T_YEAR_END).click();
+  await leaveForMore(page, held, [
+    [Q1, "한 번 더 고친 글"],
+    [Q2, SECOND],
+  ]);
+  await landHeld(page, held[1], "server");
+  await landHeld(page, held[2], "server");
+  const both = await stepsVisible(page, EDIT.done);
+  expect(one).toBeGreaterThan(0);
+  expect(both, "하나로 줄이지 않는다").toBeGreaterThan(one * 1.5);
+});
+
+test("a_late_result_waits_until_the_toast_of_that_screen_ends", async ({
+  page,
+}) => {
+  await openDiary(page, { seasons: [yearEnd()] });
+  const held = await wireEach(page);
+  await chooseAction(page, Q1, ROW_EDIT);
+  await paper(page).fill(EDITED);
+  await idleButton(page, EDIT).click();
+  await expect.poll(() => held.length).toBe(1);
+  await browserBack(page);
+  await expect(paper(page)).toHaveCount(0);
+  await chooseAction(page, Q3, ROW_LEAVE_AGAIN);
+  await expect.poll(() => held.length).toBe(2);
+  await stopClock(page);
+  await landHeld(page, held[1], "server");
+  await expect(toastExactly(page, AGAIN.done)).toBeVisible();
+  await landHeld(page, held[0], "cut");
+  await expect(toastExactly(page, AGAIN.done)).toBeVisible();
+  await expect(toastExactly(page, EDIT.unsure)).toHaveCount(0);
+  await untilGone(page, AGAIN.done);
+  await page.clock.runFor(500);
+  await expect(toastExactly(page, EDIT.unsure)).toBeVisible();
+});
+
+for (const how of ["reload", "logout"] as const)
+  test(`a_result_still_waiting_is_thrown_away_after_${how}`, async ({
+    page,
+  }) => {
+    const acc: Accounts = { who: "A", bDiaryCalls: 0 };
+    addAccounts(await openDiary(page, { seasons: [yearEnd()] }), acc);
+    const held = await wireEach(page);
+    await leaveForMore(page, held, [
+      [Q1, EDITED],
+      [Q2, SECOND],
+    ]);
+    if (how === "logout") {
+      // 창을 먼저 열어 둔다: 나가는 동안 앞 토스트가 저절로 끝나지 않는다
+      await logoutRow(page).click();
+      await expect(logoutSheet(page)).toBeVisible();
+    }
+    await stopClock(page);
+    await landHeld(page, held[0], "server");
+    await landHeld(page, held[1], "cut");
+    await expect(toastExactly(page, EDIT.done)).toBeVisible();
+    await expect(toastExactly(page, EDIT.unsure)).toHaveCount(0);
+    // 나가기 전부터 본다: 지금 문서와, 새로 열리는 문서
+    const waiting = { "기다리던 글": EDIT.unsure };
+    const seenHere = await watch(page, waiting);
+    const seenNext = await watch(
+      page,
+      { ...waiting, "기다리던 글(새 문서)": EDIT.unsure },
+      { fromStart: true },
+    );
+    if (how === "reload") {
+      await page.reload();
+      await expect(tabItem(page, "다이어리")).toBeVisible();
+    } else {
+      await sheetConfirm(page).click();
+      await slowly(page, () => expect(phoneLogin(page)).toBeVisible());
+    }
+    await page.clock.resume();
+    if (how === "logout") await logInAsB(page, acc);
+    await tabItem(page, "다이어리").click();
+    await expect(
+      cover(page, how === "logout" ? B_TITLE : T_YEAR_END),
+    ).toBeVisible();
+    await page.clock.runFor(10_000);
+    await letFramesPass(page);
+    expect([...seenHere(), ...seenNext()]).toEqual([]);
+  });
+
+// ----- 다음 계정에게는 말하지 않는다 -----
+
+for (const e of [
+  { id: "success", outcome: "server" },
+  { id: "server_error", outcome: { status: 503, error: "unavailable" } },
+  { id: "unauthorized", outcome: E401 },
+  { id: "not_found", outcome: E404 },
+] as const)
+  test(`diary_${e.id}_of_the_account_before_says_nothing_to_the_next_account`, async ({
+    page,
+  }) => {
+    const { api, wire } = await leftWhileSaving(page);
+    const acc: Accounts = { who: "A", bDiaryCalls: 0 };
+    addAccounts(api, acc);
+    await logOutFromMore(page);
+    await logInAsB(page, acc);
+    const at = page.url();
+    const seen = await watch(page, TOLD);
+    await land(page, wire, e.outcome);
+    await page.clock.runFor(1_000);
+    await letFramesPass(page);
+    expect(page.url(), "이동하지 않는다").toBe(at);
+    await tabItem(page, "다이어리").click();
+    await expect(cover(page, B_TITLE)).toBeVisible();
+    await page.clock.runFor(1_000);
+    await letFramesPass(page);
+    expect(seen()).toEqual([]);
+    expect(pathname(page)).toBe(DIARY_PATH);
+    expect(wire.sent).toHaveLength(1);
+  });
+
+// ----- 마당: 뒤로 나간 뒤 마지막 보이는 답 거절 -----
+
+for (const s of [TO_PRIVATE, REMOVE])
+  for (const times of [1, 2] as const)
+    test(`${s.id}_back_${times}_then_last_visible_answer_is_told_in_its_own_words`, async ({
+      page,
+    }) => {
+      const { api, wire } = await sending(page, s);
+      for (let i = 0; i < times; i += 1) {
+        await browserBack(page);
+        await expect(i === 0 ? s.scope(page) : writer(page)).toHaveCount(0);
+      }
+      const other = api.mineFor(q(1));
+      if (!other) throw new Error("둘째 질문의 내 답이 없다");
+      other.is_private = true;
+      const wrong = await watch(page, {
+        "다시 하라는 말": "다시 해 주세요|한 번 더 눌러도",
+      });
+      await land(page, wire, { status: 409, error: "last_visible_answer" });
+      await expect(line(page, LAST_VISIBLE)).toBeVisible();
+      expect(wrong()).toEqual([]);
+      if (times === 1) {
+        await expect(writer(page), "글쓰기에 머문다").toBeVisible();
+        await expect(s.scope(page)).toHaveCount(0);
+      } else {
+        await expect(writer(page)).toHaveCount(0);
+        await expect(questionSheet(page)).toBeVisible();
+      }
+      expect(wire.sent).toHaveLength(1);
+    });

@@ -1,6 +1,12 @@
 // 답을 보내는 중의 닫기·뒤로·20초(#454, #744 2·3)의 손잡이. 명세: docs/design/flows/03-answer.md "보내는 중의 닫기 ×와 Esc".
 // "보내는 중"은 답 요청(POST·PATCH·DELETE)을 가짜 서버에 닿기 전에 붙잡아 만든다. 고정 시간 기다림은 없다.
-import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from "@playwright/test";
 import { API_ORIGIN } from "../flow-01/fake-api";
 import { q, type FakeApi } from "../flow-02/fake-api";
 import { openSheet, openYard, questionSheet } from "../flow-02/helpers";
@@ -62,6 +68,7 @@ export const line = (scope: Page | Locator, text: string) =>
 /** server: 가짜 서버의 평소 응답. cut: 연결이 끊김. 숫자·객체: 서버가 아무 일도 하지 않고 이 응답을 준다 */
 export type Outcome = "server" | "cut" | { status: number; error: string };
 export const E500: Outcome = { status: 500, error: "internal" };
+export const E404: Outcome = { status: 404, error: "not_found" };
 export const E401: Outcome = { status: 401, error: "unauthorized" };
 
 const isAnswerWrite = (method: string, path: string) =>
@@ -79,6 +86,51 @@ export interface Wire {
   release: (outcome?: Outcome) => void;
   /** 붙잡은 요청은 영영 그대로 두고, 그 뒤 요청은 평소대로 둔다 */
   letNextPass: () => void;
+}
+
+/** 붙잡은 요청에 이 결과로 답한다 */
+async function answerWith(route: Route, outcome: Outcome): Promise<void> {
+  if (outcome === "server") return route.fallback();
+  if (outcome === "cut") return route.abort("internetdisconnected");
+  const origin = route.request().headers()["origin"];
+  return route.fulfill({
+    status: outcome.status,
+    headers: {
+      "access-control-allow-origin": origin ?? "*",
+      "access-control-allow-credentials": "true",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ error: outcome.error }),
+  });
+}
+
+/** 붙잡은 답 요청 하나 */
+export interface HeldAnswer {
+  method: string;
+  path: string;
+  body: unknown;
+  release: (outcome?: Outcome) => void;
+}
+
+/** 답 요청마다 따로 붙잡는다(보낸 차례). 놓는 차례는 시험이 정한다. 가짜 서버를 깐 뒤에 부른다 */
+export async function wireEach(page: Page): Promise<HeldAnswer[]> {
+  const held: HeldAnswer[] = [];
+  await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (!isAnswerWrite(req.method(), path)) return route.fallback();
+    const raw = req.postData();
+    const outcome = await new Promise<Outcome>((done) => {
+      held.push({
+        method: req.method(),
+        path,
+        body: raw ? (JSON.parse(raw) as unknown) : null,
+        release: (o = "server") => done(o),
+      });
+    });
+    await answerWith(route, outcome);
+  });
+  return held;
 }
 
 /** 이 탭의 답 요청에 건다. 가짜 서버를 깐 뒤에 부른다 */
@@ -100,19 +152,7 @@ export async function wireAnswers(page: Page): Promise<Wire> {
       path,
       body: raw ? (JSON.parse(raw) as unknown) : null,
     });
-    const outcome = gate ? await gate : "server";
-    if (outcome === "server") return route.fallback();
-    if (outcome === "cut") return route.abort("internetdisconnected");
-    const origin = req.headers()["origin"];
-    return route.fulfill({
-      status: outcome.status,
-      headers: {
-        "access-control-allow-origin": origin ?? "*",
-        "access-control-allow-credentials": "true",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ error: outcome.error }),
-    });
+    await answerWith(route, gate ? await gate : "server");
   });
   return {
     sent,
@@ -448,4 +488,13 @@ export async function expectAfterFailure(p: Page, s: Send): Promise<void> {
     await expect(pressable(writer(p), s.idle)).toBeVisible();
     await expect(paper(p)).toHaveValue(NEW_BODY);
   } else await expectIdle(p, s);
+}
+
+/** 다음 답 요청 하나가 브라우저에서 끝날 때까지(끊김은 실패로 끝난다). 놓기 전에 부르고, 놓은 뒤 기다린다 */
+export function answerEnds(page: Page, outcome: Outcome): Promise<unknown> {
+  const mine = (r: Request) =>
+    isAnswerWrite(r.method(), new URL(r.url()).pathname);
+  return outcome === "cut"
+    ? page.waitForEvent("requestfailed", mine)
+    : page.waitForEvent("requestfinished", mine);
 }

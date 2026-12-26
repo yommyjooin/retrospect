@@ -23,6 +23,7 @@ import { openDeleteWindow } from "../madang-delete/fixtures";
 import { tapToEdit } from "../my-answer/helpers";
 import {
   E401,
+  E404,
   E500,
   EDIT,
   EDITED,
@@ -45,6 +46,7 @@ const OUTCOMES: { id: string; outcome: Outcome | "time_limit" }[] = [
   { id: "success", outcome: "server" },
   { id: "server_error", outcome: E500 },
   { id: "unauthorized", outcome: E401 },
+  { id: "not_found", outcome: E404 },
   { id: "season_closed", outcome: { status: 409, error: "season_closed" } },
   { id: "cut", outcome: "cut" },
   { id: "20_seconds", outcome: "time_limit" },
