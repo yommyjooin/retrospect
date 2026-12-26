@@ -61,7 +61,7 @@ function pic(d,o,px,label){const s=cells(d,o),c=el('canvas');c.width=s.w*px;c.he
  const f=el('figure');f.append(c);if(label)f.append(el('figcaption','',label));c.setAttribute('role','img');c.setAttribute('aria-label',(d.names[0]||'그림')+' '+(label||''));return f}
 // --- 방 ---
 const fp=(i,j)=>[195+30*(i-j),160+15*(i+j)];
-const FLOOR=[[1.1,1.1],[5.1,1.1],[1.5,5.3],[5.1,4.6]],WALL=[['r',5.2,84],['l',5,84],['l',1.05,88],['r',.75,88]];
+const FLOOR=[[1.1,1.1],[5.1,1.1],[1.5,5.3],[5.1,4.6]],WALL=[['r',5.08,84],['l',5,84],['l',1.05,88],['r',.75,88]];
 const rooms=[];let R=null;const open=()=>{R={f:[],w:[],t:[],n:[]};rooms.push(R)};
 D.items.forEach((d,k)=>{
  const flat=d.category==='floor'&&d.place==='floor',e={d,k};
@@ -74,7 +74,9 @@ rooms.forEach(R=>{const box=el('div','room');box.append(document.getElementById(
  const marks=[],put=(e,p,flip)=>{const o=e.d.kind==='season-object'?{keep:1}:{},s=cells(e.d,o),x=Math.round(p[0]-(flip?s.w-s.a[0]:s.a[0])*2),y=Math.round(p[1]-s.a[1]*2);
   if(e.d.glow){const q=e.d.glow,G=g.createRadialGradient(x+q.at[0]*2,y+q.at[1]*2,4,x+q.at[0]*2,y+q.at[1]*2,q.radius*2);G.addColorStop(0,q.color+'66');G.addColorStop(1,q.color+'00');g.fillStyle=G;g.fillRect(0,0,390,400)}
   draw(g,s,2,x,y,flip);marks.push([e.k+1,x+s.w,y+s.h*2])};
- R.n.forEach(e=>put(e,[195+30*2.8,160+15*2.8-79]));
+ // 창밖 풍경은 유리 안에만 보이고 창살이 앞을 지난다
+ if(R.n.length){const rw=(i,h)=>[195+30*i,160+15*i-h],path=l=>{g.beginPath();l.forEach(p=>g.lineTo(...p))};g.save();path([rw(1.95,106),rw(3.65,106),rw(3.65,52),rw(1.95,52)]);g.clip();
+  R.n.forEach(e=>{put(e,[195+30*2.8,160+15*2.8-79]);marks[marks.length-1][2]+=4});g.restore();g.strokeStyle='#7A4A26';g.lineWidth=3;path([rw(2.8,106),rw(2.8,52)]);g.stroke();path([rw(1.95,79),rw(3.65,79)]);g.stroke()}
  R.w.forEach((e,i)=>{const [side,t,h]=WALL[i],p=side==='r'?fp(t,0):fp(0,t);put(e,[p[0],p[1]-h],side==='l')});
  R.f.filter(e=>e.flat).forEach(e=>put(e,fp(4.35,4.95)));
  const fl=R.f.filter(e=>!e.flat).map((e,i)=>({e,p:FLOOR[i]}));
