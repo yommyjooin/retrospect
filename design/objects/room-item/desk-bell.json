@@ -1,0 +1,28 @@
+{
+  "id": "desk-bell",
+  "names": ["딩동 누르면 달려가요 벨", "벨"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 16],
+  "anchor": [11, 14],
+  "colors": { "K": "#2B1A3A", "A": "#F5C842", "B": "#C4C8DC", "C": "#FFFFFF", "D": "#8088A8", "E": "#A9703A", "F": "#74441F" },
+  "rows": [
+    ".........KKKK.........",
+    "........KAAAAK........",
+    "........KAAAAK........",
+    ".......KKKKKKKK.......",
+    ".....KKBBBBBBBBKK.....",
+    "....KCCBBBBBBBBDDK....",
+    "...KCCCBBBBBBBBDDDK...",
+    "..KCCCCBBBBBBBBDDDDK..",
+    "..KCCCCBBBBBBBBDDDDK..",
+    ".KCCCCCBBBBBBBBDDDDDK.",
+    ".KBBBBBBBBBBBBBDDDDDK.",
+    ".KKKKKKKKKKKKKKKKKKKK.",
+    "KEEEEEEEEEEEEEEEEEEEEK",
+    "KFFFFFFFFFFFFFFFFFFFFK",
+    "KFFFFFFFFFFFFFFFFFFFFK",
+    ".KKKKKKKKKKKKKKKKKKKK."
+  ]
+}
