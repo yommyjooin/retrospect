@@ -779,3 +779,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `violin` 벽에 걸어 둔 바이올린 — 벽 장식
 - `wallpaper-sailboat` 둥실둥실 돛단배 벽지 — 벽지
 - `flooring-bamboo` 나란히 엮은 대나무 바닥 — 바닥
+
+### 묶음 41 (2026-12-26)
+
+- `rainbow` 구름에서 구름까지 일곱 빛 무지개 — 담기. 가로로 세 칸. 공개 전에는 색이 흐리고, 공개 후 또렷해진다 (배경 `windy-hill`)
+- `bouquet` 한 아름 안겨 주는 꽃다발 — 꽂기. 세로로 세 칸. 공개 전에는 봉오리이고, 공개 후 꽃 여덟 송이가 핀다 (배경 `spring-field`)
+- `palm-island` 파도 소리 듣는 야자수 섬 — 걸기. 세로로 세 칸. 공개 후 잎 끝에 등 셋이 켜지고 모래에 돗자리가 깔린다 (배경 `beach`)
+- `moving-boxes` 새 방으로 가는 이사 상자 — 가구, 네 방향
+- `lifeguard-chair` 멀리까지 살펴보는 구조대 의자 — 가구, 네 방향
+- `gas-pump` 가득 채우고 떠나는 민트 주유기 — 가구, 네 방향. 값은 적지 않는다
+- `hermit-crab` 새집이 마음에 드는 소라게 — 동물 친구, 좌우만
+- `anteater` 킁킁 코가 긴 개미핥기 — 동물 친구, 좌우만
+- `corn` 알알이 여문 옥수수 — 작은 소품, 탁자 위
+- `tissue-box` 톡 뽑아 쓰는 티슈 상자 — 작은 소품, 탁자 위
+- `anchor` 항구에서 온 묵직한 닻 — 벽 장식
+- `wallpaper-icecream` 달콤하게 녹는 아이스크림 벽지 — 벽지
+- `flooring-road` 부릉부릉 장난감 찻길 바닥 — 바닥
