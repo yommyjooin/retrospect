@@ -10,7 +10,8 @@ import {
 	type InviteSeasonQuestionWire,
 	type InviteSeasonWire,
 	type RevealSeenResult,
-	type SummaryResultWire
+	type SummaryResultWire,
+	type AccountBinding
 } from '#lib/api/index.js';
 import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
@@ -210,8 +211,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 }
 
 /** 공개일 연출을 연 순간 한 번 기록한다(POST /invites/{code}/reveal-seen). 다시 보기는 부르지 않는다 */
-export async function markRevealSeen(code: string): Promise<RevealSeenResult> {
-	return recordRevealSeen(await startSession(), code);
+export async function markRevealSeen(code: string, account: AccountBinding): Promise<RevealSeenResult> {
+	return recordRevealSeen(await startSession(), code, account);
 }
 
 const stampFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' });

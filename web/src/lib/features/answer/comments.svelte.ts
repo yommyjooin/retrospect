@@ -1,6 +1,6 @@
 // 카드 하나의 한마디 상태(#481). 넘겨보기 카드마다 하나 만들고, 목록(카드 안)과 입력 줄(카드 밖)이 같이 쓴다.
 // 서버 응답이 정한다: 목록은 서버가 준 것만, 숨김은 서버가 준 is_hidden(답 주인에게만 값)으로 가른다.
-import type { CommentItemWire } from '#lib/api/index.js';
+import type { AccountBinding, CommentItemWire } from '#lib/api/index.js';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
@@ -54,7 +54,9 @@ export class CardComments {
 		readonly answerId: string,
 		/** 내 답 카드인가(12-17): 남이 쓴 한마디에 숨기기·다시 보이기가 있다. 입력 줄은 어느 카드든 있다 */
 		readonly isMine: boolean,
-		private readonly notify: (text: string) => void
+		private readonly notify: (text: string) => void,
+		/** 이 화면을 연 계정(#755). 쓰기·지우기·숨기기는 이 계정으로 보낸다 */
+		private readonly account: AccountBinding
 	) {}
 
 	/** 보이는 목록: 답 주인에게는 숨기지 않은 것만, 그 밖에는 서버가 준 그대로 */
@@ -103,7 +105,7 @@ export class CardComments {
 		this.sending = true;
 		this.sendNote = null;
 		const epoch = sessionEpoch();
-		const res = await postComment(this.answerId, text);
+		const res = await postComment(this.answerId, text, this.account);
 		this.sending = false;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
@@ -149,7 +151,7 @@ export class CardComments {
 		this.deleteBusy = true;
 		this.deleteError = null;
 		const epoch = sessionEpoch();
-		const res = await deleteComment(target.id);
+		const res = await deleteComment(target.id, this.account);
 		this.deleteBusy = false;
 		if (!res.ok && res.error === 'stale_session') {
 			// 옛 세션의 늦은 401: 아무것도 하지 않는다(#485 "무시"). 지우기 시트는 그대로
@@ -169,7 +171,7 @@ export class CardComments {
 		if (this.busyId !== null) return;
 		this.busyId = item.id;
 		const epoch = sessionEpoch();
-		const res = await setCommentHidden(item.id, hidden);
+		const res = await setCommentHidden(item.id, hidden, this.account);
 		this.busyId = null;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;

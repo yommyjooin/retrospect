@@ -18,7 +18,8 @@ interface GateOptions {
 	initialReady?: boolean;
 	/**
 	 * 화면을 그리는 사이 로그인한 계정이 바뀐 것을 알았을 때(#755, Q1-755a A). 기본 `seasons`: 문이 닫혀(`ready`가 거짓이 된다) 앞 계정의 화면을 그리지 않고 시즌 탭으로 replace.
-	 * `stay`: 저장이 없는 보기 화면(시즌 탭·다이어리 목록·더보기)은 머문다. 화면이 계정 id로 `{#key}`를 걸어 지금 계정의 자료를 다시 받는다
+	 * `stay`: 저장이 없는 보기 화면(시즌 탭·다이어리 목록·더보기)은 머문다. 위에 쌓인 시트 기록 칸을 돌아가 닫고, 문이 잠깐 닫혔다 열려 화면이 지금 계정으로 새로 만들어진다
+	 * (그 화면이 연 계정에 묶인 쓰기 묶음도 새로 묶인다). 화면이 계정 id로 `{#key}`를 걸어 자료를 다시 받는 일은 그대로다
 	 */
 	onSwitch?: 'seasons' | 'stay';
 }
@@ -97,7 +98,7 @@ export class SessionGate {
 	 * 앞 계정의 화면이 새 계정의 자료로 한 번도 다시 그려지지 않는다(#755)
 	 */
 	get ready(): boolean {
-		return this.#open && !this.#switched;
+		return this.#open && !this.#switched && !this.#settling;
 	}
 	set ready(value: boolean) {
 		// 문이 닫힌 뒤 늦게 끝난 `run()`이 다시 열지 않는다(나가는 중)
@@ -106,14 +107,14 @@ export class SessionGate {
 		this.#account = value && auth.status === 'in' ? auth.userId : null;
 	}
 	get #switched(): boolean {
-		return (
-			this.#options.onSwitch !== 'stay' &&
-			this.#account !== null &&
-			auth.status === 'in' &&
-			auth.userId !== null &&
-			auth.userId !== this.#account
-		);
+		return this.#options.onSwitch !== 'stay' && this.#moved;
 	}
+	/** 문을 연 계정과 다른 계정이 확인됐다 */
+	get #moved(): boolean {
+		return this.#account !== null && auth.status === 'in' && auth.userId !== null && auth.userId !== this.#account;
+	}
+	/** `stay` 화면이 새 계정으로 다시 열리는 중: 위 시트 기록 칸을 돌아가는 동안 화면을 그리지 않는다 */
+	#settling = $state(false);
 	/** 세션 확인 실패: 화면은 자기 오류 상태를 그린다 */
 	failed = $state(false);
 	readonly #options: GateOptions;
@@ -129,6 +130,21 @@ export class SessionGate {
 				this.#open = false;
 				this.#account = null;
 				this.#exit.start();
+			});
+		});
+		// 머무는 화면(#755): 계정이 바뀌면 위 시트를 닫고(기록 칸을 하나씩 돌아감) 지금 계정으로 새로 연다
+		$effect(() => {
+			if (this.#options.onSwitch !== 'stay' || !this.#open) return;
+			if (!this.#settling && !this.#moved) return;
+			const stacked = Object.keys(page.state).some((k) => OVERLAY_KEYS.has(k));
+			untrack(() => {
+				if (stacked) {
+					this.#settling = true;
+					history.back();
+					return;
+				}
+				this.#account = auth.userId;
+				this.#settling = false;
 			});
 		});
 		// 오류 상태에서 늦은 401이 오면(20초 뒤 늦은 응답) 웹 첫 주소로(계약 12 "20초 뒤 늦은 응답의 화면")

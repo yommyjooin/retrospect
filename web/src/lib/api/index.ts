@@ -11,11 +11,12 @@ export type {
 	SessionTransport
 } from './client';
 export { send } from './result';
+export type { SendOptions, WriteOptions } from './result';
 export { clearLists, keepList, listTicket, listTicketValid, readList } from './list-cache';
 export type { ListKey, ListTicket } from './list-cache';
 export { setSessionEpochReader } from './session-epoch';
-export { carriesAccount, currentAccount, setAccountChangedHandler, setAccountReader } from './account';
-export type { AccountRefusal } from './account';
+export { AccountBinding, carriesAccount, currentAccount, setAccountChangedHandler, setAccountSource } from './account';
+export type { AccountRefusal, AccountSettled } from './account';
 export type { ApiResult } from './result';
 export { recordRevealSeen } from './reveal-seen';
 export type { RevealSeenResult } from './reveal-seen';

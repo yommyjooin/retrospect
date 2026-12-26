@@ -4,12 +4,12 @@ import {
 	API_BASE_URL,
 	createApiClient,
 	setAccountChangedHandler,
-	setAccountReader,
+	setAccountSource,
 	setSessionEpochReader,
 	type ApiClient
 } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
-import { handleAccountChanged, knownAccount } from './account-changed';
+import { handleAccountChanged, knownAccount, settleKnownAccount } from './account-changed';
 import { sessionEpoch } from './state.svelte';
 
 let started: Promise<ApiClient> | null = null;
@@ -18,8 +18,8 @@ let started: Promise<ApiClient> | null = null;
 export function startSession(): Promise<ApiClient> {
 	// 모든 요청의 401이 "보낸 뒤 새 세션"인지 가린다(계약 15, `lib/api/result.ts`)
 	setSessionEpochReader(sessionEpoch);
-	// 쓰기는 누른 때 화면이 아는 계정을 `X-Account`로 싣고, 거절(409 account_changed)은 한 곳에서 확인한다(#755, `lib/api/result.ts`)
-	setAccountReader(knownAccount);
+	// 쓰기는 화면·시트를 연 계정을 `X-Account`로 싣고 지금 계정과 다르면 보내지 않는다. 거절(409 account_changed)도 한 곳에서 확인한다(#755, `lib/api/result.ts`)
+	setAccountSource(knownAccount, settleKnownAccount);
 	setAccountChangedHandler(handleAccountChanged);
 	started ??= getPlatform().then((platform) =>
 		createApiClient({ baseUrl: API_BASE_URL, transport: platform.session })

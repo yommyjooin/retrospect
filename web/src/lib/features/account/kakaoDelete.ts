@@ -2,7 +2,7 @@
 // 떠나기: features/auth goKakao({kind:'account_delete'}) → POST /auth/kakao/start {"purpose":"account_delete"} → 카카오.
 // 돌아오기: 돌아온 주소(features/auth KAKAO_RETURN_PATH)에서 finishKakaoDelete가 POST /me/delete/kakao를 한 번 보낸다.
 // 웹은 state를 저장하거나 비교하지 않는다. 카카오 토큰은 웹에 오지 않는다.
-import { send, type CurrentUserWire, type KakaoDeleteRequestWire } from '#lib/api/index.js';
+import { AccountBinding, send, type CurrentUserWire, type KakaoDeleteRequestWire } from '#lib/api/index.js';
 import {
 	clearKakaoReturn,
 	kakaoParamsVerdict,
@@ -24,10 +24,10 @@ export type KakaoDeleteResult =
 	| { kind: 'failed' };
 
 /** POST /me/delete/kakao. 응답이 10초쯤 걸릴 수 있다(카카오 확인 + 삭제 + 연결 끊기). 화면은 기다림을 보인다 */
-export async function deleteWithKakao(body: KakaoDeleteRequestWire, account: string | null): Promise<KakaoDeleteResult> {
+export async function deleteWithKakao(body: KakaoDeleteRequestWire, account: string): Promise<KakaoDeleteResult> {
 	const api = await startSession();
-	// 카카오로 떠나기 전 누른 순간의 계정(#755). 돌아온 페이지가 읽는 계정이 아니다
-	const res = await send(api, 'POST', '/me/delete/kakao', { body, account });
+	// 카카오로 떠나기 전 계정에 묶는다(#755). 돌아온 페이지가 읽는 계정이 아니다
+	const res = await send(api, 'POST', '/me/delete/kakao', { body, account: new AccountBinding(account) });
 	if (res.ok) return { kind: 'deleted' };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.error === 'stale_session') return { kind: 'switched' };

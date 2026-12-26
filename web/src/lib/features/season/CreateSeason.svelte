@@ -13,7 +13,7 @@
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { leavingForAccount } from '#lib/features/auth/index.js';
+	import { bindAccount, leavingForAccount } from '#lib/features/auth/index.js';
 	import { tick, untrack } from 'svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
@@ -334,6 +334,8 @@
 	}
 
 	// --- 만들기 ---
+	// 이 화면을 연 계정(#755). 만들기는 이 계정으로만 보낸다
+	const account = bindAccount();
 	let busy = $state(false);
 	let lastBody: CreateSeasonBodyWire | null = null;
 
@@ -346,7 +348,7 @@
 		busy = true;
 		const body = retry && lastBody ? lastBody : createBody(draft());
 		lastBody = body;
-		const res: CreateResult = await createSeason(body);
+		const res: CreateResult = await createSeason(body, account);
 		busy = false;
 		if (res.kind === 'created') {
 			oncreated(res.code, res.visibility);

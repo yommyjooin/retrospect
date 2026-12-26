@@ -1,6 +1,6 @@
 // 한마디 요청 결과(flows 7 "한마디 요청 결과", #545 #546 #485): 쓰기 응답별 줄과 401 처리.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CommentItemWire } from '#lib/api/index.js';
+import { AccountBinding, type CommentItemWire } from '#lib/api/index.js';
 
 const m = vi.hoisted(() => ({
 	epoch: 1,
@@ -60,7 +60,7 @@ describe('401', () => {
 		m.epoch += 10;
 		m.goto.mockImplementation(() => new Promise<void>((r) => (release = r)));
 	});
-	const make = () => new CardComments('a1', false, vi.fn());
+	const make = () => new CardComments('a1', false, vi.fn(), new AccountBinding('u-1'));
 
 	it('쓰기 401: 첫 주소로 가고 쓴 글·목록을 비운다', async () => {
 		const c = make();

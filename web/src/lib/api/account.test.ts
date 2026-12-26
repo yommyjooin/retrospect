@@ -1,7 +1,14 @@
-// X-Account(#755): 쓰기 요청이 계정을 싣는다, 빠뜨릴 수 없다, 거절은 다시 보내지 않고 결과 모양으로 바뀐다.
+// X-Account(#755): 쓰기 요청은 화면·시트를 연 계정에 묶인다. 지금 계정과 다르면 보내지 않고, 계정을 모르면 확인을 거치고, 거절은 결과 모양으로 바뀐다.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { carriesAccount, setAccountChangedHandler, setAccountReader, type AccountRefusal } from './account';
-import { createApiClient, type ApiClient, type ApiMethod, type SessionTransport } from './client';
+import {
+	AccountBinding,
+	carriesAccount,
+	setAccountChangedHandler,
+	setAccountSource,
+	type AccountRefusal,
+	type AccountSettled
+} from './account';
+import { createApiClient, type ApiClient, type SessionTransport } from './client';
 import { send } from './result';
 
 const web: SessionTransport = { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) };
@@ -13,18 +20,27 @@ function recorder(status = 200, body = '{}') {
 	return { f, api, header };
 }
 
+const settledAs = (s: AccountSettled) => () => Promise.resolve(s);
+const never = settledAs({ kind: 'failed' });
+
 afterEach(() => {
-	setAccountReader(() => null);
+	setAccountSource(() => null, settledAs({ kind: 'out' }));
+	setAccountChangedHandler(() => Promise.resolve('other'));
 });
 
-describe('X-Account를 싣는 요청', () => {
-	it('로그인한 화면의 쓰기 넷은 모두 싣고, GET과 /auth/*는 싣지 않는다', async () => {
-		setAccountReader(() => 'user-a');
+describe('묶인 계정을 싣는 쓰기', () => {
+	it('묶인 계정이 지금 계정이면 쓰기 넷은 모두 싣고, GET과 /auth/*는 싣지 않는다', async () => {
+		setAccountSource(() => 'user-a', never);
 		const { api, header } = recorder();
-		for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as ApiMethod[]) {
-			await send(api, method, '/me/nickname');
-			expect(header(), method).toBe('user-a');
-		}
+		const account = new AccountBinding('user-a');
+		await send(api, 'POST', '/me/nickname-suggestions', { account });
+		expect(header()).toBe('user-a');
+		await send(api, 'PUT', '/me/nickname', { account });
+		expect(header()).toBe('user-a');
+		await send(api, 'PATCH', '/comments/{comment_id}', { account, params: { comment_id: 'c' } });
+		expect(header()).toBe('user-a');
+		await send(api, 'DELETE', '/me/delete', { account });
+		expect(header()).toBe('user-a');
 		await send(api, 'GET', '/me/profile');
 		expect(header()).toBeNull();
 		await send(api, 'POST', '/auth/logout');
@@ -33,39 +49,82 @@ describe('X-Account를 싣는 요청', () => {
 		expect(header()).toBeNull();
 	});
 
-	it('로그인하지 않으면 싣지 않는다', async () => {
-		setAccountReader(() => null);
-		const { api, header } = recorder();
-		await send(api, 'POST', '/invites/{code}/answers', { params: { code: 'X' } });
-		expect(header()).toBeNull();
+	it('묶인 계정과 지금 계정이 다르면 요청을 보내지 않고, 거절 처리를 부른 결과(다른 계정)로 끝난다', async () => {
+		setAccountSource(() => 'user-b', never);
+		const handler = vi.fn<(sent: string, quiet: boolean) => Promise<AccountRefusal>>(() => Promise.resolve('other'));
+		setAccountChangedHandler(handler);
+		const { api, f } = recorder();
+		const res = await send(api, 'PUT', '/me/nickname', { account: new AccountBinding('user-a') });
+		expect(res).toMatchObject({ ok: false, status: 0, error: 'stale_session' });
+		expect(handler).toHaveBeenCalledExactlyOnceWith('user-a', false);
+		expect(f).not.toHaveBeenCalled();
 	});
 
-	it('명시한 값(options.account)이 읽은 값을 이기고, null이면 싣지 않는다', async () => {
-		setAccountReader(() => 'user-b');
-		const { api, header } = recorder();
-		await send(api, 'DELETE', '/me/delete', { account: 'user-a' });
-		expect(header()).toBe('user-a');
-		await send(api, 'DELETE', '/me/delete', { account: null });
-		expect(header()).toBeNull();
+	it('누르지 않은 쓰기(quietRefusal)는 어긋나면 조용히 버린다: 거절 처리에 quiet로 알린다', async () => {
+		setAccountSource(() => 'user-b', never);
+		const handler = vi.fn<(sent: string, quiet: boolean) => Promise<AccountRefusal>>(() => Promise.resolve('other'));
+		setAccountChangedHandler(handler);
+		const { api, f } = recorder();
+		await send(api, 'POST', '/invites/{code}/reveal-seen', { account: new AccountBinding('user-a'), quietRefusal: true, params: { code: 'X' } });
+		expect(handler).toHaveBeenCalledExactlyOnceWith('user-a', true);
+		expect(f).not.toHaveBeenCalled();
 	});
+});
 
-	it('값은 send를 부른 때 읽는다: 요청이 나가기 전에 계정이 바뀌어도 그 값을 쓴다', async () => {
+describe('묶음 채우기', () => {
+	it('비어 있으면 로그인이 확인된 때 한 번 채워지고, 채워진 뒤에는 바뀌지 않는다', async () => {
 		let now: string | null = 'user-a';
-		setAccountReader(() => now);
-		const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
-		const slow: SessionTransport = {
-			...web,
-			authorization: () => {
-				now = 'user-b';
-				return Promise.resolve(null);
-			}
-		};
-		const api = createApiClient({ baseUrl: 'https://api.example', transport: slow, fetch: f });
-		await send(api, 'POST', '/me/nickname-suggestions');
-		expect(new Headers(f.mock.calls[0]?.[1]?.headers).get('X-Account')).toBe('user-a');
+		setAccountSource(() => now, never);
+		const { api, header, f } = recorder();
+		const account = new AccountBinding();
+		await send(api, 'POST', '/me/profile', { account });
+		expect(header()).toBe('user-a');
+		expect(account.id).toBe('user-a');
+		now = 'user-b';
+		const res = await send(api, 'POST', '/me/profile', { account });
+		expect(account.id).toBe('user-a');
+		expect(res).toMatchObject({ ok: false, error: 'stale_session' });
+		expect(f).toHaveBeenCalledTimes(1);
 	});
 
-	it('carriesAccount: 쓰기 방법과 /auth/ 밖 경로만', () => {
+	it('fill은 이미 있는 값을 바꾸지 않는다', () => {
+		const account = new AccountBinding('user-a');
+		account.fill('user-b');
+		expect(account.id).toBe('user-a');
+	});
+});
+
+describe('지금 계정을 모를 때', () => {
+	it('확인으로 계정을 알면 그 계정으로 묶어 보낸다', async () => {
+		setAccountSource(() => null, settledAs({ kind: 'id', id: 'user-a' }));
+		const { api, header } = recorder();
+		const account = new AccountBinding();
+		await send(api, 'POST', '/seasons', { account });
+		expect(header()).toBe('user-a');
+		expect(account.id).toBe('user-a');
+	});
+
+	it('확인이 실패하면 보내지 않고 보통의 서버 오류 줄(503)로 끝난다. 로그인이 풀렸다고 하지 않는다', async () => {
+		setAccountSource(() => null, settledAs({ kind: 'failed' }));
+		const { api, f } = recorder();
+		const res = await send(api, 'POST', '/seasons', { account: new AccountBinding('user-a') });
+		expect(res).toMatchObject({ ok: false, status: 503 });
+		expect(f).not.toHaveBeenCalled();
+	});
+
+	it('로그아웃이 확인되면 보내지 않고 401로 끝난다(묶인 계정이 있어도, 비어 있어도)', async () => {
+		setAccountSource(() => null, settledAs({ kind: 'out' }));
+		const { api, f } = recorder();
+		for (const account of [new AccountBinding('user-a'), new AccountBinding()]) {
+			const res = await send(api, 'POST', '/seasons', { account });
+			expect(res).toMatchObject({ ok: false, status: 401 });
+		}
+		expect(f).not.toHaveBeenCalled();
+	});
+});
+
+describe('carriesAccount', () => {
+	it('쓰기 방법과 /auth/ 밖 경로만', () => {
 		expect(carriesAccount('POST', '/me/profile')).toBe(true);
 		expect(carriesAccount('PUT', 'me/icon')).toBe(true);
 		expect(carriesAccount('GET', '/me/profile')).toBe(false);
@@ -93,11 +152,11 @@ describe('409 account_changed', () => {
 	];
 	for (const [outcome, status, error] of outcomes) {
 		it(`확인 결과 ${outcome}: 결과 ${status} ${error}, 요청은 한 번뿐이다`, async () => {
-			setAccountReader(() => 'user-a');
+			setAccountSource(() => 'user-a', never);
 			const handler = vi.fn(() => Promise.resolve(outcome));
 			setAccountChangedHandler(handler);
 			const { api, sent } = refusedClient();
-			const res = await send(api, 'POST', '/me/nickname');
+			const res = await send(api, 'PUT', '/me/nickname', { account: new AccountBinding('user-a') });
 			expect(res).toMatchObject({ ok: false, status, error });
 			expect(handler).toHaveBeenCalledExactlyOnceWith('user-a', false);
 			expect(sent()).toBe(1);

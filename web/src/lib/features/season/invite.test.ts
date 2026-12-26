@@ -1,6 +1,6 @@
-// 시즌 요약 → 화면 모델(loadViewer)의 viewer.reveal_seen, 연출 본 기록 markRevealSeen(계약 answers #76 3덩어리, #190).
+// 시즌 요약 → 화면 모델(loadViewer)의 viewer.reveal_seen, 연출 본 기록 markRevealSeen(계약 answers #76 3덩어리, #190, new AccountBinding('u-1')).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient, ApiResponse } from '#lib/api/index.js';
+import { AccountBinding, setAccountSource, type ApiClient, type ApiResponse } from '#lib/api/index.js';
 
 const calls: { method: string; path: string; params: unknown }[] = [];
 let reply: () => ApiResponse = () => res(200, {});
@@ -36,6 +36,7 @@ function summary(viewer: { is_owner: boolean; is_participant: boolean; reveal_se
 }
 
 beforeEach(() => {
+	setAccountSource(() => 'u-1', () => Promise.resolve({ kind: 'id', id: 'u-1' }));
 	calls.length = 0;
 });
 
@@ -60,12 +61,12 @@ describe('loadViewer: viewer.reveal_seen', () => {
 describe('markRevealSeen', () => {
 	it('세션 클라이언트로 POST /invites/{code}/reveal-seen를 보낸다', async () => {
 		reply = () => res(201, { reveal_seen_at: '2026-12-25T10:00:00+00:00' });
-		expect(await markRevealSeen('7K3M-Q9TD')).toEqual({ ok: true, seenAt: '2026-12-25T10:00:00+00:00' });
+		expect(await markRevealSeen('7K3M-Q9TD', new AccountBinding('u-1'))).toEqual({ ok: true, seenAt: '2026-12-25T10:00:00+00:00' });
 		expect(calls).toEqual([{ method: 'POST', path: '/invites/{code}/reveal-seen', params: { code: '7K3M-Q9TD' } }]);
 	});
 
 	it('공개 전 409는 not_revealed', async () => {
 		reply = () => res(409, { error: 'not_revealed' });
-		expect(await markRevealSeen('7K3M-Q9TD')).toEqual({ ok: false, reason: 'not_revealed' });
+		expect(await markRevealSeen('7K3M-Q9TD', new AccountBinding('u-1'))).toEqual({ ok: false, reason: 'not_revealed' });
 	});
 });

@@ -9,7 +9,8 @@ import {
 	type IconWire,
 	type LoginCodeSentWire,
 	type SavedProfileWire,
-	type WebLoginResultWire
+	type WebLoginResultWire,
+	type AccountBinding
 } from '#lib/api/index.js';
 import { isPersonIcon } from '#lib/scene/index.js';
 import { authGeneration } from './state.svelte';
@@ -101,9 +102,9 @@ export async function verifyCode(phone: string, code: string): Promise<VerifyCod
 }
 
 /** POST /me/icon-candidates: 서버가 안 쓰인 아이콘 최대 8개를 준다(웹은 뽑지 않는다, 12-06) */
-export async function fetchIconCandidates(): Promise<IconCandidatesResult> {
+export async function fetchIconCandidates(account: AccountBinding): Promise<IconCandidatesResult> {
 	const api = await startSession();
-	const res = await send<IconCandidatesWire>(api, 'POST', '/me/icon-candidates');
+	const res = await send<IconCandidatesWire>(api, 'POST', '/me/icon-candidates', { account });
 	if (res.ok) {
 		// 계약 밖 값(9개 키·범위)은 버린다. 남는 것이 없으면 빈 목록(처음 실패와 같다)
 		const list: unknown[] = Array.isArray(res.data.candidates) ? res.data.candidates : [];
@@ -116,7 +117,7 @@ export async function fetchIconCandidates(): Promise<IconCandidatesResult> {
 }
 
 /** POST /me/profile: 처음 짓기. 닉네임과 보던 얼굴(9개 키 그대로)을 한 요청으로. 201·200이 성공 */
-export async function saveProfile(nickname: string, icon: IconWire): Promise<SaveProfileResult> {
+export async function saveProfile(nickname: string, icon: IconWire, account: AccountBinding): Promise<SaveProfileResult> {
 	const api = await startSession();
 	const body = {
 		nickname,
@@ -133,7 +134,7 @@ export async function saveProfile(nickname: string, icon: IconWire): Promise<Sav
 		}
 	};
 	const sentAt = authGeneration();
-	const res = await send<SavedProfileWire>(api, 'POST', '/me/profile', { body });
+	const res = await send<SavedProfileWire>(api, 'POST', '/me/profile', { body, account });
 	if (res.ok) return { kind: 'ok', nickname: res.data.nickname, icon: res.data.icon, sentAt };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };

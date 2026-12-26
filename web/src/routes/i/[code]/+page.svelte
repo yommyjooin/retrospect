@@ -73,6 +73,8 @@
 		type AuthStatus,
 		loginTicket,
 		onLogin,
+		bindAccount,
+		followAccount,
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
@@ -560,7 +562,7 @@
 	/** 처음 보는 연출을 연다(기록은 쌓지 않는다). 본 기록은 연 순간 한 번 */
 	function openFirstReveal(code: string) {
 		firstReveal = true;
-		void markRevealSeen(code);
+		void markRevealSeen(code, account);
 	}
 
 	/** 마당 위에 쌓인 기록(시트·질문 목록·넘겨보기·글쓰기·로그인·확인·연출)의 수. 0이면 마당만 보인다. 층 목록(`stack`)이 원본이다(#744) */
@@ -617,7 +619,7 @@
 		firstRevealLive = true;
 		revealWithoutMe = newcomer;
 		void pushLayer('reveal', { reveal: true });
-		void markRevealSeen(code);
+		void markRevealSeen(code, account);
 	}
 
 	/** 미뤄 둔 토스트가 있으면 지금 띄운다(한 번만) */
@@ -740,6 +742,11 @@
 			void receiveSummary(season.code);
 		});
 	});
+
+	// 쓰기를 보내는 계정(#755): 글쓰기·고치기·질문 보태기·지우기·연출 본 기록이 이 계정으로 간다. 마당은 머무는 화면이라 계정이 바뀌면 새로 묶는다(그 위의 시트는 그때 닫힌다).
+	// 로그인 전에는 비어 있다가 로그인이 확인된 때 한 번 채워진다(쓰던 글을 로그인하고 남기는 길, #754·#757)
+	let account = bindAccount();
+	$effect(() => onLogin((id) => (account = followAccount(account, id))));
 
 	/**
 	 * 다른 탭에서 로그인했다(#754 6·8): 이 탭의 로그인 시트는 닫는다. 이어 보낼 것은 버린다: 저절로 남기지 않는다("남기기"를 다시 누른다).
@@ -1251,8 +1258,8 @@
 		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
 		busy = true; // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
-		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
-		const pressedAccount = auth.status === 'in' ? auth.userId : null;
+		// 누른 때 묶인 계정(#755). 한마디 판정을 기다린 뒤에 바뀐 묶음이 아니다
+		const pressedAccount = account;
 		const ready = await judge.ready();
 		if (!open() || ready.kind === 'stale') {
 			busy = false;
@@ -1934,8 +1941,8 @@
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
-		// 누른 순간 화면이 아는 계정(#755 X-Account). 아래 기다림(글 저장소 열기) 뒤가 아니라 지금 잡는다
-		const sentAccount = auth.status === 'in' ? auth.userId : null;
+		// 누른 때 묶인 계정(#755). 아래 기다림(글 저장소 열기) 뒤가 아니라 지금 잡는다
+		const sentAccount = account;
 		const store = await drafts();
 		const at = { code, questionId: sentQid };
 		// 보내기 직전 견주기(안전판, "글의 주인" 표): 글이나 열린 답의 주인이 지금 계정이 아니면 보내지 않는다. 15와 같게 끝난다
@@ -2687,9 +2694,9 @@
 			topLine={contributeLine}
 			draft={listDraft}
 			onback={() => history.back()}
-			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone))}
-			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch))}
-			ondelete={(id: string) => contributeThen((code) => deleteContributed(code, id))}
+			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone, account))}
+			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch, account))}
+			ondelete={(id: string) => contributeThen((code) => deleteContributed(code, id, account))}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}

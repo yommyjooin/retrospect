@@ -8,7 +8,8 @@ import {
 	type AnswerPageWire,
 	type AnswerPatchWire,
 	type AnswerResultWire,
-	type MyAnswer
+	type MyAnswer,
+	type AccountBinding
 } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { messages } from './messages';
@@ -111,9 +112,9 @@ export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): A
 
 /**
  * 답에 하는 일을 서버에 보낸다. 새 답은 POST, 나머지는 PATCH.
- * `account`: 누른 순간 화면이 아는 계정(#755). 누름과 이 호출 사이에 기다림이 있는 화면(마당 남기기)이 넘긴다. 없으면 부른 때 읽는다
+ * `account`: 글쓰기를 연 계정(#755). 지금 계정과 다르면 보내지 않는다(`lib/api/result.ts`)
  */
-export async function sendAnswer(action: AnswerAction, account?: string | null): Promise<AnswerResult> {
+export async function sendAnswer(action: AnswerAction, account: AccountBinding): Promise<AnswerResult> {
 	const api = await startSession();
 	const res =
 		action.kind === 'leave'

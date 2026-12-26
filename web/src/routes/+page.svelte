@@ -252,7 +252,8 @@
 {/if}
 <!-- 로그인한 뒤·시즌을 지운 뒤·계정을 지운 뒤 토스트(#171, #211) -->
 <NoticeToast />
-{#if login}
+<!-- 계정이 바뀌어 나가는 중에는 앞 계정에서 연 시트를 그리지 않는다(#755) -->
+{#if login && !accountExit.active}
 	<LoginSheet
 		start={login.start}
 		purpose={login.purpose ?? 'hang'}

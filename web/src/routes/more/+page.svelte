@@ -9,7 +9,7 @@
 	import { deleteMessages, MoreScreen } from '#lib/features/account/index.js';
 	import { auth } from '#lib/features/auth/index.js';
 	import { untrack } from 'svelte';
-	import { SessionGate } from '../session-gate.svelte';
+	import { AccountKey, SessionGate } from '../session-gate.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
@@ -19,6 +19,8 @@
 
 	// 세션 확인의 끝 셋(#609): 로그인함 → 더보기, 401 → 웹 첫 주소, 확인 실패 → 다이어리 "처음 불러오기 실패"와 같은 한 줄 + 다시 시도하기(항목을 그리지 않는다)
 	const gate = new SessionGate({ onSwitch: 'stay' });
+	// 다른 계정이 확인되면 더보기를 지금 계정으로 새로 만든다(그 화면이 연 계정에 묶인 쓰기도 새로 묶인다, #755)
+	const accountKey = new AccountKey();
 	let loggingOut = $state(false);
 
 	$effect(() => {
@@ -42,11 +44,13 @@
 </svelte:head>
 
 {#if gate.ready}
-	<MoreScreen
-		bind:loggingOut
-		onloggedout={loggedOut}
-		onchange={() => void goto(resolve('/more/profile'))}
-	/>
+	{#key accountKey.value}
+		<MoreScreen
+			bind:loggingOut
+			onloggedout={loggedOut}
+			onchange={() => void goto(resolve('/more/profile'))}
+		/>
+	{/key}
 	<TabBar items={APP_TABS} current="/more" />
 {:else if gate.failed}
 	<Offline
