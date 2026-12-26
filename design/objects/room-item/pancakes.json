@@ -1,0 +1,30 @@
+{
+  "id": "pancakes",
+  "names": ["버터 올린 팬케이크", "팬케이크 접시"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 18],
+  "anchor": [10, 13],
+  "colors": { "K": "#2B1A3A", "A": "#F0BC7E", "B": "#FFFFFF", "C": "#C9772E", "D": "#FFF1A8", "E": "#B9743A", "F": "#C9CCEB" },
+  "rows": [
+    "......KKKKKKKKK......",
+    "....KKAAABBBBAAKK....",
+    "...KAACCCDDDDCCAAK...",
+    "..KAAACCCDDDDCCAAAK..",
+    "..KAAACCCCCCCCCCAAK..",
+    "..KEAACCACCCAACCAEK..",
+    "..KAEECCAAAAAACCEAK..",
+    "..KAAEEEEEEEEECCAAK..",
+    ".KKEEAAAAAAAAACCEEKK.",
+    "KBBAAEEEAAAAAEEEAABBK",
+    "KBBEAAAEEEEEEEAAAEBBK",
+    "KBBBEEAAAAAAAAAEEBBBK",
+    "KBBBBEEEEEEEEEEEBBBBK",
+    "KFBBBBBBBBBBBBBBBBBFK",
+    ".KFFBBBBBBBBBBBBBFFK.",
+    "..KKFFFFBBBBBFFFFKK..",
+    "....KKKKFFFFFKKKK....",
+    "........KKKKK........"
+  ]
+}
