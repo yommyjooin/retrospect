@@ -496,6 +496,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/hanmadi',
 			'tests/acceptance/azit-hanmadi',
 			'tests/acceptance/writer-esc/writer-esc.e2e.ts',
+			'tests/acceptance/sending-454',
 			'tests/acceptance/my-answer/read-mode.e2e.ts',
 			'tests/acceptance/my-answer/tap-to-edit.e2e.ts',
 			'tests/acceptance/azit-tab/tabs.e2e.ts',
