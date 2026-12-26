@@ -54,3 +54,8 @@ QA가 6f520694를 반려했다. 목록 구조는 받아들여졌고 새로고침
 - 2efe9c3b..2d105b81. R1·R3 풀림, 뮤턴트 셋 모두 잡힘, 막는 것 없음(chromium-390, webkit-390).
 - 알아 둘 것: `delete_window_is_not_drawn_even_once_after_a_reload`는 `staleLayers`를 지키지 않는다. 지우기 창은 메모리 값 `answerDeleteAsked`가 있어야 그려진다.
 - 확인하지 못한 것: 읽기 시트의 로그인 링크로 연 시트에서 새로고침한 뒤 503(코드로만 봄), 진짜 카카오 왕복, bfcache.
+
+## CI에서 나온 것 (앱 밖)
+
+- 크로미움 e2e 7/7이 20분 제한에 걸려 취소됨(51894549947, 실패 0) → 샤드 10개. 느려지는 까닭은 #813.
+- main의 WebKit 실패(51893612328, `yard-tour/before` `tabbing_out_…`)는 시험 결함: 사라진 요소에 `locator.evaluate`를 하면 다시 나타나기를 시험 시간 끝까지 기다린다. `tabOutOf`와 `visibleNotices` 둘을 기다리지 않는 물음으로 바꿈(29be4bb0).
