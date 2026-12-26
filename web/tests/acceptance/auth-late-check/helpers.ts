@@ -166,7 +166,9 @@ export function holdNext(
 		| 'PUT /me/nickname'
 		| 'PUT /me/icon'
 		| 'POST /me/profile'
-		| 'POST /invites/{code}/answers',
+		| 'POST /invites/{code}/answers'
+		| 'GET /seasons'
+		| 'GET /me/diary',
 	o: { page?: Page; onArrive?: () => void } = {}
 ): Held {
 	let release!: () => void;

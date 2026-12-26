@@ -1,7 +1,9 @@
 // 계정이 바뀐 것을 아는 길과 때가 다를 때(#755 QA 12-26): 프로필을 받지 못함, 처음 짓기를 보내는 중, 삭제 거절 뒤 401, 머무는 화면, 두 번째 거절.
 import type { Page, Request } from "@playwright/test";
 import {
+  clientNavigate,
   holdNext,
+  loginByPhone,
   logoutFromMore,
   pathname,
   phoneLogin,
@@ -13,6 +15,7 @@ import { API_ORIGIN } from "../flow-04/fake-api";
 import { nicknameConfirm } from "../flow-01/helpers";
 import { nicknameField, startWithName } from "../flow-04/helpers";
 import { LEAVE_FAILED } from "../flow-02/helpers";
+import { letFramesPass } from "../invite-card/card-device";
 import { expectSameDocument, markDocument } from "../history-entries/helpers";
 import {
   A,
@@ -22,6 +25,7 @@ import {
   leaveButton,
   loginElsewhere,
   loginHere,
+  logoutElsewhere,
   newcomer,
   openTabs,
   openYard,
@@ -215,6 +219,32 @@ const diaryOf = (title: string, body: string) =>
   });
 const aDiary = diaryOf(A_TITLE, "앞 계정의 답이다");
 const bDiary = diaryOf(B_TITLE, "지금 계정의 답이다");
+/** 시즌 탭과 다이어리의 목록을 요청한 때의 계정으로 준다. 두 계정의 시즌 이름이 다르다. 로그인 전이면 평소의 401이다 */
+function serveLists(t: Tabs): void {
+  const { api } = t.world;
+  const isB = () => t.world.account?.id === B.id;
+  api.on("GET /seasons", () =>
+    t.world.account === null
+      ? { status: 401, body: { error: "unauthorized" } }
+      : {
+          status: 200,
+          body: {
+            seasons: [
+              { ...t.world.joinedItem(), title: isB() ? B_TITLE : A_TITLE },
+            ],
+            next_cursor: null,
+          },
+        },
+  );
+  api.on("GET /me/diary", (call) =>
+    t.world.account === null
+      ? { status: 401, body: { error: "unauthorized" } }
+      : (isB() ? bDiary : aDiary).defaultReply({
+          ...call,
+          query: new URL(call.url).searchParams,
+        }),
+  );
+}
 for (const [id, path, ofA, ofB] of [
   ["seasons", "/seasons", A_TITLE, B_TITLE],
   ["diary", "/diary", A_TITLE, B_TITLE],
@@ -225,23 +255,7 @@ for (const [id, path, ofA, ofB] of [
     seen,
   }) => {
     const t = await openTabs(context, { loggedIn: A, owner: A });
-    const { api } = t.world;
-    const isB = () => t.world.account?.id === B.id;
-    api.on("GET /seasons", () => ({
-      status: 200,
-      body: {
-        seasons: [
-          { ...t.world.joinedItem(), title: isB() ? B_TITLE : A_TITLE },
-        ],
-        next_cursor: null,
-      },
-    }));
-    api.on("GET /me/diary", (call) =>
-      (isB() ? bDiary : aDiary).defaultReply({
-        ...call,
-        query: new URL(call.url).searchParams,
-      }),
-    );
+    serveLists(t);
     await t.a.goto(path);
     await skipKeepsake(t.a);
     await expect(t.a.getByText(ofA).first()).toBeVisible();
@@ -257,6 +271,78 @@ for (const [id, path, ofA, ofB] of [
       gone: [ofA, A.nickname],
     });
   });
+}
+
+// ----- 목록 화면에 있을 때 다른 탭에서 로그아웃 -----
+
+const LISTS = [
+  ["seasons", "/seasons", "GET /seasons"],
+  ["diary", "/diary", "GET /me/diary"],
+] as const;
+
+/** A의 목록을 보고 있다. 돌려준 배열에 이 탭이 그 뒤 보낸 목록 요청이 쌓인다 */
+async function readingList(t: Tabs, path: string): Promise<string[]> {
+  serveLists(t);
+  await t.a.goto(path);
+  await skipKeepsake(t.a);
+  await expect(t.a.getByText(A_TITLE).first()).toBeVisible();
+  await settle(t.a, t.tracker);
+  const sent: string[] = [];
+  t.a.on("request", (r) => {
+    const url = new URL(r.url());
+    const key = `${r.method()} ${url.pathname}`;
+    if (url.origin === API_ORIGIN && LISTS.some((l) => l[2] === key))
+      sent.push(key);
+  });
+  return sent;
+}
+
+for (const [id, path, key] of LISTS) {
+  test(`logout_elsewhere_sends_no_more_list_requests__${id}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, { loggedIn: A, owner: A });
+    const sent = await readingList(t, path);
+    await logoutElsewhere(t);
+    await expect.poll(() => pathname(t.a)).toBe("/");
+    await expect(phoneLogin(t.a)).toBeVisible();
+    await settle(t.a, t.tracker);
+    expect(sent).toEqual([]);
+  });
+
+  for (const [who, own, other] of [
+    ["new", B_TITLE, A_TITLE],
+    ["same", A_TITLE, B_TITLE],
+  ] as const) {
+    test(`login_elsewhere_right_after_the_logout_shows_the_list_of_the_${who}_account__${id}`, async ({
+      context,
+    }) => {
+      const t = await openTabs(context, { loggedIn: A, owner: A });
+      await readingList(t, path);
+      // 로그아웃 뒤에 나간 목록 요청이 있으면 그 401이 새 계정의 세션을 확인하는 동안 온다
+      const list = holdNext(t.world.api, key, { page: t.a });
+      await logoutElsewhere(t);
+      await expect.poll(() => pathname(t.a)).toBe("/");
+      const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
+      t.world.next = who === "new" ? B : A;
+      await loginByPhone(t.b);
+      await check.arrived;
+      list.release();
+      await expect.poll(() => t.tracker.inFlight()).toBe(1);
+      await t.a.bringToFront();
+      await letFramesPass(t.a);
+      check.release();
+      await expect.poll(() => pathname(t.a)).toBe("/seasons");
+      await expect(t.a.getByText(own).first()).toBeVisible();
+      await settle(t.a, t.tracker);
+      expect(pathname(t.a)).toBe("/seasons");
+      // 보던 목록 화면을 다시 열어도 지금 계정의 자료다
+      await clientNavigate(t.a, path, t.tracker);
+      await expect(t.a.getByText(own).first()).toBeVisible();
+      await expect(phoneLogin(t.a)).toHaveCount(0);
+      await expect(t.a.getByText(other)).toHaveCount(0);
+    });
+  }
 }
 
 // ----- 거절이 두 번 -----
