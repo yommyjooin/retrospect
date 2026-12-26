@@ -1,0 +1,29 @@
+{
+  "id": "hedgehog",
+  "names": ["꼬마 고슴도치", "고슴도치"],
+  "kind": "room-item",
+  "category": "animal",
+  "place": "floor",
+  "size": [23, 16],
+  "anchor": [10, 14],
+  "footprint": [0.4, 0.3],
+  "colors": { "K": "#2B1A3A", "A": "#5E3A1C", "B": "#A3662F", "C": "#8A5A2B", "D": "#D9A86C", "E": "#F2D3A0", "F": "#F79AB6" },
+  "rows": [
+    "........K.K..K.K.......",
+    "......KKAKAKKAKAKK.....",
+    ".....KAKKABABAKAKAK....",
+    "....KAKABABAABACKAAK...",
+    "...KKABABBABACCCAAK.K..",
+    "..KAKBABBBBACACCAAKKAK.",
+    "...KAABDDDCACCACACAAK..",
+    "..KAEEEDDDCCCCCACACAAK.",
+    ".KEEEEEEECCCCACACCAAAAK",
+    "KEEEKKEEECACACCCCCCKKK.",
+    "KEEEEEEEEEACCCCCCACK...",
+    "KKEEEEEEEACACCACACCK...",
+    ".KEEEFEEEACCACACCCK....",
+    "..KEEEECCCCCCACAKK.....",
+    "...KKKDDKCDDDAKDDK.....",
+    "......KK.KKKKK.KK......"
+  ]
+}
