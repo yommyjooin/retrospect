@@ -1,6 +1,6 @@
 {
   "id": "jar",
-  "names": ["편지 유리병", "약속 유리병"],
+  "names": ["체크 뚜껑 유리병", "편지 유리병"],
   "kind": "season-object",
   "method": "put",
   "axis": "v",
