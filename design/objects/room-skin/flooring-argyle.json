@@ -4,7 +4,7 @@
   "kind": "room-skin",
   "part": "flooring",
   "size": [30, 30],
-  "colors": { "K": "#FFF6E4", "A": "#A9C4DC", "B": "#5E86AC" },
+  "colors": { "K": "#FFF6E4", "A": "#F0D4E2", "B": "#C88AAC" },
   "rows": [
     "KAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     "AKAAAAAAAAAAAAABAAAAAAAAAAAAAK",
