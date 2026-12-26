@@ -5,6 +5,7 @@ declare global {
 		// interface Error {}
 		/**
 		 * shallow routing 상태(web-client.md 1-2: 시트는 경로가 아니라 기록 하나).
+		 * stack: 마당 위에 쌓인 층의 목록(sheet contribute flip writer edit login confirm reveal). 층 하나가 기록 한 칸이고 깊이와 되돌아갈 칸 수는 `features/yard/layers.ts`만 센다(#744). 모든 층이 persistState로 쌓여 새로고침 뒤에도 남는다. 없으면 옛 기록이다(`fromLegacy`).
 		 * sheet: 시트 열림(web-client-parts.md 1-2 SheetState). writer: 종이 글쓰기(질문). login: 남길 때 로그인 시트(#89).
 		 * code: `/`의 코드로 들어가기 화면(처음 온 사람이 웹 첫 주소에서 "코드로 들어가기"로 연다, #211). 'link-error': 링크 오류 화면이 바로 연 것이라 ←가 기록을 바꿔 넣는다(#277). login.start 'phone'·purpose 'login': 웹 첫 주소의 번호 로그인 시트(#211). purpose 'login'의 두 번째 입구: 마당 읽기 시트의 "이미 답을 남겼다면 로그인" 링크(start 'intro', 기록 {sheet, login}, #262).
 		 * login.purpose 'create': 웹 첫 주소 "새 시즌 만들기"의 로그인 시트(#171). sheet.id 'invite': 시즌 주인 초대 시트(#171).
@@ -18,7 +19,9 @@ declare global {
 		 * flip: 공개 후 넘겨보기(#201 ②). person: target = 닉네임, question: target = 질문 id + start = 처음 보일 답 id, mixed: 한 통씩 넘겨 읽기.
 		 */
 		interface PageState {
+			stack?: ('sheet' | 'contribute' | 'flip' | 'writer' | 'edit' | 'login' | 'confirm' | 'reveal')[];
 			sheet?: { id: string; size: 'base' | 'full' };
+			/** depth: 옛 기록 읽기용(#744, 한 릴리스 뒤 지움). 새로 쓰지 않는다. 칸 수는 stack이 안다 */
 			writer?: { questionId: string; view?: 'read' | 'edit'; depth?: 1 | 2 };
 			login?: { start: 'intro' | 'phone' | 'nickname'; purpose?: 'create' | 'login' };
 			code?: true | 'link-error';

@@ -30,7 +30,7 @@
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
-	import { afterNavigate, goto, pushState, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -140,7 +140,15 @@
 		Yard,
 		YardData,
 		type EntryBubble,
-		type EntryChoice
+		type EntryChoice,
+		type Layer,
+		popsAbove,
+		popsBelow,
+		popsToYard,
+		pushed,
+		redrawnLength,
+		stackOf,
+		swapTop
 	} from '#lib/features/yard/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
@@ -552,9 +560,14 @@
 		void markRevealSeen(code);
 	}
 
-	/** 마당 위에 쌓인 기록(시트·넘겨보기·글쓰기·로그인·확인·연출)의 수. 0이면 마당만 보인다 */
-	const stackDepth = (s: App.PageState): number =>
-		[s.sheet, s.flip, s.writer, s.login, s.confirm, s.reveal].filter((x) => x !== undefined).length;
+	/** 마당 위에 쌓인 기록(시트·질문 목록·넘겨보기·글쓰기·로그인·확인·연출)의 수. 0이면 마당만 보인다. 층 목록(`stack`)이 원본이다(#744) */
+	const stackDepth = (s: App.PageState): number => popsToYard(stackOf(s));
+	/** 기록을 `n`칸 돌아간다. 없거나 0이면 아무것도 하지 않는다(`history.go(0)`은 문서를 다시 부른다) */
+	function goBack(n: number | null) {
+		if (n !== null && n > 0) history.go(-n);
+	}
+	/** 글쓰기 층과 그 위에 쌓인 층(고치기·로그인·확인)을 모두 닫는다: 글쓰기를 연 곳으로 */
+	const leaveWriterLayers = () => goBack(popsBelow(stackOf(page.state), 'writer'));
 
 	/**
 	 * 쌓인 기록이 모두 돌아가 마당만 보일 때까지 기다린다(#754). 신호는 기록의 변화다(시계로 짐작하지 않는다).
@@ -600,7 +613,7 @@
 		if (ticket !== undefined && ticket !== data.ticket()) return;
 		firstRevealLive = true;
 		revealWithoutMe = newcomer;
-		void pushState('', { reveal: true });
+		void pushLayer('reveal', { reveal: true });
 		void markRevealSeen(code);
 	}
 
@@ -691,7 +704,7 @@
 	/** 읽기 시트 맨 아래 "공개일 연출 다시 보기": 시트 위에 연출 기록 하나(본 기록은 보내지 않는다) */
 	function replay() {
 		if (!canRead) return;
-		void pushState('', { ...page.state, reveal: true });
+		void pushLayer('reveal', (s) => ({ ...s, reveal: true }));
 	}
 
 	/**
@@ -756,7 +769,7 @@
 	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && !soloYard);
 
 	function openInvite() {
-		void pushState('', { sheet: { id: 'invite', size: 'base' } });
+		void pushLayer('sheet', { sheet: { id: 'invite', size: 'base' } });
 	}
 
 	function openManage() {
@@ -848,7 +861,7 @@
 		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'questions'; // 새로 열면 늘 [질문] 칸. 사람별에서 돌아오는 길은 이 함수를 안 지난다
-		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
+		void pushLayer('sheet', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
 	/** 31명 이상 팻말: 읽기 시트를 [함께한 사람] 칸으로 연다(#282) */
@@ -856,13 +869,13 @@
 		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'people';
-		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
+		void pushLayer('sheet', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
 	$effect(() => {
 		const s = page.state.sheet;
 		if (s?.id === SHEET_ID && !page.state.writer && s.size !== sheetSize) {
-			void replaceState('', { ...page.state, sheet: { id: SHEET_ID, size: sheetSize } });
+			void replaceLayer((s) => ({ ...s, sheet: { id: SHEET_ID, size: sheetSize } }));
 		}
 	});
 
@@ -890,7 +903,7 @@
 
 	function openContribute() {
 		restoreContribute = true;
-		void pushState('', { sheet: page.state.sheet, contribute: true });
+		void pushLayer('contribute', (s) => ({ sheet: s.sheet, contribute: true }));
 	}
 
 	/** 요청 뒤 질문 글(초대 응답)과 요약(보태기 값)을 서버 값으로 다시 받는다. 열림 여부는 이 값만 따른다 */
@@ -975,11 +988,9 @@
 	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
 	const solo = $derived(owner?.visibility === 'private');
 
-	/** `depth`: 이 글쓰기가 쌓은 기록 칸 수가 기본(새·읽기 1, 고치기 2)과 다를 때만 적는다. 새로고침이 고치기 기록을 읽기로 바꿔도 칸 수는 그대로 안다(#737 QA) */
-	const writerState = (questionId: string, view: WriterView, depth?: 1 | 2) => ({
+	const writerState = (questionId: string, view: WriterView) => ({
 		questionId,
-		...(view === 'new' ? {} : { view }),
-		...(depth !== undefined ? { depth } : {})
+		...(view === 'new' ? {} : { view })
 	});
 
 	/**
@@ -990,6 +1001,31 @@
 	const hereUrl = () => resolve('/i/[code]', { code: season?.code ?? page.params.code ?? '' });
 	const keepState = (state: App.PageState, replace = false) =>
 		goto(hereUrl(), { shallow: true, state, replace, persistState: true });
+	/** 층 하나를 쌓는다(기록 한 칸, #744). `state`는 쌓은 뒤의 모습이고 층의 목록은 여기서 붙인다. 모든 층이 새로고침 뒤에도 남는다 */
+	const pushLayer = (layer: Layer, make: StateMaker) =>
+		queued(() => {
+			const cur = page.state;
+			return keepState({ ...resolveState(make, cur), stack: pushed(stackOf(cur), layer) });
+		});
+	/** 맨 위 기록을 바꿔 끼운다. `layer`를 적으면 맨 위 층의 이름도 바뀐다(층 수는 그대로) */
+	const replaceLayer = (make: StateMaker, layer?: Layer) =>
+		queued(() => {
+			const cur = page.state;
+			const now = stackOf(cur);
+			return keepState({ ...resolveState(make, cur), stack: layer === undefined ? now : swapTop(now, layer) }, true);
+		});
+	type StateMaker = App.PageState | ((cur: App.PageState) => App.PageState);
+	const resolveState = (make: StateMaker, cur: App.PageState): App.PageState => (typeof make === 'function' ? make(cur) : make);
+	/**
+	 * 층을 쌓는 일은 하나씩 한다(#744): `goto`의 기록 상태는 한 틱 늦게 바뀌므로 앞 일이 끝난 뒤에 `page.state`를 읽어야 목록이 이어진다.
+	 * 연달아 쌓는 곳(시트를 열고 글쓰기, 고치기 기록 둘)이 이 줄을 지난다. 목록을 따로 들고 있지 않다
+	 */
+	let layerQueue: Promise<unknown> = Promise.resolve();
+	function queued<T>(job: () => Promise<T>): Promise<T> {
+		const run = layerQueue.then(job);
+		layerQueue = run.catch(() => undefined);
+		return run;
+	}
 
 	/**
 	 * 글쓰기에 채울 것을 정한다(#479 03 "글쓰기 모양별 저장").
@@ -1071,10 +1107,7 @@
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
 		applyWriter(init);
-		const state = { sheet: page.state.sheet, writer: writerState(q.id, init.view) };
-		// 내 답 읽기는 새로고침해도 다시 열린다. 새 답 쓰기는 기기에 쓰던 글이 남는다(기록은 남기지 않는다)
-		if (init.view === 'read') void keepState(state);
-		else void pushState('', state);
+		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
 	}
 
 	/**
@@ -1088,8 +1121,7 @@
 		const init = await prepareWriter(q.id, 'read', a.id);
 		if (!init) return;
 		applyWriter(init.view === 'read' && !bodyIsLocked ? { ...init, editing: true } : init);
-		const state = { sheet: page.state.sheet, writer: writerState(q.id, init.view) };
-		void keepState(state);
+		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
 	}
 
 	/**
@@ -1107,7 +1139,8 @@
 		if (page.state.writer?.view === 'edit' || recording) return;
 		recording = true;
 		pendingNav = true; // page.state는 기록이 쌓인 뒤 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
-		pushing = keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') }).finally(() => {
+		const editQid = writer.question.id;
+		pushing = pushLayer('edit', (s) => ({ ...s, writer: writerState(editQid, 'edit') })).finally(() => {
 			recording = false;
 			pendingNav = false;
 		});
@@ -1150,14 +1183,14 @@
 		editText = t.body;
 		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
 		void store.flush();
-		if (!stacked) void keepState({ ...page.state, writer: writerState(qid, 'edit') });
+		if (!stacked) void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit') }));
 	}
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
 	function askDeleteTemp() {
 		deleteAsked = true;
 		// 새로고침 뒤에도 내 답 읽기가 다시 열리도록 이 기록도 남긴다. 시트는 다시 열지 않는다(아래 시작 때 확인, #508)
-		void keepState({ ...page.state, confirm: 'deleteTemp' });
+		void pushLayer('confirm', (s) => ({ ...s, confirm: 'deleteTemp' }));
 	}
 	// --- 내 답 읽기의 답 지우기(#525): 다이어리와 같은 확인 창·같은 한 줄 판정(features/diary) ---
 	const judge = new DeleteJudge();
@@ -1181,7 +1214,7 @@
 		deleteRun += 1;
 		judge.start(own.id, revealed);
 		// 새로고침 뒤에도 내 답 읽기가 다시 열리도록 이 기록도 남긴다. 창은 다시 열지 않는다(아래 시작 때 확인)
-		void keepState({ ...page.state, confirm: 'deleteAnswer' });
+		void pushLayer('confirm', (s) => ({ ...s, confirm: 'deleteAnswer' }));
 	}
 
 	// 확인 창이 닫히면(그대로 두기·Esc·뒤로·지운 뒤·401) 판정과 실패 문장을 비운다
@@ -1236,7 +1269,7 @@
 			editBase = null;
 			void discardEditDraft(qid);
 			data.patch(data.ticket(), (b) => ({ myAnswers: b.myAnswers.filter((a) => a.id !== own.id) }));
-			history.go(-(1 + writerDepth()));
+			leaveWriterLayers();
 			notice(diaryMessages.deleted);
 			await refreshViewer(code, true);
 			return;
@@ -1255,7 +1288,7 @@
 				// 이미 지웠음(다른 기기·다이어리) 같은 거절: 창과 글쓰기를 닫고 고치기 저장분을 지운다
 				editBase = null;
 				void discardEditDraft(qid);
-				history.go(-(1 + writerDepth()));
+				leaveWriterLayers();
 				notice(text);
 			}
 			await refreshViewer(code, true);
@@ -1291,7 +1324,7 @@
 		if (busy) return;
 		replaceNext = next;
 		// 새로고침 뒤에도 불러온 고치기가 다시 열리도록 이 기록도 남긴다. 시트는 다시 열지 않는다(아래 시작 때 확인)
-		void keepState({ ...page.state, confirm: 'replace' });
+		void pushLayer('confirm', (s) => ({ ...s, confirm: 'replace' }));
 	}
 
 	/** 시트 "남기기"·"저장": 보낸다. 나만 보기는 이어서 나만 보기 확인 시트(기록 하나를 바꿔 끼운다, 뒤로 가기는 고치기까지) */
@@ -1299,7 +1332,7 @@
 		const next = replaceNext;
 		if (!next || busy) return;
 		if (next.kind === 'act') void act(next.action);
-		else void replaceState('', { ...page.state, confirm: 'private' });
+		else void replaceLayer((s) => ({ ...s, confirm: 'private' }));
 	}
 
 	/** 머리 버튼(남기기·저장): 불러온 고치기는 먼저 묻는다 */
@@ -1335,7 +1368,7 @@
 		forgetOnArrival = pops === 2;
 		writer = { ...writer, view: 'read', body: own.body, base: own.body, loaded: false };
 		// 쌓는 중인 고치기 기록이 있으면 그것이 끝난 뒤 돌아간다(빨리 되돌린 글)
-		void pushing.then(() => history.go(-pops));
+		void pushing.then(() => goBack(pops));
 	}
 
 	/**
@@ -1353,20 +1386,17 @@
 		// 닫는 중에 × 를 또 누르면(두 번 누름) 기록을 한 번 더 돌아 마당 밖으로 나간다: 닫힘이 끝날 때까지 한 번만(#737 QA 7)
 		if (closingWriter) return;
 		if (writer?.view === 'edit') {
-			void pushState('', { ...page.state, confirm: 'discard' });
+			void pushLayer('confirm', (s) => ({ ...s, confirm: 'discard' }));
 			return;
 		}
 		// 바뀐 글 없음: 묻지 않고 글쓰기를 닫는다. 고치다 되돌린 글은 고치기 기록이 남아 있어 그것까지 돌아간다
 		closingWriter = true;
-		history.go(-writerDepth());
+		leaveWriterLayers();
 	}
-
-	/** 글쓰기가 쌓은 기록 칸 수: 고치기 기록이 있으면 읽기 기록 위에 하나 더(#737 F6) */
-	const writerDepth = () => page.state.writer?.depth ?? (page.state.writer?.view === 'edit' ? 2 : 1);
 
 	/** 확인 시트 "나가기": 서버에 보내지 않고, 고치던 글의 기기 저장분을 지우고, 내 답 읽기로(시트와 고치기 기록 둘) */
 	function stopEditing() {
-		backToRead(2);
+		backToRead(popsAbove(stackOf(page.state), 'writer') ?? 0);
 	}
 
 	/** 바뀐 글이 있는 고치기에서 브라우저 뒤로가 읽기까지 돌아갔다: 돌아가지 않은 것처럼 고치기에 머물고 확인 시트를 연다(03 "고치기에서 나가기") */
@@ -1376,11 +1406,10 @@
 		// 기록을 다시 쌓는 동안 글쓰기 부품이 다시 만들어진다: 처음 글이 아니라 지금까지 쓴 글로 채운다(#737 QA 1)
 		writer = { ...writer, body: editText };
 		const qid = writer.question.id;
-		const base = { ...page.state };
-		const edit = { ...base, writer: writerState(qid, 'edit') };
-		if (!base.writer) await keepState({ ...base, writer: writerState(qid, 'read') });
-		await keepState(edit);
-		await goto(hereUrl(), { shallow: true, state: { ...edit, confirm: 'discard' } });
+		// 기록을 하나씩 쌓는다(`pushLayer`가 앞 기록이 들어온 뒤에 잇는다)
+		if (!page.state.writer) await pushLayer('writer', (s) => ({ ...s, writer: writerState(qid, 'read') }));
+		await pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit') }));
+		await pushLayer('confirm', (s) => ({ ...s, confirm: 'discard' }));
 	}
 
 	/** #458 띠 "남긴 답 보기": 새 답 쓰기를 그 답의 내 답 읽기로 바꾼다. 쓴 글은 채우지 않고 새 답 쓰던 글로 기기에 남는다 */
@@ -1391,7 +1420,7 @@
 		const init = await prepareWriter(qid, 'read');
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
-		void keepState({ ...page.state, writer: writerState(qid, 'read', page.state.writer?.depth) }, true);
+		void replaceLayer((s) => ({ ...s, writer: writerState(qid, 'read') }));
 		applyWriter(init);
 	}
 
@@ -1434,7 +1463,7 @@
 				applyWriter({ ...init, view: 'read' });
 				return;
 			}
-			if (init.view !== (cur.view ?? 'new')) void keepState({ ...page.state, writer: writerState(qid, init.view, cur.depth ?? (cur.view === 'edit' ? 2 : undefined)) }, true);
+			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view) }));
 			applyWriter(init);
 		});
 	});
@@ -1449,20 +1478,16 @@
 		hadDiscard = now;
 	});
 
-	// 바꿔 남기기 확인 시트가 열린 채 새로고침: 시트는 닫힌 채 불러온 고치기로 다시 연다(03 경계). 아무것도 보내지 않았다.
-	// 그 기록 바로 아래가 불러온 고치기 기록이라 한 칸 돌아간다
+	// 새로고침으로 되살아난 층의 목록(03 "새로고침"): 질문 시트·글쓰기·로그인 시트는 다시 열고, 확인 창·넘겨보기·질문 목록·연출은 닫힌 채 둔다.
+	// 확인 창은 아무것도 보내지 않은 채 닫힌다(바꿔 남기기·임시 글 지우기·답 지우기는 그 아래 기록이 내 답 읽기·고치기). 이 화면이 연 층이 아니면(`replaceNext`·`deleteAsked`·`answerDeleteAsked`가 없음) 그 칸부터 돌아간다
 	let startChecked = false;
 	$effect(() => {
 		if (view !== 'yard' || startChecked) return;
 		startChecked = true;
 		untrack(() => {
-			const c = page.state.confirm;
-			if (
-				(c === 'replace' && replaceNext === null) ||
-				(c === 'deleteTemp' && !deleteAsked) ||
-				(c === 'deleteAnswer' && !answerDeleteAsked)
-			)
-				history.back();
+			const st = stackOf(page.state);
+			const mine = replaceNext !== null || deleteAsked || answerDeleteAsked;
+			if (!mine) goBack(st.length - redrawnLength(st));
 		});
 	});
 
@@ -1476,12 +1501,12 @@
 	let loginKey = $state(0);
 
 	function openLogin(start: 'intro' | 'nickname') {
-		void pushState('', { ...page.state, login: { start } });
+		void pushLayer('login', (s) => ({ ...s, login: { start } }));
 	}
 
 	/** 공개 후 읽기 시트의 로그인 링크: 그냥 로그인 시트를 처음(4-1)부터 연다 */
 	function openReadLogin(start: 'intro' | 'nickname' = 'intro') {
-		void pushState('', { ...page.state, login: { start, purpose: 'login' } });
+		void pushLayer('login', (s) => ({ ...s, login: { start, purpose: 'login' } }));
 	}
 
 	/**
@@ -1662,7 +1687,7 @@
 		if (shown !== 'ended') return;
 		const st = page.state;
 		if (st.login !== undefined) return;
-		if (st.sheet === undefined && st.writer === undefined && st.flip === undefined && st.confirm === undefined && st.reveal === undefined) return;
+		if (stackDepth(st) === 0) return;
 		untrack(() => {
 			if (!unwinding) backToYard();
 		});
@@ -1670,15 +1695,7 @@
 
 	/** 쌓은 기록(시트·넘겨보기·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
 	function backToYard() {
-		const s = page.state;
-		const depth =
-			(s.sheet ? 1 : 0) +
-			(s.flip ? 1 : 0) +
-			// 고치기는 읽기 기록 위에 하나 더 쌓인다(#479)
-			(s.writer ? (s.writer.view === 'edit' ? 2 : 1) : 0) +
-			(s.login ? 1 : 0) +
-			(s.confirm ? 1 : 0) +
-			(s.reveal ? 1 : 0);
+		const depth = stackDepth(page.state);
 		// 이미 되돌리는 중이면(카드가 된 효과와 로그아웃이 함께 부른 때) 두 번 되돌려 마당 앞 화면으로 나가지 않는다
 		if (depth > 0 && !unwinding) {
 			unwinding = true;
@@ -1688,9 +1705,8 @@
 
 	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
 	function backToSheet() {
-		const s = page.state;
-		const depth = (s.writer ? (s.writer.view === 'edit' ? 2 : 1) : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
-		if (depth > 0) history.go(-depth);
+		const st = stackOf(page.state);
+		goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
 	}
 
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
@@ -1810,7 +1826,7 @@
 			askReplace({ kind: 'private' });
 			return;
 		}
-		void pushState('', { ...page.state, confirm: 'private' });
+		void pushLayer('confirm', (s) => ({ ...s, confirm: 'private' }));
 	}
 
 	/** 이 마당의 동작이 보낸 요청이 가는 중이다. 그 요청의 401이면 그 동작의 규칙이 먼저라 글쓰기를 닫지 않는다(계약 13) */
@@ -2015,9 +2031,7 @@
 			const qid = writer.question.id;
 			editBase = null;
 			void discardEditDraft(qid);
-			const depth =
-				(page.state.writer?.view === 'edit' ? 2 : 1) + (page.state.login ? 1 : 0) + (page.state.confirm ? 1 : 0);
-			history.go(-depth);
+			leaveWriterLayers();
 			notice(answerMessages.answerGone);
 			await refreshViewer(season.code, true);
 			return;
@@ -2080,7 +2094,7 @@
 	/** 넘겨보기를 연다(사람별·질문별·한 통씩). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
 	async function openFlip(mode: 'person' | 'question' | 'mixed', target: string, start?: string): Promise<boolean> {
 		if (!(await readyToFlip())) return false;
-		void pushState('', { ...page.state, flip: start === undefined ? { mode, target } : { mode, target, start } });
+		void pushLayer('flip', (s) => ({ ...s, flip: start === undefined ? { mode, target } : { mode, target, start } }));
 		return true;
 	}
 
@@ -2093,12 +2107,8 @@
 		try {
 			if (!(await readyToFlip())) return;
 			// 다시 보기였으면 연출 기록을 읽기 시트 기록으로 바꿔서(돌아오면 연출이 아니라 시트) 그 위에 넘겨보기를 쌓는다
-			const base = { ...page.state };
-			if (base.reveal) {
-				delete base.reveal;
-				void replaceState('', base);
-			}
-			void pushState('', { ...base, flip: { mode: 'mixed', target: '' } });
+			if (page.state.reveal) void replaceLayer((s) => ({ ...s, reveal: undefined }), 'sheet');
+			void pushLayer('flip', (s) => ({ ...s, reveal: undefined, flip: { mode: 'mixed', target: '' } }));
 			// 한 통씩 끝 장에서 도착 장면이 뜬다(①): 연출을 닫을 때의 장면은 쓰지 않는다
 			arrivalAfterReveal = false;
 			firstReveal = false;
@@ -2113,7 +2123,7 @@
 		readTab = 'questions';
 		if (page.state.sheet) return history.back();
 		sheetSize = 'base';
-		void replaceState('', { sheet: { id: SHEET_ID, size: 'base' } });
+		void replaceLayer({ sheet: { id: SHEET_ID, size: 'base' } }, 'sheet');
 	}
 
 	const flipOpen = $derived(page.state.flip !== undefined && canRead);
@@ -2203,7 +2213,7 @@
 			return;
 		}
 		if (s.confirm) {
-			void keepState({ ...s, confirm: undefined, login: { start: 'intro' } }, true);
+			void replaceLayer({ ...s, confirm: undefined, login: { start: 'intro' } }, 'login');
 		} else openLogin('intro');
 	}
 
