@@ -487,10 +487,46 @@ test("text_without_an_owner_goes_on_after_the_login_and_is_left_by_the_current_a
 
 const OTHERS = "지금 계정이 쓰던 글이다";
 const isCheck = (url: string) => new URL(url).pathname === "/auth/me";
-const row = (p: Page) =>
-  yardSheet(p)
-    .getByRole("button", { name: `${Q[1]}, 쓰기`, exact: true })
-    .or(yardSheet(p).getByRole("button", { name: Q[1], exact: true }));
+type Kind = "new_answer" | "edit";
+/** 열린 질문 시트에서 그 질문의 줄. 고치기는 A와 B 모두 답이 있는 셋째 질문이다 */
+const row = (p: Page, kind: Kind) =>
+  kind === "new_answer"
+    ? yardSheet(p)
+        .getByRole("button", { name: `${Q[1]}, 쓰기`, exact: true })
+        .or(yardSheet(p).getByRole("button", { name: Q[1], exact: true }))
+    : yardSheet(p).getByRole("button", { name: `${Q[2]}, 내 답 보기` });
+/** 글을 쓸 수 있는 칸. 내 답 읽기의 글 칸은 아니다 */
+const writable = (p: Page) => p.locator("textarea:not([readonly])");
+/** 이 계정으로 확인된 뒤 열리는 글. 새 답은 비어 있고 내 답은 서버의 글이다 */
+const clean = { new_answer: "", edit: "앞 계정의 답" } as const;
+const seasonFor = { new_answer: season, edit: both } as const;
+
+/** 줄을 누르고, 내 답 읽기가 먼저 열리면 글 칸을 누른다. 세션 확인이 어느 누름에서 시작하는지는 정하지 않는다 */
+async function openHere(p: Page, kind: Kind): Promise<void> {
+  const checking = p
+    .waitForRequest((r) => isCheck(r.url()))
+    .then(
+      () => "check",
+      () => "none",
+    );
+  await row(p, kind).click();
+  if (kind === "new_answer") return;
+  const first = await Promise.race([
+    checking,
+    myAnswerTextBox(p)
+      .waitFor()
+      .then(() => "text"),
+  ]);
+  if (first === "text" && (await writable(p).count()) === 0)
+    await myAnswerTextBox(p).click();
+}
+/** 자기 쓰던 글이 있는 계정이 같은 질문의 글쓰기를 연다 */
+async function expectOwnTextIsBack(p: Page, kind: Kind): Promise<void> {
+  await skipKeepsake(p);
+  await openSheet(p);
+  await openHere(p, kind);
+  await expect(writable(p)).toHaveValue(OTHERS);
+}
 const retry = (p: Page) =>
   p.getByRole("button", { name: /^다시 시도(하기)?$/ });
 
@@ -522,14 +558,19 @@ async function valuesOfPaper(p: Page): Promise<() => Promise<string>> {
 }
 
 /** 이 탭은 A로 알고, 같은 질문의 기기 글은 B가 쓴 것이다. 쿠키는 B다. 질문 시트까지 연다 */
-async function staleTabWithTextOfB(t: Tabs) {
+async function staleTabWithTextOfB(t: Tabs, kind: Kind) {
   await openYard(t);
   await skipKeepsake(t.a);
   t.world.become(B);
   await t.b.goto(YARD);
   await expect(tree(t.b)).toBeVisible();
   await skipKeepsake(t.b);
-  await write(t.b, 1, OTHERS);
+  if (kind === "new_answer") await openWriter(t.b, 1);
+  else {
+    await openSheet(t.b);
+    await openHere(t.b, kind);
+  }
+  await writable(t.b).fill(OTHERS);
   await expect.poll(() => deviceText(t.b)).toContain(OTHERS);
   await t.b.goto("about:blank");
   await t.a.bringToFront();
@@ -537,99 +578,103 @@ async function staleTabWithTextOfB(t: Tabs) {
   return valuesOfPaper(t.a);
 }
 
-test("text_of_the_real_account_stays_on_the_device_when_a_stale_tab_opens_the_writer", async ({
-  context,
-  seen,
-}) => {
-  const t = await openTabs(context, season);
-  const shown = await staleTabWithTextOfB(t);
-  const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
-  await row(t.a).click();
-  await check.arrived;
-  await letFramesPass(t.a);
-  expect(await shown()).not.toContain(OTHERS);
-  expect(await deviceText(t.a)).toContain(OTHERS);
-  check.release();
-  await expect(yardSheet(t.a)).toHaveCount(0);
-  await settle(t.a, t.tracker);
-  await expect(tree(t.a)).toBeVisible();
-  await expect(paper(t.a)).toHaveCount(0);
-  expect(await shown()).not.toContain(OTHERS);
-  expect(await deviceText(t.a)).toContain(OTHERS);
-  expect(seen.writes).toEqual([]);
-  await skipKeepsake(t.a);
-  await openWriter(t.a, 1);
-  await expect(paper(t.a)).toHaveValue(OTHERS);
-});
+for (const kind of ["new_answer", "edit"] as const) {
+  test(`text_of_the_real_account_stays_on_the_device_when_a_stale_tab_opens_the_writer__${kind}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, seasonFor[kind]);
+    const shown = await staleTabWithTextOfB(t, kind);
+    const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
+    await openHere(t.a, kind);
+    await check.arrived;
+    await letFramesPass(t.a);
+    expect(await shown()).not.toContain(OTHERS);
+    expect(await deviceText(t.a)).toContain(OTHERS);
+    check.release();
+    await expect(yardSheet(t.a)).toHaveCount(0);
+    await settle(t.a, t.tracker);
+    await expect(tree(t.a)).toBeVisible();
+    await expect(writable(t.a)).toHaveCount(0);
+    expect(await shown()).not.toContain(OTHERS);
+    expect(await deviceText(t.a)).toContain(OTHERS);
+    expect(seen.writes).toEqual([]);
+    await expectOwnTextIsBack(t.a, kind);
+    // 글을 쓰던 탭을 다시 열어도 그대로다
+    await t.b.goto(YARD);
+    await expect(tree(t.b)).toBeVisible();
+    await expectOwnTextIsBack(t.b, kind);
+  });
 
-test("text_of_another_account_is_dropped_only_after_the_check_confirms_this_account", async ({
-  context,
-  seen,
-}) => {
-  const t = await openTabs(context, season);
-  const shown = await staleTabWithTextOfB(t);
-  t.world.become(A);
-  const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
-  await row(t.a).click();
-  await check.arrived;
-  await letFramesPass(t.a);
-  await expect(paper(t.a)).toHaveCount(0);
-  expect(await deviceText(t.a)).toContain(OTHERS);
-  check.release();
-  await expect(paper(t.a)).toBeEditable();
-  await expect(paper(t.a)).toHaveValue("");
-  await expect.poll(() => deviceText(t.a)).not.toContain(OTHERS);
-  expect(await shown()).not.toContain(OTHERS);
-  expect(seen.writes).toEqual([]);
-});
+  test(`text_of_another_account_is_dropped_only_after_the_check_confirms_this_account__${kind}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, seasonFor[kind]);
+    const shown = await staleTabWithTextOfB(t, kind);
+    t.world.become(A);
+    const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
+    await openHere(t.a, kind);
+    await check.arrived;
+    await letFramesPass(t.a);
+    await expect(writable(t.a)).toHaveCount(0);
+    expect(await deviceText(t.a)).toContain(OTHERS);
+    check.release();
+    await expect(writable(t.a)).toBeEditable();
+    await expect(writable(t.a)).toHaveValue(clean[kind]);
+    await expect.poll(() => deviceText(t.a)).not.toContain(OTHERS);
+    expect(await shown()).not.toContain(OTHERS);
+    expect(seen.writes).toEqual([]);
+  });
 
-test("text_of_another_account_stays_on_the_device_when_the_check_says_logged_out", async ({
-  context,
-  seen,
-}) => {
-  const t = await openTabs(context, season);
-  const shown = await staleTabWithTextOfB(t);
-  endSessionOnServer(t);
-  const refused = t.a.waitForResponse(
-    (r) => isCheck(r.url()) && r.status() === 401,
-  );
-  await row(t.a).click();
-  await (await refused).finished();
-  await settle(t.a, t.tracker);
-  await expect(paper(t.a)).toHaveCount(0);
-  expect(await shown()).not.toContain(OTHERS);
-  expect(await deviceText(t.a)).toContain(OTHERS);
-  expect(seen.writes).toEqual([]);
-});
+  test(`text_of_another_account_stays_on_the_device_when_the_check_says_logged_out__${kind}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, seasonFor[kind]);
+    const shown = await staleTabWithTextOfB(t, kind);
+    endSessionOnServer(t);
+    const refused = t.a.waitForResponse(
+      (r) => isCheck(r.url()) && r.status() === 401,
+    );
+    await openHere(t.a, kind);
+    await (await refused).finished();
+    await settle(t.a, t.tracker);
+    await expect(writable(t.a)).toHaveCount(0);
+    expect(await shown()).not.toContain(OTHERS);
+    expect(await deviceText(t.a)).toContain(OTHERS);
+    expect(seen.writes).toEqual([]);
+  });
 
-test("text_of_another_account_stays_on_the_device_when_the_check_fails_and_retry_decides", async ({
-  context,
-  seen,
-}) => {
-  const t = await openTabs(context, season);
-  const shown = await staleTabWithTextOfB(t);
-  t.world.become(A);
-  const usual = t.world.api.overrides.get("GET /auth/me");
-  if (!usual) throw new Error("GET /auth/me 응답이 없다");
-  t.world.api.on("GET /auth/me", () => ({
-    status: 503,
-    body: { error: "unavailable" },
-  }));
-  await row(t.a).click();
-  await expect(retry(t.a)).toBeVisible();
-  await expect(paper(t.a)).toHaveCount(0);
-  expect(await shown()).not.toContain(OTHERS);
-  expect(await deviceText(t.a)).toContain(OTHERS);
-  t.world.api.on("GET /auth/me", usual);
-  await retry(t.a).click();
-  await expect(paper(t.a)).toBeEditable();
-  await expect(paper(t.a)).toHaveValue("");
-  await expect.poll(() => deviceText(t.a)).not.toContain(OTHERS);
-  expect(await shown()).not.toContain(OTHERS);
-  expect(seen.writes).toEqual([]);
-});
+  test(`text_of_another_account_stays_on_the_device_when_the_check_fails_and_retry_decides__${kind}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, seasonFor[kind]);
+    const shown = await staleTabWithTextOfB(t, kind);
+    t.world.become(A);
+    const usual = t.world.api.overrides.get("GET /auth/me");
+    if (!usual) throw new Error("GET /auth/me 응답이 없다");
+    t.world.api.on("GET /auth/me", () => ({
+      status: 503,
+      body: { error: "unavailable" },
+    }));
+    await openHere(t.a, kind);
+    await expect(retry(t.a)).toBeVisible();
+    await expect(writable(t.a)).toHaveCount(0);
+    expect(await shown()).not.toContain(OTHERS);
+    expect(await deviceText(t.a)).toContain(OTHERS);
+    t.world.api.on("GET /auth/me", usual);
+    await retry(t.a).click();
+    await expect(writable(t.a)).toBeEditable();
+    await expect(writable(t.a)).toHaveValue(clean[kind]);
+    await expect.poll(() => deviceText(t.a)).not.toContain(OTHERS);
+    expect(await shown()).not.toContain(OTHERS);
+    expect(seen.writes).toEqual([]);
+  });
+}
 
-// 로그인 확인 전과 확인이 실패한 동안은 이 기기가 마지막으로 안 계정의 글이 보인다(알려진 예외, #854에서 다시 본다).
+// 49의 "확인 전에 글이 보인다"는 지금 동작의 기록이라 단언하지 않는다(#854에서 다시 본다). 확인된 뒤만 본다.
 // 첫 확인이 멈춘 동안에는 마당이 그려지지 않아 글쓰기를 열 수 없다. 그래서 첫 확인이 실패한 마당에서 본다.
 for (const how of ["by_a_login_elsewhere", "by_the_press"] as const) {
   for (const [who, name] of [
@@ -660,9 +705,9 @@ for (const how of ["by_a_login_elsewhere", "by_the_press"] as const) {
       await t.a.goto(YARD);
       await expect(tree(t.a)).toBeVisible();
       await openWriter(t.a, 1);
-      await expect(paper(t.a)).toHaveValue(BODY);
-      const more = `${BODY} 이어 쓴다`;
-      await paper(t.a).fill(more);
+      const kept = who === A && how === "by_a_login_elsewhere";
+      const more = kept ? BODY : `${BODY} 이어 쓴다`;
+      if (!kept) await paper(t.a).fill(more);
       await settle(t.a, t.tracker);
       t.world.api.on("GET /auth/me", usual);
       if (how === "by_the_press") await leaveButton(t.a).click();
