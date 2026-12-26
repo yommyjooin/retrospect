@@ -66,7 +66,7 @@ if(D.yards.length){
   if(af)d.seats.slice(0,Math.min(st.n,10)).forEach(([x,y],i)=>face(g,d,i,ox+x*X,oy+y*X,X/2));
   // 공개 전에는 모두 바닥에 서고, 공개 후에는 열 명 뒤가 바닥에 선다
   const from=af?10:0,rest=Math.max(0,st.n-from),show=rest>(af?5:10)?(af?4:8):rest;
-  [[7,127],[20,127],[32,127],[44,127],[7,115],[20,114],[32,115],[44,114],[58,115],[58,127]].slice(0,show).map((p,i)=>[p,i]).sort((a,b)=>a[0][1]-b[0][1]).forEach(([[cx,fy],i])=>{const f=D.people[from+i].small,x=(cx-4)*X-3,y=(fy-f.h)*X;
+  [[32,127],[20,127],[44,127],[7,127],[32,115],[20,114],[44,114],[7,115],[58,115],[58,127]].slice(0,show).map((p,i)=>[p,i]).sort((a,b)=>a[0][1]-b[0][1]).forEach(([[cx,fy],i])=>{const f=D.people[from+i].small,x=(cx-4)*X-3,y=(fy-f.h)*X;
    g.fillStyle='rgba(40,30,70,.22)';g.fillRect(x+9,fy*X-6,f.w*X-18,9);f.out.forEach(([p,q,k])=>{g.fillStyle=k;g.fillRect(x+p*X,y+q*X,X,X)})});
   if(rest>show){const x=294,y=(118-TOP)*X,w=90;g.fillStyle='#8A5A2B';g.fillRect(x+w/2-6,y+30,12,20);g.fillStyle='#1B1530';g.fillRect(x-3,y-3,w+6,36);g.fillStyle='#F0CF9A';g.fillRect(x,y,w,30);g.fillStyle='#1B1530';g.font='bold 14px Galmuri11,sans-serif';g.textAlign='center';g.fillText('함께한 '+st.n+'명',x+w/2,y+20)}
   g.font='bold 18px Galmuri11,sans-serif';g.textAlign='left';[[2,'#1B1530'],[0,'#FFFFFF']].forEach(([k,q])=>{g.fillStyle=q;g.fillText('←  우리의 시즌',16+k,34+k)})};
