@@ -6,7 +6,7 @@
   "place": "table",
   "size": [17, 23],
   "anchor": [8, 22],
-  "colors": { "K": "#2B1A3A", "A": "#5FB878", "B": "#8A5A2A", "C": "#D8E86A", "D": "#F8FFC0", "E": "#A8C040", "F": "#E8A858" },
+  "colors": { "K": "#2B1A3A", "A": "#5FB878", "B": "#8A5A2A", "C": "#D8E86A", "D": "#F8FFC0", "E": "#A8C040" },
   "rows": [
     "...........KKK...",
     "........KKKAAAKK.",
@@ -24,10 +24,10 @@
     "KCCCCCCCCCEEEEEK.",
     "KCCDDCCCCCEEEEEK.",
     "KCCDDCCCCEEEEEEK.",
-    "KCCDDCCCCEFFEEEK.",
-    "KCCDDCCCCFFFFEEK.",
-    "KCCCCCCCEFFFFEEK.",
-    "KCCCCCCCEEFFEEK..",
+    "KCCDDCCCCEEEEEEK.",
+    "KCCDDCCCCEEEEEEK.",
+    "KCCCCCCCEEEEEEEK.",
+    "KCCCCCCCEEEEEEK..",
     ".KCCCCCEEEEEEK...",
     "..KCCCCEEEEEK....",
     "...KKKKKKKKK....."
