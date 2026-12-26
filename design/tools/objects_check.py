@@ -30,6 +30,7 @@ WALL_ROWS = 63  # 벽 높이
 FLOOR_CELLS = 90  # 바닥 한 변
 WINDOW_SIZE = [26, 39]  # 26x27칸을 벽 기울기로 눕힌 크기
 WINDOW_ANCHOR = [13, 20]
+FLOOR_MAX = (80, 66)  # 바닥 물건 '크게'
 TABLE_MAX = (22, 24)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
 # 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
 ZONE = {"id", "name", "rect"}
@@ -107,6 +108,22 @@ def ornament_box(method, stage, x, y):
     return x - 1, y - h, x + w + 1, y + 2  # 담기: 붙는 점 = 쪽지 왼쪽 아래 칸
 
 
+def paper_box(method, stage, x, y):
+    """장식에서 고리 끈과 막대를 뺀 쪽지의 칸(테두리 1칸 포함)"""
+    x0, y0, x1, y1 = ornament_box(method, stage, x, y)
+    stem = SHARED["methods"][method]["stages"][stage]["stem"]
+    if method == "hang":
+        return x0, y0 + stem - 1, x1, y1
+    if method == "stick":
+        return x0, y0, x1, y1 - stem + 1
+    return x0, y0, x1, y1
+
+
+def covers(a, b):
+    """쪽지 a의 칸이 쪽지 b의 몸(테두리를 뺀 칸)을 덮는가"""
+    return a[0] < b[2] - 1 and b[0] + 1 < a[2] and a[1] < b[3] - 1 and b[1] + 1 < a[3]
+
+
 def check(d, path=None):
     kind = d.get("kind")
     if kind not in KINDS:
@@ -165,6 +182,8 @@ def check(d, path=None):
             err.append(f"slot: {d['slot']!r}는 바닥 가구의 {SLOTS} 가운데 하나여야 한다")
         if d["place"] == "window" and (size != WINDOW_SIZE or d["anchor"] != WINDOW_ANCHOR):
             err.append(f"창밖 풍경은 크기 {WINDOW_SIZE}, 기준점 {WINDOW_ANCHOR}이다")
+        if d["place"] == "floor" and (w > FLOOR_MAX[0] or h > FLOOR_MAX[1]):
+            err.append(f"바닥에 크다: {w}x{h}, {FLOOR_MAX[0]}x{FLOOR_MAX[1]}칸까지다")
         if d["place"] == "table" and (w > TABLE_MAX[0] or h > TABLE_MAX[1]):
             err.append(f"탁자 위에 크다: {w}x{h}, {TABLE_MAX[0]}x{TABLE_MAX[1]}칸까지다")
         if "footprint" in d and d["place"] != "floor":
@@ -230,6 +249,10 @@ def season(d, used):
         bodies = {name: layered(d, st, name) for name in ("before", "after")}
         if bodies["before"] == bodies["after"]:
             err.append(f"공개 전과 후가 같다: 단계 {s}")
+        papers = [paper_box(method, s, x, y) for z in zones for x, y in st[z["id"]]]
+        hit = sum(covers(a, b) for i, a in enumerate(papers) for b in papers[:i])
+        if hit and s < 2:  # 단계 2는 작은 표시를 촘촘히 쌓는다
+            err.append(f"장식이 서로 덮는다: 단계 {s} {hit}쌍")
         for z in zones:
             pts = st[z["id"]]
             if len({tuple(p) for p in pts}) != len(pts):
@@ -319,6 +342,8 @@ def self_test():
         "bad-table-big.json": "탁자 위에 크다",
         "bad-window-size.json": "창밖 풍경은",
         "bad-footprint-place.json": "footprint: 바닥에",
+        "bad-floor-big.json": "바닥에 크다",
+        "bad-overlap.json": "장식이 서로 덮는다",
         "bad-slot.json": "slot:",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",
