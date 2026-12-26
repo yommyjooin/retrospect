@@ -3,6 +3,8 @@
   알림 자리는 늘 있고, 글이 있을 때만 보인다. 기능을 모른다: 글과 닫힘 알림만 다룬다.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { markShown } from './toast-shown.svelte';
 	type Props = {
 		/** 보일 글. null이면 비어 있다. 같은 글을 다시 띄우려면 key를 바꾼다 */
 		text: string | null;
@@ -10,9 +12,16 @@
 		onhide: () => void;
 		/** 보이는 시간(ms) */
 		duration?: number;
+		/** 보이는 토스트로 세지 않는다(`NoticeToast`가 쓴다: 다른 토스트가 끝나길 기다리는 쪽이라 제가 센 값에 막히지 않게) */
+		quiet?: boolean;
 	};
 
-	let { text, key = 0, onhide, duration = 2000 }: Props = $props();
+	let { text, key = 0, onhide, duration = 2000, quiet = false }: Props = $props();
+
+	$effect(() => {
+		if (quiet || text === null) return;
+		return untrack(markShown);
+	});
 
 	$effect(() => {
 		void key;

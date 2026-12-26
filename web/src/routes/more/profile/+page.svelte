@@ -4,6 +4,7 @@
   더보기에서 왔으면 화면과 확인 시트의 기록을 한 번에 닫는다. 주소로 바로 왔으면 시트를 먼저 닫고 기록을 더보기로 바꿔 넣는다.
 -->
 <script lang="ts">
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -73,3 +74,4 @@
 {:else}
 	<Loading dots={1000} background="var(--paper)" />
 {/if}
+<NoticeToast />

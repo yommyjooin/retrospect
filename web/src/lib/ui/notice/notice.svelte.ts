@@ -10,6 +10,9 @@
 type Item = { readonly text: string; readonly ticket: string };
 
 let ticketNow: () => string = () => '';
+/** 앞 문서가 이어 준 글의 표: 새 문서는 아직 누구의 로그인인지 모르는 때 받으므로 로그인이 확인돼도 버리지 않는다(앞 문서가 바뀐 뒤의 글만 맡겼다) */
+const CARRIED = '*';
+const valid = (i: Item, now: string): boolean => i.ticket === now || i.ticket === CARRIED;
 
 /** 지금 로그인 표를 알려 주는 함수를 건다(레이아웃이 한 번). 이 모듈은 기능을 모른다 */
 export function bindNoticeLogin(fn: () => string): void {
@@ -36,13 +39,20 @@ function setCurrent(item: Item | null): void {
 function advance(): void {
 	const now = ticketNow();
 	let next: Item | undefined;
-	while ((next = notice.rest.shift()) !== undefined) if (next.ticket === now) break;
-	setCurrent(next !== undefined && next.ticket === now ? next : null);
+	while ((next = notice.rest.shift()) !== undefined) if (valid(next, now)) break;
+	setCurrent(next !== undefined && valid(next, now) ? next : null);
 }
 
 /** 토스트를 띄운다(다음 화면에서도 보인다). 앞 글이 아직 있으면 그 뒤에 담는다 */
 export function showNotice(text: string): void {
 	const item: Item = { text, ticket: ticketNow() };
+	if (notice.text === null) setCurrent(item);
+	else notice.rest.push(item);
+}
+
+/** 앞 문서가 이어 준 글을 담는다(`showNotice`와 같되 로그인이 확인돼도 버리지 않는다) */
+export function showCarriedNotice(text: string): void {
+	const item: Item = { text, ticket: CARRIED };
 	if (notice.text === null) setCurrent(item);
 	else notice.rest.push(item);
 }
@@ -56,7 +66,7 @@ export function hideNotice(): void {
 export function takeNotice(): string | null {
 	const t = notice.text;
 	if (t === null) return null;
-	if (notice.ticket !== ticketNow()) {
+	if (notice.ticket !== ticketNow() && notice.ticket !== CARRIED) {
 		advance();
 		return takeNotice();
 	}
@@ -67,6 +77,15 @@ export function takeNotice(): string | null {
 /** 로그인이 바뀌었다: 그 전에 담은 글을 버린다. 바뀐 뒤에 담은 글은 남는다 */
 export function discardStaleNotices(): void {
 	const now = ticketNow();
-	notice.rest = notice.rest.filter((i) => i.ticket === now);
-	if (notice.text !== null && notice.ticket !== now) advance();
+	notice.rest = notice.rest.filter((i) => valid(i, now));
+	if (notice.text !== null && notice.ticket !== now && notice.ticket !== CARRIED) advance();
+}
+
+/** 기다리는 글 모두(보이는 글 먼저, 온 차례). 문서를 새로 여는 이동이 이어 가져간다. 로그인이 바뀌기 전에 담은 글은 뺀다 */
+export function pendingNotices(): string[] {
+	const now = ticketNow();
+	const out: string[] = [];
+	if (notice.text !== null && (notice.ticket === now || notice.ticket === CARRIED)) out.push(notice.text);
+	for (const i of notice.rest) if (valid(i, now)) out.push(i.text);
+	return out;
 }

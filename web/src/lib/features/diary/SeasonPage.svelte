@@ -19,7 +19,7 @@
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { AnswerList, PaperWriter, SendLedger, answerMessages, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
+	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
 	import { markLoggedOut } from '#lib/features/auth/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
@@ -47,7 +47,7 @@
 		questionStateTag,
 		type Row
 	} from './model';
-	import { diary } from './store.svelte';
+	import { diary, diarySends } from './store.svelte';
 
 	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
 	let { seasonId, onunauthorized }: { seasonId: string; onunauthorized: () => void } = $props();
@@ -145,7 +145,7 @@
 	type Overlay = { kind: 'private' | 'delete'; id: string; fromWriter?: boolean };
 	let overlay = $state<Overlay | null>(null);
 	/** 보내는 요청의 목록(#454). 키는 답 id. 요청 하나가 자기 항목만 바꾸고 지운다: 늦게 누른 요청이 앞 요청의 막음을 덮거나 풀지 않는다 */
-	const ledger = new SendLedger();
+	const ledger = diarySends;
 	const busyOn = (id: string | undefined) => ledger.busy(id);
 	const sendingOn = (id: string | undefined) => ledger.sending(id);
 	let sheetFailure = $state<string | null>(null);
@@ -345,6 +345,8 @@
 		const t = findAnswer(diary.seasons, answerId);
 		if (!t) return;
 		const { season: s, answer } = t;
+		// 그 답의 요청이 나가 있는 동안 다른 쓰기는 창도 열지 않는다(#454). 고치기는 글쓰기를 다시 연다(보내는 중 모양)
+		if (row !== 'edit' && busyOn(answer.id)) return;
 		if (row === 'edit') {
 			void openWriter(t);
 		} else if (row === 'private' || row === 'delete') {

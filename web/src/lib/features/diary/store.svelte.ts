@@ -4,6 +4,7 @@
 //  - 시즌 목록 화면으로 돌아올 때: 시즌 안에서 서버 상태를 바꾼 동작이나 다시 부름이 있었으면(`dirty`) 지금까지 받은 시즌 수 N만큼 처음부터 다시 받는다(받는 동안 옛 목록을 그리지 않고 점을 보인다, #714)
 //    (limit = N을 20–50으로, 50 넘으면 next_cursor로 이어 받음). 없었으면 받은 목록을 그대로 보인다.
 //  - 시즌 안 화면의 다시 부름: 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
+import { SendLedger } from '#lib/features/answer/index.js';
 import { listTicket, listTicketValid, type ListTicket } from '#lib/api/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 import { onLogin, onLogout } from '#lib/features/auth/index.js';
@@ -219,3 +220,6 @@ export const diary = new DiaryStore();
 // 로그아웃·계정이 바뀐 로그인 때 받은 답을 비운다. 안 비우면 뒤로 가기로 앞 계정의 답이 서버 요청 없이 보인다(web-client-auth.md 2-2~2-4)
 onLogout(() => diary.reset());
 onLogin(() => diary.reset());
+
+/** 다이어리의 보내는 요청의 목록(#454). 시즌 안 화면을 떠났다 돌아와도 나가 있는 요청이 남는다. 키는 답 id */
+export const diarySends = new SendLedger();
