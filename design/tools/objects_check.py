@@ -19,7 +19,7 @@ CATEGORIES = ("furniture", "wall", "light", "floor", "window", "small", "animal"
 PLACES = ("floor", "wall", "table", "window")
 COMMON = {"id", "names", "kind", "size", "colors", "rows", "anchor"}
 FIELDS = {
-    "season-object": COMMON | {"method", "axis", "zones", "backdrop", "seats", "states", "keepsake"},
+    "season-object": COMMON | {"method", "axis", "zones", "backdrop", "states", "keepsake"},
     "room-item": COMMON | {"category", "place", "slot", "footprint", "glow", "turn", "faces", "swap", "back"},
     "room-skin": COMMON | {"part"},
     "yard-backdrop": COMMON | {"after"},
@@ -42,9 +42,8 @@ PATCH = {"at", "rows"}
 KEEPSAKE = {"size", "anchor", "rows"}
 GLOW = {"at", "radius", "color"}
 CATEGORY_PLACE = {"wall": "wall", "window": "window", "floor": "floor"}  # 종류가 곧 놓는 곳인 것
-SEATS = 10  # 오브제에 다는 얼굴(대표 12-26). 넘치는 사람은 바닥에 선다
-SEAT = SHARED["seatSize"]  # 얼굴 자리 한 변(칸). 390 폭 마당에서 48px
-SEAT_COVER = 0.5  # 얼굴 자리가 오브제 그림 위에 걸치는 넓이
+METHODS = ("hang", "stick", "put")  # 걸기, 꽂기, 담기
+STAND = (0, 130, 107, 160)  # 사람이 서는 바닥 [x0, x1) × [y0, y1): 두 줄과 팻말(대표 12-26 "앞에 세워놓고")
 YARD_SIZE = [130, 160]  # 앱 마당(130x96칸) 위로 24줄, 아래로 40줄을 더한 크기
 YARD_ANCHOR = [65, 104]  # 오브제의 바닥 기준점이 놓이는 칸
 YARD_TOP = 34  # 위에서 이 줄까지 마당 머리의 흰 글씨가 놓인다. 바탕 하늘은 대비 4.5 이상이다
@@ -108,7 +107,7 @@ def contrast_white(c):
 
 
 def yard(d):
-    """마당 배경: 빈 칸이 없고, 위쪽은 흰 글씨가 읽히게 어둡다"""
+    """마당 배경: 빈 칸이 없고, 위쪽은 흰 글씨가 읽히게 어둡고, 사람이 서는 바닥에는 무늬가 없다"""
     err = []
     if any("." in r for r in d["rows"]):
         err.append("빈 칸: 마당 배경은 빈 칸이 없어야 한다")
@@ -127,6 +126,10 @@ def yard(d):
             if contrast_white(colors[main]) < 4.5:
                 err.append(f"위쪽이 밝다: {name} {y}번째 줄 {colors[main]}")
                 break
+    x0, x1, y0, y1 = STAND
+    busy = [y for y in range(y0, y1) if len(set(d["rows"][y][x0:x1])) > 1]
+    if busy:
+        err.append(f"사람이 서는 바닥에 무늬: {busy[:5]}번째 줄")
     return err
 
 
@@ -256,8 +259,8 @@ def turn(d, used):
 def season(d, used):
     err = []
     size, colors, method = d["size"], d["colors"], d["method"]
-    if method not in SHARED["methods"]:
-        return [f"method: {method!r}는 {tuple(SHARED['methods'])}에 없다"]
+    if method not in METHODS:
+        return [f"method: {method!r}는 {METHODS}에 없다"]
     zones = d["zones"]
     if [z["id"] for z in zones] != ["past", "now", "next"]:
         return ["zones: past, now, next 순서로 셋이어야 한다"]
@@ -285,24 +288,8 @@ def season(d, used):
         err.append(f"backdrop: 마당 배경 {d['backdrop']!r}가 없다")
     if err or grid(d["rows"], size, colors, "rows"):
         return err  # 줄이나 덧그림 자리가 틀리면 겹쳐 볼 수 없다
-    bodies = {name: layered(d, name) for name in ("empty", "after")}
-    if layered(d, "before") == bodies["after"]:
+    if layered(d, "before") == layered(d, "after"):
         err.append("공개 전과 후가 같다")
-    if not isinstance(d["seats"], list) or not all(isinstance(p, list) and len(p) == 2 and all(type(v) is int for v in p) for p in d["seats"]):
-        return err + ["seats: 자리마다 정수 둘 [x, y]여야 한다"]
-    seats = [tuple(p) for p in d["seats"]]
-    if len(seats) != SEATS:
-        err.append(f"seats: 얼굴 자리가 {len(seats)}곳, {SEATS}곳이어야 한다")
-    for i, (x, y) in enumerate(seats):
-        if not (0 <= x <= size[0] - SEAT and 0 <= y <= size[1] - SEAT):
-            err.append(f"얼굴 자리가 그림 밖: {i} [{x}, {y}]")
-            continue
-        if any(abs(x - u) < SEAT and abs(y - v) < SEAT for u, v in seats[:i]):
-            err.append(f"얼굴 자리 겹침: {i} [{x}, {y}]")
-        for name, body in bodies.items():
-            hooked = d["method"] == "hang" and y > 0 and body[y - 1][x + SEAT // 2 - 1] != "."  # 줄에 고리로 매달린 얼굴
-            if not hooked and sum(body[y + b][x + a] != "." for b in range(SEAT) for a in range(SEAT)) < SEAT_COVER * SEAT * SEAT:
-                err.append(f"얼굴 자리가 허공: {i} {name} [{x}, {y}]")
     k = d["keepsake"]
     err += grid(k["rows"], k["size"], colors, "keepsake")
     used |= set("".join(k["rows"]))
@@ -384,11 +371,6 @@ def self_test():
         "bad-swap-shape.json": "swap:",
         "bad-back-jump.json": "back: 돌릴 때",
         "bad-faces.json": "faces:",
-        "bad-seat-air.json": "얼굴 자리가 허공",
-        "bad-seat-outside.json": "얼굴 자리가 그림 밖",
-        "bad-seat-overlap.json": "얼굴 자리 겹침",
-        "bad-seat-count.json": "seats: 얼굴 자리가 9곳",
-        "bad-seat-shape.json": "seats: 자리마다",
         "bad-backdrop-name.json": "backdrop:",
         "bad-backdrop-path.json": "backdrop:",
         "bad-value-shape.json": "값의 모양이 틀렸다",
@@ -396,6 +378,7 @@ def self_test():
         "bad-yard-hole.json": "빈 칸",
         "bad-yard-light-top.json": "위쪽이 밝다",
         "bad-yard-after.json": "after:",
+        "bad-yard-stand.json": "사람이 서는 바닥에 무늬",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",
         "bad-flooring-hole.json": "빈 칸",

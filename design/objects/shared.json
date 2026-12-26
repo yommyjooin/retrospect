@@ -1,99 +1,10 @@
 {
-  "note": "모든 시즌 오브제가 함께 쓰는 값: 시즌 색, 무늬, 방식별 얼굴 틀. 시즌 색과 무늬의 출처 design/current/a4-objects.html",
+  "note": "모든 시즌 오브제가 함께 쓰는 값: 시즌 색, 무늬. 시즌 색과 무늬의 출처 design/current/a4-objects.html",
   "slots": ["acc", "acc2", "acc3", "pat", "frost", "frost2", "ribbon", "pattern"],
   "palettes": {
     "fir": { "name": "전나무", "acc": "#D7263D", "acc2": "#9E1B2E", "acc3": "#F06A7A", "pat": "#FFF6EC", "frost": "#FFF7EE", "frost2": "#E6D9C8", "ribbon": "#D7263D" },
     "night": { "name": "밤", "acc": "#FF8A1F", "acc2": "#B85A0E", "acc3": "#FFB870", "pat": "#22306B", "frost": "#3A4C9A", "frost2": "#283673", "ribbon": "#F5C842" },
     "berry": { "name": "딸기", "acc": "#E2557F", "acc2": "#A8325A", "acc3": "#F79AB6", "pat": "#FFFFFF", "frost": "#FFD9E4", "frost2": "#F2B3C8", "ribbon": "#E2557F" }
   },
-  "patterns": ["check", "dots", "stripe"],
-  "seatSize": 8,
-  "frameColors": { "K": "#1B1530", "W": "#FFFFFF", "G": "#F5C842", "S": "#C9A06A" },
-  "faceColors": ["#FF8FA0", "#FFD95A", "#8CD9A0", "#8CC4F2", "#C9A8F0", "#FFB066"],
-  "methods": {
-    "hang": {
-      "name": "걸기",
-      "frame": {
-        "at": [-1, -3],
-        "rows": [
-          "........KK........",
-          ".......KGGK.......",
-          ".......KGGK.......",
-          ".....KKWWWWKK.....",
-          "...KKWWWCCWWWKK...",
-          "..KWWCCCCCCCCWWK..",
-          "..KWCCCCCCCCCCWK..",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          "KWWCCCCCCCCCCCCWWK",
-          "KWCCCCCCCCCCCCCCWK",
-          "KWCCCCCCCCCCCCCCWK",
-          "KWWCCCCCCCCCCCCWWK",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          "..KWCCCCCCCCCCWK..",
-          "..KWWCCCCCCCCWWK..",
-          "...KKWWWCCWWWKK...",
-          ".....KKWWWWKK.....",
-          ".......KKKK......."
-        ]
-      }
-    },
-    "stick": {
-      "name": "꽂기",
-      "frame": {
-        "at": [-1, -1],
-        "rows": [
-          ".......KKKK.......",
-          ".....KKWWWWKK.....",
-          "...KKWWWCCWWWKK...",
-          "..KWWCCCCCCCCWWK..",
-          "..KWCCCCCCCCCCWK..",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          "KWWCCCCCCCCCCCCWWK",
-          "KWCCCCCCCCCCCCCCWK",
-          "KWCCCCCCCCCCCCCCWK",
-          "KWWCCCCCCCCCCCCWWK",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          "..KWCCCCCCCCCCWK..",
-          "..KWWCCCCCCCCWWK..",
-          "...KKWWWCCWWWKK...",
-          ".....KKWWWWKK.....",
-          ".......KSSK.......",
-          ".......KSSK.......",
-          ".......KSSK.......",
-          ".......KSSK.......",
-          "........KK........"
-        ]
-      }
-    },
-    "put": {
-      "name": "담기",
-      "frame": {
-        "at": [-1, -1],
-        "rows": [
-          ".KKKKKKKKKKKKKKKK.",
-          ".KWWWWWWWWWWWWWWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWCCCCCCCCCCCCWK.",
-          ".KWWWWWWWWWWWWWWK.",
-          ".KKKKKKKKKKKKKKKK."
-        ]
-      }
-    }
-  }
+  "patterns": ["check", "dots", "stripe"]
 }
