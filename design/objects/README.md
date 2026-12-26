@@ -386,7 +386,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 ### 묶음 16 (2026-12-26): 마당 배경과 얼굴 자리
 
-시즌 오브제 30개 모두에 `backdrop`과 `seats`를 넣었다. 괄호는 이 배경을 쓰는 오브제다.
+시즌 오브제 30개 모두에 `backdrop`과 `seats`를 넣었다. 괄호는 이 배경을 쓰는 오브제다. 뒤 묶음의 오브제는 그 묶음의 절에 적는다.
 
 - `after-rain` 비 갠 뒤 — 공개 후 비가 그치고 무지개가 뜬다 (`umbrella`)
 - `autumn-field` 가을 들녘 — 공개 후 달과 노을이 밝아진다 (`harvest-shelf`, `pumpkin-house`)
@@ -427,3 +427,20 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wallpaper-snowflake` 눈꽃 벽지 — 벽지
 - `flooring-leaves` 낙엽 깔린 바닥 — 바닥
 - 고친 것: `piano`. 뒤에서도 알아보게 위에 악보를 세웠다. 마당 배경에서 시즌 이름의 글자와 겹치던 밝은 점을 지웠다
+
+### 묶음 19 (2026-12-26)
+
+- `rabbit-mortar` 달토끼 떡방아 — 꽂기. 가로로 세 칸. 공개 후 떡이 부풀고 절굿공이가 둘이 된다 (배경 `moon`)
+- `pearl-clam` 진주 품은 조개 — 담기. 공개 후 조개가 열리고 진주가 보인다 (배경 `undersea`)
+- `rain-boots` 비 갠 날 장화 — 담기. 가로로 세 칸. 공개 후 장화에 꽃이 피고 달팽이가 온다 (배경 `after-rain`)
+- `vanity` 둥근 거울 화장대 — 가구, 네 방향
+- `arcade` 동네 오락기 — 가구, 네 방향
+- `washing-machine` 빙글빙글 세탁기 — 가구, 네 방향
+- `koala` 잎사귀 든 코알라 — 동물 친구, 좌우만
+- `seal` 공 올린 물개 — 동물 친구, 좌우만
+- `sled` 선물 실은 눈썰매 — 작은 소품, 좌우만
+- `cupcakes` 딸기 올린 컵케이크 — 작은 소품, 탁자 위
+- `music-box` 춤추는 오르골 — 작은 소품, 탁자 위
+- `wallpaper-bubble` 보글보글 거품 벽지 — 벽지
+- `flooring-cloud` 구름 위 바닥 — 바닥
+- 고친 것: 배경 `undersea`의 빛줄기와 `after-rain`의 왼쪽 구름. 시즌 이름과 겹치지 않게 했다
