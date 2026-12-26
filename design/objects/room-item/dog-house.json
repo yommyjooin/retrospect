@@ -1,6 +1,6 @@
 {
   "id": "dog-house",
-  "names": ["강아지 집", "지붕 강아지 집"],
+  "names": ["강아지 집", "뾰족 지붕 강아지 집"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
