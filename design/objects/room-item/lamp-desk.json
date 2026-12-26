@@ -1,0 +1,46 @@
+{
+  "id": "lamp-desk",
+  "names": ["고개 숙인 책상 스탠드", "관절 스탠드"],
+  "kind": "room-item",
+  "category": "light",
+  "place": "table",
+  "turn": "flip",
+  "size": [20, 23],
+  "anchor": [13, 20],
+  "glow": {
+    "at": [5, 14],
+    "radius": 20,
+    "color": "#FFE08A"
+  },
+  "colors": { "K": "#2B1A3A", "A": "#5B9BE0", "B": "#8CC8F4", "C": "#C8CCE0", "D": "#FFF1A8", "E": "#F5C842", "F": "#6CACE0", "G": "#3E78B4" },
+  "rows": [
+    ".......KK...........",
+    ".....KKAAK..........",
+    "....KBAAAAK.........",
+    "...KBBAAAAAK........",
+    "..KBBBAAAAAAK.......",
+    ".KBBBBAAAAAAK.......",
+    ".KBBBBAAAAAAKK......",
+    ".KBBBBAAAAAAKCK.....",
+    "KBKKKKKKAAAAKCCKK...",
+    "KKDDDDDDKKAAKKCCKKK.",
+    ".KDDDDDDDDKAK.KKEEEK",
+    ".KDDDDDDDDDKK..KEEEK",
+    "..KDDDDDDDDDK..KEEEK",
+    "...KKKDDDDDK...KKKK.",
+    "......KKKKK....KCCK.",
+    "..............KCCK..",
+    ".............KCCK...",
+    ".........KKKKKCCK...",
+    ".......KKFFFFKCCKKK.",
+    "......KFFFFFKCCKFFFK",
+    "......KGGGGGGKKGGGGK",
+    ".......KKGGGGGGGGKK.",
+    ".........KKKKKKKK..."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F5A1B6", "B": "#FCDFE5", "F": "#F6B0C2", "G": "#E86598"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#7AC7B7", "B": "#ABDCD5", "F": "#86CCBE", "G": "#4EAB8B"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F5CB50", "B": "#F9E691", "F": "#F6D060", "G": "#E59617"}}
+  ]
+}

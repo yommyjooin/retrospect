@@ -90,7 +90,7 @@
 
 - 방향 값이 1 커지면 90도 돈다. 3 다음은 0이다. `flip` 물건은 0과 1만 있다.
 - 도는 쪽은 `faces`마다 반대다. 앞이 보는 쪽이 `left`는 왼쪽 아래 → 오른쪽 아래 → 오른쪽 위 → 왼쪽 위로, `right`는 오른쪽 아래 → 왼쪽 아래 → 왼쪽 위 → 오른쪽 위로 바뀐다. 모두 같은 쪽으로 돌리려면 `right`에서는 1씩 뺀다.
-- `swap`이 없는 물건은 뒤집으면 밝은 면도 함께 뒤집힌다. 작은 물건, `easel`, `play-tent`, 그리고 오른쪽 면을 밝게 그린 `dresser-mint`, `fireplace`, `shelf-wood`가 아닌 책장이 그렇다.
+- `swap`이 없는 물건은 뒤집으면 밝은 면도 함께 뒤집힌다. 작은 물건, `lamp-arc`, `easel`, `play-tent`, 그리고 오른쪽 면을 밝게 그린 `dresser-mint`, `fireplace`, `shelf-wood`가 아닌 책장이 그렇다.
 - 뒤집은 그림의 기준점 x는 폭에서 기준점 x를 뺀 값이다. `glow`의 `at`도 같다.
 - 방향 1과 3에서는 `footprint`의 두 수를 바꾼다.
 - 방향 2와 3에서는 `glow`를 그리지 않는다. 불이 앞을 본다(`fireplace`).
@@ -984,5 +984,27 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 ### 스타일 더하기 (2026-12-27)
 
 - 물건 184개에 스타일 549개: 가구 105, 러그 6, 조명 7, 소품 36, 동물 30.
-- 소파, 침대, 서랍장, 러그처럼 방의 색을 정하는 물건은 `cherry`, `sky`, `mint`, `lemon`, `lilac`, `cream` 가운데 원래 색과 비슷한 것을 뺀 나머지를 갖는다. `rug-check`는 체크가 보이지 않아 `cream`도 뺐다.
+- 소파, 침대, 서랍장, 러그처럼 방의 색을 정하는 물건은 `cherry`, `sky`, `mint`, `lemon`, `lilac`, `cream` 가운데서 고른다. 원래 색과 비슷한 것은 뺀다. 물건마다 가진 스타일은 JSON의 `styles`를 본다. `rug-check`는 체크가 보이지 않아 `cream`도 뺐다.
 - 방에 채운 크기: 침실 8개와 거실 9개는 여유가 있다. 바닥 넓이가 4칸을 넘는 가구 17개는 네 개만 놓아도 방이 찬다.
+
+### 모양이 다른 소파, 침대, 조명 (2026-12-27)
+
+대표 12-27 "그려"(모양이 다른 소파, 침대, 조명도 그릴까요에 대한 답). 새 물건 10개와 그 스타일 43개다. 합쳐서 물건 194개, 스타일 592개다.
+
+| id | 이름 | 바닥 |
+|---|---|---|
+| `sofa-round` | 폭 안기는 둥근 소파 | 1.9×1.9 |
+| `sofa-corner` | 다 같이 앉는 ㄱ자 소파(발받침까지 한 물건) | 2.05×2.05 |
+| `sofa-low` | 바닥에 붙은 낮은 소파 | 2×1.25 |
+| `bed-low` | 바닥 가까이 눕는 낮은 침대 | 1.5×2.3 |
+| `bed-round` | 빙 둘러 눕는 둥근 침대 | 2.05×2.05 |
+| `bed-drawer` | 서랍 달린 아담한 침대 | 1.25×2.25 |
+| `lamp-arc` | 머리 위로 휜 긴 스탠드 | 0.6×0.6 |
+| `lamp-paper` | 은은한 종이 등 | 0.6×0.6 |
+| `lamp-tripod` | 세 다리로 선 나무 스탠드 | 0.75×0.75 |
+| `lamp-desk` | 고개 숙인 책상 스탠드 | 탁자 위 |
+
+바닥이 4칸을 넘는 가구 17개(이 10개는 빼고 셈)에 대한 designer 의견(대표 결정 전):
+
+- 큰 채로 둔다. 방의 주인공이 되는 것 7개: `trampoline`, `rowboat`, `pool-table`, `kiddie-pool`, `wooden-platform`, `skate-ramp`, `ping-pong-table`.
+- 줄인다. 다른 물건과 함께 놓는 것 10개: `bed`, `picnic-table`, `veggie-bed`, `drum-kit`, `tractor`, `sandbox`, `bumper-car`, `foosball-table`, `flower-cart`, `chess-table`.
