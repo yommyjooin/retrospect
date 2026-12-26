@@ -1,0 +1,30 @@
+{
+  "id": "whistle",
+  "names": ["삐익 놀이를 여는 호루라기", "호루라기"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 18],
+  "anchor": [13, 17],
+  "colors": { "K": "#2B1A3A", "A": "#E8485A", "B": "#FFD84A", "C": "#4A3A2A", "D": "#FFF6C8", "E": "#D89A28", "F": "#8A5A1A", "G": "#FFF1D0" },
+  "rows": [
+    ".............K.K....",
+    "...........KKAKAKK..",
+    "..........KAAAKAAAK.",
+    ".........KAAKK.KKAAK",
+    ".KKKKKKKKKKKKKK..KAK",
+    "KBBBBBKCCCKBBBBKKKAK",
+    "KBDDDDKCCCKBBBBBBKAK",
+    "KBBBBBKCCCKBBBBBBBK.",
+    "KBBBBBBKKKBBBBBBBBBK",
+    "KEEEEEEEBBBFFFFBBBEK",
+    ".KKKKKKBBBBFGGFBBEEK",
+    "......KBBBFFGGFFEEEK",
+    "......KBBBBFGGFEEEEK",
+    "......KBBBBBFFEEEEEK",
+    ".......KBBBBEEEEEEK.",
+    "........KBBEEEEEEK..",
+    ".........KKEEEEKK...",
+    "...........KKKK....."
+  ]
+}
