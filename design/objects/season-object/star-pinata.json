@@ -10,20 +10,20 @@
     {
       "id": "past",
       "name": "바닥",
-      "rect": [4, 50, 60, 68]
+      "rect": [4, 52, 60, 68]
     },
     {
       "id": "now",
       "name": "별",
-      "rect": [7, 30, 57, 50]
+      "rect": [7, 18, 57, 52]
     },
     {
       "id": "next",
       "name": "줄",
-      "rect": [2, 2, 62, 30]
+      "rect": [2, 2, 62, 18]
     }
   ],
-  "colors": { "K": "#1B1530", "A": "#F5C842", "B": "#F2E3C4", "C": "@pattern", "D": "#5B9BE0", "E": "@acc3", "F": "#5DBB6E", "G": "@acc", "H": "#E0A868", "I": "#A9703A", "J": "#F58AA5", "L": "#FFF1B8", "M": "#FFFFFF" },
+  "colors": { "K": "#1B1530", "A": "#F5C842", "B": "#F2E3C4", "C": "@pattern", "D": "#5B9BE0", "E": "@acc3", "F": "#5DBB6E", "G": "@acc", "H": "#E0A868", "I": "#A9703A", "J": "#F58AA5", "L": "#FFF1B8", "M": "#FFFFFF", "N": "#E8485A" },
   "rows": [
     "................................................................",
     "....KKK..................................................KKK....",
@@ -184,18 +184,18 @@
       "...........KDDDDDDDDK...........",
       ".......KKKKKEEEEEEEEKKKKK.......",
       "..KKKKKEEEEEEEEEEEEEEEEEEKKKKK..",
-      ".KEEEEEEEEEEEEEKKEEEEEEEEEEEEEK.",
-      "..KGGGGGGGGGGKKLLKGGGGGGGGGGGK..",
-      "...KGGGGGGGGKLLLLLKKGGGGGGGGK...",
-      "....KGGGGGGKLLLLLLLLKGGGGGGK....",
-      ".....KAAAAKLDDDLLLLLLKAAAAK.....",
-      "......KAAAKLDDDLLJJJLKAAAK......",
-      ".......KAAKLLLLLLJJJKAAAK.......",
-      "........KDDKLLLLLLLLKDDK........",
-      ".......KDDDKLLFFFLLLKDDDK.......",
-      ".......KDDDDKLFFFLLKDDDDK.......",
-      ".......KEEEEEKKLLKKEEEEEK.......",
-      ".......KEEEEEEEKKEEEEEEEK.......",
+      ".KEEEEEEEEEEEEKKEEEEEEEEEEEEEEK.",
+      "..KGGGGGGGGGGKLLKKKKGGGGGGGGGK..",
+      "...KGGGGGGGGKLLLLLLLKGGGGGGGK...",
+      "....KGGGGGKKKDDDLLLLKGGGGGGK....",
+      ".....KAAAKLLLDDDLLLLKAAAAAK.....",
+      "......KAAKLLLLLLLLLLLKAAAK......",
+      ".......KAAKLLLLLLLLLLLKAK.......",
+      "........KDDKLLLLNNNLLLKK........",
+      ".......KDDDKLLLLNNNKKKDDK.......",
+      ".......KDDDKLLLLLLLKDDDDK.......",
+      ".......KEEEEKKKKLLKEEEEEK.......",
+      ".......KEEEEEEEEKKEEEEEEK.......",
       ".......KEEEEEEEEEEEEEEEEK.......",
       ".......KGGGGGGKKKKGGGGGGK.......",
       ".......KGGGGKK....KKGGGGK.......",
