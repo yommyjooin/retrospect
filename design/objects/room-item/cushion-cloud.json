@@ -7,7 +7,7 @@
   "slot": "seat",
   "size": [37, 22],
   "anchor": [18, 12],
-  "footprint": [0.95, 0.95],
+  "footprint": [1.2, 1.2],
   "colors": { "K": "#2B1A3A", "A": "#FFFFFF", "B": "#D3E2F5", "C": "#A9C4E8" },
   "rows": [
     "...............KKKKKKKK..............",

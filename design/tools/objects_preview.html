@@ -73,7 +73,7 @@ D.items.forEach((d,k)=>{
  e.flat=flat;R[list].push(e);
 });
 // 갈아 끼우기: 기본 묶음을 비우고 그 자리에 아이템을 그린다(뒤 물건을 가리는 순서가 그대로다)
-const SLOT={shelf:fp(.375,2.95),seat:fp(2.025,3.725),table:fp(3.925,3.05),curtain:[279,121.5]};
+const SLOT={shelf:fp(.375,2.95),seat:fp(2.025,3.725),table:fp(3.925,3.05),curtain:[279,123]};
 const dark=c=>'#'+[1,3,5].map(i=>Math.round(parseInt(c.slice(i,i+2),16)*.92).toString(16).padStart(2,'0')).join('');
 function swap(svg,part,e,marks){
  const d=e.d,c=el('canvas'),g=c.getContext('2d'),gs=[...svg.querySelectorAll(`[data-g=${part}]`)],col=(x,y)=>d.colors[d.rows[y][x]];let at=[0,0,390,400];c.width=390;c.height=400;
@@ -103,7 +103,7 @@ const head=(d,k)=>{const h=el('div','head');h.append(el('span','no',k+1));if(!D.
 const se=D.items.map((d,k)=>[d,k]).filter(([d])=>d.kind==='season-object'),ro=D.items.map((d,k)=>[d,k]).filter(([d])=>d.kind!=='season-object');
 if(se.length){list.append(el('h2','','시즌 오브제'));se.forEach(([d,k])=>{const b=el('section','season');b.append(head(d,k));const r=el('div','row');
  r.append(pic(d,{state:'empty'},3,'처음'),pic(d,{state:'before',n:3},3,'공개 전'),pic(d,{state:'after',n:3},3,'공개 후'));
- if(!D.blind)r.append(pic(d,{state:'after',n:10,stage:1,zones:1},3,'구역마다 10개'),pic(d,{state:'after',n:3,pal:'night',pattern:'dots'},2,'밤 색'),pic(d,{state:'after',n:3,pal:'berry',pattern:'stripe'},2,'딸기 색'));
+ if(!D.blind)r.append(pic(d,{state:'after',n:10,stage:2,zones:1},3,'구역마다 10개'),pic(d,{state:'after',n:3,pal:'night',pattern:'dots'},2,'밤 색'),pic(d,{state:'after',n:3,pal:'berry',pattern:'stripe'},2,'딸기 색'));
  r.append(pic(d,{keep:1},2,'방 안 기념품'),pic(d,{keep:1},1,'목록 기념품'));b.append(r);list.append(b)})}
 if(ro.length){list.append(el('h2','','방 물건'));const gr=el('div','grid');ro.forEach(([d,k])=>{const b=el('section','item'),a=el('div','art');a.append(pic(d,{},d.size[0]>60?2:3),pic(d,{},1));b.append(a,head(d,k));if(!D.blind)b.append(el('span','sub',d.part||d.slot?D.part[d.part||d.slot]:D.category[d.category]+' · '+D.place[d.place]));gr.append(b)});list.append(gr)}
 // --- 크기 견주기: 방 안 크기 그대로 한 줄에 세운다 ---

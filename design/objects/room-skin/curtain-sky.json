@@ -4,7 +4,7 @@
   "kind": "room-skin",
   "part": "curtain",
   "size": [47, 66],
-  "anchor": [23, 34],
+  "anchor": [23, 35],
   "colors": { "K": "#2B1A3A", "A": "#C99A5E", "B": "#8CC4F2", "C": "#5B9BE0", "D": "#FFFFFF", "E": "#F5C842" },
   "rows": [
     "KK.............................................",

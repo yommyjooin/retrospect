@@ -28,7 +28,7 @@ PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
 SLOTS = ("shelf", "table", "seat")  # 기본 가구가 있던 자리
 WALL_ROWS = 63  # 벽 높이
 FLOOR_CELLS = 90  # 바닥 한 변
-TABLE_MAX = (26, 28)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
+TABLE_MAX = (22, 24)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
 # 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
 ZONE = {"id", "name", "rect"}
 PATCH = {"at", "rows"}
@@ -111,6 +111,10 @@ def check(d, path=None):
         return [f"kind: {kind!r}는 {KINDS} 가운데 하나가 아니다"]
     err = []
     tiled = kind == "room-skin" and d.get("part") in ("wallpaper", "flooring")  # 되풀이하는 그림은 기준점이 없다
+    if kind == "room-skin" and d.get("part") not in PARTS:
+        return [f"part: {d.get('part')!r}는 {PARTS}에 없다"]
+    if tiled and "anchor" in d:
+        err.append("모르는 값: anchor (벽지와 바닥에는 기준점이 없다)")
     for k in sorted(FIELDS[kind] - OPTIONAL - ({"anchor"} if tiled else set()) - set(d)):
         err.append(f"빠진 값: {k}")
     for k in sorted(set(d) - FIELDS[kind]):
@@ -166,8 +170,6 @@ def check(d, path=None):
             if not (0 <= g["at"][0] <= w and 0 <= g["at"][1] <= h and g["radius"] > 0 and HEX.match(g["color"])):
                 err.append("glow: 가운데, 반지름, 색 가운데 틀린 값이 있다")
     elif kind == "room-skin":
-        if d["part"] not in PARTS:
-            err.append(f"part: {d['part']!r}는 {PARTS}에 없다")
         if d["part"] == "wallpaper" and h != WALL_ROWS:
             err.append(f"벽지 높이: {h}칸, {WALL_ROWS}칸이어야 한다")
         if d["part"] == "flooring" and (FLOOR_CELLS % w or FLOOR_CELLS % h):
@@ -311,6 +313,8 @@ def self_test():
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",
         "bad-flooring-hole.json": "빈 칸",
+        "bad-part.json": "part:",
+        "bad-tile-anchor.json": "모르는 값: anchor",
     }
     miss = 0
     for name, word in expect.items():

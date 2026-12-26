@@ -6,8 +6,8 @@
   "place": "floor",
   "slot": "seat",
   "size": [32, 28],
-  "anchor": [16, 14],
-  "footprint": [0.95, 0.95],
+  "anchor": [16, 17],
+  "footprint": [1.05, 1.05],
   "colors": { "K": "#2B1A3A", "A": "#2F8A4E", "B": "#4E9A57", "C": "#F06A7A", "D": "#E8485A", "E": "#FFE08A", "F": "#A51E30" },
   "rows": [
     "..............KAAK..............",
