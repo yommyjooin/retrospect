@@ -110,7 +110,8 @@
 	<title>{pageTitle(screenNames.seasonManage)}</title>
 </svelte:head>
 
-{#if season}
+<!-- 문이 닫히면(다른 계정이 된 것을 앎) 앞 계정의 화면을 그리지 않는다(#755) -->
+{#if season && gate.ready}
 	{#key season.id}
 		<ManageSeason
 			{season}

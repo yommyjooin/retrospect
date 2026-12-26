@@ -72,7 +72,8 @@
 	<title>{pageTitle(screenNames.seasonNew)}</title>
 </svelte:head>
 
-{#if options?.kind === 'ok'}
+<!-- 문이 닫히면(다른 계정이 된 것을 앎) 앞 계정이 적던 화면을 그리지 않는다(#755) -->
+{#if options?.kind === 'ok' && gate.ready}
 	<CreateSeason
 		options={options.options}
 		initialSet={options.initialSet}
