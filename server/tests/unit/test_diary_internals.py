@@ -132,7 +132,8 @@ async def test_read_diary_runs_one_statement_that_never_reads_users_or_other_ans
     assert "users" not in sql
     assert "owner_user_id" not in sql
     assert sql.count("seasons.invite_code") == 1  # #544: mine 조건이 걸린 page CTE 안에서만 읽는다
-    assert "roster_fixed_at" not in sql
+    # #293: `stage`를 위해 roster_fixed_at을 page CTE에서 읽는다. 다른 금지는 그대로.
+    assert sql.count("seasons.roster_fixed_at") == 1
     assert other.hex not in str(body)
     assert [a["body"] for x in body["seasons"] for a in x["answers"]] == [me.hex, me.hex]
 

@@ -83,7 +83,8 @@ WHEN = [
     pytest.param(-timedelta(days=1), id="before"),
     pytest.param(-ONE_US, id="1us-before"),
     pytest.param(timedelta(0), id="at-reveal"),
-    pytest.param(timedelta(days=30), id="after"),
+    # 지난 시즌(공개 14일 뒤)에는 `body` 키가 있으면 `season_past`가 먼저다(#293).
+    pytest.param(timedelta(days=14) - ONE_US, id="1us-before-past"),
 ]
 
 

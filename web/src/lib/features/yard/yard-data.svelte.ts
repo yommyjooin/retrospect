@@ -38,10 +38,11 @@ export class YardData {
 	#box = $state.raw<Box>(NONE);
 	#seq = 0;
 	#latest: Promise<boolean> = Promise.resolve(false);
-	#inflight: { readonly ticket: string; readonly promise: Promise<boolean> } | null = null;
+	/** 화면이 읽는다($derived): 받는 중인지 알려면 반응형이어야 한다(#293) */
+	#inflight = $state.raw<{ readonly ticket: string; readonly promise: Promise<boolean> } | null>(null);
 	/** 가장 늦게 나간 `refresh`의 순서 */
 	#lastRefresh = 0;
-	#lastSummary: 'ok' | 'offline' | 'not_found' | 'unauthorized' | null = null;
+	#lastSummary = $state<'ok' | 'offline' | 'not_found' | 'unauthorized' | null>(null);
 	readonly #loaders: YardLoaders;
 
 	constructor(loaders: YardLoaders) {

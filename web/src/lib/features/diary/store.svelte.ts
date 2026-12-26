@@ -207,6 +207,11 @@ class DiaryStore {
 		this.seasons = this.seasons.map((s) => (s.id === seasonId ? { ...s, isClosed: true } : s));
 	}
 
+	/** 지난 시즌으로 바로 둔다(서버 409 season_past, 목록을 다시 받지 못해도 고칠 수 있는 채로 남지 않게, #293) */
+	markPast(seasonId: string): void {
+		this.seasons = this.seasons.map((s) => (s.id === seasonId ? { ...s, isPast: true } : s));
+	}
+
 	toggle(key: string, open: boolean): void {
 		this.toggled = { ...this.toggled, [key]: open };
 	}

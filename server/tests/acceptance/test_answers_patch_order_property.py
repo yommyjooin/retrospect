@@ -3,9 +3,10 @@
 
 무작위 요청 키 조합, 그 답의 질문 상태(보이는·보관한·지운 질문), 닫힌 시즌인지, 그 답의 지금
 `is_private`, 지운 시즌인지, 혼자 시즌인지, 같은 계정의 다른 보이는 답이 있는지, 시각(공개 전·공개
-시각·공개 후. 12-15 #420: 마지막 보이는 답 판정은 시각과 상관없다)에서 항상 참인 것:
+시각·공개 후·지난 시즌 전환 시각 앞뒤 #293. 12-15 #420: 마지막 보이는 답 판정은 시각과 상관없다)에서
+항상 참인 것:
 
-- 응답 코드는 표(⑤ → ⑤a → ⑤b → ⑥ → ⑦ → `200`)로 정한 값과 같다.
+- 응답 코드는 표(⑤ → ⑤a → ⑤a-2 → ⑤b → ⑥ → ⑦ → `200`)로 정한 값과 같다.
 - `409`면 그 답 행(`body`, `is_private`)과 같은 계정의 다른 답 행이 그대로다.
 - `200`이면 응답과 행이 요청대로 바뀐다.
   `body`는 앞뒤 공백 제거, `is_private`는 보낸 값이고 없으면 그대로다.
@@ -92,6 +93,7 @@ def expected(
     season_deleted: bool,
     solo: bool,
     other_shown: bool,
+    past: bool,
 ) -> str | None:
     """표의 응답 코드. `None`이면 `200`."""
     has_body = "body" in payload
@@ -102,6 +104,9 @@ def expected(
         return "question_deleted"
     if q_state == "archived" and (has_body or req is False):
         return "question_archived"
+    # #293 ⑤a-2: 지난 시즌에서는 `body` 키가 있으면 닫힌 시즌인지와 상관없이 거절.
+    if past and has_body:
+        return "season_past"
     # #426(Q-426a 12-15): 닫힌 시즌에서는 `body` 키가 있으면 지금 `is_private`와 상관없이 거절.
     if closed and (req is False or has_body):
         return "season_closed"
@@ -124,7 +129,16 @@ def test_patch_response_always_follows_the_check_order_table_and_409_changes_not
     target_q = uuid.UUID(w.q(1))
     sid = uuid.UUID(w.id)
     reveal = w.reveal_at
-    whens = [AUTH_T0 + timedelta(hours=1), reveal - ONE_US, reveal, reveal + timedelta(days=3)]
+    past_at = w.past_at
+    whens = [
+        AUTH_T0 + timedelta(hours=1),
+        reveal - ONE_US,
+        reveal,
+        reveal + timedelta(days=3),
+        past_at - ONE_US,
+        past_at,
+        past_at + timedelta(days=3),
+    ]
 
     @given(
         payload=st.sampled_from(PAYLOADS),
@@ -184,6 +198,7 @@ def test_patch_response_always_follows_the_check_order_table_and_409_changes_not
             season_deleted=season_deleted,
             solo=solo,
             other_shown=other_shown,
+            past=when >= past_at,
         )
         r = aapi.patch_answer(a.token, t, payload)
         rows = fetch_answers(database_url, [t, k])

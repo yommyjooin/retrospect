@@ -65,6 +65,8 @@
 		oninvite: () => void;
 		/** 머리의 초대장 입구를 둔다(혼자 시즌은 없다, #737) */
 		canInvite?: boolean;
+		/** 칩 글자. 지난 시즌은 "{날짜} 공개"(#293), 없으면 "공개 완료" */
+		chip?: string;
 		/** 그 사람의 답으로 들어간다(이름표 → 한 번 더, 사람별 넘겨보기 자리) */
 		onenter: (nickname: string) => void;
 		/** 31명 이상 팻말: 읽기 시트 [함께한 사람] 칸으로 */
@@ -90,6 +92,7 @@
 		backLabel,
 		oninvite,
 		canInvite = true,
+		chip = messages.revealedChip,
 		onenter,
 		onsign,
 		tour = false,
@@ -457,7 +460,7 @@
 		{/snippet}
 	</Scene>
 	<YardMotion {motion} />
-	<YardTop title={season.title} {loggedIn} chip={messages.revealedChip} {head} {onback} {backLabel} {oninvite} {canInvite} />
+	<YardTop title={season.title} {loggedIn} {chip} {head} {onback} {backLabel} {oninvite} {canInvite} />
 </div>
 
 <style>

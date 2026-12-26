@@ -43,7 +43,7 @@ describe('findMySeason: 답한 시즌 항목(#754)', () => {
 		send.mockResolvedValue({ ok: true, data: { seasons: [joined], next_cursor: null } });
 		expect(await findMySeason('ABCD-EFGH')).toEqual({
 			kind: 'joined',
-			season: { code: 'ABCD-EFGH', title: '남의 시즌', revealAt: '2026-12-25T10:00:00Z', closed: false }
+			season: { code: 'ABCD-EFGH', title: '남의 시즌', revealAt: '2026-12-25T10:00:00Z', closed: false, past: false }
 		});
 	});
 

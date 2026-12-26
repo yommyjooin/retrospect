@@ -71,10 +71,6 @@ _CREATE_WINDOW: Final = timedelta(seconds=86400)
 _CREATE_LIMIT: Final = 20
 _INVITE_CODE_ATTEMPTS: Final = 5
 _OPEN_BY_INVITE: Final = ("link", "public")
-# 시즌 단계(`GET /seasons`, #257).
-_STAGE_BEFORE_REVEAL: Final = "before_reveal"
-_STAGE_REVEALED: Final = "revealed"
-_STAGE_PAST: Final = "past"
 
 # 열람 범위("누가", #172). 이 API로 고를 수 있는 값은 링크 시즌과 혼자 시즌뿐이다.
 _LINK: Final = "link"
@@ -194,6 +190,7 @@ class SeasonView:
     contribute_deadline: datetime | None = (
         None  # #737: 시즌 주인이 정한 보태기 마감. None = 공개 때까지
     )
+    stage: str | None = None  # #293: `view_of`와 시즌 목록이 채운다(`season_stage`). 안 채우면 None
 
     @property
     def contribute_closes_at(self) -> datetime:
@@ -624,15 +621,16 @@ class _ListedSeason(SeasonView):
     비어 있는 `JoinedSeasonItem`(응답은 `JoinedSeasonItem` 키만 쓴다). `stage`는 시즌 단계."""
 
     is_owner: bool = False
-    stage: str = _STAGE_BEFORE_REVEAL
 
 
 def _stage_of(season: Season, now: datetime) -> str:
-    """시즌 단계: 공개가 아니면 `before_reveal`, 전환 시각(#330) 전이면 `revealed`, 그 뒤 `past`."""
-    if not rules.is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at):
-        return _STAGE_BEFORE_REVEAL
-    past_at = rules.past_season_at(season.reveal_at, season.past_season_interval)
-    return _STAGE_REVEALED if now < past_at else _STAGE_PAST
+    """시즌 단계(`rules.season_stage`)."""
+    return rules.season_stage(
+        season.reveal_at,
+        now,
+        roster_fixed_at=season.roster_fixed_at,
+        past_season_interval=season.past_season_interval,
+    )
 
 
 def _listed_ids(user_id: uuid.UUID) -> Select[tuple[uuid.UUID]]:
@@ -693,7 +691,7 @@ async def list_seasons(
 def _listed(season: Season, owned: SeasonView | None, now: datetime) -> _ListedSeason:
     view = owned if owned is not None else _view_row(season, (), False)
     return _ListedSeason(
-        **{f.name: getattr(view, f.name) for f in fields(SeasonView)},
+        **{f.name: getattr(view, f.name) for f in fields(SeasonView) if f.name != "stage"},
         is_owner=owned is not None,
         stage=_stage_of(season, now),
     )
@@ -795,7 +793,8 @@ async def view_of(session: AsyncSession, season: Season, now: datetime) -> Seaso
     hide = _hides_reveal_question_text(
         season.reveal_at, require_aware(now), roster_fixed_at=season.roster_fixed_at
     )
-    return (await _views(session, [(season, False)], hide_reveal_text=hide))[0]
+    view = (await _views(session, [(season, False)], hide_reveal_text=hide))[0]
+    return replace(view, stage=_stage_of(season, now))
 
 
 # ---------------------------------------------------------------- 시즌 관리 (#172, #280)

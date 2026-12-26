@@ -75,6 +75,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 탭 지난 시즌 구역(#293) 두 파일
 		const pastSeasonTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/past-season-tab-293\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(pastSeasonTab?.[1]?.split(' ').sort()).toEqual(['card', 'sections']);
+		// 지난 시즌의 마당·끝난 시즌 카드·다이어리·관리(#293) 아홉 파일
+		const pastSeasonYard = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/past-season-yard-293\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(pastSeasonYard?.[1]?.split(' ').sort()).toEqual(['account-switch', 'became-past-while-open', 'card-only', 'ended-card', 'my-answer', 'other-screens', 'summary-missing', 'turned-past', 'yard']);
 		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397) + 두 단계·책장·답 동작 메뉴(#480 #483) + 마당 길(#544)
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(diary?.[1]?.split(' ').sort()).toEqual([
@@ -477,6 +480,11 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/date-time-desktop',
 			'tests/acceptance/date-time-touch',
 			'tests/acceptance/leave-other-account',
+			'tests/acceptance/past-season-yard-293/became-past-while-open.e2e.ts',
+			'tests/acceptance/past-season-yard-293/card-only.e2e.ts',
+			'tests/acceptance/past-season-yard-293/ended-card.e2e.ts',
+			'tests/acceptance/past-season-yard-293/summary-missing.e2e.ts',
+			'tests/acceptance/past-season-yard-293/turned-past.e2e.ts',
 			'tests/acceptance/analytics',
 			'tests/acceptance/login-change/leave-login.e2e.ts',
 			'tests/acceptance/login-change/other-tab.e2e.ts',

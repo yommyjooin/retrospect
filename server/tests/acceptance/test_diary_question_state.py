@@ -63,13 +63,13 @@ def answers_without_state(bundle: dict[str, Any]) -> list[dict[str, Any]]:
 # ================================================================ 키
 
 
-def test_a_diary_season_has_exactly_nine_keys_including_is_closed_and_invite_code(
+def test_a_diary_season_has_exactly_ten_keys_including_is_closed_invite_code_and_stage(
     w: StateWorld,
 ) -> None:
     bundle = bundle_of(w.api, w.a, w.sid)
     assert set(bundle) == DIARY_SEASON_KEYS
-    assert len(DIARY_SEASON_KEYS) == 9  # #544: 여덟 → 아홉
-    assert "is_closed" in DIARY_SEASON_KEYS and "invite_code" in DIARY_SEASON_KEYS
+    assert len(DIARY_SEASON_KEYS) == 10  # #544: 여덟 → 아홉, #293: 아홉 → 열
+    assert {"is_closed", "invite_code", "stage"} <= DIARY_SEASON_KEYS
     assert bundle["is_closed"] is False
     assert "closed_at" not in bundle
 

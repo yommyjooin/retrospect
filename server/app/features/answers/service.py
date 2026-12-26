@@ -85,7 +85,14 @@ from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
 from app.features.answers import rules
-from app.features.seasons import SeasonView, contribute_closes_at, is_revealed, view_of
+from app.features.seasons import (
+    SeasonView,
+    contribute_closes_at,
+    is_past_season,
+    is_revealed,
+    season_stage,
+    view_of,
+)
 from app.invite_codes import format_invite_code
 
 _BODY_MAX: Final = 2000
@@ -201,6 +208,7 @@ class MyAnswer:
     is_private: bool
     is_owner: bool
     reveal_at: datetime
+    past_season_interval: timedelta  # #293: 전환 간격(PATCH ⑤a-2)
     is_solo_season: bool
     is_deleted_season: bool
     is_closed_season: bool  # #280: 닫힌 시즌
@@ -342,6 +350,7 @@ def _locked_season(season_id: uuid.UUID, *columns: Any) -> Select[*tuple[Any, ..
             Season.owner_user_id,
             Season.roster_fixed_at,
             Season.closed_at,
+            Season.past_season_interval,
             *columns,
         )
         .where(Season.id == season_id, Season.deleted_at.is_(None))
@@ -843,6 +852,7 @@ class _Checked:
         self.owner_user_id: uuid.UUID | None = locked.owner_user_id
         self.roster_fixed_at: datetime | None = locked.roster_fixed_at
         self.closed_at: datetime | None = locked.closed_at
+        self.past_season_interval: timedelta = locked.past_season_interval
         self.phase: str | None = facts.phase
         self.has_visible: bool = bool(facts.has_visible)
         self.answered: bool = bool(facts.answered)
@@ -926,6 +936,10 @@ async def create_answer(
     if text is None:
         return Refused("invalid_answer_body")
 
+    # 6a. 지난 시즌(#293)이 닫힌 시즌보다 먼저다. 공개일·전환 간격은 잠금 아래에서 읽은 값이고
+    # `now`는 요청을 시작한 때의 한 값이다(잠근 뒤 시계를 다시 읽지 않는다).
+    if is_past_season(checked.reveal_at, now, interval=checked.past_season_interval):
+        return Refused("season_past")
     # 6a. 닫힌 시즌(#280). 잠금 아래에서 읽은 `closed_at`이다.
     if checked.closed_at is not None:
         return Refused("season_closed")
@@ -1053,6 +1067,7 @@ async def find_my_answer(
                 Question.season_id,
                 Season.owner_user_id,
                 Season.reveal_at,
+                Season.past_season_interval,
                 Season.visibility,
                 Season.deleted_at,
                 Season.closed_at,
@@ -1078,6 +1093,7 @@ async def find_my_answer(
         is_private=bool(row.is_private),
         is_owner=row.owner_user_id == user_id,
         reveal_at=row.reveal_at,
+        past_season_interval=row.past_season_interval,
         is_solo_season=row.visibility == _SOLO_VISIBILITY,
         is_deleted_season=row.deleted_at is not None,
         is_closed_season=row.closed_at is not None,
@@ -1128,6 +1144,10 @@ async def update_answer(
         return Refused("question_deleted")
     if mine.question_state == _ARCHIVED and (body is not None or is_private is False):
         return Refused("question_archived")
+    # ⑤a-2 지난 시즌(#293): `body` 키가 있으면 거절한다. `is_private`만 있는 요청은 받는다.
+    # 공개일·간격은 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이고 `now`는 요청 시작 시각이다.
+    if body is not None and is_past_season(mine.reveal_at, now, interval=mine.past_season_interval):
+        return Refused("season_past")
     # ⑤b 닫힌 시즌(#280, #353, #426): `body` 키가 있거나 `is_private: false`면 거절한다.
     # 나만 보기(`is_private: true`만)만 받는다. 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이다.
     if mine.is_closed_season and (is_private is False or body is not None):
@@ -1323,8 +1343,9 @@ async def read_diary(
 
     시즌 한 페이지(보는 계정의 답이 있는 시즌, `limit + 1`개)와 그 시즌의 내 답을 CTE 한 문장으로
     읽는다(READ COMMITTED에서 시즌과 답이 다른 시점이 되지 않게). 잠금을 잡지 않는다. 답은
-    `Answer.user_id = 보는 계정` 조건으로만 읽고 `users`·다른 계정의 행은 읽지 않는다. 시즌 주인·
-    명단 고정 시각도 읽지 않는다. `invite_code`(#544)는 `mine` 조건이 걸린 `page` CTE에서만
+    `Answer.user_id = 보는 계정` 조건으로만 읽고 `users`·다른 계정의 행은 읽지 않는다. 시즌 주인은
+    읽지 않는다. `stage`(#293)를 위해 명단 고정 시각·전환 간격은 `page` CTE에서
+    읽는다. `invite_code`(#544)는 `mine` 조건이 걸린 `page` CTE에서만
     읽는다. 그 열을 LIMIT 앞 다른 `seasons` 조인이나 서브쿼리로 옮기지 않는다(보는 계정의 답이
     있는 시즌의 코드만 읽는다). 지운 시즌이면 `None`으로 바꿔 내려준다.
     """
@@ -1345,6 +1366,8 @@ async def read_diary(
             Season.id,
             Season.title,
             Season.reveal_at,
+            Season.roster_fixed_at,
+            Season.past_season_interval,
             Season.visibility,
             Season.invite_code,
             deleted.label("deleted"),
@@ -1361,6 +1384,8 @@ async def read_diary(
                 page.c.id,
                 page.c.title,
                 page.c.reveal_at,
+                page.c.roster_fixed_at,
+                page.c.past_season_interval,
                 page.c.visibility,
                 page.c.invite_code,
                 page.c.deleted,
@@ -1396,6 +1421,12 @@ async def read_diary(
                 "title": row.title,
                 "reveal_at": iso(row.reveal_at),
                 "revealed": rules.is_revealed(reveal_at=row.reveal_at, now=now),
+                "stage": season_stage(
+                    row.reveal_at,
+                    now,
+                    roster_fixed_at=row.roster_fixed_at,
+                    past_season_interval=row.past_season_interval,
+                ),
                 "is_solo": row.visibility == _SOLO_VISIBILITY,
                 "is_deleted": row.deleted,
                 "is_closed": row.closed,

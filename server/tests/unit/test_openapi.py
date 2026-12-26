@@ -253,6 +253,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "theme",
         "object_type",
         "reveal_at",
+        "stage",
         "questions",
         "closed",
         "people_count",

@@ -33,6 +33,16 @@ export const messages = {
 	backToAzitSeason: (nickname: string) => `${nickname}의 아지트 시즌으로`,
 	/** 38: 마당 머리 공유(초대) 버튼 aria-label */
 	invite: '초대장 보내기',
+	// --- 지난 시즌(#293, 문구 docs/content/past-season-copy-293.md 2절 추천안) ---
+	/** 2-1: 제목 */
+	endedTitle: '이 시즌은 끝났어요',
+	/** 2-A */
+	endedLine: '함께한 사람만 이 시즌을 볼 수 있어요.',
+	/** 2-a: 로그인한 사람의 단추 */
+	endedToSeasons: '시즌 탭으로 가기',
+	/** 2-α: 로그인 안 한 사람의 글자 링크와 읽는 이름 */
+	endedLogin: '이 시즌을 함께했다면 로그인',
+	endedLoginLabel: '이 시즌을 함께했다면 로그인, 로그인 시트 열기',
 	// --- 공개 후(흐름 03 ①, #201, design/current/flow-03-reveal.md "문구") ---
 	/** 공개 후 칩(12-02) */
 	revealedChip: '공개 완료',

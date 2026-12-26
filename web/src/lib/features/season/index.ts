@@ -7,6 +7,7 @@ export {
 	revealDay,
 	seoulStamp,
 	isRevealedAt,
+	pastChipText,
 	FIRST_LOAD_TIMEOUT_MS
 } from './invite';
 export type {

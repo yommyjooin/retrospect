@@ -47,7 +47,15 @@ export interface InviteSeason {
 	readonly ownerNickname: string | null;
 	/** 닫힌 시즌(계약 seasons InviteSeason.closed, #280). 함께하지 않은 사람은 새로 남길 수 없다 */
 	readonly closed: boolean;
+	/**
+	 * 지난 시즌(계약 seasons InviteSeason.stage === 'past', #293). 서버 값만 믿는다: 웹이 공개일에서 14일을 세지 않는다.
+	 * 지난 시즌 마당은 쓰기 입구·초대·첫 진입 안내가 없고 내 답은 읽기 전용이며, 함께하지 않은 사람에게는 "이 시즌은 끝났어요" 카드다
+	 */
+	readonly past: boolean;
 }
+
+/** 지난 시즌의 공개 칩 글자 "{날짜} 공개"(0-16 날짜 규칙, 시즌 탭 카드와 마당 칩이 같다) */
+export const pastChipText = (revealAt: string): string => `${dayLabel(revealAt)} 공개`;
 
 export interface SeasonParticipant {
 	readonly nickname: string;
@@ -72,6 +80,8 @@ export interface SeasonViewer {
 	readonly contribute: ContributeViewer;
 	/** 질문 id → 보탠 사람·내 보탠 질문·잠김(요약 질문 줄). 새 키가 없으면 모두 보탠 질문이 아님 */
 	readonly questionMeta: ReadonlyMap<string, QuestionMeta>;
+	/** 요약 응답의 시즌 단계가 past(계약 seasons InviteSeason.stage, #293). 혼자 시즌처럼 초대 조회가 없는 마당은 이 값으로 지난 시즌을 안다 */
+	readonly seasonPast: boolean;
 }
 
 export type { LoadFailure };
@@ -116,6 +126,7 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 		peopleCount: Math.max(0, Math.floor(w.people_count)),
 		ownerNickname: w.owner_nickname ?? null,
 		closed: w.closed === true,
+		past: w.stage === 'past',
 		questions: w.questions
 			.filter(hasText)
 			.sort((a, b) => a.position - b.position)
@@ -179,6 +190,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 		if (res.status === 404) return { kind: 'not_found' };
 		return { kind: 'offline' };
 	}
+	// 본문이 비었거나 모양이 틀린 200은 받지 못한 것이다(예외로 새어 다시 받기가 끝없이 도는 것을 막는다, #293)
+	if (!res.data || !res.data.viewer || !res.data.season) return { kind: 'offline' };
 	const s = res.data.summary;
 	return {
 		kind: 'ok',
@@ -190,7 +203,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			hasNewAnswers: summaryHasNewAnswers(s),
 			revealSeen: res.data.viewer.reveal_seen,
 			contribute: readContributeViewer(res.data.viewer),
-			questionMeta: new Map((s?.questions ?? []).map((q): [string, QuestionMeta] => [q.question_id, readQuestionMeta(q)]))
+			questionMeta: new Map((s?.questions ?? []).map((q): [string, QuestionMeta] => [q.question_id, readQuestionMeta(q)])),
+			seasonPast: res.data.season.stage === 'past'
 		}
 	};
 }

@@ -13,6 +13,7 @@
 // - GET /me/diary의 답에 question_state가 있다. 모의 시즌 하나의 답은 늘 visible이고, 예시 묶음 둘(닫힌 시즌·공개 후 시즌)에 보관한 질문·지운 질문의 답이 있다(답이 있는 계정에만, 시즌의 질문 상태에서 계산). (#360)
 // - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 body 키가 있거나 is_private false이면 409 season_closed, {is_private: true}(나만 보기)·DELETE는 된다. (#360, #385, #426)
 // - 다이어리 묶음에 invite_code가 있다(모의 시즌 7K3M-Q9TD, 예시 묶음은 EX0n-*, 지운 시즌 null). (#544)
+// - 지난 시즌(stage past)에는 새 답 POST가 409 season_past, 예시 묶음 답의 PATCH는 body 키가 있으면 409 season_past(⑤a-2, 닫힌 시즌 검사보다 먼저). 나만 보기·다시 보이기·DELETE는 된다. (#293)
 // - 예시 답의 PATCH는 #353 검사 순서 표를 따른다: 지운 질문의 답은 409 question_deleted, 보관한 질문의 답은 body나 is_private false이면 409 question_archived({is_private: true}만이면 통과), 그 뒤 season_closed. (#385)
 // - 다이어리 책장(#480, #477)을 손으로 볼 때: 예시 묶음이 여럿이다(다른 공개 해 2025·2024, 이름이 긴 시즌 36자, 닫힌 시즌, 지운 시즌 "지난봄 모임"). 지운 시즌의 답은 PATCH가 409 season_deleted, DELETE만 된다. 지운 시즌 묶음은 맨 아래. (#480)
 // - 예시 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
@@ -20,7 +21,7 @@
 // - GET /invites/{code}/answers의 author_nickname은 계약대로 그 사람의 답만 거른다(빈 값·두 번·형식 틀림 400 invalid_nickname, 모르는 닉네임은 빈 목록). 내 링크 시즌(POST /seasons로 만든 시즌)의 답 목록·남기기는 그 시즌의 질문만 본다. (#501)
 import { http, HttpResponse } from 'msw';
 import { lookupKey } from './azit-key';
-import { joinedAnswers, myJoinedByCode, ownedQuestion, ownedQuestionIds, seasonGate } from './seasons';
+import { joinedAnswers, myJoinedByCode, ownedQuestion, ownedQuestionIds, seasonGate, stageOf, stageOfCode } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
 import { apiUrl } from './apiUrl';
 
@@ -188,6 +189,8 @@ export const answerHandlers = [
 			state.failedOnce = true;
 			return err(503, 'unavailable');
 		}
+		// 지난 시즌이면 새 답을 받지 않는다(계약 answers 6a, #293)
+		if (stageOfCode(String(params.code)) === 'past') return err(409, 'season_past');
 		if (q.answer_phase === 'after_reveal') return err(409, 'question_not_open');
 		if (state.mine.some((a) => a.question_id === q.id)) return err(409, 'already_answered');
 		const answer: Answer = {
@@ -229,6 +232,8 @@ export const answerHandlers = [
 			const qs = questionStateOf(ex.season, ex.answer);
 			if (qs === 'deleted') return err(409, 'question_deleted');
 			if (qs === 'archived' && (hasBody || (hasPrivate && b.is_private === false))) return err(409, 'question_archived');
+			// 지난 시즌(#293 ⑤a-2): body 키가 있으면 거절. 나만 보기·다시 보이기(본문 없음)는 다음 단계로
+			if (hasBody && stageOf(ex.season.reveal_at) === 'past') return err(409, 'season_past');
 			// 닫힌 시즌(#426 Q-426a): body 키가 있으면 어느 답이든 거절, 다시 남기기(is_private false)도 거절. {is_private: true}만 받는다
 			if (ex.season.closed && (hasBody || b.is_private === false)) {
 				return err(409, 'season_closed');
@@ -267,11 +272,13 @@ export const answerHandlers = [
 			created_at: a.created_at,
 			is_private: a.is_private
 		}));
+		const reveal = new Date(Date.now() + 14 * 86_400_000).toISOString();
 		const mock = {
 			id: '5e1a0000-0000-4000-8000-000000000001',
 			title: '우리들의 크리스마스',
-			reveal_at: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+			reveal_at: reveal,
 			revealed: false,
+			stage: stageOf(reveal),
 			is_solo: false,
 			is_deleted: false,
 			is_closed: false,
@@ -283,6 +290,7 @@ export const answerHandlers = [
 			title: s.title,
 			reveal_at: s.reveal_at,
 			revealed: isRevealed(s),
+			stage: stageOf(s.reveal_at),
 			is_solo: false,
 			is_deleted: s.deleted === true,
 			is_closed: s.closed,

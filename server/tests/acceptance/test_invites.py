@@ -122,6 +122,7 @@ def test_anyone_can_open_a_season_by_its_invite_code_without_login(coded: Season
         "people_count": 0,  # 주인은 닉네임이 없고 답도 없다
         "owner_nickname": None,  # 주인의 nickname이 NULL이면 null (#99)
         "closed": False,  # #280
+        "stage": "before_reveal",  # #293
     }
     assert instant(got["reveal_at"]) == instant(season["reveal_at"])
 
@@ -287,7 +288,10 @@ def test_a_valid_token_of_the_owner_or_an_expired_token_changes_nothing(
     assert coded.logout(token).status_code == 204
     assert coded.invite(CODE, headers={"Authorization": f"Bearer {token}"}).json() == plain
     clock.advance(timedelta(days=31))
-    assert coded.invite(CODE, headers={"Authorization": f"Bearer {token}"}).json() == plain
+    # 공개일(30일 뒤)도 지나 `stage`가 바뀐다(#293). 만료된 토큰은 토큰 없음과 같다.
+    later = coded.invite(CODE).json()
+    assert later["season"]["stage"] == "revealed"
+    assert coded.invite(CODE, headers={"Authorization": f"Bearer {token}"}).json() == later
 
 
 # ---------------------------------------------------------------- 답 본문과 닉네임
@@ -335,7 +339,10 @@ async def test_people_count_is_shown_but_answer_bodies_and_nicknames_never_are(
         for secret in (*bodies, *nicknames):
             assert secret not in r.text, secret
             assert secret[-8:] not in r.text
-    assert before.json() == at_reveal.json() == after.json(), "공개일 전후 응답 모양이 같다"
+    seasons = [r.json()["season"] for r in (before, at_reveal, after)]
+    # #293: 시각에 따라 바뀌는 값은 `stage` 하나다.
+    assert [s.pop("stage") for s in seasons] == ["before_reveal", "revealed", "revealed"]
+    assert seasons[0] == seasons[1] == seasons[2], "공개일 전후 `stage` 말고는 같다"
 
 
 async def test_people_of_other_seasons_are_not_counted(api: SeasonApi, make: Factory) -> None:

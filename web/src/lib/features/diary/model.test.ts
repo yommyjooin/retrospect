@@ -7,6 +7,7 @@ import {
 	patchAnswer,
 	questionStateTag,
 	removeAnswer,
+	rowLabelsOf,
 	rowsOf,
 	seasonTag,
 	showsPrivateTag,
@@ -34,6 +35,7 @@ const season = (id: string, answers: DiaryAnswer[], o: Partial<DiarySeason> = {}
 	isSolo: false,
 	isDeleted: false,
 	isClosed: false,
+	isPast: false,
 	inviteCode: 'ABCD-2345',
 	answers,
 	...o
@@ -54,6 +56,14 @@ describe('mergeSeasons', () => {
 });
 
 describe('rowsOf', () => {
+	it('past_season_has_no_edit_row_and_shares_again_only_when_not_closed', () => {
+		const past = season('a', [], { isPast: true });
+		expect(rowsOf(past, ans('1'))).toEqual(['private', 'delete']);
+		expect(rowsOf(past, ans('1', true))).toEqual(['leave_again', 'delete']);
+		expect(rowsOf({ ...past, isClosed: true }, ans('1', true))).toEqual(['delete']);
+		expect(rowLabelsOf(past).leave_again).toBe('함께한 사람에게도 보이기');
+		expect(rowLabelsOf(season('a', []))).toEqual({});
+	});
 	it('follows the branch table', () => {
 		expect(rowsOf(season('a', []), ans('1'))).toEqual(['edit', 'private', 'delete']);
 		expect(rowsOf(season('a', []), ans('1', true))).toEqual(['edit', 'leave_again', 'delete']);
@@ -174,6 +184,7 @@ describe('toDiarySeason invite_code (#544)', () => {
 		title: '시즌',
 		reveal_at: '2026-12-25T10:00:00Z',
 		revealed: false,
+		stage: 'before_reveal' as const,
 		is_solo: false,
 		is_deleted: invite_code === null,
 		is_closed: false,

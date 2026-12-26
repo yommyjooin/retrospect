@@ -1125,6 +1125,7 @@ INVITE_SEASON_KEYS = frozenset(
         "people_count",
         "owner_nickname",
         "closed",  # #280
+        "stage",  # #293
     }
 )
 # 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
@@ -1305,6 +1306,7 @@ def assert_invite_season(season: object) -> dict[str, Any]:
     instant(season["reveal_at"])
     assert_questions_shape(season["questions"], after_reveal_text_may_be_null=True)
     assert type(season["closed"]) is bool, season
+    assert season["stage"] in SEASON_STAGES, season["stage"]
     assert type(season["people_count"]) is int and season["people_count"] >= 0, season
     # #99: 주인의 지금 닉네임 또는 null. 빈 문자열은 계약상 닉네임이 될 수 없다.
     owner_nickname = season["owner_nickname"]

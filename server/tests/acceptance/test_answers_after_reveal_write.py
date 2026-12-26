@@ -1,8 +1,8 @@
 """계약: `docs/architecture/contracts/answers.md` "`POST /invites/{code}/answers`"(#76 3덩어리),
 "경계와 오류"의 "공개일 경계", "공개 후 처음 남기기", "공개 후 읽기".
 
-- 공개 전 질문은 `reveal_at - 1µs`, `reveal_at`, `reveal_at + 365일` 모두 `201`. `question_closed`는
-  이 계약의 어느 응답에도 나오지 않는다.
+- 공개 전 질문은 `reveal_at - 1µs`, `reveal_at`, 지난 시즌 1µs 전(#293) 모두 `201`.
+  `question_closed`는 이 계약의 어느 응답에도 나오지 않는다.
 - 공개 뒤 질문: 공개 전이면 `409 question_not_open`, 공개 후 볼 수 있는 계정이 아니면
   `403 not_participant`(앞 것이 먼저).
 - 함께하지 않은 사람 X가 공개 후 공개 전 질문에 답하면(`201`) 그다음 요청부터 참여자: 남의 남긴 답
@@ -72,16 +72,17 @@ BOUNDARY = [
     pytest.param(-ONE_US, id="1us-before"),
     pytest.param(timedelta(0), id="at-reveal"),
     pytest.param(ONE_US, id="1us-after"),
-    pytest.param(timedelta(days=365), id="365-days-after"),
+    # #293: 지난 시즌 전까지만 받는다(기본 전환 간격 14일).
+    pytest.param(timedelta(days=14) - ONE_US, id="1us-before-past"),
 ]
 
 
-# ================================================================ 공개 전 질문은 언제나 받는다
+# ================================================================ 공개 전 질문은 지난 시즌 전까지
 
 
 @pytest.mark.parametrize("delta", BOUNDARY)
 @pytest.mark.parametrize("who", ["stranger", "owner", "b"])
-async def test_a_before_reveal_question_accepts_an_answer_at_any_time_around_reveal(
+async def test_a_before_reveal_question_accepts_an_answer_until_the_past_time(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock, delta: timedelta, who: str
 ) -> None:
     now = clock.set(pw.reveal + delta)
