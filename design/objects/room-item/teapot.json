@@ -1,6 +1,6 @@
 {
   "id": "teapot",
-  "names": ["파란 찻주전자", "꽃무늬 주전자"],
+  "names": ["파란 찻주전자", "점무늬 주전자"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
