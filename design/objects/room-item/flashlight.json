@@ -1,0 +1,27 @@
+{
+  "id": "flashlight",
+  "names": ["어두운 데를 비추는 손전등", "손전등"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 15],
+  "anchor": [10, 13],
+  "colors": { "K": "#2B1A3A", "A": "#FFF6C0", "B": "#A8ECD8", "C": "#6CC4B0", "D": "#2E6E64", "E": "#E8485A", "F": "#3E8E80", "G": "#FFE27A" },
+  "rows": [
+    ".KKKK...............",
+    "KAAAKK..............",
+    "KAAAKBKK............",
+    "KAAAKBBBKKKKKKKKKKK.",
+    "KAAAKBBBBKCCCCCCDCDK",
+    "KAAAKBBBBKCEEECCDCDK",
+    "KAAAKBBBBKCEEECCDCDK",
+    "KAAAKBBBBKCCCCCCDCDK",
+    "KAAAKCCCCKFFFFFFDFDK",
+    "KAAAKCCCCKFFFFFFDFDK",
+    "KGGGKCCCCKFFFFFFDFDK",
+    "KGGGKCCCKKKKKKKKKKK.",
+    "KGGGKCKK............",
+    "KGGGKK..............",
+    ".KKKK..............."
+  ]
+}
