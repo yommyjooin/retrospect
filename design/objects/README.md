@@ -539,7 +539,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 ### 묶음 26 (2026-12-26)
 
-- `film-camera` 찰칵 필름 카메라 — 담기. 세로로 세 칸. 공개 후 플래시가 켜지고 사진이 나온다 (배경 `desk`)
+- `ink-quill` 이야기 쓰는 깃펜과 잉크병 — 담기. 세로로 세 칸. 공개 후 말아 둔 종이가 펼쳐지고 글과 하트가 보인다 (배경 `desk`)
 - `wishing-well` 별 길어 올리는 소원 우물 — 담기. 세로로 세 칸. 공개 후 별이 담긴 두레박이 올라오고 꽃이 핀다 (배경 `firefly-forest`)
 - `snail-house` 비 오는 날 달팽이 집 — 담기. 가로로 세 칸. 공개 후 달팽이가 눈을 쭉 뻗고 문이 열리고 창에 불이 켜진다 (배경 `after-rain`)
 - `grandfather-clock` 열두 번 치는 괘종시계 — 가구, 네 방향
