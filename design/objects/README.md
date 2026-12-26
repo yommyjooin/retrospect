@@ -455,8 +455,25 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wood-stove` 주전자 올린 난로 — 조명, 네 방향
 - `panda` 대나무 든 판다 — 동물 친구, 좌우만
 - `cat-tower` 고양이 올라간 캣타워 — 동물 친구, 좌우만
-- `lunch-box` 매실밥 도시락 — 작은 소품, 탁자 위
 - `cork-board` 쪽지 붙인 코르크판 — 벽 장식
 - `wallpaper-rainbow` 꼬마 무지개 벽지 — 벽지
 - `flooring-sand` 모래사장 바닥 — 바닥
 - 고친 것: `rabbit-mortar`(공개 후)와 `pearl-clam`(기념품)
+
+### 묶음 21 (2026-12-26)
+
+- `windmill` 꽃 언덕 풍차 — 걸기. 세로로 세 칸. 공개 후 날개가 돌아가 있고 문과 창에 불이 켜지고 튤립이 핀다 (배경 `spring-field`)
+- `camper-van` 여행 떠나는 캠핑카 — 담기. 가로로 세 칸. 공개 후 지붕과 차양과 문이 열린다 (배경 `beach`)
+- `bungeoppang-cart` 겨울 골목 붕어빵 수레 — 담기. 공개 후 붕어빵이 구워져 나오고 등이 켜진다 (배경 `town`)
+- `bunk-bed` 비밀 이야기 이층 침대 — 가구, 네 방향
+- `vending-machine` 시원한 음료 자판기 — 가구, 네 방향
+- `computer-desk` 밤샘 컴퓨터 책상 — 가구, 네 방향
+- `capybara` 귤 얹은 카피바라 — 동물 친구, 좌우만
+- `raccoon` 군고구마 든 너구리 — 동물 친구, 좌우만
+- `gimbap` 소풍 날 김밥 한 줄 — 작은 소품, 탁자 위
+- `hourglass` 천천히 흐르는 모래시계 — 작은 소품, 탁자 위
+- `photo-strip` 둘이 찍은 네 컷 사진 — 벽 장식
+- `wallpaper-strawberry` 딸기밭 벽지 — 벽지
+- `flooring-snow` 발자국 난 눈밭 바닥 — 바닥
+- 뺀 것: `lunch-box`(묶음 20). 작은 그림에서 알아보지 못했다
+- 고친 것: `pearl-clam`(기념품), 배경 `spring-field`(시즌 이름 위의 꽃잎)
