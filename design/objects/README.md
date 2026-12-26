@@ -283,3 +283,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `xylophone` 무지개 실로폰 — 작은 소품
 - `lava-lamp` 분홍 라바 램프 — 조명, 탁자 위
 - `photo-string` 집게로 건 사진 줄 — 벽 장식
+
+### 묶음 13 (2026-12-26)
+
+- `memory-chest` 추억 상자 — 담기. 공개 후 뚜껑이 열리고 편지와 별이 보인다. 잠긴 모양이 아니다
+- `pumpkin-house` 가을 호박 집 — 걸기. 공개 후 창에 불이 켜지고 단풍색 잎이 날린다
+- `wallpaper-cherry` 체리 벽지 — 벽지
+- `flooring-terrazzo` 알록달록 조각돌 바닥 — 바닥
+- `curtain-night` 별밤 커튼 — 커튼
+- `window-jungle` 폭포 정글 창 — 창밖 풍경
+- `stool-mushroom` 버섯 의자 — 가구
+- `fawn` 아기 사슴 — 동물 친구
+- `toaster` 빵 굽는 토스터 — 작은 소품, 탁자 위
+- `watering-can` 파란 물뿌리개 — 작은 소품
+- `hanging-plant` 벽에 거는 화분 — 벽 장식
+- `pennant` 별 삼각 깃발 — 벽 장식

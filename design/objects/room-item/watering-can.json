@@ -1,0 +1,32 @@
+{
+  "id": "watering-can",
+  "names": ["파란 물뿌리개", "꽃무늬 물뿌리개"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "floor",
+  "size": [24, 19],
+  "anchor": [7, 17],
+  "footprint": [0.39, 0.3],
+  "colors": { "K": "#2B1A3A", "A": "#3E7FC6", "B": "#F5C842", "C": "#8CC4F2", "D": "#5B9BE0", "E": "#FFFFFF" },
+  "rows": [
+    "....KKKKKKK.............",
+    "...KAAAAAAAK............",
+    "..KAAAKKKAAAK....K......",
+    ".KAAAK...KKAAK..KBK.....",
+    ".KAAK.....KAAK..KBBK....",
+    "KAAAK.....KAAAK.KBBBKK..",
+    "KAAKKKKKKKKKAAK..KBBBBK.",
+    "KAACCCCCCCCCAAK...KBBBBK",
+    ".KCCCDDDDDDAAK....KDBBK.",
+    ".KCCCDDDDDDAAK...KDDKK..",
+    ".KCCCDDDDDDAAK..KDDK....",
+    ".KCCCDEEDDDAAAKKDDK.....",
+    ".KCCCEBBEDDAAAKKDDK.....",
+    ".KCCCDEEEDDAAAKDDK......",
+    "KCCCCDDDDDDAAADDK.......",
+    "KCCCCDDDDDDAADDK........",
+    "KCCCCDDDDDDAAAK.........",
+    "KCCCCDDDDDDAAAK.........",
+    ".KKKKKKKKKKKKK.........."
+  ]
+}
