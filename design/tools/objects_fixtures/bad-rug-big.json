@@ -1,0 +1,73 @@
+{
+ "id": "bad-rug-big",
+ "names": [
+  "파란 동그라미 큰 러그",
+  "둥근 큰 러그"
+ ],
+ "kind": "room-item",
+ "category": "floor",
+ "place": "floor",
+ "slot": "rug",
+ "size": [
+  124,
+  40
+ ],
+ "anchor": [
+  62,
+  20
+ ],
+ "footprint": [
+  2.7,
+  2.7
+ ],
+ "colors": {
+  "K": "#2B1A3A",
+  "A": "#3E6FB0",
+  "B": "#345E97",
+  "C": "#FFF6E4",
+  "D": "#8CC4F2",
+  "E": "#F5C842"
+ },
+ "rows": [
+  "..................................................KKKKKKKKKKKKKKKKKKKKKKKK..................................................",
+  ".............................................KKKKKAAAABBBBAAAAAAAAAAAAAAAAKKKKK.............................................",
+  ".........................................KKKKAAAAAAAAAABBBBAAAAAAAAAAAAAAAABAAAKKKK.........................................",
+  "......................................KKKAAAAAAAAAAAAAABBBBAAAAAAAAAAAAAAABBBBAAAAAKKK......................................",
+  "....................................KKAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCABBBBAAAAAAAAAKK....................................",
+  "..................................KKAABBAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAKK..................................",
+  "................................KKAABBBBBAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAKK................................",
+  "...............................KAAAAAABBBCCCCCCCCCCCCDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCAAAAAAAAAK...............................",
+  ".............................KKAAAAAAAACCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCAAAAAABAKK.............................",
+  "............................KAAAAAAAACCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCAABBBBAAK............................",
+  "...........................KAAAAAAACCCCCCCCCDDDDDDDDDDDCCCCCCCCCCCCCCDDDDDDDDDDDCCCCCCCCCBBBBAAAK...........................",
+  "..........................KAAAAAAACCCCCCCCDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCDDDDDDDDDCCCCCCCCAAAAAAAK..........................",
+  ".........................KAAAAAAACCCCCCCDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCCDDDDDDDDDCCCCCCCAAAAAAAK.........................",
+  "........................KABBAAAACCCCCCCDDDDDDDDCCCCCCCCCCAABBAAAAAACCCCCCCCCCDDDDDDDDCCCCCCCAAAAAAAK........................",
+  "........................KABBBBBCCCCCCCDDDDDDDCCCCCCCCCAAAAAABAAAAABAAACCCCCCCCCDDDDDDDCCCCCCCAAAAAAK........................",
+  ".......................KAAABBBBCCCCCCDDDDDDDCCCCCCCAABBAAAAABAAAABAAAAAAACCCCCCCDDDDDDDCCCCCCAAAAAAAK.......................",
+  ".......................KAAAAAACCCCCCCDDDDDDCCCCCCCAAAAABBAAEEEEEEAAAAAABBACCCCCCCDDDDDDCCCCCCCAAAAAAK.......................",
+  "......................KAAAAAAACCCCCCDDDDDDDCCCCCCAAAAAAAEEEEEEEEEEEEBBAAAAACCCCCCDDDDDDDCCCCCCAAAAAAAK......................",
+  "......................KAAAAAACCCCCCCDDDDDDCCCCCCAABBBBAEEEEEEEEEEEEEEAAAAAAACCCCCCDDDDDDCCCCCCCBBBBBAK......................",
+  "......................KAAAAAACCCCCCCDDDDDDCCCCCCAAAAAAAEEEEEEEEEEEEEEAABBBBBCCCCCCDDDDDDCCCCCCCBBBBBAK......................",
+  "KKKKKKKKKKKKKKKKKKKKKKKAAAAAACCCCCCCDDDDDDCCCCCCAAAAAAAEEEEEEEEEEEEEEAABBBBBCCCCCCDDDDDDCCCCCCCBBBBBAKKKKKKKKKKKKKKKKKKKKKKK",
+  "......................KAAAAAACCCCCCCDDDDDDCCCCCCAABBBBAEEEEEEEEEEEEEEAAAAAAACCCCCCDDDDDDCCCCCCCBBBBBAK......................",
+  "......................KAAAAAAACCCCCCDDDDDDDCCCCCCAAAAAAAEEEEEEEEEEEEBBAAAAACCCCCCDDDDDDDCCCCCCAAAAAAAK......................",
+  ".......................KAAAAAACCCCCCCDDDDDDCCCCCCCAAAAABBAAEEEEEEAAAAAABBACCCCCCCDDDDDDCCCCCCCAAAAAAK.......................",
+  ".......................KAAABBBBCCCCCCDDDDDDDCCCCCCCAABBAAAAABAAAABAAAAAAACCCCCCCDDDDDDDCCCCCCAAAAAAAK.......................",
+  "........................KABBBBBCCCCCCCDDDDDDDCCCCCCCCCAAAAAABAAAAABAAACCCCCCCCCDDDDDDDCCCCCCCAAAAAAK........................",
+  "........................KABBAAAACCCCCCCDDDDDDDDCCCCCCCCCCAABBAAAAAACCCCCCCCCCDDDDDDDDCCCCCCCAAAAAAAK........................",
+  ".........................KAAAAAAACCCCCCCDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCCCCCDDDDDDDDDCCCCCCCAAAAAAAK.........................",
+  "..........................KAAAAAAACCCCCCCCDDDDDDDDDCCCCCCCCCCCCCCCCCCCCCCDDDDDDDDDCCCCCCCCAAAAAAAK..........................",
+  "...........................KAAAAAAACCCCCCCCCDDDDDDDDDDDCCCCCCCCCCCCCCDDDDDDDDDDDCCCCCCCCCBBBBAAAK...........................",
+  "............................KAAAAAAAACCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCAABBBBAAK............................",
+  ".............................KKAAAAAAAACCCCCCCCCCDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCAAAAAABAKK.............................",
+  "...............................KAAAAAABBBCCCCCCCCCCCCDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCAAAAAAAAAK...............................",
+  "................................KKAABBBBBAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAKK................................",
+  "..................................KKAABBAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAAAAAAAAAKK..................................",
+  "....................................KKAAAAAAAAAAAAAACCCCCCCCCCCCCCCCCCCCABBBBAAAAAAAAAKK....................................",
+  "......................................KKKAAAAAAAAAAAAAABBBBAAAAAAAAAAAAAAABBBBAAAAAKKK......................................",
+  ".........................................KKKKAAAAAAAAAABBBBAAAAAAAAAAAAAAAABAAAKKKK.........................................",
+  ".............................................KKKKKAAAABBBBAAAAAAAAAAAAAAAAKKKKK.............................................",
+  "..................................................KKKKKKKKKKKKKKKKKKKKKKKK.................................................."
+ ]
+}

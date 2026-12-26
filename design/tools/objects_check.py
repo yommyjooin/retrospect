@@ -349,6 +349,7 @@ def self_test():
         "bad-floor-big.json": "바닥에 크다",
         "bad-overlap.json": "장식이 서로 덮는다",
         "bad-rug-slot.json": "slot:",
+        "bad-rug-big.json": "바닥에 크다",
         "bad-slot.json": "slot:",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",
