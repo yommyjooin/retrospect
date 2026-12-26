@@ -925,3 +925,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wall-phone` 따르릉 벽에 걸린 전화기 — 벽 장식
 - `wallpaper-candy` 하나씩 까먹는 사탕 벽지 — 벽지. 아래는 분홍 줄무늬다
 - `flooring-denim` 오래 입은 청바지 바닥 — 바닥. 줄이 곧게 이어진다
+
+### 묶음 50 (2026-12-27, 마지막 묶음)
+
+- `time-capsule` 그날의 내가 묻어 둔 타임캡슐 — 담기. 세로로 세 칸. 공개 후 뚜껑이 열리고 사진과 별과 편지가 보인다 (배경 `spring-field`)
+- `hanging-scroll` 스르륵 펼쳐지는 그림 족자 — 걸기. 가로로 세 칸. 공개 전에는 말려 있고, 공개 후 펼쳐져 산과 해가 보인다 (배경 `snow-mountain`)
+- `soap-bubbles` 후 불면 떠오르는 비눗방울 — 담기. 세로로 세 칸. 공개 후 고리에 막이 생기고 방울이 떠오른다 (배경 `after-rain`)
+- `loom` 달칵달칵 무늬를 짜는 베틀 — 가구, 네 방향
+- `hay-bales` 폭신하게 쌓아 올린 건초 더미 — 가구, 네 방향
+- `rocking-horse` 끄덕끄덕 흔들리는 흔들말 — 가구, 네 방향
+- `shark` 씩 웃는 순한 상어 — 동물 친구, 좌우만
+- `pufferfish` 잔뜩 부푼 동글이 복어 — 동물 친구, 좌우만
+- `magnet` 찰싹 달라붙는 말굽 자석 — 작은 소품, 탁자 위
+- `popsicle` 세 가지 맛 막대 아이스크림 — 작은 소품, 탁자 위
+- `stamp-frame` 멀리서 온 커다란 우표 액자 — 벽 장식
+- `wallpaper-button` 알록달록 단추 벽지 — 벽지. 아래는 나무 널이다
+- `flooring-crayon` 나란히 누운 크레용 바닥 — 바닥. 줄이 곧게 이어진다
