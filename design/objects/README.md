@@ -474,7 +474,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `hourglass` 천천히 흐르는 모래시계 — 작은 소품, 탁자 위
 - `photo-strip` 둘이 찍은 네 컷 사진 — 벽 장식
 - `wallpaper-strawberry` 딸기밭 벽지 — 벽지
-- `flooring-snow` 발자국 난 눈밭 바닥 — 바닥
+- `flooring-snow` 눈꽃 내린 눈밭 바닥 — 바닥
 - 뺀 것: `lunch-box`(묶음 20). 작은 그림에서 알아보지 못했다
 - 고친 것: `pearl-clam`(기념품), 배경 `spring-field`(시즌 이름 위의 꽃잎)
 
@@ -488,7 +488,6 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `treasure-trunk` 옛날 물건 담은 나무 궤 — 가구, 네 방향
 - `cat-loaf` 식빵 굽는 고양이 — 동물 친구, 좌우만
 - `alpaca` 목도리 두른 알파카 — 동물 친구, 좌우만
-- `tteokbokki` 학교 앞 떡볶이 — 작은 소품, 탁자 위
 - `puzzle-cube` 아직 못 맞춘 큐브 — 작은 소품, 탁자 위
 - `pressed-flowers` 책갈피에 말린 꽃 액자 — 벽 장식
 - `wallpaper-paw` 고양이 발자국 벽지 — 벽지
