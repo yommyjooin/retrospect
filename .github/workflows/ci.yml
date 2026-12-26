@@ -536,6 +536,7 @@ jobs:
           done
           # 남기기 401 뒤 다른 계정(#757)
           grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          grep -q "acceptance/leave-other-account/reload-at-login.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           # 열어 둔 마당에서 로그인이 바뀜(#754)
           for f in invite-404 late-replies leave-login other-tab owner-of-text solo; do
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
