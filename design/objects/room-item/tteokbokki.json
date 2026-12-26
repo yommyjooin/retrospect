@@ -1,0 +1,29 @@
+{
+  "id": "tteokbokki",
+  "names": ["학교 앞 떡볶이", "떡볶이"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 17],
+  "anchor": [11, 15],
+  "colors": { "K": "#2B1A3A", "A": "#FFFFFF", "B": "#F5C842", "C": "#FFC08A", "D": "#F58A4A", "E": "#D7341E", "F": "#5DBB6E", "G": "#8CC4F2" },
+  "rows": [
+    ".............KKKK....",
+    "............KAAAAK...",
+    ".........K.KAABBAAK..",
+    ".....KKKKCKKABBBBAK..",
+    "...KKAAACKDKABBBBAK..",
+    "..KAAECCDDFFAABBAAK..",
+    ".KAEECDDDDDKKAAAAKAK.",
+    "KAAEKDDDDKKCCKKKKKKAK",
+    "KAAEEKKKCCCKDDDDDDDKK",
+    ".KAEEEEKDDDDDDDKKKKK.",
+    ".KAAAEFFKKKKKKKEAAAK.",
+    "..KAAAAAAAAAAAAAAAK..",
+    "..KAAAAAAAAAAAAAAAK..",
+    "...KGGGGGGGGGGGGGK...",
+    "...KAAAAAAAAAAAAAK...",
+    "....KAAAAAAAAAAAK....",
+    ".....KKKKKKKKKKK....."
+  ]
+}

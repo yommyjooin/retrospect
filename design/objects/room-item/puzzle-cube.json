@@ -1,0 +1,32 @@
+{
+  "id": "puzzle-cube",
+  "names": ["아직 못 맞춘 큐브", "퍼즐 큐브"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 20],
+  "anchor": [10, 14],
+  "colors": { "K": "#2B1A3A", "A": "#2B2B3A", "B": "#FFFFFF", "C": "#F5C842", "D": "#5DBB6E", "E": "#3F78BC", "F": "#E8485A", "G": "#2B2B3B", "H": "#22222F", "I": "#C9CCEB", "J": "#F0812E" },
+  "rows": [
+    ".........KK.........",
+    ".......KKAAKK.......",
+    ".....KKABBBBAKK.....",
+    "...KKABBAAAABBAKK...",
+    ".KKAAABBAAAABBAAAKK.",
+    "KACCCCAABBBBAADDDDAK",
+    "KCCAAABBAAAABBAAAEEK",
+    "KCCCFABBAAAABBAEEEEK",
+    "KGCCFFFABBBBAEEEEEHK",
+    "KFFGFFFFFAAIIEEEHEEK",
+    "KFFFFGFFFFIIIEHEEEEK",
+    "KGFFFFFGFFIIHEEEEEHK",
+    "KFFGFFFFFGHEEEEEHEEK",
+    "KFFFFGFFFFEEEEHJEEEK",
+    "KGFFFFFGFFEEHJJJEEHK",
+    ".KKGFFFDDGHEEJJJHKK.",
+    "...KKGFDDDEEEJHKK...",
+    ".....KKGDDEEHKK.....",
+    ".......KKGHKK.......",
+    ".........KK........."
+  ]
+}

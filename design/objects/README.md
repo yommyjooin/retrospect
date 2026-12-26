@@ -477,3 +477,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `flooring-snow` 발자국 난 눈밭 바닥 — 바닥
 - 뺀 것: `lunch-box`(묶음 20). 작은 그림에서 알아보지 못했다
 - 고친 것: `pearl-clam`(기념품), 배경 `spring-field`(시즌 이름 위의 꽃잎)
+
+### 묶음 22 (2026-12-26)
+
+- `observatory` 별 보는 천문대 — 걸기. 세로로 세 칸. 공개 후 지붕이 열리고 망원경이 나온다. 창과 문에 불이 켜진다 (배경 `firefly-forest`)
+- `bingsu` 한여름 팥빙수 — 꽂기. 공개 후 아이스크림과 과일이 올라가고 숟가락이 꽂힌다 (배경 `windy-hill`)
+- `persimmon-eaves` 곶감 말리는 처마 — 걸기. 가로로 세 칸. 공개 후 감이 곶감 색으로 익고 문에 불이 켜지고 양쪽에 등이 걸린다 (배경 `autumn-field`)
+- `photo-booth` 깜짝 즉석 사진 부스 — 가구, 네 방향
+- `shoe-rack` 현관 앞 신발장 — 가구, 네 방향
+- `treasure-trunk` 옛날 물건 담은 나무 궤 — 가구, 네 방향
+- `cat-loaf` 식빵 굽는 고양이 — 동물 친구, 좌우만
+- `alpaca` 목도리 두른 알파카 — 동물 친구, 좌우만
+- `tteokbokki` 학교 앞 떡볶이 — 작은 소품, 탁자 위
+- `puzzle-cube` 아직 못 맞춘 큐브 — 작은 소품, 탁자 위
+- `pressed-flowers` 책갈피에 말린 꽃 액자 — 벽 장식
+- `wallpaper-paw` 고양이 발자국 벽지 — 벽지
+- `flooring-galaxy` 별이 깔린 밤하늘 바닥 — 바닥
