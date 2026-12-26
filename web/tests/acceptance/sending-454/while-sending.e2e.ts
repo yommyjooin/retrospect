@@ -249,6 +249,7 @@ test("past_season_show_again_says_it_is_being_shown", async ({ page }) => {
     expect.objectContaining({ method: "PATCH", body: { is_private: false } }),
   ]);
   wire.release();
+  await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
   await expect(busy).toHaveCount(0);
 });
 

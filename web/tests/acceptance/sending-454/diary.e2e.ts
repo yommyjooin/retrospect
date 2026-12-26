@@ -6,13 +6,17 @@ import {
   B2,
   DIARY_PATH,
   Q1,
+  PRIVATE_TAG,
   Q2,
+  Q3,
   ROW_DELETE,
   ROW_EDIT,
+  ROW_LEAVE_AGAIN,
   ROW_PRIVATE,
   T_YEAR_END,
   KEEP,
   chooseAction,
+  cover,
   diaryAnswer,
   openDiary,
   privateSheet,
@@ -21,6 +25,7 @@ import {
 } from "../diary/helpers";
 import { browserBack, discardSheet, toastExactly } from "../my-answer/helpers";
 import {
+  AGAIN,
   E500,
   EDIT,
   EDITED,
@@ -82,6 +87,12 @@ test("diary_edit_close_and_esc_do_nothing_while_saving_and_success_returns_to_th
   expect(wire.sent).toHaveLength(1);
 });
 
+/** 시계를 멈춘다. 그 뒤에는 `runFor`로만 흐른다 */
+async function stopClock(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 2_000);
+}
+
 /** 뒤로 나간 뒤의 결과. 성공은 카드가 바뀌고, 나머지는 카드가 그대로다 */
 const ENDS = [
   { id: "success", outcome: "server", text: EDIT.done },
@@ -124,10 +135,7 @@ test("diary_edit_back_while_saving_then_20_seconds_is_told_on_the_season_page", 
   page,
 }) => {
   await installClock(page);
-  const { path, wire } = await savingInDiary(page, async () => {
-    const now = await page.evaluate(() => Date.now());
-    await page.clock.pauseAt(now + 2_000);
-  });
+  const { path, wire } = await savingInDiary(page, () => stopClock(page));
   await browserBack(page);
   await page.clock.runFor(LIMIT_MS - 1);
   await expect(paper(page)).toHaveCount(0);
@@ -173,12 +181,16 @@ for (const { s, row } of [
   { s: PRIVATE_WINDOW, row: ROW_PRIVATE },
   { s: REMOVE, row: ROW_DELETE },
 ]) {
-  const sendFromMenu = async (page: Page) => {
+  const sendFromMenu = async (
+    page: Page,
+    beforePress: () => Promise<void> = () => Promise.resolve(),
+  ) => {
     await openDiary(page, { seasons: [yearEnd()] });
     await chooseAction(page, Q1, row);
     await expect(s.scope(page)).toBeVisible();
     const wire = await wireAnswers(page);
     wire.hold();
+    await beforePress();
     await pressNow(page, s, wire);
     return wire;
   };
@@ -217,18 +229,83 @@ for (const { s, row } of [
       await expect(s.scope(page)).toHaveCount(0);
       expect(wire.sent).toHaveLength(1);
     });
+  }
 
-    test(`diary_menu_${s.id}_back_leaves_the_season_page_and_${e.id}_is_told`, async ({
+  for (const e of [
+    { id: "success", outcome: "server", text: s.done },
+    { id: "server_error", outcome: E500, text: s.failed },
+    { id: "cut", outcome: "cut", text: s.unsure },
+  ] as const)
+    test(`diary_menu_${s.id}_back_closes_the_window_and_the_season_page_and_${e.id}_is_told_on_the_season_list`, async ({
       page,
     }) => {
       const wire = await sendFromMenu(page);
       await browserBack(page);
       await expect(s.scope(page)).toHaveCount(0);
-      await expect.poll(() => new URL(page.url()).pathname).toBe(DIARY_PATH);
-      expect(wire.ended()).toBe(0);
+      await expect(cover(page, T_YEAR_END)).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
+      expect(wire.ended(), "요청을 취소하지 않는다").toBe(0);
       wire.release(e.outcome);
       await expect(toastExactly(page, e.text)).toBeVisible();
+      await expect(cover(page, T_YEAR_END)).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
       expect(wire.sent).toHaveLength(1);
     });
-  }
+
+  test(`diary_menu_${s.id}_window_is_held_until_20_seconds_then_says_it_could_not_check_and_sends_again`, async ({
+    page,
+  }) => {
+    await installClock(page);
+    const wire = await sendFromMenu(page, () => stopClock(page));
+    await page.clock.runFor(LIMIT_MS - 1);
+    await expectBusy(page, s);
+    expect(wire.ended()).toBe(0);
+    await page.clock.runFor(1);
+    await expect(line(s.scope(page), s.unsure)).toBeVisible();
+    await expect.poll(wire.ended, "요청을 끊는다").toBe(1);
+    await expectIdle(page, s);
+    await expect(s.keep!(page)).not.toHaveAttribute("aria-disabled", "true");
+    wire.letNextPass();
+    await pressNow(page, s, wire);
+    await expect(toastExactly(page, s.done)).toBeVisible();
+    expect(wire.sent).toHaveLength(2);
+  });
 }
+
+// ----- 메뉴의 "다시 남기기": 창 없이 바로 보낸다. 시간 제한과 실패 문장만 든다 -----
+
+async function leaveAgainFromMenu(page: Page): Promise<Wire> {
+  const wire = await wireAnswers(page);
+  wire.hold();
+  await chooseAction(page, Q3, ROW_LEAVE_AGAIN);
+  await expect.poll(() => wire.sent.length).toBe(1);
+  return wire;
+}
+
+test("diary_menu_leave_again_cut_is_told_and_the_answer_stays_only_mine", async ({
+  page,
+}) => {
+  await openDiary(page, { seasons: [yearEnd()] });
+  const wire = await leaveAgainFromMenu(page);
+  wire.release("cut");
+  await expect(toastExactly(page, AGAIN.unsure)).toBeVisible();
+  await expect(diaryAnswer(page, Q3)).toContainText(PRIVATE_TAG);
+  expect(wire.sent).toHaveLength(1);
+});
+
+test("diary_menu_leave_again_20_seconds_is_told_and_the_answer_stays_only_mine", async ({
+  page,
+}) => {
+  await installClock(page);
+  await openDiary(page, { seasons: [yearEnd()] });
+  await stopClock(page);
+  const wire = await leaveAgainFromMenu(page);
+  await page.clock.runFor(LIMIT_MS - 1);
+  expect(wire.ended()).toBe(0);
+  await expect(toastExactly(page, AGAIN.unsure)).toHaveCount(0);
+  await page.clock.runFor(1);
+  await expect(toastExactly(page, AGAIN.unsure)).toBeVisible();
+  await expect.poll(wire.ended).toBe(1);
+  await expect(diaryAnswer(page, Q3)).toContainText(PRIVATE_TAG);
+  expect(wire.sent).toHaveLength(1);
+});
