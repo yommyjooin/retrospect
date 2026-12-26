@@ -262,7 +262,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `window-sunset` 노을 바다 창 — 창밖 풍경
 - `table-drum` 빨간 북 상 — 상 자리
 - `coat-rack` 외투 걸린 옷걸이 — 가구
-- `duck` 노란 아기 오리 — 동물 친구
+- `duck` 아장아장 아기 오리 — 동물 친구
 - `cuckoo-clock` 뻐꾸기시계 — 벽 장식
 - `sewing-machine` 민트 재봉틀 — 작은 소품, 탁자 위
 - `tulip-vase` 튤립 꽃병 — 작은 소품, 탁자 위
