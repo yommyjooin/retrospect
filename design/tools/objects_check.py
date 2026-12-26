@@ -110,9 +110,13 @@ def yard(d):
     err = []
     if any("." in r for r in d["rows"]):
         err.append("빈 칸: 마당 배경은 빈 칸이 없어야 한다")
+    if not isinstance(d["after"], dict):
+        return err + ["after: 글자와 색의 짝이어야 한다"]
     for ch, c in d["after"].items():
-        if ch not in d["colors"] or not HEX.match(c):
+        if ch not in d["colors"] or not HEX.match(str(c)):
             err.append(f"after: '{ch}'={c}는 colors에 있는 글자와 #RRGGBB여야 한다")
+    if not err and all(d["colors"][ch] == c for ch, c in d["after"].items()):
+        err.append("after: 공개 후에 바뀌는 색이 없다")
     if err:
         return err
     for name, colors in (("공개 전", d["colors"]), ("공개 후", {**d["colors"], **d["after"]})):
@@ -243,13 +247,15 @@ def season(d, used):
         for p in plist:
             err += patch(p, size, colors, f"states.{name}")
             used |= set("".join(p["rows"]))
-    if not (OBJECTS / "yard-backdrop" / f"{d['backdrop']}.json").exists():
+    if d["backdrop"] not in {p.stem for p in (OBJECTS / "yard-backdrop").glob("*.json")}:
         err.append(f"backdrop: 마당 배경 {d['backdrop']!r}가 없다")
     if err or grid(d["rows"], size, colors, "rows"):
         return err  # 줄이나 덧그림 자리가 틀리면 겹쳐 볼 수 없다
     bodies = {name: layered(d, name) for name in ("empty", "after")}
     if layered(d, "before") == bodies["after"]:
         err.append("공개 전과 후가 같다")
+    if not isinstance(d["seats"], list) or not all(isinstance(p, list) and len(p) == 2 and all(type(v) is int for v in p) for p in d["seats"]):
+        return err + ["seats: 자리마다 정수 둘 [x, y]여야 한다"]
     seats = [tuple(p) for p in d["seats"]]
     if len(seats) != SEATS:
         err.append(f"seats: 얼굴 자리가 {len(seats)}곳, {SEATS}곳이어야 한다")
@@ -286,9 +292,18 @@ def layered(d, state):
 
 def load(path):
     try:
-        return json.loads(path.read_text("utf-8")), []
-    except json.JSONDecodeError as e:
+        d = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError) as e:
         return None, [f"JSON을 읽을 수 없다: {e}"]
+    return (d, []) if isinstance(d, dict) else (None, ["JSON을 읽을 수 없다: 바깥이 객체가 아니다"])
+
+
+def safe_check(d, path):
+    """값의 모양이 틀려도 멈추지 않고 다음 파일로 간다"""
+    try:
+        return check(d, path)
+    except (TypeError, ValueError, KeyError, IndexError, AttributeError) as e:
+        return [f"값의 모양이 틀렸다: {type(e).__name__}: {e}"]
 
 
 def run(paths):
@@ -296,8 +311,8 @@ def run(paths):
     for path in paths:
         d, err = load(path)
         if d is not None:
-            err = check(d, path)
-            other = seen.setdefault(d.get("id"), path)
+            err = safe_check(d, path)
+            other = seen.setdefault(str(d.get("id")), path)
             if other is not path:
                 err.append(f"같은 id: {d.get('id')} ({other.name})")
         for e in err:
@@ -329,7 +344,11 @@ def self_test():
         "bad-seat-outside.json": "얼굴 자리가 그림 밖",
         "bad-seat-overlap.json": "얼굴 자리 겹침",
         "bad-seat-count.json": "seats: 얼굴 자리가 9곳",
+        "bad-seat-shape.json": "seats: 자리마다",
         "bad-backdrop-name.json": "backdrop:",
+        "bad-backdrop-path.json": "backdrop:",
+        "bad-value-shape.json": "값의 모양이 틀렸다",
+        "bad-yard-same.json": "after: 공개 후에",
         "bad-yard-hole.json": "빈 칸",
         "bad-yard-light-top.json": "위쪽이 밝다",
         "bad-yard-after.json": "after:",
@@ -343,7 +362,7 @@ def self_test():
     miss = 0
     for name, word in expect.items():
         d, err = load(FIXTURES / name)
-        err = err or check(d, FIXTURES / name)
+        err = err or safe_check(d, FIXTURES / name)
         # 다른 이유로 걸린 것을 통과로 세지 않는다: 모든 오류가 기대한 종류여야 한다
         ok = bool(err) and all(e.startswith(word) for e in err)
         miss += not ok
