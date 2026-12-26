@@ -39,7 +39,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 | 목록 스크롤과 끌기 | 첫 버전은 손잡이로만 끈다. 목록을 밀어 시트를 키우지 않는다(proto-yard.md [디자이너], 과제 6 결과로 다시 본다). 넣게 되면: 목록 `scrollTop`이 0이고 아래로 끌 때만 시트가 받는다 |
 | 키보드 | 시트 최대 높이 = 보이는 높이 − 56px. 시트 아래 끝은 `var(--kb)` 위, 바탕은 키보드 뒤 화면 아래끝까지(`web-client-ui.md` 2-2) |
 | 뒤로 가기 | 시트를 열 때 `pushState`로 기록 하나. 높이 바꾸기는 `replaceState`(기록을 늘리지 않음). 그래서 뒤로 한 번이면 닫힌다. Esc·가림막·닫기도 `history.back()`으로 닫는다. 마당(`/i/[code]`)은 시트·글쓰기 같은 층을 `page.state.stack` 목록으로 쌓아 깊이를 한 곳에서 센다(#744, `features/yard/layers.ts`) |
-| 시트를 연 채 새로고침 | 기록 항목은 남지만 `page.state`는 사라진다(SvelteKit shallow routing). 그래서 시트는 닫힌 채 열리고, 뒤로 가기 한 번이 아무 일 없이 지나간다. 처리(결정 아님, 추천): 12/25는 뒤로 가기 한 번이 헛도는 것을 받아들인다. 시트 열림을 주소나 우리 키로 남기지 않는다(SvelteKit 내부 `history.state` 키에 기대지 않기 위해서다). `replaceState`로 덮어도 기록 항목 수는 줄지 않으므로 쓰지 않는다. 가정: 이 동작은 SvelteKit 판마다 다를 수 있어 첫 PR에서 확인한다 |
+| 시트를 연 채 새로고침 | 마당(`/i/[code]`)만 다르다(#744): 모든 층이 `persistState`로 쌓여 질문 시트·글쓰기·로그인 시트는 다시 열린다(로그인 시트의 단계는 기록이 아니라 지금 로그인 상태에서 나온다). 다른 화면의 시트는 전과 같다(#434): 기록 항목은 남지만 `page.state`는 사라진다(SvelteKit shallow routing). 그래서 시트는 닫힌 채 열리고, 뒤로 가기 한 번이 아무 일 없이 지나간다. 처리(결정 아님, 추천): 12/25는 뒤로 가기 한 번이 헛도는 것을 받아들인다. 시트 열림을 주소나 우리 키로 남기지 않는다(SvelteKit 내부 `history.state` 키에 기대지 않기 위해서다). `replaceState`로 덮어도 기록 항목 수는 줄지 않으므로 쓰지 않는다. 가정: 이 동작은 SvelteKit 판마다 다를 수 있어 첫 PR에서 확인한다 |
 | 움직임 줄이기 | 옮겨 가는 움직임 없이 바로 그 높이에 놓는다. 끄는 동안 손가락은 그대로 따른다 |
 | 접근성 | `role="dialog"`, `aria-modal="true"`, 제목으로 이름. 뒤 화면 `inert`. 열면 포커스는 닫기 버튼(`data-autofocus`), 닫으면 연 버튼. Tab 순서: 손잡이 → 닫기 → [질문 \| 함께한 사람] → 목록 |
 
@@ -66,7 +66,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 - 시트 안 누르는 것(`button`, `a[href]`, `[role=button]`)은 최소 48×48px을 `Sheet`가 준다.
 - 데모 페이지 `/demo/sheet`(e2e용, `web/src/routes/demo/sheet/`): 열 때 `pushState('', { sheet: { id, size: 'base' } })`, 높이가 바뀌면 `replaceState`, `onclose`는 `history.back()`. 데모 경로는 `VITE_DEMO_ROUTES=1`일 때만 열린다(`docs/engineering/frontend.md` 5절).
 - 확인한 사실(1-3 "시트를 연 채 새로고침"의 가정): SvelteKit 3.5.0 `pushState`·`replaceState`는 `App.PageState`(`web/src/app.d.ts`의 `sheet?`)를 받는다. 새로고침 뒤 `page.state` 동작은 화면이 생기면 e2e로 본다(이번에는 확인하지 않았다).
-- 적용(#89): 질문 시트(`features/answer/QuestionSheet.svelte`)와 로그인 시트(`features/auth/LoginSheet.svelte`)가 `Sheet`를 쓴다. `App.PageState`에 `writer?`(글쓰기 질문), `login?`(로그인 시트 시작 단계)을 더했다(`web-client.md` 1-2 적용 5). 확인한 사실(e2e): 시트를 연 채 새로고침하면 시트는 닫힌 채 열린다.
+- 적용(#89): 질문 시트(`features/answer/QuestionSheet.svelte`)와 로그인 시트(`features/auth/LoginSheet.svelte`)가 `Sheet`를 쓴다. `App.PageState`에 `writer?`(글쓰기 질문), `login?`(로그인 시트 시작 단계)을 더했다(`web-client.md` 1-2 적용 5). 확인한 사실(e2e): 시트를 연 채 새로고침하면 시트는 닫힌 채 열린다(마당 `/i/[code]`만 예외: #744, 위 1-3 "시트를 연 채 새로고침").
 - 결정(#89, 인수 테스트 `flow-01/write.e2e.ts`의 줄 순서 검사): 질문 시트가 아래에서 올라오는 220ms 동안 질문 줄 목록을 `visibility: hidden`으로 둔다(`getAnimations()`가 끝나면 보인다. 움직임 줄이기면 바로). 이유: 움직이는 동안 줄의 자리를 재면 순서가 뒤바뀌어 보이고, 움직이는 줄을 누르지 않게 한다.
 - 질문 시트 제목은 [함께한 사람] 칸에서도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀐다). 이유: 시트의 접근 가능한 이름이 칸마다 바뀌지 않게(인수 테스트가 같은 이름으로 시트를 찾는다). designer 확인 필요.
 

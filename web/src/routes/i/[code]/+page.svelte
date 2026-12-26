@@ -231,6 +231,9 @@
 	let revealWithoutMe = $state(false);
 	/** 카카오에서 남기기로 돌아와 들어올 때 첫 연출을 미뤘다(#430): 연출은 남긴 뒤에 연다 */
 	let revealAfterLeave = false;
+	/** 새로고침으로 되살아난 층 가운데 다시 그리지 않는 것이 아직 돌려지지 않았다(아래 "새로고침으로 되살아난 층의 목록") */
+	const revivedKeep = untrack(() => redrawnLength(stackOf(page.state)));
+	let staleLayers = $state(untrack(() => stackOf(page.state).length > revivedKeep));
 	/** 시트·넘겨보기·글쓰기·확인·로그인이 마당을 덮고 있다: 뒤 마당의 움직이는 것은 선다(#714) */
 	const yardCovered = $derived(
 		page.state.sheet !== undefined ||
@@ -242,7 +245,7 @@
 	);
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
 	const revealOpen = $derived(
-		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
+		canRead && (firstReveal || (!staleLayers && page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
 	);
 	let entered: string | null = null;
 	/** 기념품 도착 장면(#489, flows 8 Q8-1)이 떠 있다. year = 기념품 해(그 시즌 공개일의 서울 해) */
@@ -894,7 +897,7 @@
 			draftOwner = id;
 		});
 	});
-	const contributeOpen = $derived(page.state.contribute === true && !revealed && season !== null && viewer !== null);
+	const contributeOpen = $derived(!staleLayers && page.state.contribute === true && !revealed && season !== null && viewer !== null);
 	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
 	const contributeLine = $derived.by(() => {
 		const line = season && viewer ? deadlineLine(viewer.contribute.closesAt, season.revealAt, Date.now()) : null;
@@ -981,7 +984,6 @@
 	/** 고치기 → 읽기로 돌아가려고 기록을 돌아가는 중(돌아오기 전에 모양이 안 어긋나게) */
 	let pendingNav = false;
 	/** "나가기"로 읽기에 돌아왔다: 그 기록은 새로고침에 다시 열지 않는다(방금 그만둔 고치기와 얽힌 화면을 되살리지 않는다) */
-	let forgetOnArrival = false;
 	/** 바뀐 글 있음: 입력칸 글이 기준 글과 다르다. 불러옴 표시가 있으면 글과 상관없이 늘 바뀐 글 있음이다(03 상태 이름) */
 	const editDirty = () => editBase !== null && (editText !== editBase || writer?.loaded === true);
 
@@ -1365,7 +1367,6 @@
 		editBase = null;
 		void discardEditDraft(writer.question.id);
 		pendingNav = true;
-		forgetOnArrival = pops === 2;
 		writer = { ...writer, view: 'read', body: own.body, base: own.body, loaded: false };
 		// 쌓는 중인 고치기 기록이 있으면 그것이 끝난 뒤 돌아간다(빨리 되돌린 글)
 		void pushing.then(() => goBack(pops));
@@ -1445,11 +1446,6 @@
 		const undone = stateView === 'edit' && writer?.view === 'read';
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
-			if (forgetOnArrival && stateView === 'read') {
-				forgetOnArrival = false;
-				const here = untrack(() => ({ ...page.state }));
-				void goto(hereUrl(), { shallow: true, state: here, replace: true, persistState: false });
-			}
 			return;
 		}
 		if (pendingNav) return;
@@ -1479,17 +1475,23 @@
 	});
 
 	// 새로고침으로 되살아난 층의 목록(03 "새로고침"): 질문 시트·글쓰기·로그인 시트는 다시 열고, 확인 창·넘겨보기·질문 목록·연출은 닫힌 채 둔다.
-	// 확인 창은 아무것도 보내지 않은 채 닫힌다(바꿔 남기기·임시 글 지우기·답 지우기는 그 아래 기록이 내 답 읽기·고치기). 이 화면이 연 층이 아니면(`replaceNext`·`deleteAsked`·`answerDeleteAsked`가 없음) 그 칸부터 돌아간다
+	// 확인 창은 아무것도 보내지 않은 채 닫힌다(그 아래 기록이 내 답 읽기·고치기). 이 문서가 연 층이 아니라 되살아난 것뿐이므로(마당을 다 받기 전에는 사람이 아무것도 열 수 없다) 닫을 칸 수는 목록과 `redrawnLength`만으로 정한다.
+	// 되돌리기가 끝나기 전에도 다시 그리지 않는 층은 처음부터 그리지 않는다(`staleLayers`): 신호는 기록의 변화(목록이 짧아짐)다
+	$effect(() => {
+		if (staleLayers && stackDepth(page.state) <= revivedKeep) staleLayers = false;
+	});
 	let startChecked = false;
 	$effect(() => {
 		if (view !== 'yard' || startChecked) return;
 		startChecked = true;
 		untrack(() => {
 			const st = stackOf(page.state);
-			const mine = replaceNext !== null || deleteAsked || answerDeleteAsked;
-			if (!mine) goBack(st.length - redrawnLength(st));
+			goBack(st.length - redrawnLength(st));
+			if (st.length === redrawnLength(st)) staleLayers = false;
 		});
 	});
+	/** 다시 그리지 않는 층(확인 창)의 값: 되살아난 채 되돌려지기 전에는 없다 */
+	const confirmNow = $derived(staleLayers ? undefined : page.state.confirm);
 
 	const writerOpen = $derived(
 		page.state.writer !== undefined && writer !== null && writer.question.id === page.state.writer.questionId
@@ -1499,13 +1501,49 @@
 	let pending = $state.raw<AnswerAction | null>(null);
 	/** 로그인 시트를 새로 열어야 할 때(또 401) 올린다: 시트가 처음 단계부터 다시 시작한다 */
 	let loginKey = $state(0);
+	/**
+	 * 새로고침으로 되살아난 로그인 시트의 단계(#744): 기록의 `login.start`가 아니라 지금 로그인 상태에서 나온다.
+	 * 로그인 안 됨 → 처음, 로그인됐고 닉네임 없음 → 닉네임 짓기, 로그인됐고 닉네임 있음 → 시트를 그리지 않고 그 칸을 돌아간다. 세션을 확인하는 동안은 그리지 않는다.
+	 * 이 문서가 연 시트(`openLogin`·`openReadLogin`·`lostSession`)는 해당 없다
+	 */
+	let loginOpenedHere = $state(false);
+	let revivedStart = $state<'intro' | 'nickname' | null>(null);
+	let revivedHandled = false;
+	let hadLoginLayer = false;
+	const loginRevived = $derived(page.state.login !== undefined && !loginOpenedHere);
+	$effect(() => {
+		const login = page.state.login;
+		const status = auth.status;
+		const nick = auth.nickname;
+		untrack(() => {
+			if (login === undefined) {
+				if (hadLoginLayer) {
+					hadLoginLayer = false;
+					loginOpenedHere = false;
+					revivedStart = null;
+					revivedHandled = false;
+				}
+				return;
+			}
+			hadLoginLayer = true;
+			if (loginOpenedHere || revivedStart !== null || revivedHandled || status === 'unknown') return;
+			if (status === 'in' && nick !== null) {
+				revivedHandled = true;
+				history.back();
+				return;
+			}
+			revivedStart = status === 'in' ? 'nickname' : 'intro';
+		});
+	});
 
 	function openLogin(start: 'intro' | 'nickname') {
+		loginOpenedHere = true;
 		void pushLayer('login', (s) => ({ ...s, login: { start } }));
 	}
 
 	/** 공개 후 읽기 시트의 로그인 링크: 그냥 로그인 시트를 처음(4-1)부터 연다 */
 	function openReadLogin(start: 'intro' | 'nickname' = 'intro') {
+		loginOpenedHere = true;
 		void pushLayer('login', (s) => ({ ...s, login: { start, purpose: 'login' } }));
 	}
 
@@ -1705,8 +1743,7 @@
 
 	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
 	function backToSheet() {
-		const st = stackOf(page.state);
-		goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
+		goBack(popsAbove(stackOf(page.state), 'sheet'));
 	}
 
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
@@ -2126,7 +2163,7 @@
 		void replaceLayer({ sheet: { id: SHEET_ID, size: 'base' } }, 'sheet');
 	}
 
-	const flipOpen = $derived(page.state.flip !== undefined && canRead);
+	const flipOpen = $derived(!staleLayers && page.state.flip !== undefined && canRead);
 
 
 	// --- 카카오에서 돌아옴 ---
@@ -2213,6 +2250,7 @@
 			return;
 		}
 		if (s.confirm) {
+			loginOpenedHere = true;
 			void replaceLayer({ ...s, confirm: undefined, login: { start: 'intro' } }, 'login');
 		} else openLogin('intro');
 	}
@@ -2328,6 +2366,12 @@
 		const qid = writer.question.id;
 		const stub = writer.mine;
 		await refreshViewer(season.code, true, true);
+		// 새 답(내 답 없음): 글쓰기와 글, 기기 저장분은 그대로 두고 로그인 시트만 닫는다. 저절로 보내지 않는다.
+		// 다른 계정의 글인지는 위 `orphan` 하나가 가른다(여기서 다시 판정하지 않는다)
+		if (stub === null) {
+			history.back();
+			return;
+		}
 		const fresh = myAnswers.find((x) => x.questionId === qid && x.id === stub?.id);
 		if (!fresh) {
 			await leaveOtherAccount({ toast: true, keepSheet: false });
@@ -2423,6 +2467,7 @@
 		season !== null &&
 			view === 'yard' &&
 			page.state.login !== undefined &&
+			(!loginRevived || revivedStart !== null) &&
 			((writerOpen && loginAfterWriter) || page.state.login.purpose === 'login' || (past && shown !== 'yard'))
 	);
 
@@ -2666,7 +2711,7 @@
 			/>
 		{/key}
 	{/if}
-	{#if page.state.confirm === 'private' && writerOpen && writer?.mine}
+	{#if confirmNow === 'private' && writerOpen && writer?.mine}
 		{@const target = writer.mine}
 		{@const editing = writer.view === 'edit'}
 		{@const loadedEdit = writer.loaded}
@@ -2684,10 +2729,10 @@
 			onclose={() => history.back()}
 		/>
 	{/if}
-	{#if page.state.confirm === 'discard' && writerOpen && writer?.view === 'edit'}
+	{#if confirmNow === 'discard' && writerOpen && writer?.view === 'edit'}
 		<DiscardSheet onstop={stopEditing} onkeep={() => history.back()} />
 	{/if}
-	{#if page.state.confirm === 'replace' && writerOpen && writer?.view === 'edit' && replaceNext}
+	{#if confirmNow === 'replace' && writerOpen && writer?.view === 'edit' && replaceNext}
 		<ReplaceSheet
 			variant={replaceNext.kind === 'act' && replaceNext.action.kind === 'save_private'
 				? 'private'
@@ -2699,7 +2744,7 @@
 			onkeep={() => history.back()}
 		/>
 	{/if}
-	{#if page.state.confirm === 'deleteAnswer' && answerDeleteAsked && writerOpen && writer?.view === 'read' && writer.mine}
+	{#if confirmNow === 'deleteAnswer' && answerDeleteAsked && writerOpen && writer?.view === 'read' && writer.mine}
 		{@const target = writer.mine}
 		<DeleteWindow
 			line={judge.line}
@@ -2711,7 +2756,7 @@
 			opener={() => document.querySelector<HTMLElement>(`[data-answer-id="${target.id}"]`)}
 		/>
 	{/if}
-	{#if page.state.confirm === 'deleteTemp' && deleteAsked && writerOpen && writer?.view === 'read'}
+	{#if confirmNow === 'deleteTemp' && deleteAsked && writerOpen && writer?.view === 'read'}
 		<DeleteTempSheet ondelete={() => void deleteTemp()} onkeep={() => history.back()} />
 	{/if}
 	{/if}
@@ -2724,7 +2769,7 @@
 {#if loginShown && page.state.login}
 	{#key loginKey}
 	<LoginSheet
-		start={page.state.login.start}
+		start={loginRevived ? (revivedStart ?? page.state.login.start) : page.state.login.start}
 		purpose={page.state.login.purpose === 'login' ? 'login' : 'hang'}
 		kakao={page.state.login.purpose === 'login' || shown !== 'yard' ? kakaoForLogin : kakaoFor}
 		{kakaoFailed}
