@@ -23,10 +23,39 @@ FIELDS = {
     "room-item": COMMON | {"category", "place", "footprint", "glow"},
 }
 OPTIONAL = {"glow", "footprint"}
+# 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
+ZONE = {"id", "name", "rect"}
+PATCH = {"at", "rows"}
+STAGE = {"past", "now", "next"}
+KEEPSAKE = {"size", "anchor", "rows"}
+GLOW = {"at", "radius", "color"}
+CATEGORY_PLACE = {"wall": "wall", "window": "window", "floor": "floor"}  # 종류가 곧 놓는 곳인 것
 MANY = 30  # 구역 하나에 이만큼 넣어도 구역 안이어야 한다
 MIN_ZONE = 16
 HEX = re.compile(r"^#[0-9A-F]{6}$")
 ERASE = "_"  # 덧그림에서 "지운다"는 글자
+
+
+def keys(value, allowed, where, optional=()):
+    """안쪽 값의 이름이 정해진 것과 같은지"""
+    err = [f"모르는 값: {where}.{k}" for k in sorted(set(value) - set(allowed) - set(optional))]
+    return err + [f"빠진 값: {where}.{k}" for k in sorted(set(allowed) - set(value))]
+
+
+def inner_keys(d):
+    err = []
+    if d["kind"] == "room-item":
+        return keys(d["glow"], GLOW, "glow") if "glow" in d else []
+    for i, z in enumerate(d["zones"]):
+        err += keys(z, ZONE, f"zones[{i}]")
+    for i, st in enumerate(d["attach"]):
+        err += keys(st, STAGE, f"attach[{i}]", ("patches",))
+        for p in st.get("patches", []):
+            err += keys(p, PATCH, f"attach[{i}].patches")
+    for name, plist in d["states"].items():
+        for p in plist:
+            err += keys(p, PATCH, f"states.{name}")
+    return err + keys(d["keepsake"], KEEPSAKE, "keepsake")
 
 
 def grid(rows, size, colors, where, extra=""):
@@ -59,7 +88,7 @@ def ornament_box(method, stage, x, y):
         left = x - w // 2
         return left - 1, y, left + w + 1, y + stem + h + 1
     if method == "stick":  # 붙는 점 = 막대 아래 끝
-        return x - 1, y - stem - h, x + w + 1, y + 1
+        return x - 1, y - stem - h - 1, x + w + 1, y
     return x - 1, y - h, x + w + 1, y + 2  # 담기: 붙는 점 = 쪽지 왼쪽 아래 칸
 
 
@@ -72,6 +101,8 @@ def check(d, path=None):
         err.append(f"빠진 값: {k}")
     for k in sorted(set(d) - FIELDS[kind]):
         err.append(f"모르는 값: {k}")
+    if not err:
+        err = inner_keys(d)
     if err:
         return err
     if path is not None and path.parent != FIXTURES:
@@ -79,7 +110,7 @@ def check(d, path=None):
             err.append(f"id: {d['id']}가 파일 이름 {path.stem}과 다르다")
         if path.parent.name != kind:
             err.append(f"kind: {kind}인데 {path.parent.name}/ 폴더에 있다")
-    if not d["names"]:
+    if not d["names"] or not all(n.strip() for n in d["names"]):
         err.append("names: 이름 후보가 없다")
     w, h = size = d["size"]
     colors = d["colors"]
@@ -104,6 +135,14 @@ def check(d, path=None):
             err.append(f"category: {d['category']!r}는 {CATEGORIES}에 없다")
         if d["place"] not in PLACES:
             err.append(f"place: {d['place']!r}는 {PLACES}에 없다")
+        elif CATEGORY_PLACE.get(d["category"], d["place"]) != d["place"]:
+            err.append(f"place: {d['category']}인데 {d['place']}에 놓는다")
+        if "footprint" in d and not (len(d["footprint"]) == 2 and all(0 < v <= 6 for v in d["footprint"])):
+            err.append(f"footprint: {d['footprint']}는 방 바닥(6x6) 안의 두 수가 아니다")
+        if "glow" in d:
+            g = d["glow"]
+            if not (0 <= g["at"][0] <= w and 0 <= g["at"][1] <= h and g["radius"] > 0 and HEX.match(g["color"])):
+                err.append("glow: 가운데, 반지름, 색 가운데 틀린 값이 있다")
     else:
         err += season(d, used)
     for ch in sorted(set(colors) - used) if not err else []:
@@ -142,13 +181,14 @@ def season(d, used):
     stages = d["attach"]
     if len(stages) != 3:
         err.append("attach: 단계가 셋이어야 한다")
-    if err:
-        return err  # 줄이 틀리면 겹쳐 볼 수 없다
     for s, st in enumerate(stages):
-        body = layered(d, st)
         for p in st.get("patches", []):
             err += patch(p, size, colors, f"attach[{s}]")
             used |= set("".join(p["rows"]))
+    if err or grid(d["rows"], size, colors, "rows"):
+        return err  # 줄이나 덧그림 자리가 틀리면 겹쳐 볼 수 없다
+    for s, st in enumerate(stages):
+        bodies = {name: layered(d, st, name) for name in ("before", "after")}
         for z in zones:
             pts = st[z["id"]]
             if len({tuple(p) for p in pts}) != len(pts):
@@ -162,20 +202,24 @@ def season(d, used):
                 b = ornament_box(method, s, x, y)
                 if b[0] < r[0] or b[1] < r[1] or b[2] > r[2] or b[3] > r[3]:
                     err.append(f"장식이 구역 밖: {z['id']} 단계 {s} [{x}, {y}]")
-                elif any(body[v][u] == "." for u, v in supports(method, s, x, y)):
-                    err.append(f"장식이 허공: {z['id']} 단계 {s} [{x}, {y}]")
+                    continue
+                for name, body in bodies.items():
+                    if any(body[v][u] == "." for u, v in supports(method, s, x, y)):
+                        err.append(f"장식이 허공: {z['id']} 단계 {s} {name} [{x}, {y}]")
     k = d["keepsake"]
     err += grid(k["rows"], k["size"], colors, "keepsake")
     used |= set("".join(k["rows"]))
+    if not any(set(row) - {"."} for row in k["rows"]):
+        err.append("기념품 그림이 비었다")
     if not (0 <= k["anchor"][0] <= k["size"][0] and 0 <= k["anchor"][1] <= k["size"][1]):
         err.append("기념품 기준점이 그림 밖")
     return err
 
 
-def layered(d, stage):
-    """바탕 + 처음 상태 + 단계 덧그림을 겹친 칸"""
+def layered(d, stage, state):
+    """바탕 → 단계 덧그림 → 상태 덧그림 순서로 겹친 칸"""
     g = [list(r) for r in d["rows"]]
-    for p in d["states"]["empty"] + stage.get("patches", []):
+    for p in stage.get("patches", []) + d["states"][state]:
         for j, row in enumerate(p["rows"]):
             for i, ch in enumerate(row):
                 if ch != ".":
@@ -225,6 +269,10 @@ def self_test():
         "bad-anchor.json": "기준점이 그림 밖",
         "bad-attach-outside.json": "장식이 구역 밖",
         "bad-attach-air.json": "장식이 허공",
+        "bad-stick-top.json": "장식이 구역 밖",
+        "bad-after-air.json": "장식이 허공",
+        "bad-inner-price.json": "모르는 값",
+        "bad-patch-outside.json": "덧그림이 그림 밖",
     }
     miss = 0
     for name, word in expect.items():
