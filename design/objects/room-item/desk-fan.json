@@ -6,7 +6,6 @@
   "place": "table",
   "size": [17, 23],
   "anchor": [8, 19],
-  "footprint": [0.3, 0.21],
   "colors": { "K": "#2B1A3A", "A": "#7FCFC4", "B": "#EAF7F5", "C": "#5B9BE0", "D": "#F5C842", "E": "#5BA8A0" },
   "rows": [
     "....KKAAAAAKK....",
