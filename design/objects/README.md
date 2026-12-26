@@ -651,3 +651,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `life-ring` 바다를 지키는 구명튜브 — 벽 장식
 - `wallpaper-ribbon` 살랑살랑 리본 벽지 — 벽지
 - `flooring-daisy` 데이지 꽃 흩뿌린 바닥 — 바닥
+
+### 묶음 33 (2026-12-26)
+
+- `street-lamp` 꽃바구니 걸린 밤길 가로등 — 걸기. 세로로 세 칸. 공개 후 등이 켜지고 바구니의 꽃이 핀다 (배경 `firefly-forest`)
+- `treasure-map` 돌돌 말린 보물섬 지도 — 걸기. 세로로 세 칸. 공개 후 말린 지도가 펼쳐져 섬과 길이 보인다 (배경 `beach`)
+- `paper-crane` 소원 접은 종이학 — 꽂기. 세로로 세 칸. 공개 후 접은 자국만 있던 종이가 학이 되고 작은 학들이 난다 (배경 `windy-hill`)
+- `pinball` 딸깍딸깍 핀볼 기계 — 가구, 네 방향
+- `flower-cart` 봄을 싣고 온 꽃수레 — 가구, 네 방향
+- `folding-screen` 매화 그린 네 폭 병풍 — 가구, 네 방향
+- `rooster` 아침을 깨우는 수탉 — 동물 친구, 좌우만
+- `hippo` 입 큰 순둥이 하마 — 동물 친구, 좌우만
+- `soft-serve` 빙글빙글 소프트아이스크림 — 작은 소품, 탁자 위
+- `dice` 데구루루 주사위 두 개 — 작은 소품, 탁자 위
+- `traffic-light` 멈춤도 괜찮은 신호등 — 벽 장식
+- `wallpaper-tulip` 나란히 핀 튤립 벽지 — 벽지
+- `flooring-clover` 행운 찾는 네잎클로버 바닥 — 바닥

@@ -1,0 +1,33 @@
+{
+  "id": "dice",
+  "names": ["데구루루 주사위 두 개", "주사위 두 개"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 21],
+  "anchor": [12, 18],
+  "colors": { "K": "#2B1A3A", "A": "#FF9AA4", "B": "#FFFFFF", "C": "#E8485A", "D": "#B02A3C", "E": "#3A3450", "F": "#E6EAF6", "G": "#C2C9E0" },
+  "rows": [
+    "..............KK......",
+    "............KKAAKK....",
+    "..........KKAAAAAAKK..",
+    ".........KAAAABBAAAAK.",
+    "........KCAAAAAAAAAADK",
+    "........KCCCAAAAAADDDK",
+    "......KKKCBCCCAADDDBDK",
+    "....KKBBKKCCBCCDDDDDDK",
+    "..KKBBBBBBKKCCCDDBDDDK",
+    ".KBBEEBBEEBBKCCDDDBDDK",
+    "KFBBBBEEBBBBGKCDDDDDDK",
+    "KFFFBBBBBBGGGKCDDDDDK.",
+    "KFEFFFBBGGGGGKCDDDKK..",
+    "KFFFFFFGGGGEGKCDKK....",
+    "KFFFFFFGGGGGGKKK......",
+    "KFFFFFFGGEGGGK........",
+    "KFFFFEFGGGGGGK........",
+    ".KFFFFFGGGGGK.........",
+    "..KKFFFGGGKK..........",
+    "....KKFGKK............",
+    "......KK.............."
+  ]
+}
