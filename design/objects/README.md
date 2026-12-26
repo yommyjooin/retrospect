@@ -409,3 +409,21 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - 좌우만 41개: `bathtub`, `beanbag`, `blanket-rack`, `book-stack`, `bunny`, `camera-film`, `cassette-player`, `cat-cushion`, `coat-rack`, `cushion-moon`, `desk-fan`, `duck`, `fawn`, `floor-lamp`, `fox`, `frog`, `globe`, `goldfish-bowl`, `guitar`, `hamster`, `hedgehog`, `moon-lamp`, `mug`, `owl`, `parrot`, `penguin`, `picnic-basket`, `puppy`, `radio-cream`, `record-player`, `sewing-machine`, `skateboard`, `teapot`, `teddy`, `telescope`, `toaster`, `toy-railway`, `turtle`, `typewriter`, `watering-can`, `xylophone`
 - 돌리지 않는 바닥·탁자 물건 33개: `ball-pit`, `balloons`, `basketball`, `bonsai`, `cactus`, `campfire`, `candle`, `cushion-cloud`, `cushion-donut`, `cushion-flower`, `cushion-gold`, `cushion-star`, `cushion-strawberry`, `cushion-watermelon`, `gumball`, `lantern`, `laundry-basket`, `lava-lamp`, `leaf-plant`, `mushroom-lamp`, `pancakes`, `snow-globe`, `stool-mushroom`, `sunflower`, `table-blanket`, `table-cookie`, `table-drum`, `table-log`, `table-round`, `table-wood`, `terrarium`, `tulip-vase`, `umbrella-stand`
 - 앞모습도 다시 그린 것: `tv-retro`, `easel`. 정면 그림이던 것을 방 기울기에 맞췄다
+
+### 묶음 18 (2026-12-26)
+
+- `ferris-wheel` 반짝이는 관람차 — 걸기. 가로로 세 칸. 공개 후 바퀴가 환해지고 칸 창에 불이 켜진다 (배경 `festival`)
+- `gingerbread-house` 달콤한 과자 집 — 꽂기. 공개 후 창에 불이 켜지고 굴뚝에서 하트가 나온다 (배경 `snow-mountain`)
+- `tree-house` 나무 위의 집 — 걸기. 공개 후 창에 불이 켜지고, 전구 줄이 걸리고, 부엉이가 온다
+- `firefly-forest` 반딧불 숲 — 마당 배경. 공개 후 하늘이 조금 밝아지고 반딧불이 켜진다 (`tree-house`)
+- `wardrobe` 문 열린 옷장 — 가구, 네 방향
+- `writing-desk` 스탠드 놓인 책상 — 가구, 네 방향
+- `oven` 빵 굽는 오븐 — 가구, 네 방향
+- `garden-bench` 하얀 정원 벤치 — 가구, 네 방향
+- `sheep` 뭉게뭉게 양 — 동물 친구, 좌우만
+- `squirrel` 도토리 든 다람쥐 — 동물 친구, 좌우만
+- `popcorn-cart` 팝콘 수레 — 작은 소품, 좌우만
+- `matryoshka` 언니 동생 마트료시카 — 작은 소품, 탁자 위
+- `wallpaper-snowflake` 눈꽃 벽지 — 벽지
+- `flooring-leaves` 낙엽 깔린 바닥 — 바닥
+- 고친 것: `piano`. 뒤에서도 알아보게 위에 악보를 세웠다. 마당 배경에서 시즌 이름의 글자와 겹치던 밝은 점을 지웠다

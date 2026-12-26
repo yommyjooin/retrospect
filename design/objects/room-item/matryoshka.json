@@ -1,0 +1,32 @@
+{
+  "id": "matryoshka",
+  "names": ["언니 동생 마트료시카", "마트료시카"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 20],
+  "anchor": [11, 19],
+  "colors": { "K": "#2B1A3A", "A": "#E8485A", "B": "#F9DCC0", "C": "#5B9BE0", "D": "#FFE08A", "E": "#FFF6E4", "F": "#5DBB6E" },
+  "rows": [
+    "....KKKKKK............",
+    "...KAAAAAAK...........",
+    "..KAABBBBAAK..........",
+    "..KAABBBBAAK..........",
+    "..KABKBBKBAK..........",
+    "..KABBBBBBAK...KKKK...",
+    "..KAABBBBAAK..KCCCCK..",
+    "..KAAABBAAAK.KCBBBBCK.",
+    ".KAAAAAAAAAAKKCKBKBCK.",
+    ".KAAADDDDAAAKKCCBBCCK.",
+    ".KAADDDDDDAAKKCCCCCCK.",
+    "KAAADDDDDDAAAKCCEECCK.",
+    "KAAADDFFDDAAAKCEEEECCK",
+    "KAAADDFFDDAAAKCEFFECCK",
+    ".KAADDDDDDAAKCCEFFECCK",
+    ".KAAADDDDAAAKKCCEECCK.",
+    ".KAAAAAAAAAAKKCCCCCCK.",
+    "..KAAAAAAAAK..KKCCKK..",
+    "...KKAAAAKK.....KK....",
+    ".....KKKK............."
+  ]
+}
