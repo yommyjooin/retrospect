@@ -1,0 +1,55 @@
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #454, #744 2·3, #800), 2026-12-26. 상태: 구현 전.
+
+# 인수 테스트: 답을 보내는 중의 닫기·뒤로·20초
+
+이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 보고한다(`docs/engineering/testing.md`).
+
+명세: `docs/design/flows/03-answer.md` "보내는 중의 닫기 ×와 Esc", 같은 문서 "planner 판단: 고치기 중 `401`과 계정"의 #800 줄 둘, `login-change-754.md` "모두 닫힌다"(#800 1). 모양 `docs/design/system.md` 5-3. 문구 `docs/content/answer-sending-copy-454.md`.
+쓰지 않은 표: "보내는 중과 `409 account_changed`"(#755가 들어온 뒤).
+
+## 실행
+
+`web/`에서 `npx playwright test tests/acceptance/sending-454 --project=chromium-390 --project=webkit-390`
+
+## 방식
+
+- `helpers.ts` `wireAnswers`: 답 요청(`POST`·`PATCH`·`DELETE`)을 가짜 서버에 닿기 전에 붙잡고, 풀 때 결과(평소 응답, 끊김, 상태 코드)를 정한다. 보낸 수와 웹이 끊은 수를 센다.
+- `SENDS`: 보내는 일 여섯(새 답, 저장, 다시 남기기, 나만 보기, 지우기, 바꿔 남기기 시트). 같은 규칙은 여섯에 모두 돌린다.
+- 고정 시간 기다림이 없다. 20초는 `../clock.ts`와 `page.clock.pauseAt`·`runFor`로 19,999ms와 20,000ms를 가른다.
+
+## 구현이 맞춰야 할 것
+
+| 것 | 정한 것 |
+|---|---|
+| 20초 | `setTimeout`으로 잰다. `AbortSignal.timeout`은 시험의 시계를 따르지 않는다. 닿으면 요청을 끊는다(브라우저에 `requestfailed`) |
+| 보내는 중 단추 | `button` 또는 `link`, 이름이 정확히 W-454a–e, `aria-busy="true"`, `aria-disabled="true"`, `disabled`·`aria-label` 없음 |
+| 보내는 중 × | 이름·자리 그대로, `aria-disabled="true"`, 단추나 그 안의 아이콘에 `opacity: .4` |
+| 실패 문장 | 보이는 글 하나가 정확히 그 문장(끝 마침표는 있어도 없어도 된다). 나만 보기·지우기는 시트·창 안, 나머지는 글쓰기. 뒤로 나간 뒤에는 화면 어디든 |
+
+## 분기표 줄과 시험
+
+| 명세 줄 | 시험 |
+|---|---|
+| 누른 단추, ×, 응답 뒤 | `while-sending` `…_shows_the_busy_words_and_a_dimmed_close_in_the_same_place`, `past_season_show_again_…` |
+| 입력칸 | `while-sending` `…_text_box_takes_no_input_…` |
+| 그 밖(⋯, 임시 저장 줄, 읽기 글 칸) | `while-sending` `more_button_text_box_and_temp_saved_buttons_…` |
+| 다시 눌러도 하나 | `while-sending` `…_pressed_again_by_finger_mouse_and_keyboard_…`, `…_two_clicks_in_the_same_moment_…` |
+| × · Esc, 기다림 | `before-sending` `save_edit_…_while_waiting_…`, `a_new_answer_closed_while_waiting_…`, `../check-pending-actions/close-while-waiting` |
+| × · Esc, 보내는 중 | `while-sending` `…_close_button_and_esc_do_nothing_…` |
+| 확인 시트·창, 기다림 | `before-sending` `delete_window_…` |
+| 확인 시트·창, 보내는 중 | `while-sending` `…_keep_button_scrim_and_esc_do_nothing_…` |
+| 로그인 시트·닉네임 짓기에서 이어 보냄 | `login-resume` |
+| 뒤로, 기다림 | `before-sending` `…browser_back…` |
+| 뒤로, 보내는 중 | `back-while-sending` |
+| 새로고침, 보내는 중 | `while-sending` `reload_while_sending_…` |
+| 다른 탭 로그아웃·다른 계정, 보내는 중(#744 2) | `other-tab` |
+| 다른 탭 로그아웃·다른 계정, 기다림 | `../check-pending-actions/leave-while-checking`, `../login-change/other-tab` |
+| 막음은 그 글쓰기에만 | `back-while-sending` `another_question_…`, `the_same_question_opened_again_…` |
+| 뒤로 나간 뒤의 거절(#744 3) | `back-while-sending` `late_…`, `back_then_…`, `leave_again_back_then_an_answer_deleted_…` |
+| 시간 제한, 끊김, `5xx` | `time-limit`. 요청 전 기다림은 들지 않음은 `before-sending` `the_20_seconds_start_when_…` |
+| 기록 칸 | `while-sending` `…_leave_no_extra_history_step`, `back-while-sending` `history_after_a_blocked_edit_back_…` |
+| 360 폭, 움직임 줄이기 | `while-sending` `width 360`, `reduced motion` |
+| 다이어리에서 연 글쓰기 | `diary` |
+| #800 1·2·3 | `login-800` |
+
+시험이 없는 줄: 끌어내림(글쓰기에 끌어내림이 없다. "있으면"), 한글 조합 중 Esc(자동화가 조합을 만들지 못한다), 다른 탭 계정 삭제(로그아웃과 같은 알림이다).

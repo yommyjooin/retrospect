@@ -59,8 +59,8 @@ export const EDIT = "고치기";
 export const ACTIONS = "이 답에 할 수 있는 것";
 /** 27(12-22 #691): 고칠 수 있는 글 칸의 접근 설명(aria-describedby). 보이는 글자가 아니다 */
 export const EDIT_HINT = "눌러서 고칠 수 있어요";
-/** 20(12-22 #691): 보내는 중 알약 */
-export const SAVING = "저장 중";
+/** 20(12-22 #691): 보내는 중 알약. 12-26 #454(W-454b)에서 말줄임표를 붙였다. 앞 판 "저장 중" */
+export const SAVING = "저장 중…";
 /** 21(12-22 #691): 고칠 때 빈 글로 "저장"(보이는 답·나만 보는 답 모두) */
 export const EMPTY_SAVE = "한 줄만 적어도 저장할 수 있어요";
 /** 새 답 쓰기의 빈 글 토스트(지금 그대로, 새 답 쓰기만) */

@@ -9,6 +9,7 @@ import { SAVE_FAILED } from '../my-answer/helpers';
 import { installApi, nonContractPatchKeys, q } from './fake-api';
 import {
 	LEAVE_FAILED,
+	UNSURE_LEAVE,
 	closeReadMode,
 	closeWithoutEditing,
 	closeWriter,
@@ -110,9 +111,10 @@ test.describe('writing before naming (3-2)', () => {
 });
 
 test.describe('leaving fails (3-4)', () => {
-	for (const [id, reply] of [
-		['server_error', { status: 500, body: { error: 'unavailable' } }],
-		['network_cut', { status: 0, abort: true }]
+	for (const [id, reply, words] of [
+		['server_error', { status: 500, body: { error: 'unavailable' } }, LEAVE_FAILED],
+		// 12-26 #454 acceptance-change: 끊김은 서버가 받았는지 몰라 W-454f 문장이다. 앞 판은 LEAVE_FAILED
+		['network_cut', { status: 0, abort: true }, UNSURE_LEAVE]
 	] as const) {
 		test(`new_answer_${id}_shows_the_banner_and_keeps_the_text`, async ({ page }) => {
 			const api = await installApi(page);
@@ -122,7 +124,7 @@ test.describe('leaving fails (3-4)', () => {
 			await openRow(page, (p) => writeRow(p, q(0)));
 			await paper(page).pressSequentially(BODY);
 			await leaveButton(page).click();
-			await expect(page.getByText(LEAVE_FAILED)).toBeVisible();
+			await expect(page.getByText(words)).toBeVisible();
 			await expect(paper(page)).toHaveValue(BODY);
 			await expect(toast(page, '남겼어요')).toHaveCount(0);
 			// 따로 다시 시도 버튼 없이 머리 "남기기"를 다시 누른다(flows 3)

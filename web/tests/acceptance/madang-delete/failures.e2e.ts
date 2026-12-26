@@ -73,8 +73,14 @@ test.describe("503 and network drop stay in the window (절대 12)", () => {
     {
       id: "server_503",
       reply: { status: 503, body: { error: "unavailable" } },
+      words: FAILED,
     },
-    { id: "network_drop", reply: { status: 0, abort: true } },
+    // 12-26 #454 acceptance-change: 끊김은 W-454f 문장. 앞 판은 FAILED
+    {
+      id: "network_drop",
+      reply: { status: 0, abort: true },
+      words: "지워졌는지 확인하지 못했어요. 한 번 더 눌러도 괜찮아요.",
+    },
   ]) {
     test(`delete_${c.id}_stays_in_the_window_with_the_failure_line_and_the_answer_stays`, async ({
       page,
@@ -85,7 +91,7 @@ test.describe("503 and network drop stay in the window (절대 12)", () => {
       d.deleteReply = () => c.reply;
       await windowConfirm(page).click();
       await expect(
-        deleteWindow(page).getByText(FAILED),
+        deleteWindow(page).getByText(c.words),
         "버튼 위 한 문장",
       ).toBeVisible();
       await expect(deleteWindow(page), "창에 머문다").toBeVisible();
@@ -103,7 +109,7 @@ test.describe("503 and network drop stay in the window (절대 12)", () => {
       await openDeleteWindow(page);
       d.deleteReply = () => c.reply;
       await windowConfirm(page).click();
-      await expect(deleteWindow(page).getByText(FAILED)).toBeVisible();
+      await expect(deleteWindow(page).getByText(c.words)).toBeVisible();
       d.deleteReply = undefined;
       await windowConfirm(page).click();
       await expect(toast(page, DELETED)).toBeVisible();

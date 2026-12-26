@@ -18,6 +18,7 @@ import {
 } from "./fake-api";
 import {
   LEAVE_FAILED,
+  UNSURE_LEAVE,
   PRIVATE_DESC_AFTER,
   PRIVATE_DESC_BEFORE,
   closeReadMode,
@@ -173,7 +174,10 @@ test.describe("writing a new answer after reveal (6-1)", () => {
       await openWriteLine(page, q(2));
       await paper(page).fill("남기지 못할 글");
       await leaveButton(page).click();
-      await expect(page.getByText(LEAVE_FAILED)).toBeVisible();
+      // 12-26 #454 acceptance-change: 끊김은 W-454f 문장. 앞 판은 둘 다 LEAVE_FAILED
+      await expect(
+        page.getByText(kind === "server-error" ? LEAVE_FAILED : UNSURE_LEAVE),
+      ).toBeVisible();
       await expect(paper(page)).toHaveValue("남기지 못할 글");
       await expect(toast(page, "남겼어요")).toHaveCount(0);
     });
