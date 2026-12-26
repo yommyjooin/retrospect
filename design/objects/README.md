@@ -731,3 +731,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `straw-hat` 햇볕 냄새 나는 밀짚모자 — 벽 장식
 - `wallpaper-carrot` 아삭아삭 당근 벽지 — 벽지
 - `flooring-paint` 알록달록 물감 튄 바닥 — 바닥
+
+### 묶음 38 (2026-12-26)
+
+- `stone-bridge` 달빛 건너는 아치 돌다리 — 걸기. 세로로 세 칸. 공개 후 양쪽 등에 불이 켜지고 물 위에 연꽃이 뜬다 (배경 `autumn-field`)
+- `sotdae` 좋은 소식 기다리는 솟대 — 꽂기. 세로로 세 칸. 공개 후 나무 새 셋에 색이 들고 장대마다 색 띠가 날린다 (배경 `snow-mountain`)
+- `knit-sweater` 한 코씩 떠 내려간 스웨터 — 걸기. 세로로 세 칸. 공개 후 가슴까지 뜬 스웨터가 아래 무늬까지 이어진다 (배경 `desk`)
+- `mini-stage` 오늘은 내가 주인공 꼬마 무대 — 가구, 네 방향
+- `dish-cabinet` 달그락달그락 민트 그릇장 — 가구, 네 방향
+- `toy-wagon` 장난감 싣고 가는 파란 손수레 — 가구, 네 방향
+- `meerkat` 두리번두리번 미어캣 — 동물 친구, 좌우만
+- `walrus` 뒹굴뒹굴 엄니 긴 바다코끼리 — 동물 친구, 좌우만
+- `strawberry-jam` 보글보글 졸인 딸기잼 — 작은 소품, 탁자 위
+- `paint-palette` 무슨 색을 고를까 팔레트 — 작은 소품, 탁자 위
+- `tennis-racket` 통통 튀는 테니스 라켓 — 벽 장식
+- `wallpaper-umbrella` 토독토독 우산 벽지 — 벽지
+- `flooring-mosaic` 조각조각 모자이크 바닥 — 바닥

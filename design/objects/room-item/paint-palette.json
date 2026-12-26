@@ -1,0 +1,32 @@
+{
+  "id": "paint-palette",
+  "names": ["무슨 색을 고를까 팔레트", "물감 팔레트"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 20],
+  "anchor": [10, 18],
+  "colors": { "K": "#2B1A3A", "A": "#E8B878", "B": "#F0C98A", "C": "#5DB46A", "D": "#F5C842", "E": "#B4AECB", "F": "#E8485A", "G": "#5B9BE0", "H": "#A98AE0", "I": "#C98A4B" },
+  "rows": [
+    "...................KK.",
+    "..................KAAK",
+    ".................KAAK.",
+    ".................KAAK.",
+    ".........KKK....KAAK..",
+    ".....KKKKBBBKKKKAAK...",
+    "...KKBBBBBCCBBBKAAK...",
+    "..KBBDDDBCCCCBKAAKK...",
+    ".KBBBDDDBCCCCKEEKBBK..",
+    "KBBBBDDDBBBBKAEEKBBBK.",
+    "KBBFFBBBBBBKFEEKBGBBK.",
+    "KBFFFFBBBBKFFAKBGGGBK.",
+    "KBFFFFBBBBKFFKBBGGGBK.",
+    "KBBFFBBBBKFFKBBBBGBBK.",
+    "KBBBBBHHHHKKBKKKKBBBK.",
+    ".KIIIIHHHHIIIKKKKIIK..",
+    "..KIIIIHHIIIIIIIIIK...",
+    "...KKIIIIIIIIIIIKK....",
+    ".....KKKKIIIKKKK......",
+    ".........KKK.........."
+  ]
+}
