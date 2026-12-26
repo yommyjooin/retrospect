@@ -28,6 +28,8 @@ PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
 SLOTS = ("shelf", "table", "seat")  # 기본 가구가 있던 자리
 WALL_ROWS = 63  # 벽 높이
 FLOOR_CELLS = 90  # 바닥 한 변
+WINDOW_SIZE = [26, 39]  # 26x27칸을 벽 기울기로 눕힌 크기
+WINDOW_ANCHOR = [13, 20]
 TABLE_MAX = (22, 24)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
 # 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
 ZONE = {"id", "name", "rect"}
@@ -161,6 +163,8 @@ def check(d, path=None):
             err.append(f"place: {d['category']}인데 {d['place']}에 놓는다")
         if "slot" in d and (d["slot"] not in SLOTS or d["category"] != "furniture" or d["place"] != "floor"):
             err.append(f"slot: {d['slot']!r}는 바닥 가구의 {SLOTS} 가운데 하나여야 한다")
+        if d["place"] == "window" and (size != WINDOW_SIZE or d["anchor"] != WINDOW_ANCHOR):
+            err.append(f"창밖 풍경은 크기 {WINDOW_SIZE}, 기준점 {WINDOW_ANCHOR}이다")
         if d["place"] == "table" and (w > TABLE_MAX[0] or h > TABLE_MAX[1]):
             err.append(f"탁자 위에 크다: {w}x{h}, {TABLE_MAX[0]}x{TABLE_MAX[1]}칸까지다")
         if "footprint" in d and not (len(d["footprint"]) == 2 and all(0 < v <= 6 for v in d["footprint"])):
@@ -311,6 +315,7 @@ def self_test():
         "bad-patch-empty.json": "덧그림이 비었다",
         "bad-season-anchor.json": "시즌 오브제는",
         "bad-table-big.json": "탁자 위에 크다",
+        "bad-window-size.json": "창밖 풍경은",
         "bad-slot.json": "slot:",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",
