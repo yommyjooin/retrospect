@@ -504,3 +504,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - 시즌 오브제에서 `seats`를, `shared.json`에서 얼굴 틀을 없앴다.
 - 마당 배경 13개에서 사람이 서는 바닥의 무늬를 폭 전체에서 비웠다. 꽃, 호박, 종이, 웅덩이, 부두 말뚝처럼 바닥에 있던 물건도 뺐다. 시즌 이름 자리의 달, 구름, 지구는 오른쪽으로 옮기고 별과 꽃잎은 지웠다. `after-rain`의 무지개는 15줄 내려 다시 그렸다. `undersea`의 왼쪽 빛줄기 둘, 물고기 둘, 위쪽 물방울 셋과 `festival`의 맨 위 깃발 줄, 왼쪽 불꽃 둘은 뺐다.
 - 얼굴이 빠져 비어 보이는 네 오브제의 공개 후 그림을 채웠다: `jar` 종이별, `mailbox` 편지와 소포, `harvest-shelf` 잼과 과일, `clothesline` 깃발.
+
+### 묶음 24 (2026-12-26)
+
+- `fountain` 물 솟는 공원 분수 — 꽂기. 세로로 세 칸. 공개 후 물이 높이 솟아 두 층으로 떨어진다 (배경 `spring-field`)
+- `greenhouse` 꽃 피는 유리 온실 — 담기. 가로로 세 칸. 공개 후 불이 켜지고 문이 열리고 꽃이 핀다 (배경 `after-rain`)
+- `biplane` 바람 타는 쌍엽 비행기 — 담기. 가로로 세 칸. 공개 후 조종사가 타고 프로펠러가 돈다 (배경 `windy-hill`)
+- `claw-machine` 한 번만 더 인형 뽑기 기계 — 가구, 네 방향
+- `ping-pong-table` 한 판 더 탁구대 — 가구, 네 방향
+- `slide` 거실 한가운데 미끄럼틀 — 가구, 네 방향
+- `piglet` 꼬리 말린 아기 돼지 — 동물 친구, 좌우만
+- `chick` 삐약삐약 병아리 — 동물 친구, 좌우만
+- `pudding` 캐러멜 올린 말랑 푸딩 — 작은 소품, 탁자 위
+- `alarm-clock` 오 분만 더 자명종 — 작은 소품, 탁자 위
+- `dartboard` 가운데 맞힌 다트판 — 벽 장식
+- `wallpaper-music` 흥얼흥얼 음표 벽지 — 벽지
+- `flooring-block` 장난감 블록 바닥 — 바닥
