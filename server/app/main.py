@@ -122,7 +122,7 @@ _WEB_ORIGIN: Final = re.compile(
 
 # CORS(contracts/auth.md "CORS"). 사전 요청은 이 메서드·헤더(소문자 비교)만 허락한다.
 _CORS_METHODS: Final = ("GET", "POST", "PUT", "PATCH", "DELETE")
-_CORS_HEADERS: Final = ("Authorization", "Content-Type", "X-Client")
+_CORS_HEADERS: Final = ("Authorization", "Content-Type", "X-Client", "X-Account")
 _CORS_HEADERS_LOWER: Final = frozenset(h.lower() for h in _CORS_HEADERS)
 _CORS_MAX_AGE: Final = "600"
 _PREFLIGHT_VARY: Final = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
@@ -166,6 +166,8 @@ _ERROR_HEADERS: Final[dict[str, dict[str, Any]]] = {
 # 401을 적은 상태 변경 메서드에 403 `forbidden`을 더한다(이미 403이 있으면 설명 앞에 붙인다).
 _CSRF_METHODS: Final = frozenset({"post", "put", "patch", "delete"})
 _FORBIDDEN: Final = "`forbidden`"
+# 요청 헤더 `X-Account`가 세션 계정과 다르면 409(#755, `logged_in` 한 곳).
+_ACCOUNT_CHANGED: Final = "`account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름)"
 # FastAPI가 파라미터 있는 경로에 저절로 붙이는 검증 오류 응답과 그 스키마.
 _AUTO_422: Final = "422"
 _AUTO_422_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
@@ -175,7 +177,7 @@ def _document_errors(schema: dict[str, Any]) -> dict[str, Any]:
     """FastAPI가 만든 OpenAPI에 공통 오류 본문을 단다. 여러 번 불러도 결과가 같다."""
     components = schema.setdefault("components", {}).setdefault("schemas", {})
     components["Error"] = _Error.model_json_schema()
-    for operations in schema.get("paths", {}).values():
+    for path, operations in schema.get("paths", {}).items():
         for method, operation in operations.items():
             responses: dict[str, Any] = operation.get("responses", {})
             auto = responses.get(_AUTO_422)
@@ -183,6 +185,8 @@ def _document_errors(schema: dict[str, Any]) -> dict[str, Any]:
                 del responses[_AUTO_422]
             if method in _CSRF_METHODS and "401" in responses:
                 responses = _document_csrf(operation)
+                if not path.startswith("/auth/"):  # `/auth/*`는 `X-Account`를 보지 않는다
+                    _document_account_changed(responses)
             for status, response in responses.items():
                 if int(status) < 400:
                     continue
@@ -206,6 +210,18 @@ def _document_csrf(operation: dict[str, Any]) -> dict[str, Any]:
     elif _FORBIDDEN not in forbidden.get("description", ""):
         forbidden["description"] = f"{_FORBIDDEN}, {forbidden['description']}"
     return responses
+
+
+def _document_account_changed(responses: dict[str, Any]) -> None:
+    """409 `account_changed`를 더한다(이미 409가 있으면 설명 앞에 붙인다). 여러 번 불러도 같다."""
+    conflict = responses.get("409")
+    if conflict is None:
+        responses["409"] = {"description": _ACCOUNT_CHANGED}
+        ordered = dict(sorted(responses.items()))
+        responses.clear()
+        responses.update(ordered)
+    elif _ACCOUNT_CHANGED not in conflict.get("description", ""):
+        conflict["description"] = f"{_ACCOUNT_CHANGED}, {conflict['description']}"
 
 
 _API_DOCS_BLANKS: Final = " \t\n\r"

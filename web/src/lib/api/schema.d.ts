@@ -1808,7 +1808,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1895,7 +1895,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_deleted`, `question_deleted`, `question_archived`, `season_closed`, `season_past`, `solo_season`, `last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_deleted`, `question_deleted`, `question_archived`, `season_closed`, `season_past`, `solo_season`, `last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2052,7 +2052,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `not_revealed`, `nickname_required` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `not_revealed`, `nickname_required` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2641,6 +2641,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description `unavailable` */
             503: {
                 headers: {
@@ -2710,6 +2719,15 @@ export interface operations {
             };
             /** @description `not_found` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2954,7 +2972,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `nickname_required`, `question_not_open`, `already_answered`, `season_full`, `season_closed`, `season_past` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `nickname_required`, `question_not_open`, `already_answered`, `season_full`, `season_closed`, `season_past` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3041,7 +3059,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3118,7 +3136,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3204,7 +3222,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `contribute_closed`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3282,7 +3300,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `not_revealed` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `not_revealed` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3450,7 +3468,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `nickname_required` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `nickname_required` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3525,7 +3543,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `wrong_login_method` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `wrong_login_method` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3616,7 +3634,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `wrong_login_method` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `wrong_login_method` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3674,7 +3692,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `wrong_login_method` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `wrong_login_method` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3851,7 +3869,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `profile_required`, `icon_change_unavailable`, `icon_taken` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `profile_required`, `icon_change_unavailable`, `icon_taken` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3902,6 +3920,15 @@ export interface operations {
             };
             /** @description `forbidden` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4025,7 +4052,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `profile_required`, `nickname_change_unavailable`, `nickname_taken` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `profile_required`, `nickname_change_unavailable`, `nickname_taken` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4092,6 +4119,15 @@ export interface operations {
             };
             /** @description `forbidden` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4225,7 +4261,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `profile_exists`, `nickname_taken`, `icon_taken` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `profile_exists`, `nickname_taken`, `icon_taken` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4394,6 +4430,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description `too_many_requests` */
             429: {
                 headers: {
@@ -4514,7 +4559,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4599,7 +4644,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4668,7 +4713,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4753,7 +4798,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4841,7 +4886,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_past` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_past` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4928,7 +4973,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4998,7 +5043,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5089,7 +5134,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5158,7 +5203,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5246,7 +5291,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed` */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5331,7 +5376,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `season_revealed`, `others_answered` */
+            /** @description `account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름), `season_revealed`, `others_answered` */
             409: {
                 headers: {
                     [name: string]: unknown;

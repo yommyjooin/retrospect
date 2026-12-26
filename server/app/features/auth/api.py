@@ -124,6 +124,23 @@ class _Unauthorized:
     """세션이 없거나 만료됐다. 응답은 401."""
 
 
+class _AccountChanged:
+    """요청의 `X-Account`가 세션 계정과 다르다(#755). 응답은 409 `account_changed`."""
+
+
+_STATE_CHANGING: Final = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def _account_matches(request: Request, user_id: uuid.UUID) -> bool:
+    """`X-Account` 헤더가 없거나(옛 웹), 하나이고 세션 계정 id와 정확히 같으면 참(#755).
+
+    값은 다듬지 않고 비교한다. 값도 id도 어디에도 남기지 않는다. 읽기(GET)는 보지 않는다."""
+    if request.method not in _STATE_CHANGING:
+        return True
+    values = request.headers.getlist("x-account")
+    return not values or (len(values) == 1 and values[0] == str(user_id))
+
+
 router = APIRouter(prefix="/auth")
 
 # ---------------------------------------------------------------- OpenAPI 문서용 모양
@@ -583,9 +600,14 @@ async def logged_in[T](
     except Unavailable:
         return unavailable()
 
-    async def run(session: AsyncSession) -> T | _Unauthorized:
+    async def run(session: AsyncSession) -> T | _Unauthorized | _AccountChanged:
         user_id = await service.session_user_id(session, token, now)
-        if user_id is None or not await service.lock_account(session, user_id, account_lock):
+        if user_id is None:
+            return _Unauthorized()
+        # #755: 세션 `401` 바로 뒤, 잠그기와 `work`(그 엔드포인트의 나머지 판정·쓰기) 앞이다.
+        if not _account_matches(request, user_id):
+            return _AccountChanged()
+        if not await service.lock_account(session, user_id, account_lock):
             return _Unauthorized()
         return await work(session, user_id, now)
 
@@ -595,4 +617,6 @@ async def logged_in[T](
         return unavailable()
     if isinstance(result, _Unauthorized):
         return gate.unauthorized()
+    if isinstance(result, _AccountChanged):
+        return error(409, "account_changed")
     return result
