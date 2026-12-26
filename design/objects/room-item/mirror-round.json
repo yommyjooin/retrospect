@@ -5,7 +5,7 @@
   "category": "wall",
   "place": "wall",
   "size": [24, 32],
-  "anchor": [12, 17],
+  "anchor": [12, 16],
   "colors": { "K": "#2B1A3A", "A": "#F5C842", "B": "#C99A2E", "C": "#BFE6FA", "D": "#FFFFFF", "E": "#9CCBE8" },
   "rows": [
     "..........KK............",

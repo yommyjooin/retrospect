@@ -130,7 +130,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `guitar` 통기타 — 작은 소품
 - `lantern` 캠핑 랜턴 — 조명, 탁자 위
 - `armchair` 민트 안락의자 — 가구
-- `record-player` 턴테이블 — 작은 소품, 탁자 위
+- `record-player` 하늘색 턴테이블 — 작은 소품, 탁자 위
 - `teddy` 리본 곰 인형 — 작은 소품
 
 ### 묶음 3 (2026-12-26)
@@ -197,7 +197,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `sailboat` 돛단배 — 걸기. 공개 후 해가 뜨고 깃발이 오른다
 - `suitcase` 여행 가방 — 담기. 가로로 세 칸. 공개 후 가방이 열린다
 - `wallpaper-tartan` 초록 격자 벽지 — 벽지
-- `curtain-forest` 숲색 별 커튼 — 커튼
+- `curtain-forest` 숲색 점무늬 커튼 — 커튼
 - `window-village` 눈 오는 마을 창 — 창밖 풍경
 - `rug-star` 별 러그 — 바닥
 - `fireplace` 벽돌 벽난로 — 가구, 불빛
