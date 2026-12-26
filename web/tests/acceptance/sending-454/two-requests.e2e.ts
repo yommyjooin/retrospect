@@ -6,13 +6,21 @@ import {
   B2,
   Q1,
   Q2,
+  Q3,
   ROW_DELETE,
   ROW_EDIT,
+  ROW_LEAVE_AGAIN,
+  ROW_PRIVATE,
+  T_YEAR_END,
   chooseAction,
+  cover,
   diaryAnswer,
+  openActions,
   openDiary,
+  privateSheet,
   yearEnd,
 } from "../diary/helpers";
+import { otpField } from "../auth-late-check/helpers";
 import { q, type FakeApi } from "../flow-02/fake-api";
 import { openSheet, openYard } from "../flow-02/helpers";
 import { installLinkBefore, openDeleteWindow } from "../madang-delete/fixtures";
@@ -20,14 +28,19 @@ import {
   ALREADY_BAND,
   answerElsewhere,
   browserBack,
+  installBeforeWithLogin,
+  leaveAgainIn,
   mineRow,
   newRow,
+  phoneLoginFromLeave,
   privateConfirmSheet,
   privateMineRow,
   toPrivateIn,
   toastExactly,
 } from "../my-answer/helpers";
 import {
+  AGAIN,
+  E401,
   E404,
   E500,
   EDIT,
@@ -382,4 +395,298 @@ for (const first of [
     await expect(toastExactly(page, REMOVE.done)).toBeVisible();
     await expect(REMOVE.scope(page)).toHaveCount(0);
     await expect(diaryAnswer(page, Q2)).toHaveCount(0);
+  });
+
+// ----- 다시 남기기가 낀 짝(#454 QA qx): 첫 응답 뒤에도 둘째는 보내는 중이고, 다시 눌러도 요청이 늘지 않는다 -----
+
+interface Step {
+  s: Send;
+  /** 누르기까지 하고, 나간 답 요청이 하나 늘어난다 */
+  send: (page: Page) => Promise<void>;
+  /** 첫째일 때: 다른 답을 고를 수 있는 곳까지 나온다 */
+  leave: (page: Page) => Promise<void>;
+  /** 둘째일 때: 아직 보내는 중이고, 다시 눌러 본다 */
+  stillSending: (page: Page) => Promise<void>;
+}
+
+async function busyAndPressed(page: Page, s: Send): Promise<void> {
+  await expectBusy(page, s);
+  for (const way of WAYS) await press(page, busyButton(page, s), way);
+  await letFramesPass(page);
+  await expectBusy(page, s);
+}
+
+const back = (times: number) => async (page: Page) => {
+  for (let i = 0; i < times; i += 1) {
+    await browserBack(page);
+    await letFramesPass(page);
+  }
+  await expect(writer(page)).toHaveCount(0);
+};
+
+/** 마당: 질문 0은 보이는 답, 1은 나만 보는 답, 2는 보이는 답 */
+const YARD: Record<"again" | "private" | "delete", Step> = {
+  again: {
+    s: AGAIN,
+    send: async (page) => {
+      await privateMineRow(page, q(1)).click();
+      await leaveAgainIn(page).click();
+    },
+    leave: back(1),
+    stillSending: (page) => busyAndPressed(page, AGAIN),
+  },
+  private: {
+    s: TO_PRIVATE,
+    send: async (page) => {
+      await mineRow(page, q(0)).click();
+      await toPrivateIn(page).click();
+      await idleButton(page, TO_PRIVATE).click();
+    },
+    leave: back(2),
+    stillSending: (page) => busyAndPressed(page, TO_PRIVATE),
+  },
+  delete: {
+    s: REMOVE,
+    send: async (page) => {
+      await mineRow(page, q(0)).click();
+      await openDeleteWindow(page);
+      await idleButton(page, REMOVE).click();
+    },
+    leave: back(2),
+    stillSending: (page) => busyAndPressed(page, REMOVE),
+  },
+};
+
+/** 다이어리의 나만 보기는 가운데 창이다(#483) */
+const DIARY_PRIVATE: Send = { ...TO_PRIVATE, scope: privateSheet };
+
+/** 메뉴의 창은 시즌 안 화면과 함께 닫힌다. 그 시즌을 다시 연다 */
+async function backIntoSeason(page: Page): Promise<void> {
+  await browserBack(page);
+  await cover(page, T_YEAR_END).click();
+  await expect(diaryAnswer(page, Q1)).toBeVisible();
+}
+
+const DIARY: Record<"again" | "private" | "delete", Step> = {
+  again: {
+    s: AGAIN,
+    send: (page) => chooseAction(page, Q3, ROW_LEAVE_AGAIN),
+    leave: () => Promise.resolve(),
+    // 메뉴에는 보내는 중 단추가 없다. 다시 골라도 요청이 늘지 않는 것만 본다
+    stillSending: async (page) => {
+      const menu = await openActions(page, Q3);
+      const row = menu.getByRole("menuitem", { name: /^다시 남기/ });
+      if ((await row.count()) > 0) await press(page, row, "finger");
+      await letFramesPass(page);
+    },
+  },
+  private: {
+    s: DIARY_PRIVATE,
+    send: async (page) => {
+      await chooseAction(page, Q1, ROW_PRIVATE);
+      await idleButton(page, DIARY_PRIVATE).click();
+    },
+    leave: backIntoSeason,
+    stillSending: (page) => busyAndPressed(page, DIARY_PRIVATE),
+  },
+  delete: {
+    s: REMOVE,
+    send: async (page) => {
+      await chooseAction(page, Q1, ROW_DELETE);
+      await idleButton(page, REMOVE).click();
+    },
+    leave: backIntoSeason,
+    stillSending: (page) => busyAndPressed(page, REMOVE),
+  },
+};
+
+const PLACES = [
+  {
+    place: "yard",
+    steps: YARD,
+    arrive: async (page: Page) => {
+      await installLinkBefore(page, {
+        mine: [
+          { question: 0, body: MY_Q0 },
+          { question: 1, body: MY_Q1, is_private: true },
+          { question: 2, body: SECOND },
+        ],
+      });
+      await openYard(page);
+      await openSheet(page);
+    },
+  },
+  {
+    place: "diary",
+    steps: DIARY,
+    arrive: async (page: Page) => {
+      await openDiary(page, { seasons: [yearEnd()] });
+    },
+  },
+];
+
+for (const { place, steps, arrive } of PLACES)
+  for (const [one, two] of [
+    ["again", "delete"],
+    ["again", "private"],
+    ["private", "again"],
+  ] as const)
+    for (const outcome of ["server", "cut"] as const)
+      test(`${place}_${one}_${outcome === "server" ? "success" : "cut"}_leaves_the_${two}_sent_after_it_sending`, async ({
+        page,
+      }) => {
+        const [first, second] = [steps[one], steps[two]];
+        await arrive(page);
+        const held = await wireEach(page);
+        await first.send(page);
+        await sentCount(held, 1);
+        await first.leave(page);
+        await second.send(page);
+        await sentCount(held, 2);
+        await second.stillSending(page);
+        expect(held, "처음부터 하나만 보낸다").toHaveLength(2);
+        const got = answerEnds(page, outcome);
+        held[0]?.release(outcome);
+        await got;
+        await expect(
+          line(page, outcome === "server" ? first.s.done : first.s.unsure),
+        ).toBeVisible();
+        await second.stillSending(page);
+        expect(held, "다시 보내지 않는다").toHaveLength(2);
+        held[1]?.release();
+        await expect(toastExactly(page, second.s.done)).toBeVisible({
+          timeout: 15_000,
+        });
+        expect(held).toHaveLength(2);
+      });
+
+test("first_answer_that_ends_after_the_session_expired_leaves_the_second_sending_after_login", async ({
+  page,
+}) => {
+  const api = await installBeforeWithLogin(page, { loggedIn: true });
+  await openYard(page);
+  await openSheet(page);
+  const held = await wireEach(page);
+  for (const [i, body] of [
+    [0, NEW_BODY],
+    [2, SECOND],
+  ] as const) {
+    await newRow(page, q(i)).click();
+    await paper(page).fill(body);
+    await idleButton(page, NEW).click();
+    if (i === 0) {
+      await sentCount(held, 1);
+      await browserBack(page);
+      await expect(writer(page)).toHaveCount(0);
+    }
+  }
+  await sentCount(held, 2);
+  // 세션이 끝나 둘째가 401이고, 로그인하면 둘째를 이어 보낸다
+  api.loggedIn = false;
+  held[1]?.release(E401);
+  await phoneLoginFromLeave(page);
+  await sentCount(held, 3);
+  const got = answerEnds(page, "server");
+  held[0]?.release();
+  await got;
+  await letFramesPass(page);
+  await expect(otpField(page), "시트가 응답까지 남는다").toBeVisible();
+  await expect(paper(page)).toHaveValue(SECOND);
+  await expect(paper(page)).not.toBeEditable();
+  expect(held).toHaveLength(3);
+  held[2]?.release();
+  await expect(toastExactly(page, NEW.done)).toBeVisible();
+  await expect(writer(page)).toHaveCount(0);
+  expect(api.mineFor(q(2))?.body).toBe(SECOND);
+  expect(held).toHaveLength(3);
+});
+
+// ----- 같은 답의 두 번째 쓰기는 보내지 않는다(메뉴의 나만 보기·지우기·다시 남기기). 고치기의 다시 열기는 위 `opened_again` 시험 -----
+
+const EDIT_STEP: Step = {
+  s: EDIT,
+  send: async (page) => {
+    await chooseAction(page, Q1, ROW_EDIT);
+    await paper(page).fill(EDITED);
+    await idleButton(page, EDIT).click();
+  },
+  leave: async (page) => {
+    await browserBack(page);
+    await expect(paper(page)).toHaveCount(0);
+  },
+  stillSending: (page) => busyAndPressed(page, EDIT),
+};
+
+for (const { id, step, question, same, others } of [
+  {
+    id: "edit",
+    step: EDIT_STEP,
+    question: Q1,
+    same: null,
+    others: [ROW_PRIVATE, ROW_DELETE],
+  },
+  {
+    id: "private",
+    step: DIARY.private,
+    question: Q1,
+    same: ROW_PRIVATE,
+    others: [ROW_DELETE],
+  },
+  {
+    id: "delete",
+    step: DIARY.delete,
+    question: Q1,
+    same: ROW_DELETE,
+    others: [ROW_PRIVATE],
+  },
+  {
+    id: "again",
+    step: DIARY.again,
+    question: Q3,
+    same: ROW_LEAVE_AGAIN,
+    others: [ROW_DELETE],
+  },
+])
+  test(`diary_menu_of_an_answer_whose_${id}_is_sending_sends_nothing_and_works_after_it_ends`, async ({
+    page,
+  }) => {
+    await openDiary(page, { seasons: [yearEnd()] });
+    const held = await wireEach(page);
+    await step.send(page);
+    await sentCount(held, 1);
+    await step.leave(page);
+    const windows = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    for (const name of others) {
+      const menu = await openActions(page, question);
+      const row = menu.getByRole("menuitem", { name });
+      await expect(row).toBeVisible();
+      for (const way of WAYS)
+        if (await row.isVisible()) await press(page, row, way);
+      await letFramesPass(page);
+      await expect(windows, `${name}: 창을 열지 않는다`).toHaveCount(0);
+      expect(held, `${name}: 보내지 않는다`).toHaveLength(1);
+      if (await menu.isVisible()) await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+    }
+    if (same !== null) {
+      // 같은 쓰기를 다시 고르면 막혀 있거나 보내는 중 모양의 창이다. 어느 쪽이든 보내지 않는다
+      const menu = await openActions(page, question);
+      await press(page, menu.getByRole("menuitem", { name: same }), "finger");
+      await letFramesPass(page);
+      if ((await windows.count()) > 0) await busyAndPressed(page, step.s);
+      expect(held, `${same}: 보내지 않는다`).toHaveLength(1);
+      if (await menu.isVisible()) await page.keyboard.press("Escape");
+    }
+    const got = answerEnds(page, "cut");
+    held[0]?.release("cut");
+    await got;
+    await expect(line(page, step.s.unsure)).toBeVisible();
+    if ((await windows.count()) > 0) {
+      await page.keyboard.press("Escape");
+      await expect(windows).toHaveCount(0);
+    }
+    await chooseAction(page, question, ROW_DELETE);
+    await idleButton(page, REMOVE).click();
+    await sentCount(held, 2);
+    expect(held[1]?.method).toBe("DELETE");
   });

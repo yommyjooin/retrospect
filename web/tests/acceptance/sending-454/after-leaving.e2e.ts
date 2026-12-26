@@ -1,6 +1,7 @@
 // 화면을 떠난 뒤에 온 답 요청의 결과(#454 QA 2·3·4·5). 명세: 03-answer.md "보내는 중의 뒤로"와 거절 줄.
 // 늦은 결과는 사람을 다른 곳으로 옮기지 않고, 온 때 있는 화면에 한 번만 말하고, 다른 계정에게는 말하지 않는다.
 import { expect, test, type Page } from "@playwright/test";
+import { installBeacon } from "../analytics/helpers";
 import { settle, trackApi } from "../auth-late-check/helpers";
 import {
   B_TITLE,
@@ -22,16 +23,19 @@ import {
   ROW_DELETE,
   ROW_EDIT,
   ROW_LEAVE_AGAIN,
+  ROW_PRIVATE,
   T_SOLO,
   T_YEAR_END,
   chooseAction,
   cover,
+  diaryAnswer,
   openDiary,
+  privateSheet,
   solo,
   tabItem,
   yearEnd,
 } from "../diary/helpers";
-import { q } from "../flow-02/fake-api";
+import { CODE_NORMAL as CODE, q } from "../flow-02/fake-api";
 import { phoneLogin } from "../flow-01c/helpers";
 import { watch } from "../login-change/helpers";
 import { logoutRow, logoutSheet, sheetConfirm } from "../more-logout/helpers";
@@ -60,12 +64,15 @@ import {
   writer,
   type HeldAnswer,
   type Outcome,
+  type Send,
   type Wire,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const MORE = "/more";
+/** 다이어리의 나만 보기는 가운데 창이다(#483) */
+const DIARY_PRIVATE: Send = { ...TO_PRIVATE, scope: privateSheet };
 const SECOND = "둘째 답에 이어 쓴 귤 이야기";
 /** 답 요청의 결과를 말하는 어떤 글이든 */
 const TOLD = {
@@ -395,6 +402,161 @@ test("a_late_result_waits_until_the_toast_of_that_screen_ends", async ({
   await expect(toastExactly(page, EDIT.unsure)).toBeVisible();
 });
 
+/** 앱 안 이동(문서를 새로 열지 않음)으로 이 주소를 연다. 그 화면에 닿는 길마다 단추가 달라 링크 하나로 간다 */
+async function goInApp(page: Page, path: string): Promise<void> {
+  await page.evaluate((href) => {
+    (window as unknown as { __same454: boolean }).__same454 = true;
+    const a = document.createElement("a");
+    a.href = href;
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }, path);
+  await expect.poll(() => decodeURI(pathname(page))).toBe(path);
+  await letFramesPass(page);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __same454?: boolean }).__same454,
+    ),
+    "같은 문서다",
+  ).toBe(true);
+}
+
+/** 메뉴에서 연 창으로 보내고, 뒤로 나가 시즌 목록에 있다 */
+async function sendFromMenuThenBack(
+  page: Page,
+  held: HeldAnswer[],
+  question: string,
+  row: string,
+  s: Send,
+): Promise<void> {
+  const before = held.length;
+  await chooseAction(page, question, row);
+  await idleButton(page, s).click();
+  await expect.poll(() => held.length).toBe(before + 1);
+  await browserBack(page);
+  await expect(cover(page, T_YEAR_END)).toBeVisible();
+}
+
+/** 나만 보기와 지우기를 보내고 시즌 목록에 있다 */
+async function privateAndDeleteSent(page: Page): Promise<HeldAnswer[]> {
+  await openDiary(page, { seasons: [yearEnd(), solo()] });
+  const held = await wireEach(page);
+  await sendFromMenuThenBack(page, held, Q1, ROW_PRIVATE, DIARY_PRIVATE);
+  await cover(page, T_YEAR_END).click();
+  await sendFromMenuThenBack(page, held, Q2, ROW_DELETE, REMOVE);
+  return held;
+}
+
+for (const screen of [
+  { id: "season_list_of_the_diary", path: DIARY_PATH },
+  { id: "another_season_of_the_diary", path: null },
+  { id: "season_tab", path: "/seasons" },
+  { id: "new_season", path: "/seasons/new" },
+  { id: "yard", path: `/i/${CODE}` },
+  { id: "more", path: MORE },
+  { id: "profile_edit", path: "/more/profile" },
+  { id: "account_delete", path: "/more/delete" },
+  { id: "my_azit", path: "/azit" },
+  { id: "azit_of_another", path: "/azit/솔방울" },
+])
+  test(`failed_make_private_and_failed_delete_are_both_told_once_on_${screen.id}`, async ({
+    page,
+  }) => {
+    const held = await privateAndDeleteSent(page);
+    if (screen.path === null) {
+      await cover(page, T_SOLO).click();
+      await expect(diaryAnswer(page, QS1)).toBeVisible();
+    } else if (screen.path !== DIARY_PATH) await goInApp(page, screen.path);
+    const at = page.url();
+    await stopClock(page);
+    await landHeld(page, held[0], E500);
+    await landHeld(page, held[1], "cut");
+    const [first, next] = [TO_PRIVATE.failed, REMOVE.unsure];
+    await expect(toastExactly(page, first)).toBeVisible();
+    await expect(toastExactly(page, next)).toHaveCount(0);
+    await untilGone(page, first);
+    await page.clock.runFor(500);
+    await expect(toastExactly(page, next)).toBeVisible();
+    await untilGone(page, next);
+    expect(page.url(), "이동하지 않는다").toBe(at);
+    const seen = await watch(page, { 다시: `${first}|${next}` });
+    await page.clock.resume();
+    if (screen.path !== DIARY_PATH) await goInApp(page, DIARY_PATH);
+    await page.clock.runFor(10_000);
+    await letFramesPass(page);
+    expect(seen(), "다시 말하지 않는다").toEqual([]);
+  });
+
+test("failed_make_private_then_saved_edit_of_another_answer_are_both_told_on_more", async ({
+  page,
+}) => {
+  await openDiary(page, { seasons: [yearEnd()] });
+  const held = await wireEach(page);
+  await sendFromMenuThenBack(page, held, Q1, ROW_PRIVATE, DIARY_PRIVATE);
+  await cover(page, T_YEAR_END).click();
+  await leaveForMore(page, held, [[Q2, SECOND]]);
+  await stopClock(page);
+  await landHeld(page, held[0], E500);
+  await landHeld(page, held[1], "server");
+  await expect(toastExactly(page, TO_PRIVATE.failed)).toBeVisible();
+  await untilGone(page, TO_PRIVATE.failed);
+  await page.clock.runFor(500);
+  await expect(toastExactly(page, EDIT.done)).toBeVisible();
+});
+
+for (const s of [TO_PRIVATE, REMOVE])
+  for (const e of [
+    { id: "server_error", outcome: E500, text: s.failed },
+    { id: "cut", outcome: "cut", text: s.unsure },
+  ] as const)
+    test(`yard_${s.id}_${e.id}_after_leaving_the_yard_is_told_on_the_season_tab`, async ({
+      page,
+    }) => {
+      await s.arrive(page);
+      const held = await wireEach(page);
+      await idleButton(page, s).click();
+      await expect.poll(() => held.length).toBe(1);
+      await browserBack(page);
+      await browserBack(page);
+      await expect(writer(page)).toHaveCount(0);
+      await goInApp(page, "/seasons");
+      const said = await countSaid(page, e.text);
+      const got = answerEnds(page, e.outcome);
+      held[0]?.release(e.outcome);
+      await got;
+      await expect(toastExactly(page, e.text)).toBeVisible();
+      expect(pathname(page)).toBe("/seasons");
+      await letFramesPass(page);
+      expect(await said()).toBe(1);
+    });
+
+// 웹 첫 주소는 문서를 새로 열 수 있다(방문 분석이 켜진 빌드, docs/ops/analytics.md)
+for (const analytics of [false, true])
+  test(`unauthorized_while_another_toast_is_up_is_told_on_the_first_screen${analytics ? "_with_analytics_on" : ""}`, async ({
+    page,
+  }) => {
+    if (analytics) await installBeacon(page);
+    const api = await openDiary(page, { seasons: [yearEnd()] });
+    const held = await wireEach(page);
+    await leaveForMore(page, held, [
+      [Q1, EDITED],
+      [Q2, SECOND],
+    ]);
+    await stopClock(page);
+    await landHeld(page, held[0], "server");
+    await expect(toastExactly(page, EDIT.done)).toBeVisible();
+    api.loggedIn = false;
+    const got = answerEnds(page, E401);
+    held[1]?.release(E401);
+    await got;
+    await slowly(page, () => expect(phoneLogin(page)).toBeVisible());
+    await expect(toastExactly(page, EDIT.failed)).toBeVisible();
+    await expect(toastExactly(page, EDIT.done), "앞 로그인의 글").toHaveCount(
+      0,
+    );
+  });
+
 for (const how of ["reload", "logout"] as const)
   test(`a_result_still_waiting_is_thrown_away_after_${how}`, async ({
     page,
@@ -430,6 +592,10 @@ for (const how of ["reload", "logout"] as const)
     } else {
       await sheetConfirm(page).click();
       await slowly(page, () => expect(phoneLogin(page)).toBeVisible());
+      await expect(
+        toastExactly(page, EDIT.done),
+        "떠 있던 글도 버린다",
+      ).toHaveCount(0);
     }
     await page.clock.resume();
     if (how === "logout") await logInAsB(page, acc);
