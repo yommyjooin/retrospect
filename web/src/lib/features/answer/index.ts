@@ -2,7 +2,7 @@
 export { drafts, onDraftsLogin } from './drafts';
 export type { DraftsLogin } from './drafts';
 export { draftExpired } from './draft';
-export { sendAnswer, loadMyAnswers, isBlankAnswer, upsertAnswer, writerModeOf, doneNotice } from './hang';
+export { sendAnswer, loadMyAnswers, isBlankAnswer, isUnsure, upsertAnswer, writerModeOf, doneNotice } from './hang';
 export type { AnswerAction, AnswerResult, OwnAnswer, WriterMode } from './hang';
 export { summaryHasNewAnswers } from './pending-wire';
 export { loadSeasonAnswers, readingOrder, peopleOrder } from './read';

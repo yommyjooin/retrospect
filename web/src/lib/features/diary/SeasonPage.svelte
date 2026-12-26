@@ -15,7 +15,7 @@
   남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다(코드는 /me/diary 응답에 있다). 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -57,7 +57,14 @@
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number } | null>(null);
 	let toastKey = 0;
+	/** 이 화면이 아직 있다. 뒤로 나간 사이 온 결과는 시즌 목록 화면이 보인다(`diary.notice`, #454) */
+	let alive = true;
+	onDestroy(() => (alive = false));
 	function say(text: string) {
+		if (!alive) {
+			diary.notice = text;
+			return;
+		}
 		toastKey += 1;
 		toast = { text, key: toastKey };
 	}
@@ -118,6 +125,11 @@
 	type Overlay = { kind: 'private' | 'delete'; id: string; fromWriter?: boolean };
 	let overlay = $state<Overlay | null>(null);
 	let busy = $state(false);
+	/** 보내는 중이거나 보내기 전 기다리는 답(그 답의 글쓰기·창만 막는다: 앞 답의 응답을 기다리는 사이 다른 답은 고칠 수 있다, #454) */
+	let busyId = $state<string | null>(null);
+	/** 답 요청이 서버로 나가 응답·시간 제한을 기다리는 중이다. 그 요청의 `busyId`와 누른 일 */
+	let inflight = $state<{ id: string; kind: 'edit' | 'save_private' | 'make_private' | 'leave_again' | 'delete' } | null>(null);
+	const busyOn = (id: string | undefined) => busy && busyId !== null && busyId === id;
 	let sheetFailure = $state<string | null>(null);
 
 	const target = $derived<Found | null>(overlay ? findAnswer(diary.seasons, overlay.id) : null);
@@ -161,7 +173,13 @@
 	type WriterInit = { found: Found; body: string };
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
+	/** 실패 띠의 글(응답을 받지 못한 때 "…확인하지 못했어요"). `null`이면 글쓰기 모양별 지금 문장 */
+	let failedText = $state<string | null>(null);
 	const writerOpen = $derived(page.state.writer !== undefined && writer !== null);
+	const sendingOn = (id: string | undefined) => busyOn(id) && inflight !== null && inflight.id === id;
+	/** 열린 글쓰기의 답이 보내는 중(또는 기다리는 중)이다. 다른 답의 글쓰기는 글을 받고 ×도 된다 */
+	const writerBusy = $derived(writerOpen && busyOn(writer?.found.answer.id));
+	const writerSending = $derived(writerOpen && sendingOn(writer?.found.answer.id));
 	// 글쓰기가 닫혔는데 초점이 문서 바탕으로 떨어졌다(열었던 메뉴 줄이 사라졌다): 그 답의 ⋯로 돌려준다(#293)
 	let wasWriterOpen = false;
 	let lastWriterAnswer = '';
@@ -255,17 +273,28 @@
 	}
 
 	/** 결과 하나를 다룬다 */
-	function settle(res: ActionResult, ok: (r: Extract<ActionResult, { kind: 'done' }>) => void, failed: () => void) {
+	function settle(
+		res: ActionResult,
+		ok: (r: Extract<ActionResult, { kind: 'done' }>) => void,
+		failed: (unsure: boolean) => void
+	) {
 		if (res.kind === 'done') ok(res);
 		else if (res.kind === 'login') onunauthorized();
 		else if (res.kind === 'refused') refused(res.code);
-		else failed();
+		else failed(res.unsure);
 	}
 
-	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string) {
+	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string, kind: NonNullable<typeof inflight>['kind']) {
 		busy = true;
+		busyId = id;
+		inflight = { id, kind };
 		const res = await patchDiaryAnswer(id, p, before);
-		busy = false;
+		// 더 늦게 나간 다른 답의 요청이 쥔 값은 풀지 않는다
+		if (busyId === id) {
+			busy = false;
+			busyId = null;
+		}
+		if (inflight?.id === id) inflight = null;
 		return res;
 	}
 
@@ -284,66 +313,82 @@
 
 	/** 다시 남기기: 확인 없이 바로 보낸다. 실패하면 토스트 */
 	async function leaveAgain(t: Found) {
-		if (busy) return;
-		const res = await run(t.answer.id, { is_private: false }, t.answer.body);
+		if (busyOn(t.answer.id)) return;
+		const res = await run(t.answer.id, { is_private: false }, t.answer.body, 'leave_again');
 		settle(
 			res,
 			(r) => {
 				diary.patch(t.answer.id, { body: r.body, isPrivate: r.isPrivate });
 				say(answerMessages.leftAgain);
 			},
-			() => say(messages.leaveAgainFailed)
+			(unsure) => say(unsure ? answerMessages.unsureSave : messages.leaveAgainFailed)
 		);
 	}
 
 	async function confirmPrivate() {
 		const t = target;
-		if (!t || busy) return;
+		if (!t || busyOn(t.answer.id)) return;
 		const fromWriter = overlay?.fromWriter === true;
 		sheetFailure = null;
-		const res = await run(t.answer.id, { is_private: true }, t.answer.body);
+		const res = await run(t.answer.id, { is_private: true }, t.answer.body, 'make_private');
+		// 응답 전에 창이 닫혔을 수 있다(뒤로, #454): 이 창이 그 답의 창으로 아직 열려 있을 때만 창을 닫고 글쓰기를 닫는다
+		const windowOpen = () => alive && overlay?.kind === 'private' && overlay.id === t.answer.id;
 		settle(
 			res,
 			(r) => {
 				diary.patch(t.answer.id, { body: r.body, isPrivate: r.isPrivate });
-				closeOverlay();
-				if (fromWriter) closeWriter();
+				if (windowOpen()) closeOverlay();
+				if (fromWriter && writerOpen && writer?.found.answer.id === t.answer.id) closeWriter();
 				say(answerMessages.madePrivate);
 			},
-			() => (sheetFailure = messages.privateFailed)
+			(unsure) => {
+				const line = unsure ? messages.privateUnsure : messages.privateFailed;
+				if (windowOpen()) sheetFailure = line;
+				else say(line);
+			}
 		);
 	}
 
 	async function confirmDelete() {
 		const t = target;
-		if (!t || busy) return;
+		if (!t || busyOn(t.answer.id)) return;
 		sheetFailure = null;
 		busy = true;
+		busyId = t.answer.id;
+		const done = () => {
+			if (busyId === t.answer.id) {
+				busy = false;
+				busyId = null;
+			}
+		};
 		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
 		const ready = await judge.ready();
 		if (ready.kind === 'stale') {
-			busy = false;
+			done();
 			return;
 		}
 		if (ready.kind === 'login') {
-			busy = false;
+			done();
 			closeOverlay();
 			onunauthorized();
 			return;
 		}
 		if (ready.kind === 'stay') {
-			busy = false;
+			done();
 			sheetFailure = ready.failure;
 			return;
 		}
+		inflight = { id: t.answer.id, kind: 'delete' };
 		const res = await deleteDiaryAnswer(t.answer.id);
-		busy = false;
+		if (inflight?.id === t.answer.id) inflight = null;
+		done();
+		const windowOpen = () => alive && overlay?.kind === 'delete' && overlay.id === t.answer.id;
 		settle(
 			res,
 			() => {
 				const last = t.season.answers.length === 1;
 				diary.remove(t.answer.id);
-				closeOverlay();
+				if (windowOpen()) closeOverlay();
 				say(messages.deleted);
 				// 그 시즌의 마지막 답이면 시즌 줄이 없어진다: 토스트와 함께 시즌 목록 화면으로
 				if (last) {
@@ -351,7 +396,11 @@
 					toList(false);
 				}
 			},
-			() => (sheetFailure = messages.deleteFailed)
+			(unsure) => {
+				const line = unsure ? messages.deleteUnsure : messages.deleteFailed;
+				if (windowOpen()) sheetFailure = line;
+				else say(line);
+			}
 		);
 	}
 
@@ -365,34 +414,46 @@
 	async function wroteDone(found: Found, r: { body: string; isPrivate: boolean }, text: string) {
 		await (await drafts()).discard({ code: DRAFT_CODE, questionId: found.answer.questionId });
 		diary.patch(found.answer.id, r);
-		closeWriter();
+		// 응답 전에 뒤로 나갔다면(그 사이 다른 답의 글쓰기를 열었을 수 있다) 열린 글쓰기를 닫지 않는다(#454)
+		if (writerOpen && writer?.found.answer.id === found.answer.id) closeWriter();
 		say(text);
 	}
 
 	async function hang(body: string) {
 		const w = writer;
-		if (!w || busy) return;
+		if (!w || busyOn(w.found.answer.id)) return;
 		failedBand = false;
+		failedText = null;
 		const { found } = w;
 		const done = writerMode === 'private' ? answerMessages.savedPrivate : answerMessages.releft;
-		const res = await run(found.answer.id, { body }, found.answer.body);
-		settle(res, (r) => void wroteDone(found, r, done), () => (failedBand = true));
+		const res = await run(found.answer.id, { body }, found.answer.body, writerMode === 'private' ? 'save_private' : 'edit');
+		settle(res, (r) => void wroteDone(found, r, done), (unsure) => writerFailed(found.answer.id, unsure));
 	}
 
 	async function leaveAgainFromWriter(body: string) {
 		const w = writer;
-		if (!w || busy) return;
+		if (!w || busyOn(w.found.answer.id)) return;
 		failedBand = false;
+		failedText = null;
 		const { found } = w;
 		// 지난 시즌은 본문을 고칠 수 없다(409 season_past): 본문 없이 {is_private: false}만 보낸다. 보이는 글은 서버의 내 답이다(#293)
-		const res = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body);
-		settle(res, (r) => void wroteDone(found, r, answerMessages.leftAgain), () => (failedBand = true));
+		const res = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body, 'leave_again');
+		settle(res, (r) => void wroteDone(found, r, answerMessages.leftAgain), (unsure) => writerFailed(found.answer.id, unsure));
+	}
+
+	/** 글쓰기에서 보낸 일이 하지 못했다: 그 글쓰기가 열려 있으면 띠, 뒤로 나갔거나 다른 답의 글쓰기를 열었으면 토스트(#454). 열린 다른 글쓰기는 건드리지 않는다 */
+	function writerFailed(id: string, unsure: boolean) {
+		const line = unsure ? answerMessages.unsureSave : answerMessages.failedSave;
+		if (writerOpen && writer?.found.answer.id === id) {
+			failedText = unsure ? line : null;
+			failedBand = true;
+		} else say(line);
 	}
 
 	/** 글쓰기 아래 "나만 보기로 바꾸기": 마지막 보이는 답이면 토스트, 아니면 확인 창 */
 	function privateFromWriter() {
 		const f = writerFound();
-		if (!f || busy) return;
+		if (!f || busyOn(f.answer.id)) return;
 		if (isLastVisible(f.season, f.answer)) say(messages.lastVisible);
 		else openOverlay('private', f.answer.id, true);
 	}
@@ -488,7 +549,8 @@
 	{#if overlay.kind === 'private'}
 		<PrivateWindow
 			extra={keepsakeExtra}
-			{busy}
+			busy={busyOn(overlay.id)}
+			sending={sendingOn(overlay.id)}
 			revealed={target.season.revealed}
 			failure={sheetFailure}
 			onconfirm={() => void confirmPrivate()}
@@ -499,7 +561,8 @@
 		<DeleteWindow
 			line={judge.line}
 			extra={judge.extra}
-			{busy}
+			busy={busyOn(overlay.id)}
+			sending={sendingOn(overlay.id)}
 			failure={sheetFailure}
 			onconfirm={() => void confirmDelete()}
 			onclose={closeOverlay}
@@ -523,7 +586,10 @@
 			baseAnswerId={writer.found.answer.id}
 			mode={writerMode}
 			failed={failedBand}
-			{busy}
+			failedText={failedText}
+			busy={writerBusy}
+			sending={writerSending}
+			busyKind={writerBusy && inflight ? (inflight.kind === 'delete' ? null : inflight.kind) : null}
 			noSwitch={writer.found.season.isSolo}
 			closed={writerClosed}
 			past={writerPast}

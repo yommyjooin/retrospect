@@ -7,6 +7,7 @@
   - 이 화면은 초대 코드 요청을 하지 않고, 남의 답·닉네임·개수를 받지도 그리지도 않는다. 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
@@ -33,10 +34,15 @@
 	}
 
 	// 열릴 때(그리기 전): 다른 화면이 남긴 토스트를 보이고, 시즌 안 화면에서 돌아오는 길이면 받은 목록을 쓰고 아니면 처음부터 받는다
-	if (diary.notice !== null) {
-		say(diary.notice);
-		diary.notice = null;
-	}
+	// 뒤로 나간 사이 온 결과도 이 한 곳에서 보인다(#454): 값이 생기면 한 번 보이고 지운다
+	$effect(() => {
+		const text = diary.notice;
+		if (text === null) return;
+		untrack(() => {
+			say(text);
+			diary.notice = null;
+		});
+	});
 	void diary.enterList().then(settled);
 	// 시즌 줄을 누르기 전에 시즌 안 화면 덩어리를 받아 둔다
 	warmSeasonPage();

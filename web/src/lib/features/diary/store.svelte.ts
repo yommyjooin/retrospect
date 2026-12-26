@@ -39,7 +39,7 @@ class DiaryStore {
 	/** 답 동작 메뉴가 열려 있다(뒤로 가기는 메뉴만 닫는다, AnswerMenu) */
 	menuOpen = false;
 	/** 다른 화면으로 넘어가며 남긴 토스트 한 줄(시즌 목록 화면이 한 번 보이고 지운다) */
-	notice: string | null = null;
+	notice = $state<string | null>(null);
 	/** 처음부터 다시 받을 때마다 올린다. 늦게 온 옛 응답을 버린다 */
 	private generation = 0;
 	/**

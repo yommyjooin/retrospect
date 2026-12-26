@@ -6,11 +6,14 @@
   - "내리기"·"보관"은 쓰지 않는다(12-04).
 -->
 <script lang="ts">
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { messages } from './messages';
 
 	type Props = {
 		busy: boolean;
+		/** 답 요청이 나가 응답을 기다리는 중(#454): 닫기 ×·"그대로 두기"·가림막·Esc가 아무 일도 하지 않는다 */
+		sending?: boolean;
 		onconfirm: () => void;
 		onclose: () => void;
 		/** 공개 후(#201 6-4): 공개 후 설명 문장 */
@@ -19,7 +22,13 @@
 		failure?: string | null;
 	};
 
-	let { busy, onconfirm, onclose, revealed = false, failure = null }: Props = $props();
+	let { busy, sending = false, onconfirm, onclose: close, revealed = false, failure = null }: Props = $props();
+
+	/** 닫는 길(×·그대로 두기·가림막·Esc)은 이 하나다. 보내는 중에는 아무 일도 없다 */
+	function onclose() {
+		if (sending) return;
+		close();
+	}
 
 	function confirm() {
 		if (busy) return;
@@ -27,14 +36,14 @@
 	}
 </script>
 
-<Sheet title={messages.privateTitle} size="fit" {onclose}>
+<Sheet title={messages.privateTitle} size="fit" {onclose} closeDisabled={sending}>
 	<div class="fit">
 		<p class="lead">{revealed ? messages.privateDescAfter : messages.privateDesc}</p>
 		{#if failure}<p class="fail" role="alert">{failure}</p>{/if}
-		<button type="button" class="btn primary" class:pressed={busy} aria-disabled={busy} onclick={confirm}
-			>{messages.privateConfirm}</button
+		<button type="button" class="btn primary" class:pressed={busy} aria-busy={busy || undefined} aria-disabled={busy} onclick={confirm}
+			>{#if busy}{messages.makingPrivate}<PixelDots small />{:else}{messages.privateConfirm}{/if}</button
 		>
-		<button type="button" class="btn line" onclick={onclose}>{messages.privateKeep}</button>
+		<button type="button" class="btn line" aria-disabled={sending || undefined} onclick={onclose}>{messages.privateKeep}</button>
 	</div>
 </Sheet>
 

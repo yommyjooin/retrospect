@@ -42,6 +42,8 @@ export class YardData {
 	#inflight = $state.raw<{ readonly ticket: string; readonly promise: Promise<boolean> } | null>(null);
 	/** 가장 늦게 나간 `refresh`의 순서 */
 	#lastRefresh = 0;
+	/** 나간 쓰기 요청 수(응답·시간 제한 전). 화면이 "보내는 중"을 이 값에서 파생한다(#454) */
+	#writing = $state(0);
 	#lastSummary = $state<'ok' | 'offline' | 'not_found' | 'unauthorized' | null>(null);
 	readonly #loaders: YardLoaders;
 
@@ -133,6 +135,11 @@ export class YardData {
 	/** 마지막으로 쓴 `refresh`의 요약 결과. 못 받은 까닭을 화면이 가른다(끊김은 토스트, 404는 링크 오류 화면) */
 	get lastSummary(): 'ok' | 'offline' | 'not_found' | 'unauthorized' | null {
 		return this.#lastSummary;
+	}
+
+	/** 쓰기 요청(남기기·고치기·나만 보기·지우기)이 서버로 나가 응답이나 시간 제한을 기다리는 중이다(#454). 보내기 전 기다림은 아니다 */
+	get writing(): boolean {
+		return this.#writing > 0;
 	}
 
 	/** 지금 로그인 표로 나간 `refresh`가 돌고 있다 */
@@ -233,7 +240,13 @@ export class YardData {
 	async write<T>(run: () => Promise<T>, opts: { blocked?: () => boolean; succeeded?: (value: T) => boolean } = {}): Promise<WriteResult<T>> {
 		if (opts.blocked?.() === true) return { kind: 'blocked' };
 		const ticket = loginTicket();
-		const value = await run();
+		this.#writing += 1;
+		let value: T;
+		try {
+			value = await run();
+		} finally {
+			this.#writing -= 1;
+		}
 		const now = loginTicket();
 		if (ticket !== now) {
 			// 같은 계정으로 다시 로그인했는가는 세대를 뺀 계정 id로 안다

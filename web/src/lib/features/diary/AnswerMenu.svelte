@@ -26,8 +26,10 @@
 		fit?: boolean;
 		/** 이 시즌에서 글자가 다른 줄(model.ts `rowLabelsOf`, 지난 시즌의 다시 남기기, #293) */
 		labels?: Partial<Record<Row, string>>;
+		/** 답 요청이 나가 응답을 기다리는 중(#454): ⋯를 눌러도 메뉴가 열리지 않는다. 포커스는 그대로 */
+		disabled?: boolean;
 	};
-	let { answerId, rows, onpick, fit = false, labels = {} }: Props = $props();
+	let { answerId, rows, onpick, fit = false, labels = {}, disabled = false }: Props = $props();
 
 	let open = $state(false);
 	let trigger = $state<HTMLButtonElement | null>(null);
@@ -122,6 +124,7 @@
 	}
 
 	async function openMenu(byKeyboard: boolean) {
+		if (disabled) return;
 		pressed = null;
 		current = null;
 		placed = false;
@@ -268,6 +271,7 @@
 	aria-label={messages.actions}
 	aria-haspopup="menu"
 	aria-expanded={open}
+	aria-disabled={disabled || undefined}
 	data-state={open ? 'open' : 'closed'}
 	data-answer-id={answerId}
 	onclick={onTriggerClick}

@@ -25,6 +25,7 @@
 	import { auth } from '#lib/features/auth/index.js';
 	import type { SeasonQuestion } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { drafts } from './drafts';
 	import { ANSWER_MAX, clampAnswer, isBlankAnswer, writerEscCloses, type WriterMode } from './hang';
@@ -46,6 +47,12 @@
 		failed: boolean;
 		/** 남기는 중: 머리 알약이 눌린 모양을 지키고 두 번 보내지 않는다. 입력칸도 글을 받지 않는다(새 답 포함, #742) */
 		busy: boolean;
+		/** 답 요청이 서버로 나가 응답을 기다리는 중이다(보내기 전 기다림은 아니다, #454). 닫기 ×·Esc·글 칸 밖 누름이 아무 일도 하지 않는다 */
+		sending?: boolean;
+		/** 누른 일(단추 글을 정한다). 없으면 모양으로 안다 */
+		busyKind?: 'leave' | 'edit' | 'save_private' | 'make_private' | 'leave_again' | null;
+		/** 실패 띠의 글. 안 주면 모양별 지금 문장(#454: 응답을 받지 못한 때와 나만 보기는 여는 쪽이 문장을 준다) */
+		failedText?: string | null;
 		/** 입력칸이 글을 받지 않는다(보내는 중인 글쓰기만, #742). 안 주면 새 답이 아닌 모양만 보내는 동안 받지 않는다 */
 		locked?: boolean;
 		onclose: () => void;
@@ -97,6 +104,9 @@
 		mode,
 		failed,
 		busy,
+		sending = false,
+		busyKind = null,
+		failedText = null,
 		locked,
 		onclose,
 		onhang,
@@ -132,7 +142,7 @@
 	const editable = $derived(!bodyFixed && (reading ? editing : !(locked ?? (busy && mode !== 'new'))));
 	const readOnly = $derived(!editable);
 	/** 연필·읽기 모양(눌러서 고칠 수 있다): 고칠 수 있는 내 답을 읽는 중 */
-	const canTap = $derived(reading && !bodyFixed && !editing);
+	const canTap = $derived(reading && !bodyFixed && !editing && !busy);
 
 	const uid = $props.id();
 	const hintId = `${uid}-edit-hint`;
@@ -279,6 +289,8 @@
 			if (!writerEscCloses(e, !!root && root.contains(document.activeElement))) return;
 			e.preventDefault();
 			e.stopPropagation();
+			// 보내는 중에는 아무 일도 없다. 뒤 시트도 이 Esc를 받지 않는다(#454)
+			if (sending) return;
 			onclose();
 			return;
 		}
@@ -329,6 +341,9 @@
 		onbody?.(next);
 	}
 
+	/** 다시 남기기(링크)를 눌러 보내는 중이다: 링크 글이 "…는 중…"이 된다(#454) */
+	const againBusy = $derived(busy && busyKind === 'leave_again');
+
 	/** 빈 글이면 토스트를 띄우고 머문다 */
 	function blank(text: string): boolean {
 		if (!isBlankAnswer(body)) return false;
@@ -347,6 +362,12 @@
 		// 내 답 읽기의 "다시 남기기"는 서버 본문 그대로라 빈 글 검사가 없다(본문 없이 보낸다, 03)
 		if (!reading && !bodyFixed && blank(messages.empty)) return;
 		onleaveagain(body);
+	}
+
+	/** 닫기 ×: 보내는 중에는 아무 일도 없다(aria-disabled라 포커스는 그대로, #454) */
+	function closeUnlessSending() {
+		if (sending) return;
+		onclose();
 	}
 
 	function toPrivate() {
@@ -370,7 +391,9 @@
 					: editFromRead
 						? messages.closeEditToRead
 						: messages.closeEdit}
-			onclick={onclose}
+			class:dim={sending}
+			aria-disabled={sending}
+			onclick={closeUnlessSending}
 		>
 			<span aria-hidden="true">×</span>
 		</button>
@@ -386,7 +409,7 @@
 				aria-disabled={busy}
 				onclick={hang}
 				><span class="pill"
-					>{mode === 'new' ? messages.leave : busy ? messages.saving : messages.save}</span
+					>{#if busy}{mode === 'new' ? messages.leaving : messages.saving}<PixelDots small />{:else}{mode === 'new' ? messages.leave : messages.save}{/if}</span
 				></button
 			>
 		{/if}
@@ -396,7 +419,7 @@
 			<p>{messages.alreadyBand}</p>
 			<button type="button" class="blink" onclick={onseeexisting}>{messages.alreadyLink}</button>
 		</div>
-	{:else if failed}<p class="banner" role="alert">{mode === 'new' ? messages.failed : messages.failedSave}</p>{/if}
+	{:else if failed}<p class="banner" role="alert">{failedText ?? (mode === 'new' ? messages.failed : messages.failedSave)}</p>{/if}
 	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
 	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
@@ -427,10 +450,10 @@
 		<div class="tmp" role="region" aria-label={messages.tempRegion}>
 			<p class="tt">{messages.tempTitle}</p>
 			<div class="tb">
-				<button type="button" class="tload" aria-label={messages.tempLoadLabel} onclick={ontempload}
+				<button type="button" class="tload" aria-label={messages.tempLoadLabel} onclick={() => !busy && ontempload?.()}
 					>{messages.tempLoad}</button
 				>
-				<button type="button" class="tlink tdel" aria-label={messages.tempDeleteLabel} onclick={ontempdelete}
+				<button type="button" class="tlink tdel" aria-label={messages.tempDeleteLabel} onclick={() => !busy && ontempdelete?.()}
 					>{messages.tempDelete}</button
 				>
 			</div>
@@ -444,10 +467,10 @@
 			{:else if past}
 				<!-- 지난 시즌(#293): 읽기 전용 줄은 따로, 다시 보이기는 닫힌 시즌만 없다 -->
 				<p class="w tight">{canShareAgain({ closed }) ? messages.privateLine : messages.privateLineAlone}</p>
-				{#if canShareAgain({ closed })}<button type="button" class="tlink near" onclick={leaveAgain}>{messages.shareAgain}</button>{/if}
+				{#if canShareAgain({ closed })}<button type="button" class="tlink near" class:pressed={againBusy} aria-busy={againBusy || undefined} aria-disabled={againBusy || undefined} onclick={leaveAgain}>{againBusy ? messages.showingAgain : messages.shareAgain}{#if againBusy}<PixelDots small />{/if}</button>{/if}
 			{:else}
 				<p class="w tight">{messages.privateLine}</p>
-				<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>
+				<button type="button" class="tlink near" class:pressed={againBusy} aria-busy={againBusy || undefined} aria-disabled={againBusy || undefined} onclick={leaveAgain}>{againBusy ? messages.leavingAgain : messages.leaveAgain}{#if againBusy}<PixelDots small />{/if}</button>
 			{/if}
 		</div>
 		{#if past}<div class="toolbar"><p class="w">{lockNote({ closed, past })}</p></div>{/if}
@@ -523,6 +546,14 @@
 		font: var(--t-button-s);
 	}
 	/* 키보드 초점 고리: 3px 실선 --focus(system.md 8-1). 주 버튼 위에서도 보이게 알약 바깥에 그린다 */
+	/* 보내는 중의 닫기 ×: 자리·크기·이름은 그대로, 아이콘만 흐리다(system.md 5-3). 포커스를 잃지 않게 disabled가 아니라 aria-disabled */
+	.close.dim {
+		cursor: default;
+	}
+	.close.dim span {
+		/* 토큰 --dim(.4, system.md 5-3)은 시안 a4-base.css에 아직 없어 값을 같이 적는다: 시안에 --dim이 생기면(designer) 자리표 없이 var(--dim) */
+		opacity: var(--dim, 0.4);
+	}
 	.close:focus-visible,
 	.hang:focus-visible {
 		outline: 3px solid var(--focus);

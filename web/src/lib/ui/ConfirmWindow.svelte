@@ -7,6 +7,7 @@
   - 열면 "그대로 두기"에 포커스(안전한 쪽), 닫히면 opener()가 돌려주는 요소로 돌려준다. 기능을 모른다.
 -->
 <script lang="ts">
+	import PixelDots from './PixelDots.svelte';
 	type Props = {
 		title: string;
 		line: string;
@@ -19,6 +20,10 @@
 		/** 동작 버튼 모양: 주 버튼(나만 보기) 또는 위험(지우기, system.md 5-1) */
 		tone: 'primary' | 'danger';
 		busy?: boolean;
+		/** 답 요청이 나가 응답을 기다리는 중: "그대로 두기"·가림막·Esc가 아무 일도 하지 않는다(#454). 보내기 전 기다림은 아니다 */
+		sending?: boolean;
+		/** 보내는 중 동작 단추 글(예: "지우는 중…"). 뒤에 점이 붙는다 */
+		busyLabel?: string;
 		failure?: string | null;
 		onconfirm: () => void;
 		onclose: () => void;
@@ -26,7 +31,13 @@
 		opener?: () => HTMLElement | null;
 	};
 
-	let { title, line, extra = null, confirm, keep, tone, busy = false, failure = null, onconfirm, onclose, opener }: Props = $props();
+	let { title, line, extra = null, confirm, keep, tone, busy = false, sending = false, busyLabel, failure = null, onconfirm, onclose: close, opener }: Props = $props();
+
+	/** 닫는 길("그대로 두기"·가림막·Esc)은 모두 이 하나다. 보내는 중에는 아무 일도 없다 */
+	function onclose() {
+		if (sending) return;
+		close();
+	}
 
 	const uid = $props.id();
 	let root: HTMLElement;
@@ -78,13 +89,14 @@
 		{#if extra}<p id="{uid}-x" class="line">{extra}</p>{/if}
 		{#if failure}<p class="fail" role="alert">{failure}</p>{/if}
 		<div class="btns">
-			<button type="button" class="btn keep" bind:this={keepButton} onclick={onclose}>{keep}</button>
+			<button type="button" class="btn keep" bind:this={keepButton} aria-disabled={sending || undefined} onclick={onclose}>{keep}</button>
 			<button
 				type="button"
 				class="btn act {tone}"
 				class:pressed={busy}
+				aria-busy={busy || undefined}
 				aria-disabled={busy}
-				onclick={() => !busy && onconfirm()}>{confirm}</button
+				onclick={() => !busy && onconfirm()}>{#if busy && busyLabel}{busyLabel}<PixelDots small />{:else}{confirm}{/if}</button
 			>
 		</div>
 	</div>

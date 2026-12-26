@@ -237,3 +237,11 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 - `performance.now()`는 부를 때마다 전역에서 읽는다. 끝 시각에 맞춘 `setTimeout` 하나와 `document`의 `visibilitychange`(visible) 때 다시 계산한다. `onExpire`는 한 번만 부르고, 이미 끝났으면 바로 부른다.
 - `web/src/lib/ui/time/Countdown.svelte`: props `deadline`. 초가 바뀌는 경계(남은 ms를 1000으로 나눈 나머지)에 맞춰 다시 그린다. `.num`은 `--t-body-strong`(700 16px) + `tabular-nums`.
 - 429 기다림: `web/src/lib/features/auth/wait.ts`의 `waitKind(endpoint, retryAfterSeconds)`(`web-client-ui.md` 3-3). 문구 자리는 `web/src/lib/ui/messages.ts`의 `waitMessages`(임시, content-writer가 확정).
+
+## 5. 보내는 중의 닫기와 20초 (#454)
+
+- 폴더: `web/src/lib/api/time-limit.ts` `withTimeLimit(run)`(20초, `setTimeout` + `AbortController`, `AbortSignal.timeout`을 쓰지 않는다. 넘기면 `{ ok: false, status: 0, error: 'timeout' }`). `features/answer/hang.ts`의 `sendAnswer`와 `features/diary/api.ts`의 `patchDiaryAnswer`·`deleteDiaryAnswer`가 쓴다. `isUnsure(error)`(`network`·`timeout`)이면 "…했는지 확인하지 못했어요. 한 번 더 눌러도 괜찮아요." 문장.
+- "보내는 중"은 새 값이 아니라 요청 상태에서 파생한다. 마당은 `busyHere`(열린 글쓰기의 질문이 누른 일의 질문과 같음)와 `YardData.writing`(요청이 서버로 나가 있는 수)의 곱, 다이어리는 `busyOn(id)`·`sendingOn(id)`.
+- 막는 곳: 종이 글쓰기 ×·Esc `PaperWriter.closeUnlessSending`, 확인 창·시트 `ConfirmWindow`의 `onclose`와 `Sheet closeDisabled`, 로그인 시트 `LoginSheet.onclose`·`backToPhone`(이어 보내는 중), ⋯ 메뉴 `AnswerMenu.disabled`. `aria-disabled`라 포커스를 잃지 않는다. 흐림은 `--dim`(.4, system.md 5-3).
+- 뒤로 가기는 맨 위 층만 닫고 요청은 끊지 않는다. 결과는 그 글쓰기·창이 아직 열려 있으면 그 자리, 아니면 토스트(다이어리는 시즌 목록 화면이 `diary.notice`로 한 번 보인다).
+

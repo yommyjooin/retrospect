@@ -4,6 +4,8 @@
 import {
 	send,
 	toAnswerViews,
+	TIME_LIMIT_ERROR,
+	withTimeLimit,
 	type AnswerItemWire,
 	type AnswerPageWire,
 	type AnswerPatchWire,
@@ -72,8 +74,13 @@ export type AnswerResult =
 	| { kind: 'login' }
 	/** 닉네임을 지어야 한다(409 nickname_required) */
 	| { kind: 'nickname' }
-	/** 하지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다 */
+	/** 하지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다. `network`·`timeout`은 서버가 받았는지 모르는 때다(#454) */
 	| { kind: 'failed'; error: string };
+
+/** 응답을 받지 못해 서버가 받았는지 모른다(끊김·20초 시간 제한, #454 W-454f) */
+export function isUnsure(error: string): boolean {
+	return error === 'network' || error === TIME_LIMIT_ERROR;
+}
 
 /**
  * 나만 보는 내 답인가. 남의 행은 늘 false(남의 나만 보는 답은 서버가 행째 주지 않는다, 계약 answers AnswerItem).
@@ -109,16 +116,19 @@ export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): A
 /** 답에 하는 일을 서버에 보낸다. 새 답은 POST, 나머지는 PATCH */
 export async function sendAnswer(action: AnswerAction): Promise<AnswerResult> {
 	const api = await startSession();
-	const res =
+	const res = await withTimeLimit((signal) =>
 		action.kind === 'leave'
-			? await send<AnswerResultWire>(api, 'POST', '/invites/{code}/answers', {
+			? send<AnswerResultWire>(api, 'POST', '/invites/{code}/answers', {
 					params: { code: action.code },
-					body: { question_id: action.questionId, body: clampAnswer(action.body) }
+					body: { question_id: action.questionId, body: clampAnswer(action.body) },
+					signal
 				})
-			: await send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
+			: send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
 					params: { answer_id: action.answerId },
-					body: patchBodyOf(action)
-				});
+					body: patchBodyOf(action),
+					signal
+				})
+	);
 	if (res.ok) {
 		const answer = own(res.data.answer);
 		return answer ? { kind: 'done', answer } : { kind: 'failed', error: 'unknown' };
