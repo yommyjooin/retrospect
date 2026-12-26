@@ -48,7 +48,7 @@
     ".............KKKKKKKKKKK..................."
   ],
   "styles": [
-    {"id": "snow", "name": "하얀 털", "colors": {"B": "#F9F7F6", "E": "#F9F7F6", "G": "#E2D5D1"}},
-    {"id": "ink", "name": "까만 털", "colors": {"B": "#7C738C", "E": "#7A718A", "G": "#555162"}}
+    {"id": "snow", "name": "하얀 털", "colors": {"E": "#F9F7F6", "G": "#E2D5D2"}},
+    {"id": "ink", "name": "까만 털", "colors": {"E": "#7B728A", "G": "#555163"}}
   ]
 }

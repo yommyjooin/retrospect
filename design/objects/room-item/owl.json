@@ -34,7 +34,7 @@
     ".KKKKKKKKKKKKKKKK."
   ],
   "styles": [
-    {"id": "snow", "name": "하얀 털", "colors": {"A": "#DED1CE", "B": "#F3EEEC", "F": "#F9F7F6", "G": "#F9F7F6", "H": "#E5D9D7"}},
-    {"id": "ash", "name": "회색 털", "colors": {"A": "#8A889B", "B": "#A6A2B2", "F": "#E1DFE5", "G": "#B6B3C0", "H": "#918FA3"}}
+    {"id": "snow", "name": "하얀 털", "colors": {"A": "#DCCECB", "B": "#F0EBE8", "F": "#F9F7F6"}},
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#878498", "B": "#A39FB0", "F": "#DEDCE2"}}
   ]
 }

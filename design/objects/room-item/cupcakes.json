@@ -32,7 +32,7 @@
     "......KKKKKKKKK......"
   ],
   "styles": [
-    {"id": "mint", "name": "민트", "colors": {"A": "#4CA888", "B": "#88CDBE"}},
-    {"id": "lilac", "name": "라일락", "colors": {"A": "#7A61CE", "B": "#C0A9E8"}}
+    {"id": "mint", "name": "민트", "colors": {"B": "#7CC8B8"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#B69CE4"}}
   ]
 }

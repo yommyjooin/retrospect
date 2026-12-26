@@ -116,11 +116,11 @@
     ]
   },
   "styles": [
-    {"id": "sky", "name": "하늘", "colors": {"A": "#F2F7FD", "B": "#4DA6DB", "C": "#9CC0EF", "E": "#9CC0EF"}},
-    {"id": "mint", "name": "민트", "colors": {"A": "#DEF1EE", "B": "#52B090", "C": "#94D2C9", "E": "#94D2C9"}},
-    {"id": "lemon", "name": "레몬", "colors": {"A": "#FDF5D6", "B": "#E99A1D", "C": "#F7DE72", "E": "#F7DE72"}},
-    {"id": "lilac", "name": "라일락", "colors": {"A": "#F7F3FC", "B": "#846DD2", "C": "#CDB7EB", "E": "#CDB7EB"}},
-    {"id": "cream", "name": "크림", "colors": {"A": "#FCF9F2", "B": "#E3BC92", "C": "#F7EED9", "E": "#F7EED9"}},
-    {"id": "sky-stripe", "name": "하늘 줄무늬", "colors": {"A": "#F2F7FD", "B": "#4DA6DB", "C": "#9CC0EF", "E": "#9CC0EF"}, "print": {"kind": "stripe", "colors": {"A": "#B2CCEB", "B": "#9EC8E1", "C": "#E9F0F9", "E": "#E9F0F9"}}}
+    {"id": "sky", "name": "하늘", "colors": {"A": "#F2F7FD", "B": "#4DA6DB", "E": "#9DC0EF"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#DEF1EF", "B": "#52B190", "E": "#94D2C9"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#FDF6D6", "B": "#E99A1D", "E": "#F7DE73"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#F7F3FC", "B": "#846DD2", "E": "#CEB7EB"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#FCF9F2", "B": "#E3BC92", "E": "#F7EED9"}},
+    {"id": "sky-stripe", "name": "하늘 줄무늬", "colors": {"A": "#F2F7FD", "B": "#4DA6DB", "E": "#9DC0EF"}, "print": {"kind": "stripe", "colors": {"A": "#B2CCEB", "B": "#9EC8E1", "E": "#E9F0F9"}}}
   ]
 }
