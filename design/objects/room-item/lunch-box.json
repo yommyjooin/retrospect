@@ -1,0 +1,26 @@
+{
+  "id": "lunch-box",
+  "names": ["주먹밥 도시락", "도시락"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 14],
+  "anchor": [11, 10],
+  "colors": { "K": "#2B1A3A", "A": "#FFFFFF", "B": "#E8485A", "C": "#F5C842", "D": "#E8582A", "E": "#2E4A3A", "F": "#5DBB6E", "G": "#3A3450", "H": "#A51E30" },
+  "rows": [
+    "......KK..............",
+    ".....KAAK.............",
+    "....KKAAKKKKKKKKKK....",
+    "...KBKAAKBKCCCCKBBK...",
+    "..KBKAAAAKKCCCCKKKBK..",
+    "..KBKAAAAKKCCCCKDDKK..",
+    ".KBBKAEEEKKCCCCDDDDK..",
+    ".KBKAAEEEAKFFFFDDDDKK.",
+    ".KBGKKEEEKKFFFFKDDKBK.",
+    "KBBBBBBBBBBKKKKBKKBBBK",
+    "KHHHHHHHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHHHHHHHK",
+    "KHHHHHHHHHHHHHHHHHHHHK",
+    ".KKKKKKKKKKKKKKKKKKKK."
+  ]
+}
