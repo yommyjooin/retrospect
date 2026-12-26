@@ -667,3 +667,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `traffic-light` 멈춤도 괜찮은 신호등 — 벽 장식
 - `wallpaper-tulip` 나란히 핀 튤립 벽지 — 벽지
 - `flooring-clover` 행운 찾는 네잎클로버 바닥 — 바닥
+
+### 묶음 34 (2026-12-26)
+
+- `pinwheel` 바람을 기다리는 바람개비 — 꽂기. 세로로 세 칸. 공개 후 하얀 날개에 색이 들고 작은 바람개비 둘이 돋는다 (배경 `spring-field`)
+- `jack-in-box` 뿅 튀어나오는 깜짝 상자 — 담기. 세로로 세 칸. 공개 후 뚜껑이 열리고 고깔 쓴 꼬마 곰이 용수철을 타고 나온다 (배경 `festival`)
+- `harp` 별빛을 켜는 하프 — 걸기. 세로로 세 칸. 공개 후 줄에 색이 들고 기둥에 꽃이 피고 음표가 난다 (배경 `moon`)
+- `speaker-stack` 둥둥 울리는 대형 스피커 — 가구, 네 방향
+- `skate-ramp` 쌩쌩 미끄러지는 스케이트 램프 — 가구, 네 방향
+- `veggie-bed` 당근 쑥쑥 자라는 텃밭 상자 — 가구, 네 방향
+- `dolphin` 물 위로 뛰어오른 돌고래 — 동물 친구, 좌우만
+- `goat` 뿔 멋진 수염 염소 — 동물 친구, 좌우만
+- `sunglasses` 햇살 가리는 빨간 선글라스 — 작은 소품, 탁자 위
+- `bubble-tea` 쫀득한 구슬 가득 버블티 — 작은 소품, 탁자 위
+- `wind-chime` 바람 불면 노래하는 풍경 — 벽 장식
+- `wallpaper-mushroom` 오종종 꼬마 버섯 벽지 — 벽지
+- `flooring-waffle` 노릇노릇 와플 바닥 — 바닥
