@@ -1,0 +1,29 @@
+{
+  "id": "toaster",
+  "names": ["빵 굽는 토스터", "분홍 토스터"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [20, 17],
+  "anchor": [9, 15],
+  "colors": { "K": "#2B1A3A", "A": "#B9743A", "B": "#D9A066", "C": "#F6D29A", "D": "#D9DDEB", "E": "#FFC9C0", "F": "#F2917F", "G": "#D9705F", "H": "#FFE0D9", "I": "#8E97B8" },
+  "rows": [
+    "...KKKKKK.KKKKKK....",
+    "..KAAAAAAKAAAAAAK...",
+    "..KAAAAABKAAAAABK...",
+    "..KCCCCCBKCCCCCBK...",
+    "..KCCCCCBKCCCCCBK...",
+    "..KCCCCCBKCCCCCBK...",
+    "..KCCCCCBKCCCCCBK...",
+    ".KKKKKKKKKKKKKKKKK..",
+    "KDDDDDDDDDDDDDDDDDK.",
+    "KEEFFFFFFFFFFFFGGGK.",
+    "KEEFFFFFFFFFFFFGGGDK",
+    "KEEFFHHHHHHHHFFGGGDK",
+    "KEEFFFFFFFFFFFFGGGK.",
+    "KEEFFHHHHHHHHFFGGGK.",
+    "KEEFFFFFFFFFFFFGGGK.",
+    "KIIIIIIIIIIIIIIIIIK.",
+    ".KKKKKKKKKKKKKKKKK.."
+  ]
+}
