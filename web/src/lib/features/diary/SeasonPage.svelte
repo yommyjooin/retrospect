@@ -26,7 +26,7 @@
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { notice as carried, showNotice, takeNotice } from '#lib/ui/notice/notice.svelte.js';
+	import { notice as carried, showNotice, takeNotice, tellNow } from '#lib/ui/notice/notice.svelte.js';
 	import AnswerMenu from './AnswerMenu.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
 	import { DeleteJudge } from './delete-judge.svelte';
@@ -58,12 +58,12 @@
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number } | null>(null);
 	let toastKey = 0;
-	/** 이 화면이 아직 있다. 떠난 뒤 온 응답은 이동하지 않고 토스트만 한다: 응답이 온 때 있는 화면이 한 번 보인다(`showNotice`, #454) */
+	/** 이 화면이 아직 있다. 떠난 뒤 온 응답은 이동하지 않고 토스트만 한다: 응답이 온 때 있는 화면이 한 번 보인다(`tellNow`, #454) */
 	let alive = true;
 	onDestroy(() => (alive = false));
 	function say(text: string) {
 		if (!alive) {
-			showNotice(text);
+			tellNow(text);
 			return;
 		}
 		toastKey += 1;

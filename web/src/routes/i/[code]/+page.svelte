@@ -2115,9 +2115,9 @@
 			}
 			return;
 		}
-		if (res.kind === 'failed' && res.error === 'last_visible_answer' && page.state.confirm) {
-			// 시트를 연 사이 마지막 보이는 답이 됨(다른 기기): 시트를 닫고 토스트, 글쓰기에 머묾(03 82줄)
-			history.back();
+		if (res.kind === 'failed' && res.error === 'last_visible_answer') {
+			// 시트를 연 사이 마지막 보이는 답이 됨(다른 기기): 시트를 닫고 토스트, 글쓰기에 머묾(03 82줄). 시트를 이미 뒤로 닫았어도 그 거절의 문장이다(#454)
+			if (page.state.confirm) history.back();
 			notice(answerMessages.lastVisible);
 			void refreshViewer(season.code, true);
 			return;

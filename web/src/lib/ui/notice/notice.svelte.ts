@@ -21,3 +21,14 @@ export function takeNotice(): string | null {
 	notice.text = null;
 	return t;
 }
+
+/**
+ * 늦게 온 응답의 토스트(#454): 응답이 온 때 있는 화면에 한 번 보이고 쌓아 두지 않는다. 화면을 옮겨 가는 `showNotice`와 다른 길이다
+ * (옮겨 간 화면이 받아 가는 글이 아니라, 지금 화면 위에 바로 뜬다). 레이아웃이 그린다
+ */
+export const late = new NoticeState();
+
+export function tellNow(text: string): void {
+	late.text = text;
+	late.key += 1;
+}
