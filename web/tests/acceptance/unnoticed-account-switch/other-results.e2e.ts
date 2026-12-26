@@ -1,5 +1,6 @@
 // 마당 밖 화면에서 거절된 뒤 "확인 결과" 표의 나머지 줄, 여러 요청, 떠난 뒤의 거절, 저장을 누르지 않은 화면(Q1-755a A).
 import { pathname, settle, trackApi } from "../auth-late-check/helpers";
+import { NO_RESPONSE_LINE } from "../flow-01/helpers";
 import { holdApi } from "../feedback-714/helpers";
 import { q as question } from "../flow-03/fake-api";
 import {
@@ -85,6 +86,8 @@ for (const [id, key] of STAYING) {
       ).toBeVisible();
       await settle(page, tracker);
       expect(pathname(page)).toBe(path);
+      // 서버가 거절해서 저장되지 않은 것이 확실하다. 끊김 줄이 아니라 서버 오류 줄이다
+      await expect(page.getByText(NO_RESPONSE_LINE)).toHaveCount(0);
       expect(seen.times(CHANGED)).toBe(0);
       expect(seen.writes.slice(from)).toHaveLength(1);
     });

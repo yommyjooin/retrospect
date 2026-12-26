@@ -1,5 +1,7 @@
 // A가 쓴 새 답을, 쿠키가 B의 것으로 바뀐 것을 모르는 탭에서 "남기기"로 보낸다(login-change-754.md 문장 34–42, "확인 결과" 표).
 import { deviceText } from "./helpers";
+import type { Page } from "@playwright/test";
+import { API_ORIGIN } from "../flow-04/fake-api";
 import { holdNext, pathname, settle } from "../auth-late-check/helpers";
 import { skipButton } from "../flow-03-reveal/helpers";
 import { LEAVE_FAILED } from "../flow-02/helpers";
@@ -12,6 +14,7 @@ import {
   SEEN,
   YARD,
   backArrow,
+  closeWriter,
   endSessionOnServer,
   expectLinkError,
   expectNoReveal,
@@ -172,14 +175,52 @@ test("s37_check_without_an_answer_for_20_seconds_keeps_the_text", async ({
   const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
   await leaveButton(t.a).click();
   await check.arrived;
-  // 확인을 기다리는 동안은 "보내는 중" 모양이다. 남겼다고도 못 남겼다고도 하지 않는다
+  // 확인을 기다리는 동안은 "보내는 중" 모양이다. 남겼다고도 못 남겼다고도 하지 않고, 입력칸은 글을 받지 않는다
   await expect(paper(t.a)).toHaveValue(BODY);
+  await expect(paper(t.a)).not.toBeEditable();
   await expect(t.a.getByText(LEAVE_FAILED)).toHaveCount(0);
   await t.a.clock.fastForward(20_500);
   await expect(t.a.getByText(LEAVE_FAILED)).toBeVisible();
   check.release();
   await expectStillWriting(t, seen);
 });
+
+test("s37_disconnected_check_keeps_the_text", async ({ context, seen }) => {
+  const t = await openTabs(context, season);
+  await written(t);
+  t.world.become(B);
+  await t.a.route(`${API_ORIGIN}/auth/me`, (route) =>
+    route.abort("internetdisconnected"),
+  );
+  await leaveButton(t.a).click();
+  await expect(t.a.getByText(LEAVE_FAILED)).toBeVisible();
+  await expectStillWriting(t, seen);
+});
+
+// 거절이 왔으므로 닫기는 평소대로 일한다("거절을 받은 뒤", planner 12-26). 닫아도 결과는 같다
+const CLOSE: Record<string, (p: Page) => Promise<unknown>> = {
+  close_button: (p) => closeWriter(p).click(),
+  escape: (p) => p.keyboard.press("Escape"),
+  browser_back: (p) => p.evaluate(() => history.back()),
+};
+for (const [how, close] of Object.entries(CLOSE)) {
+  test(`writer_can_be_closed_while_the_session_is_checked_and_the_toast_still_comes_once__${how}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, season);
+    await written(t);
+    t.world.become(B);
+    const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
+    await leaveButton(t.a).click();
+    await check.arrived;
+    await close(t.a);
+    await expect(paper(t.a)).toHaveCount(0);
+    expect(seen.times(CHANGED)).toBe(0);
+    check.release();
+    await expectYardOfB(t, seen);
+  });
+}
 
 test("s38_same_account_again_keeps_the_text_and_leaves_it_once_on_the_next_press", async ({
   context,

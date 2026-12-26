@@ -34,7 +34,8 @@
 | 34·35 새 답 거절, 순서 셋                        | `leave` `s34_s35_refused_new_answer_shows_the_yard_of_the_current_account__{순서}`                                                            |
 | 35 세션 확인이 거절보다 먼저 끝나도 토스트 한 번 | `leave` `s35_toast_is_shown_once_when_the_session_check_ends_before_the_refusal`                                                              |
 | 36 저절로 다시 보내지 않음, 새 글은 B의 답       | `leave` `s36_…`                                                                                                                               |
-| 37 확인 실패(`5xx`, 20초)                        | `leave` `s37_…` 셋                                                                                                                            |
+| 37 확인 실패(`5xx`, 끊김, 20초)                  | `leave` `s37_…` 넷                                                                                                                            |
+| 확인하는 동안 닫기 ×·Esc·뒤로는 평소대로         | `leave` `writer_can_be_closed_while_the_session_is_checked_and_the_toast_still_comes_once__{close_button,escape,browser_back}`                |
 | 38 확인 결과가 같은 계정                         | `leave` `s38_…`                                                                                                                               |
 | 39 확인 결과가 `401`                             | `leave` `s39_…`                                                                                                                               |
 | 40 혼자 시즌                                     | `leave` `s40_…`                                                                                                                               |
@@ -71,6 +72,7 @@
 - 거절된 뒤 페이지를 떠남: 화면이 없다. 다음에 열 때 앞 계정의 글을 지우는 규칙은 `../login-change`가 본다.
 - 시즌 요약 실패 토스트와 W-755a가 겹치는 순간.
 - 마당 밖 화면이 알림이 아니라 세션 확인만으로 다른 계정을 아는 때(Q1-755a). 확인이 도는 때가 명세에 화면별로 없다.
+- 확인하는 동안 글쓰기를 닫았고 결과가 같은 계정·확인 실패·`401`인 때의 토스트: 규칙이 #454 가지의 `03-answer.md`에만 있다.
 - 머리가 둘인 요청: 서버 시험(`server/tests/acceptance`)이 본다.
 
 ## 브라우저 측정 (2026-12-26, Chromium 159, 빈 페이지, 한 번)
