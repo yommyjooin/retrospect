@@ -50,15 +50,19 @@
 | 기록 칸                                       | `while-sending` `…_leave_no_extra_history_step`, `back-while-sending` `history_after_a_blocked_edit_back_…` |
 | 360 폭, 움직임 줄이기                         | `while-sending` `width 360`, `reduced motion`                                                               |
 | 다이어리에서 연 글쓰기                        | `diary`                                                                                                     |
+| 다이어리 고치기의 뒤로, 다른 답의 글쓰기      | `diary` `diary_edit_back_while_saving_…`, `diary_late_…`                                                    |
+| 다이어리 메뉴에서 연 확인 창                  | `diary` `diary_menu_…`                                                                                      |
+| 로그인 뒤 이어 보내는 동안 시트가 남음        | `login-resume` 모두                                                                                         |
 | #800 1·2·3                                    | `login-800`                                                                                                 |
 
 시험이 없는 줄: 고치기(바뀐 글 있음)의 기다림(내 답을 연 사람은 이미 로그인한 것이 확인되어 "저장"이 바로 나간다. 다른 탭의 같은 계정 로그인으로 도는 다시 확인도 기다리지 않는다. 화면에서 만들 길을 찾지 못했다), 끌어내림(글쓰기에 끌어내림이 없다. "있으면"), 한글 조합 중 Esc(자동화가 조합을 만들지 못한다), 다른 탭 계정 삭제(로그아웃과 같은 알림이다).
 
 ## acceptance-change: 옛 시험에서 바꾼 것
 
-| 파일                                                                                                      | 바꾼 것                                               | 이유                        |
-| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------- |
-| `my-answer/helpers.ts`, `my-answer/save-states`                                                           | "저장 중" → "저장 중…", 글과 `aria-busy`를 둘 다 본다 | W-454b, `system.md` 5-3     |
-| `my-answer/save-states`, `madang-delete/failures`, `flow-01/login-hang`, `flow-02/write`, `flow-03/write` | 끊김의 문장을 W-454f로. `5xx`는 그대로                | "시간 제한 (20초)"          |
-| `check-pending-actions/leave-while-checking` 둘                                                           | 기다리는 동안 단추 글이 "남기는 중…"                  | "상태마다 보이는 것"        |
-| `past-season-yard-293/became-past-while-open`, `card-only`                                                | 응답 전에 글쓰기를 나가는 길을 ×에서 브라우저 뒤로로  | 보내는 중의 ×는 닫지 않는다 |
+| 파일                                                                                                      | 바꾼 것                                                         | 이유                        |
+| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | --------------------------- |
+| `my-answer/helpers.ts`, `my-answer/save-states`                                                           | "저장 중" → "저장 중…", 글과 `aria-busy`를 둘 다 본다           | W-454b, `system.md` 5-3     |
+| `my-answer/save-states`, `madang-delete/failures`, `flow-01/login-hang`, `flow-02/write`, `flow-03/write` | 끊김의 문장을 W-454f로. `5xx`는 그대로                          | "시간 제한 (20초)"          |
+| `check-pending-actions/leave-while-checking` 둘                                                           | 기다리는 동안 단추 글이 "남기는 중…"                            | "상태마다 보이는 것"        |
+| `past-season-yard-293/became-past-while-open`, `card-only`                                                | 응답 전에 글쓰기를 나가는 길을 ×에서 브라우저 뒤로로            | 보내는 중의 ×는 닫지 않는다 |
+| `diary/helpers.ts` `LEAVE_AGAIN_FAILED`                                                                   | 다시 남기기 `5xx` 문장을 "저장하지 못했어요. 다시 해 주세요."로 | C-454e                      |

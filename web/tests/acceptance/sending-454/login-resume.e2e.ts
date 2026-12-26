@@ -1,7 +1,13 @@
 // 로그인 시트·닉네임 짓기에서 이어 보내는 중(#454). 명세: 03-answer.md 분기표 "로그인 시트·닉네임 짓기에서 이어 보낼 때".
-// 이어 보내는 동안 로그인 시트가 화면에 남는지는 명세에 없다. 그래서 어느 쪽이든 화면이 그대로인지를 본다.
-import { expect, test, type Page } from "@playwright/test";
-import { settle } from "../auth-late-check/helpers";
+// "로그인 뒤 이어 보내는 동안": 시트(닉네임 짓기 포함)가 응답까지 남는다. 성공하면 글쓰기와 함께, 실패하면 시트만 닫힌다.
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import { otpField, settle } from "../auth-late-check/helpers";
 import { nicknameConfirm, nicknameField } from "../flow-01/helpers";
 import { q } from "../flow-02/fake-api";
 import { openSheet, openYard } from "../flow-02/helpers";
@@ -17,6 +23,7 @@ import {
   writeAndAskLogin,
 } from "../login-change/helpers";
 import {
+  browserBack,
   installBeforeWithLogin,
   newRow,
   phoneLoginFromLeave,
@@ -29,6 +36,7 @@ import {
   NEW_BODY,
   UNSURE_LEAVE,
   deviceHas,
+  expectBusy,
   idleButton,
   letFramesPass,
   line,
@@ -45,8 +53,14 @@ const layers = (p: Page) =>
   p.getByRole("dialog").or(p.getByRole("alertdialog"));
 const LEAVING = /^(닫기|쓰지 않고 닫기|번호 입력으로 돌아가기|.*돌아가기)$/;
 
-async function expectNothingCloses(page: Page, wire: Wire): Promise<void> {
+/** `sheet`: 이어 보내는 로그인 시트의 칸(인증번호 칸 또는 닉네임 칸) */
+async function expectNothingCloses(
+  page: Page,
+  wire: Wire,
+  sheet: Locator,
+): Promise<void> {
   await letFramesPass(page);
+  await expect(sheet, "시트가 남는다").toBeVisible();
   const before = await layers(page).count();
   expect(before).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
@@ -64,6 +78,7 @@ async function expectNothingCloses(page: Page, wire: Wire): Promise<void> {
   for (const [x, y] of spots) await page.mouse.click(x, y);
   await letFramesPass(page);
   await expect(layers(page)).toHaveCount(before);
+  await expect(sheet, "시트가 그대로다").toBeVisible();
   await expect(writer(page)).toBeAttached();
   await expect(paper(page)).toHaveValue(NEW_BODY);
   expect(wire.sent).toHaveLength(1);
@@ -87,9 +102,10 @@ test("nothing_closes_while_the_answer_is_sent_after_login_and_success_is_told_on
   page,
 }) => {
   const wire = await sendingAfterLogin(page);
-  await expectNothingCloses(page, wire);
+  await expectNothingCloses(page, wire, otpField(page));
   wire.release();
   await expect(toastExactly(page, NEW.done)).toBeVisible();
+  await expect(otpField(page)).toHaveCount(0);
   await expect(writer(page)).toHaveCount(0);
   expect(wire.sent).toHaveLength(1);
 });
@@ -102,8 +118,11 @@ for (const e of [
     page,
   }) => {
     const wire = await sendingAfterLogin(page);
+    await letFramesPass(page);
+    await expect(otpField(page)).toBeVisible();
     wire.release(e.outcome);
-    await expect(line(page, e.text)).toBeVisible();
+    await expect(line(writer(page), e.text)).toBeVisible();
+    await expect(otpField(page), "시트만 닫힌다").toHaveCount(0);
     await expect(paper(page)).toHaveValue(NEW_BODY);
     expect(await deviceHas(page, NEW_BODY)).toBe(true);
     await idleButton(page, NEW).click();
@@ -111,9 +130,21 @@ for (const e of [
     expect(wire.sent).toHaveLength(2);
   });
 
-test("nothing_closes_while_the_answer_is_sent_after_choosing_a_nickname", async ({
-  context,
+test("after_login_browser_back_closes_only_the_login_sheet_and_the_failure_is_in_the_writer", async ({
+  page,
 }) => {
+  const wire = await sendingAfterLogin(page);
+  await browserBack(page);
+  await expect(otpField(page)).toHaveCount(0);
+  await expect(paper(page)).toHaveValue(NEW_BODY);
+  await expectBusy(page, NEW);
+  expect(wire.ended()).toBe(0);
+  wire.release(E500);
+  await expect(line(writer(page), FAILED_LEAVE)).toBeVisible();
+  expect(wire.sent).toHaveLength(1);
+});
+
+async function sendingAfterNickname(context: BrowserContext) {
   const t = await openTabs(context, {
     owner: HOST,
     answers: [{ q: 0, by: FRIEND, body: "친구가 남긴 답" }],
@@ -127,9 +158,31 @@ test("nothing_closes_while_the_answer_is_sent_after_choosing_a_nickname", async 
   await nicknameField(t.a).fill("새사람");
   await nicknameConfirm(t.a).click();
   await expect.poll(() => wire.sent.length).toBe(1);
-  await expectNothingCloses(t.a, wire);
+  return { t, wire };
+}
+
+test("nothing_closes_while_the_answer_is_sent_after_choosing_a_nickname", async ({
+  context,
+}) => {
+  const { t, wire } = await sendingAfterNickname(context);
+  await expectNothingCloses(t.a, wire, nicknameField(t.a));
   wire.release();
   await expect(toast(t.a, LEFT)).toBeVisible();
+  await expect(nicknameField(t.a)).toHaveCount(0);
+  await expect(writer(t.a)).toHaveCount(0);
   await settle(t.a, t.tracker);
   expect(t.world.rows.filter((r) => r.body === NEW_BODY)).toHaveLength(1);
+});
+
+test("after_choosing_a_nickname_a_server_error_closes_only_the_sheet_and_shows_the_band", async ({
+  context,
+}) => {
+  const { t, wire } = await sendingAfterNickname(context);
+  await letFramesPass(t.a);
+  await expect(nicknameField(t.a)).toBeVisible();
+  wire.release(E500);
+  await expect(line(writer(t.a), FAILED_LEAVE)).toBeVisible();
+  await expect(nicknameField(t.a)).toHaveCount(0);
+  await expect(paper(t.a)).toHaveValue(NEW_BODY);
+  expect(wire.sent).toHaveLength(1);
 });
