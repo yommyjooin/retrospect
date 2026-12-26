@@ -986,3 +986,25 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - 물건 184개에 스타일 549개: 가구 105, 러그 6, 조명 7, 소품 36, 동물 30.
 - 소파, 침대, 서랍장, 러그처럼 방의 색을 정하는 물건은 `cherry`, `sky`, `mint`, `lemon`, `lilac`, `cream` 가운데 원래 색과 비슷한 것을 뺀 나머지를 갖는다. `rug-check`는 체크가 보이지 않아 `cream`도 뺐다.
 - 방에 채운 크기: 침실 8개와 거실 9개는 여유가 있다. 바닥 넓이가 4칸을 넘는 가구 17개는 네 개만 놓아도 방이 찬다.
+
+### 모양이 다른 소파, 침대, 조명 (2026-12-27)
+
+대표 12-27 "그려"(모양이 다른 소파, 침대, 조명도 그릴까요에 대한 답). 새 물건 10개와 그 스타일 43개다. 합쳐서 물건 194개, 스타일 592개다.
+
+| id | 이름 | 바닥 |
+|---|---|---|
+| `sofa-round` | 폭 안기는 둥근 소파 | 1.9×1.9 |
+| `sofa-corner` | 다 같이 앉는 ㄱ자 소파(발받침까지 한 물건) | 2.05×2.05 |
+| `sofa-low` | 바닥에 붙은 낮은 소파 | 2×1.25 |
+| `bed-low` | 바닥 가까이 눕는 낮은 침대 | 1.5×2.3 |
+| `bed-round` | 빙 둘러 눕는 둥근 침대 | 2.05×2.05 |
+| `bed-drawer` | 서랍 달린 아담한 침대 | 1.25×2.25 |
+| `lamp-arc` | 머리 위로 휜 긴 스탠드 | 0.6×0.6 |
+| `lamp-paper` | 은은한 종이 등 | 0.6×0.6 |
+| `lamp-tripod` | 세 다리로 선 나무 스탠드 | 0.75×0.75 |
+| `lamp-desk` | 고개 숙인 책상 스탠드 | 탁자 위 |
+
+바닥이 4칸을 넘는 가구 17개(이 10개는 빼고 셈)에 대한 designer 의견(대표 결정 전):
+
+- 큰 채로 둔다. 방의 주인공이 되는 것 7개: `trampoline`, `rowboat`, `pool-table`, `kiddie-pool`, `wooden-platform`, `skate-ramp`, `ping-pong-table`.
+- 줄인다. 다른 물건과 함께 놓는 것 10개: `bed`, `picnic-table`, `veggie-bed`, `drum-kit`, `tractor`, `sandbox`, `bumper-car`, `foosball-table`, `flower-cart`, `chess-table`.
