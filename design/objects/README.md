@@ -520,3 +520,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `dartboard` 가운데 맞힌 다트판 — 벽 장식
 - `wallpaper-music` 흥얼흥얼 음표 벽지 — 벽지
 - `flooring-block` 장난감 블록 바닥 — 바닥
+
+### 묶음 25 (2026-12-26)
+
+- `ufo` 별에서 온 비행접시 — 걸기. 세로로 세 칸. 공개 후 다리를 접고 떠올라 빛을 비춘다. 외계인 친구가 보인다 (배경 `moon`)
+- `octopus` 인사하는 바다 문어 — 꽂기. 세로로 세 칸. 공개 후 편지와 불가사리를 들고 왕관을 쓴다 (배경 `undersea`)
+- `jukebox` 신청곡 받는 주크박스 — 담기. 세로로 세 칸. 공개 후 불이 켜지고 판이 돌고 음표가 나온다 (배경 `festival`)
+- `ice-cream-freezer` 골라 먹는 아이스크림 냉동고 — 가구, 네 방향
+- `swing-bench` 흔들흔들 그네 의자 — 가구, 네 방향
+- `school-desk` 창가 자리 교실 책걸상 — 가구, 네 방향
+- `dinosaur` 꼬마 초록 공룡 — 동물 친구, 좌우만
+- `elephant` 코 흔드는 아기 코끼리 — 동물 친구, 좌우만
+- `burger` 두 손으로 잡는 햄버거 — 작은 소품, 탁자 위
+- `cream-soda` 체리 올린 크림 소다 — 작은 소품, 탁자 위
+- `neon-heart` 밤에 켜는 하트 네온 — 벽 장식
+- `wallpaper-heart` 콩닥콩닥 하트 벽지 — 벽지
+- `flooring-lily` 연잎 뜬 연못 바닥 — 바닥
