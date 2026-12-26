@@ -1,0 +1,33 @@
+{
+  "id": "burger",
+  "names": ["두 손으로 잡는 햄버거", "햄버거"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 21],
+  "anchor": [11, 19],
+  "colors": { "K": "#2B1A3A", "A": "#F0B060", "B": "#FFF6D6", "C": "#D9924A", "D": "#6CC86A", "E": "#F5C842", "F": "#7A4326" },
+  "rows": [
+    "........KKKKKK........",
+    "......KKAAAAAAKK......",
+    "....KKAAAAABBAAAKK....",
+    "...KAAAAAAAAAAAAACK...",
+    "...KAAABBAAAAAAACCK...",
+    "..KAAAAAAAAAAABBCCCK..",
+    "..KAAAAAAABBAACCCCCK..",
+    ".KAAABBAAAAACCCBBCCCK.",
+    ".KAAAAAAAAACCCCCCCCCK.",
+    "KDKKKKKKKKKKKKKKKKKKK.",
+    "KDDDDDDDDDDDDDDDDDDDDK",
+    ".KKDDKKDDKKDDKKDDKKDDK",
+    ".KEKKEEKKEEKKEEKKEEKK.",
+    ".KKKEEEKKKKKKKEEEKKKK.",
+    ".KFKEEEKFFFFFFKKKFFFK.",
+    ".KFFKKKFFFFFFFFFFFFFK.",
+    "..KKKKKKKKKKKKKKKKKK..",
+    "..KCCCCCCCCCCCCCCCCK..",
+    "..KCCCCCCCCCCCCCCCCK..",
+    "..KCCCCCCCCCCCCCCCCK..",
+    "...KKKKKKKKKKKKKKKK..."
+  ]
+}
