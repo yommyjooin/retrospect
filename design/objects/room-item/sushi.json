@@ -1,0 +1,29 @@
+{
+  "id": "sushi",
+  "names": ["한입에 쏙 연어 초밥", "초밥"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 17],
+  "anchor": [11, 15],
+  "colors": { "K": "#2B1A3A", "A": "#FF8A5A", "B": "#FFD8C0", "C": "#FFFFFF", "D": "#D6D0E2", "E": "#E8B878", "F": "#94602E" },
+  "rows": [
+    "......KKKKKKKKKK......",
+    "....KKAAABAAAABAKK....",
+    "...KABAAAABAAAABAAK...",
+    "..KAAABAAAABAAAABAAK..",
+    ".KBAAAABAAAABAAAABAAK.",
+    ".KABAAAABAAAABAAAABAK.",
+    ".KAABAKKKKKKKKKKAAABK.",
+    ".KAKKKCCCCCCCCCCKKKAK.",
+    "..KCCCCCCCCCCCCCCCCK..",
+    "...KCCCCCCCCCCCCCCK...",
+    "....KDDDDDDDDDDDDK....",
+    ".KKKKKKDDDDDDDDKKKKKK.",
+    "KEEEEEEKKKKKKKKEEEEEEK",
+    "KEEEEEEEEEEEEEEEEEEEEK",
+    ".KKKKKKKKKKKKKKKKKKKK.",
+    "...KFFFK.......KFFFK..",
+    "....KKK.........KKK..."
+  ]
+}
