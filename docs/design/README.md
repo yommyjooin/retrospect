@@ -9,6 +9,7 @@
 | 문서 | 한 줄 설명 |
 |---|---|
 | `mobile-a4.md` | 지금 방향(a4): 폰 사용성 + 시즌 색 바탕·손맛·움직임. 싸이월드 요소 기준, 대표 결정 기록. 시안 `design/current/`. |
+| `yard-effects.md` | 마당 효과 부품: 자리 여섯, 효과 23개, 넣고 빼는 목록, 배경마다의 추천 조합(제안, 12-27). 시안 코드 `design/effects/yard-effects.js`. |
 | `object-system.md` | 오브제 시스템: 담는 방식(걸기·꽂기·담기) × 겉모양 × 3구역. 기념품 축소 규칙. 시안 `design/current/a4-objects.*`, `a4-zones.*`. |
 | `ia-cyworld.md` | 사용자 기능 24개 목록과 화면 배치, 기념품 규칙. |
 | `mobile-cyworld.md` | 폰 사용성 규칙(a3). a4가 이어받는다. |
