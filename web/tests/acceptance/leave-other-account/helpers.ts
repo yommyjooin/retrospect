@@ -7,6 +7,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { installClock } from "../clock";
 import {
   NOW,
   OWNER_ICON,
@@ -361,7 +362,7 @@ export async function openTab(
   });
   const world = new World(api, o);
   const a = await context.newPage();
-  await a.clock.install({ time: NOW });
+  await installClock(a, { time: NOW });
   return { world, a, tracker: trackApi(a) };
 }
 

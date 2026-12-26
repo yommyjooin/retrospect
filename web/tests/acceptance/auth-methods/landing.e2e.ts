@@ -1,6 +1,7 @@
 // 웹 첫 주소의 로그인 화면(Landing)이 GET /auth/methods 결과대로 켜진 방법의 버튼만 그린다(#649).
 // 명세: docs/architecture/web-client-auth.md 2-7 1–5·8, contracts/auth.md "`GET /auth/methods`".
 import { expect, test } from '@playwright/test';
+import { installClock } from '../clock';
 import {
 	BOTH_OFF,
 	BOTH_ON,
@@ -114,7 +115,7 @@ test.describe('without a result both are shown (2-7 4)', () => {
 
 	test('first_address_methods_not_answered_in_20s_shows_both_at_20s_and_not_before', async ({ page }) => {
 		await watchMethods(page);
-		await page.clock.install();
+		await installClock(page);
 		const { gate } = await installHeldMethodsApi(page);
 		await page.goto('/');
 		await expect.poll(() => gate.held).toBe(1);

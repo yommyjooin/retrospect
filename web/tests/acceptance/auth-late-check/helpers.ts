@@ -7,6 +7,7 @@
 // 경쟁은 GET /auth/me·GET /me/profile의 응답을 붙잡아 두는 것(holdNext)으로만 만든다.
 // 붙잡은 요청의 응답은 도착한 때의 세션으로 정한다(서버가 이미 답했고 응답이 오는 길이 늦다).
 import { expect, type BrowserContext, type Page, type Request, type Route } from '@playwright/test';
+import { startClockAt } from '../clock';
 import {
 	API_ORIGIN,
 	FakeApi,
@@ -62,7 +63,7 @@ export async function installSharedApi(
 	context: BrowserContext,
 	options: FakeApiOptions & { kakao?: boolean } = {}
 ): Promise<FakeApi> {
-	await context.clock.setSystemTime(NOW);
+	await startClockAt(context, NOW);
 	const api = new FakeApi(options);
 	await markTourSeen(context);
 	if (options.kakao) {

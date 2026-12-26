@@ -359,3 +359,7 @@
 ### 시점에 기대지 않기 (12-22 검증)
 
 상자 위치·크기·계산된 색을 재는 시험(`more-menu-box`, `sheet-height`, `focus-color`, `tap-to-edit` 연필)은 재기 전에 `settled(scope)`(`helpers.ts`)를 부른다: 그 요소 안·위에서 도는 끝이 있는 움직임(transition·animation)이 끝나고 두 프레임 뒤. 시간으로 기다리지 않는다. 연필이 사라지는 것은 `expect.poll`로 기다린다. 번호·인증번호 단계 높이는 dialog 상자가 아니라 시트 판(`sheetBox`) 위끝을 잰다(dialog가 화면 전체를 덮으면 y가 늘 0이라 아무것도 재지 않는다).
+
+### 새로고침 뒤 다시 열린 화면을 쓴다 (acceptance-change, 12-26 #744)
+
+`03-answer.md` "글쓰기·로그인 중 새로고침": 질문 시트와 새 답 글쓰기가 다시 열린다. 그래서 새로고침 뒤에 트리를 누르지 않고 다시 열린 것을 쓴다. 지키는 것은 그대로다: `already-answered`의 `phone_path_after_reload_…`, `preview`의 `property_preview_never_shows_…`, `read-mode`의 `read_mode_shows_the_body_another_device_left_…`(시트), `new-answer`의 `new_answer_draft_survives_a_reload_…`(글쓰기). `edit-mode`의 `after_stop_editing_reload_and_reopen_…`은 내 답 읽기가 다시 열리는 것을 조건 없이 기대한다(앞 판은 화면이 그려지기 전에 `isVisible()`로 갈래를 나눠 트리를 눌렀다).

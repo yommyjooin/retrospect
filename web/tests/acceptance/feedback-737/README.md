@@ -243,6 +243,10 @@
 | ⑥ 고치는 중 다른 기기에서 답 받기를 멈춤 → 새로고침 → 한 번에 닫힘       | `season_stopped_receiving_elsewhere_then_reload_then_one_{close_button,escape}_closes_the_writer`    |
 | ⑦ 고치는 중 다른 기기에서 그 답을 지움 → 새로고침 → 한 번에 닫힘         | `answer_deleted_elsewhere_then_reload_then_one_{close_button,escape}_closes_the_writer`              |
 | ⑧ 앞 질문의 남기기가 늦게 실패 → 알림 한 번, 쓰던 글 그대로              | `a_late_failure_of_the_first_question_shows_one_notice_and_keeps_the_second_text`                    |
+| ⑨ #744: ⑥ ⑦과 같은 새로고침 뒤 보낸 요청이 성공 → 글쓰기만 닫히고 연 시트(03 "남긴 뒤 가는 곳"), 뒤로 한 번씩에 마당, 연 곳. 답이 그 사이 없어졌으면 글쓰기가 닫힘 | `answer_deleted_elsewhere_then_reload_then_leaving_a_new_answer_ends_on_the_sheet`, `season_stopped_receiving_elsewhere_then_reload_then_making_it_private_ends_on_the_sheet`, `answer_gone_when_making_it_private_after_that_reload_closes_the_writer` |
+| ⑩ #744: 확인 창이 열린 채 새로고침 → 창은 닫힌 채, 뒤로 한 번이 그다음 층(03 "창이 열린 채 새로고침", 경계 표 두 줄) | `delete_window_then_reload_…`, `delete_window_with_a_temporary_text_then_reload_…`, `replace_window_then_reload_…` |
+| ⑩에 이어 #744: 새로고침 뒤 확인 창(지우기, 나만 보기, 나가기)이 한 번도 그려지지 않는다. 문서 시작부터 적는다(`../seen-from-start.ts`) | `{delete_window,make_private_window,leave_edit_window}_is_not_drawn_even_once_after_a_reload` |
+| ⑪ 시트 → 고치기(바뀐 글 있음)에서 뒤로를 한꺼번에 마당까지: 나가기를 묻고 쓴 글이 그대로다. "이어서 하기" 뒤 저장하면 글쓰기가 닫힌다. "나가기"는 내 답 읽기(서버 본문). 어느 쪽이든 빈 기록 칸이 없다(#744). 저장 뒤 시트가 남는지 마당만 남는지는 명세가 없어 고정하지 않는다 | `03-answer.md` "고치기에서 나가기" 뒤로 줄·확인 시트 표 | `writer-history-regressions` `then_stay_and_save_closes_the_writer_and_leaves_no_empty_entry`, `then_leave_returns_to_read_mode_and_leaves_no_empty_entry` |
 
 "답 받는 기간" 값에는 요일이 없다(12-24 PM 결정): `the_period_value_is_exactly_year_date_time_and_until_without_a_weekday`, `../feedback-730/manage-table-rows.e2e.ts`, `../date-rule/other-screens.e2e.ts`. 명세는 flows 10의 날짜 값 꼴(a303b516)이다.
 

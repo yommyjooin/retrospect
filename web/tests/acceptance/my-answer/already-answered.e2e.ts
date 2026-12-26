@@ -313,7 +313,8 @@ test.describe("#458 before reveal: leave on a question this account already answ
     await closeNew(page).click();
     await expect(writer(page)).toHaveCount(0);
     await page.reload();
-    await openSheet(page);
+    // 열려 있던 질문 시트가 다시 열린다(03 "글쓰기·로그인 중 새로고침")
+    await expect(questionSheet(page)).toBeVisible();
     await mineRow(page, qBefore(0)).click();
     await expectReadMode(page, EXISTING);
     await tapToEdit(page);

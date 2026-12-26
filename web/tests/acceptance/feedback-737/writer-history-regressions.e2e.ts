@@ -5,6 +5,7 @@
 // 시간을 정해 기다리지 않는다: 기록 이동은 popstate를, 저장은 기기 저장소에 글이 생기는 것을 기다린다.
 import { expect, test, type Page } from "@playwright/test";
 import { installApi, q, type FakeApi } from "../flow-02/fake-api";
+import { seenFromStart } from "../seen-from-start";
 import {
   openSheet,
   openYard,
@@ -18,10 +19,13 @@ import {
 } from "../closed-season/helpers";
 import {
   alreadyLink,
+  answerWrites,
   appendText,
+  browserBack,
   closeEdit,
   closeNew,
   closeRead,
+  discardConfirm,
   expectReadMode,
   leaveIn,
   makeTempSaved,
@@ -32,9 +36,11 @@ import {
   settled,
   tapToEdit,
   tempLoad,
+  toPrivateIn,
   toastExactly,
   writer,
 } from "../my-answer/helpers";
+import { deleteWindow, openDeleteWindow } from "../madang-delete/fixtures";
 import {
   deviceHas,
   discardSheet,
@@ -321,6 +327,301 @@ test.describe("one press closes the writer after a reload that cannot reopen the
       });
     }
   }
+});
+
+// ⑨ #744 1번. ⑥ ⑦과 같은 새로고침 뒤에 보내는 요청이 성공하면 글쓰기만 닫히고 연 시트가 보인다(03 "남긴 뒤 가는 곳", Q3-737c B).
+// 끝나고 뒤로 한 번에 마당, 한 번 더에 마당 앞 화면이다: 빈 기록 칸이 없다("시트 하나 = 기록 하나", web-client-parts.md 1-3)
+/** 시트에서 뒤로 한 번 = 마당, 한 번 더 = 마당을 연 곳(시험은 빈 문서에서 연다) */
+async function expectBacksLeaveNoEmptyEntry(page: Page): Promise<void> {
+  const yard = new URL(page.url()).pathname;
+  await browserBack(page);
+  await expect(questionSheet(page), "뒤로 한 번에 시트가 닫힌다").toHaveCount(
+    0,
+  );
+  await expect(tree(page)).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(yard);
+  await browserBack(page);
+  await expect
+    .poll(() => page.url(), { message: "한 번 더에 마당을 떠난다" })
+    .toBe("about:blank");
+}
+
+test.describe("a request after a reload that cannot reopen the edit ends on the sheet (#744)", () => {
+  const MINE = [
+    { question: 0, body: BASE },
+    { question: 1, body: "보이는 다른 답" },
+  ];
+  /** 내 답을 고치는 중 다른 기기에서 일이 생기고, 새로고침해 글쓰기가 다시 열린 때까지 */
+  async function reloadedWhileEditing(
+    page: Page,
+    elsewhere: () => void,
+  ): Promise<void> {
+    await openYard(page);
+    await openSheet(page);
+    await mineRow(page, q(0)).click();
+    await expectReadMode(page, BASE);
+    await tapToEdit(page);
+    await appendText(page, " 가나다라");
+    await saved(page, TYPED);
+    elsewhere();
+    await page.reload();
+    await expect(writer(page), "글쓰기가 다시 열린다").toBeVisible();
+    await settled(writer(page));
+  }
+  const removeMine = (api: FakeApi): void => {
+    const i = api.mine.findIndex((a) => a.question_id === q(0).id);
+    if (i < 0) throw new Error("지울 답이 없다");
+    api.mine.splice(i, 1);
+  };
+
+  test("answer_deleted_elsewhere_then_reload_then_leaving_a_new_answer_ends_on_the_sheet", async ({
+    page,
+  }) => {
+    const api = await installApi(page, { mine: MINE });
+    await reloadedWhileEditing(page, () => removeMine(api));
+    await paper(page).fill("새로 쓴 답");
+    await leaveIn(page).click();
+    await expect(toastExactly(page, "남겼어요")).toBeVisible();
+    await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+    await expect(questionSheet(page), "연 시트가 보인다").toBeVisible();
+    await expect(mineRow(page, q(0))).toBeVisible();
+    expect(api.mine.find((a) => a.question_id === q(0).id)?.body).toBe(
+      "새로 쓴 답",
+    );
+    await expectBacksLeaveNoEmptyEntry(page);
+  });
+
+  test("season_stopped_receiving_elsewhere_then_reload_then_making_it_private_ends_on_the_sheet", async ({
+    page,
+  }) => {
+    const api = await installClosable(page, { closed: false, mine: MINE });
+    await reloadedWhileEditing(page, () => setSeasonClosed(api, true));
+    await toPrivateIn(page).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "나만 보기", exact: true })
+      .click();
+    await expect(toastExactly(page, "이제 나만 봐요")).toBeVisible();
+    await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+    await expect(questionSheet(page), "연 시트가 보인다").toBeVisible();
+    expect(api.mine.find((a) => a.question_id === q(0).id)?.is_private).toBe(
+      true,
+    );
+    await expectBacksLeaveNoEmptyEntry(page);
+  });
+
+  // 03 "경계": 보내면 404 → "이 답은 이제 없어요", 글쓰기를 닫고 내 답을 다시 받는다
+  test("answer_gone_when_making_it_private_after_that_reload_closes_the_writer", async ({
+    page,
+  }) => {
+    const api = await installClosable(page, { closed: false, mine: MINE });
+    await reloadedWhileEditing(page, () => setSeasonClosed(api, true));
+    await toPrivateIn(page).click();
+    removeMine(api);
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "나만 보기", exact: true })
+      .click();
+    await expect(toastExactly(page, "이 답은 이제 없어요")).toBeVisible();
+    await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+    await expect(tree(page), "마당에 있다").toHaveCount(1);
+  });
+});
+
+// ⑩ 확인 창이 열린 채 새로고침: 창은 닫힌 채 다시 연다(03 "창이 열린 채 새로고침", 경계 표의 두 줄). 창의 기록이 빈 칸으로 남지 않는다
+test.describe("reload with a confirm window open leaves no empty history entry (#744)", () => {
+  /** 내 답 읽기에서 뒤로: 글쓰기 → 시트 → 마당 → 연 곳이 한 번씩 */
+  async function expectBacksFromRead(page: Page): Promise<void> {
+    await settled(writer(page));
+    await browserBack(page);
+    await expect(writer(page), "뒤로 한 번에 글쓰기가 닫힌다").toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
+    await expectBacksLeaveNoEmptyEntry(page);
+  }
+
+  test("delete_window_then_reload_then_one_back_closes_the_writer", async ({
+    page,
+  }) => {
+    const api = await openRead(page);
+    await openDeleteWindow(page);
+    await page.reload();
+    await expectReadMode(page, BASE);
+    await expect(deleteWindow(page), "창은 닫힌 채").toHaveCount(0);
+    await expectBacksFromRead(page);
+    expect(answerWrites(api), "아무것도 보내지 않았다").toHaveLength(0);
+  });
+
+  test("delete_window_with_a_temporary_text_then_reload_then_one_back_closes_the_writer", async ({
+    page,
+  }) => {
+    const api = await makeTempSaved(page, {
+      written: "임시 글",
+      existing: BASE,
+    });
+    await alreadyLink(page).click();
+    await expectReadMode(page, BASE);
+    const sent = answerWrites(api).length;
+    await openDeleteWindow(page);
+    await page.reload();
+    await expectReadMode(page, BASE);
+    await expect(deleteWindow(page), "창은 닫힌 채").toHaveCount(0);
+    await expect(tempLoad(page), "임시 저장 줄이 보인다").toBeVisible();
+    await expectBacksFromRead(page);
+    expect(answerWrites(api)).toHaveLength(sent);
+  });
+
+  test("replace_window_then_reload_then_one_back_asks_before_leaving_the_loaded_edit", async ({
+    page,
+  }) => {
+    const api = await makeTempSaved(page, {
+      written: "임시 글",
+      existing: BASE,
+    });
+    await alreadyLink(page).click();
+    await expectReadMode(page, BASE);
+    const sent = answerWrites(api).length;
+    await tempLoad(page).click();
+    await expect(paper(page)).toHaveValue("임시 글");
+    await saveIn(page).click();
+    await expect(replaceSave(page)).toBeVisible();
+    await page.reload();
+    await expect(paper(page), "불러온 고치기로 다시 연다").toHaveValue(
+      "임시 글",
+    );
+    await expect(replaceSave(page), "시트는 닫힌 채").toHaveCount(0);
+    await settled(writer(page));
+    await browserBack(page);
+    await expect(discardSheet(page), "뒤로 한 번에 나가기를 묻는다").toBeVisible();
+    await discardConfirm(page).click();
+    await expectReadMode(page, BASE);
+    await expectBacksFromRead(page);
+    expect(answerWrites(api), "아무것도 보내지 않았다").toHaveLength(sent);
+  });
+});
+
+// ⑩에 이어: 닫힌 채 다시 연다는 것은 한 번도 그려지지 않는다는 것이다. 마지막 모습이 아니라 문서 시작부터 나타난 창을 모두 적는다
+test.describe("a confirm window is never drawn after a reload (#744)", () => {
+  const dialogNames = (page: Page) =>
+    page.locator('[role="dialog"], [role="alertdialog"]').evaluateAll((all) =>
+      all.map((el) => {
+        const by = el.getAttribute("aria-labelledby");
+        const name =
+          el.getAttribute("aria-label") ??
+          (by === null ? null : document.getElementById(by)?.textContent) ??
+          "(이름 없음)";
+        return name.replace(/\s+/g, " ").trim();
+      }),
+    );
+  const WINDOWS = {
+    delete_window: async (page: Page) => {
+      await openDeleteWindow(page);
+    },
+    make_private_window: async (page: Page) => {
+      await toPrivateIn(page).click();
+    },
+    leave_edit_window: async (page: Page) => {
+      await tapToEdit(page);
+      await appendText(page, " 가나다라");
+      await saved(page, TYPED);
+      await closeEdit(page).click();
+      await expect(discardSheet(page)).toBeVisible();
+    },
+  };
+  for (const [name, openWindow] of Object.entries(WINDOWS)) {
+    test(`${name}_is_not_drawn_even_once_after_a_reload`, async ({ page }) => {
+      await openRead(page);
+      const under = await dialogNames(page);
+      expect(under.length).toBeGreaterThan(0);
+      await openWindow(page);
+      await expect
+        .poll(async () => (await dialogNames(page)).length, {
+          message: "확인 창이 열렸다",
+        })
+        .toBeGreaterThan(under.length);
+      const windows = (await dialogNames(page)).filter(
+        (n) => !under.includes(n),
+      );
+      expect(windows, "확인 창의 이름이 아래 화면과 다르다").not.toEqual([]);
+      const seen = await seenFromStart(page);
+      await page.reload();
+      await expect(writer(page)).toBeVisible();
+      await settled(writer(page));
+      const { dialogs } = await seen();
+      expect(dialogs, "지켜보기가 다시 열린 글쓰기를 봤다").toEqual(
+        expect.arrayContaining(await dialogNames(page)),
+      );
+      for (const w of windows) expect(dialogs).not.toContain(w);
+    });
+  }
+});
+
+// ⑪ 시트 → 고치기(바뀐 글 있음)에서 뒤로를 한꺼번에 마당까지: 확인 없이 끝나지 않는다(03 "고치기에서 나가기" 뒤로 줄).
+// 저장한 뒤 연 시트가 남는지 마당만 남는지는 이 경우의 명세가 없어 고정하지 않는다
+test.describe("one jump back to the yard while editing (#744)", () => {
+  async function jumpToYard(page: Page): Promise<FakeApi> {
+    const api = await installApi(page, {
+      mine: [{ question: 0, body: BASE }],
+    });
+    await openYard(page);
+    const yard = await page.evaluate(() => history.length);
+    await openSheet(page);
+    await mineRow(page, q(0)).click();
+    await expectReadMode(page, BASE);
+    await tapToEdit(page);
+    await appendText(page, " 가나다라");
+    await saved(page, TYPED);
+    await page.evaluate((yard) => {
+      history.go(yard - history.length);
+    }, yard);
+    await expect(discardSheet(page), "나가기를 묻는다").toBeVisible();
+    await expect(paper(page), "쓴 글이 그대로").toHaveValue(TYPED);
+    expect(answerWrites(api)).toHaveLength(0);
+    return api;
+  }
+
+  /** 뒤로 한 번마다 보이는 것이 하나씩 줄고 끝에 마당을 떠난다: 빈 기록 칸이 없다 */
+  async function expectEveryBackCloses(page: Page): Promise<void> {
+    const open = async () =>
+      (await writer(page).count()) + (await questionSheet(page).count());
+    for (let left = await open(); left > 0; left -= 1) {
+      await settled(tree(page));
+      await page.evaluate(() => history.back());
+      await expect.poll(open, { message: "뒤로 한 번에 하나가 닫힌다" }).toBe(left - 1);
+    }
+    await expect(tree(page)).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect
+      .poll(() => page.url(), { message: "빈 칸 없이 마당을 떠난다" })
+      .toBe("about:blank");
+  }
+
+  test("then_stay_and_save_closes_the_writer_and_leaves_no_empty_entry", async ({
+    page,
+  }) => {
+    const api = await jumpToYard(page);
+    await keepIn(discardSheet(page)).click();
+    await expect(discardSheet(page)).toHaveCount(0);
+    await expect(paper(page)).toHaveValue(TYPED);
+    await saveIn(page).click();
+    await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
+    await expect(writer(page)).toHaveCount(0);
+    await expect(tree(page)).toBeVisible();
+    expect(answerWrites(api)).toHaveLength(1);
+    expect(api.mine.map((a) => a.body)).toEqual([TYPED]);
+    await expectEveryBackCloses(page);
+  });
+
+  test("then_leave_returns_to_read_mode_and_leaves_no_empty_entry", async ({
+    page,
+  }) => {
+    const api = await jumpToYard(page);
+    await discardConfirm(page).click();
+    await expect(discardSheet(page)).toHaveCount(0);
+    await expectReadMode(page, BASE);
+    await expect.poll(() => deviceHas(page, "가나다라")).toBe(false);
+    expect(answerWrites(api)).toHaveLength(0);
+    await expectEveryBackCloses(page);
+  });
 });
 
 test.describe("a late failure is told once and the other writer is kept (F4)", () => {

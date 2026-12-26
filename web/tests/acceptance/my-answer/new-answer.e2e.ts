@@ -104,10 +104,8 @@ test.describe("new answer before reveal stays as it was (03 새 답 쓰기, Q3-3
       .poll(() => deviceHas(page, DRAFT), { timeout: 5_000 })
       .toBe(true);
     await page.reload();
-    if (!(await writer(page).isVisible())) {
-      if (!(await questionSheet(page).isVisible())) await openSheet(page);
-      await newRow(page, q(2)).click();
-    }
+    // 새 답 글쓰기가 쓰던 글로 다시 열린다(03 "글쓰기·로그인 중 새로고침")
+    await expect(writer(page)).toBeVisible();
     await expect(paper(page)).toHaveValue(DRAFT);
     await expect(paper(page)).toBeEditable();
     await expect(editButton(page)).toHaveCount(0);

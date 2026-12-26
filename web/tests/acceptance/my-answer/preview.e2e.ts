@@ -338,7 +338,8 @@ test.describe("my answer preview in the question sheet before reveal (02 내 답
         if (!mine) throw new Error("내 답이 없다");
         mine.body = b;
         await page.reload();
-        await openSheet(page);
+        // 열려 있던 질문 시트가 다시 열린다(03 "글쓰기·로그인 중 새로고침")
+        await expect(questionSheet(page)).toBeVisible();
         const pv = previewOf(questionSheet(page), b);
         await expect(pv.first()).toBeVisible();
         expect(await pv.first().innerText()).not.toContain("\n");
