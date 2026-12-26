@@ -319,8 +319,9 @@ jobs:
   # 테스트마다 걸린 시간은 pw-results-N 산출물(JSON)에 남는다. 샤드 균형을 다시 볼 때 쓴다.
   # 샤드 5 → 7(PR #778): 가장 긴 샤드가 19분(run 51779947652), 다음 run 둘에서 20분 제한에 걸려 취소됐다(51782313223, 51782376923).
   # 테스트 시간의 합이 259분(51756355344)에서 301분(51779947652)으로 늘었다. 마당 시험만이 아니라 고르게 늘어, #765의 움직임과 러너 속도 차이를 가르지 못했다.
+  # 샤드 7 → 10(PR #809): 7/7이 테스트 시간만 14.1분(51891230114), 17.4분(51893612328)이다가 20분 제한에 걸려 취소됐다(51894549947, 실패 0, 1678개 가운데 1600개쯤 끝남).
   web-e2e:
-    name: web e2e (${{ matrix.shard }}/7)
+    name: web e2e (${{ matrix.shard }}/10)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
@@ -328,7 +329,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     defaults:
       run:
         working-directory: web
@@ -595,7 +596,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: |
           nproc
-          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/7 --reporter=github,json
+          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/10 --reporter=github,json
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
         with:
