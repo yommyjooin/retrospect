@@ -88,10 +88,7 @@ test.describe('face is kept on this device', () => {
 		await expect(faceOf(page, testIcon(2))).toBeVisible();
 
 		await page.reload();
-		await expect(tree(page)).toBeVisible();
-		await openWriter(page, first());
-		await paper(page).fill(BODY);
-		await leaveButton(page).click();
+		// 닉네임 단계가 다시 열린다(03 "글쓰기·로그인 중 새로고침", 04 로그인 상태에 맞는 단계, #744)
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(faceOf(page, testIcon(2))).toBeVisible();
 		await page.waitForTimeout(300);
@@ -99,6 +96,10 @@ test.describe('face is kept on this device', () => {
 
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
+		// 되살아난 단계를 마쳐도 저절로 보내지 않는다. 글쓰기에서 남기기를 다시 누른다(PM 12-26 #744)
+		await expect(nicknameField(page)).toHaveCount(0);
+		await expect(paper(page)).toHaveValue(BODY);
+		await leaveButton(page).click();
 		await expect(statusWith(page, SAVED)).toBeVisible();
 		expect(api.callsTo('POST /me/profile')[0]?.body).toMatchObject({ nickname: '지니', icon: testIcon(2) });
 		// 저장이 성공하면 기기의 얼굴 임시 저장(iconDraft)을 지운다(web-client-scene.md 3-4 3)
@@ -139,6 +140,11 @@ test.describe('face is kept on this device', () => {
 		await expect(faceOf(page, testIcon(2))).toBeVisible();
 		await sheetClose(page).click();
 		await expect(paper(page)).toBeVisible();
+		// 글쓰기와 시트는 새로고침하면 다시 열린다(#744). 얼굴만 보려고 닫고 새로고침한다
+		await page.getByRole('button', { name: '쓰지 않고 닫기', exact: true }).click();
+		await expect(paper(page)).toHaveCount(0);
+		await sheetClose(page).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 
 		// 같은 기기에서 로그인이 풀리고 다른 번호(새 계정)로 로그인한다
 		const before = candidateCalls(api);
