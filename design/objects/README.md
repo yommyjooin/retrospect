@@ -870,7 +870,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `gazebo` 바람 드는 초록 지붕 정자 — 가구, 네 방향
 - `moose` 뿔이 넓적한 말코손바닥사슴 — 동물 친구, 좌우만
 - `kiwi-bird` 부리가 길쭉 키위새 — 동물 친구, 좌우만
-- `iron` 주름을 쫙 펴는 다리미 — 작은 소품, 탁자 위
+- `light-bulb` 반짝 떠오른 전구 — 작은 소품, 탁자 위
 - `cherries` 꼭지째 붙은 체리 두 알 — 작은 소품, 탁자 위
 - `ice-skates` 끈으로 묶어 걸어 둔 스케이트 — 벽 장식
 - `wallpaper-sock` 짝짝이도 좋은 양말 벽지 — 벽지
