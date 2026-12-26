@@ -715,3 +715,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `ski-pair` 눈 오는 날의 스키 한 쌍 — 벽 장식
 - `wallpaper-acorn` 데굴데굴 도토리 벽지 — 벽지
 - `flooring-chalk` 마음껏 그린 분필 낙서 바닥 — 바닥
+
+### 묶음 37 (2026-12-26)
+
+- `sky-island` 둥실 떠 있는 하늘 섬 — 담기. 세로로 세 칸. 공개 후 작은 새싹이 큰 나무로 자라고 폭포가 흐른다 (배경 `spring-field`)
+- `grape-arbor` 주렁주렁 포도 시렁 — 걸기. 세로로 세 칸. 공개 후 풋포도가 보라색으로 익고 바구니가 찬다 (배경 `autumn-field`)
+- `mushroom-house` 비 갠 뒤 돋아난 버섯 집 — 꽂기. 세로로 세 칸. 공개 후 문이 열려 불빛이 새어 나오고 처마에 등이 걸리고 옆의 꼬마 버섯이 자란다 (배경 `firefly-forest`)
+- `melon-hut` 바람 솔솔 수박밭 원두막 — 가구, 네 방향
+- `bowling-lane` 데굴데굴 우리 집 볼링장 — 가구, 네 방향
+- `fire-truck` 언제든 달려올 꼬마 소방차 — 가구, 네 방향
+- `mole` 쏙 고개 내민 두더지 — 동물 친구, 좌우만
+- `beaver` 뚝딱뚝딱 집 짓는 비버 — 동물 친구, 좌우만
+- `pencil-cup` 뾰족뾰족 색연필꽂이 — 작은 소품, 탁자 위
+- `binoculars` 멀리까지 보이는 쌍안경 — 작은 소품, 탁자 위
+- `straw-hat` 햇볕 냄새 나는 밀짚모자 — 벽 장식
+- `wallpaper-carrot` 아삭아삭 당근 벽지 — 벽지
+- `flooring-paint` 알록달록 물감 튄 바닥 — 바닥
