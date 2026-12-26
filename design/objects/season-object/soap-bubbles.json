@@ -10,12 +10,12 @@
     {
       "id": "past",
       "name": "비눗물 병",
-      "rect": [10, 48, 54, 69]
+      "rect": [10, 42, 54, 69]
     },
     {
       "id": "now",
       "name": "막대",
-      "rect": [8, 26, 56, 48]
+      "rect": [8, 26, 56, 42]
     },
     {
       "id": "next",
@@ -84,10 +84,10 @@
     "...........KHHHJJHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIK...........",
     "...........KHHHJJHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIK...........",
     "...........KHHHJJHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIK...........",
-    "...........KHLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
-    "...........KHLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
-    "...........KHLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
-    "...........KHLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
+    "...........KLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
+    "...........KLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
+    "...........KLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
+    "...........KLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLK...........",
     "...........KHHHJJHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIK...........",
     "...........KHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIK...........",
     "...........KHHHHHHHHHHHHHHHHHHHHHHHHHHHHHIIIIIIIIIIIK...........",

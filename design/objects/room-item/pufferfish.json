@@ -6,7 +6,7 @@
   "place": "floor",
   "turn": "flip",
   "size": [48, 40],
-  "anchor": [22, 40],
+  "anchor": [22, 38],
   "footprint": [1.2, 0.8],
   "colors": { "K": "#2B1A3A", "A": "#E8A040", "B": "#FFD060", "C": "#B87428", "D": "#F0B040", "E": "#F5943A", "F": "#FFFFFF", "G": "#F0E4C8", "H": "#F5A878", "I": "#F07A7A", "J": "#FFF6E0" },
   "rows": [
