@@ -33,6 +33,9 @@ CATEGORY_PLACE = {"wall": "wall", "window": "window", "floor": "floor"}  # 종�
 MANY = 30  # 구역 하나에 이만큼 넣어도 구역 안이어야 한다
 MIN_ZONE = 16
 HEX = re.compile(r"^#[0-9A-F]{6}$")
+ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
+SEASON_SIZE = [64, 72]
+SEASON_ANCHOR = [32, 67]
 ERASE = "_"  # 덧그림에서 "지운다"는 글자
 
 
@@ -73,6 +76,8 @@ def grid(rows, size, colors, where, extra=""):
 
 
 def patch(p, size, colors, where):
+    if not p["rows"] or not p["rows"][0]:
+        return [f"덧그림이 비었다: {where}"]
     err = grid(p["rows"], [len(p["rows"][0]), len(p["rows"])], colors, where, ERASE)
     x, y = p["at"]
     if x < 0 or y < 0 or x + len(p["rows"][0]) > size[0] or y + len(p["rows"]) > size[1]:
@@ -110,6 +115,10 @@ def check(d, path=None):
             err.append(f"id: {d['id']}가 파일 이름 {path.stem}과 다르다")
         if path.parent.name != kind:
             err.append(f"kind: {kind}인데 {path.parent.name}/ 폴더에 있다")
+    if not ID.fullmatch(d["id"]):
+        err.append(f"id: {d['id']!r}는 영어 소문자와 -만 쓴다")
+    if kind == "season-object" and (d["size"] != SEASON_SIZE or d["anchor"] != SEASON_ANCHOR):
+        err.append(f"시즌 오브제는 크기 {SEASON_SIZE}, 기준점 {SEASON_ANCHOR}이다")
     if not d["names"] or not all(n.strip() for n in d["names"]):
         err.append("names: 이름 후보가 없다")
     w, h = size = d["size"]
@@ -189,6 +198,8 @@ def season(d, used):
         return err  # 줄이나 덧그림 자리가 틀리면 겹쳐 볼 수 없다
     for s, st in enumerate(stages):
         bodies = {name: layered(d, st, name) for name in ("before", "after")}
+        if bodies["before"] == bodies["after"]:
+            err.append(f"공개 전과 후가 같다: 단계 {s}")
         for z in zones:
             pts = st[z["id"]]
             if len({tuple(p) for p in pts}) != len(pts):
@@ -273,6 +284,9 @@ def self_test():
         "bad-after-air.json": "장식이 허공",
         "bad-inner-price.json": "모르는 값",
         "bad-patch-outside.json": "덧그림이 그림 밖",
+        "bad-patch-empty.json": "덧그림이 비었다",
+        "bad-season-anchor.json": "시즌 오브제는",
+        "bad-same-states.json": "공개 전과 후가 같다",
     }
     miss = 0
     for name, word in expect.items():
