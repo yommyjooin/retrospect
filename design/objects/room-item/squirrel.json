@@ -37,5 +37,9 @@
     "..KAAAAKKBBBBK.........",
     "..KAAAAKKBBBBK.........",
     "...KKKK..KKKK.........."
+  ],
+  "styles": [
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#B3B0BE", "B": "#8E8CA0"}},
+    {"id": "ink", "name": "까만 털", "colors": {"A": "#797088", "B": "#565264"}}
   ]
 }

@@ -1,6 +1,6 @@
 {
   "id": "cushion-gold",
-  "names": ["노란 방석", "네모 방석"],
+  "names": ["네모 방석", "방석"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -29,5 +29,12 @@
     "..........KKBBBCCCKK..........",
     "............KKBCKK............",
     "..............KK.............."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F8BFCD", "B": "#F182AD", "C": "#E75C92"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#99C3EE", "B": "#60B3E5", "C": "#3C9ED7"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#91D1C4", "B": "#62BD9E", "C": "#4AA485"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#C8B4EB", "B": "#947FDC", "C": "#775ECD"}},
+    {"id": "cherry-dots", "name": "벚꽃 물방울", "colors": {"A": "#F8BFCD", "B": "#F182AD", "C": "#E75C92"}, "print": {"kind": "dots", "colors": {"A": "#E4829A", "B": "#F6D4E1", "C": "#EBAFC6"}}}
   ]
 }

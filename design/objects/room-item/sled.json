@@ -40,5 +40,9 @@
     ".KGGGGGGKKKGGGGGGGGGGGGGGGGGGKKKGGGGGGGGK......",
     ".KIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIK.......",
     "..KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK........"
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"E": "#BAD3F4", "F": "#5CB2E4"}},
+    {"id": "lemon", "name": "레몬", "colors": {"E": "#F9E693", "F": "#F3A62C"}}
   ]
 }

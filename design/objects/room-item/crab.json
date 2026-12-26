@@ -30,5 +30,9 @@
     "....KKKEEK.KKKKKKKKK...KEKKK...",
     ".....KEEK...............KEK....",
     "......KK.................K....."
+  ],
+  "styles": [
+    {"id": "blue", "name": "파란", "colors": {"A": "#78AFEA", "C": "#AFCBF2", "D": "#C9DCF7", "E": "#3398D7"}},
+    {"id": "violet", "name": "보라", "colors": {"A": "#AC93DF", "C": "#D4C4EE", "D": "#E5DBF4", "E": "#6A53C6"}}
   ]
 }

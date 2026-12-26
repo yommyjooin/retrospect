@@ -56,5 +56,9 @@
     "...........KKKGGGGGGGGFFFFFFFFFFFFFFFFGGGGGGGGKKK..........",
     "..............KKKKKKGGGGGGGGGGGGGGGGGGGGKKKKKK.............",
     "....................KKKKKKKKKKKKKKKKKKKK..................."
+  ],
+  "styles": [
+    {"id": "pink", "name": "분홍", "colors": {"A": "#F386A5", "B": "#F9C5D0"}},
+    {"id": "violet", "name": "보라", "colors": {"A": "#9777D7", "B": "#C4ACE7"}}
   ]
 }

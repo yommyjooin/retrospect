@@ -25,5 +25,9 @@
     ".KIIIJMMMMJJLLK",
     "KIIIIJJJJJJJLLK",
     ".KKKKKKKKKKKKK."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"B": "#83CBBC", "D": "#5CBA9A"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#BCA4E6", "D": "#8E78DA"}}
   ]
 }

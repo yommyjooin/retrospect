@@ -32,5 +32,9 @@
     "....KIIIIKKIIIIK......",
     "....KIIIIKKIIIIK......",
     ".....KKKK..KKKK......."
+  ],
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"B": "#F6D36A", "C": "#E99C21"}},
+    {"id": "mint", "name": "민트", "colors": {"B": "#8ED0C2", "C": "#55B292"}}
   ]
 }

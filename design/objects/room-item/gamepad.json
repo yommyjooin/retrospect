@@ -21,5 +21,9 @@
     ".KAAAAAAAK..KCCCCCCCK.",
     "..KKAAAKK....KKCCCKK..",
     "....KKK........KKK...."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"A": "#84CBBC", "B": "#A6DAD2", "C": "#54B191"}},
+    {"id": "berry", "name": "딸기", "colors": {"A": "#E2586B", "B": "#E98188", "C": "#C52A54"}}
   ]
 }

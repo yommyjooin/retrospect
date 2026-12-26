@@ -143,5 +143,10 @@
       "................KKCCDDKK...........",
       "..................KKKK............."
     ]
-  }
+  },
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"A": "#D2E2F8", "B": "#F2F7FD", "C": "#9BBFEF", "D": "#44A2D9", "H": "#DFEBFA", "O": "#70ABE7", "V": "#2276A8"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#FAECAE", "B": "#FEFBEC", "C": "#F7DE71", "D": "#E49517", "H": "#FBEFBC", "O": "#F4C741", "V": "#99640F"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#C0E5DF", "B": "#EFF8F7", "C": "#93D2C9", "D": "#4DAB8B", "H": "#CBE9E5", "O": "#6FC3B1", "V": "#34725C"}}
+  ]
 }

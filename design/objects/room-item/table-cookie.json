@@ -36,5 +36,10 @@
     ".......KKKDDDDDDDDDDDDDDDDKKK.......",
     "..........KKKKKDDDDDDKKKKK..........",
     "...............KKKKKK..............."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"B": "#8ED0C2", "C": "#76C5B5"}},
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#C5B1EA", "C": "#B195E2", "A": "#94664D", "D": "#54342E", "E": "#2E1C19", "F": "#AD7A5F", "G": "#694536", "H": "#90634B"}},
+    {"id": "berry", "name": "딸기", "colors": {"B": "#E46476", "C": "#DF465B"}}
   ]
 }

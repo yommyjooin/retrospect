@@ -31,5 +31,10 @@
     "......KKDDDFFFKK......",
     "........KKDFKK........",
     "..........KK.........."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"C": "#C1E5E0", "D": "#7CC8B8", "E": "#387C65", "F": "#4BA686", "H": "#D3EDE9"}},
+    {"id": "lilac", "name": "라일락", "colors": {"C": "#F0E9F9", "D": "#B69CE4", "E": "#5639B8", "F": "#785FCD", "H": "#F7F3FC"}},
+    {"id": "mint-dots", "name": "민트 물방울", "colors": {"C": "#C1E5E0", "D": "#7CC8B8", "E": "#387C65", "F": "#4BA686", "H": "#D3EDE9"}, "print": {"kind": "dots", "colors": {"C": "#8EC6BE", "D": "#BDDED7", "E": "#61AA91", "F": "#88BFAC", "H": "#9FCFC8"}}}
   ]
 }

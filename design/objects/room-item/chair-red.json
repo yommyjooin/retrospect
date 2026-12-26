@@ -1,6 +1,6 @@
 {
   "id": "chair-red",
-  "names": ["빨간 방석 의자", "나무 의자"],
+  "names": ["방석 의자", "나무 의자"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -99,5 +99,13 @@
       "...........KIJK...........",
       "............KK............"
     ]
-  }
+  },
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"E": "#89BAEC", "F": "#CDDFF7", "G": "#58ABDD", "H": "#2B94D3", "A": "#FAF8F5", "B": "#FAF8F5", "C": "#EDE5DC", "D": "#DDC9BD", "I": "#E4D8CB", "J": "#CFB5A6"}},
+    {"id": "mint", "name": "민트", "colors": {"E": "#84CBBC", "F": "#BCE3DD", "G": "#5BB596", "H": "#449579"}},
+    {"id": "lemon", "name": "레몬", "colors": {"E": "#F6CF5D", "F": "#FAEBA8", "G": "#EA9F29", "H": "#C88214"}},
+    {"id": "lilac", "name": "라일락", "colors": {"E": "#BDA5E6", "F": "#ECE3F7", "G": "#8C77D5", "H": "#694DC8", "A": "#AD7B60", "B": "#C29D89", "C": "#845644", "D": "#633A33", "I": "#714A3A", "J": "#492D28"}},
+    {"id": "cream", "name": "크림", "colors": {"E": "#F4E5CB", "F": "#FCF9F2", "G": "#E5C29C", "H": "#DAA771", "A": "#FAF8F5", "B": "#FAF8F5", "C": "#EDE5DC", "D": "#DDC9BD", "I": "#E4D8CB", "J": "#CFB5A6"}},
+    {"id": "sky-stripe", "name": "하늘 줄무늬", "colors": {"E": "#89BAEC", "F": "#CDDFF7", "G": "#58ABDD", "H": "#2B94D3", "A": "#FAF8F5", "B": "#FAF8F5", "C": "#EDE5DC", "D": "#DDC9BD", "I": "#E4D8CB", "J": "#CFB5A6"}, "print": {"kind": "stripe", "colors": {"E": "#D7E6F4", "F": "#91B3E2", "G": "#A8CDE4", "H": "#7EB6D7"}}}
+  ]
 }

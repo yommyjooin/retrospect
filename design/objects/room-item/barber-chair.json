@@ -112,5 +112,10 @@
       "...........KKKKOOOOOOONKKKK............",
       "...............KKKKKKKK................"
     ]
-  }
+  },
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#FAEAA4", "B": "#F5CD56", "C": "#E8991A", "D": "#B77712"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#EAE0F7", "B": "#B89FE5", "C": "#826AD1", "D": "#5D3FC3"}},
+    {"id": "forest", "name": "숲", "colors": {"A": "#80BF9A", "B": "#4F9D6A", "C": "#396A43", "D": "#25452C"}}
+  ]
 }

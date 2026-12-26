@@ -36,5 +36,10 @@
     ".KADDDDAKAAAAKADDDAAK.",
     "..KAAAAK.KKKK.KAAAAK..",
     "...KKKK........KKKK..."
+  ],
+  "styles": [
+    {"id": "butter", "name": "크림 털", "colors": {"A": "#F2DCB5", "C": "#E3B481", "D": "#F5F1EF", "G": "#CFBDB8"}},
+    {"id": "pink", "name": "분홍", "colors": {"A": "#F6A6BD", "C": "#EB6DA2", "D": "#F2E3C5", "G": "#DDAF7E"}},
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#AFABBA", "C": "#89869A", "D": "#F5F1EF", "G": "#CFBDB8"}}
   ]
 }

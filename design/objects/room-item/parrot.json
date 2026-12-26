@@ -47,5 +47,10 @@
     "...KPPOOOOOPPPK..",
     "....KKPPPPPKKK...",
     "......KKKKK......"
+  ],
+  "styles": [
+    {"id": "green", "name": "초록", "colors": {"A": "#6ABF76", "F": "#A8DAB2", "N": "#4EA84F"}},
+    {"id": "yellow", "name": "노란", "colors": {"A": "#F5CB4F", "F": "#FAEAA3", "N": "#EA9F27"}},
+    {"id": "violet", "name": "보라", "colors": {"A": "#A286DB", "F": "#D9CAF0", "N": "#7863CB"}}
   ]
 }

@@ -31,5 +31,9 @@
     ".....KKEEEEEEEAAAAAAAAAAAAK...",
     ".......KKKKKEEEAAAAAAAAAKK....",
     "............KKKKKKKKKKKK......"
+  ],
+  "styles": [
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#AAA6B6", "C": "#C4C1CC", "E": "#868498"}},
+    {"id": "snow", "name": "하얀 털", "colors": {"A": "#F5F2F0", "C": "#F9F7F6", "E": "#DCCECA"}}
   ]
 }

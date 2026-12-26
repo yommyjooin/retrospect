@@ -43,5 +43,10 @@
     "......KAAAAKKKKKKGGGGGGGGGGGGKKKKKKAAAAK......",
     "......KAAAAK.....KKKKKKKKKKKK.....KAAAAK......",
     ".......KKKK........................KKKK......."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"G": "#F6ACBF", "F": "#F17DAA"}},
+    {"id": "mint", "name": "민트", "colors": {"G": "#83CBBC", "F": "#5EBC9B"}},
+    {"id": "lemon", "name": "레몬", "colors": {"G": "#F6CF5B", "F": "#F3A52A"}}
   ]
 }

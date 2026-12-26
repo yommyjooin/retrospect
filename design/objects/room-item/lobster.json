@@ -35,5 +35,9 @@
     ".KAAAAAAAK..KAAKKAAKKAK.................",
     "..KAAAAAK...KAAKKAKKAAK.................",
     "...KKKKK.....KK.KK..KK.................."
+  ],
+  "styles": [
+    {"id": "blue", "name": "파란", "colors": {"A": "#44A5E2", "B": "#90B7EE"}},
+    {"id": "yellow", "name": "노란", "colors": {"A": "#F2A426", "B": "#F7E079"}}
   ]
 }

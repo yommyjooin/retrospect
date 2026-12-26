@@ -20,11 +20,12 @@ PLACES = ("floor", "wall", "table", "window")
 COMMON = {"id", "names", "kind", "size", "colors", "rows", "anchor"}
 FIELDS = {
     "season-object": COMMON | {"method", "axis", "zones", "backdrop", "states", "keepsake"},
-    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow", "turn", "faces", "swap", "back"},
+    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow", "turn", "faces", "swap", "back", "styles"},
     "room-skin": COMMON | {"part"},
     "yard-backdrop": COMMON | {"after"},
 }
-OPTIONAL = {"glow", "footprint", "slot", "turn", "faces", "swap", "back"}
+OPTIONAL = {"glow", "footprint", "slot", "turn", "faces", "swap", "back", "styles"}
+PRINTS = ("dots", "stripe", "check")  # 스타일에 얹는 무늬
 BACK_GAP = 2  # 앞뒤 그림에서 기준점 아래 길이의 차이(칸)
 TURNS = ("back", "flip")  # back: 앞뒤 그림과 좌우 뒤집기로 네 방향, flip: 좌우만. 적지 않으면 돌리지 않는다
 PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
@@ -48,7 +49,8 @@ YARD_SIZE = [130, 160]  # 앱 마당(130x96칸) 위로 24줄, 아래로 40줄을
 YARD_ANCHOR = [65, 104]  # 오브제의 바닥 기준점이 놓이는 칸
 YARD_TOP = 34  # 위에서 이 줄까지 마당 머리의 흰 글씨가 놓인다. 바탕 하늘은 대비 4.5 이상이다
 MIN_ZONE = 16
-HEX = re.compile(r"^#[0-9A-F]{6}$")
+HEX = re.compile(r"#[0-9A-F]{6}\Z")
+OUTLINE = "#2B1A3A"  # 방 물건의 테두리
 ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
 SEASON_SIZE = [64, 72]
 SEASON_ANCHOR = [32, 67]
@@ -209,6 +211,7 @@ def check(d, path=None):
             if not (0 <= g["at"][0] <= w and 0 <= g["at"][1] <= h and g["radius"] > 0 and HEX.match(g["color"])):
                 err.append("glow: 가운데, 반지름, 색 가운데 틀린 값이 있다")
         err += turn(d, used)
+        err += styles(d) if "styles" in d else []
     elif kind == "room-skin":
         if d["part"] == "wallpaper" and h != WALL_ROWS:
             err.append(f"벽지 높이: {h}칸, {WALL_ROWS}칸이어야 한다")
@@ -253,6 +256,41 @@ def turn(d, used):
         letters = "".join(d["swap"])
         if "turn" not in d or not d["swap"] or any(len(p) != 2 or d["colors"].get(p[0]) == d["colors"].get(p[1]) for p in d["swap"]) or len(set(letters)) != len(letters) or set(letters) - set(d["colors"]):
             err.append(f"swap: {d['swap']}는 colors에 있는 글자 둘씩의 짝이고, 한 글자는 한 번만 쓴다. turn이 있어야 한다")
+    return err
+
+
+def styles(d):
+    """색과 무늬만 다른 같은 물건: 바뀌는 색 글자만 적는다"""
+    err, seen, looks = [], set(), [d["colors"]]
+    if not isinstance(d["styles"], list) or not d["styles"]:
+        return ["styles: 비지 않은 배열이어야 한다"]
+    for i, s in enumerate(d["styles"]):
+        where = f"styles[{i}]"
+        bad = keys(s, {"id", "name", "colors"}, where, {"print"})
+        if bad:
+            return err + bad
+        if not ID.fullmatch(s["id"]) or s["id"] in seen or not s["name"].strip():
+            err.append(f"styles: {s['id']!r}는 영어 소문자 id이고 한 물건 안에서 한 번만 쓴다. 이름도 있어야 한다")
+        seen.add(s["id"])
+        p = s.get("print")
+        if p is not None and (set(p) != {"kind", "colors"} or p["kind"] not in PRINTS or not p["colors"]):
+            err.append(f"styles: 무늬: {where}.print는 kind {PRINTS}와 colors를 가진다")
+            continue
+        for ch, c in [*s["colors"].items(), *(p["colors"].items() if p else [])]:
+            if ch not in d["colors"] or not HEX.match(str(c)):
+                err.append(f"styles: 색 글자: {where} '{ch}'={c}는 colors에 있는 글자와 #RRGGBB여야 한다")
+            elif d["colors"][ch] == OUTLINE:
+                err.append(f"styles: 테두리: {where} '{ch}'는 바꾸지 않는다")
+        for ch, c in (p["colors"] if p else {}).items():
+            if {**d["colors"], **s["colors"]}.get(ch) == c:
+                err.append(f"styles: 무늬: {where} '{ch}'의 무늬 색이 바탕색과 같아 보이지 않는다")
+        for a, b in d.get("swap", []):
+            if (a in s["colors"]) != (b in s["colors"]) or (p and (a in p["colors"]) != (b in p["colors"])):
+                err.append(f"styles: 짝: {where} swap {a}{b}의 한쪽만 바꾸면 돌릴 때 색이 옮겨 간다")
+        look = {**d["colors"], **s["colors"], "print": p} if p else {**d["colors"], **s["colors"]}
+        if look in looks:
+            err.append(f"styles: 같은 그림: {s['id']}가 다른 스타일이나 원래 그림과 같다")
+        looks.append(look)
     return err
 
 
@@ -371,6 +409,11 @@ def self_test():
         "bad-swap-shape.json": "swap:",
         "bad-back-jump.json": "back: 돌릴 때",
         "bad-faces.json": "faces:",
+        "bad-style-letter.json": "styles: 색 글자",
+        "bad-style-same.json": "styles: 같은 그림",
+        "bad-style-print.json": "styles: 무늬",
+        "bad-style-swap.json": "styles: 짝",
+        "bad-style-price.json": "모르는 값: styles",
         "bad-backdrop-name.json": "backdrop:",
         "bad-backdrop-path.json": "backdrop:",
         "bad-value-shape.json": "값의 모양이 틀렸다",

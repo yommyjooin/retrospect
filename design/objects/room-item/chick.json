@@ -35,5 +35,9 @@
     "........KKEKKKKKK........",
     ".......KEEEKKEEEK........",
     "........KKK..KKK........."
+  ],
+  "styles": [
+    {"id": "pink", "name": "분홍", "colors": {"A": "#F8B8C6", "B": "#EB71A4", "C": "#EA6AA0", "E": "#E64E8E"}},
+    {"id": "blue", "name": "파란", "colors": {"A": "#88B2EC", "B": "#46A2DB", "C": "#409FD9", "E": "#2990D1"}}
   ]
 }

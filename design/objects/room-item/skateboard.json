@@ -1,6 +1,6 @@
 {
   "id": "skateboard",
-  "names": ["파란 스케이트보드", "스케이트보드"],
+  "names": ["스케이트보드"],
   "kind": "room-item",
   "category": "small",
   "place": "floor",
@@ -31,5 +31,9 @@
     ".................KEEEEK....K.....",
     "..................KEEK...........",
     "...................KK............"
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F5A3B8"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F5CC52"}}
   ]
 }

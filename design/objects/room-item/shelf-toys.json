@@ -140,5 +140,12 @@
       ".........KKECKK.......................",
       "...........KK........................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#FCE6EA", "C": "#F8BFCA", "D": "#E44885", "E": "#F394AD"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#B0DED7", "C": "#92D1C8", "D": "#439579", "E": "#71C3B2"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F9E798", "C": "#F7DE6F", "D": "#C78214", "E": "#F4C843"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#E3D6F4", "C": "#CCB4EB", "D": "#684CC7", "E": "#AD8FE1"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#FCF9F1", "C": "#F6EDD7", "D": "#DAA770", "E": "#EFDCB7"}}
+  ]
 }

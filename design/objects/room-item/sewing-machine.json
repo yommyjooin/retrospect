@@ -1,6 +1,6 @@
 {
   "id": "sewing-machine",
-  "names": ["민트 재봉틀", "작은 재봉틀"],
+  "names": ["작은 재봉틀", "재봉틀"],
   "kind": "room-item",
   "category": "small",
   "place": "table",
@@ -26,5 +26,9 @@
     "KFFFFFFFFFFFFFFFFFK..",
     "KFFFFFFFFFFFFFFFFFK..",
     ".KKKKKKKKKKKKKKKKK..."
+  ],
+  "styles": [
+    {"id": "lilac", "name": "라일락", "colors": {"B": "#F7F3FC", "C": "#BDA6E7", "E": "#8670D3"}},
+    {"id": "cream", "name": "크림", "colors": {"B": "#FCF9F2", "C": "#F4E6CC", "E": "#E3BE95"}}
   ]
 }

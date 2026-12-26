@@ -40,5 +40,10 @@
     "...............KKGGGK",
     ".................KKGK",
     "...................K."
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"A": "#73ADE8", "B": "#CEDFF7", "C": "#43A1D9"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#72C4B3", "B": "#BCE3DD", "C": "#4DAA8A"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#AE91E1", "B": "#ECE4F8", "C": "#7C64CF"}}
   ]
 }

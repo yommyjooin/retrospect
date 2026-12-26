@@ -1,6 +1,6 @@
 {
   "id": "throne",
-  "names": ["오늘은 내가 임금님 황금 의자", "임금님 의자"],
+  "names": ["임금님 의자", "오늘은 내가 임금님 의자"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -123,5 +123,10 @@
       "......................KKGHKK....................",
       "........................KK......................"
     ]
-  }
+  },
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#FEF1F4", "B": "#F7B3C4", "C": "#F7B4C5", "E": "#E96C9D"}},
+    {"id": "sky", "name": "하늘", "colors": {"A": "#F2F7FD", "B": "#8EBDEC", "C": "#8FBDED", "E": "#4CA6DA"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#DDF1EE", "B": "#88CDBF", "C": "#89CDBF", "E": "#51B090"}}
+  ]
 }

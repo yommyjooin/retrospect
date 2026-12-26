@@ -30,5 +30,10 @@
     "...KKKKKKKKKKKGGGGGKKKKGKKKKKKKKKKKK.",
     "..KGGGGGGGGGGGGGKKKKKKKK.............",
     "...KKKKKKKKKKKKK....................."
+  ],
+  "styles": [
+    {"id": "pink", "name": "분홍", "colors": {"C": "#F596B1", "F": "#E75693", "A": "#F9C0CD"}},
+    {"id": "blue", "name": "파란", "colors": {"C": "#68A6E7", "F": "#2D95D6", "A": "#90B7EE"}},
+    {"id": "orange", "name": "주황", "colors": {"C": "#F08746", "F": "#CF471A", "A": "#F3AC71"}}
   ]
 }

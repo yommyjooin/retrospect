@@ -38,5 +38,10 @@
     ".........KFFFFFFFFFFFFK.........",
     "..........KKKFFFFFKKKK..........",
     ".............KKKKK.............."
+  ],
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"C": "#ACDCD5", "D": "#8ED0C2", "F": "#4BA686"}},
+    {"id": "lilac", "name": "라일락", "colors": {"C": "#DFD1F3", "D": "#C5B0EA", "F": "#785FCD"}},
+    {"id": "peach", "name": "살구", "colors": {"C": "#FAD5B7", "D": "#F7B790", "F": "#E76032"}}
   ]
 }

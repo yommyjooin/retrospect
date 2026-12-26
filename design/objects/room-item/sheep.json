@@ -40,5 +40,9 @@
     "............KHHHKKHHHK....KHHHKKHHHK....",
     "............KHHHKKHHHK....KHHHKKHHHK....",
     ".............KKK..KKK......KKK..KKK....."
+  ],
+  "styles": [
+    {"id": "ink", "name": "까만 털", "colors": {"A": "#877D94", "C": "#797189", "F": "#655E72", "H": "#222127"}},
+    {"id": "pink", "name": "분홍", "colors": {"A": "#F9C4D0", "C": "#F7AFC4", "F": "#F389A7", "H": "#5B0D2D"}}
   ]
 }

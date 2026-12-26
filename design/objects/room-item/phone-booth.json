@@ -1,6 +1,6 @@
 {
   "id": "phone-booth",
-  "names": ["동전 넣는 빨간 공중전화", "공중전화"],
+  "names": ["공중전화", "동전 넣는 공중전화"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -143,5 +143,10 @@
       ".................KKQRKK.................",
       "...................KK..................."
     ]
-  }
+  },
+  "styles": [
+    {"id": "mint", "name": "민트", "colors": {"A": "#BBE2DD", "B": "#8ED0C2", "C": "#4BA687", "D": "#8ED0C2", "E": "#4BA687", "F": "#8ED0C2", "G": "#4BA687"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#EBE2F7", "B": "#C5B0E9", "C": "#7960CE", "D": "#C5B0E9", "E": "#7960CE", "F": "#C5B0E9", "G": "#7960CE"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#FCF9F2", "B": "#F5EAD4", "C": "#DFB384", "D": "#F5EAD4", "E": "#DFB384", "F": "#F5EAD4", "G": "#DFB384"}}
+  ]
 }

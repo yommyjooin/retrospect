@@ -1,6 +1,6 @@
 {
   "id": "rug-round",
-  "names": ["파란 동그라미 큰 러그", "둥근 큰 러그"],
+  "names": ["둥근 큰 러그", "동그라미 큰 러그"],
   "kind": "room-item",
   "category": "floor",
   "place": "floor",
@@ -50,5 +50,12 @@
     "...................KKKKAAAAAAAAAABBBBAAAAAAAAAAAAAAAABAAAKKKK...................",
     ".......................KKKKKAAAABBBBAAAAAAAAAAAAAAAAKKKKK.......................",
     "............................KKKKKKKKKKKKKKKKKKKKKKKK............................"
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F17CA9", "B": "#E86296", "D": "#FEF1F4"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#5DBB9B", "B": "#4DA989", "D": "#C3E6E1"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F3A529", "B": "#E29416", "D": "#FAEDB1"}},
+    {"id": "lilac", "name": "라일락", "colors": {"A": "#907ADB", "B": "#7C63CF", "D": "#F1EBFA"}},
+    {"id": "cream", "name": "크림", "colors": {"A": "#EAC7A0", "B": "#E0B588", "D": "#FCF9F2"}}
   ]
 }

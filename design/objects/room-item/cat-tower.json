@@ -72,5 +72,10 @@
     "....KKKNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNKKK......",
     ".......KKKKNNNNNNNNNNNNNNNNNNNNNNKKKK.........",
     "...........KKKKKKKKKKKKKKKKKKKKKK............."
+  ],
+  "styles": [
+    {"id": "ash", "name": "회색 털", "colors": {"A": "#ACA8B7", "B": "#9893A6", "D": "#67BFAD", "E": "#8BCEC0", "H": "#439478"}},
+    {"id": "snow", "name": "하얀 털", "colors": {"A": "#F6F3F1", "B": "#E8E0DC", "D": "#A584DE", "E": "#C2ACE8", "H": "#684CC7"}},
+    {"id": "ink", "name": "까만 털", "colors": {"A": "#716980", "B": "#5F586B", "D": "#F3C436", "E": "#F6D266", "H": "#C68214"}}
   ]
 }

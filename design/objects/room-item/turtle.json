@@ -24,5 +24,9 @@
     "KFFFKKFKKKKKKKKFFK......",
     ".KKK.KFFFFK..KFFFK......",
     "......KKKK....KKK......."
+  ],
+  "styles": [
+    {"id": "blue", "name": "파란", "colors": {"A": "#3E9ED9", "B": "#B4CEF3", "C": "#7CB2EB", "E": "#63A3E7"}},
+    {"id": "pink", "name": "분홍", "colors": {"A": "#EA689E", "B": "#FCE5EB", "C": "#F7ABC1", "E": "#F491AD"}}
   ]
 }

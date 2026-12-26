@@ -1,6 +1,6 @@
 {
   "id": "cushion-flower",
-  "names": ["분홍 꽃 방석", "꽃잎 방석"],
+  "names": ["꽃잎 방석", "꽃 방석"],
   "kind": "room-item",
   "category": "furniture",
   "place": "floor",
@@ -35,5 +35,10 @@
     "...........KKFFFFFFFFKK...........",
     ".............KKKFFKKK.............",
     "................KK................"
+  ],
+  "styles": [
+    {"id": "sky", "name": "하늘", "colors": {"A": "#5DB2E4", "C": "#A2C3F0", "F": "#49A4DA"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F3A72D", "C": "#F7E078", "F": "#E89818"}},
+    {"id": "mint", "name": "민트", "colors": {"A": "#60BC9D", "C": "#99D4CB", "F": "#4FAE8E"}}
   ]
 }

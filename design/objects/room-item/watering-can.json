@@ -1,6 +1,6 @@
 {
   "id": "watering-can",
-  "names": ["파란 물뿌리개", "꽃무늬 물뿌리개"],
+  "names": ["꽃무늬 물뿌리개", "물뿌리개"],
   "kind": "room-item",
   "category": "small",
   "place": "floor",
@@ -27,5 +27,9 @@
     ".KCCDDDDDDAADK.......",
     "KCCCDDDDDDAAK........",
     ".KKKKKKKKKKK........."
+  ],
+  "styles": [
+    {"id": "cherry", "name": "벚꽃", "colors": {"A": "#F075A5", "C": "#FCE3E8", "D": "#F5A7BB"}},
+    {"id": "lemon", "name": "레몬", "colors": {"A": "#F2A222", "C": "#F9E695", "D": "#F5CD56"}}
   ]
 }

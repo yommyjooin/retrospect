@@ -26,5 +26,9 @@
     "KEEFFFFFFFFFFFFGGGK.",
     "KIIIIIIIIIIIIIIIIIK.",
     ".KKKKKKKKKKKKKKKKK.."
+  ],
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"E": "#F9E89D", "F": "#F5CC53", "G": "#E99E26"}},
+    {"id": "mint", "name": "민트", "colors": {"E": "#B4DFD9", "F": "#7DC8B8", "G": "#59B494"}}
   ]
 }

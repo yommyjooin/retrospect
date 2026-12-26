@@ -32,5 +32,9 @@
     "...KIIIIJJJJJLLK...",
     "...KIIIIJJJJJLLK...",
     "....KKKKKKKKKKK...."
+  ],
+  "styles": [
+    {"id": "lemon", "name": "레몬", "colors": {"C": "#E8991B", "D": "#F7D46E", "E": "#F6D266", "F": "#FAE9A2"}},
+    {"id": "lilac", "name": "라일락", "colors": {"C": "#836BD1", "D": "#C7B3EA", "E": "#C2ADE9", "F": "#E9DEF6"}}
   ]
 }
