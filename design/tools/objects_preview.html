@@ -61,12 +61,12 @@ if(D.yards.length){
   const ox=(b.anchor[0]-d.anchor[0]-LEFT)*X,oy=(b.anchor[1]-d.anchor[1]-TOP)*X;draw(g,cells(d,{state:af?'after':'before'}),X,ox,oy);
   // 열 명까지 오브제 앞 바닥에 두 줄로 선다. 둘레의 밝은 선이 사람을 바닥에서 떼어 놓는다
   const n=Math.min(st.n,10),back=n>5?Math.floor(n/2):0;
-  D.people.slice(0,n).forEach(({small:f},i)=>{const front=i>=back,k=front?n-back:back,x=Math.round(195+((front?i-back:i)-(k-1)/2)*74.4-f.w*X/2),y=((n>5&&!front?122:n>5?138:132)-TOP-f.h)*X,has=new Set(f.out.map(q=>q[0]+','+q[1]));
+  D.people.slice(0,n).forEach(({small:f},i)=>{const front=i>=back,k=front?n-back:back,x=Math.round(195+((front?i-back:i)-(k-1)/2)*74.4-f.w*X/2),y=((n>5&&!front?123:n>5?139:132)-TOP-f.h)*X,has=new Set(f.out.map(q=>q[0]+','+q[1]));
    g.fillStyle='rgba(30,22,60,.28)';g.fillRect(x+X,y+f.h*X-3,(f.w-2)*X,9);g.fillStyle='#FFF9EE';
    f.out.forEach(([p,q])=>[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{if(!has.has((p+a)+','+(q+b)))g.fillRect(x+p*X+a*3,y+q*X+b*3,X,X)}));
    f.out.forEach(([p,q,k])=>{g.fillStyle=k;g.fillRect(x+p*X,y+q*X,X,X)})});
   // 공개 후에는 팻말이 늘 있다. 팻말은 [함께한 사람], 오브제는 모두의 답을 연다
-  if(af){const w=104,x=195-w/2,y=(141-TOP)*X;g.fillStyle='#1B1530';g.fillRect(x-3,y-3,w+6,36);g.fillStyle='#F0CF9A';g.fillRect(x,y,w,30);g.fillStyle='#1B1530';g.font='bold 14px Galmuri11,sans-serif';g.textAlign='center';g.fillText('함께한 '+st.n+'명',195,y+20)}
+  if(af){const w=104,x=195-w/2,y=(142-TOP)*X;g.fillStyle='#1B1530';g.fillRect(x-3,y-3,w+6,36);g.fillStyle='#F0CF9A';g.fillRect(x,y,w,30);g.fillStyle='#1B1530';g.font='bold 14px Galmuri11,sans-serif';g.textAlign='center';g.fillText('함께한 '+st.n+'명',195,y+20)}
   g.font='bold 18px Galmuri11,sans-serif';g.textAlign='left';[[2,'#1B1530'],[0,'#FFFFFF']].forEach(([k,q])=>{g.fillStyle=q;g.fillText('←  우리의 시즌',16+k,34+k)})};
  const all=D.yards.map(([d,b])=>{const f=el('figure'),c=el('canvas');c.width=390;c.height=ROWS*X;c.setAttribute('role','img');c.setAttribute('aria-label',D.blind?'마당':d.names[0]+', '+b.names[0]);f.append(c);if(!D.blind)f.append(el('figcaption','',d.names[0]+' · '+b.names[0]));grid.append(f);return()=>paint(c,d,b)});
  const go=()=>{bar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.on()));all.forEach(f=>f())};
