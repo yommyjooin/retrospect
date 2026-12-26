@@ -815,7 +815,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 ### 묶음 43 (2026-12-26)
 
 - `clapperboard` 다음 장면 시작 딱 슬레이트 — 담기. 세로로 세 칸. 공개 후 딱딱이가 벌어지고 판에 별, 하트, 음표가 그려진다 (배경 `desk`)
-- `stocking` 선물 가득 매달아 둔 양말 — 걸기. 세로로 세 칸. 공개 후 지팡이 사탕과 선물이 꽂힌다 (배경 `snow-mountain`)
+- `stocking` 선물이 가득 담긴 양말 — 걸기. 세로로 세 칸. 공개 후 지팡이 사탕과 선물이 꽂힌다 (배경 `snow-mountain`)
 - `chestnut-burr` 톡 벌어진 가을 밤송이 — 담기. 세로로 세 칸. 공개 전에는 닫혀 있고, 공개 후 벌어져 알밤 셋이 보인다 (배경 `autumn-field`)
 - `wood-pile` 겨울 나려고 쌓아 둔 장작더미 — 가구, 네 방향
 - `workbench` 뚝딱뚝딱 만드는 작업대 — 가구, 네 방향
