@@ -459,13 +459,46 @@ test.describe("closing the login sheet after a confirmed send got 401 (03 #506 �
       await saveIn(page).click();
       await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
       expect(patches(s.api), "확인 전에는 보내지 않는다").toHaveLength(1);
-      // 확인하면 다시 보낸다. 세션이 없으니 다시 401 → 로그인 시트
+      await expect(loginDialog(page), "확인 전에는 묻기만 한다").toHaveCount(0);
+      // 로그아웃이 이미 확인됐다(#755): 확인해도 보내지 않고 바로 로그인 시트
       await replaceSave(page).click();
-      await expect.poll(() => patches(s.api).length).toBe(2);
       await expectLoginSheet(page);
-      await expect(paper(page)).toHaveValue(LOADED);
+      await expect(replaceSheet(page)).toHaveCount(0);
+      expect(newWrites(s), "로그아웃이 확인된 뒤에는 보내지 않는다").toBe(1);
+      await expect(paper(page), "글 그대로").toHaveValue(LOADED);
+      expect(await deviceHas(page, LOADED), "글은 기기에 그대로").toBe(true);
+      // 같은 계정으로 로그인하면 묻지 않고 한 번 보낸다
+      const mark = Date.now();
+      await phoneLoginInSheet(page);
+      await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
+      await expect(writer(page)).toHaveCount(0);
+      expect(newWrites(s), "로그인한 뒤 한 번만 보낸다").toBe(2);
+      expectShape(patches(s.api)[1], "leave");
+      expect(mineQ0(s.api)?.body).toBe(LOADED);
+      expect(s.watch.count(REPLACE_TITLE, mark), "다시 묻지 않는다").toBe(0);
     });
   }
+
+  test("after_confirm_401_closing_the_login_sheet_and_confirming_again_then_another_account_login_sends_nothing", async ({
+    page,
+  }) => {
+    const s = await loadedEdit(page);
+    s.acc.nextLogin = "other";
+    await confirmedSendGets401(page, s);
+    await closeLoginSheet(page, "esc");
+    await saveIn(page).click();
+    await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
+    await replaceSave(page).click();
+    await phoneLoginInSheet(page);
+    await expect.poll(() => s.watch.count(LOGGED_IN_TOAST)).toBeGreaterThan(0);
+    await expect(writer(page), "글쓰기를 닫는다").toHaveCount(0);
+    await expect.poll(() => deviceHas(page, WRITTEN)).toBe(false);
+    await expectNoPreviousAccountText(page, "마당");
+    expect(newWrites(s), "PATCH는 401을 받은 하나 그대로").toBe(1);
+    expect(
+      s.acc.previousMine.find((a) => a.question_id === qBefore(0).id)?.body,
+    ).toBe(EXISTING);
+  });
 });
 
 test.describe("the resent request fails (03 #506 표 이어 보낸 요청)", () => {
@@ -668,7 +701,7 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
     ).toBe(EXISTING);
   });
 
-  test("plain_edit_401_closing_the_login_sheet_stays_in_edit_and_the_next_save_sends_without_asking", async ({
+  test("plain_edit_401_closing_the_login_sheet_stays_in_edit_and_the_next_save_opens_the_login_sheet_without_asking_or_sending", async ({
     page,
   }) => {
     const s = await plainEdit(page);
@@ -677,10 +710,19 @@ test.describe("plain edit gets 401 (03 #506 그냥 [고치기]로 연 내 답 �
     await expectStillLoadedEdit(page, PLAIN);
     await page.waitForTimeout(600);
     expect(newWrites(s)).toBe(1);
-    // 다음 "저장"은 묻지 않고 보낸다(지금 그대로). 세션이 없으니 다시 401 → 로그인 시트
+    // 로그아웃이 이미 확인됐다(#755): 다음 "저장"은 묻지도 보내지도 않고 바로 로그인 시트
     await saveIn(page).click();
-    await expect.poll(() => patches(s.api).length).toBe(2);
     await expectLoginSheet(page);
+    expect(newWrites(s), "로그아웃이 확인된 뒤에는 보내지 않는다").toBe(1);
+    await expect(paper(page), "글 그대로").toHaveValue(PLAIN);
+    expect(await deviceHas(page, PLAIN), "글은 기기에 그대로").toBe(true);
+    // 같은 계정으로 로그인하면 한 번 보낸다
+    await phoneLoginInSheet(page);
+    await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
+    await expect(writer(page)).toHaveCount(0);
+    expect(newWrites(s), "로그인한 뒤 한 번만 보낸다").toBe(2);
+    expect((patches(s.api)[1]?.body as { body?: unknown }).body).toBe(PLAIN);
+    expect(mineQ0(s.api)?.body).toBe(PLAIN);
     expect(s.watch.count(REPLACE_TITLE), "바꿔 남기기 확인 시트 없음").toBe(0);
   });
 });

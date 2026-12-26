@@ -499,6 +499,7 @@ const row = (p: Page, kind: Kind) =>
 const writable = (p: Page) => p.locator("textarea:not([readonly])");
 /** 이 계정으로 확인된 뒤 열리는 글. 새 답은 비어 있고 내 답은 서버의 글이다 */
 const clean = { new_answer: "", edit: "앞 계정의 답" } as const;
+const SERVER_TEXT_OF_B = "지금 계정의 답";
 const seasonFor = { new_answer: season, edit: both } as const;
 
 /** 줄을 누르고, 내 답 읽기가 먼저 열리면 글 칸을 누른다. 세션 확인이 어느 누름에서 시작하는지는 정하지 않는다 */
@@ -520,11 +521,28 @@ async function openHere(p: Page, kind: Kind): Promise<void> {
   if (first === "text" && (await writable(p).count()) === 0)
     await myAnswerTextBox(p).click();
 }
-/** 자기 쓰던 글이 있는 계정이 같은 질문의 글쓰기를 연다 */
-async function expectOwnTextIsBack(p: Page, kind: Kind): Promise<void> {
+/** 내 답은 읽기로 열리고 서버의 글이다. 고치기도 서버의 글에서 시작한다(Q3-479c A) */
+async function expectServerAnswer(p: Page, body: string): Promise<void> {
+  await expect(myAnswerTextBox(p)).toHaveValue(body);
+  await expect(writable(p)).toHaveCount(0);
+  await expect.poll(() => deviceText(p)).not.toContain(OTHERS);
+  await myAnswerTextBox(p).click();
+  await expect(writable(p)).toBeEditable();
+  await expect(writable(p)).toHaveValue(body);
+}
+/** 확인이 끝나 이 계정의 것으로 열린다: 새 답은 빈 글쓰기, 내 답은 서버의 글 */
+async function expectOpensClean(p: Page, kind: Kind): Promise<void> {
+  if (kind === "edit") return expectServerAnswer(p, clean.edit);
+  await expect(writable(p)).toBeEditable();
+  await expect(writable(p)).toHaveValue(clean.new_answer);
+  await expect.poll(() => deviceText(p)).not.toContain(OTHERS);
+}
+/** B가 같은 질문을 다시 연다. 새 답이면 쓰던 글이 보이고, 내 답이면 서버의 글이며 남은 고치던 글은 이때 지운다 */
+async function expectReopenedByItsOwner(p: Page, kind: Kind): Promise<void> {
   await skipKeepsake(p);
   await openSheet(p);
-  await openHere(p, kind);
+  await row(p, kind).click();
+  if (kind === "edit") return expectServerAnswer(p, SERVER_TEXT_OF_B);
   await expect(writable(p)).toHaveValue(OTHERS);
 }
 const retry = (p: Page) =>
@@ -599,11 +617,13 @@ for (const kind of ["new_answer", "edit"] as const) {
     expect(await shown()).not.toContain(OTHERS);
     expect(await deviceText(t.a)).toContain(OTHERS);
     expect(seen.writes).toEqual([]);
-    await expectOwnTextIsBack(t.a, kind);
+    await expectReopenedByItsOwner(t.a, kind);
+    if (kind === "edit") expect(await shown()).not.toContain(OTHERS);
     // 글을 쓰던 탭을 다시 열어도 그대로다
     await t.b.goto(YARD);
     await expect(tree(t.b)).toBeVisible();
-    await expectOwnTextIsBack(t.b, kind);
+    await expectReopenedByItsOwner(t.b, kind);
+    expect(seen.writes).toEqual([]);
   });
 
   test(`text_of_another_account_is_dropped_only_after_the_check_confirms_this_account__${kind}`, async ({
@@ -620,9 +640,7 @@ for (const kind of ["new_answer", "edit"] as const) {
     await expect(writable(t.a)).toHaveCount(0);
     expect(await deviceText(t.a)).toContain(OTHERS);
     check.release();
-    await expect(writable(t.a)).toBeEditable();
-    await expect(writable(t.a)).toHaveValue(clean[kind]);
-    await expect.poll(() => deviceText(t.a)).not.toContain(OTHERS);
+    await expectOpensClean(t.a, kind);
     expect(await shown()).not.toContain(OTHERS);
     expect(seen.writes).toEqual([]);
   });
@@ -666,9 +684,7 @@ for (const kind of ["new_answer", "edit"] as const) {
     expect(await deviceText(t.a)).toContain(OTHERS);
     t.world.api.on("GET /auth/me", usual);
     await retry(t.a).click();
-    await expect(writable(t.a)).toBeEditable();
-    await expect(writable(t.a)).toHaveValue(clean[kind]);
-    await expect.poll(() => deviceText(t.a)).not.toContain(OTHERS);
+    await expectOpensClean(t.a, kind);
     expect(await shown()).not.toContain(OTHERS);
     expect(seen.writes).toEqual([]);
   });
