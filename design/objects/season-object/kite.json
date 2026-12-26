@@ -1,6 +1,6 @@
 {
   "id": "kite",
-  "names": ["바람 부는 날의 연", "방패 모양 연"],
+  "names": ["바람 부는 날의 연", "마름모 연"],
   "kind": "season-object",
   "method": "hang",
   "axis": "v",
