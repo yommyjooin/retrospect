@@ -165,17 +165,21 @@ export async function deviceCopies(page: Page): Promise<DeviceCopy[]> {
 
 /** 화면에 보이는 토스트·알림(role=status·alert)의 글. 빈 글과 ignore에 걸리는 글은 뺀다 */
 export async function visibleNotices(page: Page, ignore?: RegExp): Promise<string[]> {
-	const all = page.getByRole('status').or(page.getByRole('alert'));
-	const n = await all.count();
-	const out: string[] = [];
-	for (let i = 0; i < n; i += 1) {
-		const el = all.nth(i);
-		if (!(await el.isVisible().catch(() => false))) continue;
-		const t = (await el.innerText().catch(() => '')).trim();
-		// #737: 카드 자리의 "초대장을 만드는 중"(role=status)은 토스트가 아니다
-		if (t && !t.includes('초대장을 만드는 중') && !(ignore && ignore.test(t))) out.push(t);
-	}
-	return out;
+	// 토스트는 읽는 사이 사라질 수 있다. 하나씩 innerText를 물으면 사라진 것이 다시 나타나기를 시험 시간 끝까지 기다린다.
+	// 기다리지 않는 evaluateAll로 보이는지와 글을 한 번에 읽는다(#744)
+	const texts = await page
+		.getByRole('status')
+		.or(page.getByRole('alert'))
+		.evaluateAll((all) =>
+			(all as HTMLElement[])
+				.filter((el) => {
+					const r = el.getBoundingClientRect();
+					return r.width > 0 && r.height > 0 && el.checkVisibility({ visibilityProperty: true });
+				})
+				.map((el) => el.innerText.trim())
+		);
+	// #737: 카드 자리의 "초대장을 만드는 중"(role=status)은 토스트가 아니다
+	return texts.filter((t) => t && !t.includes('초대장을 만드는 중') && !(ignore && ignore.test(t)));
 }
 
 /** before에 없던 토스트·알림 글 */

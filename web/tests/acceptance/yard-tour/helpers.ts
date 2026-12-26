@@ -89,17 +89,22 @@ export async function blockStorageWrites(page: Page): Promise<void> {
   });
 }
 
-/** 포커스를 Tab으로 둘러보기 밖까지 옮긴다. 옮겼으면 true */
+/**
+ * 포커스를 Tab으로 둘러보기 밖까지 옮긴다. 옮겼으면 true.
+ * Tab으로 둘러보기가 끝나 요소가 없어질 수 있다. locator.evaluate는 없어진 요소가 다시 나타나기를 시험 시간 끝까지 기다리므로,
+ * 기다리지 않는 evaluateAll로 지금 있는 것만 한 번에 묻는다(#744). 없으면 포커스도 그 안에 없다
+ */
 export async function tabOutOf(
   page: Page,
   scope: Locator,
   max = 15,
 ): Promise<boolean> {
+  await expect(scope).toBeVisible();
   for (let i = 0; i < max; i += 1) {
     await page.keyboard.press("Tab");
-    const inside = await scope
-      .evaluate((el) => el.contains(document.activeElement))
-      .catch(() => false);
+    const inside = await scope.evaluateAll((all) =>
+      all.some((el) => el.contains(document.activeElement)),
+    );
     if (!inside) return true;
   }
   return false;
