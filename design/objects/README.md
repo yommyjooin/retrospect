@@ -811,3 +811,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `horseshoe` 좋은 일 담아 두는 말발굽 — 벽 장식
 - `wallpaper-house` 옹기종기 꼬마 집 벽지 — 벽지
 - `flooring-heart` 한 칸에 하나씩 하트 바닥 — 바닥. 방에 깔면 바로 선 하트로 보인다
+
+### 묶음 43 (2026-12-26)
+
+- `clapperboard` 다음 장면 시작 딱 슬레이트 — 담기. 세로로 세 칸. 공개 후 딱딱이가 벌어지고 판에 별, 하트, 음표가 그려진다 (배경 `desk`)
+- `stocking` 선물이 가득 담긴 양말 — 걸기. 세로로 세 칸. 공개 후 지팡이 사탕과 선물이 꽂힌다 (배경 `snow-mountain`)
+- `chestnut-burr` 톡 벌어진 가을 밤송이 — 담기. 세로로 세 칸. 공개 전에는 닫혀 있고, 공개 후 벌어져 알밤 셋이 보인다 (배경 `autumn-field`)
+- `wood-pile` 겨울 나려고 쌓아 둔 장작더미 — 가구, 네 방향
+- `workbench` 뚝딱뚝딱 만드는 작업대 — 가구, 네 방향
+- `toilet` 혼자만의 생각 자리 변기 — 가구, 네 방향
+- `sloth` 오늘도 천천히 나무늘보 — 동물 친구, 좌우만
+- `lobster` 집게 번쩍 바닷가재 — 동물 친구, 좌우만
+- `banana` 껍질째 노란 바나나 — 작은 소품, 탁자 위
+- `avocado` 반으로 쏙 가른 아보카도 — 작은 소품, 탁자 위
+- `ship-wheel` 바람 따라 돌리는 배 키 — 벽 장식
+- `wallpaper-pencil` 사각사각 연필 벽지 — 벽지. 아래는 줄 공책이다
+- `flooring-peppermint` 알싸하게 동글동글 박하사탕 바닥 — 바닥
