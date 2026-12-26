@@ -6,7 +6,7 @@
   "place": "floor",
   "size": [54, 27],
   "anchor": [27, 13],
-  "footprint": [2.0, 2.0],
+  "footprint": [1.8, 1.8],
   "colors": { "K": "#2B1A3A", "A": "#A51E30", "B": "#FFC9DA", "C": "#E8485A", "D": "#F79AB6" },
   "rows": [
     "........KKKKKKKKKKKKKKK........KKKKKKKKKKKKKKK........",
