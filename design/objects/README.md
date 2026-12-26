@@ -859,3 +859,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `crossed-oars` 물가에서 가져온 노 두 개 — 벽 장식
 - `wallpaper-teacup` 김이 모락모락 찻잔 벽지 — 벽지
 - `flooring-court` 통통 튀는 농구 코트 바닥 — 바닥. 방 전체에 코트 하나가 깔린다
+
+### 묶음 46 (2026-12-27)
+
+- `clover` 행운이 찾아온 네잎클로버 — 꽂기. 세로로 세 칸. 공개 후 잎이 크게 펴지고 무당벌레가 앉는다 (배경 `after-rain`)
+- `perfume` 오늘의 냄새를 담은 향수병 — 담기. 세로로 세 칸. 공개 후 병에 색이 들고 향이 뿜어 나온다 (배경 `desk`)
+- `steamboat` 칙칙 물살을 가르는 증기선 — 담기. 세로로 세 칸. 공개 후 창에 불이 켜지고 굴뚝에서 김이 난다 (배경 `harbor`)
+- `picnic-table` 도시락 펼치는 나들이 탁자 — 가구, 네 방향
+- `dance-machine` 발로 콩콩 춤 게임기 — 가구, 네 방향. 화면에 점수를 그리지 않는다
+- `gazebo` 바람 드는 초록 지붕 정자 — 가구, 네 방향
+- `moose` 뿔이 넓적한 말코손바닥사슴 — 동물 친구, 좌우만
+- `kiwi-bird` 부리가 길쭉 키위새 — 동물 친구, 좌우만
+- `light-bulb` 반짝 떠오른 전구 — 작은 소품, 탁자 위
+- `cherries` 꼭지째 붙은 체리 두 알 — 작은 소품, 탁자 위
+- `ice-skates` 끈으로 묶어 걸어 둔 스케이트 — 벽 장식
+- `wallpaper-sock` 짝짝이도 좋은 양말 벽지 — 벽지
+- `flooring-lanes` 첨벙 헤엄치는 수영장 바닥 — 바닥. 줄이 곧게 이어진다
