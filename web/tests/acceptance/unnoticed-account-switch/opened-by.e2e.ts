@@ -83,12 +83,16 @@ function secondNewcomer(t: Tabs): Account {
   t.world.unnamed.add(who.id);
   return who;
 }
-/** 지금부터 이 탭이 보내는 쓰기. 다른 탭은 자기 일을 한다(닉네임 시트가 열리며 얼굴 후보를 받는 것 등) */
+/** 지금부터 이 탭이 보내는 쓰기. 얼굴 후보 받기는 빼고 센다(이름을 싣지 않고, 새 계정의 닉네임 시트가 열릴 때 저절로 나간다) */
 function writesFrom(p: Page): string[] {
   const sent: string[] = [];
   p.on("request", (r) => {
     const { pathname: path } = new URL(r.url());
-    if (r.url().startsWith(API_ORIGIN) && isAccountWrite(r.method(), path))
+    if (
+      r.url().startsWith(API_ORIGIN) &&
+      isAccountWrite(r.method(), path) &&
+      path !== "/me/icon-candidates"
+    )
       sent.push(`${r.method()} ${path}`);
   });
   return sent;

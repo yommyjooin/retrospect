@@ -127,7 +127,11 @@ test("kakao_delete_deletes_no_account_when_the_account_changed_while_away", asyn
   await expect(changedToast(page)).toBeVisible();
   await settle(page, tracker);
   await expectNothingOfThePrevious(page, seen, { toast: 1, gone: [id] });
-  expect(seen.writes).toEqual([{ key: DELETE, account: id }]);
+  // 돌아온 탭이 먼저 새 계정을 알면 보내지 않고, 모르면 떠난 계정으로 보내 거절된다
+  expect(seen.writes.length).toBeLessThanOrEqual(1);
+  expect(
+    seen.writes.filter((w) => w.key !== DELETE || w.account !== id),
+  ).toEqual([]);
   expect(deleted).toBe(0);
   expect(api.loggedIn).toBe(true);
   expect(await kakaoReturn(page)).toBeNull();
