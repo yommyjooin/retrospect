@@ -16,5 +16,6 @@ python design/tools/check.py design/current/*.html --shots /tmp/shots  # 점검 
 python design/tools/objects_check.py                        # 그림 데이터 점검(표준 라이브러리만)
 python design/tools/objects_check.py --self-test            # objects_fixtures/의 틀린 파일을 잡는지
 python design/tools/objects_preview.py -o /tmp/objects.html # 미리보기 한 장(node 22.18 이상 필요)
+python design/tools/objects_preview.py -o /tmp/objects.html --sizes chair-red,puppy # 방 안 크기로 나란히 세우기
 ```
-점검 항목: 줄 길이, 모르는 색 글자, 구역 겹침, 기준점, 같은 id, 장식이 구역 밖이나 허공에 있는지. 형식은 `../objects/README.md`.
+점검 항목: 줄 길이, 모르는 색 글자, 구역 겹침, 기준점, 같은 id, 장식이 구역 밖이나 허공에 있는지, 공개 전과 후가 다른지, 벽지·바닥의 크기와 빈 칸, 기본 가구 자리(`slot`), 탁자 위 물건의 크기. 형식은 `../objects/README.md`.

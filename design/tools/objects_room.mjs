@@ -8,5 +8,19 @@ const one = (d) => {
 	if (d.kind === 'part') return d.draws.map(one).join('');
 	return d.rects.map(rect).join('');
 };
+// 갈아 끼울 수 있게 묶음을 나눈다. 묶음의 첫 그림을 색으로 찾는다(room-art.ts의 순서 그대로).
+const MARKS = [
+	['trim', () => true], ['wallpaper', (d) => d.poly?.fill === '#F0CF86'], ['trim', (d) => d.poly?.fill === '#4A2E5C'], ['flooring', (d) => d.poly?.fill === '#B8743F'],
+	['light', (d) => d.poly?.fill.startsWith('rgba(200')], ['rug', (d) => d.poly?.fill === '#F5C842'], ['curtain', (d) => d.line?.color === '#5E3A1C'],
+	['window', (d) => d.poly?.fill === '#7A4A26'], ['curtain', (d) => d.poly?.fill === '#C8283B'], ['shelf', (d) => d.name === 'bookshelf'],
+	['seat', (d) => d.poly?.fill.startsWith('rgba(70')], ['table', (d) => d.poly?.fill.startsWith('rgba(70')]
+];
+const groups = [];
+let m = 0;
+for (const d of roomDraws([])) {
+	if (m < MARKS.length && MARKS[m][1](d) && !(MARKS[m][0] === 'table' && groups.at(-1).draws.length < 4)) groups.push({ name: MARKS[m++][0], draws: [] });
+	groups.at(-1).draws.push(d);
+}
+if (m !== MARKS.length) throw new Error(`방 그림에서 ${MARKS[m][0]} 묶음을 못 찾았다. room-art.ts가 바뀌었으면 MARKS를 고친다`);
 const v = ROOM_VIEW;
-console.log(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" shape-rendering="crispEdges">${roomDraws([]).map(one).join('')}</svg>`);
+console.log(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${v.x} ${v.y} ${v.w} ${v.h}" shape-rendering="crispEdges">${groups.map((g) => `<g data-g="${g.name}">${g.draws.map(one).join('')}</g>`).join('')}</svg>`);

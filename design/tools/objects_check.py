@@ -14,15 +14,21 @@ ROOT = Path(__file__).resolve().parents[1]
 OBJECTS = ROOT / "objects"
 FIXTURES = Path(__file__).resolve().parent / "objects_fixtures"
 SHARED = json.loads((OBJECTS / "shared.json").read_text("utf-8"))
-KINDS = ("season-object", "room-item")
+KINDS = ("season-object", "room-item", "room-skin")
 CATEGORIES = ("furniture", "wall", "light", "floor", "window", "small", "animal")
 PLACES = ("floor", "wall", "table", "window")
 COMMON = {"id", "names", "kind", "size", "colors", "rows", "anchor"}
 FIELDS = {
     "season-object": COMMON | {"method", "axis", "zones", "attach", "states", "keepsake"},
-    "room-item": COMMON | {"category", "place", "footprint", "glow"},
+    "room-item": COMMON | {"category", "place", "slot", "footprint", "glow"},
+    "room-skin": COMMON | {"part"},
 }
-OPTIONAL = {"glow", "footprint"}
+OPTIONAL = {"glow", "footprint", "slot"}
+PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
+SLOTS = ("shelf", "table", "seat")  # 기본 가구가 있던 자리
+WALL_ROWS = 63  # 벽 높이
+FLOOR_CELLS = 90  # 바닥 한 변
+TABLE_MAX = (22, 24)  # 탁자 위 물건. 상 윗면이 폭 31칸이다
 # 안쪽 값도 정해진 이름만 쓴다(등급·가격 같은 값이 숨어들지 않게)
 ZONE = {"id", "name", "rect"}
 PATCH = {"at", "rows"}
@@ -30,7 +36,7 @@ STAGE = {"past", "now", "next"}
 KEEPSAKE = {"size", "anchor", "rows"}
 GLOW = {"at", "radius", "color"}
 CATEGORY_PLACE = {"wall": "wall", "window": "window", "floor": "floor"}  # 종류가 곧 놓는 곳인 것
-MANY = 30  # 구역 하나에 이만큼 넣어도 구역 안이어야 한다
+MANY = 10  # 구역 하나에 쌓는 만큼(대표 12-26). 넘치는 답은 오브제 밖에 둔다
 MIN_ZONE = 16
 HEX = re.compile(r"^#[0-9A-F]{6}$")
 ID = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
@@ -47,6 +53,8 @@ def keys(value, allowed, where, optional=()):
 
 def inner_keys(d):
     err = []
+    if d["kind"] == "room-skin":
+        return []
     if d["kind"] == "room-item":
         return keys(d["glow"], GLOW, "glow") if "glow" in d else []
     for i, z in enumerate(d["zones"]):
@@ -102,7 +110,12 @@ def check(d, path=None):
     if kind not in KINDS:
         return [f"kind: {kind!r}는 {KINDS} 가운데 하나가 아니다"]
     err = []
-    for k in sorted(FIELDS[kind] - OPTIONAL - set(d)):
+    tiled = kind == "room-skin" and d.get("part") in ("wallpaper", "flooring")  # 되풀이하는 그림은 기준점이 없다
+    if kind == "room-skin" and d.get("part") not in PARTS:
+        return [f"part: {d.get('part')!r}는 {PARTS}에 없다"]
+    if tiled and "anchor" in d:
+        err.append("모르는 값: anchor (벽지와 바닥에는 기준점이 없다)")
+    for k in sorted(FIELDS[kind] - OPTIONAL - ({"anchor"} if tiled else set()) - set(d)):
         err.append(f"빠진 값: {k}")
     for k in sorted(set(d) - FIELDS[kind]):
         err.append(f"모르는 값: {k}")
@@ -134,7 +147,7 @@ def check(d, path=None):
     err += grid(d["rows"], size, colors, "rows")
     if not any(set(r) - {"."} for r in d["rows"]):
         err.append("그림이 비었다")
-    ax, ay = d["anchor"]
+    ax, ay = d.get("anchor", (0, 0))
     if not (0 <= ax <= w and 0 <= ay <= h):
         err.append(f"기준점이 그림 밖: [{ax}, {ay}], 크기 {w}x{h}")
 
@@ -146,12 +159,23 @@ def check(d, path=None):
             err.append(f"place: {d['place']!r}는 {PLACES}에 없다")
         elif CATEGORY_PLACE.get(d["category"], d["place"]) != d["place"]:
             err.append(f"place: {d['category']}인데 {d['place']}에 놓는다")
+        if "slot" in d and (d["slot"] not in SLOTS or d["category"] != "furniture" or d["place"] != "floor"):
+            err.append(f"slot: {d['slot']!r}는 바닥 가구의 {SLOTS} 가운데 하나여야 한다")
+        if d["place"] == "table" and (w > TABLE_MAX[0] or h > TABLE_MAX[1]):
+            err.append(f"탁자 위에 크다: {w}x{h}, {TABLE_MAX[0]}x{TABLE_MAX[1]}칸까지다")
         if "footprint" in d and not (len(d["footprint"]) == 2 and all(0 < v <= 6 for v in d["footprint"])):
             err.append(f"footprint: {d['footprint']}는 방 바닥(6x6) 안의 두 수가 아니다")
         if "glow" in d:
             g = d["glow"]
             if not (0 <= g["at"][0] <= w and 0 <= g["at"][1] <= h and g["radius"] > 0 and HEX.match(g["color"])):
                 err.append("glow: 가운데, 반지름, 색 가운데 틀린 값이 있다")
+    elif kind == "room-skin":
+        if d["part"] == "wallpaper" and h != WALL_ROWS:
+            err.append(f"벽지 높이: {h}칸, {WALL_ROWS}칸이어야 한다")
+        if d["part"] == "flooring" and (FLOOR_CELLS % w or FLOOR_CELLS % h):
+            err.append(f"바닥 크기: {w}x{h}, {FLOOR_CELLS}을 나누는 수여야 한다")
+        if tiled and "." in used:
+            err.append("빈 칸: 벽지와 바닥은 빈 칸이 없어야 한다")
     else:
         err += season(d, used)
     for ch in sorted(set(colors) - used) if not err else []:
@@ -286,6 +310,13 @@ def self_test():
         "bad-patch-outside.json": "덧그림이 그림 밖",
         "bad-patch-empty.json": "덧그림이 비었다",
         "bad-season-anchor.json": "시즌 오브제는",
+        "bad-table-big.json": "탁자 위에 크다",
+        "bad-slot.json": "slot:",
+        "bad-wallpaper-height.json": "벽지 높이",
+        "bad-flooring-size.json": "바닥 크기",
+        "bad-flooring-hole.json": "빈 칸",
+        "bad-part.json": "part:",
+        "bad-tile-anchor.json": "모르는 값: anchor",
         "bad-same-states.json": "공개 전과 후가 같다",
     }
     miss = 0
