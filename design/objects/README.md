@@ -570,3 +570,20 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wallpaper-fish` 뻐끔뻐끔 물고기 벽지 — 벽지
 - `flooring-piano` 밟고 싶은 피아노 건반 바닥 — 바닥
 - 고친 것(묶음 26): `macaron`(두 껍질의 높이와 색), `ink-quill`(공개 전의 말아 둔 종이)
+
+### 묶음 28 (2026-12-26)
+
+- `puppet-theater` 막이 오르는 인형 극장 — 담기. 세로로 세 칸. 공개 후 막이 열리고 곰과 토끼 인형이 나온다 (배경 `town`)
+- `nest-egg` 곧 깨어날 둥지 속 알 — 담기. 세로로 세 칸. 공개 후 알이 깨지고 아기 새가 나온다 (배경 `windy-hill`)
+- `silk-lantern` 길 밝히는 청사초롱 — 담기. 세로로 세 칸. 공개 후 불이 켜진다 (배경 `snow-mountain`)
+- `treadmill` 제자리 달리기 러닝머신 — 가구, 네 방향
+- `sandbox` 두꺼비집 짓는 모래 놀이터 — 가구, 네 방향
+- `wooden-platform` 수박 놓인 여름 평상 — 가구, 네 방향
+- `lion` 갈기 풍성한 사자 — 동물 친구, 좌우만
+- `cow` 방울 단 얼룩 젖소 — 동물 친구, 좌우만
+- `ramen` 달걀 올린 라면 한 그릇 — 작은 소품, 탁자 위
+- `butter-toast` 버터 녹는 두툼한 식빵 — 작은 소품, 탁자 위
+- `chalkboard` 분필 그림 그린 칠판 — 벽 장식
+- `wallpaper-duck` 둥둥 아기 오리 벽지 — 벽지
+- `flooring-hopscotch` 깡충깡충 사방치기 바닥 — 바닥
+- 고친 것(묶음 27): `lemonade-stand`(상판을 나무색으로, 앞면 레몬을 간판 안에), `hammock`(매다는 줄과 도톰한 베개)
