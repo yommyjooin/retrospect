@@ -431,8 +431,10 @@ for (const kind of ["new_answer", "edit"] as const) {
     await putDrafts(t.a, left);
     await skipKeepsake(t.a);
     if (kind === "new_answer") {
-      await write(t.a, 1, "");
+      const shown = await valuesOfPaper(t.a);
+      await openWriter(t.a, 1);
       await expect(paper(t.a)).toHaveValue("");
+      expect(await shown()).not.toContain(BODY);
       await paper(t.a).fill("지금 계정이 쓴 글");
       await leaveButton(t.a).click();
       await expect(toast(t.a, LEFT)).toBeVisible();
