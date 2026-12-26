@@ -475,7 +475,7 @@
 		busy = false;
 		if (res.kind === 'ok') {
 			sheet = null;
-			showNotice(m.closed);
+			showNotice(m.closed, { next: true });
 			onclosed();
 		} else if (res.kind === 'unauthorized') onunauthorized();
 		else error = res.kind === 'refused' ? m.refused : failLine(res);
@@ -506,7 +506,7 @@
 		busy = false;
 		if (res.kind === 'deleted') {
 			sheet = null;
-			showNotice(m.deleted);
+			showNotice(m.deleted, { next: true });
 			ondeleted();
 		} else if (res.kind === 'others_answered') {
 			// 지우는 사이 누가 남겼다: 닫기 확인 시트로(C-19)

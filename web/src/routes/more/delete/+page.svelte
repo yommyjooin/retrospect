@@ -34,7 +34,7 @@
 	}
 
 	function done() {
-		showNotice(deleteMessages.done);
+		showNotice(deleteMessages.done, { next: true });
 		void goto(resolve('/'), { replaceState: true });
 	}
 

@@ -150,6 +150,19 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		// 처음 온 사람의 `/`: 웹 첫 주소 화면(코드 칸이 아니라 로그인 버튼, flows 1-C)
 		await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
 		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toHaveCount(0);
+		// 로그아웃이 확인된 뒤에는 보내지 않는다(#755)
+		expect(api.callsTo('POST /me/delete/kakao')).toEqual([]);
+	});
+
+	test('보낸 삭제 요청이 401(보내는 사이 세션이 끝남): 웹 첫 주소, 끝 토스트 없음', async ({ page }) => {
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => {
+			api.loggedIn = false;
+			return { status: 401, body: { error: 'unauthorized' }, headers: { 'www-authenticate': 'Bearer' } };
+		});
+		await kakaoConfirm(page).click();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+		await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
+		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toHaveCount(0);
 		expect(api.callsTo('POST /me/delete/kakao')).toHaveLength(1);
 	});
 
