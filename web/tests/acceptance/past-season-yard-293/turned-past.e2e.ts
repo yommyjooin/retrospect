@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { BODY, ME, SEEN_AT, q, seedsWithoutMe, standardSeeds } from '../flow-03/fake-api';
 import {
-	LEAVE_FAILED,
+	UNSURE_LEAVE,
 	leaveButton,
 	myCardWith,
 	openMyCardEditor,
@@ -96,7 +96,8 @@ test.describe('leaving a new answer', () => {
 		await openWriteLine(page, q(2));
 		await replaceText(page, DRAFT);
 		await leaveButton(page).click();
-		await expect(page.getByText(LEAVE_FAILED).first()).toBeVisible();
+		// 12-26 #454 W-454f acceptance-change: 응답을 받지 못했다. 앞 판은 5xx와 같은 문장
+		await expect(page.getByText(UNSURE_LEAVE).first()).toBeVisible();
 		if (usual) api.on(LEAVE, usual);
 		setSeason(api, { stage: 'past' });
 		await leaveButton(page).click();

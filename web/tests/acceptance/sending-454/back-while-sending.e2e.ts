@@ -144,6 +144,7 @@ for (const e of [
     if (e.text === "") {
       await expect(toastExactly(page, EDIT.done)).toBeVisible();
       await expect(writer(page)).toHaveCount(0);
+      await expect(questionSheet(page), "연 시트로").toBeVisible();
       expect(api.mineFor(q(0))?.body).toBe(EDITED);
     } else {
       await expect(line(page, e.text)).toBeVisible();
@@ -154,7 +155,6 @@ for (const e of [
         "그 뒤에는 평소대로 묻는다",
       ).toBeVisible();
     }
-    await expect(questionSheet(page)).toBeAttached();
     expect(wire.sent).toHaveLength(1);
   });
 
