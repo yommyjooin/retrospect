@@ -770,7 +770,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `accordion` 활짝 펼쳐 부르는 아코디언 — 담기. 가로로 세 칸. 공개 전에는 접혀 있고, 공개 후 주름이 펼쳐지고 음표 셋이 뜬다 (배경 `festival`)
 - `paper-boat` 비 그친 물웅덩이 종이배 — 꽂기. 세로로 세 칸. 공개 후 비가 그치고 돛에 색 띠가 생기고 깃발이 달린다 (배경 `after-rain`)
 - `fruit-stand` 오늘 들어온 과일 진열대 — 가구, 네 방향. 사과, 귤, 수박. 값은 적지 않는다
-- `kotatsu` 귤 까먹는 따뜻한 고타츠 — 가구, 네 방향. 앞에 방석이 하나 있다
+- `throne` 오늘은 내가 임금님 황금 의자 — 가구, 네 방향
 - `record-bin` 한 장씩 넘겨 보는 음반 상자 — 가구, 네 방향
 - `gorilla` 듬직하게 앉은 고릴라 — 동물 친구, 좌우만
 - `skunk` 살랑살랑 꼬리 큰 스컹크 — 동물 친구, 좌우만
