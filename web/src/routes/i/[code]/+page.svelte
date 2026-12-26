@@ -1261,6 +1261,8 @@
 		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
 		const h = ledger.begin(qid, 'delete'); // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
+		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
+		const pressedAccount = auth.status === 'in' ? auth.userId : null;
 		const ready = await judge.ready();
 		if (!open() || ready.kind === 'stale') {
 			h.end();
@@ -1280,9 +1282,9 @@
 		const sentDelete = await data.write(
 			() => {
 				h.leave();
-				return deleteDiaryAnswer(own.id);
+				return deleteDiaryAnswer(own.id, pressedAccount);
 			},
-			{ succeeded: (r) => r.kind === 'done' }
+			{ succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true }
 		);
 		writeTicket = null;
 		h.end();
@@ -1966,6 +1968,8 @@
 		failedText = null;
 		privateFailure = null;
 		const sentTicket = data.ticket();
+		// 누른 순간 화면이 아는 계정(#755 X-Account). 아래 기다림(글 저장소 열기) 뒤가 아니라 지금 잡는다
+		const sentAccount = auth.status === 'in' ? auth.userId : null;
 		const store = await drafts();
 		const at = { code, questionId: sentQid };
 		// 보내기 직전 견주기(안전판, "글의 주인" 표): 글이나 열린 답의 주인이 지금 계정이 아니면 보내지 않는다. 15와 같게 끝난다
@@ -1979,9 +1983,9 @@
 		const sent = await data.write(
 			() => {
 				h.leave();
-				return sendAnswer(action);
+				return sendAnswer(action, sentAccount);
 			},
-			{ blocked, succeeded: (r) => r.kind === 'done' }
+			{ blocked, succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true }
 		);
 		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
 		// 자기 항목만 바꾸고 지운다: 다른 글쓰기가 이어 보내는 중이어도 그쪽의 보내는 중을 풀지 않는다

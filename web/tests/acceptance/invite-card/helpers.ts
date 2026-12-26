@@ -167,16 +167,20 @@ export async function closeSheet(page: Page, sheet: Locator): Promise<void> {
 
 /** 화면에 보이는 토스트·알림(role=status·alert) 글. "만드는 중" 상태 글은 뺀다 */
 export async function visibleNotices(page: Page): Promise<string[]> {
-	const all = page.getByRole('status').or(page.getByRole('alert'));
-	const n = await all.count();
-	const out: string[] = [];
-	for (let i = 0; i < n; i += 1) {
-		const el = all.nth(i);
-		if (!(await el.isVisible().catch(() => false))) continue;
-		const t = (await el.innerText().catch(() => '')).trim();
-		if (t && !t.includes(MAKING)) out.push(t);
-	}
-	return out;
+	// 토스트는 읽는 사이 사라질 수 있다. 하나씩 innerText를 물으면 사라진 것이 다시 나타나기를 시험 시간 끝까지 기다린다.
+	// 기다리지 않는 evaluateAll로 보이는지와 글을 한 번에 읽는다(#744)
+	const texts = await page
+		.getByRole('status')
+		.or(page.getByRole('alert'))
+		.evaluateAll((all) =>
+			(all as HTMLElement[])
+				.filter((el) => {
+					const r = el.getBoundingClientRect();
+					return r.width > 0 && r.height > 0 && el.checkVisibility({ visibilityProperty: true });
+				})
+				.map((el) => el.innerText.trim())
+		);
+	return texts.filter((t) => t && !t.includes(MAKING));
 }
 
 /** 새 토스트 하나가 뜰 때까지 기다려 그 글을 돌려준다 */

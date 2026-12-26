@@ -39,7 +39,7 @@ vi.mock('../auth/session', () => ({ startSession: () => Promise.resolve(client) 
 const authMod = await import('#lib/features/auth/index.js');
 const { finishKakaoDelete } = await import('./kakaoDelete');
 
-const DELETE: KakaoReturn = { v: 1, action: 'account_delete', from: '/more/delete' };
+const DELETE: KakaoReturn = { v: 1, action: 'account_delete', from: '/more/delete', account: 'u-1' };
 const KAKAO_USER = { id: 'u-k', phone: null, login_method: 'kakao' };
 const params = (q: string) => authMod.readKakaoParams(new URL(`https://retro.dogu.im/auth/kakao?${q}`));
 const deleteCalls = () => calls.filter((c) => c.path === '/me/delete/kakao');
@@ -70,7 +70,8 @@ describe('finishKakaoDelete', () => {
 		const out = await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn());
 		expect(out).toEqual({ kind: 'deleted', to: '/' });
 		expect(deleteCalls()).toEqual([{ method: 'POST', path: '/me/delete/kakao', body: { code: 'c1', state: 's1' } }]);
-		expect(tabAtSend).toEqual({ ...DELETE, sent: true });
+		// 보내는 순간 계정 id는 이미 지웠다(#755)
+		expect(tabAtSend).toEqual({ v: 1, action: 'account_delete', from: '/more/delete', sent: true });
 		expect(authMod.auth.status).toBe('out');
 		expect(notify).toHaveBeenCalledWith('logout');
 		expect(tab).toBeNull();
@@ -157,5 +158,17 @@ describe('finishKakaoDelete', () => {
 			afterSent: true
 		});
 		expect(authMod.auth.status).toBe('out');
+	});
+});
+
+describe('계정 삭제: 떠나기 전 계정(#755)', () => {
+	it('돌아온 값에 계정이 없으면 보내지 않고 미리 보기로 돌아간다', async () => {
+		const out = await finishKakaoDelete(params('code=c1&state=s1'), {
+			action: { kind: 'account_delete' },
+			from: '/more/delete',
+			sent: false,
+			account: null
+		});
+		expect(out).toEqual({ kind: 'back', to: '/more/delete', line: 'failed' });
 	});
 });

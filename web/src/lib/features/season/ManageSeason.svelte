@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { leavingForAccount } from '#lib/features/auth/index.js';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { azitPathOf } from '#lib/features/azit/index.js';
@@ -111,7 +112,7 @@
 	const unsaved = () => view === 'questions' && (list?.isDirty() ?? false);
 	let leavingConfirmed = false;
 	beforeNavigate((nav) => {
-		if (leavingConfirmed || nav.willUnload || nav.to === null || !unsaved()) return;
+		if (leavingConfirmed || leavingForAccount() || nav.willUnload || nav.to === null || !unsaved()) return;
 		nav.cancel();
 		const to = nav.to.url;
 		const delta = nav.type === 'popstate' ? nav.delta : undefined;

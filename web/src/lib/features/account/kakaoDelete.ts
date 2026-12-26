@@ -15,14 +15,22 @@ import {
 	type KakaoReturnInfo
 } from '#lib/features/auth/index.js';
 
-export type KakaoDeleteResult = { kind: 'deleted' } | { kind: 'mismatch' } | { kind: 'unauthorized' } | { kind: 'failed' };
+export type KakaoDeleteResult =
+	| { kind: 'deleted' }
+	| { kind: 'mismatch' }
+	| { kind: 'unauthorized' }
+	/** 거절(409 account_changed)돼 로그인한 계정이 바뀐 것을 알았다(#755). 지워진 것이 없다. 화면은 이미 시즌 탭으로 가는 중이다 */
+	| { kind: 'switched' }
+	| { kind: 'failed' };
 
 /** POST /me/delete/kakao. 응답이 10초쯤 걸릴 수 있다(카카오 확인 + 삭제 + 연결 끊기). 화면은 기다림을 보인다 */
-export async function deleteWithKakao(body: KakaoDeleteRequestWire): Promise<KakaoDeleteResult> {
+export async function deleteWithKakao(body: KakaoDeleteRequestWire, account: string | null): Promise<KakaoDeleteResult> {
 	const api = await startSession();
-	const res = await send(api, 'POST', '/me/delete/kakao', { body });
+	// 카카오로 떠나기 전 누른 순간의 계정(#755). 돌아온 페이지가 읽는 계정이 아니다
+	const res = await send(api, 'POST', '/me/delete/kakao', { body, account });
 	if (res.ok) return { kind: 'deleted' };
 	if (res.status === 401) return { kind: 'unauthorized' };
+	if (res.error === 'stale_session') return { kind: 'switched' };
 	if (res.error === 'kakao_mismatch') return { kind: 'mismatch' };
 	return { kind: 'failed' };
 }
@@ -38,7 +46,9 @@ export type KakaoDeleteOutcome =
 	 */
 	| { kind: 'gone'; to: '/'; afterSent: boolean }
 	/** 미리 보기로 돌아간다. line: 보일 한 문장(없으면 문장 없음: 취소, 새로고침) */
-	| { kind: 'back'; to: string; line: 'mismatch' | 'failed' | null };
+	| { kind: 'back'; to: string; line: 'mismatch' | 'failed' | null }
+	/** 로그인한 계정이 바뀌었다(#755): 두 계정 모두 지워지지 않았다. 미리 보기를 열지 않고 시즌 탭으로 간다. 토스트는 거절 처리가 이미 띄웠다 */
+	| { kind: 'switched'; to: '/seasons' };
 
 /**
  * 돌아온 주소 처리(동작이 계정 삭제 다시 확인, flows 4절 화면 순서 5-1 → 12절 화면 순서 4).
@@ -68,9 +78,15 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 		await clearKakaoReturn();
 		return { kind: 'back', to: from, line: verdict === 'cancel' ? null : 'failed' };
 	}
+	// 떠나기 전 누른 순간의 계정이 없으면 보내지 않는다(#755): 돌아온 페이지가 읽는 계정을 실으면 다른 계정이 지워질 수 있다
+	if (info.account === null) {
+		await clearKakaoReturn();
+		return { kind: 'back', to: from, line: 'failed' };
+	}
 	await markKakaoSent();
-	const res = await deleteWithKakao({ code: params.code, state: params.state });
+	const res = await deleteWithKakao({ code: params.code, state: params.state }, info.account);
 	await clearKakaoReturn();
+	if (res.kind === 'switched') return { kind: 'switched', to: '/seasons' };
 	if (res.kind === 'deleted') {
 		await markSessionEnded();
 		return { kind: 'deleted', to: '/' };

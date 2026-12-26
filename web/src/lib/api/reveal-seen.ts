@@ -21,7 +21,7 @@ export type RevealSeenResult =
 
 /** POST /invites/{code}/reveal-seen. 던지지 않는다. 요청 본문은 보내지 않는다(계약: 서버가 보지 않음) */
 export async function recordRevealSeen(client: ApiClient, code: string): Promise<RevealSeenResult> {
-	const res = await send<RevealSeenResultWire>(client, 'POST', '/invites/{code}/reveal-seen', { params: { code } });
+	const res = await send<RevealSeenResultWire>(client, 'POST', '/invites/{code}/reveal-seen', { params: { code }, quietRefusal: true });
 	if (res.ok) return { ok: true, seenAt: res.data.reveal_seen_at };
 	if (res.status === 409 && res.error === 'not_revealed') return { ok: false, reason: 'not_revealed' };
 	if (res.status === 403 && res.error === 'not_participant') return { ok: false, reason: 'not_participant' };

@@ -22,6 +22,7 @@
 	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
 	import { markLoggedOut } from '#lib/features/auth/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
+	import { auth } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
@@ -318,7 +319,8 @@
 		ok: (r: Extract<ActionResult, { kind: 'done' }>) => void,
 		failed: (unsure: boolean) => void
 	) {
-		if (!h.sameLogin()) return;
+		// 계정 거절 뒤 확인이 로그인 전으로 끝난 401(`checked`)은 표가 이미 바뀌었어도 이 화면의 401 줄로 간다(#755)
+		if (!h.sameLogin() && !(res.kind === 'login' && res.checked === true)) return;
 		if (res.kind === 'done') ok(res);
 		else if (res.kind === 'login') {
 			if (alive) onunauthorized();
@@ -402,6 +404,8 @@
 		if (!t || busyOn(t.answer.id)) return;
 		sheetFailure = null;
 		const h = ledger.begin(t.answer.id, 'delete');
+		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
+		const pressedAccount = auth.status === 'in' ? auth.userId : null;
 		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
 		const ready = await judge.ready();
 		if (ready.kind === 'stale') {
@@ -421,7 +425,7 @@
 			return;
 		}
 		h.leave();
-		const res = await deleteDiaryAnswer(t.answer.id);
+		const res = await deleteDiaryAnswer(t.answer.id, pressedAccount);
 		h.end();
 		const windowOpen = () => alive && overlay?.kind === 'delete' && overlay.id === t.answer.id;
 		settle(

@@ -74,7 +74,7 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 
 - 허용 출처의 요청: 응답에 `Access-Control-Allow-Origin: <그 출처>`, `Access-Control-Allow-Credentials: true`,
   `Access-Control-Expose-Headers: Retry-After, X-Request-Id`. 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은
-  메서드 `GET, POST, PUT, PATCH, DELETE`, 헤더 `Authorization, Content-Type, X-Client`이면 200(`Max-Age: 600`),
+  메서드 `GET, POST, PUT, PATCH, DELETE`, 헤더 `Authorization, Content-Type, X-Client, X-Account`이면 200(`Max-Age: 600`),
   아니면 400. 허용되지 않은 출처에는 CORS 헤더가 없다(요청 자체는 그대로 처리한다).
 - `/health`, `/health/db`와 사전 요청을 뺀 모든 응답에 `Cache-Control: no-store`.
 
@@ -164,6 +164,8 @@ SameSite=Strict, Path=/, Max-Age 30일)를 받는다. `Authorization` 헤더가 
 `WEB_ORIGINS` 중 하나와 정확히 같고 `X-Client: web`이어야 한다. 아니면 `403 {"error":"forbidden"}`.
 로그아웃·계정 삭제 204와 쿠키로 보낸 요청의 401은 쿠키 지우기(`Max-Age=0`)를 준다. `__Host-` 쿠키는
 `Secure`라 브라우저는 `http://`로 다시 보내지 않는다. curl로는 쿠키를 헤더로 직접 넣는다.
+로그인이 필요한 `POST`·`PUT`·`PATCH`·`DELETE`는 헤더 `X-Account: <계정 id>`가 있고 세션 계정과 다르면
+`409 {"error":"account_changed"}`다(#755, 없으면 그대로. 세션 `401` 바로 뒤라 DB·문자·카카오에 아무것도 남기지 않는다).
 
 ```bash
 W=(-H 'X-Client: web' -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json')
