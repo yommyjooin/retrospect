@@ -104,3 +104,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `armchair` 민트 안락의자 — 가구
 - `record-player` 턴테이블 — 작은 소품, 탁자 위
 - `teddy` 리본 곰 인형 — 작은 소품
+
+### 묶음 3 (2026-12-26)
+
+- `cherry-tree` 벚나무 — 걸기. 공개 후 꽃이 환해지고 꽃잎이 날린다
+- `sandcastle` 여름 모래성 — 꽂기. 공개 후 꼭대기에 깃발이 서고 물이 들어온다
+- `harvest-shelf` 가을걷이 선반 — 담기. 공개 후 안에 불이 켜지고 단풍잎이 날린다
+- `window-maple` 단풍 창 — 창밖 풍경
+- `window-city` 도시 야경 창 — 창밖 풍경
+- `bunny` 당근 든 토끼 — 동물 친구
+- `rug-flower` 분홍 꽃 러그 — 바닥
+- `moon-lamp` 초승달 조명 — 조명, 탁자 위
+- `world-map` 세계 지도 — 벽 장식
+- `play-tent` 줄무늬 텐트 — 가구
+- `typewriter` 민트 타자기 — 작은 소품, 탁자 위
+- `globe` 지구본 — 작은 소품, 탁자 위
+- `cactus` 꽃 핀 선인장 — 작은 소품
