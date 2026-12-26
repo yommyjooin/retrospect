@@ -6,12 +6,15 @@
   python design/tools/objects_preview.py -o /tmp/blind.html --blind           # 이름과 설명 없이 번호만(알아보기 검사)
   --title, --intro 로 제목과 첫 문장을 정한다. --ids에서 'a|b'처럼 쓰면 그 뒤가 새 방이 된다.
 
+  --scene "이름:no-rug,no-table,play-tent@2.4,3.4" 로 기본 가구를 치우거나 물건을 원하는 자리에 놓은 방을 더 그린다. 여러 번 쓸 수 있다.
+    no-<자리>: rug, table, seat, shelf, curtain을 치운다. @i,j: 방 바닥 칸(뒤 구석이 0,0, 앞 구석이 6,6). @가 없고 slot이 있으면 그 자리에 놓는다.
+
   --sizes chair-red,puppy 로 고른 물건을 방 안 크기로 나란히 세운다.
 
 크기는 셋이다: 기념품(칸 하나 = 1px, 2px), 기본(칸 하나 = 3px), 390 폭 방 안(칸 하나 = 2px).
 방 바탕은 web의 방 그림을 node로 읽는다(objects_room.mjs, node 22.18 이상). 결과 HTML은 커밋하지 않는다.
 """
-import argparse, html, json, subprocess
+import argparse, html, json, re, subprocess
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
@@ -19,7 +22,27 @@ OBJECTS = TOOLS.parent / "objects"
 CATEGORY = {"furniture": "가구", "wall": "벽 장식", "light": "조명", "floor": "바닥", "window": "창밖 풍경", "small": "작은 소품", "animal": "동물 친구"}
 PLACE = {"floor": "바닥에 놓기", "wall": "벽에 걸기", "table": "탁자 위에 놓기", "window": "창에 두기"}
 
-PART = {"wallpaper": "벽지", "flooring": "바닥", "curtain": "커튼", "shelf": "책장 자리", "seat": "방석 자리", "table": "상 자리"}
+PART = {"wallpaper": "벽지", "flooring": "바닥", "curtain": "커튼", "shelf": "책장 자리", "seat": "방석 자리", "table": "상 자리", "rug": "러그 자리"}
+CLEAR = ("rug", "table", "seat", "shelf", "curtain")
+
+
+def scene(text, found):
+    """'이름:no-rug,cake@2,3'을 치울 자리와 물건으로 나눈다"""
+    label, _, body = text.partition(":")
+    clear, items = [], []
+    for name, i, j in re.findall(r"([A-Za-z0-9-]+)(?:@([\d.]+),([\d.]+))?", body):
+        if name.startswith("no-"):
+            if name[3:] not in CLEAR:
+                raise SystemExit(f"치울 수 없는 자리: {name}. {CLEAR} 가운데 하나다")
+            clear.append(name[3:])
+        elif name not in found:
+            raise SystemExit(f"{label}: 없는 물건: {name}")
+        else:
+            items.append({"d": found[name], **({"at": [float(i), float(j)]} if i else {})})
+    no_table = "table" in clear and not any(e["d"].get("slot") == "table" and "at" not in e for e in items)
+    if no_table and any(e["d"].get("place") == "table" for e in items):
+        raise SystemExit(f"{label}: 상을 치운 방에는 탁자 위 물건을 놓을 수 없다")
+    return {"label": label, "clear": clear, "items": items}
 
 
 def main():
@@ -28,6 +51,7 @@ def main():
     ap.add_argument("--ids")
     ap.add_argument("--blind", action="store_true")
     ap.add_argument("--sizes", default="", help="방 안 크기로 나란히 세울 물건")
+    ap.add_argument("--scene", action="append", default=[], help="가구를 치우거나 자유롭게 놓은 방")
     ap.add_argument("--title", default="오브제 공방 미리보기")
     ap.add_argument("--intro", default="")
     a = ap.parse_args()
@@ -42,7 +66,7 @@ def main():
     if a.blind:
         items = [{**d, "id": f"n{i + 1}", "names": [""], "zones": [{**z, "name": ""} for z in d["zones"]]} if "zones" in d else {**d, "id": f"n{i + 1}", "names": [""]} for i, d in enumerate(items)]
     room = subprocess.run(["node", "--no-warnings", str(TOOLS / "objects_room.mjs")], check=True, capture_output=True, text=True).stdout.strip()
-    data = {"items": items, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
+    data = {"items": items, "breaks": breaks, "shared": json.loads((OBJECTS / "shared.json").read_text("utf-8")), "blind": a.blind, "scenes": [scene(t, found) for t in a.scene], "part": PART, "sizes": [found[i] for i in a.sizes.split(",") if i], "category": CATEGORY, "place": PLACE}
     page = (TOOLS / "objects_preview.html").read_text("utf-8")
     for key, value in {
         "__TITLE__": html.escape(a.title),

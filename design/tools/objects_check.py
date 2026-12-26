@@ -25,7 +25,7 @@ FIELDS = {
 }
 OPTIONAL = {"glow", "footprint", "slot"}
 PARTS = ("wallpaper", "flooring", "curtain")  # 방 바탕
-SLOTS = ("shelf", "table", "seat")  # 기본 가구가 있던 자리
+SLOTS = {"shelf": "furniture", "table": "furniture", "seat": "furniture", "rug": "floor"}  # 기본 가구와 러그가 있던 자리 → 그 자리에 오는 종류
 WALL_ROWS = 63  # 벽 높이
 FLOOR_CELLS = 90  # 바닥 한 변
 WINDOW_SIZE = [26, 39]  # 26x27칸을 벽 기울기로 눕힌 크기
@@ -178,8 +178,10 @@ def check(d, path=None):
             err.append(f"place: {d['place']!r}는 {PLACES}에 없다")
         elif CATEGORY_PLACE.get(d["category"], d["place"]) != d["place"]:
             err.append(f"place: {d['category']}인데 {d['place']}에 놓는다")
-        if "slot" in d and (d["slot"] not in SLOTS or d["category"] != "furniture" or d["place"] != "floor"):
-            err.append(f"slot: {d['slot']!r}는 바닥 가구의 {SLOTS} 가운데 하나여야 한다")
+        if d["category"] == "floor" and "slot" not in d:
+            err.append("slot: 바닥에 까는 것은 rug 자리를 적는다")
+        if "slot" in d and (SLOTS.get(str(d["slot"])) != d["category"] or d["place"] != "floor"):
+            err.append(f"slot: {d['slot']!r}는 {d['category']}의 자리가 아니다. 자리와 종류: {SLOTS}")
         if d["place"] == "window" and (size != WINDOW_SIZE or d["anchor"] != WINDOW_ANCHOR):
             err.append(f"창밖 풍경은 크기 {WINDOW_SIZE}, 기준점 {WINDOW_ANCHOR}이다")
         if d["place"] == "floor" and (w > FLOOR_MAX[0] or h > FLOOR_MAX[1]):
@@ -344,6 +346,7 @@ def self_test():
         "bad-footprint-place.json": "footprint: 바닥에",
         "bad-floor-big.json": "바닥에 크다",
         "bad-overlap.json": "장식이 서로 덮는다",
+        "bad-rug-slot.json": "slot:",
         "bad-slot.json": "slot:",
         "bad-wallpaper-height.json": "벽지 높이",
         "bad-flooring-size.json": "바닥 크기",

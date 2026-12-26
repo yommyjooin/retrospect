@@ -4,6 +4,7 @@
   "kind": "room-item",
   "category": "floor",
   "place": "floor",
+  "slot": "rug",
   "size": [79, 41],
   "anchor": [38, 21],
   "footprint": [2.9, 1.9],
