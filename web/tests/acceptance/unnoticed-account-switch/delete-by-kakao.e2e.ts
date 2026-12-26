@@ -1,7 +1,12 @@
 // 카카오 계정 삭제: 카카오로 떠나기 전에 누른 계정을 싣는다(login-change-754.md Q1-755b A, 대표 승인 12-26).
 // authorize_url은 같은 출처의 돌아온 주소다(../../e2e/kakao-delete.e2e.ts와 같은 방법).
 import type { Page } from "@playwright/test";
-import { pathname, settle, trackApi } from "../auth-late-check/helpers";
+import {
+  pathname,
+  phoneLogin,
+  settle,
+  trackApi,
+} from "../auth-late-check/helpers";
 import { installApi, OWNER_ICON, type FakeApi } from "../flow-04/fake-api";
 import { B } from "../login-change/helpers";
 import {
@@ -124,6 +129,54 @@ test("kakao_delete_deletes_no_account_when_the_account_changed_while_away", asyn
   await expectNothingOfThePrevious(page, seen, { toast: 1, gone: [id] });
   expect(seen.writes).toEqual([{ key: DELETE, account: id }]);
   expect(deleted).toBe(0);
+  expect(api.loggedIn).toBe(true);
+  expect(await kakaoReturn(page)).toBeNull();
+});
+
+test("refused_kakao_delete_goes_to_the_web_first_address_without_the_deleted_message_when_the_session_ended", async ({
+  page,
+  seen,
+}) => {
+  const tracker = trackApi(page);
+  const api = await install(page, { loggedIn: true });
+  api.on(DELETE, () => {
+    api.loggedIn = false;
+    return { status: 409, body: { error: "account_changed" } };
+  });
+  const id = api.userId;
+  await page.goto("/more/delete");
+  await confirm(page).click();
+  await expect.poll(() => pathname(page)).toBe("/");
+  await expect(phoneLogin(page)).toBeVisible();
+  await settle(page, tracker);
+  await expectNothingOfThePrevious(page, seen, {
+    toast: 0,
+    gone: [id, "계정을 지웠어요"],
+  });
+  expect(await kakaoReturn(page)).toBeNull();
+});
+
+// 계정 id를 두지 않던 앞 판에서 떠났다가 새 판으로 돌아온 탭(배포하는 동안)
+test("kakao_delete_without_a_kept_account_id_sends_nothing_and_opens_the_preview", async ({
+  page,
+  seen,
+}) => {
+  await page.addInitScript(() => {
+    const raw = sessionStorage.getItem("kakaoReturn");
+    if (location.pathname !== "/auth/kakao" || raw === null) return;
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    delete value["account"];
+    sessionStorage.setItem("kakaoReturn", JSON.stringify(value));
+  });
+  const tracker = trackApi(page);
+  const api = await install(page, { loggedIn: true });
+  await page.goto("/more/delete");
+  await confirm(page).click();
+  await expect.poll(() => pathname(page)).toBe("/more/delete");
+  await expect(confirm(page)).toBeVisible();
+  await settle(page, tracker);
+  expect(api.callsTo(DELETE)).toHaveLength(0);
+  expect(seen.writes).toEqual([]);
   expect(api.loggedIn).toBe(true);
   expect(await kakaoReturn(page)).toBeNull();
 });

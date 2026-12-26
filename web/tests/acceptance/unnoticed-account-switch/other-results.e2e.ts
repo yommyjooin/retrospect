@@ -149,6 +149,38 @@ test("two_refused_writes_make_one_move_and_one_toast", async ({
   });
 });
 
+test("refusal_that_arrives_after_the_toast_is_gone_shows_no_second_toast", async ({
+  page,
+  seen,
+}) => {
+  const { api } = await flip.installHanmadi(page, othersOnGaram());
+  await openQuestionFlip(page, question(0), "가람");
+  const tracker = trackApi(page);
+  const comments = (path: string, method: string) =>
+    method === "POST" && path.endsWith("/comments");
+  const first = await holdApi(page, comments);
+  await flip.commentInput(page, "가람").fill("첫째 한마디");
+  await flip.sendButton(page).click();
+  await expect.poll(() => first.held()).toBe(1);
+  // 나중에 건 것이 먼저 잡는다. 둘째 요청은 따로 풀 수 있다
+  const second = await holdApi(page, comments);
+  await nextAnswer(page).click();
+  await expectAt(page, "눈오리", question(0));
+  await flip.commentInput(page, "눈오리").fill("둘째 한마디");
+  await flip.sendButton(page).click();
+  await expect.poll(() => second.held()).toBe(1);
+  Object.defineProperty(api, "userId", { value: OTHER_ID });
+  Object.assign(api, { nickname: B.nickname });
+  await first.release();
+  await expect(changedToast(page)).toBeVisible();
+  await expect(changedToast(page)).toHaveCount(0, { timeout: 10_000 });
+  await second.release();
+  await settle(page, tracker);
+  await expect(tree(page)).toBeVisible();
+  expect(seen.times(CHANGED)).toBe(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("refusal_that_comes_after_moving_to_another_screen_follows_that_screen", async ({
   page,
   seen,
