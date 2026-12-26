@@ -720,7 +720,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 - `sky-island` 둥실 떠 있는 하늘 섬 — 담기. 세로로 세 칸. 공개 후 작은 새싹이 큰 나무로 자라고 폭포가 흐른다 (배경 `spring-field`)
 - `grape-arbor` 주렁주렁 포도 시렁 — 걸기. 세로로 세 칸. 공개 후 풋포도가 보라색으로 익고 바구니가 찬다 (배경 `autumn-field`)
-- `mushroom-house` 비 갠 뒤 돋아난 버섯 집 — 꽂기. 세로로 세 칸. 공개 후 문이 열려 불빛이 새어 나오고 옆의 꼬마 버섯이 자란다 (배경 `firefly-forest`)
+- `mushroom-house` 비 갠 뒤 돋아난 버섯 집 — 꽂기. 세로로 세 칸. 공개 후 문이 열려 불빛이 새어 나오고 처마에 등이 걸리고 옆의 꼬마 버섯이 자란다 (배경 `firefly-forest`)
 - `melon-hut` 바람 솔솔 수박밭 원두막 — 가구, 네 방향
 - `bowling-lane` 데굴데굴 우리 집 볼링장 — 가구, 네 방향
 - `fire-truck` 언제든 달려올 꼬마 소방차 — 가구, 네 방향
