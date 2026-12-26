@@ -48,3 +48,9 @@ QA가 6f520694를 반려했다. 목록 구조는 받아들여졌고 새로고침
 - R1: 로그인 시트를 연 채 새로고침했는데 세션 확인이 실패로 끝나면(`auth.checkFailed`) 되살아난 로그인 칸을 한 번 돌아간다(이 문서가 연 시트는 해당 없음). 확인이 도는 동안은 기다린다.
 - R2: 낡은 설명(`forgetOnArrival`, `readMixed`의 옛 문장)과 노트의 뒤집힌 문장을 최종 모양으로 고쳤다.
 - R3: `flipReplacedReveal`을 목록·기록에서 풀리게 했다. 시트를 숨기는 값은 `flipReplacedReveal && page.state.flip !== undefined`이고, 넘겨보기가 한 번 열렸다 닫히면 꺼지며, 보통 쌓기에서도 끈다. 넘겨보기가 뜨지 못하면 시트는 숨지 않는다.
+
+## QA 3차 (마지막 차이): 통과
+
+- 2efe9c3b..2d105b81. R1·R3 풀림, 뮤턴트 셋 모두 잡힘, 막는 것 없음(chromium-390, webkit-390).
+- 알아 둘 것: `delete_window_is_not_drawn_even_once_after_a_reload`는 `staleLayers`를 지키지 않는다. 지우기 창은 메모리 값 `answerDeleteAsked`가 있어야 그려진다.
+- 확인하지 못한 것: 읽기 시트의 로그인 링크로 연 시트에서 새로고침한 뒤 503(코드로만 봄), 진짜 카카오 왕복, bfcache.
