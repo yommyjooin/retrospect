@@ -1,0 +1,27 @@
+{
+  "id": "basketball",
+  "names": ["농구공", "주황 농구공"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "floor",
+  "size": [14, 14],
+  "anchor": [6, 12],
+  "footprint": [0.26, 0.26],
+  "colors": { "K": "#2B1A3A", "A": "#FFB057", "B": "#5E3A1C", "C": "#F0852E", "D": "#C9601A" },
+  "rows": [
+    "....KKKKKK....",
+    "...KAAABCCK...",
+    "..KAAACBCCCK..",
+    ".KABACCBCCCBK.",
+    "KAAACCCBCCBCK.",
+    "KAACCCCBCCBCCK",
+    "KACCBCCBCBCCDK",
+    "KBBBBBBBBBBBBK",
+    "KCCCCCCBCCBDDK",
+    "KCCCCCCBCDBDK.",
+    ".KCCCCCBDDBDK.",
+    "..KBCCCBDDDK..",
+    "...KKCDBDKK...",
+    ".....KKKK....."
+  ]
+}
