@@ -3,7 +3,7 @@
 // 옮겨 간 화면이 그린다: 웹 첫 주소는 NoticeToast, 토스트가 따로 있는 화면(마당·다이어리)은 takeNotice()로 받아 제 토스트에 띄운다.
 // 알림 자리(role=status)를 화면마다 하나만 두려고 레이아웃에 두지 않는다.
 //
-// 늦게 온 응답의 토스트(#454)도 이 길 하나다: 온 차례로 담고, 자리 있는 화면이 하나씩 보인다. 다음 글은 앞 토스트가 스스로 사라지는 끝남 신호(NoticeToast가 자기 토스트가 끝나면
+// 늦게 온 응답의 토스트(#454)도 이 길 하나다: 온 차례로 담고, 자리 있는 화면이 하나씩 보인다. 다음 글은 앞 토스트가 스스로 사라지는 끝남 신호(`hideNotice`,
 // 받아 가는 화면은 자기 토스트가 비는 때)에 이어서 띄운다. 따로 시간을 재지 않는다. 기기에 저장하지 않는다.
 // 로그인이 바뀌면 그 전에 담은 글은 버린다: 글마다 담을 때의 로그인 표를 기억하고, 지금 표와 다르면 버린다(`discardStaleNotices`).
 // 바뀐 뒤에 담은 글(로그아웃·계정이 바뀌어 처리하지 못했다는 글)은 표가 지금과 같아 남는다.
@@ -63,6 +63,16 @@ export function showCarriedNotice(text: string): void {
 	const item: Item = { text, ticket: CARRIED };
 	if (notice.text === null) setCurrent(item);
 	else notice.rest.push(item);
+}
+
+/** 보이던 글이 사라졌다(토스트의 끝남 신호): 다음 글을 올린다 */
+export function hideNotice(): void {
+	advance();
+}
+
+/** 지금 글은 옮겨 갈 화면에서 보일 글이라 이 화면은 띄우지 않는다 */
+export function heldForNext(): boolean {
+	return notice.text !== null && waitsForNext(notice);
 }
 
 /** 기다리는 글을 하나 꺼낸다(다음 글이 있으면 올려 둔다). 제 토스트가 있는 화면이 자기 토스트가 비었을 때 쓴다 */

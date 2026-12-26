@@ -1281,7 +1281,7 @@
 		const code = season.code;
 		const qid = own.questionId;
 		const run = (deleteRun += 1);
-		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
+		const open = () => alive && run === deleteRun && page.state.confirm === 'deleteAnswer';
 		const h = ledger.begin(answerKey(own.id, qid), 'delete', sendOwner); // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
 		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
@@ -1321,7 +1321,7 @@
 		if (res.kind === 'done') h.succeeded(); // 떠났다 돌아온 화면이 그 답의 열린 글쓰기를 닫게 알린다
 		// 응답 전에 뒤로 창을 닫았을 수 있다(#454, 창만 닫히고 글쓰기는 보내는 중 모양). 결과는 창이 있으면 창에, 없으면 토스트로 알린다
 		const windowOpen = open();
-		const writerHere = () => writerOpen && writer?.question.id === qid;
+		const writerHere = () => alive && writerOpen && writer?.question.id === qid;
 		if (res.kind === 'done') {
 			// 확인 창과 글쓰기를 닫고 글쓰기를 연 시트로. 고치기 저장분은 지우고 임시 저장된 글은 남긴다(새 답 쓰던 글로)
 			editBase = null;
@@ -2004,7 +2004,7 @@
 			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
 		/** 보낸 그 글쓰기가 지금도 열려 있다. 뒤로 나갔으면(`writer` 값은 남아 있어도 기록이 닫혔다) 아니다(#454) */
-		const writerStillHere = () => writerOpen && writer?.question.id === sentQid;
+		const writerStillHere = () => alive && writerOpen && writer?.question.id === sentQid;
 		const sent = await data.write(
 			() => {
 				h.leave();
