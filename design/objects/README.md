@@ -206,3 +206,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `camera-film` 필름 카메라 — 작은 소품, 탁자 위
 - `picnic-basket` 소풍 바구니 — 작은 소품
 - `mirror-round` 금테 거울 — 벽 장식
+
+### 묶음 8 (2026-12-26)
+
+- `clock-tower` 광장 시계탑 — 걸기. 공개 후 열두 시가 되고 폭죽이 터진다
+- `bell` 리본 종 — 걸기. 공개 후 종이 울린다
+- `wallpaper-cloud` 구름 벽지 — 벽지
+- `flooring-carpet` 분홍 카펫 바닥 — 바닥
+- `window-meadow` 꽃밭 창 — 창밖 풍경
+- `shelf-toys` 장난감 책장 — 책장 자리
+- `beanbag` 주황 빈백 — 가구
+- `turtle` 느긋한 거북이 — 동물 친구
+- `desk-fan` 민트 선풍기 — 작은 소품, 탁자 위
+- `calendar` 벽걸이 달력 — 벽 장식
+- `skateboard` 파란 스케이트보드 — 작은 소품
+- `basketball` 농구공 — 작은 소품

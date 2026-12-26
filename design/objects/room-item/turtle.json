@@ -1,0 +1,28 @@
+{
+  "id": "turtle",
+  "names": ["느긋한 거북이", "거북이"],
+  "kind": "room-item",
+  "category": "animal",
+  "place": "floor",
+  "size": [26, 15],
+  "anchor": [12, 13],
+  "footprint": [0.39, 0.27],
+  "colors": { "K": "#2B1A3A", "A": "#7CC97F", "B": "#3B7A4B", "C": "#5DA86A", "D": "#9ED98A", "E": "#E3C08A", "F": "#4E9A57", "G": "#7CC26A" },
+  "rows": [
+    ".........KKKKKK...........",
+    "......KKKABAAAAKK.........",
+    ".....KAAAAAABCCCCK........",
+    "....KBBBBBBBBBBBBBK.......",
+    "...KAAAAAACCBCCCCBCKKKK...",
+    "...KABAAACBCCCCCCCCBDDDK..",
+    "..KAABAACCBCCCCCCCCBDDDDK.",
+    "..KBBBBBBBBBBBBBBBBBDDKDK.",
+    "..KBACCCCCCCBCCCCBCCDDDDDK",
+    "...KCCCCCCCCBCCCCBCCDDDDK.",
+    "...KEEEEEEEEEEEEEEEEDDDFK.",
+    ".KKGEEEEEEEEEEEEEEEEKKKK..",
+    "KGGGGKKKKKKKKKKKKGGK......",
+    ".KKKK.KGGGK...KGGGGK......",
+    ".......KKK.....KKKK......."
+  ]
+}
