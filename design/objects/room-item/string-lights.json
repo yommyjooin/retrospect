@@ -1,0 +1,41 @@
+{
+  "id": "string-lights",
+  "names": ["알전구 줄", "색색 전구 줄"],
+  "kind": "room-item",
+  "category": "light",
+  "place": "wall",
+  "size": [29, 24],
+  "anchor": [14, 15],
+  "glow": {
+    "at": [14, 16],
+    "radius": 20,
+    "color": "#FFE08A"
+  },
+  "colors": { "K": "#2B1A3A", "A": "#2F6B4C", "B": "#5E3A1C", "C": "#FFFFFF", "D": "#FF8FA0", "E": "#D7263D", "F": "#FFE68A", "G": "#F5C842", "H": "#9EE6A0", "I": "#2F8A4E", "J": "#9ED4F2", "L": "#3E7FC6", "M": "#FFB870", "N": "#FF8A1F" },
+  "rows": [
+    "K............................",
+    "AK...........................",
+    "KAK..........................",
+    ".KAK.........................",
+    "..KAK........................",
+    ".KBBAK.......................",
+    ".KBBBAK......................",
+    ".KCDBKAK.....................",
+    ".KDDEKKAKK...................",
+    ".KDDEK.KAAK..................",
+    ".KEEEK.KBBKK.................",
+    "..KEEK.KBBAAKK...............",
+    "...KK..KCFBKAAKK.............",
+    ".......KFFGKKBAAKK.K.........",
+    ".......KFFGKKBBBAAKAKKKKKKKKK",
+    ".......KGGGKKCBBKKABAAAAAAAAA",
+    "........KGGKKHHIKKBBBKKKBBKKK",
+    ".........KK.KHHIKKCJBK.KBBBK.",
+    "............KIHIKKJJLK.KCMBK.",
+    ".............KIIKKJJLK.KMMNK.",
+    ".............KIK.KLLLK.KMMNK.",
+    "..............K...KLLK.KNNNK.",
+    "...................KK...KNNK.",
+    ".........................KK.."
+  ]
+}

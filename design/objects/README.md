@@ -66,6 +66,8 @@ python design/tools/objects_preview.py -o /tmp/objects.html
 python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없이(알아보기 검사)
 ```
 
+알아보기 검사는 그림을 본 적 없는 검수자에게 맡긴다. 맡기는 글에 정답, 이름, 지난 검수에서 어떻게 읽혔는지를 적지 않는다. 정답은 답을 받은 뒤 PM이나 designer가 맞춰 본다.
+
 미리보기 HTML과 PNG는 커밋하지 않는다. 대표에게는 비공개 artifact로 보인다.
 
 ## 목록
@@ -120,3 +122,18 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `typewriter` 민트 타자기 — 작은 소품, 탁자 위
 - `globe` 지구본 — 작은 소품, 탁자 위
 - `cactus` 꽃 핀 선인장 — 작은 소품
+
+### 묶음 4 (2026-12-26)
+
+- `snowman` 목도리 눈사람 — 꽂기. 공개 후 모자를 쓰고 팔을 든다
+- `hot-air-balloon` 열기구 — 걸기. 공개 후 불이 켜지고 구름이 뜬다
+- `window-rain` 비 오는 창 — 창밖 풍경
+- `bed` 별무늬 이불 침대 — 가구
+- `parrot` 횃대 위 앵무새 — 동물 친구
+- `string-lights` 알전구 줄 — 조명, 벽
+- `cassette-player` 분홍 카세트 — 작은 소품, 탁자 위
+- `teapot` 파란 찻주전자 — 작은 소품, 탁자 위
+- `snow-globe` 작은 집 스노볼 — 작은 소품, 탁자 위
+- `telescope` 별 보는 망원경 — 작은 소품
+- `rug-heart` 하트 러그 — 바닥
+- `star-poster` 별자리 포스터 — 벽 장식
