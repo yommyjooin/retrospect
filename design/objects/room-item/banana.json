@@ -1,0 +1,29 @@
+{
+  "id": "banana",
+  "names": ["껍질째 노란 바나나", "바나나"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [21, 17],
+  "anchor": [10, 14],
+  "colors": { "K": "#2B1A3A", "A": "#94602E", "B": "#FFE88A", "C": "#F5C842", "D": "#C8962A" },
+  "rows": [
+    ".KKK.................",
+    "KAAAKKK..............",
+    "KAAAKBBK.............",
+    "KAAAKBBK.............",
+    "KAAAKBBBK..........K.",
+    "KKKKBBBBBK........KCK",
+    "KKCCBBBBBBK......KCCK",
+    "KKCCBBBBBBBKKKKKKBCCK",
+    "KDKCCBBBBBBBBBBBBBCCK",
+    "KDKCCBBBBBBBBBBBBCCKK",
+    ".KDKCCBBBBBBBBBBCCKK.",
+    ".KDDKCCCBBBBBBCCCCKK.",
+    "..KDDKCCCCCCCCCCKKK..",
+    "...KDDKKCCCCCCKKDK...",
+    "....KDDDKKKKKKDDK....",
+    ".....KKKDDDDDKKK.....",
+    "........KKKKK........"
+  ]
+}
