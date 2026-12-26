@@ -795,3 +795,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `anchor` 항구에서 온 묵직한 닻 — 벽 장식
 - `wallpaper-icecream` 달콤하게 녹는 아이스크림 벽지 — 벽지
 - `flooring-road` 부릉부릉 장난감 찻길 바닥 — 바닥
+
+### 묶음 42 (2026-12-26)
+
+- `hanok` 달밤에 불 밝힌 기와집 — 담기. 세로로 세 칸. 공개 후 창과 문에 불이 켜지고 처마 끝에 등 둘이 걸리고 댓돌에 신발이 놓인다 (배경 `autumn-field`)
+- `jellyfish` 둥실둥실 불 켜는 해파리 — 걸기. 세로로 세 칸. 공개 후 색이 들고 갓에 불빛이 켜지고 물방울이 뜬다 (배경 `undersea`)
+- `swan-boat` 둘이 발 맞춰 가는 오리배 — 담기. 가로로 세 칸. 공개 후 하얗게 밝아지고 깃발과 등 다섯이 달린다 (배경 `harbor`)
+- `soccer-goal` 마지막 한 골 축구 골대 — 가구, 네 방향
+- `coffee-machine` 갓 내린 향기 커피 머신 — 가구, 네 방향
+- `school-bus` 안전띠 매고 출발 노란 버스 — 가구, 네 방향
+- `red-panda` 폭신한 꼬리 줄무늬 레서판다 — 동물 친구, 좌우만
+- `platypus` 첨벙첨벙 부리 넓은 오리너구리 — 동물 친구, 좌우만
+- `lollipop` 빙글빙글 막대 사탕 — 작은 소품, 탁자 위
+- `desk-bell` 딩동 누르면 달려가요 벨 — 작은 소품, 탁자 위
+- `horseshoe` 좋은 일 담아 두는 말발굽 — 벽 장식
+- `wallpaper-house` 옹기종기 꼬마 집 벽지 — 벽지
+- `flooring-heart` 한 칸에 하나씩 하트 바닥 — 바닥. 방에 깔면 바로 선 하트로 보인다
