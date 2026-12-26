@@ -61,7 +61,7 @@ export const messages = {
 	/** 보내는 중 단추 글(#454 W-454e) */
 	deleting: '지우는 중…',
 	deleteFailed: '지우지 못했어요. 다시 해 주세요.',
-	leaveAgainFailed: '다시 남기지 못했어요. 다시 해 주세요.',
+	leaveAgainFailed: '저장하지 못했어요. 다시 해 주세요.',
 	/** 마지막 보이는 답(P13, 공개 전후 같음). 서버 409 last_visible_answer도 같은 글 */
 	lastVisible: '이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.',
 	/** 서버 거절 토스트(임시, #281 frontend-dev가 정함: 시안 4-14 문장은 닫힌 시즌·질문 보관용이라 이 셋에 맞지 않는다) */
