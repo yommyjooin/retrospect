@@ -523,7 +523,7 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 ### 묶음 25 (2026-12-26)
 
-- `ufo` 별에서 온 비행접시 — 걸기. 세로로 세 칸. 공개 후 다리를 접고 떠올라 빛을 비춘다. 외계인 친구가 보인다 (배경 `moon`)
+- `ufo` 별에서 온 비행접시 — 걸기. 세로로 세 칸. 공개 후 다리를 접고 빛을 비춘다. 외계인 친구가 보인다 (배경 `moon`)
 - `octopus` 인사하는 바다 문어 — 꽂기. 세로로 세 칸. 공개 후 편지와 불가사리를 들고 왕관을 쓴다 (배경 `undersea`)
 - `jukebox` 신청곡 받는 주크박스 — 담기. 세로로 세 칸. 공개 후 불이 켜지고 판이 돌고 음표가 나온다 (배경 `festival`)
 - `ice-cream-freezer` 골라 먹는 아이스크림 냉동고 — 가구, 네 방향
@@ -536,3 +536,20 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `neon-heart` 밤에 켜는 하트 네온 — 벽 장식
 - `wallpaper-heart` 콩닥콩닥 하트 벽지 — 벽지
 - `flooring-lily` 연잎 뜬 연못 바닥 — 바닥
+
+### 묶음 26 (2026-12-26)
+
+- `ink-quill` 이야기 쓰는 깃펜과 잉크병 — 담기. 세로로 세 칸. 공개 후 말아 둔 종이가 펼쳐지고 글과 하트가 보인다 (배경 `desk`)
+- `wishing-well` 별 길어 올리는 소원 우물 — 담기. 세로로 세 칸. 공개 후 별이 담긴 두레박이 올라오고 꽃이 핀다 (배경 `firefly-forest`)
+- `snail-house` 비 오는 날 달팽이 집 — 담기. 가로로 세 칸. 공개 후 달팽이가 눈을 쭉 뻗고 문이 열리고 창에 불이 켜진다 (배경 `after-rain`)
+- `grandfather-clock` 열두 번 치는 괘종시계 — 가구, 네 방향
+- `mini-car` 부릉부릉 꼬마 자동차 — 가구, 네 방향
+- `crib` 새근새근 아기 침대 — 가구, 네 방향
+- `flamingo` 한 발로 선 플라밍고 — 동물 친구, 좌우만
+- `polar-bear` 목도리 한 북극곰 — 동물 친구, 좌우만
+- `macaron` 한 입 크기 분홍 마카롱 — 작은 소품, 탁자 위
+- `robot` 태엽 감은 꼬마 로봇 — 작은 소품, 탁자 위
+- `rainbow-frame` 비 온 뒤 무지개 액자 — 벽 장식
+- `wallpaper-balloon` 두둥실 풍선 벽지 — 벽지
+- `flooring-puzzle` 딱 맞춘 퍼즐 조각 바닥 — 바닥
+- 고친 것(묶음 25): `octopus`(편지 자리), `jukebox`(판과 음표 자리), `elephant`(꼬리), `school-desk`(다리 테두리)
