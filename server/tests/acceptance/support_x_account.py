@@ -351,4 +351,9 @@ def wrong_values(own: str, other: str) -> dict[str, str | bytes | list[str]]:
         "non-ascii": "계정".encode(),
         "very-long": own * 50,
         "sent-twice-both-wrong": [other, "me"],
+        "sent-twice-own-first": [own, other],
+        "sent-twice-own-last": [other, own],
+        "sent-twice-both-own": [own, own],
+        "sent-twice-own-and-empty": [own, ""],
+        "sent-three-times-own": [own, own, own],
     }

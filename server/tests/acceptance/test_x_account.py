@@ -18,7 +18,7 @@ from hypothesis import strategies as st
 from tests.acceptance.support import dump_database, run_concurrently, wrong_code
 from tests.acceptance.support_answers import comparable
 from tests.acceptance.support_icon_change import tickets
-from tests.acceptance.support_kakao import KakaoWeb
+from tests.acceptance.support_kakao import KakaoWeb, assert_state_cleared
 from tests.acceptance.support_lines import capture_lines
 from tests.acceptance.support_web import (
     ORIGIN,
@@ -64,7 +64,10 @@ def assert_account_changed(r: httpx.Response, why: object = "") -> None:
     assert r.json() == ACCOUNT_CHANGED, (why, r.text)
     assert_no_session_cookie(r)
     # 카카오 엔드포인트는 409에도 state 쿠키를 지운다("state 쿠키" 절). 그 밖은 `Set-Cookie`가 없다
-    if r.request.url.path != "/me/delete/kakao":
+    if r.request.url.path == "/me/delete/kakao":
+        assert_state_cleared(r)
+        assert len(r.headers.get_list("set-cookie")) == 1, (why, r.headers)
+    else:
         assert "set-cookie" not in r.headers, (why, r.headers)
 
 
