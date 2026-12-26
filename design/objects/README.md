@@ -392,10 +392,10 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `autumn-field` 가을 들녘 — 공개 후 달과 노을이 밝아진다 (`harvest-shelf`, `pumpkin-house`)
 - `beach` 노을 지는 바닷가 — 공개 후 물결이 노을빛으로 반짝인다 (`lighthouse`, `sandcastle`)
 - `desk` 창가 책상 — 공개 후 달이 밝아지고 방이 환해진다 (`jar`, `memory-chest`, `popup-book`, `teacup`)
-- `festival` 축제 밤 — 공개 후 불꽃이 터진다 (`cake`, `carousel`, `ferris-wheel`)
+- `festival` 축제 밤 — 공개 후 불꽃이 터진다 (`cake`, `carousel`)
 - `harbor` 나루터 — 공개 후 물결이 반짝인다 (`sailboat`, `whale`)
 - `moon` 달 위 — 공개 후 하늘이 밝은 보랏빛이 된다 (`rocket`)
-- `snow-mountain` 눈 덮인 산 — 공개 후 하늘이 밝아진다 (`bell`, `cable-car`, `igloo`, `snowman`, `gingerbread-house`)
+- `snow-mountain` 눈 덮인 산 — 공개 후 하늘이 밝아진다 (`bell`, `cable-car`, `igloo`, `snowman`)
 - `spring-field` 꽃 핀 들판 — 공개 후 땅에 가까운 하늘이 따뜻한 색이 된다 (`birdhouse`, `cherry-tree`, `flowerpot`)
 - `town` 작은 마을 — 공개 후 창에 불이 켜진다 (`backpack`, `clock-tower`, `mailbox`, `suitcase`, `train`)
 - `undersea` 바닷속 산호밭 — 공개 후 햇살과 물방울이 밝아진다 (`submarine`)
@@ -412,9 +412,9 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 
 ### 묶음 18 (2026-12-26)
 
-- `ferris-wheel` 반짝이는 관람차 — 걸기. 가로로 세 칸. 공개 후 바퀴가 환해지고 칸 창에 불이 켜진다
-- `gingerbread-house` 달콤한 과자 집 — 꽂기. 공개 후 창에 불이 켜지고 굴뚝에서 하트가 나온다
-- `tree-house` 나무 위의 집 — 걸기. 공개 후 창과 전구에 불이 켜지고 부엉이가 온다
+- `ferris-wheel` 반짝이는 관람차 — 걸기. 가로로 세 칸. 공개 후 바퀴가 환해지고 칸 창에 불이 켜진다 (배경 `festival`)
+- `gingerbread-house` 달콤한 과자 집 — 꽂기. 공개 후 창에 불이 켜지고 굴뚝에서 하트가 나온다 (배경 `snow-mountain`)
+- `tree-house` 나무 위의 집 — 걸기. 공개 후 창에 불이 켜지고, 전구 줄이 걸리고, 부엉이가 온다
 - `firefly-forest` 반딧불 숲 — 마당 배경. 공개 후 하늘이 조금 밝아지고 반딧불이 켜진다 (`tree-house`)
 - `wardrobe` 문 열린 옷장 — 가구, 네 방향
 - `writing-desk` 스탠드 놓인 책상 — 가구, 네 방향
@@ -426,4 +426,4 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `matryoshka` 언니 동생 마트료시카 — 작은 소품, 탁자 위
 - `wallpaper-snowflake` 눈꽃 벽지 — 벽지
 - `flooring-leaves` 낙엽 깔린 바닥 — 바닥
-- 고친 것: `piano`. 뒤에서도 알아보게 위에 악보를 세웠다
+- 고친 것: `piano`. 뒤에서도 알아보게 위에 악보를 세웠다. 마당 배경에서 시즌 이름의 글자와 겹치던 밝은 점을 지웠다
