@@ -587,3 +587,19 @@ python design/tools/objects_preview.py -o /tmp/blind.html --blind  # 이름 없�
 - `wallpaper-duck` 둥둥 아기 오리 벽지 — 벽지
 - `flooring-hopscotch` 깡충깡충 사방치기 바닥 — 바닥
 - 고친 것(묶음 27): `lemonade-stand`(상판을 나무색으로, 앞면 레몬을 간판 안에), `hammock`(매다는 줄과 도톰한 베개)
+
+### 묶음 29 (2026-12-26)
+
+- `garden-door` 비밀 정원의 문 — 담기. 세로로 세 칸. 공개 후 문이 열리고 안의 정원이 보인다 (배경 `autumn-field`)
+- `lotus` 물 위에 피는 연꽃 — 꽂기. 세로로 세 칸. 공개 후 꽃봉오리가 활짝 핀다 (배경 `after-rain`)
+- `volcano` 별을 뿜는 화산섬 — 담기. 세로로 세 칸. 공개 후 리본과 별이 솟는다 (배경 `beach`)
+- `kiddie-pool` 오리 동동 물놀이장 — 가구, 네 방향
+- `tea-cart` 차와 케이크 실은 다과 수레 — 가구, 네 방향
+- `foosball-table` 손잡이 돌리는 축구 게임대 — 가구, 네 방향
+- `crocodile` 배 깔고 엎드린 악어 — 동물 친구, 좌우만
+- `crab` 집게 번쩍 든 꽃게 — 동물 친구, 돌리지 않음
+- `milk-carton` 얼룩무늬 우유 한 갑 — 작은 소품, 탁자 위
+- `fruit-basket` 과일 가득한 바구니 — 작은 소품, 탁자 위
+- `record-frame` 좋아하는 노래 레코드 액자 — 벽 장식
+- `wallpaper-pineapple` 새콤한 파인애플 벽지 — 벽지
+- `flooring-honeycomb` 꿀 담은 벌집무늬 바닥 — 바닥
