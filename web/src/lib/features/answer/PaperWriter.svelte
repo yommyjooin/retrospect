@@ -551,8 +551,8 @@
 		cursor: default;
 	}
 	.close.dim span {
-		/* 토큰 --dim(.4, system.md 5-3)은 시안 a4-base.css에 아직 없어 값을 같이 적는다: 시안에 --dim이 생기면(designer) 자리표 없이 var(--dim) */
-		opacity: var(--dim, 0.4);
+		/* 닫기 ×는 아이콘만 흐리다(system.md 5-3 토큰 --dim) */
+		opacity: var(--dim);
 	}
 	.close:focus-visible,
 	.hang:focus-visible {
