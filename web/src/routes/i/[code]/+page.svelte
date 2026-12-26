@@ -2144,8 +2144,16 @@
 		try {
 			if (!(await readyToFlip())) return;
 			// 다시 보기였으면 연출 기록을 읽기 시트 기록으로 바꿔서(돌아오면 연출이 아니라 시트) 그 위에 넘겨보기를 쌓는다
-			if (page.state.reveal) void replaceLayer((s) => ({ ...s, reveal: undefined }), 'sheet');
-			void pushLayer('flip', (s) => ({ ...s, reveal: undefined, flip: { mode: 'mixed', target: '' } }));
+			// 연출 기록 한 칸을 돌아가(돌아오면 연출이 아니라 읽기 시트) 그 위에 넘겨보기를 쌓는다. 기록을 바꿔 끼우면 같은 시트가 두 칸이 되어 시트 ×가 두 번 걸린다.
+			// 돌아가기가 끝난 신호는 기록의 변화(`page.state.reveal`이 사라짐)다
+			if (page.state.reveal) {
+				history.back();
+				await new Promise<void>((done) => {
+					const check = () => (page.state.reveal === undefined ? done() : requestAnimationFrame(check));
+					check();
+				});
+			}
+			void pushLayer('flip', (s) => ({ ...s, flip: { mode: 'mixed', target: '' } }));
 			// 한 통씩 끝 장에서 도착 장면이 뜬다(①): 연출을 닫을 때의 장면은 쓰지 않는다
 			arrivalAfterReveal = false;
 			firstReveal = false;
