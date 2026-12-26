@@ -165,12 +165,8 @@ for (const [id, reply] of [
   });
 }
 
-test("s37_check_without_an_answer_for_20_seconds_keeps_the_text", async ({
-  context,
-  seen,
-}) => {
-  const t = await openTabs(context, season);
-  await written(t);
+/** 거절 뒤의 세션 확인이 20초 동안 답을 받지 못해 "남기지 못했어요"가 뜬다. 돌려준 확인은 아직 붙잡혀 있다 */
+async function checkTimedOut(t: Tabs) {
   t.world.become(B);
   const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
   await leaveButton(t.a).click();
@@ -181,8 +177,42 @@ test("s37_check_without_an_answer_for_20_seconds_keeps_the_text", async ({
   await expect(t.a.getByText(LEAVE_FAILED)).toHaveCount(0);
   await t.a.clock.fastForward(20_500);
   await expect(t.a.getByText(LEAVE_FAILED)).toBeVisible();
+  return check;
+}
+
+test("s37_check_that_is_never_answered_keeps_the_text_and_the_next_press_sends_it_again", async ({
+  context,
+  seen,
+}) => {
+  const t = await openTabs(context, season);
+  await written(t);
+  await checkTimedOut(t);
+  await letFramesPass(t.a);
+  await expect(paper(t.a)).toHaveValue(BODY);
+  await expect(paper(t.a)).toBeEditable();
+  expect(seen.times(CHANGED)).toBe(0);
+  expect(leaves(seen)).toEqual([A.id]);
+  await leaveButton(t.a).click();
+  await expect.poll(() => leaves(seen)).toEqual([A.id, A.id]);
+  expect(authorsOf(t, BODY)).toEqual([]);
+});
+
+// 늦게라도 다른 계정으로 확인되면 "일어난 일" 14다(PM 12-26): 글쓰기가 닫히고 앞 계정의 글을 지운다. 토스트는 없다
+test("s37_late_answer_after_20_seconds_with_another_account_closes_the_writing_and_removes_the_text", async ({
+  context,
+  seen,
+}) => {
+  const t = await openTabs(context, season);
+  await written(t);
+  const check = await checkTimedOut(t);
   check.release();
-  await expectStillWriting(t, seen);
+  await expect(paper(t.a)).toHaveCount(0);
+  await settle(t.a, t.tracker);
+  await expect(tree(t.a)).toBeVisible();
+  expect(pathname(t.a)).toBe(YARD);
+  await expectNothingOfThePrevious(t.a, seen, { toast: 0, gone: [BODY] });
+  expect(authorsOf(t, BODY)).toEqual([]);
+  expect(leaves(seen)).toEqual([A.id]);
 });
 
 test("s37_disconnected_check_keeps_the_text", async ({ context, seen }) => {
@@ -200,7 +230,11 @@ test("s37_disconnected_check_keeps_the_text", async ({ context, seen }) => {
 // 거절이 왔으므로 닫기는 평소대로 일한다("거절을 받은 뒤", planner 12-26). 닫아도 결과는 같다
 const CLOSE: Record<string, (p: Page) => Promise<unknown>> = {
   close_button: (p) => closeWriter(p).click(),
-  escape: (p) => p.keyboard.press("Escape"),
+  // WebKit은 단추를 눌러도 포커스를 옮기지 않아, 거절이 없는 평소에도 "남기기"를 누른 뒤의 Esc가 글쓰기에 닿지 않는다(12-26 측정). 포커스를 글쓰기 안에 둔다
+  escape: async (p) => {
+    await paper(p).focus();
+    await p.keyboard.press("Escape");
+  },
   browser_back: (p) => p.evaluate(() => history.back()),
 };
 for (const [how, close] of Object.entries(CLOSE)) {

@@ -28,26 +28,27 @@
 
 ## 문장 ↔ 테스트
 
-| 문장                                             | 테스트                                                                                                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 싣는 계정: 누른 순간 화면이 아는 계정, 쓰기 모두 | `every-write` `write_carries_the_account_that_pressed__{줄}`, `every_write_of_the_contract_that_needs_login_has_a_row`, 모든 시험의 끝 검사   |
-| 34·35 새 답 거절, 순서 셋                        | `leave` `s34_s35_refused_new_answer_shows_the_yard_of_the_current_account__{순서}`                                                            |
-| 35 세션 확인이 거절보다 먼저 끝나도 토스트 한 번 | `leave` `s35_toast_is_shown_once_when_the_session_check_ends_before_the_refusal`                                                              |
-| 36 저절로 다시 보내지 않음, 새 글은 B의 답       | `leave` `s36_…`                                                                                                                               |
-| 37 확인 실패(`5xx`, 끊김, 20초)                  | `leave` `s37_…` 넷                                                                                                                            |
-| 확인하는 동안 닫기 ×·Esc·뒤로는 평소대로         | `leave` `writer_can_be_closed_while_the_session_is_checked_and_the_toast_still_comes_once__{close_button,escape,browser_back}`                |
-| 38 확인 결과가 같은 계정                         | `leave` `s38_…`                                                                                                                               |
-| 39 확인 결과가 `401`                             | `leave` `s39_…`                                                                                                                               |
-| 40 혼자 시즌                                     | `leave` `s40_…`                                                                                                                               |
-| 41 로그인하지 않고 쓴 글                         | `leave` `s41_…`, `answer_written_before_any_login_is_left_by_the_account_that_logged_in_elsewhere`                                            |
-| 401 뒤 같은 계정으로 이어 보냄                   | `leave` `answer_continues_as_the_same_account_after_a_401`                                                                                    |
-| 42 공개 후 연출을 열지 않음                      | `leave` `s42_…`                                                                                                                               |
-| 43·44와 "화면마다 가는 곳" 표                    | `refused-screens` `refused_write_goes_to_the_{yard,seasons}__{줄}`(아래 표)                                                                   |
-| 마당 밖 화면의 같은 계정·확인 실패·`401`         | `other-results` `refused_write_stays_on_the_screen_with_an_error__…`, `refused_write_goes_to_the_web_first_address_when_the_session_ended__…` |
-| 여러 요청이 거절돼도 이동과 토스트 한 번         | `other-results` `two_refused_writes_make_one_move_and_one_toast`                                                                              |
-| 거절 전에 다른 화면으로 감                       | `other-results` `refusal_that_comes_after_moving_to_another_screen_follows_that_screen`                                                       |
-| Q1-755a A 저장 없이 다른 계정이 된 것을 앎       | `other-results` `screen_goes_to_the_season_tab_without_a_toast_when_it_learns_of_another_account__{화면}`                                     |
-| Q1-755b A 카카오 삭제                            | `delete-by-kakao` 넷                                                                                                                          |
+| 문장                                                               | 테스트                                                                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 싣는 계정: 누른 순간 화면이 아는 계정, 쓰기 모두                   | `every-write` `write_carries_the_account_that_pressed__{줄}`, `every_write_of_the_contract_that_needs_login_has_a_row`, 모든 시험의 끝 검사   |
+| 34·35 새 답 거절, 순서 셋                                          | `leave` `s34_s35_refused_new_answer_shows_the_yard_of_the_current_account__{순서}`                                                            |
+| 35 세션 확인이 거절보다 먼저 끝나도 토스트 한 번                   | `leave` `s35_toast_is_shown_once_when_the_session_check_ends_before_the_refusal`                                                              |
+| 36 저절로 다시 보내지 않음, 새 글은 B의 답                         | `leave` `s36_…`                                                                                                                               |
+| 37 확인 실패(`5xx`, 끊김, 20초)                                    | `leave` `s37_…` 다섯                                                                                                                          |
+| 20초를 넘긴 확인이 늦게 다른 계정으로 옴("일어난 일" 14, PM 12-26) | `leave` `s37_late_answer_after_20_seconds_with_another_account_closes_the_writing_and_removes_the_text`                                       |
+| 확인하는 동안 닫기 ×·Esc·뒤로는 평소대로                           | `leave` `writer_can_be_closed_while_the_session_is_checked_and_the_toast_still_comes_once__{close_button,escape,browser_back}`                |
+| 38 확인 결과가 같은 계정                                           | `leave` `s38_…`                                                                                                                               |
+| 39 확인 결과가 `401`                                               | `leave` `s39_…`                                                                                                                               |
+| 40 혼자 시즌                                                       | `leave` `s40_…`                                                                                                                               |
+| 41 로그인하지 않고 쓴 글                                           | `leave` `s41_…`, `answer_written_before_any_login_is_left_by_the_account_that_logged_in_elsewhere`                                            |
+| 401 뒤 같은 계정으로 이어 보냄                                     | `leave` `answer_continues_as_the_same_account_after_a_401`                                                                                    |
+| 42 공개 후 연출을 열지 않음                                        | `leave` `s42_…`                                                                                                                               |
+| 43·44와 "화면마다 가는 곳" 표                                      | `refused-screens` `refused_write_goes_to_the_{yard,seasons}__{줄}`(아래 표)                                                                   |
+| 마당 밖 화면의 같은 계정·확인 실패·`401`                           | `other-results` `refused_write_stays_on_the_screen_with_an_error__…`, `refused_write_goes_to_the_web_first_address_when_the_session_ended__…` |
+| 여러 요청이 거절돼도 이동과 토스트 한 번                           | `other-results` `two_refused_writes_make_one_move_and_one_toast`                                                                              |
+| 거절 전에 다른 화면으로 감                                         | `other-results` `refusal_that_comes_after_moving_to_another_screen_follows_that_screen`                                                       |
+| Q1-755a A 저장 없이 다른 계정이 된 것을 앎                         | `other-results` `screen_goes_to_the_season_tab_without_a_toast_when_it_learns_of_another_account__{화면}`                                     |
+| Q1-755b A 카카오 삭제                                              | `delete-by-kakao` 넷                                                                                                                          |
 
 "화면마다 가는 곳" 표의 줄과 `ROWS`의 이름:
 

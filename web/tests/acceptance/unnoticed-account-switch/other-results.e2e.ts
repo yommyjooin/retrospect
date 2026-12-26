@@ -8,6 +8,9 @@ import {
   nextAnswer,
   openQuestionFlip,
 } from "../flow-03-flip/helpers";
+import { seasonRow } from "../azit-visit/helpers";
+import { expectSameDocument, markDocument } from "../history-entries/helpers";
+import { AZIT_TITLE } from "../season-view/fake";
 import * as flip from "../hanmadi/helpers";
 import { othersOnGaram } from "../hanmadi/scenarios";
 import {
@@ -152,10 +155,15 @@ test("refusal_that_comes_after_moving_to_another_screen_follows_that_screen", as
 }) => {
   const o = await openList(page, "azit", {
     answers: answers(2),
-    viaParent: true,
+    noGoto: true,
   });
   const api = o.azit;
   if (!api) throw new Error("가짜 API가 없다");
+  // 앱 안에서 들어가고 나온다. 문서를 새로 열면 거절을 받을 문서가 없어진다
+  await page.goto(o.parentPath);
+  const documentMark = await markDocument(page);
+  await seasonRow(page, AZIT_TITLE).first().click();
+  await expect.poll(() => pathname(page)).toBe(o.path);
   await openCard(page, o.questions[0] ?? "");
   const tracker = trackApi(page);
   const held = await holdApi(
@@ -172,6 +180,7 @@ test("refusal_that_comes_after_moving_to_another_screen_follows_that_screen", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goBack();
   await expect.poll(() => pathname(page)).toBe(o.parentPath);
+  await expectSameDocument(page, documentMark, "시즌 안 화면을 나온 뒤");
   Object.defineProperty(api, "userId", { value: OTHER_ID });
   api.on("GET /seasons", () => ({
     status: 200,
