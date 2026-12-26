@@ -75,17 +75,24 @@ export function heldForNext(): boolean {
 	return notice.text !== null && waitsForNext(notice);
 }
 
-/** 기다리는 글을 하나 꺼낸다(다음 글이 있으면 올려 둔다). 제 토스트가 있는 화면이 자기 토스트가 비었을 때 쓴다 */
-export function takeNotice(): string | null {
-	const t = notice.text;
-	if (t === null) return null;
-	if (waitsForNext(notice)) return null;
+/**
+ * 제 토스트가 있는 화면이 지금 글을 빌린다(목록에서 내리지 않는다). 글은 그 토스트가 다 보인 뒤 `finishNotice`로 내린다:
+ * 다 보기 전에 화면을 옮기면 글이 남아 옮겨 간 화면이 이어 보이고, 다 보인 글은 다시 나오지 않는다(`NoticeToast`와 같은 규칙).
+ * 옮겨 갈 화면의 글이라 이 화면은 띄우지 않을 때, 비었을 때는 `null`
+ */
+export function lendNotice(): { text: string; lent: number } | null {
+	if (notice.text === null) return null;
 	if (notice.ticket !== ticketNow() && notice.ticket !== CARRIED) {
 		advance();
-		return takeNotice();
+		return lendNotice();
 	}
-	advance();
-	return t;
+	if (waitsForNext(notice)) return null;
+	return { text: notice.text, lent: notice.key };
+}
+
+/** 빌린 글이 다 보였다: 목록에서 내리고 다음 글을 올린다. 그사이 로그인이 바뀌어 이미 내려갔으면 아무것도 하지 않는다 */
+export function finishNotice(lent: number): void {
+	if (notice.text !== null && notice.key === lent) advance();
 }
 
 /** 로그인이 바뀌었다: 그 전에 담은 글을 버린다. 바뀐 뒤에 담은 글은 남는다 */

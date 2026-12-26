@@ -1,12 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindNoticeLogin, discardStaleNotices, notice, showNotice, takeNotice } from './notice.svelte';
+import { bindNoticeLogin, discardStaleNotices, finishNotice, lendNotice, notice, showNotice } from './notice.svelte';
 
 let ticket = 'anon';
 beforeEach(() => {
 	ticket = 'anon';
 	bindNoticeLogin(() => ticket);
-	while (takeNotice() !== null);
+	for (let n = lendNotice(); n !== null; n = lendNotice()) finishNotice(n.lent);
 });
+
+/** 빌려서 다 보이고 내린다 */
+function takeNotice(): string | null {
+	const n = lendNotice();
+	if (n === null) return null;
+	finishNotice(n.lent);
+	return n.text;
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,6 +44,15 @@ describe('토스트 담기(ui/notice)', () => {
 		expect(notice.text).toBe('로그아웃했어요');
 		vi.stubGlobal('location', { pathname: '/' });
 		expect(takeNotice()).toBe('로그아웃했어요');
+	});
+
+	it('빌린 글은 다 보이기 전에는 목록에 남는다', () => {
+		showNotice('가');
+		const n = lendNotice();
+		expect(n?.text).toBe('가');
+		expect(lendNotice()?.text).toBe('가');
+		finishNotice(n!.lent);
+		expect(lendNotice()).toBeNull();
 	});
 
 	it('같은 글도 둘이다', () => {

@@ -11,7 +11,7 @@
 	import Offline from '#lib/ui/Offline.svelte';
 	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
+	import { finishNotice, lendNotice, notice as carried } from '#lib/ui/notice/notice.svelte.js';
 	import Cover from './Cover.svelte';
 	import { warmSeasonPage } from './lazy';
 	import { messages } from './messages';
@@ -22,7 +22,7 @@
 	let { onunauthorized }: { onunauthorized: () => void } = $props();
 
 	// --- 토스트 ---
-	let toast = $state<{ text: string; key: number } | null>(null);
+	let toast = $state<{ text: string; key: number; lent?: number } | null>(null);
 	let toastKey = 0;
 	function say(text: string) {
 		toastKey += 1;
@@ -37,8 +37,11 @@
 	// 다른 화면이 남긴 토스트(시즌 안 화면에서 옮겨 오며, 떠난 시즌 안 화면의 늦은 응답)를 한 번 보인다. 쌓아 두지 않는다(`ui/notice`, #454)
 	$effect(() => {
 		if (toast !== null || carried.text === null) return;
-		const text = takeNotice();
-		if (text) say(text);
+		const l = lendNotice();
+		if (l) {
+			toastKey += 1;
+			toast = { text: l.text, key: toastKey, lent: l.lent };
+		}
 	});
 	void diary.enterList().then(settled);
 	// 시즌 줄을 누르기 전에 시즌 안 화면 덩어리를 받아 둔다
@@ -143,7 +146,10 @@
 	</div>
 {/if}
 
-<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
+<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => {
+		if (toast?.lent !== undefined) finishNotice(toast.lent);
+		toast = null;
+	}} />
 
 <style>
 	.screen {

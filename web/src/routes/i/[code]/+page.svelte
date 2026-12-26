@@ -122,7 +122,7 @@
 		type LoadFailure,
 		type SeasonQuestion
 	} from '#lib/features/season/index.js';
-	import { notice as carried, showNotice, takeNotice } from '#lib/ui/notice/notice.svelte.js';
+	import { finishNotice, lendNotice, notice as carried, showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
 		entryBubble,
 		inviteBubbleSeen,
@@ -268,7 +268,7 @@
 	const soloYard = $derived(source === 'mine-private');
 	const owner = $derived(viewer?.isOwner ? { visibility: source === 'mine-private' ? ('private' as const) : ('link' as const) } : null);
 
-	let toast = $state<{ text: string; key: number } | null>(null);
+	let toast = $state<{ text: string; key: number; lent?: number } | null>(null);
 	/** 이 화면이 아직 있다. 떠난 뒤 온 응답의 토스트는 있는 화면이 받는다(`showNotice`, #454) */
 	let alive = true;
 	onDestroy(() => (alive = false));
@@ -283,8 +283,8 @@
 	// 다른 화면이 남긴 토스트(시즌 관리에서 닫은 뒤 "시즌을 닫았어요", #171)
 	$effect(() => {
 		if (toast !== null || carried.text === null) return;
-		const t = takeNotice();
-		if (t) notice(t);
+		const l = lendNotice();
+		if (l) toast = { text: l.text, key: l.lent + 1_000_000, lent: l.lent };
 	});
 
 	/** 내 답이 있는 질문 id → 나만 보는 답인가 */
@@ -2947,7 +2947,10 @@
 	}}
 	onhide={() => (retryToast = null)}
 />
-<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
+<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => {
+		if (toast?.lent !== undefined) finishNotice(toast.lent);
+		toast = null;
+	}} />
 
 <style>
 	/* 갈래 전체를 감싸는 한 곳(로그인 시트가 `Sheet`의 옆 요소 inert로 갈래 전체를 막는다). 배치에는 끼지 않는다 */
