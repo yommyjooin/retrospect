@@ -8,7 +8,7 @@
   "faces": "left",
   "size": [58, 53],
   "anchor": [29, 39],
-  "footprint": [3.4, 1.2],
+  "footprint": [3.0, 0.8],
   "colors": { "K": "#2B1A3A", "A": "#C98A4B", "B": "#A9703B", "C": "#744420", "D": "#7FB2EC", "E": "#FFF6E4", "F": "#FFE27A", "G": "#4E86CC" },
   "swap": ["BC"],
   "rows": [
