@@ -1,0 +1,29 @@
+{
+  "id": "gimbap",
+  "names": ["소풍 날 김밥 한 줄", "김밥"],
+  "kind": "room-item",
+  "category": "small",
+  "place": "table",
+  "size": [22, 17],
+  "anchor": [11, 15],
+  "colors": { "K": "#2B1A3A", "A": "#2F6B4A", "B": "#3E8A60", "C": "#1E4A34", "D": "#FFFFFF", "E": "#F5C842", "F": "#F0812E", "G": "#5DBB6E", "H": "#E8485A", "I": "#E0A868", "J": "#A9703A" },
+  "rows": [
+    ".....KKKKKKKKKKKKKKK..",
+    "....KAAAKBBBCBBBCBAAK.",
+    "...KADDDAKBBCBBBCAAAAK",
+    "..KADDDDDAKBCBBBCAAAAK",
+    ".KADDEEDDDAKCAAACAAAAK",
+    ".KADDEEFDDAKCAAACAAAAK",
+    ".KADGGDFDDAKCAAACAAAAK",
+    ".KADGGHHDDAKCAAACAAAAK",
+    ".KADDDDDDDAKCAAACAAAAK",
+    "..KADDDDDAKACAAACAAAAK",
+    "..KKADDDAKAACAAACAAAK.",
+    ".KIIKAAAKKKKKKKKKKKK..",
+    ".KIIIKKKIIIIIIIIIIK...",
+    "KIIIIIIIIIIIIIIIIIIK..",
+    "KJJJJJJJJJJJJJJJJJJJK.",
+    "KJJJJJJJJJJJJJJJJJJJK.",
+    ".KKKKKKKKKKKKKKKKKKK.."
+  ]
+}
