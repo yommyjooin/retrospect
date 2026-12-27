@@ -543,7 +543,7 @@ jobs:
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 계정이 바뀐 것을 모르는 탭의 저장(#755)
-          for f in delete-by-kakao every-write leave other-results refused-screens; do
+          for f in delete-by-kakao every-write leave leaving-screens opened-by other-results other-ways refused-screens; do
             grep -q "acceptance/unnoticed-account-switch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 세션 확인 중 남기기·읽기 시트 로그인(#626)
