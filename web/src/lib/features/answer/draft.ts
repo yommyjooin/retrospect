@@ -31,6 +31,11 @@ export interface DraftStore {
 	load(at: DraftAt): Promise<Draft | null>;
 	/** 남기기 성공(201) 뒤 그 글만 지운다. */
 	discard(at: DraftAt): Promise<void>;
+	/**
+	 * 남긴 글의 저장분을 지운다(#454): 지우는 순간 기기에 있는 글이 `sent` 중 하나일 때만. 다른 탭이 그사이 쓴 글은 남기고, 이 탭의 옛 메모리는 잊는다.
+	 * 이 탭에서 아직 기기에 적지 못한 새 글이 있으면 아무것도 지우지 않는다. 앞뒤 공백은 떼고 견준다(서버가 다듬어 돌려주므로)
+	 */
+	discardSent(at: DraftAt, sent: string[]): Promise<void>;
 	/** 로그아웃·계정 삭제: draft:*와 iconDraft를 모두 지운다. seen:*는 남긴다. */
 	clearAll(): Promise<void>;
 	/**
@@ -67,6 +72,8 @@ export function createDraftStore(deps: {
 	/** 이 탭에서 쓴 글. 저장에 실패해도 여기 남는다. */
 	const memory = new Map<DraftKey, Draft>();
 	const timers = new Map<DraftKey, ReturnType<typeof setTimeout>>();
+	/** 메모리의 글을 아직 기기에 적지 못한 자리(저장 대기 또는 저장 실패) */
+	const unsaved = new Set<DraftKey>();
 	/** 마지막 로그인 때 다른 계정의 글이라 지운 자리(#757). 메모리에만 둔다 */
 	let dropped = new Set<DraftKey>();
 	/** 마지막 로그인 때 기기 저장을 읽어 다른 계정의 글을 찾는 일. 던지지 않는다(카카오로 돌아온 길만 기다린다) */
@@ -104,6 +111,7 @@ export function createDraftStore(deps: {
 		if (!draft) return;
 		try {
 			await storage.set(key, draft);
+			if (memory.get(key) === draft) unsaved.delete(key);
 		} catch {
 			// 저장 공간 없음 등. 메모리의 글로 계속한다.
 		}
@@ -119,6 +127,7 @@ export function createDraftStore(deps: {
 		if (t !== undefined) clearTimeout(t);
 		timers.delete(key);
 		memory.delete(key);
+		unsaved.delete(key);
 	}
 
 	async function removeQuietly(key: DraftKey | 'iconDraft'): Promise<void> {
@@ -151,6 +160,7 @@ export function createDraftStore(deps: {
 				baseAnswerId: e.baseAnswerId,
 				...(e.loaded ? { loaded: true } : {})
 			});
+			unsaved.add(key);
 			const t = timers.get(key);
 			if (t !== undefined) clearTimeout(t);
 			timers.set(
@@ -174,6 +184,26 @@ export function createDraftStore(deps: {
 		},
 		async discard(at) {
 			const key = keyOf(at);
+			dropped.delete(key);
+			forget(key);
+			await removeQuietly(key);
+		},
+		async discardSent(at, sent) {
+			const key = keyOf(at);
+			const isSent = (d: Draft) => sent.some((b) => d.body.trim() === b.trim());
+			let device: Draft | null;
+			try {
+				device = await storage.get(key);
+			} catch {
+				device = memory.get(key) ?? null; // 읽지 못하면 이 탭이 아는 글로 견준다
+			}
+			// 읽은 뒤에 본다: 읽는 사이 이 탭에서 쓴 글도 남긴다
+			const mem = memory.get(key);
+			if (mem && unsaved.has(key) && !isSent(mem)) return;
+			if (device !== null && !isSent(device)) {
+				forget(key); // 다른 탭의 글이다. 이 탭의 옛 글이 덮거나 대신 읽히지 않게 한다
+				return;
+			}
 			dropped.delete(key);
 			forget(key);
 			await removeQuietly(key);
