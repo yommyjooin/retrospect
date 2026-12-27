@@ -807,8 +807,10 @@
 		sparkleWaiting = false;
 		untrack(() => (meSparkle += 1));
 	});
-	/** 남기고 돌아온 시트가 초점을 줄 질문(#737 F4). 글쓰기를 다시 열면 비운다 */
+	/** 글쓰기에서 돌아온 시트가 펼치고 초점을 줄 질문(남긴 뒤 #737 F4, 내 답 카드에서 연 글쓰기 #870). 글쓰기를 다시 열면 비운다 */
 	let restoreQ = $state<string | null>(null);
+	/** 읽기 시트에서 누른 내 답 카드의 답 id(한 질문에 내 답이 둘 이상일 때 그 카드). null이면 그 줄의 첫 내 답 카드 */
+	let restoreAnswer = $state<string | null>(null);
 	// 시트가 닫히면 한 번 쓴 자리 되돌리기는 끝난다: 다시 열 때 저절로 펴지거나 초점이 가지 않는다(#737 QA 4)
 	$effect(() => {
 		if (page.state.sheet === undefined && restoreQ !== null) untrack(() => (restoreQ = null));
@@ -960,8 +962,6 @@
 		temp: boolean;
 		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
 		loaded: boolean;
-		/** 내 답 읽기를 글 칸에 들어온 채로 연다(바뀐 글 없는 고치기, #714): 읽기 시트 펼친 줄의 내 답 카드 */
-		editing?: boolean;
 	};
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
@@ -1156,6 +1156,7 @@
 	/** forceNew: 카카오에서 남기기로 돌아온 길은 쓴 글로 새 답을 남기려던 것이다(#458: 내 답이 있어도 읽기·고치기로 열지 않는다) */
 	async function openWriter(q: SeasonQuestion, forceNew = false) {
 		restoreQ = null;
+		restoreAnswer = null;
 		const own = myAnswers.find((a) => a.questionId === q.id);
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
@@ -1164,8 +1165,8 @@
 	}
 
 	/**
-	 * 읽기 시트 펼친 줄의 내 답 카드(#714): 그 답을 연다. 열린 시즌은 글 칸에 들어온 고치기(바뀐 글 없음), 닫힌 시즌은 읽기 전용.
-	 * 기록·새로고침은 내 답 읽기와 같다
+	 * 읽기 시트 펼친 줄의 내 답 카드: 그 답의 내 답 읽기를 연다(#870).
+	 * 글쓰기를 닫으면 읽기 시트가 다시 그려지므로, 그 줄을 펼친 채 이 카드에 초점을 둘 자리를 적어 둔다
 	 */
 	async function openMine(a: ReadAnswer) {
 		restoreQ = null;
@@ -1173,8 +1174,10 @@
 		if (!q || !season) return;
 		const init = await prepareWriter(q.id, 'read', a.id);
 		if (!init) return;
-		applyWriter(init.view === 'read' && !bodyIsLocked ? { ...init, editing: true } : init);
-		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
+		applyWriter(init);
+		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
+		restoreQ = q.id;
+		restoreAnswer = a.id;
 	}
 
 	/**
@@ -2685,7 +2688,7 @@
 			bind:tab={readTab}
 			onclose={closeRead}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
-			onedit={(a: ReadAnswer) => void openMine(a)}
+			onmine={(a: ReadAnswer) => void openMine(a)}
 			onwrite={(q: SeasonQuestion) => void openWriter(q, true)}
 			onretry={retryAnswers}
 			onperson={(nickname: string, answerId: string) => void openFlip('person', nickname, answerId)}
@@ -2695,6 +2698,7 @@
 			closed={season.closed}
 			{past}
 			restore={restoreQ}
+			{restoreAnswer}
 			fold={zoneFold}
 			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>
@@ -2788,7 +2792,6 @@
 				{busy}
 				locked={busy && (busyQid === null ? writer.mode !== 'new' : busyQid === writer.question.id)}
 				reading={writer.view === 'read'}
-				startEditing={writer.editing === true}
 				editFromRead={writer.view === 'edit'}
 				onbody={onBody}
 				{refocus}

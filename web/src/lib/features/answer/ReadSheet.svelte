@@ -64,8 +64,8 @@
 		onperson: (nickname: string, answerId: string) => void;
 		/** 남의 답 카드: 질문별 넘겨보기 */
 		oncard: (answer: ReadAnswer) => void;
-		/** 펼친 줄 맨 위 내 답 카드: 그 답을 연다(열린 시즌은 고치기 상태, 닫힌 시즌은 읽기, #714) */
-		onedit: (answer: ReadAnswer) => void;
+		/** 펼친 줄 맨 위 내 답 카드: 그 답의 내 답 읽기를 연다(#870) */
+		onmine: (answer: ReadAnswer) => void;
 		/** 펼친 줄 맨 아래 "이 질문에 답 쓰기"(내 답 없음 × 열린 시즌, #714): 새 답 글쓰기 */
 		onwrite: (question: SeasonQuestion) => void;
 		oninvite: () => void;
@@ -77,8 +77,10 @@
 		closed?: boolean;
 		/** 지난 시즌(#293): 쓰기 입구가 없는 모양은 닫힌 시즌과 같다 */
 		past?: boolean;
-		/** 글쓰기에서 남기고 돌아왔다(#737 F4, ❓Q7-737d): 그 질문 줄을 펼친 채 내 답 카드에 초점을 둔다. 열 때만 읽는다 */
+		/** 글쓰기에서 돌아왔다(남긴 뒤 #737 F4, 내 답 읽기를 닫음 #870): 그 질문 줄을 펼친 채 내 답 카드에 초점을 둔다. 열 때만 읽는다 */
 		restore?: string | null;
+		/** restore 줄에서 초점을 받을 내 답 카드의 답 id. null이면 첫 내 답 카드 */
+		restoreAnswer?: string | null;
 		/** 구역 접힘(마당 화면이 들고 있어 시트를 닫았다 열어도 그대로, #737 Q7-737g). 없으면 이 시트만 */
 		fold?: ZoneFold;
 	};
@@ -100,7 +102,7 @@
 		onretry,
 		onperson,
 		oncard,
-		onedit,
+		onmine,
 		onwrite,
 		oninvite,
 		onreplay,
@@ -108,6 +110,7 @@
 		closed: closedProp = false,
 		past = false,
 		restore = null,
+		restoreAnswer = null,
 		fold = new ZoneFold()
 	}: Props = $props();
 	/** 쓰기 입구가 없다: 닫힌 시즌 또는 지난 시즌(`lock.ts`) */
@@ -143,9 +146,9 @@
 		return b === undefined || b.trim() === '' ? null : b.slice(0, 200);
 	};
 
-	/** 펼친 질문 줄(처음엔 모두 접힘. 남기고 돌아왔으면 그 줄은 펼친 채) */
+	/** 펼친 질문 줄(처음엔 모두 접힘. 글쓰기에서 돌아왔으면 그 줄은 펼친 채) */
 	const open = new SvelteSet<string>(untrack(() => (restore === null ? [] : [restore])));
-	// 남기고 돌아왔다: 내 답 카드에 초점. 카드는 내 답 목록을 다시 받은 뒤에야 생기므로, 카드가 아직 없으면 그 줄 머리에 초점을 두고
+	// 글쓰기에서 돌아왔다: 내 답 카드에 초점. 카드는 내 답 목록을 다시 받은 뒤에야 생기므로, 카드가 아직 없으면 그 줄 머리에 초점을 두고
 	// 카드가 생기면(내 답이 byQuestion에 들어오면) 카드로 옮긴다
 	let cardFocused = false;
 	let headFocused = false;
@@ -153,10 +156,11 @@
 		if (restore === null) return;
 		const q = restore;
 		void (byQuestion[q] ?? []).some((a) => a.isMine);
-		untrack(() => fold.expand(before.find((x) => x.id === q)?.zone ?? 'present'));
+		untrack(() => fold.expand(before.find((x) => x.id === q)?.zone ?? 'reveal'));
 		void tick().then(() => {
 			if (cardFocused) return;
-			const card = document.getElementById(`${uid}-qa-${q}`)?.querySelector<HTMLElement>('.mycard');
+			const only = restoreAnswer === null ? '' : `[data-answer="${CSS.escape(restoreAnswer)}"]`;
+			const card = document.getElementById(`${uid}-qa-${q}`)?.querySelector<HTMLElement>(`.mycard${only}`);
 			if (card) {
 				card.focus();
 				cardFocused = true;
@@ -268,9 +272,10 @@
 				<button
 					type="button"
 					class="arow mycard"
-					aria-label={a.isPrivate ? messages.myCardPrivate(closed) : closed ? messages.myCardRead : messages.myCardEdit}
+					aria-label={a.isPrivate ? messages.myCardPrivate : messages.myCardRead}
+					data-answer={a.id}
 					aria-describedby="{uid}-mc-{a.id}"
-					onclick={() => onedit(a)}
+					onclick={() => onmine(a)}
 				>
 					<span class="avatar"><PersonIcon icon={a.authorIcon} size="face" cell={3} /></span>
 					<span class="at" id="{uid}-mc-{a.id}">
