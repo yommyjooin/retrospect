@@ -9,6 +9,7 @@ import {
 	beforeChip,
 	leaveButton,
 	myCardWith,
+	openMyCardEditor,
 	openReadSheet,
 	openWriteLine,
 	openYard,
@@ -307,10 +308,9 @@ test('a_summary_after_a_saved_answer_that_says_past_does_not_lose_the_text_of_th
 	await expect(paper(page)).toHaveCount(0);
 	// 첫 답은 전환 전에 저장되었다. 요약은 전환 뒤에 온다
 	if ((await readSheet(page).count()) === 0) await openReadSheet(page);
-	await unfold(page, q(1));
-	await myCardWith(page, BODY.meQ1).click();
+	// #870 acceptance-change(12-27 대표): 카드는 내 답 읽기로 열린다. 글 칸을 눌러 고치기로 간다
+	await openMyCardEditor(page, q(1), BODY.meQ1);
 	await expect(paper(page)).toHaveValue(BODY.meQ1);
-	await paper(page).click();
 	await replaceText(page, DRAFT);
 	await keeps(page);
 	setSeason(api, { stage: 'past' });

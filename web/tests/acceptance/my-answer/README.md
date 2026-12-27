@@ -363,3 +363,28 @@
 ### 새로고침 뒤 다시 열린 화면을 쓴다 (acceptance-change, 12-26 #744)
 
 `03-answer.md` "글쓰기·로그인 중 새로고침": 질문 시트와 새 답 글쓰기가 다시 열린다. 그래서 새로고침 뒤에 트리를 누르지 않고 다시 열린 것을 쓴다. 지키는 것은 그대로다: `already-answered`의 `phone_path_after_reload_…`, `preview`의 `property_preview_never_shows_…`, `read-mode`의 `read_mode_shows_the_body_another_device_left_…`(시트), `new-answer`의 `new_answer_draft_survives_a_reload_…`(글쓰기). `edit-mode`의 `after_stop_editing_reload_and_reopen_…`은 내 답 읽기가 다시 열리는 것을 조건 없이 기대한다(앞 판은 화면이 그려지기 전에 `isVisible()`로 갈래를 나눠 트리를 눌렀다).
+
+## 공개 뒤 내 답 카드는 내 답 읽기로 연다 (12-27 대표 #870)
+
+대표 원문: "그리고 공개일 이후에 질문 목록에서 내 글 눌렀을 때 수정하는 화면이 아니라 읽는 화면이 나와야 함". 새 파일 `card-opens-read.e2e.ts`.
+
+| 명세 문장 | 테스트 |
+| --- | --- |
+| 07 펼침 표 "내 답 있음 × 열린 시즌": 내 답 읽기, 서버 본문, 입력칸에 포커스 없음 | `pressing_my_card_opens_read_mode_with_the_server_body_and_no_focus_in_the_text`, `pressing_my_card_with_{enter,space}_opens_read_mode_too` |
+| 03 "글쓰기 모양 셋" 내 답 읽기는 하나다(공개 전 질문 시트와 같은 화면) | `read_mode_from_my_card_is_the_same_screen_as_read_mode_from_the_question_sheet_before_reveal` |
+| 나만 보는 답 | `my_private_card_opens_read_mode_with_the_leave_again_line_and_no_save` |
+| 공개일 질문 카드도 같은 표 | `my_card_on_a_reveal_question_opens_read_mode` |
+| 한 질문에 내 답이 둘 이상 | `each_of_my_two_cards_on_one_question_opens_its_own_answer_in_read_mode` |
+| 접근 이름 "내 답 읽기" | `my_card_is_named_read_my_answer_in_an_open_season`, `my_card_on_a_reveal_question_is_named_read_my_answer`, `my_private_card_name_says_read_and_only_me_and_never_edit`, `my_card_in_a_closed_season_never_says_edit` |
+| 글 칸을 누르면 고치기, 고쳐 남기면 읽기 시트·펼친 줄·카드에 초점 | `tapping_the_text_starts_editing_and_saving_returns_to_the_unfolded_row_with_focus_on_my_card` |
+| 03 3 나가기: 바뀐 글 있음은 확인 → 내 답 읽기 → 읽기 시트 | `leaving_a_changed_edit_goes_to_read_mode_first_and_then_to_the_read_sheet` |
+| 03 3 나가기: 바뀐 글 없음은 묻지 않고 읽기 시트, 기록 칸 없음 | `{close_button,esc,browser_back}_from_{read_mode,an_unchanged_edit}_returns_to_the_read_sheet_without_asking_and_leaves_no_history_entry`, `opening_and_closing_my_card_three_times_still_needs_one_back_to_close_the_sheet` |
+| 닫힌 시즌·지난 시즌은 바뀌지 않는다 | `../feedback-714-w2/read-sheet-rows` `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`, `read-mode` `after_reveal_closed_season_…`, `../past-season-yard-293/my-answer.e2e.ts` |
+
+acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 읽기, 그 뒤 글 칸을 눌러 고치기까지 본다): `read-mode` `after_reveal_my_card_opens_my_answer_in_edit_state_…` → `after_reveal_my_card_opens_editable_read_mode_in_an_open_season`, `edit-mode` 공개 후 둘, `../feedback-714-w2/read-sheet-rows` 다섯, `../feedback-737/stay-on-sheet-after-save` `saving_an_edit_from_my_card_…`, `../hanmadi/solo` `…_opens_my_answer_edit_not_a_flip` → `…_opens_my_answer_read_mode_not_a_flip`, `../past-season-yard-293/became-past-while-open` `a_summary_after_a_saved_answer_…`(여는 길만).
+
+### 모호한 점 (#870)
+
+1. 남기지 않고 닫은 뒤(×·Esc·뒤로) 그 질문 줄이 펼친 채인지 명세가 없다(고쳐 남긴 뒤만 "펼친 채"). 시험은 읽기 시트가 보이고 초점이 시트 안인 것만 본다.
+2. 나만 보는 답 카드의 정확한 이름이 없다. `/읽기/`, `/나만 보는/`이 들고 `/고치기/`가 없는 것만 본다.
+3. 닫힌 시즌 카드의 이름이 "내 답 읽기"로 바뀌는지 명세가 없다(문구 문서는 "내 답, 읽기"). `/읽기/`만 본다.
