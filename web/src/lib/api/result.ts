@@ -61,6 +61,8 @@ function refused(outcome: AccountRefusal): ApiResult<never> {
 /** `quietRefusal`: 저장을 누르지 않은 요청(연출 본 기록 등). 묶음이 어긋나 거절돼도 토스트를 띄우지 않는다(#755) */
 export interface SendOptions extends Omit<RequestOptions, 'account'> {
 	readonly quietRefusal?: boolean;
+	/** 보내기로 정해진 뒤, 요청이 나가기 바로 앞에 한 번 부른다. 보내지 않기로 정해지면 부르지 않는다 */
+	readonly beforeSend?: () => Promise<void>;
 }
 
 /** 쓰기는 연 때의 계정(`AccountBinding`)을 꼭 싣는다(#755). 빠뜨리면 컴파일이 안 된다 */
@@ -107,7 +109,7 @@ export async function send<T>(
 	path: ApiPath,
 	sendOptions: SendOptions & { readonly account?: AccountBinding } = {}
 ): Promise<ApiResult<T>> {
-	const { quietRefusal = false, account: binding, ...rest } = sendOptions;
+	const { quietRefusal = false, beforeSend, account: binding, ...rest } = sendOptions;
 	let options: RequestOptions = rest;
 	let account: string | null = null;
 	if (binding !== undefined && carriesAccount(method, path)) {
@@ -116,6 +118,7 @@ export async function send<T>(
 		account = verdict;
 		options = { ...options, account };
 	}
+	if (beforeSend !== undefined) await beforeSend();
 	// 보낸 뒤 새 세션이 생겼으면(로그아웃 뒤 다시 로그인) 그 401은 옛 세션 것이다(계약 15)
 	const epoch = currentSessionEpoch();
 	// 목록을 바꿀 수 있는 요청은 보내기 전과 응답 뒤에 목록 캐시를 비운다(list-cache.ts)

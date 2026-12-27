@@ -68,6 +68,15 @@ function replyDelete(r: () => ApiResponse) {
 }
 
 describe('finishKakaoDelete', () => {
+	it('응답을 못 받음: 미리 보기 + 실패 줄, "보냄" 기록은 남는다(새로고침 뒤 /auth/me로 가린다)', async () => {
+		replyDelete(() => {
+			throw new TypeError('Failed to fetch');
+		});
+		const out = await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn());
+		expect(out).toEqual({ kind: 'back', to: '/more/delete', line: 'failed' });
+		expect(tab).toEqual({ v: 1, action: 'account_delete', from: '/more/delete', sent: true });
+	});
+
 	it('같은 카카오 계정(204): 지워졌다 → 로그아웃 상태로 웹 첫 주소, 다른 탭에 알림', async () => {
 		replyDelete(() => res(204));
 		const out = await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn());
