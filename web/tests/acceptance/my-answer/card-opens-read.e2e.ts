@@ -2,7 +2,7 @@
 // 대표 원문: "그리고 공개일 이후에 질문 목록에서 내 글 눌렀을 때 수정하는 화면이 아니라 읽는 화면이 나와야 함"
 // 명세: docs/design/flows/07-after-reveal.md "[질문] 칸: 접힌 줄과 펼침" 펼침 표(내 답 있음 × 열린·닫힌 시즌, 한 질문에 내 답이 둘 이상,
 // 공개일 질문 카드), 03-answer.md "글쓰기 모양 셋"(내 답 읽기), "글 칸을 눌러 고치기" 화면 표·3 나가기, "남긴 뒤 가는 곳"(공개 후 줄·기록).
-// 여기에 없는 것: 카드의 자리·높이·차례(../feedback-714-w2/read-sheet-rows.e2e.ts), 지난 시즌(../past-season-yard-293/my-answer.e2e.ts).
+// 여기에 없는 것: 카드의 자리·높이·차례(../feedback-714-w2/read-sheet-rows.e2e.ts), 지난 시즌(이름과 읽기 전용은 ../past-season-yard-293/my-answer.e2e.ts).
 import { expect, test, type Page } from "@playwright/test";
 import {
   installApi as installBeforeApi,
@@ -66,6 +66,9 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const TAIL = " 그리고 하나 더";
 const REVEAL_BODY = "조금 떨리고 많이 따뜻해요";
+/** 내 답 카드의 접근 이름(07 펼침 표, PM 판단 12-27 #870). 열린·닫힌·지난 시즌이 같다 */
+const MY_CARD_NAME = "내 답, 읽기";
+const MY_PRIVATE_CARD_NAME = "나만 보는 답, 읽기";
 const LATER = "목도리 말고 장갑도 떴다";
 
 const withPrivateQ1 = (): Seed[] =>
@@ -86,19 +89,7 @@ async function openRow(
   return api;
 }
 
-/**
- * 남기지 않고 닫은 뒤: 글쓰기가 닫히고 읽기 시트가 보이며 초점이 시트 안에 있다. 그 줄이 펼친 채인지는 명세가 말하지 않아
- * 보지 않는다(README "모호한 점 (#870)" 1).
- */
-async function expectBackOnSheet(page: Page): Promise<void> {
-  await expect(writer(page), "글쓰기가 닫힘").toHaveCount(0);
-  await expect(readSheet(page), "읽기 시트로").toBeVisible();
-  await expect
-    .poll(() => focusIsIn(readSheet(page)), { message: "초점은 읽기 시트 안" })
-    .toBe(true);
-}
-
-/** 고쳐 남긴 뒤: 글쓰기가 닫히고 읽기 시트, 그 줄은 펼친 채, 이 본문의 내 답 카드가 보인다 */
+/** 고쳐 남긴 뒤와 남기지 않고 닫은 뒤(PM 판단 12-27 #870): 글쓰기가 닫히고 읽기 시트, 초점은 이 카드, 그 줄은 펼친 채, 이 본문의 내 답 카드가 보인다 */
 async function expectBackOnRow(
   page: Page,
   x: Question,
@@ -111,6 +102,11 @@ async function expectBackOnRow(
     "true",
   );
   await expect(myCardWith(page, body)).toBeVisible();
+  await expect
+    .poll(() => focusIsIn(myCardWith(page, body)), {
+      message: "초점은 이 내 답 카드",
+    })
+    .toBe(true);
 }
 
 /** 뒤로 한 번이면 시트가 닫히고 같은 마당이다(글쓰기가 기록 칸을 남기지 않았다) */
@@ -238,8 +234,7 @@ test.describe("my card opens my answer in read mode in an open season (07, #870)
       await myCardWith(page, body).click();
       await expectReadMode(page, body);
       await closeRead(page).click();
-      await expectBackOnSheet(page);
-      await unfold(page, q(0));
+      await expectBackOnRow(page, q(0), body);
     }
     // 둘째 답을 고치면 둘째 답만 바뀐다
     await myCardWith(page, LATER).click();
@@ -262,7 +257,7 @@ test.describe("the name of my card says what it opens (07, PM 12-27)", () => {
   test("my_card_is_named_read_my_answer_in_an_open_season", async ({ page }) => {
     await openRow(page, q(0));
     await expect(myCardWith(page, BODY.meQ0)).toHaveAccessibleName(
-      "내 답 읽기",
+      MY_CARD_NAME,
     );
   });
 
@@ -274,29 +269,29 @@ test.describe("the name of my card says what it opens (07, PM 12-27)", () => {
       { by: ME, q: "reveal", body: REVEAL_BODY, at: "2026-12-26T02:00:00Z" },
     ]);
     await expect(myCardWith(page, REVEAL_BODY)).toHaveAccessibleName(
-      "내 답 읽기",
+      MY_CARD_NAME,
     );
   });
 
-  test("my_private_card_name_says_read_and_only_me_and_never_edit", async ({
-    page,
-  }) => {
-    // 나만 보는 답의 정확한 이름은 명세에 없다(README "모호한 점 (#870)" 2). 여는 것과 "나만 보는"이 드는지만 본다
+  test("my_private_card_is_named_read_only_me_answer", async ({ page }) => {
     await openRow(page, q(1), withPrivateQ1());
-    const card = myCardWith(page, BODY.meQ1);
-    await expect(card).toHaveAccessibleName(/읽기/);
-    await expect(card).toHaveAccessibleName(/나만 보는/);
-    await expect(card).not.toHaveAccessibleName(/고치기/);
+    await expect(myCardWith(page, BODY.meQ1)).toHaveAccessibleName(
+      MY_PRIVATE_CARD_NAME,
+    );
   });
 
-  test("my_card_in_a_closed_season_never_says_edit", async ({ page }) => {
-    await installAfter(page, { closed: true });
+  test("my_cards_in_a_closed_season_have_the_same_names", async ({ page }) => {
+    await installAfter(page, { closed: true, seeds: withPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
     await unfold(page, q(0));
-    const card = myCardWith(page, BODY.meQ0);
-    await expect(card).toHaveAccessibleName(/읽기/);
-    await expect(card).not.toHaveAccessibleName(/고치기/);
+    await unfold(page, q(1));
+    await expect(myCardWith(page, BODY.meQ0)).toHaveAccessibleName(
+      MY_CARD_NAME,
+    );
+    await expect(myCardWith(page, BODY.meQ1)).toHaveAccessibleName(
+      MY_PRIVATE_CARD_NAME,
+    );
   });
 });
 
@@ -316,11 +311,6 @@ test.describe("editing from read mode (03 글 칸을 눌러 고치기, 남긴 �
     await saveIn(page).click();
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     await expectBackOnRow(page, q(0), `${BODY.meQ0}${TAIL}`);
-    await expect
-      .poll(() => focusIsIn(myCardWith(page, `${BODY.meQ0}${TAIL}`)), {
-        message: "초점은 이 내 답 카드",
-      })
-      .toBe(true);
     expect(patches(api).map((c) => c.body)).toEqual([
       { body: `${BODY.meQ0}${TAIL}` },
     ]);
@@ -328,7 +318,7 @@ test.describe("editing from read mode (03 글 칸을 눌러 고치기, 남긴 �
     await myCardWith(page, `${BODY.meQ0}${TAIL}`).click();
     await expectReadMode(page, `${BODY.meQ0}${TAIL}`);
     await closeRead(page).click();
-    await expectBackOnSheet(page);
+    await expectBackOnRow(page, q(0), `${BODY.meQ0}${TAIL}`);
     await expectOneBackClosesTheSheet(page, yard);
   });
 
@@ -345,9 +335,7 @@ test.describe("editing from read mode (03 글 칸을 눌러 고치기, 남긴 �
     await discardConfirm(page).click();
     await expectReadMode(page, BODY.meQ0);
     await closeRead(page).click();
-    await expectBackOnSheet(page);
-    await unfold(page, q(0));
-    await expect(myCardWith(page, BODY.meQ0)).toBeVisible();
+    await expectBackOnRow(page, q(0), BODY.meQ0);
     expect(answerWrites(api)).toHaveLength(0);
   });
 });
@@ -356,7 +344,7 @@ test.describe("leaving read mode (03 3 나가기)", () => {
   for (const how of HOWS) {
     for (const tapped of [false, true]) {
       const from = tapped ? "an_unchanged_edit" : "read_mode";
-      test(`${how}_from_${from}_returns_to_the_read_sheet_without_asking_and_leaves_no_history_entry`, async ({
+      test(`${how}_from_${from}_returns_to_the_unfolded_row_with_focus_on_my_card_without_asking_and_leaves_no_history_entry`, async ({
         page,
       }) => {
         const asks = countAsks(page);
@@ -369,7 +357,7 @@ test.describe("leaving read mode (03 3 나가기)", () => {
           await expectEditMode(page, BODY.meQ0);
         }
         await LEAVE[how](page);
-        await expectBackOnSheet(page);
+        await expectBackOnRow(page, q(0), BODY.meQ0);
         expect(await asks(), "묻지 않는다").toBe(0);
         expect(answerWrites(api)).toHaveLength(0);
         await expectOneBackClosesTheSheet(page, yard);
@@ -383,11 +371,10 @@ test.describe("leaving read mode (03 3 나가기)", () => {
     await openRow(page, q(0));
     const yard = new URL(page.url()).pathname;
     for (const how of HOWS) {
-      await unfold(page, q(0));
       await myCardWith(page, BODY.meQ0).click();
       await expectReadMode(page, BODY.meQ0);
       await LEAVE[how](page);
-      await expectBackOnSheet(page);
+      await expectBackOnRow(page, q(0), BODY.meQ0);
     }
     await expectOneBackClosesTheSheet(page, yard);
   });

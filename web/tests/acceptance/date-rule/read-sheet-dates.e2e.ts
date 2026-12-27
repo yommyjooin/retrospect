@@ -68,7 +68,7 @@ async function datesOnEveryScreen(page: Page, nickname: string, want: string): P
 	await openReadSheet(page);
 	await unfold(page, q(0));
 	if (nickname === ME) {
-		// #714(07 "펼침" 표 "내 답 있음 × 열린 시즌"): 내 답 카드는 맨 위 "(나)" 카드, 이름은 "내 답 읽기"이고 누르면 내 답 읽기다(#870).
+		// #714(07 "펼침" 표 "내 답 있음 × 열린 시즌"): 내 답 카드는 맨 위 "(나)" 카드, 이름은 "내 답, 읽기"이고 누르면 내 답 읽기다(#870).
 		// 날짜는 카드에 보이는 글로 본다(07 "답 카드 … + 날짜"). 질문별 넘겨보기의 내 장은 남의 카드로 열고 넘겨서 간다
 		const mine = myCards(page);
 		await expect(mine).toHaveCount(1);
@@ -124,7 +124,7 @@ test.describe('seoul year boundary of the answer (0-16 시간대, 기기 시간�
 		await openReadSheet(page);
 		await unfold(page, q(0));
 		await expect(answerCard(page, '가람')).toBeVisible();
-		// 내 카드 이름은 "내 답 읽기"(#870, 07 "펼침" 표)라 날짜를 보이는 글로 본다
+		// 내 카드 이름은 "내 답, 읽기"(#870, 07 "펼침" 표)라 날짜를 보이는 글로 본다
 		const names = [
 			...(await Promise.all(['가람', '하늘', '눈오리'].map(async (n) => accessibleName(answerCard(page, n))))),
 			await myCards(page).innerText()

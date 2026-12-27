@@ -375,16 +375,16 @@
 | 나만 보는 답 | `my_private_card_opens_read_mode_with_the_leave_again_line_and_no_save` |
 | 공개일 질문 카드도 같은 표 | `my_card_on_a_reveal_question_opens_read_mode` |
 | 한 질문에 내 답이 둘 이상 | `each_of_my_two_cards_on_one_question_opens_its_own_answer_in_read_mode` |
-| 접근 이름 "내 답 읽기" | `my_card_is_named_read_my_answer_in_an_open_season`, `my_card_on_a_reveal_question_is_named_read_my_answer`, `my_private_card_name_says_read_and_only_me_and_never_edit`, `my_card_in_a_closed_season_never_says_edit` |
+| 접근 이름 "내 답, 읽기", 나만 보는 답 "나만 보는 답, 읽기", 닫힌·지난 시즌도 같다(PM 12-27) | `my_card_is_named_read_my_answer_in_an_open_season`, `my_card_on_a_reveal_question_is_named_read_my_answer`, `my_private_card_is_named_read_only_me_answer`, `my_cards_in_a_closed_season_have_the_same_names`, `../past-season-yard-293/my-answer.e2e.ts` `my_cards_are_named_like_in_an_open_season` |
 | 글 칸을 누르면 고치기, 고쳐 남기면 읽기 시트·펼친 줄·카드에 초점 | `tapping_the_text_starts_editing_and_saving_returns_to_the_unfolded_row_with_focus_on_my_card` |
 | 03 3 나가기: 바뀐 글 있음은 확인 → 내 답 읽기 → 읽기 시트 | `leaving_a_changed_edit_goes_to_read_mode_first_and_then_to_the_read_sheet` |
-| 03 3 나가기: 바뀐 글 없음은 묻지 않고 읽기 시트, 기록 칸 없음 | `{close_button,esc,browser_back}_from_{read_mode,an_unchanged_edit}_returns_to_the_read_sheet_without_asking_and_leaves_no_history_entry`, `opening_and_closing_my_card_three_times_still_needs_one_back_to_close_the_sheet` |
+| 03 3 나가기: 바뀐 글 없음은 묻지 않고 읽기 시트, 줄은 펼친 채, 초점은 그 카드(PM 12-27), 기록 칸 없음 | `{close_button,esc,browser_back}_from_{read_mode,an_unchanged_edit}_returns_to_the_unfolded_row_with_focus_on_my_card_without_asking_and_leaves_no_history_entry`, `opening_and_closing_my_card_three_times_still_needs_one_back_to_close_the_sheet` |
 | 닫힌 시즌·지난 시즌은 바뀌지 않는다 | `../feedback-714-w2/read-sheet-rows` `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`, `read-mode` `after_reveal_closed_season_…`, `../past-season-yard-293/my-answer.e2e.ts` |
 
 acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 읽기, 그 뒤 글 칸을 눌러 고치기까지 본다): `read-mode` `after_reveal_my_card_opens_my_answer_in_edit_state_…` → `after_reveal_my_card_opens_editable_read_mode_in_an_open_season`, `edit-mode` 공개 후 둘, `../feedback-714-w2/read-sheet-rows` 다섯, `../feedback-737/stay-on-sheet-after-save` `saving_an_edit_from_my_card_…`, `../hanmadi/solo` `…_opens_my_answer_edit_not_a_flip` → `…_opens_my_answer_read_mode_not_a_flip`, `../past-season-yard-293/became-past-while-open` `a_summary_after_a_saved_answer_…`(여는 길만).
 
-### 모호한 점 (#870)
+### 모호한 점과 PM 판단 (#870, 12-27)
 
-1. 남기지 않고 닫은 뒤(×·Esc·뒤로) 그 질문 줄이 펼친 채인지 명세가 없다(고쳐 남긴 뒤만 "펼친 채"). 시험은 읽기 시트가 보이고 초점이 시트 안인 것만 본다.
-2. 나만 보는 답 카드의 정확한 이름이 없다. `/읽기/`, `/나만 보는/`이 들고 `/고치기/`가 없는 것만 본다.
-3. 닫힌 시즌 카드의 이름이 "내 답 읽기"로 바뀌는지 명세가 없다(문구 문서는 "내 답, 읽기"). `/읽기/`만 본다.
+1. 남기지 않고 닫은 뒤(×·Esc·뒤로): 줄은 펼친 채, 초점은 그 카드.
+2. 나만 보는 답 카드의 이름: "나만 보는 답, 읽기".
+3. 닫힌 시즌·지난 시즌 카드의 이름: 열린 시즌과 같다.

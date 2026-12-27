@@ -128,7 +128,7 @@ export const exactFoldRow = (p: Page, x: Question, mine: boolean) =>
   });
 /**
  * #714: 펼친 [질문] 줄의 내 답 카드. 카드 전체가 단추 하나이고 "(나)"가 보인다(07 "펼침" 표 "내 답 있음" 줄).
- * 접근 이름 "내 답 읽기"(#870)는 ../my-answer/card-opens-read.e2e.ts가 본다. 남의 답 카드에는 "(나)"가 없다.
+ * 접근 이름 "내 답, 읽기"(#870)는 ../my-answer/card-opens-read.e2e.ts가 본다. 남의 답 카드에는 "(나)"가 없다.
  * 펼친 줄이 하나일 때 쓴다(펼친 줄마다 내 카드가 있다).
  */
 export const myCards = (p: Page) =>

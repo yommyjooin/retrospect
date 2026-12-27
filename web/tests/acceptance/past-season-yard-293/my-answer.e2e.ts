@@ -15,6 +15,7 @@ import {
 	exactFoldRow,
 	leaveAgainLink,
 	leaveButton,
+	myCardWith,
 	openMyCardEditor,
 	openReadSheet,
 	openYard,
@@ -116,6 +117,17 @@ test.describe('last visible answer', () => {
 });
 
 test.describe('private answer', () => {
+	test('my_cards_are_named_like_in_an_open_season', async ({ page }) => {
+		// 07 "펼침" 표(PM 판단 12-27 #870): 이름은 여는 것을 말하고 지난 시즌도 같다
+		await installYard(page, MEMBER_WITH_PRIVATE);
+		await openYard(page);
+		await openReadSheet(page);
+		await unfold(page, q(0));
+		await unfold(page, q(1));
+		await expect(myCardWith(page, BODY.meQ0)).toHaveAccessibleName('내 답, 읽기');
+		await expect(myCardWith(page, BODY.meQ1)).toHaveAccessibleName('나만 보는 답, 읽기');
+	});
+
 	test('my_private_answer_is_read_only_and_can_be_shown_again_without_a_body', async ({ page }) => {
 		const api = await installYard(page, MEMBER_WITH_PRIVATE);
 		await openMine(page, q(1), BODY.meQ1);
