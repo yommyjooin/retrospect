@@ -379,7 +379,8 @@
 | 글 칸을 누르면 고치기, 고쳐 남기면 읽기 시트·펼친 줄·카드에 초점 | `tapping_the_text_starts_editing_and_saving_returns_to_the_unfolded_row_with_focus_on_my_card` |
 | 03 3 나가기: 바뀐 글 있음은 확인 → 내 답 읽기 → 읽기 시트 | `leaving_a_changed_edit_goes_to_read_mode_first_and_then_to_the_read_sheet` |
 | 03 3 나가기: 바뀐 글 없음은 묻지 않고 읽기 시트, 줄은 펼친 채, 초점은 그 카드(PM 12-27), 기록 칸 없음 | `{close_button,esc,browser_back}_from_{read_mode,an_unchanged_edit}_returns_to_the_unfolded_row_with_focus_on_my_card_without_asking_and_leaves_no_history_entry`, `opening_and_closing_my_card_three_times_still_needs_one_back_to_close_the_sheet` |
-| 닫힌 시즌·지난 시즌은 바뀌지 않는다 | `../feedback-714-w2/read-sheet-rows` `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`, `read-mode` `after_reveal_closed_season_…`, `../past-season-yard-293/my-answer.e2e.ts` |
+| 닫힌·지난 시즌도 닫으면 줄은 펼친 채, 초점은 그 카드(PM 12-27) | `{close_button,esc,browser_back}_in_a_closed_season_returns_to_the_unfolded_row_with_focus_on_my_card`, `../past-season-yard-293/my-answer.e2e.ts` `{close_button,esc,browser_back}_returns_to_the_unfolded_row_with_focus_on_my_card` |
+| 닫힌 시즌·지난 시즌은 읽기 전용 그대로다 | `../feedback-714-w2/read-sheet-rows` `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`, `read-mode` `after_reveal_closed_season_…`, `../past-season-yard-293/my-answer.e2e.ts` |
 
 acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 읽기, 그 뒤 글 칸을 눌러 고치기까지 본다): `read-mode` `after_reveal_my_card_opens_my_answer_in_edit_state_…` → `after_reveal_my_card_opens_editable_read_mode_in_an_open_season`, `edit-mode` 공개 후 둘, `../feedback-714-w2/read-sheet-rows` 다섯, `../feedback-737/stay-on-sheet-after-save` `saving_an_edit_from_my_card_…`, `../hanmadi/solo` `…_opens_my_answer_edit_not_a_flip` → `…_opens_my_answer_read_mode_not_a_flip`, `../past-season-yard-293/became-past-while-open` `a_summary_after_a_saved_answer_…`(여는 길만).
 

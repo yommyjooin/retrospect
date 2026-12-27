@@ -379,3 +379,24 @@ test.describe("leaving read mode (03 3 나가기)", () => {
     await expectOneBackClosesTheSheet(page, yard);
   });
 });
+
+test.describe("leaving my answer in a closed season (07, PM 12-27)", () => {
+  for (const how of HOWS) {
+    test(`${how}_in_a_closed_season_returns_to_the_unfolded_row_with_focus_on_my_card`, async ({
+      page,
+    }) => {
+      const asks = countAsks(page);
+      await installAfter(page, { closed: true });
+      await openYard(page);
+      await openReadSheet(page);
+      const yard = new URL(page.url()).pathname;
+      await unfold(page, q(0));
+      await myCardWith(page, BODY.meQ0).click();
+      await expectReadMode(page, BODY.meQ0, { editable: false });
+      await LEAVE[how](page);
+      await expectBackOnRow(page, q(0), BODY.meQ0);
+      expect(await asks(), "묻지 않는다").toBe(0);
+      await expectOneBackClosesTheSheet(page, yard);
+    });
+  }
+});

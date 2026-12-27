@@ -1,6 +1,6 @@
 // 지난 시즌의 내 답(#293): 본문은 고칠 수 없고, 나만 보기·다시 보이기·지우기는 공개 후 규칙 그대로다.
 // 명세: docs/design/flows/09-past-season.md 분기표 "지난 시즌의 답 동작", Q9-293b(12-26 대표), 문구 3-E.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { BODY, q } from '../flow-03/fake-api';
 import {
 	LAST_VISIBLE,
@@ -10,7 +10,8 @@ import {
 	openDeleteWindow,
 	windowConfirm
 } from '../madang-delete/fixtures';
-import { CLOSED_LINE } from '../my-answer/helpers';
+import { CLOSED_LINE, browserBack, closeRead, writer } from '../my-answer/helpers';
+import { focusIsIn } from '../feedback-737/helpers';
 import {
 	exactFoldRow,
 	leaveAgainLink,
@@ -93,6 +94,29 @@ test.describe('one of two visible answers', () => {
 		await expectReadOnlyWriter(page, BODY.meQ0);
 		expect(await deviceDraftHas(page, '기기에만 있는 글')).toBe(true);
 	});
+});
+
+// 07 "펼침" 표(PM 판단 12-27 #870): 남기지 않고 닫아도 줄은 펼친 채이고 초점은 그 카드다. 지난 시즌도 같다
+test.describe('leaving my answer', () => {
+	const LEAVE = {
+		close_button: (page: Page) => closeRead(page).click(),
+		esc: (page: Page) => page.keyboard.press('Escape'),
+		browser_back: browserBack
+	} as const;
+	for (const how of ['close_button', 'esc', 'browser_back'] as const) {
+		test(`${how}_returns_to_the_unfolded_row_with_focus_on_my_card`, async ({ page }) => {
+			await installYard(page);
+			await openMine(page, q(0), BODY.meQ0);
+			await expect(closeRead(page)).toBeVisible();
+			await LEAVE[how](page);
+			await expect(writer(page)).toHaveCount(0);
+			await expect(readSheet(page)).toBeVisible();
+			await expect(exactFoldRow(page, q(0), true)).toHaveAttribute('aria-expanded', 'true');
+			const card = myCardWith(page, BODY.meQ0);
+			await expect(card).toBeVisible();
+			await expect.poll(() => focusIsIn(card), { message: '초점은 이 내 답 카드' }).toBe(true);
+		});
+	}
 });
 
 test.describe('last visible answer', () => {
