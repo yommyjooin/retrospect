@@ -4,7 +4,7 @@
 > 인수 테스트와 구현은 이 문서를 함께 따른다. 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 관련 기능(features.json id): `notice-list`(제안, PM이 더한다), `hanmadi`
-- 관련 요구사항: `docs/product/requirements/notifications.md` 1·3·5·6절, 수용 기준 1–24, 62–63, 67–72(71·72는 화면만). 지우기: 이슈 #872의 2026-12-28 대표 결정과 PM 판단
+- 관련 요구사항: `docs/product/requirements/notifications.md` 1·3·5·6절, 수용 기준 1–24, 62–63, 67–72(71·72는 화면만), 73–82(지우기, 서버), 83–96(지우기, 화면)
 - 기반 계약: `contracts/answers.md`(용어, 판정 규칙, `Icon`, 공통 인증 순서), `contracts/comments.md`, `contracts/seasons.md`(지운 시즌, 초대 코드), `contracts/auth.md`(세션, CSRF, `X-Account`), `contracts/accounts-delete.md`, `contracts/reveal-job.md`(고정된 시즌)
 - 설계 메모: `progress/2026-12-28-872-server-memo.md`
 
@@ -183,13 +183,13 @@
 - 새 표 `notice_answer_dismissals`: `user_id`(FK `users.id` CASCADE), `answer_id`(FK `answers.id` CASCADE), `through`(`timestamptz NOT NULL`). 기본 키 `(user_id, answer_id)`, `answer_id` 인덱스.
 - 새 표 `notice_season_dismissals`: `user_id`(FK `users.id` CASCADE), `season_id`(FK `seasons.id` CASCADE), `kind`(text NOT NULL, CHECK `kind IN ('revealed')`), `through`(`timestamptz NOT NULL`). 기본 키 `(user_id, season_id, kind)`, `season_id` 인덱스.
 - `downgrade`는 표와 열을 지운다. 본 시각, 연 시각, 지운 기록을 잃는다(지운 줄이 다시 보인다). 파일 맨 위에 적는다.
-- 답이나 계정이 지워지면 `comment_seen` 행도 지워진다. 계정 행이 지워지면 `notices_opened_at`도 지워진다.
+- 답이나 계정이 지워지면 `comment_seen`과 `notice_answer_dismissals` 행도 지워진다. 시즌 행이나 계정이 지워지면 `notice_season_dismissals` 행도 지워진다. 계정 행이 지워지면 `notices_opened_at`과 `notices_cleared_through`도 지워진다.
 
 ## 절대 일어나면 안 되는 것
 
 1. 응답과 이 요청의 SELECT 결과 행에 답 본문, 한마디 본문, 그 파생값(길이, 해시, 일부분)이 있다.
 2. 응답에 한마디 수, 사람 수, 안 본 줄 수, 안 본 한마디 수가 있다.
-3. 다른 계정의 줄, 본 시각, 연 시각을 읽거나 바꾸는 길이 있다.
+3. 다른 계정의 줄, 본 시각, 연 시각, 지운 기록, 모두 지운 시각을 읽거나 바꾸는 길이 있다.
 4. 공개 전 시즌에서 남이 답을 남기거나 고치거나 지웠을 때 목록이나 `has_new`가 바뀐다.
 5. 숨긴 한마디·지운 한마디·지운 계정이 줄, `author_*`, `has_other_authors`, `is_new`, `has_new`에 든다.
 6. 쓴 계정이 답 주인이 봤는지 알 수 있다(어느 응답에도 `seen_at`이 없다).
