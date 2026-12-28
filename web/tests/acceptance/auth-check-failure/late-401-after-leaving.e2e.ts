@@ -28,12 +28,19 @@ import {
   tree,
   type Delayed,
 } from "./helpers";
+import { clientNavigate, loginByPhone } from "../auth-late-check/helpers";
+import {
+  nicknameButton,
+  nicknameField,
+  sheetConfirm,
+  waitProfileReady,
+} from "../face-change/helpers";
 import {
   codeEntryLink,
   codeField,
   enterButton,
 } from "../client-reports/helpers";
-import type { FakeApi } from "../flow-04/fake-api";
+import { OWNER_NICKNAME, type FakeApi } from "../flow-04/fake-api";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -203,5 +210,119 @@ test.describe("late 401 of a left screen does not move the current screen (contr
     await page.goBack();
     await settle(page, tracker);
     expect(pathname(page)).not.toBe("/more");
+  });
+});
+
+// 15 × 쓰기(#755): 저장을 누르고 떠난 화면의 401도 로그아웃이다
+test.describe("late 401 of a save whose screen was left logs out without moving (contract 15)", () => {
+  /** 프로필 수정에서 닉네임 저장을 서버에 닿기 전에 붙잡고, 같은 문서 안에서 `to`로 간다. 그 화면이 로그인한 모습으로 다 그려질 때까지 */
+  async function leftWhileSaving(
+    page: Page,
+    to: (api: FakeApi) => string,
+    loggedInMark: (p: Page) => Locator,
+  ) {
+    const api = await installSharedApi(page.context(), {
+      loggedIn: true,
+      seasons: [{}],
+    });
+    const tracker = trackApi(page);
+    await page.goto("/more/profile");
+    await waitProfileReady(page);
+    await settle(page, tracker);
+    const save = await delayRequests(
+      page,
+      (method, path) => method === "PUT" && path === "/me/nickname",
+    );
+    await nicknameField(page).fill("새이름");
+    await nicknameButton(page).click();
+    await sheetConfirm(page).click();
+    await save.arrived;
+    const where = to(api);
+    await clientNavigate(page, where, {
+      inFlight: () => tracker.inFlight() - 1,
+      navigations: tracker.navigations,
+    });
+    await expect(loggedInMark(page)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    return { api, tracker, save, where };
+  }
+
+  /** 붙잡은 저장이 401을 받고 이어진 일이 끝날 때까지. 돌려주는 값은 그 뒤에 옮겨 간 주소들 */
+  async function saveMeets401(
+    page: Page,
+    { tracker, save }: Awaited<ReturnType<typeof leftWhileSaving>>,
+  ): Promise<string[]> {
+    const mark = tracker.navigations.length;
+    const refused = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/me/nickname" &&
+        r.request().method() === "PUT",
+    );
+    // 옛 세션의 쿠키로 나간 요청이라 서버가 거절한다. 지금 세션이 있어도 같다
+    await save.answerAll(401);
+    await (await refused).finished();
+    await settle(page, tracker);
+    return tracker.navigations.slice(mark);
+  }
+
+  test("late_401_of_a_nickname_save_after_moving_to_the_invite_yard_logs_out_and_keeps_the_yard", async ({
+    page,
+  }) => {
+    const left = await leftWhileSaving(
+      page,
+      (api) => `/i/${api.season.invite_code}`,
+      meInYard,
+    );
+    endSession(left.api);
+    const moves = await saveMeets401(page, left);
+    await expect(meInYard(page)).toHaveCount(0);
+    await expect(backInYard(page)).toHaveCount(0);
+    await expect(tree(page)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(phoneLogin(page)).toHaveCount(0);
+    expect(pathname(page)).toBe(left.where);
+    expect(moves.filter((p) => p !== left.where)).toEqual([]);
+  });
+
+  test("late_401_of_a_nickname_save_after_moving_to_more_goes_to_the_web_first_address", async ({
+    page,
+  }) => {
+    const left = await leftWhileSaving(page, () => "/more", logoutRow);
+    endSession(left.api);
+    const moves = await saveMeets401(page, left);
+    await expect.poll(() => pathname(page)).toBe("/");
+    await expect(phoneLogin(page)).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(moves.filter((p) => p !== "/")).toEqual([]);
+  });
+
+  test("late_401_of_a_nickname_save_sent_before_a_logout_and_a_new_login_does_not_end_the_new_login", async ({
+    page,
+  }) => {
+    const left = await leftWhileSaving(page, () => "/more", logoutRow);
+    await logoutFromMore(page);
+    await loginByPhone(page);
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    const others = {
+      inFlight: () => left.tracker.inFlight() - 1,
+      navigations: left.tracker.navigations,
+    };
+    await settle(page, others);
+    expect(left.save.paths(), "저장은 아직 답을 기다린다").toHaveLength(1);
+    const checks = () =>
+      left.api.calls.filter((c) => c.path === "/auth/me").length;
+    const before = checks();
+    expect(await saveMeets401(page, left)).toEqual([]);
+    expect(pathname(page)).toBe("/seasons");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(phoneLogin(page)).toHaveCount(0);
+    // 새로고침 없이 간 더보기도 로그인한 모습이다. 세션 확인이 다시 살린 것이 아니다
+    await clientNavigate(page, "/more", left.tracker);
+    expect(pathname(page)).toBe("/more");
+    await expect(logoutRow(page)).toBeVisible();
+    await expect(
+      page.getByText(OWNER_NICKNAME, { exact: true }).first(),
+    ).toBeVisible();
+    expect(checks()).toBe(before);
   });
 });
