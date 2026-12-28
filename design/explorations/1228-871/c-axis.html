@@ -273,11 +273,12 @@ function card(a,mode,person){
  let tap='';
  if(V==='a')tap=`data-a="letter" data-id="${a.id}" aria-label="${a.p}의 답 크게 읽기${a.priv?', 나만 보는 답':''}"`;
  if(V==='c'&&!person)tap=`data-a="pletter" data-id="${a.id}" aria-label="${a.p}의 답을 한 통씩 읽기${a.priv?', 나만 보는 답':''}"`;
+ if(me)tap=`data-a="mine" data-id="${a.id}" aria-label="${a.priv?'나만 보는 답':'내 답'}, 읽기"`;
  const top=tap?`<button class="who" ${tap}>${head}<span class="go" aria-hidden="true">›</span></button>`:`<div class="who">${head}</div>`;
  const cl=long&&!open[a.id];
- return `<article class="ans" id="x-${a.id}">${top}<p class="txt ${cl?'cl':''}" ${V==='a'?`data-a="letter" data-id="${a.id}"`:''}>${esc(a.text)}</p>`
+ return `<article class="ans" id="x-${a.id}" aria-label="${a.p}의 답">${top}<p class="txt ${cl?'cl':''}" ${me?`data-a="mine" data-id="${a.id}"`:V==='a'?`data-a="letter" data-id="${a.id}"`:''}>${esc(a.text)}</p>`
  +(cm.length?`<button class="last" data-a="cm" data-id="${a.id}" aria-label="${a.p}의 답에 달린 한마디 보기"><b>${cm[0].p}</b><span>${esc(cm[0].t)}</span></button>`:'')
- +`<div class="acts">${long?`<button class="link" data-a="more" data-id="${a.id}" aria-expanded="${!cl}">${cl?'이어 읽기':'접기'}</button>`:''}<span style="flex:1"></span>${me&&writable()?`<button class="link" data-a="edit" data-id="${a.id}">고치기</button>`:''}<button class="link" data-a="cm" data-id="${a.id}" aria-label="${me?'내 답':a.p+'의 답'}에 한마디 쓰기">한마디</button></div></article>`;
+ +`<div class="acts">${long?`<button class="link" data-a="more" data-id="${a.id}" aria-expanded="${!cl}">${cl?'이어 읽기':'접기'}</button>`:''}<span style="flex:1"></span><button class="link" data-a="cm" data-id="${a.id}" aria-label="${me?'내 답':a.p+'의 답'}에 한마디 쓰기">한마디</button></div></article>`;
 }
 function gathered(s){
  const person=s.v==='person', list=person?pAns(s.p):qAns(s.q), i=person?people().indexOf(s.p):qi(s.q);
@@ -297,7 +298,7 @@ function gathered(s){
  return h+`</div>`;
 }
 /* 한 통 */
-const deck=s=>s.src==='p'?pAns(s.p):qAns(s.q);
+const deck=s=>s.src==='mine'?[byId(s.id)]:(s.src==='p'?pAns(s.p):qAns(s.q)).filter(a=>!a.priv);
 function cmList(a){
  const l=C[a.id]||[], mineA=a.p===ME;
  let h=l.filter(c=>!c.hid).map(c=>{const i=l.indexOf(c);return `<div class="cm">${face(c.p,'sm')}<div><b>${nameOf(c.p)}</b><p>${esc(c.t)}</p><small>${c.d}</small></div>${c.p===ME?`<button class="link" data-a="del" data-id="${a.id}" data-i="${i}" aria-label="내 한마디 지우기">지우기</button>`:mineA?`<button class="link" data-a="hide" data-id="${a.id}" data-i="${i}" aria-label="${c.p}의 한마디 숨기기">숨기기</button>`:''}</div>`}).join('');
@@ -323,12 +324,12 @@ function letter(s){
  else if(person)next='<button class="btn" data-a="back">모아 보기로</button>';
  else next=k<QS.length-1?`<button class="btn" data-a="endq" data-q="${QS[k+1].id}">다음 질문 ›</button>`:'<button class="btn" data-a="yard">트리로 가기</button>';
  return `<div class="paperv"><div class="hd">${hb(s.rit?'그만 읽기':'뒤로',s.rit?'quit':'back')}<span class="zone">${Q(a.q).zone}</span>${V==='c'?`<button class="link" data-a="toq" data-q="${a.q}">모두의 답</button>`:''}</div>${qtitle(a.q)}
- <div class="sc ${dir?'enter':''}" id="sc" tabindex="0" style="--dx:${dir*24}px" aria-label="${a.p}의 답"><div aria-live="polite"><div class="who" style="margin-top:12px">${face(a.p)}<span class="nm"><b>${nameOf(a.p)}</b><span>${a.date} ${lock(a)}</span></span>${a.p===ME&&writable()?`<button class="link" data-a="edit" data-id="${a.id}">고치기</button>`:''}</div><p class="txt" style="margin-top:12px">${esc(a.text)}</p></div>
- <div class="cmh">${cmList(a)}</div><div style="height:16px"></div></div>${composer(a,true)}${kb?'':`<div class="ft">${prev}${next}</div>`}</div>`;
+ <div class="sc ${dir?'enter':''}" id="sc" tabindex="0" style="--dx:${dir*24}px" aria-label="${a.p}의 답"><div aria-live="polite"><div class="who" style="margin-top:12px">${face(a.p)}<span class="nm"><b>${nameOf(a.p)}</b><span>${a.date} ${lock(a)}</span></span></div>${a.p===ME&&writable()?`<button class="txt" style="margin-top:12px;width:100%;min-height:48px;display:block" data-a="edit" data-id="${a.id}" aria-label="내 답 고치기. ${esc(a.text)}">${esc(a.text)}</button><small style="font:var(--t-meta);color:var(--tx-meta)">글을 누르면 고칠 수 있어요</small>`:`<p class="txt" style="margin-top:12px">${esc(a.text)}</p>`}</div>
+ <div class="cmh">${cmList(a)}</div><div style="height:16px"></div></div>${composer(a,true)}${kb||s.src==='mine'?'':`<div class="ft">${prev}${next}</div>`}</div>`;
 }
 function cover(s){const q=Q(s.q),k=qi(s.q);
  return `<div class="paperv"><div class="hd">${hb('그만 읽기','quit')}<span class="zone"></span></div><div class="cover ${dir?'enter':''}" id="sc" style="--dx:${dir*24}px"><small>${q.zone}</small><h2 aria-live="polite">${esc(q.t)}</h2></div>
- <div class="ft">${k>0?'<button class="btn" data-a="rprev">‹ 앞 장</button>':'<span class="gap"></span>'}<button class="btn primary" data-a="ropen">${qAns(s.q).length?'첫 통 열기 ›':'모아 보기 ›'}</button></div></div>`}
+ <div class="ft">${k>0?'<button class="btn" data-a="rprev">‹ 앞 장</button>':'<span class="gap"></span>'}<button class="btn primary" data-a="ropen">${qAns(s.q).some(a=>!a.priv)?'첫 통 열기 ›':'모아 보기 ›'}</button></div></div>`}
 function yard(extra){
  const ps=people().slice(0,8);
  const at=[[50,20],[38,36],[61,42],[30,56],[52,60],[72,70],[22,80],[46,82]];
@@ -375,7 +376,7 @@ function render(){
  dir=0;
 }
 function ritualStep(d){
- const s=S(), l=s.q?qAns(s.q):[], k=qi(s.q);
+ const s=S(), l=s.q?qAns(s.q).filter(a=>!a.priv):[], k=qi(s.q);
  const to=x=>rep(x,d);
  if(d>0){ if(s.v==='cover')return to(l.length?{v:'letter',rit:1,src:'q',q:s.q,id:l[0].id}:{v:'q',rit:1,q:s.q});
   if(s.v==='letter')return to({v:'q',rit:1,q:s.q});
@@ -387,7 +388,7 @@ function ritualStep(d){
 }
 function step(d){const s=S(),l=deck(s),i=l.findIndex(a=>a.id===s.id),j=i+d;
  if(j<0||j>=l.length){if(s.rit)ritualStep(d);return}
- open.hid=false;delete pos[key(s)];rep({...s,id:l[j].id,q:l[j].q},d);pos[key(S())]=0;const e=$('sc');if(e)e.scrollTop=0}
+ open.hid=false;delete pos[key(s)];rep({...s,id:l[j].id,q:l[j].q},d);pos[key(S())]=0;const e=$('sc');if(e){e.scrollTop=0;e.focus({preventScroll:true})}}
 function toYard(){const d=S().d||0;open={};if(d>0){keep();after=()=>{if(S().v!=='yard')rep({v:'yard'})};history.go(-d)}else rep({v:'yard'})}
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-a]'); if(!b)return; const a=b.dataset.a, d=b.dataset, s=S();
@@ -405,14 +406,15 @@ document.addEventListener('click',ev=>{
  if(a==='first'){history.replaceState({v:'yard',d:0},'');push({v:'sheet'});return push({v:'q',q:'q1'})}
  if(a==='reveal')return push({v:'reveal'});
  if(a==='ritual'){history.replaceState({v:'yard',d:0},'');return push({v:'cover',rit:1,q:'q1'})}
- if(a==='byperson'){const p=people()[0];history.replaceState({v:'yard',d:0},'');return push({v:'letter',src:'p',p,id:pAns(p)[0].id,q:pAns(p)[0].q})}
+ if(a==='byperson'){const p=people()[0],x=deck({src:'p',p})[0];history.replaceState({v:'yard',d:0},'');return push({v:'letter',src:'p',p,id:x.id,q:x.q})}
+ if(a==='mine'){const x=byId(d.id);if(window.getSelection().toString())return;return push({v:'letter',src:'mine',p:ME,q:x.q,id:x.id})}
  if(a==='letter'){const x=byId(d.id);if(window.getSelection().toString())return;const src=s.v==='person'?'p':'q';return push({v:'letter',src,p:x.p,q:x.q,id:x.id})}
  if(a==='pletter'){const x=byId(d.id);return push({v:'letter',src:'p',p:x.p,q:x.q,id:x.id})}
- if(a==='ones'){const l=s.v==='person'?pAns(s.p):qAns(s.q);return push({v:'letter',src:s.v==='person'?'p':'q',p:s.p,q:l[0].q,id:l[0].id})}
+ if(a==='ones'){const l=deck({src:s.v==='person'?'p':'q',p:s.p,q:s.q});if(!l.length)return;return push({v:'letter',src:s.v==='person'?'p':'q',p:s.p,q:l[0].q,id:l[0].id})}
  if(a==='step')return step(+d.d);
  if(a==='rnext')return ritualStep(1); if(a==='rprev')return ritualStep(-1); if(a==='ropen')return ritualStep(1);
  if(a==='endq')return back(()=>rep({v:'q',q:d.q}));
- if(a==='nextp'){const x=pAns(d.p)[0];return rep({v:'letter',src:'p',p:d.p,q:x.q,id:x.id},1)}
+ if(a==='nextp'){const x=deck({src:'p',p:d.p})[0];return rep({v:'letter',src:'p',p:d.p,q:x.q,id:x.id},1)}
  if(a==='toq')return push({v:'q',q:d.q});
  if(a==='qt'){open.qt=!open.qt;return render()}
  if(a==='more'){open[d.id]=!open[d.id];keep();return render()}
@@ -424,20 +426,20 @@ document.addEventListener('click',ev=>{
  if(a==='no'){open.confirm=null;return render()}
  if(a==='yes'){const f=open.confirm.f;open.confirm=null;render();return f()}
  if(a==='kbdown'){kb=false;keep();return render()}
- if(a==='edit'){const x=byId(d.id);delete draft['w'+x.q];return push({v:'write',q:x.q,id:x.id})}
+ if(a==='edit'){const x=byId(d.id);delete draft['w'+x.q];return push({v:'write',q:x.q,id:x.id,mine:s.src==='mine'})}
  if(a==='write')return push({v:'write',q:s.q});
- if(a==='save'){const t=draft['w'+s.q];if(s.id)byId(s.id).text=t;else A.push({id:s.q+'-me',q:s.q,p:ME,text:t,date:'12월 25일',priv:false});delete draft['w'+s.q];const id=s.id||s.q+'-me';back(()=>{const x=$('x-'+id),e=$('sc');if(x&&e)e.scrollTop=x.offsetTop-e.offsetTop;toast(s.id?'저장했어요':'남겼어요')});return}
+ if(a==='save'){const t=draft['w'+s.q];if(s.id)byId(s.id).text=t;else A.push({id:s.q+'-me',q:s.q,p:ME,text:t,date:'12월 25일',priv:false});delete draft['w'+s.q];const id=s.id||s.q+'-me';if(s.mine){keep();after=()=>{standAt(id);toast('저장했어요')};return history.go(-2)}back(()=>{const x=$('x-'+id),e=$('sc');if(x&&e)e.scrollTop=x.offsetTop-e.offsetTop;toast(s.id?'저장했어요':'남겼어요')});return}
  if(a==='reload'){keep();render();return toast('새로 불러왔어요')}
 });
 function act_person(p){open.tag=null;if(!pAns(p).length)return toast('아직 남겨 둔 답이 없어요');
- if(V==='c'){const x=pAns(p)[0];return push({v:'letter',src:'p',p,q:x.q,id:x.id})}push({v:'person',p})}
+ if(V==='c'){const x=deck({src:'p',p})[0];return push({v:'letter',src:'p',p,q:x.q,id:x.id})}push({v:'person',p})}
 document.addEventListener('focusin',e=>{if(e.target.id==='ta'&&!kb){kb=true;keep();render();const t=$('ta');t.focus();t.setSelectionRange(t.value.length,t.value.length)}});
 document.addEventListener('input',e=>{if(e.target.id==='ta'){draft[e.target.dataset.id]=e.target.value;const b=e.target.parentNode.querySelector('button');e.target.value.trim()?b.removeAttribute('aria-disabled'):b.setAttribute('aria-disabled','true')}
  if(e.target.id==='wa'){const s=S();draft['w'+s.q]=e.target.value;const p=e.target.selectionStart;const has=!!document.querySelector('[data-a=save]');const o=s.id?byId(s.id).text:'';const want=!!e.target.value.trim()&&e.target.value!==o;if(has!==want){render();const w=$('wa');w.focus();w.setSelectionRange(p,p)}}});
 let sx,sy;
 document.addEventListener('pointerdown',e=>{sx=null;const s=S();if(s.cm||!(s.v==='letter'||s.v==='cover')||!e.target.closest('#sc'))return;const r=$('col').getBoundingClientRect();if(e.clientX-r.left<24||r.right-e.clientX<24)return;sx=e.clientX;sy=e.clientY});
 document.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||window.getSelection().toString())return;const d=dx<0?1:-1;S().v==='cover'?ritualStep(d):step(d)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(S().d||0)>0)return history.back();if(/TEXTAREA/.test(e.target.tagName))return;const s=S(),d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d||s.cm)return;if(s.v==='letter')step(d);else if(s.v==='cover')ritualStep(d)});
+document.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Escape'&&(S().d||0)>0)return history.back();if(/TEXTAREA/.test(e.target.tagName))return;const s=S(),d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d||s.cm)return;if(s.v==='letter')step(d);else if(s.v==='cover')ritualStep(d)});
 /* 시작점 */
 (function(){
  if(P.get('wide')==='1')document.body.classList.add('wide');
