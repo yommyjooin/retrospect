@@ -174,11 +174,12 @@
 - 화면이 부르는 때: 내 답의 한마디 목록이 화면에 보일 때(한 장 화면, 마당의 내 답 한마디). 다이어리 카드의 미리보기에서는 부르지 않는다. 목록이 비면 부르지 않는다. 실패해도 아무 문장도 보이지 않는다.
 - `GET /answers/{answer_id}/comments`는 바뀌지 않는다. 본 시각을 바꾸지 않는다.
 
-## 데이터와 마이그레이션 `0024`
+## 데이터와 마이그레이션 `0024`–`0026`
 
 - `users.notices_opened_at`: `timestamptz NULL`, 기본값 없음.
 - 새 표 `comment_seen`: `user_id`(FK `users.id` `ON DELETE CASCADE`), `answer_id`(FK `answers.id` `ON DELETE CASCADE`), `seen_at`(`timestamptz NOT NULL`). 기본 키 `(user_id, answer_id)`, 인덱스 `ix_comment_seen_answer_id`.
-- `upgrade`는 그때 한마디가 있는 답마다 행 하나를 넣는다: `user_id` = 답 주인, `seen_at` = 그 답의 마지막 `comments.created_at`. 그래서 출시 전에 온 한마디는 줄이 있고 점이 없다(기준 23).
+- 리비전은 셋이다. `0024`: `users`의 열 둘. `0025`: `comment_seen`과 백필. `0026`: 지운 기록 표 둘. `alembic upgrade`는 리비전마다 커밋한다.
+- `0025`의 `upgrade`는 그때 한마디가 있는 답마다 행 하나를 넣는다: `user_id` = 답 주인, `seen_at` = 그 답의 마지막 `comments.created_at`. 그래서 출시 전에 온 한마디는 줄이 있고 점이 없다(기준 23).
 - `users.notices_cleared_through`: `timestamptz NULL`, 기본값 없음.
 - 새 표 `notice_answer_dismissals`: `user_id`(FK `users.id` CASCADE), `answer_id`(FK `answers.id` CASCADE), `through`(`timestamptz NOT NULL`). 기본 키 `(user_id, answer_id)`, `answer_id` 인덱스.
 - 새 표 `notice_season_dismissals`: `user_id`(FK `users.id` CASCADE), `season_id`(FK `seasons.id` CASCADE), `kind`(text NOT NULL, CHECK `kind IN ('revealed')`), `through`(`timestamptz NOT NULL`). 기본 키 `(user_id, season_id, kind)`, `season_id` 인덱스.
@@ -237,10 +238,14 @@
 ## 성능과 동시성
 
 - 쿼리 수(세션 조회 등 인증 쿼리를 뺀다): 목록 3 이하, 점 1, `opened` 1, `seen` 1, `dismiss` 1, `restore` 1, `clear` 1. 줄·답·한마디 수와 상관없다. "인증 쿼리"는 comments 계약과 같은 방식으로 센다.
-- 목록·점·`opened`·`clear`는 계정 행을 잠그지 않는다(`logged_in(account_lock="none")`). `opened`가 공유 잠금을 든 채 같은 행을 고치면 같은 계정의 동시 요청이 교착한다.
+- 목록·점·`opened`·`clear`는 계정 행을 잠그지 않는다(`logged_in(account_lock="none")`). 문장이 하나 줄고 `UPDATE`가 스스로 행을 잠근다.
+- `seen`·`dismiss`·`restore`는 기본 계정 잠금(`FOR KEY SHARE`)을 쓴다. `seen`과 `dismiss`에서 이 잠금이 없으면 답을 지우는 요청과 겹칠 때 FK 위반이 나서 `503`이 된다. 있으면 `dismiss`는 `204`, `seen`은 `404`다.
 - `opened`, `seen`, `dismiss`, `clear`는 한 문장이고 늦은 값을 고른다(`greatest`). `restore`는 한 문장 `DELETE`다. 같은 요청 두 번, 두 기기가 동시에 보내도 `204`이고 `503`이 아니다.
 - `opened`·`clear`에서 계정 행이 없으면(그사이 삭제) `401`이다.
-- 받아들이는 틈: 목록을 만드는 요청보다 먼저 시계를 읽고 나중에 커밋된 한마디는 `at <= generated_at`이 될 수 있다. 이때 단추의 점은 켜지지 않을 수 있다(수 밀리초). 줄의 점은 본 시각으로 정하므로 맞다. 같은 틈의 한마디는 `clear`가 보기 전에 지울 수 있다.
+- 받아들이는 틈: 한마디의 `created_at`은 그 `POST`가 시작할 때 읽은 시각이고 커밋은 그 뒤다. 그래서 늦게 커밋된 한마디의 시각이 이미 만든 목록이나 이미 본 한마디보다 앞설 수 있다. 틈은 보통 수 밀리초다. `POST`가 잠금을 기다리면 잠금마다 최대 3초(`lock_timeout`)까지 늘 수 있다. 이 틈의 한마디에는 아래가 생길 수 있다. 한마디 자체는 남는다.
+  - `opened`: 단추의 점이 켜지지 않는다.
+  - `seen`: 보이지 않은 한마디가 본 것이 되어 줄의 점이 켜지지 않는다.
+  - `clear`, `dismiss`: 보기 전에 줄이 지워진다.
 
 ## PM 판단 (2026-12-28, 뒤집을 수 있음)
 
@@ -252,12 +257,12 @@
 - 마당에서 내 답의 한마디를 볼 때도 본 것이다.
 - 지운 때에 숨겨 둔, `through`보다 늦은 한마디를 다시 보이면 줄이 생긴다.
 - 지움 → 새 한마디 → 다시 지움 → 되돌리기 → 그 새 한마디 삭제의 순서면 첫 지우기 전의 옛 줄이 돌아온다. 드문 순서라 받아들인다.
-- 모두 지우기와 수 밀리초 겹쳐 늦게 커밋된 한마디는 보기 전에 지워질 수 있다. 줄만 없고 한마디는 그대로다.
+- 모두 지우기와 겹쳐 늦게 커밋된 한마디는 보기 전에 지워질 수 있다("성능과 동시성"의 받아들이는 틈). 줄만 없고 한마디는 그대로다.
 - 한 줄을 지우면 101번째 줄이 올라올 수 있다.
 
 ## 배포 순서
 
-1. 마이그레이션 `0024`, 2. 서버, 3. 웹. 옛 웹은 새 엔드포인트를 부르지 않는다. 서버가 옛 판이면 새 웹의 점 요청은 `404`이고 점이 없다.
+1. 마이그레이션 `0024`–`0026`(공개 시각을 피한다), 2. 서버, 3. 웹. 옛 웹은 새 엔드포인트를 부르지 않는다. 서버가 옛 판이면 새 웹의 점 요청은 `404`이고 점이 없다.
 
 ## 테스트하지 않는 것
 
@@ -268,7 +273,8 @@
 
 | 파일 | 바뀌는 것 | 주인 |
 |---|---|---|
-| `docs/architecture/overview.md` | 데이터 모델에 `comment_seen`, 지운 기록 표 둘, `users`의 열 둘. API에 일곱 엔드포인트. 기능 폴더 `notices`. 마이그레이션 `0024` | backend-dev |
+| `docs/architecture/overview.md` | 데이터 모델에 `comment_seen`, 지운 기록 표 둘, `users`의 열 둘. API에 일곱 엔드포인트. 기능 폴더 `notices`. 마이그레이션 `0024`–`0026` | backend-dev |
+| `docs/ops/deploy.md` 7절 | 한 줄: `0024`–`0026`의 잠금. 공개 시각을 피해 올리고 잠금 실패면 다시 돌린다 | backend-dev |
 | `docs/architecture/server-foundation.md` "기능 폴더" | `notices` 폴더, 방향, 공개 이름, 모델 | backend-dev |
 | `docs/engineering/backend.md` 0절 | 폴더 목록과 방향에 `notices` | backend-dev |
 | `docs/architecture/contracts/comments.md` 16행 | "알림(새 한마디 점…)" 다루지 않음 → 알림은 이 계약을 본다 | backend-dev |
