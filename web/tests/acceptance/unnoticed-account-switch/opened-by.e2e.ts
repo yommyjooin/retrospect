@@ -19,6 +19,7 @@ import {
   toStep4,
 } from "../flow-04/helpers";
 import { API_ORIGIN } from "../flow-04/fake-api";
+import { laterButton, skipButton } from "../flow-03-reveal/helpers";
 import { letFramesPass } from "../invite-card/card-device";
 import {
   A,
@@ -26,6 +27,7 @@ import {
   FRIEND,
   HOST,
   LEFT,
+  LOGGED_IN,
   Q,
   SEEN,
   SUMMARY,
@@ -37,6 +39,7 @@ import {
   loginElsewhere,
   logoutElsewhere,
   newcomer,
+  only,
   openMore,
   openSheet,
   openTabs,
@@ -373,6 +376,113 @@ test("reveal_record_of_the_previous_account_is_dropped_without_a_word", async ({
   await expect(tree(t.a)).toBeVisible();
   expect(t.world.sent(SEEN)).toBe(0);
   expect(seen.times(CHANGED)).toBe(0);
+});
+
+/** 열린 연출을 건너뛰고 마당으로 간다 */
+async function closeReveal(p: Page): Promise<void> {
+  await skipButton(p).click();
+  await laterButton(p).click();
+}
+/**
+ * A가 공개 후 마당을 처음 열어 연출이 뜨고, 본 기록 요청이 서버에 닿기 전에 멈춰 있다. 연출을 건너뛴다.
+ * 돌려준 함수를 부르면 세션이 끝나고 그 요청이 401을 받는다. 401만으로는 알림도 로그인 시트도 없다
+ */
+async function revealRecordMeets401(t: Tabs): Promise<() => Promise<void>> {
+  const record = t.world.hold(SEEN, () => true, true);
+  t.world.special.set(SEEN, () => ({
+    status: 401,
+    body: { error: "unauthorized" },
+  }));
+  // 기념품 도착 장면은 여기서 보지 않는다. 마당보다 먼저 적는다
+  await t.a.goto("/more");
+  await skipKeepsake(t.a);
+  await t.a.goto(YARD);
+  await closeReveal(t.a);
+  await expect(tree(t.a)).toBeVisible();
+  await expect.poll(record.count).toBe(1);
+  return async () => {
+    const appeared = await watch(t.a, {
+      "로그인 시트": only("휴대폰 번호로 로그인"),
+      로그인했어요: only(LOGGED_IN),
+      "계정이 바뀜": only(CHANGED),
+      "다시 시도": "다시 시도",
+      "실패 글": "못했어요",
+    });
+    const refused = t.a.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname.endsWith("/reveal-seen") &&
+        r.status() === 401,
+    );
+    endSessionOnServer(t);
+    record.release();
+    await (await refused).finished();
+    await settle(t.a, t.tracker);
+    expect(appeared()).toEqual([]);
+    await expect(phoneLogin(t.a)).toHaveCount(0);
+    expect(await t.a.evaluate(() => location.pathname)).toBe(YARD);
+    t.world.special.delete(SEEN);
+  };
+}
+/** 나간 남기기의 계정 */
+const leftBy = (seen: { writes: { key: string; account?: string }[] }) =>
+  seen.writes.filter((w) => w.key.endsWith("/answers")).map((w) => w.account);
+const firstVisit = { ...season, revealed: true, seen: [B] };
+
+for (const when of ["before_the_401", "after_the_login"] as const) {
+  test(`answer_is_left_once_by_the_same_account_that_logged_in_elsewhere_after_the_reveal_record_met_401__written_${when}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, firstVisit);
+    const refuse = await revealRecordMeets401(t);
+    if (when === "before_the_401") await write(t.a, 1, BODY);
+    await refuse();
+    await loginElsewhere(t, A);
+    await settle(t.a, t.tracker);
+    if (when === "after_the_login") await write(t.a, 1, BODY);
+    await expect(paper(t.a)).toHaveValue(BODY);
+    expect(leftBy(seen), "저절로 남기지 않는다").toEqual([]);
+    await skipKeepsake(t.a);
+    await leaveButton(t.a).click();
+    // 본 기록이 서버에 없으니 남긴 뒤 연출이 열리고, 닫으면 "남겼어요"다("일어난 일" 2)
+    await closeReveal(t.a);
+    await expect(toast(t.a, LEFT)).toBeVisible();
+    await expect(paper(t.a)).toHaveCount(0);
+    await settle(t.a, t.tracker);
+    await expect(phoneLogin(t.a)).toHaveCount(0);
+    expect(leftBy(seen)).toEqual([A.id]);
+    expect(
+      t.world.rows.filter((r) => r.body === BODY).map((r) => r.by.id),
+    ).toEqual([A.id]);
+    expect(seen.times(CHANGED)).toBe(0);
+  });
+}
+
+test("answer_of_the_previous_account_is_not_sent_when_another_account_logs_in_elsewhere_after_the_reveal_record_met_401", async ({
+  context,
+  seen,
+}) => {
+  const t = await openTabs(context, firstVisit);
+  const refuse = await revealRecordMeets401(t);
+  await write(t.a, 1, BODY);
+  await expect.poll(() => deviceText(t.a)).toContain(BODY);
+  await refuse();
+  await loginElsewhere(t, B);
+  await expect(paper(t.a)).toHaveCount(0);
+  await settle(t.a, t.tracker);
+  expect(leftBy(seen)).toEqual([]);
+  expect(await deviceText(t.a)).not.toContain(BODY);
+  expect(seen.times(CHANGED)).toBe(0);
+  // 지금 계정이 새로 쓴 글만 지금 계정의 답이 된다
+  await skipKeepsake(t.a);
+  await openWriter(t.a, 1);
+  await expect(paper(t.a)).toHaveValue("");
+  await paper(t.a).fill("지금 계정이 쓴 글");
+  await leaveButton(t.a).click();
+  await expect(toast(t.a, LEFT)).toBeVisible();
+  await settle(t.a, t.tracker);
+  expect(leftBy(seen)).toEqual([B.id]);
+  expect(t.world.rows.map((r) => r.body)).not.toContain(BODY);
 });
 
 // ----- 기기에 남은 글 -----
