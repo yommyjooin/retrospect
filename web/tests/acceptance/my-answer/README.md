@@ -389,3 +389,15 @@ acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 
 1. 남기지 않고 닫은 뒤(×·Esc·뒤로): 줄은 펼친 채, 초점은 그 카드.
 2. 나만 보는 답 카드의 이름: "나만 보는 답, 읽기".
 3. 닫힌 시즌·지난 시즌 카드의 이름: 열린 시즌과 같다.
+
+### 읽기 시트로 돌아온 뒤 (#870 QA, PM 판단 12-28)
+
+새 파일 `card-return.e2e.ts`. 공개 후 링크 시즌이고, 목록을 다시 받는 응답은 붙잡았다가 놓는다(시간으로 기다리지 않는다).
+
+| 명세 문장(07 "[질문] 칸: 접힌 줄과 펼침") | 테스트 |
+| --- | --- |
+| 연 답이 없어짐: 줄은 펼친 채, 그 답의 카드 없음, 초점은 줄의 머리. 목록을 다시 받아도 그대로. 다른 내 답이 남아도 같다 | `{deleting_my_only_answer_on_the_question,deleting_the_first_of_my_two_answers,deleting_the_second_of_my_two_answers,saving_an_answer_that_is_gone_404,deleting_an_answer_that_is_gone_404}_returns_to_the_unfolded_row_with_focus_on_the_row_head_even_after_the_list_reloads` |
+| 돌아온 뒤 사람이 접거나 펼친 모습이 이긴다. "공개일 연출 다시 보기"에 다녀와도 떠날 때 그대로 | `after_the_reveal_replay_{the_row_i_folded_stays_folded,the_row_i_folded_stays_folded_and_the_other_row_i_unfolded_stays_unfolded,the_row_i_left_unfolded_and_the_other_row_i_unfolded_both_stay_unfolded}` |
+| 구역 접힘 기억: 공개일 질문에서 돌아와도 접은 "오늘"은 접힌 채 | `closing_my_reveal_question_answer_keeps_the_today_group_folded` |
+| 03 "남긴 뒤 가는 곳": 초점은 새 내 답 카드(앞서 읽은 카드가 아님) | `a_new_answer_after_reading_my_other_answer_gets_the_focus_on_its_own_card` |
+| 되돌리기는 돌아온 때 한 번만: 시트를 닫았다 열면 되돌릴 줄이 없다 | `closing_and_reopening_the_sheet_brings_no_row_back` |
