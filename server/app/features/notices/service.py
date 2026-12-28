@@ -219,8 +219,9 @@ SELECT :me, s.id, 'revealed', :at FROM seasons s
  WHERE s.id = :target AND s.deleted_at IS NULL
    AND (s.reveal_at <= :now OR s.roster_fixed_at IS NOT NULL)
    AND (s.owner_user_id = :me OR EXISTS (
-         SELECT 1 FROM questions q JOIN answers a ON a.question_id = q.id
-          WHERE q.season_id = s.id AND a.user_id = :me))
+         SELECT 1 FROM questions q WHERE q.season_id = s.id
+            AND (SELECT a.user_id FROM answers a
+                  WHERE a.question_id = q.id AND a.user_id = :me) IS NOT NULL))
 ON CONFLICT (user_id, season_id, kind)
 DO UPDATE SET through = greatest(notice_season_dismissals.through, excluded.through)""",
     "me",
