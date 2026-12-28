@@ -249,6 +249,34 @@ test.describe("what I fold or unfold after coming back wins (07, PM 12-28)", () 
       await expectRow(page, q(2), false);
     });
   }
+
+  test("after_the_reveal_replay_rows_i_unfolded_by_hand_stay_as_i_left_them_without_ever_opening_my_card", async ({
+    page,
+  }) => {
+    // 질문 0은 펼쳤다 접고, 질문 1·2는 펼친 채 떠난다
+    await openSheet(page);
+    for (const x of [q(0), q(1), q(2)]) await unfold(page, x);
+    await foldRow(page, q(0)).click();
+    await expectRow(page, q(0), false);
+    await replayAndBack(page);
+    await expectRow(page, q(0), false);
+    await expectRow(page, q(1), true);
+    await expectRow(page, q(2), true);
+  });
+
+  for (const opened of [false, true]) {
+    test(`after_the_reveal_replay_the_focus_is_on_the_replay_button_${opened ? "after_closing_my_card" : "without_ever_opening_my_card"}`, async ({
+      page,
+    }) => {
+      await openSheet(page);
+      if (opened) await openAndCloseCard(page, q(0), BODY.meQ0);
+      await replayAndBack(page);
+      await expect(
+        readSheet(page).getByRole("button", { name: REPLAY, exact: true }),
+        "초점은 연 단추",
+      ).toBeFocused();
+    });
+  }
 });
 
 test.describe("coming back touches only the row I left (07)", () => {

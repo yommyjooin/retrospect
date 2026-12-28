@@ -398,6 +398,8 @@ acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 
 | --- | --- |
 | 연 답이 없어짐: 줄은 펼친 채, 그 답의 카드 없음, 초점은 줄의 머리. 목록을 다시 받아도 그대로. 다른 내 답이 남아도 같다 | `{deleting_my_only_answer_on_the_question,deleting_the_first_of_my_two_answers,deleting_the_second_of_my_two_answers,saving_an_answer_that_is_gone_404,deleting_an_answer_that_is_gone_404}_returns_to_the_unfolded_row_with_focus_on_the_row_head_even_after_the_list_reloads` |
 | 돌아온 뒤 사람이 접거나 펼친 모습이 이긴다. "공개일 연출 다시 보기"에 다녀와도 떠날 때 그대로 | `after_the_reveal_replay_{the_row_i_folded_stays_folded,the_row_i_folded_stays_folded_and_the_other_row_i_unfolded_stays_unfolded,the_row_i_left_unfolded_and_the_other_row_i_unfolded_both_stay_unfolded}` |
+| 내 답 카드를 연 적이 없어도 펼침은 떠날 때 그대로(PM 12-28) | `after_the_reveal_replay_rows_i_unfolded_by_hand_stay_as_i_left_them_without_ever_opening_my_card` |
+| 연출에서 돌아온 초점은 "공개일 연출 다시 보기" 단추(PM 12-28) | `after_the_reveal_replay_the_focus_is_on_the_replay_button_{without_ever_opening_my_card,after_closing_my_card}` |
 | 구역 접힘 기억: 공개일 질문에서 돌아와도 접은 "오늘"은 접힌 채 | `closing_my_reveal_question_answer_keeps_the_today_group_folded` |
 | 03 "남긴 뒤 가는 곳": 초점은 새 내 답 카드(앞서 읽은 카드가 아님) | `a_new_answer_after_reading_my_other_answer_gets_the_focus_on_its_own_card` |
 | 되돌리기는 돌아온 때 한 번만: 시트를 닫았다 열면 되돌릴 줄이 없다 | `closing_and_reopening_the_sheet_brings_no_row_back` |
