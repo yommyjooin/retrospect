@@ -305,6 +305,23 @@ async def test_a_refused_change_keeps_the_nickname_and_face_tickets(
     assert w.api.get_profile(w.me.token).json() == profile
 
 
+# ================================================================ 알림 모아보기 (#872)
+
+
+@every_source
+async def test_a_refused_restore_keeps_the_dismissed_notice(
+    w: AccountWorld, auth_db: Any, source: str
+) -> None:
+    dismiss, restore = "POST /me/notices/dismiss", "POST /me/notices/restore"
+    assert call(w.api, dismiss, CASES[dismiss](w), source, w.me.user_id).status_code == 204
+    before = await dump_database(auth_db)
+    req = CASES[restore](w)
+    assert_account_changed(call(w.api, restore, req, source, w.other.user_id))
+    assert await dump_database(auth_db) == before
+    assert call(w.api, restore, req, source, w.me.user_id).status_code == 204
+    assert await dump_database(auth_db) != before
+
+
 # ================================================================ 로그와 본문
 
 

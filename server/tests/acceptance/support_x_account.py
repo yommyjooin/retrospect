@@ -112,6 +112,7 @@ class AccountWorld:
     opened: dict[str, Any]
     my_answer: str
     my_question: str
+    my_open_answer: str
     other_open_answer: str
     my_comment: str
     comment_on_mine: str
@@ -186,6 +187,7 @@ def build_account_world(api: KakaoWeb) -> AccountWorld:
         opened=opened,
         my_answer=my_answer,
         my_question=my_question,
+        my_open_answer=my_open,
         other_open_answer=other_open,
         my_comment=my_comment,
         comment_on_mine=comment_on_mine,
@@ -278,6 +280,19 @@ CASES: dict[str, Callable[[AccountWorld], Req]] = {
         w.me, {"comment_id": w.comment_on_mine}, {"is_hidden": True}
     ),
     "DELETE /comments/{comment_id}": lambda w: Req(w.me, {"comment_id": w.my_comment}),
+    # 알림 모아보기(#872, `contracts/notifications.md`). 되돌리기는 지운 기록이 없어 DB가 그대로다.
+    # 거절된 되돌리기가 기록을 남겨 두는지는 `test_x_account.py`가 따로 본다.
+    "POST /me/notices/opened": lambda w: Req(w.me, {}, {"opened_at": w.api.clock().isoformat()}),
+    "POST /me/notices/dismiss": lambda w: Req(
+        w.me, {}, {"kind": "comment", "id": w.my_open_answer, "at": w.api.clock().isoformat()}
+    ),
+    "POST /me/notices/restore": lambda w: Req(
+        w.me, {}, {"kind": "comment", "id": w.my_open_answer}, changes_db=False
+    ),
+    "POST /me/notices/clear": lambda w: Req(w.me, {}, {"through": w.api.clock().isoformat()}),
+    "POST /answers/{answer_id}/comments/seen": lambda w: Req(
+        w.me, {"answer_id": w.my_open_answer}, {"comment_id": w.comment_on_mine}
+    ),
 }
 
 _KEEP: Any = object()
