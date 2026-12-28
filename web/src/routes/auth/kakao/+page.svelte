@@ -15,6 +15,7 @@
 	import { page } from '$app/state';
 	import { deleteMessages, finishKakaoDelete, setDeleteHandoff } from '#lib/features/account/index.js';
 	import {
+		clearKakaoReturn,
 		finishKakaoLogin,
 		peekKakaoReturn,
 		readKakaoParams,
@@ -42,6 +43,9 @@
 		}
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- 시작한 곳은 같은 출처 경로로 검사해 둔 값이다(platform tab isLocalPath)
 		await goto(to, { replaceState: true });
+		// 살아 있는 문서가 옮겨 갔다: 응답을 못 받아 남긴 "보냄" 기록을 지운다(#755). 남기면 카카오에서 다시 돌아왔을 때 지우지 않고도 "지웠어요"가 된다.
+		// 새로고침으로 죽는 문서는 여기까지 오지 않아 기록이 남는다
+		if (info.action.kind === 'account_delete') await clearKakaoReturn();
 	}
 
 	$effect(() => {

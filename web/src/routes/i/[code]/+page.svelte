@@ -941,6 +941,8 @@
 		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok });
 		if (sent.kind !== 'done') return { ok: false, kind: 'failed' };
 		const res = sent.value;
+		// 401: 로그인이 끝났다. 앱에 알려야 다음 누름이 나가지 않는다(#755: 다른 계정의 쿠키로 앞 계정의 쓰기를 보내지 않는다)
+		if (!res.ok && res.kind === 'unauthorized') markLoggedOut();
 		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
 		return res;
 	}

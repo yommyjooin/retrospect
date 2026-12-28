@@ -163,3 +163,19 @@ describe('409 account_changed', () => {
 		});
 	}
 });
+
+describe('서버의 401', () => {
+	for (const quiet of [true, false]) {
+		it(`묶음을 끝내지 않는다(quietRefusal ${quiet}): 앱이 아직 같은 계정으로 알면 다음 누름이 나간다`, async () => {
+			setAccountSource(() => 'user-a', never);
+			const replies = [401, 200];
+			const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: replies.shift() })));
+			const api = createApiClient({ baseUrl: 'https://api.example', transport: web, fetch: f });
+			const account = new AccountBinding('user-a');
+			await send(api, 'POST', '/invites/{code}/reveal-seen', { account, quietRefusal: quiet, params: { code: 'X' } });
+			const res = await send(api, 'POST', '/seasons', { account });
+			expect(res).toMatchObject({ ok: true, status: 200 });
+			expect(f).toHaveBeenCalledTimes(2);
+		});
+	}
+});

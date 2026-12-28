@@ -207,6 +207,21 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		expect(api.callsTo('POST /me/delete/kakao')).toHaveLength(1);
 	});
 
+	test('삭제 요청이 끊긴 뒤(지운 것 없음) 세션이 끝나고 돌아온 주소가 다시 열림: 끝 토스트 없음', async ({ page }) => {
+		const doneSeen = await watchStatusText(page, '__kakaoDone', '계정을 지웠어요');
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => ({ status: 0, abort: true }));
+		await kakaoConfirm(page).click();
+		await expect(alertWith(page).filter({ hasText: NOT_DELETED })).toBeVisible();
+		// 살아 있는 문서가 미리 보기에 섰다: 탭에 "보냄" 기록이 남지 않는다
+		await expect.poll(() => page.evaluate(() => sessionStorage.getItem('kakaoReturn'))).toBeNull();
+		// 세션이 끝난 뒤 카카오 화면에서 "계속하기"를 다시 누른 것과 같은 주소
+		api.loggedIn = false;
+		await page.goto('/auth/kakao?code=c-1&state=' + STATE);
+		await expect.poll(() => new URL(page.url()).pathname).not.toBe('/auth/kakao');
+		await page.waitForTimeout(500);
+		expect(doneSeen(), '"계정을 지웠어요"가 나온 횟수').toBe(0);
+	});
+
 	test('다른 카카오 계정(400 kakao_mismatch): 미리 보기 + 그 문장, 세션 그대로', async ({ page }) => {
 		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => ({
 			status: 400,
