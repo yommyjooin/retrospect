@@ -352,7 +352,23 @@ body{display:flex;flex-direction:column;gap:0;padding:0;flex-wrap:nowrap;align-i
 .editing .foot{display:flex}
 .empty{display:none;padding:160px var(--pad);text-align:center;font:var(--t-body);color:var(--sub)}
 .isempty .empty{display:block}
-.isempty .rows,.isempty .end,.phone.isempty .edit,.phone.isempty .allb{display:none}
+.isempty .end,.phone.isempty .edit,.phone.isempty .allb{display:none}
+.phone.b .allb{display:none}
+.phone.b.isediting .allb{display:block}
+.ud{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;min-height:56px;padding:4px var(--pad);border-bottom:1px solid var(--hair);background:var(--paper2)}
+.ud p{font:var(--t-body-strong)}
+.ud .back-it{min-width:48px;min-height:48px;padding:0 4px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:4px}
+.busy .it.pending .del{opacity:1}
+.it.pending .del{visibility:visible;left:0;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink)}
+.pd{display:inline-flex;gap:4px}
+.pd i{width:6px;height:6px;background:currentColor;animation:pd 1.4s step-end infinite}
+.pd i:nth-child(2){animation-delay:.18s}
+.pd i:nth-child(3){animation-delay:.36s}
+@keyframes pd{0%,100%{opacity:1}50%{opacity:.3}}
+.phone.calm .pd i{animation:none}
+.toast2{position:absolute;left:var(--pad);right:var(--pad);bottom:96px;display:flex;justify-content:center;pointer-events:none}
+.toast2[hidden]{display:none}
+.toast2 p{padding:10px 16px;border:2px solid var(--line);border-radius:var(--r);background:var(--paper);box-shadow:var(--shadow);font:var(--t-body-strong)}
 .phone.big .n{padding-left:12px;gap:8px}
 .undo{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:8px var(--pad) max(12px,env(safe-area-inset-bottom));padding:4px 4px 4px 16px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);box-shadow:var(--shadow)}
 .undo[hidden]{display:none}
@@ -378,17 +394,17 @@ body{display:flex;flex-direction:column;gap:0;padding:0;flex-wrap:nowrap;align-i
 
 </style></head><body>
 <details class="panel" id="panel"><summary>바꿔 보기</summary><div class="in">
-<fieldset><legend>밀지 않고 지우는 길</legend><label><input type="radio" name="way" value="a" checked>가. 줄마다 × (추천)</label><label><input type="radio" name="way" value="b">나. "편집"을 누른 뒤</label></fieldset>
-<fieldset><legend>인터넷 연결</legend><label><input type="radio" name="net" value="" checked>잘 돼요</label><label><input type="radio" name="net" value="off">안 돼요</label></fieldset>
+<fieldset><legend>밀지 않고 지우는 길</legend><label><input type="radio" name="way" value="a">가. 줄마다 ×</label><label><input type="radio" name="way" value="b" checked>나. "편집"을 누른 뒤 (추천)</label></fieldset>
+<fieldset><legend>인터넷 연결</legend><label><input type="radio" name="net" value="" checked>잘 돼요</label><label><input type="radio" name="net" value="slow">느려요</label><label><input type="radio" name="net" value="off">안 돼요</label></fieldset>
 <fieldset><legend>글씨</legend><label><input type="radio" name="size" value="" checked>보통</label><label><input type="radio" name="size" value="big">아주 크게</label></fieldset>
 <fieldset><legend>움직임</legend><label><input type="radio" name="calm" value="" checked>보통</label><label><input type="radio" name="calm" value="calm">줄이기</label></fieldset>
 <button type="button" class="again" id="again">처음부터 다시</button>
 <p>손가락으로 알림 줄을 왼쪽으로 밀어 보세요. 조금 밀면 "지우기"가 나오고, 절반 넘게 밀면 바로 지워져요. 컴퓨터 마우스로는 밀지 않고 눌러서 지워요. 화면의 말은 임시 문구예요.</p>
 </div></details>
-<div class="stage"><main class="phone theme-night paper" id="app">
+<div class="stage"><main class="phone theme-night paper b" id="app">
 <header class="head back"><button type="button" class="ib" aria-label="뒤로"><svg width="22" height="22" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor"/></svg></button><h2>알림</h2><button type="button" class="allb" id="all">모두 지우기</button><button type="button" class="edit" id="edit">편집</button></header>
 <div class="scroll" id="scroll"><ul class="rows" id="rows"><li class="it new" data-o="0" data-name="나루님이 한마디를 썼어요, 지난여름 편지"><button type="button" class="del" tabindex="-1" aria-hidden="true">지우기</button><div class="face"><button type="button" class="n new" aria-label="새 소식, 나루님이 한마디를 썼어요, 지난여름 편지, 올해 자꾸 다시 떠오르는 장면은 무엇인가요?, 12월 28일"><span class="lead"><span class="av"><svg viewBox="0 0 10 10" width="40" height="40" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 1h6v1H2zM1 2h8v2H1zM1 4h1v3H1zM8 4h1v3H8z" fill="#8A4B22"/><path d="M2 4h6v3H2zM3 7h4v1H3z" fill="#F2CBA4"/><path d="M3 5h1v1H3zM6 5h1v1H6z" fill="#141414"/><path d="M2 8h6v1H2zM1 9h8v1H1z" fill="#1F5FA8"/></svg></span><i class="dot" aria-hidden="true"></i></span><span class="tx"><span class="nt">나루님이 한마디를 썼어요</span><span class="nq">올해 자꾸 다시 떠오르는 장면은 무엇인가요?</span><span class="nm"><span>지난여름 편지</span> · <span class="nw">12월 28일</span></span></span><span class="cv" aria-hidden="true">›</span></button><button type="button" class="rm" aria-label="나루님이 한마디를 썼어요, 지난여름 편지 지우기"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" class="edel" aria-label="나루님이 한마디를 썼어요, 지난여름 편지 지우기">지우기</button></div></li><li class="it" data-o="1" data-name="가람님과 다른 사람이 한마디를 썼어요, 우리 동아리 송년 트리"><button type="button" class="del" tabindex="-1" aria-hidden="true">지우기</button><div class="face"><button type="button" class="n" aria-label="가람님과 다른 사람이 한마디를 썼어요, 우리 동아리 송년 트리, 올해 지나고 나서야 고마웠다는 것을 알게 된 사람이나 순간은 무엇이었나요?, 12월 26일"><span class="lead"><span class="av"><svg viewBox="0 0 10 10" width="40" height="40" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 1h6v1H2zM1 2h8v2H1zM1 4h1v3H1zM8 4h1v3H8z" fill="#141414"/><path d="M2 4h6v3H2zM3 7h4v1H3z" fill="#F2CBA4"/><path d="M3 5h1v1H3zM6 5h1v1H6z" fill="#141414"/><path d="M2 8h6v1H2zM1 9h8v1H1z" fill="#D7263D"/></svg></span></span><span class="tx"><span class="nt">가람님과 다른 사람이 한마디를 썼어요</span><span class="nq">올해 지나고 나서야 고마웠다는 것을 알게 된 사람이나 순간은 무엇이었나요?</span><span class="nm"><span>우리 동아리 송년 트리</span> · <span class="nw">12월 26일</span></span></span><span class="cv" aria-hidden="true">›</span></button><button type="button" class="rm" aria-label="가람님과 다른 사람이 한마디를 썼어요, 우리 동아리 송년 트리 지우기"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" class="edel" aria-label="가람님과 다른 사람이 한마디를 썼어요, 우리 동아리 송년 트리 지우기">지우기</button></div></li><li class="it new" data-o="2" data-name="공개됐어요, 우리 동아리 송년 트리"><button type="button" class="del" tabindex="-1" aria-hidden="true">지우기</button><div class="face"><button type="button" class="n new" aria-label="새 소식, 공개됐어요, 우리 동아리 송년 트리, 12월 25일"><span class="lead"><span class="pic"><svg width="27" height="27" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0h1v1H4zM3 1h3v1H3zM2 2h5v1H2zM3 3h3v1H3zM1 4h7v1H1zM2 5h5v1H2zM0 6h9v1H0zM4 7h1v2H4z" fill="currentColor"/></svg></span><i class="dot" aria-hidden="true"></i></span><span class="tx"><span class="nt">공개됐어요</span><span class="nm"><span>우리 동아리 송년 트리</span> · <span class="nw">12월 25일</span></span></span><span class="cv" aria-hidden="true">›</span></button><button type="button" class="rm" aria-label="공개됐어요, 우리 동아리 송년 트리 지우기"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" class="edel" aria-label="공개됐어요, 우리 동아리 송년 트리 지우기">지우기</button></div></li><li class="it new" data-o="3" data-name="공개일이 1월 5일로 바뀌었어요, 새해 첫 편지"><button type="button" class="del" tabindex="-1" aria-hidden="true">지우기</button><div class="face"><button type="button" class="n new" aria-label="새 소식, 공개일이 1월 5일로 바뀌었어요, 새해 첫 편지, 12월 20일"><span class="lead"><span class="pic"><svg width="27" height="27" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h7v2H1zM1 4h1v5H1zM7 4h1v5H7zM2 8h5v1H2zM3 5h1v1H3zM5 5h1v1H5z" fill="currentColor"/></svg></span><i class="dot" aria-hidden="true"></i></span><span class="tx"><span class="tag2">둘째 묶음</span><span class="nt">공개일이 1월 5일로 바뀌었어요</span><span class="nm"><span>새해 첫 편지</span> · <span class="nw">12월 20일</span></span></span><span class="cv" aria-hidden="true">›</span></button><button type="button" class="rm" aria-label="공개일이 1월 5일로 바뀌었어요, 새해 첫 편지 지우기"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" class="edel" aria-label="공개일이 1월 5일로 바뀌었어요, 새해 첫 편지 지우기">지우기</button></div></li><li class="it" data-o="4" data-name="바다님이 한마디를 썼어요, 지난여름 편지"><button type="button" class="del" tabindex="-1" aria-hidden="true">지우기</button><div class="face"><button type="button" class="n" aria-label="바다님이 한마디를 썼어요, 지난여름 편지, 올해 새로 좋아하게 된 것은 무엇인가요?, 12월 18일"><span class="lead"><span class="av"><svg viewBox="0 0 10 10" width="40" height="40" aria-hidden="true" shape-rendering="crispEdges"><path d="M2 1h6v1H2zM1 2h8v2H1zM1 4h1v3H1zM8 4h1v3H8z" fill="#141414"/><path d="M2 4h6v3H2zM3 7h4v1H3z" fill="#F2CBA4"/><path d="M3 5h1v1H3zM6 5h1v1H6z" fill="#141414"/><path d="M2 8h6v1H2zM1 9h8v1H1z" fill="#4A4F57"/></svg></span></span><span class="tx"><span class="nt">바다님이 한마디를 썼어요</span><span class="nq">올해 새로 좋아하게 된 것은 무엇인가요?</span><span class="nm"><span>지난여름 편지</span> · <span class="nw">12월 18일</span></span></span><span class="cv" aria-hidden="true">›</span></button><button type="button" class="rm" aria-label="바다님이 한마디를 썼어요, 지난여름 편지 지우기"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="2"/></svg></button><button type="button" class="edel" aria-label="바다님이 한마디를 썼어요, 지난여름 편지 지우기">지우기</button></div></li></ul><p class="end">알림이 사라져도 답과 한마디는 다이어리에 남아요.</p><p class="empty" tabindex="-1">소식이 생기면 여기에 모여요.</p></div>
-<div class="undo" id="undo" hidden><p id="msg">지웠어요.</p><button type="button" class="back-it" id="back">되돌리기</button></div>
+<div class="toast2" id="toast" hidden><p></p></div>
 <p class="sr" role="status" id="say"></p>
 <div class="backdrop" hidden></div>
 <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="st" hidden><i class="grip" aria-hidden="true"></i><div class="sh"><h3 id="st">알림을 모두 지울까요?</h3><button type="button" id="x" aria-label="닫기">×</button></div>
@@ -396,23 +412,30 @@ body{display:flex;flex-direction:column;gap:0;padding:0;flex-wrap:nowrap;align-i
 <button type="button" class="btn primary" id="keep">그대로 두기</button><button type="button" class="btn line warn" id="wipe">지우기</button></div>
 </main></div>
 <script>
-const $=s=>document.querySelector(s), app=$('#app'), list=$('#rows'), undo=$('#undo'), say=$('#say');
-const first=list.innerHTML; let stack=[], busy=false, off=false, timer=null;
-const items=()=>[...list.children];
+const $=s=>document.querySelector(s), app=$('#app'), list=$('#rows'), toastEl=$('#toast'), say=$('#say');
+const first=list.innerHTML; let stack=[], busy=false, net='', timer=null, run=0;
+const ud=document.createElement('li'); ud.className='ud';
+ud.innerHTML='<p>지웠어요.</p><button type="button" class="back-it">되돌리기</button>';
+const msg=ud.querySelector('p'), backBtn=ud.querySelector('button');
+const items=()=>[...list.querySelectorAll(':scope>.it')];
 const speak=t=>{say.textContent='';setTimeout(()=>say.textContent=t,30)};
-function shut(li){li.classList.remove('show','drag');li.querySelector('.face').style.transform='';const d=li.querySelector('.del');d.tabIndex=-1;d.setAttribute('aria-hidden','true');d.textContent='지우기';li.open=false}
+function shut(li){if(li.classList.contains('pending'))return;li.classList.remove('show','drag','far');li.querySelector('.face').style.transform='';const d=li.querySelector('.del');d.tabIndex=-1;d.setAttribute('aria-hidden','true');d.textContent='지우기';li.open=false}
 function open(li){items().forEach(o=>o!==li&&shut(o));li.classList.add('show');li.classList.remove('drag');const d=li.querySelector('.del');d.textContent='지우기';d.tabIndex=0;d.removeAttribute('aria-hidden');li.querySelector('.face').style.transform=`translateX(-${d.offsetWidth}px)`;li.open=true}
-function sync(){const e=!list.children.length;app.classList.toggle('isempty',e);if(e)setEdit(false)}
-function toast(text,canUndo){clearTimeout(timer);$('#msg').textContent=text;$('#back').hidden=!canUndo;undo.hidden=false;speak(text+(canUndo?' 되돌리기':''));if(!canUndo)timer=setTimeout(rest,2000)}
-function rest(){if(stack.length){$('#msg').textContent='지웠어요.';$('#back').hidden=false}else undo.hidden=true}
+function sync(){const e=!items().length;app.classList.toggle('isempty',e);if(e)setEdit(false)}
+function toast(text){clearTimeout(timer);toastEl.firstChild.textContent=text;toastEl.hidden=false;speak(text);timer=setTimeout(()=>toastEl.hidden=true,2000)}
+// 되돌리기 안내는 마지막에 지운 줄이 있던 자리에 둔다
+function place(text){ud.remove();if(!stack.length)return;msg.textContent=text||'지웠어요.';const o=+stack[stack.length-1].dataset.o;list.insertBefore(ud,items().find(x=>+x.dataset.o>o)||null)}
 // 서버가 받은 뒤에 화면이 바뀐다
-function send(ok,fail){if(busy)return;busy=true;app.classList.add('busy');setTimeout(()=>{busy=false;app.classList.remove('busy');off?fail():ok()},250)}
+function send(ok,fail){busy=true;app.classList.add('busy');const mine=run;setTimeout(()=>{if(mine!==run)return;busy=false;app.classList.remove('busy');net==='off'?fail():ok()},net==='slow'?3000:net==='off'?1200:250)}
 const rowFocus=li=>li.querySelector('.n').focus({preventScroll:true});
-function remove(li){if(busy)return;shut(li);send(()=>{
-  const i=items().indexOf(li); stack.push(li); li.remove(); sync(); toast('지웠어요.',true);
-  const next=items()[i]||items()[i-1]; next?rowFocus(next):$('.empty').focus();
-},()=>toast('지우지 못했어요.',false))}
-$('#back').onclick=()=>{if(!stack.length)return;send(()=>{const li=stack.pop();list.insertBefore(li,items().find(o=>+o.dataset.o>+li.dataset.o)||null);sync();shut(li);rowFocus(li);rest();speak('되돌렸어요.')},()=>toast('되돌리지 못했어요.',true))};
+function remove(li){if(busy)return;shut(li);
+  li.classList.add('pending');const face=li.querySelector('.face');face.inert=true;face.style.transform='translateX(-100%)';
+  li.querySelector('.del').innerHTML='<span>지우는 중…</span><span class="pd" aria-hidden="true"><i></i><i></i><i></i></span>';speak('지우는 중');
+  const calmDown=()=>{li.classList.remove('pending');face.inert=false;shut(li)};
+  send(()=>{const i=items().indexOf(li);calmDown();stack.push(li);li.remove();sync();place();speak('지웠어요. 되돌리기');
+    const next=items()[i]||items()[i-1];next?rowFocus(next):$('.empty').focus();
+  },()=>{calmDown();rowFocus(li);toast('지우지 못했어요.')})}
+backBtn.onclick=()=>{if(busy||!stack.length)return;send(()=>{const li=stack.pop();ud.remove();list.insertBefore(li,items().find(o=>+o.dataset.o>+li.dataset.o)||null);place();sync();rowFocus(li);speak('되돌렸어요.')},()=>{msg.textContent='되돌리지 못했어요.';speak('되돌리지 못했어요. 되돌리기')})};
 function setEdit(on){app.classList.toggle('isediting',on);$('#scroll').classList.toggle('editing',on);$('#edit').textContent=on?'완료':'편집';items().forEach(li=>{shut(li);li.querySelector('.n').setAttribute('aria-disabled',on)})}
 $('#edit').onclick=()=>setEdit(!app.classList.contains('isediting'));
 list.addEventListener('click',e=>{const li=e.target.closest('.it');if(!li)return;
@@ -438,16 +461,16 @@ function end(e){if(!g||e.pointerId!==g.id)return;const {li,on,dx}=g;g=null;if(!o
 }
 list.addEventListener('pointerup',end);list.addEventListener('pointercancel',end);
 const sheet=$('.sheet'), back=$('.backdrop');
-function confirm_(on){sheet.hidden=back.hidden=!on;app.querySelectorAll(':scope>header,:scope>.scroll,:scope>.undo').forEach(x=>x.inert=on);(on?$('#keep'):$('#all')).focus()}
+function confirm_(on){sheet.hidden=back.hidden=!on;app.querySelectorAll(':scope>header,:scope>.scroll').forEach(x=>x.inert=on);(on?$('#keep'):$('#all')).focus()}
 $('#all').onclick=()=>{if(!busy)confirm_(true)};
 $('#keep').onclick=$('#x').onclick=back.onclick=()=>confirm_(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!sheet.hidden)confirm_(false);else items().forEach(shut)}});
-$('#wipe').onclick=()=>{confirm_(false);send(()=>{list.innerHTML='';stack=[];sync();$('.empty').focus();toast('모두 지웠어요.',false)},()=>toast('지우지 못했어요.',false))};
-function reset(){clearTimeout(timer);list.innerHTML=first;stack=[];undo.hidden=true;setEdit(false);sync()}
+$('#wipe').onclick=()=>{confirm_(false);send(()=>{list.innerHTML='';stack=[];sync();$('.empty').focus();toast('모두 지웠어요.')},()=>toast('지우지 못했어요.'))};
+function reset(){run++;busy=false;app.classList.remove('busy');clearTimeout(timer);toastEl.hidden=true;ud.remove();list.innerHTML=first;stack=[];setEdit(false);sync()}
 $('#again').onclick=reset;
 const pick=(n,f)=>document.querySelectorAll(`input[name=${n}]`).forEach(r=>r.onchange=()=>f(r.value));
 pick('way',v=>{setEdit(false);app.classList.toggle('b',v==='b')});
-pick('net',v=>off=v==='off');
+pick('net',v=>net=v);
 pick('size',v=>{app.classList.toggle('big',v==='big');items().forEach(shut)});
 pick('calm',v=>app.classList.toggle('calm',v==='calm'));
 if(matchMedia('(min-width:900px)').matches)$('#panel').open=true;
