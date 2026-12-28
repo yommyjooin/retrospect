@@ -4,7 +4,7 @@
 > 인수 테스트와 구현은 이 문서를 함께 따른다. 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 관련 기능(features.json id): `notice-list`(제안, PM이 더한다), `hanmadi`
-- 관련 요구사항: `docs/product/requirements/notifications.md` 1·3·5·6절, 수용 기준 1–24, 62–63
+- 관련 요구사항: `docs/product/requirements/notifications.md` 1·3·5·6절, 수용 기준 1–24, 62–63, 67–72(71·72는 화면만)
 - 기반 계약: `contracts/answers.md`(용어, 판정 규칙, `Icon`, 공통 인증 순서), `contracts/comments.md`, `contracts/seasons.md`(지운 시즌, 초대 코드), `contracts/auth.md`(세션, CSRF, `X-Account`), `contracts/accounts-delete.md`, `contracts/reveal-job.md`(고정된 시즌)
 - 설계 메모: `progress/2026-12-28-872-server-memo.md`
 
