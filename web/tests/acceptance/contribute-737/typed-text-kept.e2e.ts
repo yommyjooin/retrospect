@@ -2,7 +2,7 @@
 // 명세: flows 10 "질문 목록" 열린 줄 규칙의 이유 "고친 글을 말없이 잃지 않는다"(뒤로에 적용은 PM 12-24), web-client-auth.md 2-4 13·14(다른 탭 로그아웃).
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { installApi as installOwnerApi } from '../flow-04/fake-api';
-import { logoutFromMore } from '../auth-late-check/helpers';
+import { loginByPhone, logoutFromMore } from '../auth-late-check/helpers';
 import { leaveButton, openSheet, paper, writeRow } from '../flow-02/helpers';
 import { letFramesPass } from '../invite-card/card-device';
 import { statusExactly } from '../history-entries/helpers';
@@ -260,6 +260,8 @@ test.describe('closing the list while an add is on its way', () => {
 
 const LOGIN_AGAIN = '다시 로그인해 주세요.';
 
+const OTHER_ACCOUNT = '00000000-0000-4000-8000-0000000000b7';
+
 const QUESTION_FIELDS = [
 	['add', POST, (p: Page) => openAdd(p, 'present'), '추가하기'],
 	['edit', PATCH, (p: Page) => myRow(p, MINE).click(), '저장']
@@ -282,13 +284,27 @@ async function expectPressingAgainSendsNothing(page: Page, press: string, sent: 
 }
 
 /** 로그인한 다른 탭의 더보기에서 로그아웃한다. 이 탭의 서버 세션도 끝난다 */
-async function logOutElsewhere(page: Page, context: BrowserContext, w: World): Promise<void> {
+async function logOutElsewhere(page: Page, context: BrowserContext, w: World): Promise<Page> {
 	const other = await context.newPage();
 	await installOwnerApi(other, { loggedIn: true, isNewUser: false, seasons: [{}] }, { clock: false });
 	await other.goto('/more');
 	w.api.loggedIn = false;
 	await logoutFromMore(other);
 	await page.bringToFront();
+	return other;
+}
+
+/** 그 다른 탭에서 번호로 로그인한다. 이 탭의 서버 세션도 그 계정이 된다. 다른 계정도 이 시즌에 답이 있다 */
+async function logInElsewhere(page: Page, other: Page, w: World, who: 'same' | 'other'): Promise<void> {
+	if (who === 'other') {
+		Object.assign(w.api, { userId: OTHER_ACCOUNT, nickname: '새벽별' });
+		for (const x of w.api.contributed.values()) x.byMe = false;
+	}
+	w.api.loggedIn = true;
+	const followed = page.waitForResponse((r) => new URL(r.url()).pathname === '/auth/me' && r.ok());
+	await loginByPhone(other);
+	await page.bringToFront();
+	await (await followed).finished();
 }
 
 for (const [id, key, open, press] of QUESTION_FIELDS) {
@@ -331,6 +347,51 @@ for (const [id, key, open, press] of QUESTION_FIELDS) {
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /^트리: / })).toBeVisible();
 		await expect(page.getByText(LOGIN_AGAIN)).toHaveCount(0);
+	});
+}
+
+// 질문 칸의 글이 남은 채 다른 탭에서 로그인함(PM 12-30 F)
+for (const [id, key, open, press] of QUESTION_FIELDS) {
+	test(`same_account_logging_in_elsewhere_keeps_the_typed_question_clears_the_line_and_sends_it_once__${id}`, async ({
+		page,
+		context
+	}) => {
+		const w = await install(page);
+		await openList(page);
+		await open(page);
+		await field(page).fill(TYPED);
+		const other = await logOutElsewhere(page, context, w);
+		await expectAskedToLogInAgain(page);
+		await logInElsewhere(page, other, w, 'same');
+		await expect(page.getByText(LOGIN_AGAIN)).toHaveCount(0);
+		await expect(listHeading(page)).toBeVisible();
+		await expect(field(page)).toHaveValue(TYPED);
+		// 저절로 보내지 않는다
+		await letFramesPass(page, 5);
+		expect(questionWrites(w.api)).toHaveLength(0);
+		await button(list(page), press).click();
+		await expect(myRow(page, TYPED)).toBeVisible();
+		expect(questionWrites(w.api)).toHaveLength(1);
+		expect(w.api.callsTo(key).map((c) => c.headers['x-account'])).toEqual([w.api.userId]);
+	});
+
+	test(`another_account_logging_in_elsewhere_erases_the_typed_question_and_closes_the_list__${id}`, async ({
+		page,
+		context
+	}) => {
+		const w = await install(page);
+		await openList(page);
+		await open(page);
+		await field(page).fill(TYPED);
+		const other = await logOutElsewhere(page, context, w);
+		await expectAskedToLogInAgain(page);
+		await logInElsewhere(page, other, w, 'other');
+		await expect(listHeading(page)).toHaveCount(0);
+		await expect(page.getByText(LOGIN_AGAIN)).toHaveCount(0);
+		if (!(await questionSheet(page).isVisible())) await openSheet(page);
+		await expect(contributeButton(page)).toBeVisible();
+		await expectTypedTextGone(page);
+		expect(questionWrites(w.api)).toHaveLength(0);
 	});
 }
 
