@@ -96,7 +96,6 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 		return { kind: 'deleted', to: '/' };
 	}
 	if (res.kind === 'unauthorized') {
-		markLoggedOut();
 		return { kind: 'gone', to: '/', afterSent: false };
 	}
 	return { kind: 'back', to: from, line: res.kind === 'mismatch' ? 'mismatch' : 'failed' };

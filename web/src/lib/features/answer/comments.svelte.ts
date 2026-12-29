@@ -3,7 +3,7 @@
 import type { AccountBinding, CommentItemWire } from '#lib/api/index.js';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
+import { auth, markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
 import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure, type WriteNote } from './comments';
 import { messages } from './messages';
 
@@ -18,21 +18,12 @@ export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[]
  * 세션이 끝났다(어느 한마디 요청이든 401): 웹 첫 주소로 한 번만 간다(앱의 다른 화면과 같은 길: markLoggedOut + goto('/')).
  * 토스트·문장 없음. 여러 요청이 함께 401을 받아도, 여러 카드가 있어도 이동은 한 번이다.
  */
+/** 쓰기의 401이 로그인을 끈 것인가: `send()`가 껐거나, 그 쓰기가 기다린 계정 확인이 껐다 */
+const endedBy = (res: { readonly error: string; readonly endedSession?: true }): boolean =>
+	res.endedSession === true || res.error === 'account_changed';
 let leaving = false;
 /** 한마디 401로 웹 첫 주소로 가는 중이다. 마당은 그 이동을 기록 되돌리기로 덮지 않는다(계약 13) */
 export const leavingForFirstAddress = (): boolean => leaving;
-let writes = 0;
-/** 한마디 쓰기·지우기의 응답을 기다리는 중이다. 401이면 위 이동이 뒤따른다(계약 13) */
-export const commentWritePending = (): boolean => writes > 0;
-async function counted<T>(request: Promise<T>): Promise<T> {
-	writes += 1;
-	try {
-		return await request;
-	} finally {
-		// 마당의 로그아웃 effect는 `send()`가 상태를 끈 때 예약돼 여기보다 먼저 돈다
-		writes -= 1;
-	}
-}
 function leaveForFirstAddress(): void {
 	if (leaving) return;
 	leaving = true;
@@ -92,7 +83,8 @@ export class CardComments {
 		const res = await loadComments(this.answerId);
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
-			if (res.status === 401) return this.expire(epoch);
+			// 읽기의 401: 이 요청이 로그인을 끄는 때만 옮긴다. 이미 꺼져 있으면 끈 쪽이 화면을 맡았다
+			if (res.status === 401) return this.expire(epoch, auth.status !== 'out');
 			// 볼 수 없게 된 답(403·404): 받은 목록이 있었어도 지우고 한 줄만. 다시 시도 없음
 			if (res.status === 403 || res.status === 404) {
 				this.items = [];
@@ -117,11 +109,11 @@ export class CardComments {
 		this.sending = true;
 		this.sendNote = null;
 		const epoch = sessionEpoch();
-		const res = await counted(postComment(this.answerId, text, this.account));
+		const res = await postComment(this.answerId, text, this.account);
 		this.sending = false;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
-			if (res.status === 401) return this.expire(epoch);
+			if (res.status === 401) return this.expire(epoch, endedBy(res));
 			this.sendNote = writeFailure(res);
 			return;
 		}
@@ -135,10 +127,11 @@ export class CardComments {
 
 	/**
 	 * 401: 요청을 보낸 뒤 세션이 바뀌었으면(다시 로그인했거나 이미 로그아웃 처리됨) 옛 세션의 늦은 401이라 무시한다.
+	 * `ended`: 이 요청이 로그인을 끈 것인가. 다른 요청·다른 탭이 먼저 껐으면 끈 쪽이 화면을 맡으므로 아무것도 하지 않는다(#755).
 	 * 아니면 열린 지우기 시트를 닫고, 이 부품의 쓴 글·받은 한마디를 비운 뒤(방어용) 첫 주소로 간다.
 	 */
-	private expire(epoch: number): void {
-		if (epoch !== sessionEpoch()) return;
+	private expire(epoch: number, ended: boolean): void {
+		if (epoch !== sessionEpoch() || !ended) return;
 		this.deleting = null;
 		this.deleteError = null;
 		this.draft = '';
@@ -163,13 +156,13 @@ export class CardComments {
 		this.deleteBusy = true;
 		this.deleteError = null;
 		const epoch = sessionEpoch();
-		const res = await counted(deleteComment(target.id, this.account));
+		const res = await deleteComment(target.id, this.account);
 		this.deleteBusy = false;
 		if (!res.ok && res.error === 'stale_session') {
 			// 옛 세션의 늦은 401: 아무것도 하지 않는다(#485 "무시"). 지우기 시트는 그대로
 			return;
 		}
-		if (!res.ok && res.status === 401) return this.expire(epoch);
+		if (!res.ok && res.status === 401) return this.expire(epoch, endedBy(res));
 		// 이미 지워진 한마디(404)도 목록에서 뺀다
 		if (!res.ok && res.status !== 404) {
 			this.deleteError = messages.deleteCommentFailed;
@@ -187,7 +180,7 @@ export class CardComments {
 		this.busyId = null;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
-			if (res.status === 401) return this.expire(epoch);
+			if (res.status === 401) return this.expire(epoch, endedBy(res));
 			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
 			return;
 		}

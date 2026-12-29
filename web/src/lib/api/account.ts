@@ -61,6 +61,18 @@ export function setUnauthorizedHandler(fn: (() => boolean) | null): void {
 
 export const unauthorizedHandler = (): (() => boolean) | null => onUnauthorized;
 
+let confirming = 0;
+/** 사람이 누른 쓰기가 계정 확인(`/auth/me`)을 기다리는 중이다. 그 확인이 로그인을 끄면 그 쓰기가 401로 끝나 화면을 옮긴다(#755) */
+export const writeConfirming = (): boolean => confirming > 0;
+export async function whileConfirming<T>(run: () => Promise<T>): Promise<T> {
+	confirming += 1;
+	try {
+		return await run();
+	} finally {
+		confirming -= 1;
+	}
+}
+
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** 이 요청이 `X-Account`를 싣는가: 로그인이 필요한 쓰기. `/auth/*`, `/client-reports`, `GET`은 아니다(계약 "대상") */

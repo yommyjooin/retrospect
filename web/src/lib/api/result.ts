@@ -1,7 +1,9 @@
 // 요청 하나의 결과를 화면이 고르기 쉬운 모양으로(#89). 오류 코드는 서버의 {"error": "<코드>"}, 끊김은 status 0.
 // 응답 본문을 로그에 남기지 않는다(web-client-auth.md 2-6).
 import {
-	accountChangedHandler, unauthorizedHandler,
+	accountChangedHandler,
+	unauthorizedHandler,
+	whileConfirming,
 	carriesAccount,
 	currentAccount,
 	settleAccount,
@@ -23,8 +25,8 @@ export type ApiResult<T> =
 			readonly error: string;
 			/** Retry-After 초. 없거나 숫자가 아니면 null */
 			readonly retryAfter: number | null;
-		/** 이 401이 로그인 상태를 껐다(#755). 부르는 쪽은 자기 요청 때문에 로그인 표가 바뀐 것으로 안다 */
-		readonly endedSession?: true;
+			/** 이 401이 로그인 상태를 껐다(#755). 부르는 쪽은 자기 요청 때문에 로그인 표가 바뀐 것으로 안다 */
+			readonly endedSession?: true;
 	  };
 
 function errorCode(data: unknown): string {
@@ -83,7 +85,7 @@ export type AccountlessPath = Extract<ApiPath, `/auth/${string}`>;
 async function bound(binding: AccountBinding, quiet: boolean): Promise<string | ApiResult<never>> {
 	let now = currentAccount();
 	if (now === null) {
-		const settled = await settleAccount();
+		const settled = await (quiet ? settleAccount() : whileConfirming(settleAccount));
 		if (settled.kind === 'out') return refused('out');
 		if (settled.kind === 'failed') return refused('failed');
 		now = settled.id;
@@ -92,7 +94,9 @@ async function bound(binding: AccountBinding, quiet: boolean): Promise<string | 
 	const sent = binding.id;
 	if (sent === null || sent === now) return now;
 	const handle = accountChangedHandler();
-	return handle === null ? refused('other') : refused(await handle(sent, quiet));
+	if (handle === null) return refused('other');
+	const confirm = () => handle(sent, quiet);
+	return refused(await (quiet ? confirm() : whileConfirming(confirm)));
 }
 
 /**
@@ -130,7 +134,9 @@ export async function send<T>(
 		// 계정이 바뀐 줄 모르고 보낸 쓰기가 거절됐다(#755): 한 곳에서 확인하고 결과를 부르는 쪽이 이미 아는 모양으로 바꿔 돌려준다. 다시 보내지 않는다
 		if (res.status === 409 && errorCode(res.data) === 'account_changed' && typeof account === 'string') {
 			const handle = accountChangedHandler();
-			if (handle !== null) return refused(await handle(account, quietRefusal));
+			const sent = account;
+			const confirm = handle === null ? null : () => handle(sent, quietRefusal);
+			if (confirm !== null) return refused(await (quietRefusal ? confirm() : whileConfirming(confirm)));
 		}
 		// 세션이 끝났다: 받아 둔 목록을 비운다
 		if (res.status === 401) clearLists();

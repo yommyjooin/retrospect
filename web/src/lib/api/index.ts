@@ -15,7 +15,7 @@ export type { SendOptions, WriteOptions } from './result';
 export { clearLists, keepList, listTicket, listTicketValid, readList } from './list-cache';
 export type { ListKey, ListTicket } from './list-cache';
 export { setSessionEpochReader } from './session-epoch';
-export { AccountBinding, carriesAccount, currentAccount, setAccountChangedHandler, setUnauthorizedHandler, setAccountSource } from './account';
+export { AccountBinding, carriesAccount, currentAccount, setAccountChangedHandler, setUnauthorizedHandler, setAccountSource, writeConfirming } from './account';
 export type { AccountRefusal, AccountSettled } from './account';
 export type { ApiResult } from './result';
 export { recordRevealSeen } from './reveal-seen';

@@ -39,7 +39,6 @@
 		doneNotice,
 		draftExpired,
 		leavingForFirstAddress,
-		commentWritePending,
 		isBlankAnswer,
 		DiscardSheet,
 		ReplaceSheet,
@@ -108,6 +107,7 @@
 		deadlineLine,
 		deleteContributed,
 		createListDraft,
+		hasTypedText,
 		resetListDraft,
 		participantRows,
 		QuestionList,
@@ -901,14 +901,25 @@
 	$effect(() => {
 		const id = auth.userId;
 		untrack(() => {
+			// 로그인이 꺼진 것(id 없음)만으로는 비우지 않는다: 그 일은 로그아웃 모습이 정한다. 다른 계정이 되면 비운다
+			if (id === null) return;
 			if (draftOwner !== null && id !== draftOwner) resetListDraft(listDraft);
 			draftOwner = id;
 		});
 	});
-	const contributeOpen = $derived(!staleLayers && page.state.contribute === true && !revealed && season !== null && viewer !== null);
-	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
+	/** 질문을 쓰거나 고치는 칸에 아직 보내지 않은 글이 있다 */
+	const listTyped = () =>
+		season !== null && lastViewer !== null && hasTypedText(listDraft, participantRows(season.questions, lastViewer.questionMeta));
+	/** 로그인이 꺼진 뒤에도 쓰는 칸이 열려 있으면 그 목록을 그대로 그린다(계약 13, PM 12-30). 요약은 그때 비므로 마지막 것을 쓴다 */
+	let lastViewer = $state.raw<typeof viewer>(null);
+	$effect(() => {
+		if (viewer !== null) lastViewer = viewer;
+	});
+	const listViewer = $derived(viewer ?? (auth.status === 'out' && (listDraft.addZone !== null || listDraft.openId !== null) ? lastViewer : null));
+	const contributeOpen = $derived(!staleLayers && page.state.contribute === true && !revealed && season !== null && listViewer !== null);
+	const contributeRows = $derived(season && listViewer ? participantRows(season.questions, listViewer.questionMeta) : []);
 	const contributeLine = $derived.by(() => {
-		const line = season && viewer ? deadlineLine(viewer.contribute.closesAt, season.revealAt, Date.now()) : null;
+		const line = season && listViewer ? deadlineLine(listViewer.contribute.closesAt, season.revealAt, Date.now()) : null;
 		return line ? contributeMessages.closesLine(line) : null;
 	});
 
@@ -943,6 +954,8 @@
 		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok, checkedOut: (r) => !r.ok && r.kind === 'unauthorized' });
 		if (sent.kind !== 'done') return { ok: false, kind: 'failed' };
 		const res = sent.value;
+		// 질문 보태기의 401에는 따로 열 로그인 시트가 없다. 쓰는 칸이 있으면 목록에 "다시 로그인해 주세요."가 서고, 없으면(지우기) 열린 시트를 닫는다(계약 13)
+		if (!res.ok && res.kind === 'unauthorized' && !listTyped()) closeForLogout();
 		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
 		return res;
 	}
@@ -1310,11 +1323,7 @@
 			return;
 		}
 		writeTicket = data.ticket();
-		// 이 요청의 401은 `send()`가 먼저 상태를 끈다. 마당 동작이 보낸 요청이라 확인 창·글쓰기를 로그아웃 모습이 닫지 않는다(계약 13)
-		actionInFlight = true;
-		const sentDelete = await data
-			.write(() => deleteDiaryAnswer(own.id, pressedAccount), { succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true })
-			.finally(() => (actionInFlight = false));
+		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id, pressedAccount), { succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true });
 		writeTicket = null;
 		busy = false;
 		// 보낸 때와 로그인이 달라졌다(#754 12): 마당·로그인은 그대로다. 같은 계정이면 한 번 다시 받는다
@@ -1360,6 +1369,8 @@
 
 	/** 지우기 중 401: 창을 닫고 로그인 시트. 이어 보내지 않는다(다시 누르면 창부터, 03 "401 뒤 이어 보내지 않음") */
 	async function deleteLoggedOut() {
+		// 지우기에 앞선 판정 읽기(한마디 목록)의 401은 여기서만 안다. 누른 일이라 확인 창·글쓰기는 닫지 않는다(쓰기의 401이면 이미 꺼져 있다)
+		markLoggedOut(true);
 		pending = null;
 		await lostSession();
 	}
@@ -2513,13 +2524,20 @@
 	/**
 	 * 로그아웃을 따라 같은 주소에서 로그인 전 모습으로 바꾼다(#607, 계약 13): "(나)"·←·관리·내 답을 없애고 열린 시트·넘겨보기·한 장·연출을 닫는다. 토스트 없음.
 	 * 다른 탭의 로그아웃·계정 삭제 알림이면(#605, 계약 14) 열린 글쓰기도 닫는다: 쓰던 글은 알림이 이미 지웠고 닫으면 입력이 없어 다시 저장되지 않는다.
-	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
+	 * 누른 쓰기가 로그인을 껐으면(`auth.outByAction`) 화면은 보낸 쪽이 옮긴다(글쓰기는 로그인 시트, 한마디는 첫 주소,
+	 * 질문 보태기는 쓰는 칸이 없으면 `closeForLogout`): 데이터만 바꾸고 기록은 건드리지 않는다. 쓰기의 401을 어디서 받았든 이 한 줄이 정한다.
+	 * 질문을 쓰는 칸이 열려 있으면 글쓰기처럼 두고 목록도 닫지 않는다(다른 탭 로그아웃은 닫는다)
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
-		resetListDraft(listDraft);
 		center = null;
 		firstReveal = false;
-		if (actionInFlight && !fromOtherTab) return;
+		if (!fromOtherTab && contributeOpen && listTyped()) return;
+		resetListDraft(listDraft);
+		if (!fromOtherTab && (actionInFlight || auth.outByAction)) return;
+		closeForLogout();
+	}
+
+	function closeForLogout() {
 		tourOn = false;
 		cancelWaiting();
 		pending = null;
@@ -2527,8 +2545,7 @@
 		editBase = null;
 		writer = null;
 		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
-		// 한마디 쓰기의 401이면 `send()`가 상태를 먼저 끄고 한마디 부품이 이어서 이동한다: 그 사이에 기록을 되돌리지 않는다
-		if (!leavingForFirstAddress() && !(commentWritePending() && !fromOtherTab)) backToYard();
+		if (!leavingForFirstAddress()) backToYard();
 	}
 
 	let seenTabLogouts = auth.tabLogouts;
@@ -2729,10 +2746,10 @@
 			{restoreContribute}
 		/>
 	{/if}
-	{#if contributeOpen && season && viewer}
+	{#if contributeOpen && season && listViewer}
 		<QuestionList
 			rows={contributeRows}
-			open={viewer.contribute.canContribute}
+			open={listViewer.contribute.canContribute}
 			topLine={contributeLine}
 			draft={listDraft}
 			onback={() => history.back()}

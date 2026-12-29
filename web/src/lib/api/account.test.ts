@@ -6,6 +6,7 @@ import {
 	setAccountChangedHandler,
 	setAccountSource,
 	setUnauthorizedHandler,
+	writeConfirming,
 	type AccountRefusal,
 	type AccountSettled
 } from './account';
@@ -228,3 +229,25 @@ describe('로그인이 필요한 쓰기의 401은 send 한 곳에서 로그인 �
 	});
 });
 
+
+describe('사람이 누른 쓰기의 계정 확인인지는 send 한 곳에서 안다', () => {
+	const run = async (quietRefusal: boolean) => {
+		let during: boolean | null = null;
+		setAccountSource(
+			() => null,
+			() => {
+				during = writeConfirming();
+				return Promise.resolve({ kind: 'out' });
+			}
+		);
+		const api = createApiClient({ baseUrl: 'https://api.example', transport: web, fetch: () => Promise.reject(new Error('no request')) });
+		await send(api, 'POST', '/seasons', { account: new AccountBinding(null), quietRefusal });
+		return during;
+	};
+
+	it('누른 쓰기의 확인 중에는 참, 누르지 않은 쓰기는 거짓, 끝나면 거짓', async () => {
+		expect(await run(false)).toBe(true);
+		expect(await run(true)).toBe(false);
+		expect(writeConfirming()).toBe(false);
+	});
+});

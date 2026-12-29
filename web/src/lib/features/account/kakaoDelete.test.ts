@@ -38,7 +38,7 @@ vi.mock('../auth/session', () => ({ startSession: () => Promise.resolve(client) 
 
 const authMod = await import('#lib/features/auth/index.js');
 const { finishKakaoDelete } = await import('./kakaoDelete');
-const { setAccountSource } = await import('#lib/api/index.js');
+const { setAccountSource, setUnauthorizedHandler } = await import('#lib/api/index.js');
 
 const DELETE: KakaoReturn = { v: 1, action: 'account_delete', from: '/more/delete', account: 'u-1' };
 const KAKAO_USER = { id: 'u-1', phone: null, login_method: 'kakao' };
@@ -48,6 +48,10 @@ const deleteCalls = () => calls.filter((c) => c.path === '/me/delete/kakao');
 beforeEach(async () => {
 	// 세션 시작(`startSession`)이 거는 계정 읽기를 이 시험이 대신 건다
 	setAccountSource(authMod.knownAccount, authMod.settleKnownAccount);
+	setUnauthorizedHandler(() => {
+		authMod.markLoggedOut(true);
+		return true;
+	});
 	calls.length = 0;
 	replies = {
 		'GET /auth/me': () => res(200, { user: KAKAO_USER }),
