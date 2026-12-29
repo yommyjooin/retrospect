@@ -12,6 +12,7 @@ import {
 	MINE,
 	OWNER_FUTURE,
 	OWNER_PRESENT,
+	PATCH,
 	POST,
 	SUMMARY,
 	button,
@@ -250,4 +251,47 @@ test.describe('closing the list while an add is on its way', () => {
 		await expect(rowText(page, TYPED)).toHaveCount(1);
 		expect(w.api.callsTo(POST)).toHaveLength(1);
 	});
+});
+
+// ----- 질문 요청이 401(#755, PM 12-30) -----
+// 쓰던 글이 있으면 목록과 글이 남고 한 줄을 보인다. 없으면 web-client-auth.md 2-2의 13(같은 주소의 로그인 전 모습, 시트 닫힘, 토스트 없음).
+
+const LOGIN_AGAIN = '다시 로그인해 주세요.';
+
+for (const [id, key, open, press] of [
+	['add', POST, (p: Page) => openAdd(p, 'present'), '추가하기'],
+	['edit', PATCH, (p: Page) => myRow(p, MINE).click(), '저장']
+] as const) {
+	test(`question_${id}_meeting_401_keeps_the_list_and_the_typed_question_and_says_to_log_in_again`, async ({ page }) => {
+		const { api } = await install(page);
+		await openList(page);
+		await open(page);
+		await field(page).fill(TYPED);
+		const where = new URL(page.url()).pathname;
+		api.loggedIn = false;
+		await button(list(page), press).click();
+		await expect(page.getByText(LOGIN_AGAIN, { exact: true })).toBeVisible();
+		await expect(listHeading(page)).toBeVisible();
+		await expect(field(page)).toHaveValue(TYPED);
+		expect(new URL(page.url()).pathname).toBe(where);
+		expect(api.callsTo(key)).toHaveLength(1);
+	});
+}
+
+test('question_delete_meeting_401_without_typed_text_leaves_the_logged_out_yard', async ({ page }) => {
+	const { api } = await install(page);
+	await openList(page);
+	const where = new URL(page.url()).pathname;
+	await myRow(page, MINE).click();
+	await button(list(page), '지우기').click();
+	api.loggedIn = false;
+	await button(sheetNamed(page, DELETE_TITLE), '지우기').click();
+	await expect(listHeading(page)).toHaveCount(0);
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /^트리: / })).toBeVisible();
+	await expect(page.getByRole('button', { name: '시즌 목록으로', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /\(나\)/ })).toHaveCount(0);
+	await expect(page.getByText(LOGIN_AGAIN)).toHaveCount(0);
+	expect(new URL(page.url()).pathname).toBe(where);
+	expect(api.callsTo(DELETE)).toHaveLength(1);
 });

@@ -61,6 +61,11 @@
 | "응답 규칙" 표: 고치기·나만 보기                                     | `late-replies` `a_late_{edit,only_me}_success_*__{other_account,same_account_again}`                                                                                                                                              |
 | "초대 조회 `404`" 표의 나머지 줄                                     | `invite-404` `table_*`                                                                                                                                                                                                            |
 | 링크 시즌 주인의 머리 초대 입구(QA 권고 12-25)                       | `leave-login` `link_owner_who_logs_in_again_*__{길 9개}`                                                                                                                                                                          |
+| 요청이 겹칠 때(#755, `web-client-auth.md` 2-2의 13·14·15와 2-4, "응답 규칙", `07-after-reveal.md` "한마디 요청 결과" `401` 줄). 마당에서 닉네임 저장이 `401`이면 로그인 시트가 처음 단계로 남는다(PM 12-29) | `overlapping-401` `naming_401_*__{leaving,read_sheet}` |
+| 한마디 쓰기가 도는 사이 다른 `GET`이 먼저 `401`. 한마디 `GET`이면 웹 첫 주소로 한 번, 세션 확인이면 같은 주소의 로그인 전 모습, 내 답 지우기의 한마디 판정이면 로그인 시트. 뒤에 온 쓰기 응답은 아무것도 하지 않는다. 한마디 지우기는 보내는 동안 확인 창이 화면을 덮어 여기에 없다 | `overlapping-401` `comment_get_401_*`, `session_check_401_*` `__{hide,post}__late_{401,success,cut}`, `delete_check_get_401_*` |
+| 사람이 누른 쓰기 둘 중 하나가 `401` | `overlapping-401` `one_of_two_comment_writes_*`, `one_comment_write_succeeds_*`, `leave_401_while_a_comment_hide_runs_*` |
+| 쓰기가 도는 사이 다른 탭의 로그아웃 알림이 먼저 옴("일어난 일" 7) | `overlapping-401` `logout_elsewhere_while_{a_comment_write,leaving,naming}_runs_*` |
+| "일어난 일" 6·15 × 내 답 지우기의 한마디 판정이 `401`(#755). 로그인 시트를 그냥 닫으면 내 답에 머문다 | `owner-of-text` `row15_delete_check_401_*`, `row6_delete_check_401_*` `__{login_sheet_open,login_sheet_closed}`, `delete_check_401_then_closing_*` |
 
 "일어난 일" 7·9의 모습과 쓰던 글은 `../auth-check-failure/yard-after-logout.e2e.ts`, `check-failure-followups.e2e.ts` `leave_401_in_yard_*`가 본다. 로그인 전용 화면은 `../auth-late-check`가 본다.
 
