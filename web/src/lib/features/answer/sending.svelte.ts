@@ -47,19 +47,7 @@ export class SendLedger {
 	#items = $state.raw<readonly Entry[]>([]);
 	#done = $state.raw<SendDone | null>(null);
 	#seq = 0;
-	#lateUnauthorized = false;
 	#listeners: ((d: SendDone) => void)[] = [];
-
-	/** 떠났거나 다른 답으로 옮긴 뒤 온 401: 이어지는 로그인 전 모습은 지금 열린 글쓰기를 두고 바꾼다(계약 13 "동작의 규칙이 먼저") */
-	noteLateUnauthorized(): void {
-		this.#lateUnauthorized = true;
-	}
-	/** 한 번만 참이다. 로그인한 화면도 불러 지난 것을 버린다 */
-	takeLateUnauthorized(): boolean {
-		const was = this.#lateUnauthorized;
-		this.#lateUnauthorized = false;
-		return was;
-	}
 
 	/** 성공 알림을 화면 밖(받아 둔 목록의 저장소)에서 듣는다. 화면은 효과에서 `done`을 읽는다 */
 	onDone(listener: (d: SendDone) => void): () => void {

@@ -206,6 +206,8 @@
 	 */
 	const shown = $derived.by((): View | 'ended' => {
 		if (view !== 'yard' || season === null || !past) return view;
+		// 적던 글이 있는 글쓰기가 열려 있으면 카드는 그 글쓰기가 닫힌 뒤에 보인다(flows 09, #454)
+		if (writerOpen && holdsWork) return view;
 		if (data.ticket() === 'anon') return 'ended';
 		if (viewer === null) {
 			if (data.stale || data.loading) return 'loading';
@@ -972,6 +974,14 @@
 		editing?: boolean;
 	};
 	let writer = $state<WriterInit | null>(null);
+	/**
+	 * 열린 글쓰기에 적던 글이 있다(바뀐 글 있는 고치기 · 새 답 쓰기). 다른 답의 거절·새 요약으로는 이 글쓰기를 읽기 전용으로 바꾸거나 카드로 덮지 않는다(flows 03, #454).
+	 * 자기 저장의 거절은 모양을 읽기로 바꾸거나 닫으므로 여기서 빠진다
+	 */
+	const holdsWork = $derived(writer !== null && writer.view !== 'read');
+	const writerClosed = $derived(season?.closed === true && !holdsWork);
+	const writerPast = $derived(past && !holdsWork);
+	const writerLocked = $derived(bodyLocked({ closed: writerClosed, past: writerPast }));
 	let failedBand = $state(false);
 	/** 실패 띠의 글(응답을 받지 못했거나 나만 보기·다시 남기기 같은 누른 일의 문장). `null`이면 글쓰기 모양별 지금 문장(#454) */
 	let failedText = $state<string | null>(null);
@@ -1180,7 +1190,7 @@
 	 * 입력칸 글은 그대로 두고 기준 글만 서버 본문으로 잡는다. 글 칸을 누르는 것만으로는 아무것도 바뀌지 않는다
 	 */
 	function startEdit(typed: string) {
-		if (!writer?.mine || writer.view !== 'read' || bodyIsLocked) return;
+		if (!writer?.mine || writer.view !== 'read' || writerLocked) return;
 		const own = writer.mine;
 		writer = { ...writer, view: 'edit', body: typed, base: own.body, loaded: false };
 		editBase = own.body;
@@ -1208,7 +1218,7 @@
 	/** 입력칸 글이 바뀔 때마다: 읽기에서 바뀌면 고치기로, 고치다가 기준 글로 되돌리면 읽기 모양으로(불러온 고치기는 늘 바뀐 글 있음) */
 	function onBody(typed: string) {
 		editText = typed;
-		if (!writer?.mine || writer.view === 'new' || bodyIsLocked) return;
+		if (!writer?.mine || writer.view === 'new' || writerLocked) return;
 		if (writer.view === 'read') {
 			if (typed !== writer.base) startEdit(typed);
 		} else if (!writer.loaded && typed === editBase) undoEdit();
@@ -1219,7 +1229,7 @@
 	 * 고치던 글 저장분을 바로 만들어 불러옴 표시를 함께 적는다(새로고침 뒤에도 남기기가 확인 시트를 거친다). 임시 저장된 글 자체는 그대로 둔다
 	 */
 	async function loadTemp() {
-		if (!writer?.mine || writer.view !== 'read' || !writer.temp || !season || bodyIsLocked) return;
+		if (!writer?.mine || writer.view !== 'read' || !writer.temp || !season || writerLocked) return;
 		const own = writer.mine;
 		const qid = writer.question.id;
 		const store = await drafts();
@@ -1650,12 +1660,12 @@
 	 */
 	async function waitForCheck(needWriter: boolean): Promise<'stay' | 'failed' | 'stop'> {
 		const logouts = auth.tabLogouts;
-		actionInFlight = true;
+		checkWaiting = true;
 		let end: Awaited<ReturnType<typeof awaitRunningCheck>>;
 		try {
 			end = await awaitRunningCheck();
 		} finally {
-			actionInFlight = false;
+			checkWaiting = false;
 		}
 		if (auth.tabLogouts !== logouts) return 'stop';
 		if (needWriter && !writerOpen) return 'stop';
@@ -1740,7 +1750,8 @@
 	async function becamePast(sentView: 'new' | 'read' | 'edit', key: string) {
 		if (!season) return;
 		const code = season.code;
-		const first = !pastSaid;
+		// 자기 저장의 거절은 앞에서 같은 문장이 나왔어도 다시 말한다: 말없이 글이 바뀌지 않게(flows 03, #454)
+		const first = !pastSaid || writerIs(key);
 		pastSaid = true;
 		season = { ...season, past: true };
 		if (first) notice(sentView === 'edit' ? answerMessages.pastOnEdit : answerMessages.pastOnLeave);
@@ -1974,8 +1985,8 @@
 		void pushLayer('confirm', (s) => ({ ...s, confirm: 'private' }));
 	}
 
-	/** 이 마당의 동작이 보낸 요청이 가는 중이다. 그 요청의 401이면 그 동작의 규칙이 먼저라 글쓰기를 닫지 않는다(계약 13) */
-	let actionInFlight = $state(false);
+	/** 누른 동작이 세션 확인을 기다리는 중이다(#626): 그 확인의 401은 동작이 로그인 시트를 열 것이라 열린 시트를 닫지 않는다 */
+	let checkWaiting = false;
 
 	/**
 	 * 로그인 효과가 마당 값을 받지 않는 때(PM 12-25): 지금 로그인 표로 보낸 쓰기가 가는 중이거나, 로그인 시트가 이어 보낼 것(`pending`)을 쥐고 있다.
@@ -1994,7 +2005,6 @@
 		const h = handle ?? ledger.begin(key, pending?.kind ?? 'leave', sendOwner);
 		h.rebind(); // 로그인 전에 누른 항목은 지금 계정의 항목이 된다
 		const id = ++sendSeq;
-		actionInFlight = true;
 		writeTicket = data.ticket();
 		try {
 			await sendInner(h);
@@ -2002,7 +2012,6 @@
 			h.end(); // 자기 항목만 지운다
 			// 더 새로 시작한 보내기가 있으면 그쪽이 쥔 값을 풀지 않는다
 			if (id === sendSeq) {
-				actionInFlight = false;
 				writeTicket = null;
 			}
 		}
@@ -2014,6 +2023,7 @@
 		// 보낼 때의 질문·모양을 잡아 둔다: 응답은 몇 초 뒤에 온다. 그사이 다른 질문 글쓰기로 옮겼으면 그쪽을 닫거나 지우지 않는다(#737 QA 2)
 		const sentQid = writer.question.id;
 		const sentView = writer.view;
+		const sentAnswerId = writer.mine?.id;
 		const sentLoaded = writer.loaded;
 		const code = season.code;
 		failedBand = false;
@@ -2066,9 +2076,9 @@
 			// 보낸 글과 같은 기기의 글만 지운다: 요청이 가는 사이 같은 자리에 새로 쓴 글은 남는다(#454)
 			const sentBody = 'body' in action ? (action.body ?? '') : '';
 			if (sentView === 'edit') {
-				await discardSent({ code, questionId: sentQid, edit: true }, sentBody);
+				await discardSent({ code, questionId: sentQid, edit: true }, sentBody, sentAnswerId);
 				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 글 칸을 눌러 연 고치기는 임시 저장된 글을 건드리지 않는다(#458)
-				if (sentLoaded) await discardSent({ code, questionId: sentQid }, sentBody, tempAtSend); // 불러온 임시 저장된 글: 보낼 때 기기에 있던 글이거나 보낸 글일 때만 지운다(그 뒤 새로 쓴 글은 남긴다)
+				if (sentLoaded) await discardSent({ code, questionId: sentQid }, [sentBody, tempAtSend]); // 불러온 임시 저장된 글: 보낼 때 기기에 있던 글이거나 보낸 글일 때만 지운다(그 뒤 새로 쓴 글은 남긴다)
 			} else if (action.kind === 'leave') await discardSent({ code, questionId: sentQid }, sentBody);
 			data.patch(sentTicket, (b) => ({ myAnswers: upsertAnswer(b.myAnswers, res.answer) }));
 			// 떠났다 돌아온 화면과 받아 둔 다이어리 목록이 듣는다. 이 화면이 열린 채여도 알린다: 그사이 다른 화면이 옛 값을 받았을 수 있다
@@ -2151,16 +2161,17 @@
 			// 글쓰기를 나갔거나(뒤로) 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
 			// 글쓰기를 나간 뒤(뒤로)·다른 글쓰기를 연 뒤 온 실패는 토스트로 알린다. 401은 정해진 문장이 없어 누른 일의 실패 문장을 쓰고 로그인 시트를 열지 않는다(#454, #744 3)
 			if (res.kind === 'login') {
-				answerSends.noteLateUnauthorized();
 				markLoggedOut();
 				await (await drafts()).flush();
 				notice(failureLine(action.kind, res));
 			} else if (res.kind === 'failed') {
 				// 거절은 그 거절의 지금 문장을, 그 밖은 누른 일의 실패 문장을 알린다. 지금 연 글쓰기의 글·모양·띠는 건드리지 않는다(#744 3)
-				if (res.error === 'season_closed') notice(answerMessages.seasonClosedWhileWriting);
-				else if (res.error === 'last_visible_answer') notice(answerMessages.lastVisible);
+				if (res.error === 'season_closed') {
+					if (season) season = { ...season, closed: true };
+					notice(answerMessages.seasonClosedWhileWriting);
+				} else if (res.error === 'last_visible_answer') notice(answerMessages.lastVisible);
 				// 질문이 그 사이 보관·지워졌다(새 답은 `invalid_question`, 03 "질문이 그 사이 보관·지워짐")
-				else if (['question_archived', 'question_deleted', 'invalid_question'].includes(res.error)) notice(diaryMessages.questionGone);
+				else if (questionIsGone(res.error)) notice(diaryMessages.questionGone);
 				else if (res.error === 'already_answered') {
 					// 앞 글은 임시 저장된 글이 된다(#458): 그 글에 이 계정을 붙인다. "남긴 답 보기"는 없다
 					notice(answerMessages.alreadyBand);
@@ -2216,6 +2227,14 @@
 			await refreshViewer(season.code, true);
 			return;
 		}
+		// 질문이 그 사이 보관·지워졌다(새 답은 `invalid_question`): 그 문장만. 글쓰기와 글은 그대로다(03 "질문이 그 사이 보관·지워짐")
+		if (res.kind === 'failed' && questionIsGone(res.error)) {
+			if (page.state.login || page.state.confirm) goBack(1);
+			failedBand = false;
+			alreadyBand = false;
+			notice(diaryMessages.questionGone);
+			return;
+		}
 		if (res.kind === 'login' && writer.mine) {
 			await lostSession(h.key);
 			return;
@@ -2247,6 +2266,8 @@
 			failedBand = true;
 		}
 	}
+
+	const questionIsGone = (error: string) => error === 'question_archived' || error === 'question_deleted' || error === 'invalid_question';
 
 	/** 누른 일이 하지 못한 때의 한 문장(#454): 응답을 받지 못했으면(끊김·20초) "…확인하지 못했어요", 아니면 지금 문장 */
 	function failureLine(kind: AnswerAction['kind'], res: AnswerResult): string {
@@ -2594,15 +2615,15 @@
 	/**
 	 * 로그아웃을 따라 같은 주소에서 로그인 전 모습으로 바꾼다(#607, 계약 13): "(나)"·←·관리·내 답을 없애고 열린 시트·넘겨보기·한 장·연출을 닫는다. 토스트 없음.
 	 * 다른 탭의 로그아웃·계정 삭제 알림이면(#605, 계약 14) 열린 글쓰기도 닫는다: 쓰던 글은 알림이 이미 지웠고 닫으면 입력이 없어 다시 저장되지 않는다.
-	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
+	 * 이 탭의 401인데 글쓰기가 열려 있으면 데이터만 바꾸고 글쓰기·기록은 건드리지 않는다
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
 		resetListDraft(listDraft);
 		center = null;
 		firstReveal = false;
-		// 이 화면이 보냈거나 앞 화면이 보낸 답 요청의 401이면 열린 글쓰기와 기록은 그대로다
-		const lateAnswer = answerSends.takeLateUnauthorized();
-		if ((actionInFlight || lateAnswer) && !fromOtherTab) return;
+		// 이 탭의 로그아웃(누른 쓰기·다시 받기·늦은 응답의 401): 글쓰기가 열려 있으면 글쓰기와 그 아래 기록은 그대로다(적던 글, 계약 13, 03 "늦은 결과").
+		// 열린 글쓰기가 없으면 누가 낸 401이든 시트·넘겨보기를 모두 닫는다
+		if (!fromOtherTab && (writerOpen || checkWaiting)) return;
 		tourOn = false;
 		cancelWaiting();
 		pending = null;
@@ -2621,10 +2642,7 @@
 		untrack(() => {
 			const fromOtherTab = tabLogouts !== seenTabLogouts;
 			seenTabLogouts = tabLogouts;
-			if (status === 'in') {
-				wasLoggedIn = true;
-				answerSends.takeLateUnauthorized();
-			}
+			if (status === 'in') wasLoggedIn = true;
 			else if (status === 'out' && (wasLoggedIn || fromOtherTab)) {
 				wasLoggedIn = false;
 				showLoggedOutLook(fromOtherTab);
@@ -2861,7 +2879,7 @@
 		{/if}
 	{/snippet}
 	{#if writerOpen && writer}
-		{#key `${writer.question.id}:${season.closed}:${past}`}
+		{#key `${writer.question.id}:${writerClosed}:${writerPast}`}
 			<PaperWriter
 				code={season.code}
 				seasonTitle={season.title}
@@ -2893,8 +2911,8 @@
 				onnotice={notice}
 				noSwitch={solo}
 				{revealed}
-				closed={season.closed}
-				{past}
+				closed={writerClosed}
+				past={writerPast}
 				menu={writer.view === 'read' && writer.mine ? answerMenu : undefined}
 			/>
 		{/key}

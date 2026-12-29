@@ -74,12 +74,4 @@ describe('SendLedger(#454)', () => {
 		expect(heard[0]?.owner).toBe(owner);
 		expect(l.done?.n).toBe(2);
 	});
-
-	it('떠난 화면의 401 표시는 한 번만 읽힌다', () => {
-		const l = new SendLedger();
-		expect(l.takeLateUnauthorized()).toBe(false);
-		l.noteLateUnauthorized();
-		expect(l.takeLateUnauthorized()).toBe(true);
-		expect(l.takeLateUnauthorized()).toBe(false);
-	});
 });

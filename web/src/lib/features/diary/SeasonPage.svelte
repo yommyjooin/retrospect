@@ -56,7 +56,8 @@
 	/** 쓰던 글 저장 자리(drafts의 code 칸). 마당의 초대 코드와 겹치지 않는 이름 */
 	const DRAFT_CODE = 'diary';
 
-	const season = $derived(diary.season(seasonId));
+	/** 다른 화면의 쓰기 뒤 낡은 시즌은 새로 받을 때까지 그리지 않는다(불러오는 중, 03 "늦은 결과"): 옛 본문을 보이거나 고치게 하지 않는다 */
+	const season = $derived(diary.outdated(seasonId) ? undefined : diary.season(seasonId));
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number; lent?: number } | null>(null);
 	let toastKey = 0;
@@ -118,7 +119,7 @@
 
 	// --- 불러오기 ---
 	async function boot(id: string) {
-		if (diary.season(id) && !diary.outdated(id)) return;
+		if (diary.season(id)) return;
 		diary.refreshOnReturn = false; // 처음 받는 것이 곧 다시 받는 것이다
 		const r = await diary.fetchSeason(id);
 		if (r === 'login') onunauthorized();
@@ -127,6 +128,11 @@
 	$effect(() => {
 		const id = seasonId;
 		untrack(() => void boot(id));
+	});
+
+	// 받아 둔 이 시즌이 낡았다(연 때, 또는 열어 둔 채 다른 화면의 성공을 들음): 다시 받는다. 받지 못하면 저장소가 실패 모양으로 둔다(효과는 다시 돌지 않는다)
+	$effect(() => {
+		if (diary.season(seasonId) && diary.outdated(seasonId)) untrack(() => void reload());
 	});
 
 	// 마당에서 돌아왔다(#544): 받아 둔 시즌이 있으면 화면을 그대로 두고 서버에서 다시 받는다(보던 자리를 잃지 않게). 시즌이 없어졌으면 목록으로(gone)
@@ -165,8 +171,7 @@
 			if (!d || d.n <= seenDone) return;
 			seenDone = d.n;
 			if (d.owner === me || d.ticket !== loginTicket() || !d.key.startsWith('a:')) return;
-			// 마당에서 보낸 요청이 성공했다: 이 시즌의 답을 서버 값으로 다시 받는다(마당은 이 저장소를 모른다)
-			void reload();
+			// 마당에서 보낸 요청이 성공했다: 열린 그 답의 것을 닫는다. 목록은 저장소가 낡은 것으로 두고 위 효과가 다시 받는다
 			const id = idOfKey(d.key);
 			if (overlay?.id === id) closeOverlay();
 			if (writerFor(id)) closeWriter();
@@ -264,7 +269,11 @@
 	async function openWriter(found: Found) {
 		const draft = await (await drafts()).load({ code: DRAFT_CODE, questionId: found.answer.questionId });
 		if (!alive) return;
-		writer = { found, body: draft?.body ?? found.answer.body };
+		// 이미 닫힌·지난 시즌은 서버의 내 답으로 연다(남은 고치던 글은 채우지 않는다)
+		const locked = found.season.isClosed || found.season.isPast;
+		writer = { found, body: locked ? found.answer.body : (draft?.body ?? found.answer.body) };
+		typed = writer.body;
+		ownRefused = false;
 		failedBand = false;
 		void pushState('', { writer: { questionId: found.answer.questionId } });
 	}
@@ -278,10 +287,15 @@
 	}
 
 	/** 글쓰기의 시즌이 닫혔다: 읽기 전용(#426). 연 사이 닫히면 다시 받은 뒤 참이 된다 */
-	const writerClosed = $derived(writer ? (writerFound()?.season.isClosed ?? writer.found.season.isClosed) : false);
+	const seasonClosed = $derived(writer ? (writerFound()?.season.isClosed ?? writer.found.season.isClosed) : false);
+	/** 입력칸 글. 바뀐 글이 있는 글쓰기는 다른 답의 거절·새 값으로 읽기 전용이 되지 않는다. 자기 저장의 거절(`ownRefused`)에서만 된다(flows 03, #454) */
+	let typed = $state('');
+	let ownRefused = $state(false);
+	const holdsWork = $derived(writer !== null && !ownRefused && typed !== writer.found.answer.body);
+	const writerClosed = $derived(seasonClosed && !holdsWork);
 
 	/** 글쓰기의 시즌이 지난 시즌이다(#293): 읽기 전용. 연 사이 지나면 거절·다시 받기 뒤에 참이 된다 */
-	const writerPast = $derived(writer ? (writerFound()?.season.isPast ?? writer.found.season.isPast) : false);
+	const writerPast = $derived((writer ? (writerFound()?.season.isPast ?? writer.found.season.isPast) : false) && !holdsWork);
 
 	// --- 요청 결과 ---
 	/**
@@ -306,7 +320,9 @@
 			return;
 		}
 		// 글쓰기를 연 사이 시즌이 닫힘: 글쓰기는 닫지 않고 읽기 전용으로 바꾼다(#426, 서버 본문, 쓰던 글은 기기에 남는다)
-		if (code === 'season_closed' && here && !windowHere) {
+		if (code === 'season_closed' && here && (!windowHere || overlay?.fromWriter)) {
+			if (windowHere) closeOverlay();
+			ownRefused = true;
 			// 다시 받지 못해도 그 시즌은 바로 닫힘으로 둔다(글쓰기가 고칠 수 있는 채로 남지 않게)
 			diary.markClosed(writer?.found.season.id ?? seasonId);
 			say(answerMessages.seasonClosedWhileWriting);
@@ -314,7 +330,9 @@
 			return;
 		}
 		// 글쓰기를 연 사이 지난 시즌이 됨(#293): 같은 모양. 쓰던 글은 기기에 남고 다시 보내지 않는다
-		if (code === 'season_past' && here && !windowHere) {
+		if (code === 'season_past' && here && (!windowHere || overlay?.fromWriter)) {
+			if (windowHere) closeOverlay();
+			ownRefused = true;
 			diary.markPast(writer?.found.season.id ?? seasonId);
 			say(answerMessages.pastOnEdit);
 			void reload();
@@ -329,6 +347,10 @@
 		}
 		if (windowHere) closeOverlay();
 		if (here) closeWriter();
+		// 다른 답의 거절: 시즌의 모양은 다시 받지 못해도 바로 둔다
+		const sid = findAnswer(diary.seasons, id)?.season.id ?? seasonId;
+		if (code === 'season_closed') diary.markClosed(sid);
+		if (code === 'season_past') diary.markPast(sid);
 		say(refusalText(code));
 		void reload();
 	}
@@ -352,7 +374,6 @@
 			if (alive) onunauthorized();
 			else {
 				// 떠난 화면은 옮기지 않는다: 세션이 끝난 것만 적고 누른 일의 실패 문장을 그 뒤에 담는다(로그아웃 전에 담은 글은 버려지므로, #454)
-				answerSends.noteLateUnauthorized();
 				markLoggedOut();
 				failed(false);
 			}
@@ -484,7 +505,7 @@
 
 	/** 글쓰기에서 보낸 일이 끝났다: 쓰던 글을 지우고 값을 넣고 시즌 안 화면으로 돌아와 토스트 */
 	async function wroteDone(found: Found, r: { body: string; isPrivate: boolean }, text: string) {
-		await discardSent({ code: DRAFT_CODE, questionId: found.answer.questionId }, r.body);
+		await discardSent({ code: DRAFT_CODE, questionId: found.answer.questionId }, r.body, found.answer.id);
 		diary.patch(found.answer.id, r);
 		// 응답 전에 뒤로 나갔다면(그 사이 다른 답의 글쓰기를 열었을 수 있다) 열린 글쓰기를 닫지 않는다(#454)
 		if (writerFor(found.answer.id)) closeWriter();
@@ -594,7 +615,7 @@
 		title={messages.loadFailedTitle}
 		reason={diary.failure}
 		line={messages.loadFailedLine}
-		onretry={() => void boot(seasonId)}
+		onretry={() => void (diary.season(seasonId) ? reload() : boot(seasonId))}
 	/>
 {:else}
 	<div class="screen surface-paper paper-screen">
@@ -666,6 +687,7 @@
 			closed={writerClosed}
 			past={writerPast}
 			onclose={closeWriter}
+			onbody={(body: string) => (typed = body)}
 			onhang={(body: string) => void hang(body)}
 			onprivate={privateFromWriter}
 			onleaveagain={(body: string) => void leaveAgainFromWriter(body)}

@@ -4,6 +4,7 @@
 //  - 시즌 목록 화면으로 돌아올 때: 시즌 안에서 서버 상태를 바꾼 동작이나 다시 부름이 있었으면(`dirty`) 지금까지 받은 시즌 수 N만큼 처음부터 다시 받는다(받는 동안 옛 목록을 그리지 않고 점을 보인다, #714)
 //    (limit = N을 20–50으로, 50 넘으면 next_cursor로 이어 받음). 없었으면 받은 목록을 그대로 보인다.
 //  - 시즌 안 화면의 다시 부름: 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
+import { SvelteMap } from 'svelte/reactivity';
 import { listTicket, listTicketValid, type ListTicket } from '#lib/api/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 import { answerSends } from '#lib/features/answer/index.js';
@@ -47,8 +48,8 @@ class DiaryStore {
 	 */
 	private ticket: ListTicket | null = null;
 	/** 다이어리 밖(마당)에서 성공한 쓰기의 수와, 시즌마다 그것을 몇 번까지 안 때에 받았는지. 뒤진 시즌은 열 때 다시 받는다(#454) */
-	private writes = 0;
-	private readonly receivedAt = new Map<string, number>();
+	private writes = $state(0);
+	private readonly receivedAt = new SvelteMap<string, number>();
 
 	/** 이 화면에 온 길이 시즌 목록 화면인가(routes가 afterNavigate에서 알린다. 시즌 안 화면 덩어리는 늦게 와서 스스로 알 수 없다) */
 	setFromList(value: boolean): void {
@@ -176,7 +177,9 @@ class DiaryStore {
 		this.moreState = 'idle';
 		const had = this.season(id) !== undefined;
 		const at = this.writes;
-		if (!had && this.status !== 'ready') this.status = 'loading';
+		// 낡은 시즌을 다시 받는다: 옛 값은 그리지 않으니 처음 받을 때처럼 불러오는 중이고, 못 받으면 실패 모양이다
+		const blank = !had || this.outdated(id);
+		if (blank && (had || this.status !== 'ready')) this.status = 'loading';
 		let got: DiarySeason[] = [];
 		let cursor: string | null = null;
 		let found: DiarySeason | undefined;
@@ -186,7 +189,7 @@ class DiaryStore {
 			if (gen !== this.generation) return 'failed';
 			if (res.kind === 'login') return 'login';
 			if (res.kind === 'failed') {
-				if (!had) {
+				if (blank) {
 					this.failure = res.reason;
 					this.status = 'failed';
 				}

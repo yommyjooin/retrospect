@@ -33,9 +33,9 @@ export interface DraftStore {
 	discard(at: DraftAt): Promise<void>;
 	/**
 	 * 남긴 글의 저장분을 지운다(#454): 지우는 순간 기기에 있는 글이 `sent` 중 하나일 때만. 다른 탭이 그사이 쓴 글은 남기고, 이 탭의 옛 메모리는 잊는다.
-	 * 이 탭에서 아직 기기에 적지 못한 새 글이 있으면 아무것도 지우지 않는다. 앞뒤 공백은 떼고 견준다(서버가 다듬어 돌려주므로)
+	 * 이 탭에서 아직 기기에 적지 못한 새 글이 있으면 아무것도 지우지 않는다. `answerId`를 주면 다른 답에 이어 쓴 글은 남긴다. 앞뒤 공백은 떼고 견준다(서버가 다듬어 돌려주므로)
 	 */
-	discardSent(at: DraftAt, sent: string[]): Promise<void>;
+	discardSent(at: DraftAt, sent: string[], answerId?: string): Promise<void>;
 	/** 로그아웃·계정 삭제: draft:*와 iconDraft를 모두 지운다. seen:*는 남긴다. */
 	clearAll(): Promise<void>;
 	/**
@@ -188,9 +188,11 @@ export function createDraftStore(deps: {
 			forget(key);
 			await removeQuietly(key);
 		},
-		async discardSent(at, sent) {
+		async discardSent(at, sent, answerId) {
 			const key = keyOf(at);
-			const isSent = (d: Draft) => sent.some((b) => d.body.trim() === b.trim());
+			// 그사이 다른 답(지워지고 새로 생긴 답)의 글이 된 칸은 글이 같아도 남긴다
+			const sameAnswer = (d: Draft) => answerId === undefined || d.baseAnswerId === null || d.baseAnswerId === answerId;
+			const isSent = (d: Draft) => sameAnswer(d) && sent.some((b) => d.body.trim() === b.trim());
 			let device: Draft | null;
 			try {
 				device = await storage.get(key);
