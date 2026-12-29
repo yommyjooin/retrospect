@@ -866,7 +866,23 @@
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
 	let readTab = $state<'questions' | 'people'>('questions');
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.contribute);
+	/** 로그인 시트가 떠 있고 글쓰기가 없는데 로그인이 꺼졌다: 그 아래 읽기 시트·넘겨보기는 닫고, 로그인 시트를 닫으면 마당이다(PM 12-30) */
+	let droppedUnderLogin = $state(false);
+	const sheetOpen = $derived(
+		!droppedUnderLogin && page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.contribute
+	);
+	$effect(() => {
+		const login = page.state.login;
+		const status = auth.status;
+		untrack(() => {
+			if (!droppedUnderLogin) return;
+			if (status === 'in') droppedUnderLogin = false;
+			else if (login === undefined) {
+				droppedUnderLogin = false;
+				backToYard();
+			}
+		});
+	});
 
 	function openSheet() {
 		restoreContribute = false;
@@ -903,7 +919,11 @@
 		untrack(() => {
 			// 로그인이 꺼진 것(id 없음)만으로는 비우지 않는다: 그 일은 로그아웃 모습이 정한다. 다른 계정이 되면 비운다
 			if (id === null) return;
-			if (draftOwner !== null && id !== draftOwner) resetListDraft(listDraft);
+			if (draftOwner !== null && id !== draftOwner) {
+				resetListDraft(listDraft);
+				// 로그인이 풀린 채 남겨 둔 목록이 다른 계정의 로그인을 만났다(PM 12-30): 닫는다
+				if (page.state.contribute) backToYard();
+			}
 			draftOwner = id;
 		});
 	});
@@ -911,11 +931,14 @@
 	const listTyped = () =>
 		season !== null && lastViewer !== null && hasTypedText(listDraft, participantRows(season.questions, lastViewer.questionMeta));
 	/** 로그인이 꺼진 뒤에도 쓰는 칸이 열려 있으면 그 목록을 그대로 그린다(계약 13, PM 12-30). 요약은 그때 비므로 마지막 것을 쓴다 */
-	let lastViewer = $state.raw<typeof viewer>(null);
+	let lastSeen = $state.raw<{ viewer: NonNullable<typeof viewer>; user: string | null } | null>(null);
 	$effect(() => {
-		if (viewer !== null) lastViewer = viewer;
+		const v = viewer;
+		if (v !== null) lastSeen = { viewer: v, user: untrack(() => auth.userId) };
 	});
-	const listViewer = $derived(viewer ?? (auth.status === 'out' && (listDraft.addZone !== null || listDraft.openId !== null) ? lastViewer : null));
+	// 다른 계정이 확인되면 앞 계정의 것은 쓰지 않는다. 확인 전(id 없음)에는 둔다
+	const lastViewer = $derived(lastSeen !== null && (auth.userId === null || auth.userId === lastSeen.user) ? lastSeen.viewer : null);
+	const listViewer = $derived(viewer ?? (listDraft.addZone !== null || listDraft.openId !== null ? lastViewer : null));
 	const contributeOpen = $derived(!staleLayers && page.state.contribute === true && !revealed && season !== null && listViewer !== null);
 	const contributeRows = $derived(season && listViewer ? participantRows(season.questions, listViewer.questionMeta) : []);
 	const contributeLine = $derived.by(() => {
@@ -2257,7 +2280,7 @@
 		void replaceLayer({ sheet: { id: SHEET_ID, size: 'base' } }, 'sheet');
 	}
 
-	const flipOpen = $derived(!staleLayers && page.state.flip !== undefined && canRead);
+	const flipOpen = $derived(!staleLayers && !droppedUnderLogin && page.state.flip !== undefined && canRead);
 	/**
 	 * 연출 칸을 넘겨보기로 바꿔 끼운 직후다(`readMixed`): 연출 동안 읽기 시트는 그려지지 않았다. 시트가 넘겨보기와 같은 때 새로 그려지면 `Sheet`가 옆 요소인 넘겨보기를 inert로 막으므로
 	 * 넘겨보기가 열려 있는 동안 시트를 그리지 않는다(닫히면 시트가 그려진다). 넘겨보기 기록이 없으면 이 값은 시트를 숨기지 않고, 넘겨보기가 한 번 열렸다 닫히면 꺼진다
@@ -2531,9 +2554,25 @@
 	function showLoggedOutLook(fromOtherTab: boolean) {
 		center = null;
 		firstReveal = false;
-		if (!fromOtherTab && contributeOpen && listTyped()) return;
+		// 질문 칸에 쓰던 글이 있으면 다른 탭의 로그아웃도 401과 같다: 목록과 글이 남는다
+		if (contributeOpen && listTyped()) return;
 		resetListDraft(listDraft);
-		if (!fromOtherTab && (actionInFlight || auth.outByAction)) return;
+		if (fromOtherTab) return closeForLogout();
+		if (page.state.login !== undefined && !writerOpen) {
+			droppedUnderLogin = true;
+			return;
+		}
+		// 글쓰기가 열려 있거나 남기기가 도는 중이면 어느 요청의 401이든 그대로 둔다
+		if (auth.outByAction || holdsAnswer()) return;
+		closeForLogout();
+	}
+
+	/** 지킬 답 글이 있다: 글쓰기가 열려 있거나 남기기가 도는 중 */
+	const holdsAnswer = () => actionInFlight || writerOpen;
+
+	/** 닫은 넘겨보기의 한마디 요청이 뒤늦게 401로 로그인을 껐다: 첫 주소로 가지 않고 마당이 로그인 전 모습이 된다 */
+	function takeOverLogout() {
+		if (holdsAnswer() || (contributeOpen && listTyped())) return;
 		closeForLogout();
 	}
 
@@ -2750,6 +2789,7 @@
 		<QuestionList
 			rows={contributeRows}
 			open={listViewer.contribute.canContribute}
+			signedOut={auth.status !== 'in'}
 			topLine={contributeLine}
 			draft={listDraft}
 			onback={() => history.back()}
@@ -2760,6 +2800,7 @@
 	{/if}
 	{#if flipOpen && page.state.flip}
 		<AnswerFlip
+			onlogoutafterclose={takeOverLogout}
 			mode={page.state.flip.mode}
 			target={page.state.flip.target}
 			start={page.state.flip.start}

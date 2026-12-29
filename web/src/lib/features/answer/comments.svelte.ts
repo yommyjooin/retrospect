@@ -62,6 +62,9 @@ export class CardComments {
 		private readonly account: AccountBinding
 	) {}
 
+	/** 이 카드의 화면을 사람이 닫았다(넘겨보기 닫기). 있으면 401은 첫 주소 대신 이것을 부른다(계약 15, PM 12-30) */
+	whenLeft: (() => void) | null = null;
+
 	/** 보이는 목록: 답 주인에게는 숨기지 않은 것만, 그 밖에는 서버가 준 그대로 */
 	readonly shown = $derived(this.items.filter((c) => c.is_hidden !== true));
 	readonly hidden = $derived(this.items.filter((c) => c.is_hidden === true));
@@ -132,6 +135,7 @@ export class CardComments {
 	 */
 	private expire(epoch: number, ended: boolean): void {
 		if (epoch !== sessionEpoch() || !ended) return;
+		if (this.whenLeft) return this.whenLeft();
 		this.deleting = null;
 		this.deleteError = null;
 		this.draft = '';
