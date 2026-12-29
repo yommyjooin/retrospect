@@ -99,3 +99,15 @@ describe('남긴 글의 기기 저장분 지우기(#454)', () => {
 		expect((await (await drafts()).load(at))?.body).toBe('저장하지 못한 새 글');
 	});
 });
+
+describe('다른 답에 이어 쓴 글(#454)', () => {
+	it('보낸 글과 같아도 다른 답의 저장분은 지우지 않고, 같은 답의 것은 지운다', async () => {
+		const s = await drafts();
+		s.edit({ ...draft('보낸 글'), baseAnswerId: 'new-answer' });
+		await s.flush();
+		await discardSent(at, '보낸 글', 'old-answer');
+		expect(onDevice()).toBe('보낸 글');
+		await discardSent(at, '보낸 글', 'new-answer');
+		expect(onDevice()).toBeUndefined();
+	});
+});
