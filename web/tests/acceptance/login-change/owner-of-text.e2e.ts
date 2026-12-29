@@ -701,7 +701,7 @@ for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
     await settle(t.a, t.tracker);
     expectStillInTheYard(t, seen);
     await expect(myAnswerTextBox(t.a)).toBeVisible();
-    await expect(myAnswerTextBox(t.a)).toContainText(ofA.body);
+    await expect(myAnswerTextBox(t.a)).toHaveValue(ofA.body);
   });
 }
 
@@ -715,6 +715,6 @@ test("delete_check_401_then_closing_the_login_sheet_stays_on_the_answer_and_dele
   await settle(t.a, t.tracker);
   expectStillInTheYard(t, seen);
   await expect(myAnswerTextBox(t.a)).toBeVisible();
-  await expect(myAnswerTextBox(t.a)).toContainText(ofA.body);
+  await expect(myAnswerTextBox(t.a)).toHaveValue(ofA.body);
   await expect(t.a.getByText("이 답을 지울까요?")).toHaveCount(0);
 });
