@@ -1,27 +1,31 @@
 #!/usr/bin/env python3
 """검수를 부르기 전에 빠진 것을 한 번에 찾는다(#883).
 
-쓰는 법: python3 scripts/precheck.py [--repo 작업폴더]
+쓰는 법: python3 scripts/precheck.py [--repo 작업폴더] [--base 기준]
+쌓은 브랜치는 --base에 앞 브랜치를 준다. 없으면 origin/main이다.
 종료 코드: 0 모두 통과, 1 어긋난 것이 있음, 2 확인하지 못한 것만 있음(통과가 아니다).
 
 읽기만 한다. fetch하지 않고, 레포 파일과 git 객체를 만들지 않는다. 임시 파일은 임시 폴더에 둔다.
-`origin/main`과의 공통 조상 뒤에 HEAD가 바꾼 파일을 본다. 커밋하지 않은 변경은 5번이 알린다.
+기준과의 공통 조상 뒤에 HEAD가 바꾼 파일을 본다. 커밋하지 않은 변경은 5번이 알린다.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
+import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-_BASE = "origin/main"
+_DEFAULT_BASE = "origin/main"
 _BUDGET_SECONDS = 55.0
 
 _OK, _FAIL, _UNKNOWN, _SKIP = "통과", "실패", "확인 못 함", "해당 없음"
@@ -45,21 +49,25 @@ class _Unchecked(Exception):
 
 
 class _Repo:
-    def __init__(self, path: str) -> None:
+    def __init__(self, path: str, base: str) -> None:
         self.deadline = time.monotonic() + _BUDGET_SECONDS
         self.root = Path(self.run(["git", "rev-parse", "--show-toplevel"], cwd=Path(path)).strip())
+        self.base = base
         try:
-            self.base_sha = self.git("rev-parse", "--verify", f"{_BASE}^{{commit}}").strip()
+            self.base_sha = self.git(
+                "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}"
+            ).strip()
             self.merge_base = self.git("merge-base", self.base_sha, "HEAD").strip()
         except _Unchecked as error:
             raise _Unchecked(
-                f"{_BASE}을 찾지 못했다. git fetch origin 뒤에 다시 돌린다\n{error}"
+                f"기준 {base}을(를) 찾지 못했다. git fetch origin 뒤에 다시 돌리거나 "
+                f"--base를 확인한다\n{error}"
             ) from None
         # (상태, 경로). 이름 바꾸기는 지움+더함으로 본다(새 경로도 목록에 있어야 한다).
         fields = self.git(
             "diff", "--name-status", "--no-renames", "-z", self.merge_base, "HEAD"
         ).split("\0")
-        self.changes = list(zip(fields[0::2], fields[1::2], strict=False))
+        self.changes = list(zip(fields[0::2], fields[1::2]))  # noqa: B905 - 3.9에서도 돈다
 
     def run(
         self,
@@ -84,22 +92,13 @@ class _Repo:
         if left <= 0:
             raise _Unchecked(f"시간 {_BUDGET_SECONDS:.0f}초를 넘겨 돌리지 않았다: {name}")
         try:
-            done = subprocess.run(  # noqa: S603 - 셸 없이, 명령은 이 파일이 정한다
-                command,
-                cwd=cwd or self.root,
-                env={**os.environ, **(env or {})},
-                capture_output=True,
-                text=True,
-                errors="replace",
-                stdin=subprocess.DEVNULL,
-                timeout=left,
-            )
+            done = _run_group(command, cwd or self.root, {**os.environ, **(env or {})}, left)
         except subprocess.TimeoutExpired:
             raise _Unchecked(f"시간 안에 끝나지 않았다: {name}") from None
         except OSError as error:
             raise _Unchecked(f"실행하지 못했다: {name} ({error})") from None
         if done.returncode not in ok:
-            raise _Unchecked(f"명령 실패(종료 {done.returncode}): {name}\n{_tail(done)}")
+            raise _Unchecked(f"명령 실패(종료 {done.returncode}): {name}\n{_failure(done)}")
         return done
 
     def git(self, *args: str) -> str:
@@ -115,15 +114,77 @@ class _Repo:
         return [p for status, p in self.changes if status == "A" and re.fullmatch(pattern, p)]
 
 
+def _run_group(
+    command: list[str], cwd: Path, env: dict[str, str], timeout: float
+) -> subprocess.CompletedProcess[str]:
+    """명령을 새 프로세스 그룹으로 돌린다. 시간이 넘거나 끊기면 손자까지 그룹째 멈춘다."""
+    process = subprocess.Popen(  # noqa: S603 - 셸 없이, 명령은 이 파일이 정한다
+        command,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        start_new_session=True,
+    )
+    try:
+        out, err = process.communicate(timeout=timeout)
+    except BaseException:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        raise
+    return subprocess.CompletedProcess(command, process.returncode, out, err)
+
+
+def _failure(done: subprocess.CompletedProcess[str]) -> str:
+    """출력 끝부분. 그 앞에 파이썬 오류 줄이 있으면 함께 보인다(node의 긴 출력에 밀린다)."""
+    tail = _tail(done)
+    causes = [
+        line
+        for line in (done.stdout + done.stderr).splitlines()
+        if re.match(r"[A-Za-z_][\w.]*(Error|Exception): ", line) and line not in tail
+    ]
+    return "\n".join([*causes[-3:], tail])
+
+
 def _tail(done: subprocess.CompletedProcess[str], lines: int = 12) -> str:
     return "\n".join((done.stdout + done.stderr).strip().splitlines()[-lines:])
 
 
 def _check_note(repo: _Repo) -> tuple[str, str]:
-    notes = [p for p in repo.added(r"progress/[^/]+\.md") if p != "progress/README.md"]
-    if notes:
-        return _OK, ", ".join(notes)
-    return _FAIL, "이 브랜치의 새 노트가 없다. progress/README.md 양식으로 새 파일을 커밋한다"
+    # 이름만 바꾼 옛 노트는 내용(blob)이 기준에 이미 있어 새 노트로 치지 않는다.
+    old = {
+        line.split()[2]
+        for line in repo.git("ls-tree", "-r", repo.merge_base, "--", "progress").splitlines()
+    }
+    found, rejected = [], []
+    for path in repo.added(r"progress/[^/]+\.md"):
+        if path == "progress/README.md":
+            continue
+        if not (repo.show(path) or "").strip():
+            rejected.append(f"빈 노트: {path}")
+        elif repo.git("rev-parse", f"HEAD:{path}").strip() in old:
+            rejected.append(f"옛 노트의 이름만 바꿨다: {path}")
+        else:
+            origin = repo.git(
+                "log",
+                "-1",
+                "--no-show-signature",
+                "--no-renames",
+                "--diff-filter=A",
+                "--format=%h %s",
+                f"{repo.merge_base}..HEAD",
+                "--",
+                path,
+            ).strip()
+            found.append(f"{path} (더한 커밋 {origin or '모름'})")
+    if found:
+        return _OK, "\n".join(found)
+    problem = "이 브랜치의 새 노트가 없다. progress/README.md 양식으로 새 파일을 커밋한다"
+    return _FAIL, "\n".join([problem, *rejected])
 
 
 def _check_api_types(repo: _Repo) -> tuple[str, str]:
@@ -222,30 +283,39 @@ def _ci_steps_failure(repo: _Repo) -> str | None:
 
 def _check_e2e_list(repo: _Repo) -> tuple[str, str]:
     new = repo.added(r"web/tests/acceptance/.+\.e2e\.ts")
+    e2e = [(st, p) for st, p in repo.changes if re.fullmatch(r"web/tests/.+\.e2e\.ts", p)]
     touched = {p for _, p in repo.changes} & {_CI_YML, _CI_STEPS_TEST}
-    if not new and not touched:
-        return _SKIP, "새 인수 e2e도, CI 목록 변경도 없다"
+    if not e2e and not touched:
+        return _SKIP, "e2e 파일과 CI 목록이 바뀌지 않았다"
 
-    ci = repo.show(_CI_YML) or ""
-    listed = _ci_listed(ci)
-    missing = [p for p in new if p.removeprefix("web/tests/") not in listed]
+    listed = _ci_listed(repo.show(_CI_YML) or "")
+    present = set(repo.git("ls-tree", "-r", "--name-only", "HEAD", "--", "web/tests").splitlines())
     problems = []
+    missing = [p for p in new if p.removeprefix("web/tests/") not in listed]
     if missing:
         problems.append(
             f"{_CI_YML}의 확인 목록에 없다(ci-steps.test.ts의 기대 목록에도 더한다)\n"
             + "\n".join(f"  {p}" for p in missing)
         )
-    try:
-        failure = _ci_steps_failure(repo)
-        if failure is not None:
-            problems.append(f"ci-steps.test.ts 실패\n{failure}")
-    except _Unchecked as error:
-        if not problems:
-            raise
-        problems.append(str(error))
+    gone = sorted(p for p in listed if f"web/tests/{p}" not in present)
+    if gone:
+        problems.append(
+            f"{_CI_YML}의 확인 목록에 있는데 파일이 없다(목록과 ci-steps.test.ts에서 지운다)\n"
+            + "\n".join(f"  web/tests/{p}" for p in gone)
+        )
+    # 내용만 고친 e2e는 목록에 닿지 않는다. 더하거나 지웠거나 목록을 고쳤을 때만 부른다.
+    if touched or any(status in ("A", "D") for status, _ in e2e):
+        try:
+            failure = _ci_steps_failure(repo)
+            if failure is not None:
+                problems.append(f"ci-steps.test.ts 실패\n{failure}")
+        except _Unchecked as error:
+            if not problems:
+                raise
+            problems.append(str(error))
     if problems:
         return _FAIL, "\n".join(problems)
-    return _OK, f"새 인수 e2e {len(new)}개가 목록에 있고 ci-steps.test.ts가 통과한다"
+    return _OK, f"새 인수 e2e {len(new)}개가 목록에 있고, 목록의 파일이 모두 있다"
 
 
 def _check_migrations(repo: _Repo) -> tuple[str, str]:
@@ -254,7 +324,7 @@ def _check_migrations(repo: _Repo) -> tuple[str, str]:
         return _SKIP, "새 마이그레이션이 없다"
     deploy = repo.show("docs/ops/deploy.md") or ""
     numbers = [Path(p).name.split("_", 1)[0] for p in new]
-    missing = [n for n in numbers if not re.search(rf"(?<![0-9A-Za-z]){n}(?![0-9A-Za-z])", deploy)]
+    missing = [n for n in numbers if not re.search(rf"(?<![0-9A-Za-z#]){n}(?![0-9A-Za-z])", deploy)]
     if missing:
         return _FAIL, f"docs/ops/deploy.md에 리비전 {', '.join(missing)}의 배포 절차가 없다"
     return _OK, f"리비전 {', '.join(numbers)}이 deploy.md에 있다"
@@ -262,7 +332,9 @@ def _check_migrations(repo: _Repo) -> tuple[str, str]:
 
 def _check_tree_and_merge(repo: _Repo) -> tuple[str, str]:
     problems = []
-    dirty = repo.run(["git", "--no-optional-locks", "status", "--porcelain"]).splitlines()
+    dirty = repo.run(
+        ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"]
+    ).splitlines()
     if dirty:
         shown = "\n".join(f"  {line}" for line in dirty[:10])
         problems.append(f"커밋하지 않은 것 {len(dirty)}개\n{shown}")
@@ -286,10 +358,10 @@ def _check_tree_and_merge(repo: _Repo) -> tuple[str, str]:
         )
     if done.returncode:
         files = [name for name in done.stdout.split("\0")[1:] if name]
-        problems.append(f"{_BASE}과 충돌한다\n" + "\n".join(f"  {name}" for name in files))
+        problems.append(f"{repo.base}과(와) 충돌한다\n" + "\n".join(f"  {name}" for name in files))
     if problems:
         return _FAIL, "\n".join(problems)
-    return _OK, f"작업 폴더가 깨끗하고 {_BASE}과 충돌 없이 합쳐진다"
+    return _OK, f"작업 폴더가 깨끗하고 {repo.base}과(와) 충돌 없이 합쳐진다"
 
 
 def _repeat_command(repo: _Repo) -> str | None:
@@ -302,38 +374,51 @@ def _repeat_command(repo: _Repo) -> str | None:
         branch = "<브랜치>"
     paths = " ".join(p.removeprefix("web/") for p in new)
     lines = ["새 e2e 10번 되풀이(이 명령은 돌리지 않는다. push한 뒤 직접 돌린다):"]
-    if not repo.git(
-        "ls-tree", "--name-only", repo.base_sha, "--", ".github/workflows/e2e-pick.yml"
-    ):
-        lines.append(f"  (e2e-pick.yml이 아직 {_BASE}에 없다. #882 머지 뒤에 쓴다)")
-    lines.append(f'  gh workflow run e2e-pick.yml -f ref={branch} -f paths="{paths}" -f repeat=10')
+    workflow = ".github/workflows/e2e-pick.yml"
+    # workflow_dispatch는 기본 브랜치에 워크플로가 있어야 한다. 쌓은 브랜치여도 origin/main을 본다.
+    main_has = repo.result(["git", "cat-file", "-e", f"{_DEFAULT_BASE}:{workflow}"], ok=(0, 1, 128))
+    if main_has.returncode:
+        lines.append(f"  (e2e-pick.yml이 아직 {_DEFAULT_BASE}에 없다. #882 머지 뒤에 쓴다)")
+    ref = branch if branch == "<브랜치>" else shlex.quote(branch)
+    lines.append(
+        f"  gh workflow run e2e-pick.yml -f ref={ref} -f paths={shlex.quote(paths)} -f repeat=10"
+    )
     return "\n".join(lines)
 
 
 _CHECKS = (
     ("1 progress 노트", _check_note),
+    ("5 깨끗함·합침", _check_tree_and_merge),
+    # 2번은 느리거나 멈출 수 있어 5번 뒤에 둔다.
     ("2 API 타입", _check_api_types),
     ("3 CI e2e 목록", _check_e2e_list),
     ("4 배포 절차 줄", _check_migrations),
-    ("5 깨끗함·합침", _check_tree_and_merge),
 )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="검수 전 점검(#883)")
     parser.add_argument("--repo", default=".", help="점검할 작업 폴더(기본: 지금 폴더)")
+    parser.add_argument(
+        "--base",
+        default=_DEFAULT_BASE,
+        help="견줄 기준(기본: origin/main). 쌓은 브랜치는 앞 브랜치",
+    )
     options = parser.parse_args(argv)
     started = time.monotonic()
 
     try:
-        repo = _Repo(options.repo)
-        base = repo.git("log", "-1", "--format=%h %cd", "--date=iso-local", repo.base_sha).strip()
+        repo = _Repo(options.repo, options.base)
+        base = repo.git(
+            "log", "-1", "--no-show-signature", "--format=%h %cd", "--date=iso-local", repo.base_sha
+        ).strip()
         head = repo.git("rev-parse", "--short", "HEAD").strip()
     except _Unchecked as error:
         print(f"[{_UNKNOWN}] {error}")
         return 2
     print(f"검수 전 점검: {repo.root} (HEAD {head})")
-    print(f"기준: {_BASE} {base} (fetch하지 않는다. 오래됐으면 git fetch origin)\n")
+    print(f"기준: {repo.base} {base} (fetch하지 않는다. 오래됐으면 git fetch origin)")
+    print(f"바뀐 파일은 공통 조상 {repo.merge_base[:8]} 뒤의 것 {len(repo.changes)}개를 봤다\n")
 
     states = []
     for title, check in _CHECKS:
