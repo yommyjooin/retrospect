@@ -86,14 +86,15 @@ _OWNED_OR_LEFT: Final = """(s.owner_user_id = :me OR EXISTS (
 _NOT_DISMISSED_SEASON: Final = """NOT EXISTS (SELECT 1 FROM notice_season_dismissals d
     WHERE d.user_id = :me AND d.season_id = s.id AND d.kind = 'revealed')"""
 
+# 90일은 2,160시간이다. `'90 days'`는 DB 시간대의 서머타임에 따라 1시간 달라진다.
 _LIST_CUT: Final = """o AS MATERIALIZED (
   SELECT greatest(coalesce(notices_cleared_through, '-infinity'),
-                  :now - interval '90 days') AS cut
+                  :now - interval '2160 hours') AS cut
     FROM users WHERE id = :me)"""
 
 _DOT_SINCE: Final = """(SELECT greatest(coalesce(u.notices_opened_at, '-infinity'),
                  coalesce(u.notices_cleared_through, '-infinity'),
-                 :now - interval '90 days') FROM users u WHERE u.id = :me)"""
+                 :now - interval '2160 hours') FROM users u WHERE u.id = :me)"""
 
 
 def _candidates(since: str) -> str:

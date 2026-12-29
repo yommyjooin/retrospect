@@ -231,3 +231,27 @@ async def test_an_author_deleted_between_the_reads_drops_only_that_row(
         items = (await service.list_notices(s, me, T0 + timedelta(days=1)))["items"]
 
     assert [r["author_nickname"] for r in items if r["kind"] == "comment"] == ["stays"]
+
+
+@pytest.mark.parametrize(
+    "now",
+    [datetime(2031, 4, 1, tzinfo=UTC), datetime(2031, 12, 1, tzinfo=UTC)],
+    ids=["across-spring-forward", "across-fall-back"],
+)
+async def test_90_days_are_2160_hours_in_a_time_zone_with_summer_time(
+    sm: SM, now: datetime
+) -> None:
+    me = await _user(sm, "me")
+    edge = now - timedelta(hours=2160)
+    async with sm.begin() as s:
+        inside = Season(owner_user_id=me, title="in", reveal_at=edge + US)
+        s.add_all([inside, Season(owner_user_id=me, title="out", reveal_at=edge)])
+
+    async with sm.begin() as s:
+        await s.execute(text("SET LOCAL timezone = 'America/New_York'"))
+        items = (await service.list_notices(s, me, now))["items"]
+        assert [r["season_title"] for r in items] == ["in"]
+        assert await service.has_new_notice(s, me, now) is True
+        await s.delete(await s.get_one(Season, inside.id))
+        await s.flush()
+        assert await service.has_new_notice(s, me, now) is False
