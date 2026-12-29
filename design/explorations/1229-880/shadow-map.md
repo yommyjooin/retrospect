@@ -120,8 +120,90 @@ Stardew Valley 그림은 작아서 그림자를 판별하지 못했다. 넣지 �
 - 닌텐도 본체 화면, 다꾸 앱.
 - 실제 기기에서의 모양과 성능.
 
-## 대표가 고를 것
+## 확정 (12-30)
 
-**종이 위에 뜨는 것(메뉴, 팝오버, 토스트, 끄는 줄)을 번지는 그림자로 바꿀까?** 추천: 바꾼다. 안 바꾸면 이 넷도 `0 2px 0`이다.
+대표 원문: "그림자는 추천대로". 위 자리별 표가 그대로 확정이다. `docs/design/system.md` 3-1절에 반영했다(12-30). 선 두께·글자·여백(12-29 대표 "b가 훨씬 낫네")도 함께 반영했다.
 
-고르면 `docs/design/system.md` 3절의 "그림자는 두 단계뿐이다"(12-22)를 세 종류로 고쳐야 한다. 확인 창·잠긴 아지트 카드의 "없음"과 머리 띠의 1px 선도 그때 함께 반영한다.
+## 구현 차례
+
+**앱과 `a4-base.css`는 아직 앞 값이다.** #834, #870, #454가 합쳐진 뒤 frontend-dev가 한다. 줄 번호는 2026-12-30의 `design/ui-density`(origin/main을 합침) 기준이다. 세 PR 뒤에 다시 센다. 경로의 `lib/`는 `web/src/lib/`다.
+
+### 1. 인수 시험 먼저 (test-designer)
+
+아래 "바뀌는 시험"은 앞 값을 잰다. 구현 에이전트는 고치지 않는다. 시험 PR에 `acceptance-change` 라벨이 필요하다.
+
+### 2. 토큰
+
+`design/current/a4-base.css`(designer)와 `lib/ui/tokens.css`(frontend-dev)를 **한 PR에서 같은 값**으로 고친다. `web/tests/rules/tokens-match.test.ts`가 본다.
+
+| 토큰 | 값 | 자리 |
+|---|---|---|
+| `--bw` (새) | `1px` | 첫 커밋은 `2px`로 만들고 자리를 바꾼 뒤 `1px`로. 화면 변화를 한 커밋에 모은다 |
+| `--shadow` | `0 2px 0 var(--ink)` (그대로) | `tokens.css:35`, `a4-base.css:15` |
+| `--shadow-float` (새) | `0 6px 20px rgb(20 20 20 / .22)` | 같은 줄 곁 |
+| `--fs-screen` (새) | `24px` | `--t-screen`이 쓴다. `--fs-6` 26은 `--t-code` |
+| `--t-row`, `--t-label` | 굵기 400 | |
+| `--t-input` | `--fs-3` | `--t-read`는 `--fs-4` 그대로 |
+| `--input-h` | `52px` | |
+
+`a4-base.css`에는 토큰 말고 직접 쓴 `2px` 테두리(`.card`, `.btn`, `.tile`, `.sheet`, `.tabs`, `.chip`, `.avatar`, `.toolbar`)와 `.card`의 `box-shadow`도 있다. 아바타는 그대로, 나머지 선은 `--bw`, `.card` 그림자는 없앤다.
+
+### 3. 그림자 자리
+
+| 자리 | 파일:줄 | 할 일 |
+|---|---|---|
+| 토스트 | `lib/ui/Toast.svelte:47`, `lib/features/season/CodeEntry.svelte:166` | `--shadow-float` |
+| 되돌리기 토스트 | `lib/ui/ActionToast.svelte:114` | `--shadow-float` |
+| ⋯ 메뉴 | `lib/features/diary/AnswerMenu.svelte:351` | `--shadow-float` |
+| 달력·시각 | `lib/features/season/CalendarPopover.svelte:163`, `TimeListPopover.svelte:121` | `--shadow-float` |
+| 끌어 옮기는 줄 | `lib/features/season/QuestionRows.svelte:864`, `lib/features/azit/BubbleSheet.svelte:420` | `--shadow-float` |
+| 확인 창 | `lib/ui/ConfirmWindow.svelte:122` | 지운다 |
+| 잠긴 아지트 카드 | `lib/features/azit/LockedAzit.svelte:130` | 지운다 |
+| 머리 띠 | `lib/features/azit/SeasonHead.svelte:88` | `0 1px 0 var(--ink)` |
+
+**그대로 두는 곳:** `lib/features/azit/SpeechBubble.svelte:300`, `lib/features/season/SeasonTab.svelte:306`, `lib/features/yard/Yard.svelte:356`·`:417`, `RevealedYard.svelte:538`·`:547`·`:609`, `RevealStage.svelte:575`·`:614`, `Tour.svelte:166`, `OrnamentBall.svelte:35`·`:43`, `lib/features/answer/AnswerFlip.svelte:467`, `AnswerPage.svelte:234`, `ReadSheet.svelte:650`, `lib/ui/BoxedInput.svelte:214`, `lib/ui/button.css`와 `global.css`의 `--btn-shadow`, 글자 그림자(`--title-shadow`, `PixelIcon.svelte:81`, `YardTop.svelte:105`), `Room.svelte:284`.
+
+### 4. 선, 글자, 여백
+
+- 테두리: `2px`·`1.5px`를 직접 쓴 줄이 지금 약 160줄이다. 바꿀 곳과 바꾸지 않을 곳은 `1229-880.md` "2px를 직접 쓴 곳"(그림, 얼굴, 초점, 점선, 소인은 그대로). `set-card-art`의 2px 그림 테두리도 그대로다.
+- 토스트를 `--t-note`로: `Toast.svelte:46`, `ActionToast.svelte:113`, `CodeEntry.svelte:165`. 안쪽 8 16.
+- 말풍선 글을 `--t-note`로, 600을 없앰, 모서리 `--r`: `SpeechBubble.svelte`, `SeasonTab.svelte:304`, `Yard.svelte`, `RevealedYard.svelte`, `Tour.svelte`의 말풍선.
+- 질문 카드 글을 `--t-body`로: `QuestionRows.svelte:820`(카드)과 `:900`(그 카드를 고치는 칸. 둘이 같은 모양이어야 한다).
+- 시즌 머리 `h1` 24를 `--t-scene`으로: `SeasonHead.svelte`.
+- **`--t-label`이 400이 되므로 700을 직접 줄 곳:** 말풍선 단추 `Tour.svelte:251`·`:259`("다음"만 700, "건너뛰기"는 400), 말하는 이 줄 `InviteBubbleText.svelte:18`, 그 밖에 `--t-label`을 단추에 쓰는 줄(도구 알약)을 `grep -rn -- '--t-label' web/src`로 하나씩 본다.
+- 여백: 묶음 위 20, 질문 카드 48·8, 첫 화면 상자 16.
+
+### 5. 확인
+
+390, 320, 200%, 1280. 실제 아이폰 Safari에서 1px 선과 뜸.
+
+### 바뀌는 시험 (고치지 않았다. `web/tests/acceptance/` 기준)
+
+| 파일 | 지금 재는 것 | 바뀌면 |
+|---|---|---|
+| `button-rules/floating.e2e.ts`, `measure.ts:335,507` | 메뉴·확인 창·토스트·팝오버의 그림자가 `0 2px 0` | 실패. 뜸/없음으로 |
+| `button-rules/shadow.e2e.ts:32` | 그림자는 없음 또는 2px 둘뿐 | 뜸이 있는 화면에서 실패 |
+| `button-rules/measure.ts:388` | 윗선 1.5px 이상만 단추로 센다 | **1px이면 아무것도 안 재고 통과할 수 있다** |
+| `button-rules/size-and-sheet.e2e.ts:59` | 1.5px 미만 선은 뺀다 | 위와 같다 |
+| `button-rules/input-height.e2e.ts:63, 129-189` | 선 1.5px 이상, 높이 56 | 칸을 못 찾음. 52 |
+| `ui/field.test.ts:191` | 화면 제목 26px | 24 |
+| `tab-title/tab-title.e2e.ts:115` | 26이 아님 | 통과하지만 뜻이 없어진다(24를 보게) |
+| `account-delete/look.e2e.ts:267, 419, 458, 687` | 2px 테두리 | 실패 |
+| `season-view/list-card.e2e.ts:320` | 카드 선 2px | 실패 |
+| `azit-layout/mine.e2e.ts:306` | 위아래 선 2px 이상인 칸 | 실패 |
+| `azit-layout/season-band.e2e.ts:137, 254` | 머리 아래 2px 선 | 1px |
+| `feedback-730/write-pill-2a.e2e.ts:60-61` | "쓰기" 알약 14 / 700 | B는 칩 굵기 400. **아래 어긋남 참고** |
+| `invite-after-reveal/bubble-body.e2e.ts:272-273`, `tour-buttons/tour-buttons.e2e.ts:114-128` | 말하는 이 줄·"다음" 700 14 | 위 4절대로 700을 직접 주면 통과 |
+
+그대로 통과할 것: `azit-bubble/shadow.e2e.ts`(말풍선 턱 2px), `flow-04/pixel-icons.e2e.ts`(글자 그림자), `set-card-art`(그림 테두리), `ui/sheet.test.ts:221`(시트 제목 18/700), `feedback-737/people-row-spacing.e2e.ts:214`(사람 줄 56·72는 안 바꿈). 위 목록은 검색으로 찾았고 시험을 돌려 확인하지 않았다.
+
+## 어긋나는 값 (구현 전에 정할 것)
+
+1. **"쓰기" 알약 굵기.** B 표는 "칩·알약(쓰기) 400", 12-23 #730 알약 2A의 시험은 14/700. system.md에는 "단추 글자는 700"과 "칩은 400"이 함께 있다. 내 추천: "쓰기"는 누르는 것이라 700 유지.
+2. **말풍선 안쪽 여백.** system.md 2·10절은 12 16, `1229-880.md` 부품 표는 10 12, 5-1 둘러보기 말풍선은 12 14 10. 10절은 12 16 그대로 뒀다.
+3. **말풍선 최소 폭 148**은 테두리 4를 더한 값이다. 1px이면 146이 되지만 148을 그대로 뒀다.
+
+## 다른 시안에 미치는 것 (시안은 고치지 않았다)
+
+- #872 알림(`1228-872/`): 선 2px는 1px, 토스트(`.toast`·`.toast2`·`.tst`)는 14/400 + 뜸, 되돌리기(`.undo`)와 막 없이 뜬 권한 묻기(`.ask.float`)는 턱에서 뜸.
+- #871 함께 읽기(`1228-871/`): 선 1px, "한마디를 썼어요" 토스트는 14/400 + 뜸, 목록·라벨 400, 낱장은 턱 그대로.
