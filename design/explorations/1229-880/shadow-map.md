@@ -167,6 +167,8 @@ Stardew Valley 그림은 작아서 그림자를 판별하지 못했다. 넣지 �
 
 - 테두리: `2px`·`1.5px`를 직접 쓴 줄이 지금 약 160줄이다. 바꿀 곳과 바꾸지 않을 곳은 `1229-880.md` "2px를 직접 쓴 곳"(그림, 얼굴, 초점, 점선, 소인은 그대로). `set-card-art`의 2px 그림 테두리도 그대로다.
 - 토스트를 `--t-note`로: `Toast.svelte:46`, `ActionToast.svelte:113`, `CodeEntry.svelte:165`. 안쪽 8 16.
+- 말풍선 안쪽 10 12: `SpeechBubble.svelte:292`(8 14), `SeasonTab.svelte:299`·`Yard.svelte:349`·`RevealedYard.svelte:603`(12 14), `Tour.svelte:160`(12 14 10), `RevealStage.svelte:609`(10 14). `Yard.svelte`의 `.plink`는 바깥 여백·안쪽을 함께 맞춘다(-10 -12 0, 0 12). `RevealedYard .ntag`는 그대로.
+- "쓰기"·얼굴 고르기 칩 400. "다음" 단추, 말하는 이 줄, 저장·남기기 알약은 700(B 시안에 "다음"·말하는 이 줄 자리는 없었다).
 - 말풍선 글을 `--t-note`로, 600을 없앰, 모서리 `--r`: `SpeechBubble.svelte`, `SeasonTab.svelte:304`, `Yard.svelte`, `RevealedYard.svelte`, `Tour.svelte`의 말풍선.
 - 질문 카드 글을 `--t-body`로: `QuestionRows.svelte:820`(카드)과 `:900`(그 카드를 고치는 칸. 둘이 같은 모양이어야 한다).
 - 시즌 머리 `h1` 24를 `--t-scene`으로: `SeasonHead.svelte`.
@@ -192,16 +194,20 @@ Stardew Valley 그림은 작아서 그림자를 판별하지 못했다. 넣지 �
 | `season-view/list-card.e2e.ts:320` | 카드 선 2px | 실패 |
 | `azit-layout/mine.e2e.ts:306` | 위아래 선 2px 이상인 칸 | 실패 |
 | `azit-layout/season-band.e2e.ts:137, 254` | 머리 아래 2px 선 | 1px |
-| `feedback-730/write-pill-2a.e2e.ts:60-61` | "쓰기" 알약 14 / 700 | B는 칩 굵기 400. **아래 어긋남 참고** |
+| `feedback-730/write-pill-2a.e2e.ts:60-61` | "쓰기" 알약 14 / 700 | 400으로 정함. 실패 |
 | `invite-after-reveal/bubble-body.e2e.ts:272-273`, `tour-buttons/tour-buttons.e2e.ts:114-128` | 말하는 이 줄·"다음" 700 14 | 위 4절대로 700을 직접 주면 통과 |
 
 그대로 통과할 것: `azit-bubble/shadow.e2e.ts`(말풍선 턱 2px), `flow-04/pixel-icons.e2e.ts`(글자 그림자), `set-card-art`(그림 테두리), `ui/sheet.test.ts:221`(시트 제목 18/700), `feedback-737/people-row-spacing.e2e.ts:214`(사람 줄 56·72는 안 바꿈). 위 목록은 검색으로 찾았고 시험을 돌려 확인하지 않았다.
 
-## 어긋나는 값 (구현 전에 정할 것)
+## 정한 값 (PM 판단 12-30)
 
-1. **"쓰기" 알약 굵기.** B 표는 "칩·알약(쓰기) 400", 12-23 #730 알약 2A의 시험은 14/700. system.md에는 "단추 글자는 700"과 "칩은 400"이 함께 있다. 내 추천: "쓰기"는 누르는 것이라 700 유지.
-2. **말풍선 안쪽 여백.** system.md 2·10절은 12 16, `1229-880.md` 부품 표는 10 12, 5-1 둘러보기 말풍선은 12 14 10. 10절은 12 16 그대로 뒀다.
-3. **말풍선 최소 폭 148**은 테두리 4를 더한 값이다. 1px이면 146이 되지만 148을 그대로 뒀다.
+1. "쓰기" 알약과 얼굴 고르기 칩은 400. 저장·남기기 알약은 700.
+2. 말풍선 안쪽은 10 12 하나(둘러보기 포함). PM이 말한 "시안 값 12 14"는 지금 앱의 값이고, `density.html` B에서 실제로 그려진 값은 10 12였다. "시안 값으로 맞춘다"를 따라 10 12로 적었다.
+3. 말풍선 최소 폭 148은 그대로.
+
+## B 시안에서 표와 다르게 그려진 곳
+
+`density.html`은 뒤의 규칙 `.phone{--input-h:56px;--t-bub:16px}`가 B의 값을 덮었다. 그래서 B 화면의 입력칸은 56, 부품 한 장의 말풍선 글은 16으로 그려졌다(Chromium 계산값). "바꾸는 값" 표에는 52와 14가 적혀 있다. 문서는 표의 값(52, 14)을 따른다. 대표가 화면으로 본 것은 이 두 값이 아니다.
 
 ## 다른 시안에 미치는 것 (시안은 고치지 않았다)
 
