@@ -2,6 +2,7 @@
 // 명세: 03-answer.md "보내는 중의 뒤로"(PM 12-26·12-28 줄), "겹친 요청", 분기표 "질문이 그 사이 보관·지워짐",
 //       web-client-auth.md 2-2 13(로그아웃된 초대 마당)·15(떠난 화면의 늦은 401).
 import { expect, test, type Page } from "@playwright/test";
+import { expectReadOnlyWriter } from "../closed-season/helpers";
 import {
   B1,
   B2,
@@ -46,6 +47,7 @@ import {
   discardSheet,
   mineRow,
   newRow,
+  privateMineRow,
   saveIn,
   tapToEdit,
   textOf,
@@ -61,6 +63,7 @@ import {
   EDIT,
   EDITED,
   GONE,
+  MY_Q0,
   NEW,
   NEW_BODY,
   REMOVE,
@@ -565,6 +568,83 @@ for (const f of FAILS)
     await expect(diaryAnswer(page, Q1)).toContainText(EDITED);
     await expect(diaryAnswer(page, Q2)).toContainText(B2);
   });
+
+const SEASON_CLOSED = "이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.";
+// 앞 요청의 거절은 다시 연 글쓰기의 글을 바꾸지 않는다. 자기 "저장"의 거절에서 바뀐다(03-answer.md 12-30 절과 같은 원칙)
+for (const f of [
+  {
+    id: "season_closed",
+    said: SEASON_CLOSED,
+    before: (api: DiaryApi) => {
+      api.season(T_YEAR_END).is_closed = true;
+    },
+    ownRefusal: (page: Page) => expectReadOnlyWriter(page, B1),
+  },
+  {
+    id: "not_found",
+    said: GONE,
+    before: (api: DiaryApi) => {
+      const { answers } = api.season(T_YEAR_END);
+      answers.splice(answers.indexOf(api.answer(Q1)), 1);
+    },
+    ownRefusal: (page: Page) => expect(paper(page)).toHaveCount(0),
+  },
+])
+  test(`diary_late_${f.id}_leaves_the_changed_text_of_the_same_answer_opened_again_until_its_own_save_is_refused`, async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [yearEnd()] });
+    await chooseAction(page, Q1, ROW_EDIT);
+    await paper(page).fill(EDITED);
+    const held = await wireEach(page);
+    await idleButton(page, EDIT).click();
+    await sent(held, 1);
+    await goInApp(page, "/more");
+    await goInApp(page, seasonPathOf(api, T_YEAR_END));
+    await chooseAction(page, Q1, ROW_EDIT);
+    await expectBusy(page, EDIT);
+    const at = await now(page);
+    f.before(api);
+    held[0]?.release();
+    await expect(toastExactly(page, f.said)).toBeVisible();
+    await expectWriterKept(page, at, EDITED);
+    await expectIdle(page, EDIT);
+    // 앞 토스트가 사라진 뒤에 누른다
+    await page.mouse.move(1, 1);
+    await expect(toastExactly(page, f.said)).toHaveCount(0);
+    await idleButton(page, EDIT).click();
+    await sent(held, 2);
+    held[1]?.release();
+    await expect(toastExactly(page, f.said)).toBeVisible();
+    await f.ownRefusal(page);
+  });
+
+test("late_season_closed_makes_the_same_answer_opened_again_without_a_change_read_only", async ({
+  page,
+}) => {
+  const api = await AGAIN.arrive(page);
+  const held = await wireEach(page);
+  await idleButton(page, AGAIN).click();
+  await sent(held, 1);
+  await throughSeasonTab(page);
+  await privateMineRow(page, q(0)).click();
+  await expectCloseDimmed(writer(page).getByRole("button").first());
+  // 가짜 서버의 시즌이 닫힌다: 다시 받은 값도 닫힌 시즌이다
+  for (const key of ["GET /invites/{code}", "GET /invites/{code}/summary"])
+    api.on(key, (c, a) => {
+      const r = a.defaultReply(c);
+      const body = r.body as { season: object };
+      return {
+        ...r,
+        body: { ...body, season: { ...body.season, closed: true } },
+      };
+    });
+  held[0]?.release(refusal("season_closed"));
+  await expect(toastExactly(page, SEASON_CLOSED)).toBeVisible();
+  // 닫힌 시즌에는 "다시 남기기"가 없다. 화면이 바뀐 뒤에 글 칸을 누른다
+  await expect(idleButton(page, AGAIN)).toHaveCount(0);
+  await expectReadOnlyWriter(page, MY_Q0);
+});
 
 // ----- 6. 같은 질문의 답이 다른 기기에서 지워지고 새로 생김 -----
 
