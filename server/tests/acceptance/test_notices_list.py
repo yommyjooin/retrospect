@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import timedelta
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
 
 # isort: split
 from tests.acceptance.support import dump_database, instant
@@ -30,6 +33,7 @@ from tests.acceptance.support_notices import (
     as_notice_api,
     comment_row,
     execute,
+    fetch,
     newcomer,
     revealed_row,
     season_comment_rows,
@@ -37,7 +41,7 @@ from tests.acceptance.support_notices import (
 )
 from tests.acceptance.support_season_manage import Manage
 from tests.acceptance.support_visible import force_private, set_deleted_at, set_question_state
-from tests.acceptance.support_web import WebApi
+from tests.acceptance.support_web import WebApi, WebAppFactory
 
 HOUR = timedelta(hours=1)
 HIDDEN_STATES = ["archived", "deleted"]
@@ -399,6 +403,63 @@ async def test_only_the_last_comment_has_to_be_within_90_days_and_older_authors_
     assert napi.rows(w.a) == []
 
 
+@pytest.fixture
+async def new_york_api(
+    auth_db: Any, database_url: str, web_app_factory: WebAppFactory
+) -> AsyncIterator[NoticeApi]:
+    """DB의 기본 시간대가 `America/New_York`일 때 띄운 앱. 끝나면 시간대를 되돌린다."""
+    [db] = await fetch(auth_db, "SELECT quote_ident(current_database()) AS name")
+    await execute(auth_db, f"ALTER DATABASE {db['name']} SET timezone TO 'America/New_York'")
+    try:
+        # 새로 여는 연결이 정말 그 시간대인지 앱의 엔진 도우미 없이 본다
+        plain = create_async_engine(database_url)
+        try:
+            [zone] = await fetch(plain, "SELECT current_setting('TimeZone') AS name")
+        finally:
+            await plain.dispose()
+        assert zone["name"] == "America/New_York"
+        yield as_notice_api(web_app_factory())
+    finally:
+        await execute(auth_db, f"ALTER DATABASE {db['name']} RESET timezone")
+        await auth_db.dispose()  # 그 사이에 열린 연결은 뉴욕 시간대로 남는다
+
+
+@pytest.mark.parametrize("kind", ["revealed", "comment"])
+@pytest.mark.parametrize(
+    "now",
+    [datetime(2031, 12, 15, 12, tzinfo=UTC), datetime(2032, 5, 1, 12, tzinfo=UTC)],
+    ids=["summer-time-ended", "summer-time-began"],
+)
+@pytest.mark.parametrize(
+    ("age", "there"), [(KEEP - ONE_US, True), (KEEP, False)], ids=["1us-short", "exactly-90-days"]
+)
+async def test_90_days_are_2160_hours_even_when_summer_time_changes_in_between(
+    new_york_api: NoticeApi,
+    auth_db: Any,
+    sessionmaker: Any,
+    kind: str,
+    now: datetime,
+    age: timedelta,
+    there: bool,
+) -> None:
+    """뉴욕의 서머타임은 2031-11-02에 끝나고 2032-03-14에 시작한다. 목록과 점이 같은 경계를 쓴다."""
+    assert timedelta(hours=2160) == KEEP
+    new_york = ZoneInfo("America/New_York")
+    at = now - age
+    assert at.astimezone(new_york).utcoffset() != now.astimezone(new_york).utcoffset()
+    api = new_york_api
+    api.clock.set(now - HOUR)
+    me, author = (api.person(f"뉴욕{secrets.token_hex(3)}") for _ in range(2))
+    # 한마디를 볼 때는 공개를 하루 앞에 두어 공개됨 줄이 90일 밖에 있게 한다
+    reveal = at if kind == "revealed" else at - timedelta(days=1)
+    _, [answer] = await seed_seasons(sessionmaker, me, author, [reveal], comments=False)
+    if kind == "comment":
+        await add_comment(auth_db, answer, author, at)
+    api.clock.set(now)
+    shown = [r["kind"] for r in api.rows(me)]
+    assert (shown, api.has_new(me)) == (([kind], True) if there else ([], False))
+
+
 # ================================================================ 차례와 100줄
 
 
@@ -439,6 +500,32 @@ async def test_of_101_rows_the_oldest_is_left_out_whichever_kind_it_is(
     rows = napi.rows(me)
     assert len(rows) == 100
     assert comment_row(rows, answers[0]) is None and revealed_row(rows, extra) is not None
+
+
+async def test_when_the_100_row_cut_falls_in_one_moment_the_order_decides_which_rows_stay(
+    napi: NoticeApi, w: CommentWorld, auth_db: Any, sessionmaker: Any
+) -> None:
+    """차례를 매긴 뒤 앞의 100개다: 같은 시각이면 공개됨 먼저, 그다음 대상 id 오름차순."""
+    me = w.stranger
+    tied, answers = await seed_seasons(sessionmaker, me, w.b, [w.reveal] * 10, comments=False)
+    for answer in answers:
+        await add_comment(auth_db, answer, w.b, w.reveal)
+    later_reveals = [w.reveal + (i + 1) * timedelta(minutes=1) for i in range(95)]
+    w.open(w.reveal + 3 * HOUR)
+
+    # 뒤의 줄 85개 + 같은 시각의 공개됨 10개 + 같은 시각의 한마디 10개 가운데 5개
+    await seed_seasons(sessionmaker, me, w.b, later_reveals[:85], comments=False)
+    rows = napi.rows(me)
+    assert len(rows) == 100
+    assert [r["season_id"] for r in rows[85:95]] == sorted(tied)
+    assert [r.get("answer_id") for r in rows[95:]] == sorted(answers)[:5]
+
+    # 뒤의 줄 95개 + 같은 시각의 공개됨 10개 가운데 5개. 한마디는 모두 밀려난다
+    await seed_seasons(sessionmaker, me, w.b, later_reveals[85:], comments=False)
+    rows = napi.rows(me)
+    assert len(rows) == 100
+    assert [r["kind"] for r in rows] == ["revealed"] * 100
+    assert [r["season_id"] for r in rows[95:]] == sorted(tied)[:5]
 
 
 # ================================================================ 새는 것과 바꾸지 않는 것

@@ -31,7 +31,13 @@ from tests.acceptance.support_notices import (
     notice_state,
     release_after_blocked,
 )
-from tests.acceptance.support_web import WebApi
+from tests.acceptance.support_web import (
+    WebApi,
+    assert_cleared_cookie,
+    assert_no_session_cookie,
+    cookie_header,
+    session_set_cookies,
+)
 
 HOUR = timedelta(hours=1)
 LOCK_USER = "SELECT id FROM users WHERE id = :u FOR UPDATE"
@@ -266,3 +272,50 @@ async def test_every_write_waiting_for_the_account_delete_is_401_and_leaves_noth
     for table in RECORDS:
         assert await fetch(auth_db, f"SELECT * FROM {table}") == [], table  # noqa: S608
     assert await fetch(auth_db, "SELECT id FROM users WHERE id = :u", **user(w)) == []
+
+
+@pytest.mark.parametrize("source", ["cookie", "bearer", "bearer-with-cookie"])
+async def test_the_401_after_the_account_delete_clears_the_cookie_only_for_a_cookie_request(
+    web: WebApi, napi: NoticeApi, w: CommentWorld, auth_db: Any, source: str
+) -> None:
+    """auth 계약 "세션 쿠키": 인증 출처가 쿠키인 요청의 `401`은 쿠키 지우기를 준다. 인증을 지난 뒤에
+    계정이 없어져 생긴 `401`도 같다. `Authorization`이 있으면 쿠키가 함께 와도 출처는 Bearer다.
+    """
+    code = napi.delete_code(w.a)
+    at = iso(napi.clock())
+    made = await add_comment(auth_db, w.a1, w.b, napi.clock())
+    token = w.a.token
+    auths: dict[str, dict[str, Any]] = {
+        "cookie": {"cookie": token},
+        "bearer": {"bearer": token},
+        "bearer-with-cookie": {"bearer": token, "headers": cookie_header(token)},
+    }
+    auth = auths[source]
+    comment = {"kind": "comment", "id": w.a1}
+    requests: list[tuple[str, dict[str, str]]] = [
+        ("/me/notices/opened", {"opened_at": at}),
+        ("/me/notices/clear", {"through": at}),
+        ("/me/notices/dismiss", {**comment, "at": at}),
+        ("/me/notices/restore", comment),
+        (f"/answers/{w.a1}/comments/seen", {"comment_id": made}),
+    ]
+    deleted, *writes = await release_after_blocked(
+        auth_db,
+        LOCK_COMMENT,
+        {"c": uuid.UUID(made)},
+        [
+            partial(napi.delete_account, token, {"code": code}),
+            *(partial(web.send, "POST", path, json=body, **auth) for path, body in requests),
+        ],
+    )
+    assert deleted.status_code == 204, deleted.text
+    for r in writes:
+        assert_unauthorized(r)
+    if source == "cookie":
+        cleared = {r.request.url.path: len(session_set_cookies(r)) for r in writes}
+        assert cleared == {path: 1 for path, _ in requests}
+        for r in writes:
+            assert_cleared_cookie(r)
+    else:
+        for r in writes:
+            assert_no_session_cookie(r)
