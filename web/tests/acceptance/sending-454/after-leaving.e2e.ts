@@ -52,10 +52,12 @@ import {
   TO_PRIVATE,
   answerEnds,
   countSaid,
+  countTogether,
   deviceHas,
   expectIdle,
   goInApp,
   idleButton,
+  landHeld,
   letFramesPass,
   line,
   paper,
@@ -63,6 +65,9 @@ import {
   pressNow,
   questionSheet,
   sending,
+  slowly,
+  stopClock,
+  untilGone,
   wireAnswers,
   wireEach,
   writer,
@@ -207,73 +212,9 @@ const LATE = [
 /** 서버 오류 공용 문장(28) */
 const SERVER_LINE = "잠시 뒤에 다시 시도해 주세요.";
 
-/** 두 글이 알림 자리에 함께 있었던 적이 있는가 */
-async function countTogether(
-  page: Page,
-  one: string,
-  two: string,
-): Promise<() => Promise<boolean>> {
-  await page.evaluate(
-    ([x, y]) => {
-      const w = window as unknown as { __both454: boolean };
-      w.__both454 = false;
-      const has = (t: string) =>
-        Array.from(document.querySelectorAll('[role="status"]')).some((el) =>
-          el.textContent.includes(t),
-        );
-      new MutationObserver(() => {
-        if (has(x) && has(y)) w.__both454 = true;
-      }).observe(document, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
-    },
-    [one, two] as const,
-  );
-  return () =>
-    page.evaluate(
-      () => (window as unknown as { __both454: boolean }).__both454,
-    );
-}
-
 async function goDiary(page: Page): Promise<void> {
   await tabItem(page, "다이어리").click();
   await expect(cover(page, T_YEAR_END)).toBeVisible();
-}
-
-/** 시계를 멈춘다. 토스트가 저절로 사라지지 않는다 */
-async function stopClock(page: Page): Promise<void> {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now + 100);
-}
-
-/** 멈춘 시계를 진짜 시간의 1/4 빠르기로 돌리면서 이 일을 한다. 느린 기계에서도 토스트가 그사이 끝나지 않는다 */
-async function slowly(page: Page, act: () => Promise<void>): Promise<void> {
-  const state = { done: false };
-  const doing = act().finally(() => {
-    state.done = true;
-  });
-  let last = performance.now();
-  while (!state.done) {
-    const step = Math.floor((performance.now() - last) / 4);
-    if (step > 0) last += step * 4;
-    await page.clock.runFor(step);
-  }
-  await doing;
-}
-
-/** 이 토스트가 사라질 때까지 시계를 돌린다. 단추가 있는 토스트는 더 오래 보인다(12절 5초) */
-async function untilGone(page: Page, text: string): Promise<void> {
-  await expect
-    .poll(
-      async () => {
-        await page.clock.runFor(250);
-        return toastExactly(page, text).count();
-      },
-      { intervals: [20] },
-    )
-    .toBe(0);
 }
 
 // 늦은 토스트가 떠 있을 때 옮기면 다음 화면에서 이어 보인다. 다 보인 뒤에 옮기면 다시 나오지 않는다(PM 12-26)
@@ -379,23 +320,6 @@ async function twoLeftForMore(page: Page): Promise<HeldAnswer[]> {
     [Q2, SECOND],
   ]);
   return held;
-}
-
-/** 멈춘 시계에서는 rAF도 멈춰 `settle`이 끝나지 않는다. 요청이 끝나기를 기다리고 시계를 조금씩(모두 0.1초) 돌린다 */
-async function landHeld(
-  page: Page,
-  one: HeldAnswer | undefined,
-  outcome: Outcome,
-): Promise<void> {
-  if (!one) throw new Error("붙잡은 요청이 없다");
-  const tracker = trackApi(page);
-  const got = answerEnds(page, outcome);
-  one.release(outcome);
-  await got;
-  for (let i = 0; i < 5; i += 1) {
-    await page.clock.runFor(20);
-    await expect.poll(() => tracker.inFlight()).toBe(0);
-  }
 }
 
 test("two_late_results_are_told_one_after_another_in_the_order_they_came", async ({

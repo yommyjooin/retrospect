@@ -30,50 +30,65 @@
 
 ## 분기표 줄과 시험
 
-| 명세 줄                                          | 시험                                                                                                             |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| 누른 단추, ×, 응답 뒤                            | `while-sending` `…_shows_the_busy_words_and_a_dimmed_close_in_the_same_place`, `past_season_show_again_…`        |
-| 입력칸                                           | `while-sending` `…_text_box_takes_no_input_…`                                                                    |
-| 그 밖(⋯, 임시 저장 줄, 읽기 글 칸)               | `while-sending` `more_button_text_box_and_temp_saved_buttons_…`                                                  |
-| 다시 눌러도 하나                                 | `while-sending` `…_pressed_again_by_finger_mouse_and_keyboard_…`, `…_two_clicks_in_the_same_moment_…`            |
-| × · Esc, 기다림                                  | `before-sending` `a_new_answer_closed_while_waiting_…`, `../check-pending-actions/close-while-waiting`           |
-| × · Esc, 보내는 중                               | `while-sending` `…_close_button_and_esc_do_nothing_…`                                                            |
-| 확인 시트·창, 기다림                             | `before-sending` `delete_window_…`                                                                               |
-| 확인 시트·창, 보내는 중                          | `while-sending` `…_keep_button_scrim_and_esc_do_nothing_…`                                                       |
-| 로그인 시트·닉네임 짓기에서 이어 보냄            | `login-resume`                                                                                                   |
-| 뒤로, 기다림                                     | `before-sending` `…browser_back…`                                                                                |
-| 뒤로, 보내는 중                                  | `back-while-sending`                                                                                             |
-| 새로고침, 보내는 중                              | `while-sending` `reload_while_sending_…`                                                                         |
-| 다른 탭 로그아웃·다른 계정, 보내는 중(#744 2)    | `other-tab`                                                                                                      |
-| 다른 탭 로그아웃·다른 계정, 기다림               | `../check-pending-actions/leave-while-checking`, `../login-change/other-tab`                                     |
-| 막음은 그 글쓰기에만                             | `back-while-sending` `another_question_…`, `the_same_question_opened_again_…`                                    |
-| 뒤로 나간 뒤의 거절(#744 3)                      | `back-while-sending` `late_…`, `back_then_…`, `leave_again_back_then_an_answer_deleted_…`                        |
-| 시간 제한, 끊김, `5xx`                           | `time-limit`. 요청 전 기다림은 들지 않음은 `before-sending` `the_20_seconds_start_when_…`                        |
-| 기록 칸                                          | `while-sending` `…_leave_no_extra_history_step`, `back-while-sending` `history_after_a_blocked_edit_back_…`      |
-| 360 폭, 움직임 줄이기                            | `while-sending` `width 360`, `reduced motion`                                                                    |
-| 다이어리에서 연 글쓰기                           | `diary`                                                                                                          |
-| 다이어리 고치기의 뒤로, 다른 답의 글쓰기         | `diary` `diary_edit_back_while_saving_…`, `diary_late_…`                                                         |
-| 다이어리 메뉴에서 연 확인 창                     | `diary` `diary_menu_…`                                                                                           |
-| 다이어리 메뉴의 다시 남기기(끊김·20초)           | `diary` `diary_menu_leave_again_…`. `5xx`는 `../diary/refusals`                                                  |
-| 되돌리기 뒤 토스트(지난 시즌)                    | `while-sending` `past_season_show_again_…`                                                                       |
-| 로그인 뒤 이어 보내는 동안 시트가 남음           | `login-resume` 모두                                                                                              |
-| 겹친 요청(마당·다이어리, 나만 보기·지우기)       | `two-requests` 모두                                                                                              |
-| 떠난 화면은 사람을 옮기지 않는다                 | `after-leaving` `diary_last_answer_deleted_…`, `diary_not_found_of_the_first_…`, `diary_…_on_another_tab_…`      |
-| 늦은 토스트: 바로 한 번, 온 차례로 하나씩, 버림  | `after-leaving` `…_that_arrives_on_…`, `two_late_results_…`, `a_late_result_waits_…`, `a_result_still_waiting_…` |
-| 어느 화면이든(나만 보기 실패 + 지우기 실패)      | `after-leaving` `failed_make_private_and_…_on_…`, `yard_…_after_leaving_the_yard_…`                              |
-| `401`은 보이고 앞 로그인의 글은 버림, 웹 첫 주소 | `after-leaving` `unauthorized_while_another_toast_is_up_…`                                                       |
-| 같은 답의 두 번째 쓰기, 메뉴의 고치기            | `two-requests` `diary_menu_of_…`, `diary_menu_edit_of_…`, `yard_answer_whose_…`                                  |
-| 글 둘이 기다릴 때 `/`를 엶                       | `after-leaving` `two_waiting_results_are_both_told_after_opening_the_first_address…`                             |
-| 보낼 때와 로그인이 다름                          | `other-tab`(마당, 다른 탭), `after-leaving` `…_of_the_account_before_…`(다이어리, 같은 탭)                       |
-| 뒤로 나간 뒤 `last_visible_answer`               | `after-leaving` `…_then_last_visible_answer_…`                                                                   |
-| #800 1·2·3                                       | `login-800`                                                                                                      |
-| 떠났다 돌아온 화면의 보내는 중                   | `return-while-sending` `…_still_sending_after_…`                                                                 |
-| 마당과 다이어리가 함께 안다                      | `return-while-sending` `edit_sent_in_the_diary_…`, `edit_sent_in_the_yard_…`                                     |
-| 늦은 성공은 뒤에 쓴 글을 지우지 않는다           | `return-while-sending` `text_written_after_a_…`, `text_loaded_again_…`, `text_written_in_another_tab_…`          |
-| 앞 계정의 보내는 중이 다음 계정을 안 막음        | `return-while-sending` `the_next_account_can_write_…`                                                            |
-| 옮겨 갈 화면의 글은 한 번                        | `handed-toasts` 모두. 로그아웃은 `../history-entries/logout-back`                                                |
-| 옮기면 이어 보임, 다 보였으면 끝(화면 여덟)      | `after-leaving` `a_late_result_shown_halfway_on_…`, `a_late_result_shown_to_its_end_on_…`                        |
-| 그 화면의 다른 토스트가 끝난 뒤에 보임           | `after-leaving` `toast_of_more_and_a_late_result_…`, `a_late_result_waits_…`                                     |
+| 명세 줄                                          | 시험                                                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| 누른 단추, ×, 응답 뒤                            | `while-sending` `…_shows_the_busy_words_and_a_dimmed_close_in_the_same_place`, `past_season_show_again_…`           |
+| 입력칸                                           | `while-sending` `…_text_box_takes_no_input_…`                                                                       |
+| 그 밖(⋯, 임시 저장 줄, 읽기 글 칸)               | `while-sending` `more_button_text_box_and_temp_saved_buttons_…`                                                     |
+| 다시 눌러도 하나                                 | `while-sending` `…_pressed_again_by_finger_mouse_and_keyboard_…`, `…_two_clicks_in_the_same_moment_…`               |
+| × · Esc, 기다림                                  | `before-sending` `a_new_answer_closed_while_waiting_…`, `../check-pending-actions/close-while-waiting`              |
+| × · Esc, 보내는 중                               | `while-sending` `…_close_button_and_esc_do_nothing_…`                                                               |
+| 확인 시트·창, 기다림                             | `before-sending` `delete_window_…`                                                                                  |
+| 확인 시트·창, 보내는 중                          | `while-sending` `…_keep_button_scrim_and_esc_do_nothing_…`                                                          |
+| 로그인 시트·닉네임 짓기에서 이어 보냄            | `login-resume`                                                                                                      |
+| 뒤로, 기다림                                     | `before-sending` `…browser_back…`                                                                                   |
+| 뒤로, 보내는 중                                  | `back-while-sending`                                                                                                |
+| 새로고침, 보내는 중                              | `while-sending` `reload_while_sending_…`                                                                            |
+| 다른 탭 로그아웃·다른 계정, 보내는 중(#744 2)    | `other-tab`                                                                                                         |
+| 다른 탭 로그아웃·다른 계정, 기다림               | `../check-pending-actions/leave-while-checking`, `../login-change/other-tab`                                        |
+| 막음은 그 글쓰기에만                             | `back-while-sending` `another_question_…`, `the_same_question_opened_again_…`                                       |
+| 뒤로 나간 뒤의 거절(#744 3)                      | `back-while-sending` `late_…`, `back_then_…`, `leave_again_back_then_an_answer_deleted_…`                           |
+| 시간 제한, 끊김, `5xx`                           | `time-limit`. 요청 전 기다림은 들지 않음은 `before-sending` `the_20_seconds_start_when_…`                           |
+| 기록 칸                                          | `while-sending` `…_leave_no_extra_history_step`, `back-while-sending` `history_after_a_blocked_edit_back_…`         |
+| 360 폭, 움직임 줄이기                            | `while-sending` `width 360`, `reduced motion`                                                                       |
+| 다이어리에서 연 글쓰기                           | `diary`                                                                                                             |
+| 다이어리 고치기의 뒤로, 다른 답의 글쓰기         | `diary` `diary_edit_back_while_saving_…`, `diary_late_…`                                                            |
+| 다이어리 메뉴에서 연 확인 창                     | `diary` `diary_menu_…`                                                                                              |
+| 다이어리 메뉴의 다시 남기기(끊김·20초)           | `diary` `diary_menu_leave_again_…`. `5xx`는 `../diary/refusals`                                                     |
+| 되돌리기 뒤 토스트(지난 시즌)                    | `while-sending` `past_season_show_again_…`                                                                          |
+| 로그인 뒤 이어 보내는 동안 시트가 남음           | `login-resume` 모두                                                                                                 |
+| 겹친 요청(마당·다이어리, 나만 보기·지우기)       | `two-requests` 모두                                                                                                 |
+| 떠난 화면은 사람을 옮기지 않는다                 | `after-leaving` `diary_last_answer_deleted_…`, `diary_not_found_of_the_first_…`, `diary_…_on_another_tab_…`         |
+| 늦은 토스트: 바로 한 번, 온 차례로 하나씩, 버림  | `after-leaving` `…_that_arrives_on_…`, `two_late_results_…`, `a_late_result_waits_…`, `a_result_still_waiting_…`    |
+| 어느 화면이든(나만 보기 실패 + 지우기 실패)      | `after-leaving` `failed_make_private_and_…_on_…`, `yard_…_after_leaving_the_yard_…`                                 |
+| `401`은 보이고 앞 로그인의 글은 버림, 웹 첫 주소 | `after-leaving` `unauthorized_while_another_toast_is_up_…`                                                          |
+| 같은 답의 두 번째 쓰기, 메뉴의 고치기            | `two-requests` `diary_menu_of_…`, `diary_menu_edit_of_…`, `yard_answer_whose_…`                                     |
+| 글 둘이 기다릴 때 `/`를 엶                       | `after-leaving` `two_waiting_results_are_both_told_after_opening_the_first_address…`                                |
+| 보낼 때와 로그인이 다름                          | `other-tab`(마당, 다른 탭), `after-leaving` `…_of_the_account_before_…`(다이어리, 같은 탭)                          |
+| 뒤로 나간 뒤 `last_visible_answer`               | `after-leaving` `…_then_last_visible_answer_…`                                                                      |
+| #800 1·2·3                                       | `login-800`                                                                                                         |
+| 늦은 결과는 다른 답의 글쓰기를 바꾸지 않는다     | `late-results` `late_…_of_…_leaves_the_edit_of_another_answer_…`, `after_a_late_success_of_…`, `late_season_past_…` |
+| 마당에 머문 채 늦은 결과 둘                      | `late-results` `yard_failed_…_told_one_after_another_while_staying`                                                 |
+| 확인이 끊긴 마당에서 남기고 돌아옴               | `late-results` `answer_left_after_a_failed_session_check_…`                                                         |
+| 토스트 뒤에 여는 화면은 바뀐 본문                | `late-results` `diary_opened_after_…`, `yard_opened_after_…`                                                        |
+| 떠났다 돌아온 화면의 보내는 중                   | `return-while-sending` `…_still_sending_after_…`                                                                    |
+| 마당과 다이어리가 함께 안다                      | `return-while-sending` `edit_sent_in_the_diary_…`, `edit_sent_in_the_yard_…`                                        |
+| 늦은 성공은 뒤에 쓴 글을 지우지 않는다           | `return-while-sending` `text_written_after_a_…`, `text_loaded_again_…`, `text_written_in_another_tab_…`             |
+| 앞 계정의 보내는 중이 다음 계정을 안 막음        | `return-while-sending` `the_next_account_can_write_…`                                                               |
+| 옮겨 갈 화면의 글은 한 번                        | `handed-toasts` 모두. 로그아웃은 `../history-entries/logout-back`                                                   |
+| 옮기면 이어 보임, 다 보였으면 끝(화면 여덟)      | `after-leaving` `a_late_result_shown_halfway_on_…`, `a_late_result_shown_to_its_end_on_…`                           |
+| 그 화면의 다른 토스트가 끝난 뒤에 보임           | `after-leaving` `toast_of_more_and_a_late_result_…`, `a_late_result_waits_…`                                        |
+
+### 늦은 결과 × 고치던 다른 답
+
+`late-results`의 표에서 뺀 칸과 까닭:
+
+- 남기기 `404`: 시즌이 지워진 것이다. 다른 답도 함께 없어진다.
+- 남기기, 고치기, 다시 남기기의 `last_visible_answer`: 보이는 답을 줄이지 않는다.
+- `already_answered`: 남기기(`POST`)만 받는다.
+- 나만 보기, 지우기의 `season_closed`·`question_archived`: 닫힌 시즌과 보관한 질문에서도 된다. 지운 질문의 지우기도 된다.
+- 고치기는 뒤로로 나갈 수 없다(마당에서 연 고치기). 시즌 탭에 다녀와 다른 답을 연다.
+- `409 account_changed`: `../unnoticed-account-switch`가 본다.
 
 시험이 없는 줄: 고치기(바뀐 글 있음)의 기다림(내 답을 연 사람은 이미 로그인한 것이 확인되어 "저장"이 바로 나간다. 다른 탭의 같은 계정 로그인으로 도는 다시 확인도 기다리지 않는다. 화면에서 만들 길을 찾지 못했다), 끌어내림(글쓰기에 끌어내림이 없다. "있으면"), 한글 조합 중 Esc(자동화가 조합을 만들지 못한다), 다른 탭 계정 삭제(로그아웃과 같은 알림이다).
 
