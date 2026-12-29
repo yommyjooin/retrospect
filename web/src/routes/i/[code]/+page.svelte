@@ -29,6 +29,7 @@
   다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
 -->
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { afterNavigate, goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -709,6 +710,7 @@
 	/** 읽기 시트 맨 아래 "공개일 연출 다시 보기": 시트 위에 연출 기록 하나(본 기록은 보내지 않는다) */
 	function replay() {
 		if (!canRead) return;
+		restoreReplay = true;
 		void pushLayer('reveal', (s) => ({ ...s, reveal: true }));
 	}
 
@@ -811,9 +813,23 @@
 	let restoreQ = $state<string | null>(null);
 	/** 읽기 시트에서 누른 내 답 카드의 답 id(한 질문에 내 답이 둘 이상일 때 그 카드). null이면 그 줄의 첫 내 답 카드 */
 	let restoreAnswer = $state<string | null>(null);
+	/** "공개일 연출 다시 보기"를 눌렀다: 돌아온 읽기 시트의 초점은 그 단추 */
+	let restoreReplay = $state(false);
+	/** 읽기 시트가 돌아온 자리를 한 번 되돌렸다. 그 뒤에는 사람이 접고 편 모습이 이긴다 */
+	function restored() {
+		restoreQ = null;
+		restoreAnswer = null;
+		restoreReplay = false;
+	}
+	/** 읽기 시트 [질문]의 펼친 줄. 시트 기록이 있는 동안만 산다: 글쓰기·연출·넘겨보기에 다녀와도 그대로, 새로 열면 모두 접힘 */
+	const openRows = new SvelteSet<string>();
 	// 시트가 닫히면 한 번 쓴 자리 되돌리기는 끝난다: 다시 열 때 저절로 펴지거나 초점이 가지 않는다(#737 QA 4)
 	$effect(() => {
-		if (page.state.sheet === undefined && restoreQ !== null) untrack(() => (restoreQ = null));
+		if (page.state.sheet !== undefined) return;
+		untrack(() => {
+			restored();
+			openRows.clear();
+		});
 	});
 	/**
 	 * 구역 머리글 접힘(#737, flows 02 "접기와 펴기"·07 7-4): 이 마당 화면이 열려 있는 동안만 산다. 시트를 닫았다 열어도 그대로이고,
@@ -1155,8 +1171,7 @@
 
 	/** forceNew: 카카오에서 남기기로 돌아온 길은 쓴 글로 새 답을 남기려던 것이다(#458: 내 답이 있어도 읽기·고치기로 열지 않는다) */
 	async function openWriter(q: SeasonQuestion, forceNew = false) {
-		restoreQ = null;
-		restoreAnswer = null;
+		restored();
 		const own = myAnswers.find((a) => a.questionId === q.id);
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
@@ -1169,7 +1184,7 @@
 	 * 글쓰기를 닫으면 읽기 시트가 다시 그려지므로, 그 줄을 펼친 채 이 카드에 초점을 둘 자리를 적어 둔다
 	 */
 	async function openMine(a: ReadAnswer) {
-		restoreQ = null;
+		restored();
 		const q = season?.questions.find((x) => x.id === a.questionId);
 		if (!q || !season) return;
 		const init = await prepareWriter(q.id, 'read', a.id);
@@ -1326,7 +1341,7 @@
 			// 확인 창과 글쓰기를 닫고 글쓰기를 연 시트로. 고치기 저장분은 지우고 임시 저장된 글은 남긴다(새 답 쓰던 글로)
 			editBase = null;
 			void discardEditDraft(qid);
-			data.patch(data.ticket(), (b) => ({ myAnswers: b.myAnswers.filter((a) => a.id !== own.id) }));
+			forgetMine(own.id);
 			leaveWriterLayers();
 			notice(diaryMessages.deleted);
 			await refreshViewer(code, true);
@@ -1346,6 +1361,7 @@
 				// 이미 지웠음(다른 기기·다이어리) 같은 거절: 창과 글쓰기를 닫고 고치기 저장분을 지운다
 				editBase = null;
 				void discardEditDraft(qid);
+				if (res.code === 'not_found') forgetMine(own.id);
 				leaveWriterLayers();
 				notice(text);
 			}
@@ -1353,6 +1369,11 @@
 			return;
 		}
 		deleteFailure = diaryMessages.deleteFailed;
+	}
+
+	/** 서버에 없는 답(지웠거나 404): 목록을 다시 받기 전에 화면에서 뺀다. 돌아간 시트가 그 카드를 그리지 않는다 */
+	function forgetMine(answerId: string) {
+		data.patch(data.ticket(), (b) => ({ myAnswers: b.myAnswers.filter((a) => a.id !== answerId) }));
 	}
 
 	/** 지우기 중 401: 창을 닫고 로그인 시트. 이어 보내지 않는다(다시 누르면 창부터, 03 "401 뒤 이어 보내지 않음") */
@@ -2138,6 +2159,7 @@
 			const qid = writer.question.id;
 			editBase = null;
 			void discardEditDraft(qid);
+			forgetMine(writer.mine.id);
 			leaveWriterLayers();
 			notice(answerMessages.answerGone);
 			await refreshViewer(season.code, true);
@@ -2699,6 +2721,9 @@
 			{past}
 			restore={restoreQ}
 			{restoreAnswer}
+			{restoreReplay}
+			onrestored={restored}
+			{openRows}
 			fold={zoneFold}
 			onlogin={auth.status !== 'in' ? () => void pressReadLogin() : undefined}
 		/>

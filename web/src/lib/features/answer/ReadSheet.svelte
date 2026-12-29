@@ -29,7 +29,7 @@
 	import { ZoneFold } from './zone-fold.svelte';
 	import ZoneHeading from './ZoneHeading.svelte';
 	import { groupByZone, ZONE_GLYPH, ZONE_NAME } from './zones';
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import SoloNote from './SoloNote.svelte';
 	import { messages } from './messages';
@@ -79,8 +79,14 @@
 		past?: boolean;
 		/** 글쓰기에서 돌아왔다(남긴 뒤 #737 F4, 내 답 읽기를 닫음 #870): 그 질문 줄을 펼친 채 내 답 카드에 초점을 둔다. 열 때만 읽는다 */
 		restore?: string | null;
-		/** restore 줄에서 초점을 받을 내 답 카드의 답 id. null이면 첫 내 답 카드 */
+		/** restore 줄에서 초점을 받을 내 답 카드의 답 id. null이면 첫 내 답 카드. 그 카드가 없으면(지운 답) 줄 머리 */
 		restoreAnswer?: string | null;
+		/** 연출 다시 보기에서 돌아왔다: 초점은 그 단추. 열 때만 읽는다 */
+		restoreReplay?: boolean;
+		/** 돌아온 자리(restore·restoreReplay)를 되돌렸다. 여는 쪽은 비워 다시 되돌리지 않는다 */
+		onrestored?: () => void;
+		/** 펼친 질문 줄(마당 화면이 들고 있어 글쓰기·연출에 다녀와도 그대로). 없으면 이 시트만 */
+		openRows?: SvelteSet<string>;
 		/** 구역 접힘(마당 화면이 들고 있어 시트를 닫았다 열어도 그대로, #737 Q7-737g). 없으면 이 시트만 */
 		fold?: ZoneFold;
 	};
@@ -111,6 +117,9 @@
 		past = false,
 		restore = null,
 		restoreAnswer = null,
+		restoreReplay = false,
+		onrestored,
+		openRows = new SvelteSet<string>(),
 		fold = new ZoneFold()
 	}: Props = $props();
 	/** 쓰기 입구가 없다: 닫힌 시즌 또는 지난 시즌(`lock.ts`) */
@@ -146,33 +155,30 @@
 		return b === undefined || b.trim() === '' ? null : b.slice(0, 200);
 	};
 
-	/** 펼친 질문 줄(처음엔 모두 접힘. 글쓰기에서 돌아왔으면 그 줄은 펼친 채) */
-	const open = new SvelteSet<string>(untrack(() => (restore === null ? [] : [restore])));
-	// 글쓰기에서 돌아왔다: 내 답 카드에 초점. 카드는 내 답 목록을 다시 받은 뒤에야 생기므로, 카드가 아직 없으면 그 줄 머리에 초점을 두고
-	// 카드가 생기면(내 답이 byQuestion에 들어오면) 카드로 옮긴다
-	let cardFocused = false;
-	let headFocused = false;
-	$effect(() => {
-		if (restore === null) return;
+	let replayButton = $state<HTMLButtonElement>();
+	// 돌아온 자리(처음 펼친 줄과 초점)는 열 때 한 번만 되돌린다. 시트(`Sheet`)가 닫기 단추에 둔 초점 뒤에 옮긴다
+	onMount(() => {
 		const q = restore;
-		void (byQuestion[q] ?? []).some((a) => a.isMine);
-		untrack(() => fold.expand(before.find((x) => x.id === q)?.zone ?? 'reveal'));
+		const answer = restoreAnswer;
+		const toReplay = restoreReplay;
+		if (q === null && !toReplay) return;
+		if (q !== null) {
+			openRows.add(q);
+			fold.expand(before.find((x) => x.id === q)?.zone ?? 'reveal');
+		}
 		void tick().then(() => {
-			if (cardFocused) return;
-			const only = restoreAnswer === null ? '' : `[data-answer="${CSS.escape(restoreAnswer)}"]`;
-			const card = document.getElementById(`${uid}-qa-${q}`)?.querySelector<HTMLElement>(`.mycard${only}`);
-			if (card) {
-				card.focus();
-				cardFocused = true;
-			} else if (!headFocused) {
-				document.querySelector<HTMLElement>(`[aria-controls="${uid}-qa-${q}"]`)?.focus();
-				headFocused = true;
+			if (q === null) replayButton?.focus();
+			else {
+				const only = answer === null ? '' : `[data-answer="${CSS.escape(answer)}"]`;
+				const card = document.getElementById(`${uid}-qa-${q}`)?.querySelector<HTMLElement>(`.mycard${only}`);
+				(card ?? document.querySelector<HTMLElement>(`[aria-controls="${uid}-qa-${q}"]`))?.focus();
 			}
+			onrestored?.();
 		});
 	});
 	function toggle(id: string) {
-		if (open.has(id)) open.delete(id);
-		else open.add(id);
+		if (openRows.has(id)) openRows.delete(id);
+		else openRows.add(id);
 	}
 
 	/** 펼친 사람(닉네임, 처음엔 모두 접힘) */
@@ -242,7 +248,7 @@
 {/snippet}
 
 {#snippet row(q: SeasonQuestion)}
-	{@const isOpen = open.has(q.id)}
+	{@const isOpen = openRows.has(q.id)}
 	{@const list = byQuestion[q.id] ?? []}
 	{@const hasMine = mine.has(q.id)}
 	{@const myList = list.filter((a) => a.isMine)}
@@ -466,7 +472,7 @@
 				<div class="end"></div>
 			{/if}
 			{#if canRead && onreplay}
-				<button type="button" class="btn ghost replay" onclick={onreplay}>{messages.replay}</button>
+				<button bind:this={replayButton} type="button" class="btn ghost replay" onclick={onreplay}>{messages.replay}</button>
 			{/if}
 		{:else if people.length > 0}
 			<ul class="people">
