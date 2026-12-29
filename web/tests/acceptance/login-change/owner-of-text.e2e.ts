@@ -21,6 +21,7 @@ import { saveButton } from "../flow-02/helpers";
 import { skipButton } from "../flow-03-reveal/helpers";
 import { watchStatusText } from "../history-entries/helpers";
 import { letFramesPass } from "../invite-card/card-device";
+import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
 import { loginSheet, sheetCloseIn } from "../read-sheet-login/helpers";
 import {
   A,
@@ -32,6 +33,7 @@ import {
   LEFT,
   LOGGED_IN,
   Q,
+  REMOVE_SECOND,
   SEEN,
   SUMMARY,
   YARD,
@@ -617,3 +619,92 @@ for (const way of ["this_tab", "other_tab"] as const) {
     });
   }
 }
+
+// ----- 내 답 지우기의 한마디 판정이 401을 받은 뒤("일어난 일" 6·15, 03-answer.md "실패와 경계" 표 `401` 줄, #755) -----
+
+/** answers의 둘째 답(ofA)의 한마디를 묻는 요청. 지우기 창의 한마디 줄을 정한다 */
+const COMMENTS_OF_MINE =
+  "GET /answers/00000000-0000-4000-8000-000000000002/comments";
+
+/** 공개 후 마당 → 내 답 → ⋯ → 지우기 → "지우기"에서 한마디 판정이 401이다. 로그인 시트가 열릴 때까지 */
+async function deleteCheckMeets401(t: Tabs): Promise<void> {
+  await openYard(t);
+  const sheet = await openSheet(t.a);
+  await sheet
+    .getByRole("button", { name: `${Q[0]}, 내 답 있음`, exact: true })
+    .click();
+  await sheet.getByText(ofA.body).first().click();
+  t.world.api.on(COMMENTS_OF_MINE, () => ({
+    status: 401,
+    body: { error: "unauthorized" },
+  }));
+  endSessionOnServer(t);
+  await chooseDelete(t.a);
+  await windowConfirm(t.a).click();
+  await expect(phoneLogin(t.a)).toBeVisible();
+  await settle(t.a, t.tracker);
+  await expect(phoneLogin(t.a)).toBeVisible();
+}
+
+const deleted = (t: Tabs) => authorsOf(t, ofA.body).length === 0;
+
+/** 탭이 마당에 있고, 지우기도 다시 보내기도 없고, 연출과 토스트가 없다 */
+function expectStillInTheYard(t: Tabs, seen: () => string[]): void {
+  expect(t.a.url()).toContain(YARD);
+  expect(t.world.sent(REMOVE_SECOND)).toBe(0);
+  expect(deleted(t)).toBe(false);
+  expect(seen()).toEqual([]);
+}
+
+const DELETE_TOASTS = {
+  ...TOASTS,
+  "답을 지웠어요": only("답을 지웠어요"),
+  연출: "건너뛰기",
+};
+
+for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
+  test(`row15_delete_check_401_then_another_account_logs_in_elsewhere_closes_the_answer_and_keeps_the_read_sheet__${sheet}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, linkSeason({ revealed: true }));
+    await deleteCheckMeets401(t);
+    if (sheet === "login_sheet_closed") await closeLoginSheet(t);
+    const seen = await watch(t.a, DELETE_TOASTS);
+    await loginElsewhere(t, B);
+    await expect(phoneLogin(t.a)).toHaveCount(0);
+    await settle(t.a, t.tracker);
+    expectStillInTheYard(t, seen);
+    await expectOldTextGone(t, []);
+    await expect(t.a.getByRole("dialog")).toHaveCount(1);
+  });
+
+  test(`row6_delete_check_401_then_the_same_account_logs_in_elsewhere_keeps_the_answer_open_and_deletes_nothing__${sheet}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, linkSeason({ revealed: true }));
+    await deleteCheckMeets401(t);
+    if (sheet === "login_sheet_closed") await closeLoginSheet(t);
+    const seen = await watch(t.a, DELETE_TOASTS);
+    await loginElsewhere(t, A);
+    await expect(phoneLogin(t.a)).toHaveCount(0);
+    await expect(backArrow(t.a)).toHaveCount(1);
+    await settle(t.a, t.tracker);
+    expectStillInTheYard(t, seen);
+    await expect(myAnswerTextBox(t.a)).toBeVisible();
+    await expect(myAnswerTextBox(t.a)).toContainText(ofA.body);
+  });
+}
+
+test("delete_check_401_then_closing_the_login_sheet_stays_on_the_answer_and_deletes_nothing", async ({
+  context,
+}) => {
+  const t = await openTabs(context, linkSeason({ revealed: true }));
+  await deleteCheckMeets401(t);
+  const seen = await watch(t.a, DELETE_TOASTS);
+  await closeLoginSheet(t);
+  await settle(t.a, t.tracker);
+  expectStillInTheYard(t, seen);
+  await expect(myAnswerTextBox(t.a)).toBeVisible();
+  await expect(myAnswerTextBox(t.a)).toContainText(ofA.body);
+  await expect(t.a.getByText("이 답을 지울까요?")).toHaveCount(0);
+});
