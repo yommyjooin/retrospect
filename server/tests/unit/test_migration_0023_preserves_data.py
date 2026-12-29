@@ -1,9 +1,9 @@
-"""마이그레이션 0022·0023은 이미 있는 데이터를 하나도 바꾸지 않는다(#737).
+"""마이그레이션 0022·0023(#737)과 그 뒤 리비전은 이미 있는 데이터를 하나도 바꾸지 않는다.
 
 0021 스키마의 모든 표에 행을 채우고(답, 나만 보는 답, 보관·지운 질문, 닫힌·지운·주인 없는·고정된
 시즌, 한마디, 세션, 연출 본 기록 포함) head까지 올린 뒤, 표마다 행 수와 기존 열 전체의 내용이 올리기
 전과 같은지 본다. 새 열(`seasons.contribute_deadline`, `questions.added_by_user_id`)은 모두
-NULL이다.
+NULL이다. head가 뒤 리비전으로 올라가도 같다: 0024-0026(#872)은 `users` 열 둘과 표 셋만 더한다.
 """
 
 # ruff: noqa: S608
@@ -31,7 +31,13 @@ A_PUBLIC, A_PRIVATE = uuid.uuid4(), uuid.uuid4()
 T = "'2031-01-01T00:00:00Z'"
 R = "'2031-12-25T00:00:00Z'"
 
-_NEW_COLUMNS = {"seasons": {"contribute_deadline"}, "questions": {"added_by_user_id"}}
+_NEW_COLUMNS = {
+    "seasons": {"contribute_deadline"},
+    "questions": {"added_by_user_id"},
+    "users": {"notices_opened_at", "notices_cleared_through"},
+}
+# 뒤 리비전이 만드는 표(#872). `comment_seen`은 백필이 채우고 나머지는 비어 있다.
+_NEW_TABLES = {"comment_seen", "notice_answer_dismissals", "notice_season_dismissals"}
 
 
 def _season(sid: uuid.UUID, owner: uuid.UUID | None, code: str, extra: str = "") -> str:
@@ -164,7 +170,7 @@ async def test_head_keeps_every_row_and_every_old_column_of_every_table(
         async with engine.begin() as conn:
             await _clear(conn)
 
-    assert set(before) == set(after)
+    assert set(after) - set(before) == _NEW_TABLES and set(before) <= set(after)
     assert all(before[t] for t in before), [t for t in before if not before[t]]
     for table, old_rows in before.items():
         extra = _NEW_COLUMNS.get(table, set())
@@ -203,6 +209,7 @@ async def test_downgrade_refuses_while_a_season_has_a_chosen_deadline(
     async with engine.begin() as conn:
         await _clear(conn)
         await conn.execute(text(_season(S_OPEN, None, "AAAAAAAA", f"contribute_deadline={T}")))
+    head = await _version(engine)
     try:
         result = alembic_command(unit_db_url, "downgrade", "0022")
         assert result.returncode != 0
@@ -211,7 +218,7 @@ async def test_downgrade_refuses_while_a_season_has_a_chosen_deadline(
         async with engine.connect() as conn:
             version = (await conn.execute(text("SELECT version_num FROM alembic_version"))).all()
             deadline = (await conn.execute(text("SELECT contribute_deadline FROM seasons"))).all()
-        assert [tuple(v) for v in version] == [("0023",)]
+        assert [v[0] for v in version] == head
         assert deadline[0][0] is not None
         async with engine.begin() as conn:
             await conn.execute(text("UPDATE seasons SET contribute_deadline = NULL"))
@@ -249,6 +256,7 @@ async def test_upgrade_commits_each_revision_so_a_failed_0023_leaves_0022(
     실패해도 0022는 커밋되어 남고, 다시 돌리면 0023까지 간다. 기존 데이터는 그대로다."""
     async with engine.begin() as conn:
         await _clear(conn)
+    head = await _version(engine)
     run_alembic(unit_db_url, "downgrade", "0021")
     await engine.dispose()
     try:
@@ -273,7 +281,7 @@ async def test_upgrade_commits_each_revision_so_a_failed_0023_leaves_0022(
         assert not await _has_column(engine, "seasons", "contribute_deadline")
 
         run_alembic(unit_db_url, "upgrade", "head")
-        assert await _version(engine) == ["0023"]
+        assert await _version(engine) == head
         after = await _snapshot(engine)
         for table, old_rows in before.items():
             extra = _NEW_COLUMNS.get(table, set())
@@ -288,13 +296,14 @@ async def test_upgrade_commits_each_revision_so_a_failed_0023_leaves_0022(
 
 
 async def test_downgrade_stays_one_transaction(unit_db_url: str, engine: AsyncEngine) -> None:
-    """0023이 내리기를 거절하면 그 앞에서 내려간 것도 없다(버전이 그대로 0023)."""
+    """0023이 내리기를 거절하면 그 앞에서 내려간 것도 없다(버전이 그대로 head)."""
     async with engine.begin() as conn:
         await _clear(conn)
         await conn.execute(text(_season(S_OPEN, None, "AAAAAAAA", f"contribute_deadline={T}")))
+    head = await _version(engine)
     try:
         assert alembic_command(unit_db_url, "downgrade", "0021").returncode != 0
-        assert await _version(engine) == ["0023"]
+        assert await _version(engine) == head
     finally:
         await engine.dispose()
         alembic_command(unit_db_url, "upgrade", "head").check_returncode()
