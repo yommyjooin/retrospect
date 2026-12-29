@@ -1,0 +1,130 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>#880 자리마다 그림자</title><style>
+:root{--paper:#FFFDF6;--paper2:#F1EEE4;--ink:#141414;--meta:#565C66;--hair:#D9D4C7;--night:#16224A;
+--hard:0 2px 0 var(--ink);--soft:0 6px 20px rgb(20 20 20/.22)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9e6dc;color:var(--ink);font:400 1rem/1.55 system-ui,"Apple SD Gothic Neo",sans-serif;overflow-wrap:anywhere;word-break:keep-all}
+main{max-width:1100px;margin:0 auto;padding:16px 12px 48px}
+h1{font-size:1.35rem;line-height:1.3}h2{font-size:1.1rem;margin:28px 0 8px}
+.lead{margin-top:8px}
+.kinds{display:grid;gap:8px;margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.kind{background:var(--paper);border:1px solid var(--ink);border-radius:12px;padding:12px}
+.kind.t{box-shadow:var(--hard)}.kind.d{box-shadow:var(--soft)}
+code{font-size:.85rem}
+.k{display:inline-block;font-weight:700;font-size:.8125rem;border:1px solid var(--ink);border-radius:999px;padding:0 8px;white-space:nowrap}
+.k1{background:var(--ink);color:#fff}.k2{background:#dcd6f5}
+table{width:100%;border-collapse:collapse;background:var(--paper);font-size:.875rem}
+th,td{border:1px solid var(--hair);padding:8px;text-align:left;vertical-align:top}
+@media(max-width:699px){thead{display:none}table,tbody,tr,td{display:block}tr{border:1px solid var(--ink);border-radius:8px;margin-bottom:8px;padding:8px}td{border:0;padding:2px 0}td[data-l]::before{content:attr(data-l) " ";color:var(--meta)}}
+.sw{display:flex;gap:8px;position:sticky;top:0;z-index:40;background:#e9e6dc;padding:8px 0;flex-wrap:wrap}
+.sw button{flex:1 1 7em;min-height:48px;font:700 1rem/1.2 inherit;border:1px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.sw button[aria-pressed=true]{background:var(--ink);color:#fff}
+.pair{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.col>h3{font-size:.875rem;margin-bottom:4px}
+body[data-v=now] .col.rec,body[data-v=rec] .col.now{display:none}
+@media(min-width:860px){.sw{display:none}.pair{grid-template-columns:repeat(2,minmax(0,390px));justify-content:center}body[data-v] .col.rec,body[data-v] .col.now{display:block}}
+.col{width:100%;max-width:390px;margin:0 auto}
+.why{list-style:none;margin-top:8px;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));font-size:.875rem}
+.why li{background:var(--paper);border-radius:8px;padding:8px 10px}
+/* 화면 */
+.ph{position:relative;display:flex;flex-direction:column;min-height:420px;overflow:hidden;border-radius:16px;border:1px solid #777}
+.ph.short{min-height:0;margin-top:8px}
+.paper{background:var(--paper);color:var(--ink)}.night{background:var(--night);color:#fff}
+.pad{position:relative;flex:1;display:flex;flex-direction:column;gap:12px;padding:16px 20px 20px}
+.ttl{display:flex;gap:10px;align-items:center;font-weight:800;font-size:1.375rem;line-height:1.25;color:#fff}
+.tt{text-shadow:2px 2px 0 var(--ink)}.tic{filter:drop-shadow(2px 2px 0 var(--ink));font-size:1.5rem}
+.star{position:absolute;width:4px;height:4px;background:#fff1a8}
+.bub{position:relative;align-self:center;max-width:280px;padding:10px 14px;background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;text-align:center}
+.bub::after{content:"";position:absolute;left:calc(50% - 6px);bottom:-7px;width:12px;height:12px;background:var(--paper);border-right:1px solid var(--ink);border-bottom:1px solid var(--ink);transform:rotate(45deg)}
+.tree{display:flex;flex-direction:column;align-items:center;margin:6px 0}
+.tree i{height:30px;background:#2f7d52}.tree i:nth-child(1){width:40px}.tree i:nth-child(2){width:80px;background:#27704a}.tree i:nth-child(3){width:128px}.tree i:nth-child(4){width:176px;background:#27704a}.tree b{width:28px;height:24px;background:#7a4a24}
+.tabbar{display:flex;flex-wrap:wrap;background:#0D1530}.tabbar span{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;font-size:.8125rem;font-weight:700;color:#C9D3EE}.tabbar .on{color:#FF8A1F}
+.btn{min-height:52px;display:flex;align-items:center;justify-content:center;border:1px solid var(--ink);border-radius:12px;font-weight:700;font-size:1.125rem;text-align:center;padding:4px 12px}
+.pri{background:#FF8A1F;color:var(--ink);margin-top:auto}.sec{background:var(--paper);color:var(--ink)}
+.warn{color:#A81B2E}
+.room{position:relative;min-height:250px;background:#8a6f9e;border-radius:8px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:14px;padding:12px;overflow:hidden}
+.win{position:absolute;left:14px;top:14px;width:64px;height:64px;background:#16224A;border:6px solid #e8d6b8}
+.man{position:relative;z-index:1;width:36px;height:56px;background:#f2c39b;border-top:18px solid #4a2e1e}
+.floor{position:absolute;left:0;right:0;bottom:0;height:40px;background:#a9743f}
+.card{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;padding:12px 16px}
+.card p{margin-top:6px}.locked{text-align:center}
+.under{color:var(--ink)}
+.head{display:flex;align-items:center;min-height:56px;padding:0 20px;background:var(--night);color:#fff;font-weight:800;position:relative;z-index:2}
+.head+.pad .under{margin-top:-30px;padding-top:28px}
+.row{display:flex;justify-content:space-between;gap:8px}.dots{font-size:1.25rem}
+.menu{position:relative;z-index:3;align-self:flex-end;width:150px;max-width:100%;margin:-52px 0 -40px;background:var(--paper);border:1px solid var(--ink);border-radius:12px;padding:4px}
+.menu div{min-height:48px;display:flex;align-items:center;padding:0 12px;font-weight:700}.menu div+div{border-top:1px solid var(--hair)}
+.covers{display:flex;gap:12px}
+.cover{flex:1;min-width:0;min-height:120px;background:#1E4D36;color:#fff;border:1px solid var(--ink);border-radius:4px 10px 10px 4px;border-left:12px solid #163B29;padding:12px 8px;font-weight:700}
+.c2{background:var(--night);border-left-color:#0F1836}
+.input{min-height:56px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--ink);border-radius:12px;box-shadow:0 0 0 3px #1F5FA8;margin:4px 3px}
+.pop{background:var(--paper);border:1px solid var(--ink);border-radius:12px;padding:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:.875rem}.cal span{padding:5px 0;border-radius:8px}
+.sel{background:#FFE9D2;font-weight:700}
+.time{align-self:flex-end;width:170px;max-width:100%}.time div{min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px}
+.toast{align-self:center;background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;padding:10px 16px;font-weight:700;font-size:.875rem}
+.float{margin:-34px 0 -6px;position:relative;z-index:2}
+.act{align-self:stretch;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;min-height:48px;align-items:center}
+.paper .act{margin-top:auto}
+.scrim{position:absolute;inset:0;background:rgb(0 0 0/.45)}
+.dim .confirm{position:relative;margin:auto 24px;background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:8px}
+.confirm .btn{min-height:48px;margin-top:0}
+.dim .pad{min-height:0}
+.dim .confirm{position:relative;z-index:2;margin:64px 24px}
+.ph.dim:has(.confirm)>.pad{position:absolute;inset:0;overflow:hidden}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;padding:8px 20px 20px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--ink)}
+.handle{align-self:center;width:40px;height:5px;background:#B9B3A4;border-radius:4px}
+.leaf{flex:1;position:relative;overflow:hidden;background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:14px;padding:24px 18px;display:flex;flex-direction:column;gap:12px}
+.stripe{position:absolute;left:0;right:0;top:0;height:7px;background:repeating-linear-gradient(90deg,#D7263D 0 14px,var(--paper) 14px 20px,#1F5FA8 20px 34px,var(--paper) 34px 40px)}
+.leaf small{margin-top:auto;color:var(--meta)}
+.line{min-height:56px;display:flex;align-items:center;padding:0 12px;border-bottom:1px solid var(--hair)}
+.lift{background:var(--paper);border-radius:12px;border:0;outline:3px solid #F5C842;transform:translate(4px,-6px)}
+.slot{min-height:56px;display:flex;align-items:center;justify-content:center;background:#fff9e0;color:var(--meta);border-radius:12px}
+/* 지금: 코드의 그림자 값 */
+.now .e-toast,.now .e-action,.now .e-menu,.now .e-pop,.now .e-confirm,.now .e-night,.now .e-azit,.now .e-pri-night,.now .e-locked,.now .e-leaf,.now .e-head{box-shadow:var(--hard)}
+.now .e-drag{box-shadow:0 6px 0 var(--ink)}
+/* 추천 */
+.rec .e-night,.rec .e-azit,.rec .e-pri-night,.rec .e-leaf{box-shadow:var(--hard)}
+.rec .e-toast,.rec .e-action,.rec .e-menu,.rec .e-pop,.rec .e-drag{box-shadow:var(--soft)}
+.rec .e-head{box-shadow:0 1px 0 var(--ink)}
+.e-pri-night:active{transform:translateY(2px);box-shadow:none!important}
+</style></head>
+<body data-v="rec"><main><h1>#880 자리마다 맞는 그림자</h1>
+<p class="lead"><b>규칙 한 줄:</b> 그림 속에 있거나 눌러 내려앉는 것은 <b>턱</b>, 막 없이 글을 잠깐 가리는 것은 <b>뜸</b>, 제자리에 놓였거나 막이 있으면 <b>없음</b>.</p>
+<div class="kinds"><div class="kind"><span class="k k0">없음</span><br>1px 테두리만</div><div class="kind t"><span class="k k1">턱</span> 딱 떨어짐<br><code>0 2px 0 #141414</code></div><div class="kind d"><span class="k k2">뜸</span> 번짐<br><code>0 6px 20px 먹 22%</code></div></div>
+<table><thead><tr><th>자리</th><th>지금</th><th>추천</th><th>까닭</th></tr></thead><tbody><tr><td><b>토스트</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k2">뜸</span></td><td data-l="까닭">종이 위에 잠깐 떠서 글을 가린다. 눌러 닫는 것이 아니라서 딱 떨어질 까닭이 없다.</td></tr><tr><td><b>되돌리기 토스트</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k2">뜸</span></td><td data-l="까닭">토스트와 같은 것이다. 안의 [되돌리기]는 글자 단추라 따로 그림자를 주지 않는다.</td></tr><tr><td><b>⋯ 메뉴</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k2">뜸</span></td><td data-l="까닭">막 없이 목록을 가린다. 번짐이 아래 줄과 갈라 준다. 당근 SEED 메뉴도 번지는 그림자(s3)다.</td></tr><tr><td><b>달력·시각 팝오버</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k2">뜸</span></td><td data-l="까닭">메뉴와 같다. SEED popover도 s3다.</td></tr><tr><td><b>끌어 옮기는 줄</b></td><td data-l="지금">6px·8px 딱</td><td data-l="추천"><span class="k k2">뜸</span></td><td data-l="까닭">손가락에 들린 동안만 떠 있다. 6px 먹 띠는 무거운 판처럼 보인다.</td></tr><tr><td><b>확인 창</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">뒤의 어두운 막이 이미 갈라 준다. SEED alert-dialog에도 그림자 항목이 없다.</td></tr><tr><td><b>아래에서 올라오는 시트</b></td><td data-l="지금">없음</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">어두운 막과 화면 끝이 갈라 준다.</td></tr><tr><td><b>밤 마당 말풍선</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k1">턱</span></td><td data-l="까닭">그림 장면의 일부다. 픽셀 그림은 번지지 않는다. 밤 바탕에서는 거의 안 보이고 아랫선이 두꺼워지는 정도다.</td></tr><tr><td><b>아지트 방 말풍선</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k1">턱</span></td><td data-l="까닭">위와 같다.</td></tr><tr><td><b>밤 배경 위 강조 단추</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k1">턱</span></td><td data-l="까닭">누르면 2px 내려앉으며 턱이 사라진다. 값이 같아야 맞아떨어진다.</td></tr><tr><td><b>종이 위 강조 단추</b></td><td data-l="지금">없음</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">주황·노랑 면과 테두리로 충분하다(12-11 대표 결정 그대로).</td></tr><tr><td><b>보조 단추</b></td><td data-l="지금">없음</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">강조 단추보다 앞서 보이면 안 된다.</td></tr><tr><td><b>카드(질문·시즌·다이어리 표지)</b></td><td data-l="지금">없음</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">제자리에 놓인 것이다. 테두리가 이미 갈라 준다(12-22 대표).</td></tr><tr><td><b>잠긴 아지트 안내 카드</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">이것도 카드다. 카드 가운데 여기만 그림자가 남아 있다.</td></tr><tr><td><b>넘겨보기 종이</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k1">턱</span></td><td data-l="까닭">손으로 넘기는 낱장이다. 턱이 종이 두께로 읽힌다.</td></tr><tr><td><b>스크롤 뒤 머리 띠</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">그림자가 아니라 구분선이다. 1px 선만 긋는다.</td></tr><tr><td><b>아래 탭</b></td><td data-l="지금">없음</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">화면 끝에 붙어 있다. 색이 달라 갈린다.</td></tr><tr><td><b>그림 위 제목·아이콘</b></td><td data-l="지금">2px 딱</td><td data-l="추천"><span class="k k1">턱</span></td><td data-l="까닭">높이가 아니라 글자를 읽히게 하는 외곽이다.</td></tr><tr><td><b>입력칸 초점</b></td><td data-l="지금">3px 고리</td><td data-l="추천"><span class="k k0">없음</span></td><td data-l="까닭">초점 고리는 그림자로 치지 않는다. 지금 그대로 둔다.</td></tr></tbody></table>
+<h2>화면으로 보기</h2><p>진짜 앱 화면이 아니라 <b>다시 그린 화면</b>입니다. 글꼴과 그림은 실제와 다릅니다. 테두리는 고른 B안(1px)으로 두 쪽 모두 그렸고, 그림자만 다릅니다.</p>
+<div class="sw" role="group" aria-label="비교 바꾸기"><button type="button" data-v="now" aria-pressed="false">지금</button><button type="button" data-v="rec" aria-pressed="true">추천</button></div>
+<section><h2>밤 마당</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph night"><i class="star" style="left:88%;top:30%"></i><i class="star" style="left:80%;top:14%"></i><i class="star" style="left:92%;top:58%"></i><i class="star" style="left:8%;top:44%"></i><div class="pad"><div class="ttl"><span class="tic" aria-hidden="true">&#8592;</span><span class="tt">우리들의 크리스마스</span></div>
+<div class="bub e-night">올해 가장 오래 남은 장면은 무엇인가요</div><div class="tree" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><div class="btn pri e-pri-night">이 질문에 답 쓰기</div></div><nav class="tabbar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></nav></div></div><div class="col rec"><h3>추천</h3><div class="ph night"><i class="star" style="left:88%;top:30%"></i><i class="star" style="left:80%;top:14%"></i><i class="star" style="left:92%;top:58%"></i><i class="star" style="left:8%;top:44%"></i><div class="pad"><div class="ttl"><span class="tic" aria-hidden="true">&#8592;</span><span class="tt">우리들의 크리스마스</span></div>
+<div class="bub e-night">올해 가장 오래 남은 장면은 무엇인가요</div><div class="tree" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div><div class="btn pri e-pri-night">이 질문에 답 쓰기</div></div><nav class="tabbar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></nav></div></div></div><ul class="why"><li><b>밤 마당 말풍선</b> <span class="k k1">턱</span><br>그림 장면의 일부다. 픽셀 그림은 번지지 않는다. 밤 바탕에서는 거의 안 보이고 아랫선이 두꺼워지는 정도다.</li><li><b>밤 배경 위 강조 단추</b> <span class="k k1">턱</span><br>누르면 2px 내려앉으며 턱이 사라진다. 값이 같아야 맞아떨어진다.</li><li><b>그림 위 제목·아이콘</b> <span class="k k1">턱</span><br>높이가 아니라 글자를 읽히게 하는 외곽이다.</li><li><b>아래 탭</b> <span class="k k0">없음</span><br>화면 끝에 붙어 있다. 색이 달라 갈린다.</li></ul></section><section><h2>아지트 방</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph night"><div class="pad"><div class="room"><i class="win"></i><div class="bub e-azit">올해도 고생했어</div><i class="man"></i><i class="floor"></i></div>
+<div class="card locked e-locked">아직 열 수 없는 아지트예요</div></div><nav class="tabbar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></nav></div></div><div class="col rec"><h3>추천</h3><div class="ph night"><div class="pad"><div class="room"><i class="win"></i><div class="bub e-azit">올해도 고생했어</div><i class="man"></i><i class="floor"></i></div>
+<div class="card locked e-locked">아직 열 수 없는 아지트예요</div></div><nav class="tabbar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></nav></div></div></div><ul class="why"><li><b>아지트 방 말풍선</b> <span class="k k1">턱</span><br>위와 같다.</li><li><b>잠긴 아지트 안내 카드</b> <span class="k k0">없음</span><br>이것도 카드다. 카드 가운데 여기만 그림자가 남아 있다.</li></ul></section><section><h2>종이 목록과 ⋯ 메뉴</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph paper"><div class="head e-head"><span>&#8592; 다이어리</span></div><div class="pad">
+<div class="card under">올해 여름 · 3개의 질문</div>
+<div class="card e-card"><div class="row"><b>올해 새로 알게 된 것은</b><span class="dots">⋯</span></div><p>혼자 걷는 시간이 생각보다 좋았다.</p></div>
+<div class="menu e-menu" role="group" aria-label="메뉴 예"><div>고치기</div><div>나만 보기</div><div class="warn">지우기</div></div>
+<div class="covers"><div class="cover e-card">크리스마스</div><div class="cover c2 e-card">봄의 질문</div></div>
+<div class="input">닉네임 입력 (초점)</div>
+<div class="btn pri e-pri-paper">남기기</div><div class="btn sec e-sec">그대로 두기</div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph paper"><div class="head e-head"><span>&#8592; 다이어리</span></div><div class="pad">
+<div class="card under">올해 여름 · 3개의 질문</div>
+<div class="card e-card"><div class="row"><b>올해 새로 알게 된 것은</b><span class="dots">⋯</span></div><p>혼자 걷는 시간이 생각보다 좋았다.</p></div>
+<div class="menu e-menu" role="group" aria-label="메뉴 예"><div>고치기</div><div>나만 보기</div><div class="warn">지우기</div></div>
+<div class="covers"><div class="cover e-card">크리스마스</div><div class="cover c2 e-card">봄의 질문</div></div>
+<div class="input">닉네임 입력 (초점)</div>
+<div class="btn pri e-pri-paper">남기기</div><div class="btn sec e-sec">그대로 두기</div></div></div></div></div><ul class="why"><li><b>⋯ 메뉴</b> <span class="k k2">뜸</span><br>막 없이 목록을 가린다. 번짐이 아래 줄과 갈라 준다. 당근 SEED 메뉴도 번지는 그림자(s3)다.</li><li><b>스크롤 뒤 머리 띠</b> <span class="k k0">없음</span><br>그림자가 아니라 구분선이다. 1px 선만 긋는다.</li><li><b>카드(질문·시즌·다이어리 표지)</b> <span class="k k0">없음</span><br>제자리에 놓인 것이다. 테두리가 이미 갈라 준다(12-22 대표).</li><li><b>종이 위 강조 단추</b> <span class="k k0">없음</span><br>주황·노랑 면과 테두리로 충분하다(12-11 대표 결정 그대로).</li><li><b>보조 단추</b> <span class="k k0">없음</span><br>강조 단추보다 앞서 보이면 안 된다.</li><li><b>입력칸 초점</b> <span class="k k0">없음</span><br>초점 고리는 그림자로 치지 않는다. 지금 그대로 둔다.</li></ul></section><section><h2>달력·시각 팝오버</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph paper"><div class="pad"><div class="card e-card">공개일 <b>12월 25일</b></div>
+<div class="pop e-pop"><b>12월</b><div class="cal"><span class="">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span><span class="">9</span><span class="">10</span><span class="">11</span><span class="">12</span><span class="">13</span><span class="">14</span><span class="">15</span><span class="">16</span><span class="">17</span><span class="">18</span><span class="">19</span><span class="">20</span><span class="">21</span><span class="">22</span><span class="">23</span><span class="">24</span><span class="sel">25</span><span class="">26</span><span class="">27</span><span class="">28</span><span class="">29</span><span class="">30</span><span class="">31</span></div></div>
+<div class="card e-card">공개 시각 <b>오후 8:00</b></div><div class="pop time e-pop"><div>오후 7:00</div><div class="sel">오후 8:00</div><div>오후 9:00</div></div><div class="card under">질문 3개</div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph paper"><div class="pad"><div class="card e-card">공개일 <b>12월 25일</b></div>
+<div class="pop e-pop"><b>12월</b><div class="cal"><span class="">1</span><span class="">2</span><span class="">3</span><span class="">4</span><span class="">5</span><span class="">6</span><span class="">7</span><span class="">8</span><span class="">9</span><span class="">10</span><span class="">11</span><span class="">12</span><span class="">13</span><span class="">14</span><span class="">15</span><span class="">16</span><span class="">17</span><span class="">18</span><span class="">19</span><span class="">20</span><span class="">21</span><span class="">22</span><span class="">23</span><span class="">24</span><span class="sel">25</span><span class="">26</span><span class="">27</span><span class="">28</span><span class="">29</span><span class="">30</span><span class="">31</span></div></div>
+<div class="card e-card">공개 시각 <b>오후 8:00</b></div><div class="pop time e-pop"><div>오후 7:00</div><div class="sel">오후 8:00</div><div>오후 9:00</div></div><div class="card under">질문 3개</div></div></div></div></div><ul class="why"><li><b>달력·시각 팝오버</b> <span class="k k2">뜸</span><br>메뉴와 같다. SEED popover도 s3다.</li></ul></section><section><h2>토스트 (종이 위, 밤 위)</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph paper"><div class="pad"><div class="card e-card"><b>올해 새로 알게 된 것은</b><p>혼자 걷는 시간이 생각보다 좋았다.</p></div>
+<div class="card e-card"><b>고마웠던 사람은</b><p>자주 연락해 준 친구에게 고맙다고 말하고 싶다.</p></div><div class="toast float e-toast">저장했어요</div>
+<div class="card under">올해 그만둔 것은</div><div class="toast act e-action"><span>답을 지웠어요</span><u>되돌리기</u></div></div></div>
+<div class="ph night short"><i class="star" style="left:88%;top:30%"></i><i class="star" style="left:80%;top:14%"></i><i class="star" style="left:92%;top:58%"></i><i class="star" style="left:8%;top:44%"></i><div class="pad"><div class="toast e-toast">링크를 복사했어요</div><div class="toast act e-action"><span>답을 지웠어요</span><u>되돌리기</u></div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph paper"><div class="pad"><div class="card e-card"><b>올해 새로 알게 된 것은</b><p>혼자 걷는 시간이 생각보다 좋았다.</p></div>
+<div class="card e-card"><b>고마웠던 사람은</b><p>자주 연락해 준 친구에게 고맙다고 말하고 싶다.</p></div><div class="toast float e-toast">저장했어요</div>
+<div class="card under">올해 그만둔 것은</div><div class="toast act e-action"><span>답을 지웠어요</span><u>되돌리기</u></div></div></div>
+<div class="ph night short"><i class="star" style="left:88%;top:30%"></i><i class="star" style="left:80%;top:14%"></i><i class="star" style="left:92%;top:58%"></i><i class="star" style="left:8%;top:44%"></i><div class="pad"><div class="toast e-toast">링크를 복사했어요</div><div class="toast act e-action"><span>답을 지웠어요</span><u>되돌리기</u></div></div></div></div></div><ul class="why"><li><b>토스트</b> <span class="k k2">뜸</span><br>종이 위에 잠깐 떠서 글을 가린다. 눌러 닫는 것이 아니라서 딱 떨어질 까닭이 없다.</li><li><b>되돌리기 토스트</b> <span class="k k2">뜸</span><br>토스트와 같은 것이다. 안의 [되돌리기]는 글자 단추라 따로 그림자를 주지 않는다.</li></ul></section><section><h2>확인 창</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph paper dim"><div class="pad"><div class="card">올해 새로 알게 된 것은<p>혼자 걷는 시간이 생각보다 좋았다.</p></div></div><div class="scrim"></div>
+<div class="confirm e-confirm"><b>이 답을 지울까요?</b><p>지우면 되돌릴 수 없어요.</p><div class="btn pri e-pri-paper">그대로 두기</div><div class="btn sec e-sec warn">지우기</div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph paper dim"><div class="pad"><div class="card">올해 새로 알게 된 것은<p>혼자 걷는 시간이 생각보다 좋았다.</p></div></div><div class="scrim"></div>
+<div class="confirm e-confirm"><b>이 답을 지울까요?</b><p>지우면 되돌릴 수 없어요.</p><div class="btn pri e-pri-paper">그대로 두기</div><div class="btn sec e-sec warn">지우기</div></div></div></div></div><ul class="why"><li><b>확인 창</b> <span class="k k0">없음</span><br>뒤의 어두운 막이 이미 갈라 준다. SEED alert-dialog에도 그림자 항목이 없다.</li></ul></section><section><h2>시트</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph night dim"><div class="pad"><div class="ttl"><span class="tt">우리들의 크리스마스</span></div></div><div class="scrim"></div>
+<div class="sheet e-sheet"><i class="handle"></i><b>내 답</b><p>혼자 걷는 시간이 생각보다 좋았다.</p><div class="btn pri e-pri-paper">남기기</div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph night dim"><div class="pad"><div class="ttl"><span class="tt">우리들의 크리스마스</span></div></div><div class="scrim"></div>
+<div class="sheet e-sheet"><i class="handle"></i><b>내 답</b><p>혼자 걷는 시간이 생각보다 좋았다.</p><div class="btn pri e-pri-paper">남기기</div></div></div></div></div><ul class="why"><li><b>아래에서 올라오는 시트</b> <span class="k k0">없음</span><br>어두운 막과 화면 끝이 갈라 준다.</li></ul></section><section><h2>넘겨보기</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph night"><i class="star" style="left:88%;top:30%"></i><i class="star" style="left:80%;top:14%"></i><i class="star" style="left:92%;top:58%"></i><i class="star" style="left:8%;top:44%"></i><div class="pad"><div class="ttl"><span class="tt">한 통씩 읽기</span></div><div class="leaf e-leaf"><i class="stripe"></i><b>올해 가장 오래 남은 장면은</b><p>늦은 밤 버스 창가에서 본 불빛들. 별일 아니었는데 오래 생각이 났다.</p><small>— 다람쥐</small></div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph night"><i class="star" style="left:88%;top:30%"></i><i class="star" style="left:80%;top:14%"></i><i class="star" style="left:92%;top:58%"></i><i class="star" style="left:8%;top:44%"></i><div class="pad"><div class="ttl"><span class="tt">한 통씩 읽기</span></div><div class="leaf e-leaf"><i class="stripe"></i><b>올해 가장 오래 남은 장면은</b><p>늦은 밤 버스 창가에서 본 불빛들. 별일 아니었는데 오래 생각이 났다.</p><small>— 다람쥐</small></div></div></div></div></div><ul class="why"><li><b>넘겨보기 종이</b> <span class="k k1">턱</span><br>손으로 넘기는 낱장이다. 턱이 종이 두께로 읽힌다.</li></ul></section><section><h2>끌어 옮기기</h2><div class="pair"><div class="col now"><h3>지금</h3><div class="ph paper"><div class="pad"><b>질문 순서</b><div class="line">1. 올해 새로 알게 된 것은</div><div class="slot">여기에 놓기</div>
+<div class="line lift e-drag">3. 내년의 나에게 한마디 &#8801;</div><div class="line">2. 고마웠던 사람은 &#8801;</div><div class="line">4. 올해 그만둔 것은 &#8801;</div></div></div></div><div class="col rec"><h3>추천</h3><div class="ph paper"><div class="pad"><b>질문 순서</b><div class="line">1. 올해 새로 알게 된 것은</div><div class="slot">여기에 놓기</div>
+<div class="line lift e-drag">3. 내년의 나에게 한마디 &#8801;</div><div class="line">2. 고마웠던 사람은 &#8801;</div><div class="line">4. 올해 그만둔 것은 &#8801;</div></div></div></div></div><ul class="why"><li><b>끌어 옮기는 줄</b> <span class="k k2">뜸</span><br>손가락에 들린 동안만 떠 있다. 6px 먹 띠는 무거운 판처럼 보인다.</li></ul></section></main>
+<script>document.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>{document.body.dataset.v=b.dataset.v;document.querySelectorAll('.sw button').forEach(x=>x.setAttribute('aria-pressed',x===b))})</script></body></html>
