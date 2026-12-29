@@ -100,7 +100,7 @@ const ENDS = [
     end: (api: FakeApi) => setSeason(api, { closed: true }),
     onLeave: SEASON_CLOSED,
     onEdit: SEASON_CLOSED,
-    // 다이어리의 지금 문장은 짧다(diary/helpers.ts)
+    // 글쓰기를 떠난 다이어리의 문장은 짧다(문구 27). 글쓰기의 자기 "저장" 거절은 onEdit다(문구 26)
     inDiary: TOAST_SEASON_CLOSED,
   },
 ] as const;
@@ -386,13 +386,14 @@ for (const e of ENDS) {
   test(`diary_late_season_${e.id}_leaves_the_edit_of_another_answer_and_its_own_refusal_shows_the_server_text`, async ({
     page,
   }) => {
-    const said = await countNotices(page, e.inDiary);
+    // 두 문장은 앞부분이 같다. 앞부분으로 센다
+    const said = await countNotices(page, e.inDiary.replace(/\.$/, ""));
     const api = await refusedInDiary(page);
     await runTimers(page);
     await expectEditing(page, TYPED);
     expect(said()).toBe(1);
     await saveIn(page).click();
-    await expect(toastExactly(page, e.inDiary)).toBeVisible();
+    await expect(toastExactly(page, e.onEdit)).toBeVisible();
     await expectReadOnlyWriter(page, BB2);
     await runTimers(page);
     expect(said(), "자기 거절도 알린다").toBe(2);
