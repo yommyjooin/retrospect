@@ -112,4 +112,5 @@
 - `web/src/lib/features/auth/Landing.svelte`: `.fine`, `.fine .note`, `.fine .tlink`, "처음 로그인" 문단.
 - `web/src/lib/features/auth/LoginSheet.svelte`: `.fine`, 두 계정 안내 문단.
 - 토큰: 안내 줄은 `--t-meta`, 처리방침은 `--t-meta`에 굵기 700. 색은 `--tx-sub`.
-- 처리방침 링크의 크기를 보는 시험은 낱말 검색에서 찾지 못했다. 시험은 돌리지 않았다.
+- 시험: `web/tests/acceptance/privacy-120/links.e2e.ts`는 누르는 높이 44 이상, 밑줄, 순서를 본다. 글자 크기는 보지 않는 것으로 읽었다. 안 다는 14세 줄을 보는 시험이 깨진다. 시험은 돌리지 않았다.
+- 안 가에서 링크를 14세 줄 쪽으로 6px 당겼다. 겹친 곳이 링크로 눌리게 링크에 `position: relative`를 준다.
