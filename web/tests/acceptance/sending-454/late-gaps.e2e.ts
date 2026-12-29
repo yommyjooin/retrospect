@@ -27,16 +27,19 @@ import {
   anyTree,
   answerCard,
   leaveButton,
+  myCardWith,
   openMyCardEditor,
   openReadSheet,
   openWriteLine,
   openYard as openRevealedYard,
   peopleTab,
   personAnswerLines,
+  readSheet,
   readTree,
   replaceText,
   unfold,
   unfoldPerson,
+  writeLines,
 } from "../flow-03/helpers";
 import { flipBack } from "../flow-03-flip/helpers";
 import { watch } from "../login-change/helpers";
@@ -53,7 +56,12 @@ import {
   textOf,
   toastExactly,
 } from "../my-answer/helpers";
-import { YARD_PATH, installYard } from "../past-season-yard-293/helpers";
+import {
+  MEMBER_WITH_PRIVATE,
+  YARD_PATH,
+  installYard,
+  mine,
+} from "../past-season-yard-293/helpers";
 import { markTourSeen } from "../tour-seen";
 import {
   AGAIN,
@@ -503,12 +511,13 @@ for (const { s, error, status } of REFUSED.filter(
     held[0]?.release(refusal(error, status));
     if (s === NEW) await expectStays(page, s);
     else {
-      // 마당의 내 답은 읽기로 다시 열린다(03-answer.md Q3-479c). 고치던 글이 남는지는 정해지지 않았다
+      // 마당의 내 답은 읽기로 다시 열린다. 보내는 중에 다시 열어도 보낸 글을 기기에서 지우지 않는다(PM 12-30)
       await expect(questionGone(page).first()).toBeVisible();
       await letFramesPass(page);
       await expect(writer(page)).toBeVisible();
       await expect(line(page, s.failed), "5xx 문장이 아니다").toHaveCount(0);
       await expectCloseUsual(writer(page).getByRole("button").first());
+      expect(await deviceHas(page, EDITED), "보낸 글이 기기에 있다").toBe(true);
     }
     expect(held).toHaveLength(1);
   });
@@ -638,6 +647,64 @@ test("late_season_closed_makes_the_same_answer_opened_again_without_a_change_rea
   // 닫힌 시즌에는 "다시 남기기"가 없다. 화면이 바뀐 뒤에 글 칸을 누른다
   await expect(idleButton(page, AGAIN)).toHaveCount(0);
   await expectReadOnlyWriter(page, MY_Q0);
+});
+
+// 404: 바뀐 글이 없으면 글쓰기가 닫히고 연 시트로 돌아간다(03-answer.md 경계 "다른 기기에서 그 답을 지움")
+test("late_not_found_closes_the_same_answer_opened_again_without_a_change_and_the_question_can_be_written", async ({
+  page,
+}) => {
+  const api = await AGAIN.arrive(page);
+  const held = await wireEach(page);
+  await idleButton(page, AGAIN).click();
+  await sent(held, 1);
+  await throughSeasonTab(page);
+  await privateMineRow(page, q(0)).click();
+  await expectCloseDimmed(writer(page).getByRole("button").first());
+  api.mine.splice(
+    api.mine.findIndex((a) => a.question_id === q(0).id),
+    1,
+  );
+  held[0]?.release();
+  await expect(toastExactly(page, GONE)).toBeVisible();
+  await expect(writer(page)).toHaveCount(0);
+  await expect(questionSheet(page), "연 시트로 돌아간다").toBeVisible();
+  await expect(newRow(page, q(0)), "질문 줄은 쓰기").toBeVisible();
+  await expect(privateMineRow(page, q(0))).toHaveCount(0);
+});
+
+test("late_not_found_after_the_reveal_closes_the_same_answer_opened_again_and_goes_back_to_the_read_sheet", async ({
+  page,
+}) => {
+  const api = await installYard(page, {
+    ...MEMBER_WITH_PRIVATE,
+    stage: "revealed",
+  });
+  const openPrivate = async () => {
+    await openReadSheet(page);
+    await unfold(page, q(1));
+    await myCardWith(page, BODY.meQ1).click();
+    await expect(writer(page)).toBeVisible();
+  };
+  await openRevealedYard(page);
+  await openPrivate();
+  const held = await wireEach(page);
+  await idleButton(page, AGAIN).click();
+  await sent(held, 1);
+  await goInApp(page, "/seasons");
+  await goInApp(page, YARD_PATH);
+  await expect(readTree(page)).toBeVisible();
+  await openPrivate();
+  await expectCloseDimmed(writer(page).getByRole("button").first());
+  const gone = mine(api, q(1));
+  if (!gone) throw new Error("둘째 질문의 내 답이 없다");
+  api.answers.splice(api.answers.indexOf(gone), 1);
+  held[0]?.release();
+  await expect(toastExactly(page, GONE)).toBeVisible();
+  await expect(writer(page)).toHaveCount(0);
+  await expect(readSheet(page), "연 시트로 돌아간다").toBeVisible();
+  await unfold(page, q(1));
+  await expect(writeLines(page), "질문 줄은 쓰기").toHaveCount(1);
+  await expect(myCardWith(page, BODY.meQ1)).toHaveCount(0);
 });
 
 // ----- 6. 같은 질문의 답이 다른 기기에서 지워지고 새로 생김 -----
