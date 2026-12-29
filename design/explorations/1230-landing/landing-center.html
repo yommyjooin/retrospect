@@ -89,8 +89,8 @@ h1{font:400 calc(24px*var(--z))/1.25 "Black Han Sans",sans-serif;text-shadow:2px
 /* 견줌: 아래 글을 뺀 공간의 가운데 */
 .rest .group{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;padding-top:calc(var(--sat) + 16px)}
 .rest .fine{padding-top:32px;padding-bottom:calc(8px + var(--sab))}
-/* 로그인 방법을 아직 모를 때: 자리만 잡는다 */
-.wait .post{visibility:hidden}
+/* 번호가 켜진 뒤 모를 때: 번호 단추와 안내 줄은 자리만 잡는다 */
+.slot{visibility:hidden}
 /* 휴대폰 틀의 상태 줄과 홈 막대 */
 .sys{position:fixed;left:0;right:0;pointer-events:none;z-index:5}
 .sys.t{top:0;height:var(--sat);border-bottom:1px dashed #6b7299;font:700 13px/1 sans-serif;color:#C9D3EE;padding:14px 24px 0;overflow:hidden}
@@ -109,26 +109,29 @@ iframe{border:1px solid var(--ink);display:block;background:#fff}
 const app=document.getElementById('app');
 function render(){
 const q=new URLSearchParams(location.hash.slice(1)), D=window.DEF||{};
-const s=q.get('s')||D.s, v=q.get('v')||D.v||'mid', m=q.get('m')||D.m||'both', z=q.get('z')||D.z;
+const s=q.get('s')||D.s, v=q.get('v')||D.v||'mid', m=q.get('m')||D.m||'kakao', z=q.get('z')||D.z;
 if(z)document.documentElement.style.setProperty('--z',z);
 for(const k of ['sat','sab'])if(q.get(k)!==null)document.documentElement.style.setProperty('--'+k,q.get(k)+'px');
 const one='<p class="note one">처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.</p>';
 const P='<button class="btn">휴대폰 번호로 로그인</button>', K='<button class="btn kakao">카카오로 로그인</button>';
-const body={both:P+K+one,wait:P+K+one,phone:P,kakao:K,none:'<p class="note one">지금은 로그인할 수 없어요.</p>',err:P+K+'<p class="err">카카오 로그인이 실패했어요. 다시 시도해 주세요.</p>'+one}[m];
+const E='<p class="err">카카오 로그인이 실패했어요. 다시 시도해 주세요.</p>';
+const slot=x=>x.replace('class="','class="slot ');
+const body={both:P+K+one,waitboth:slot(P)+K+slot(one),phone:P,kakao:K,wait:K,fail:K,none:'<p class="note one">지금은 로그인할 수 없어요.</p>',err:K+E,leaving:'<button class="btn kakao" aria-busy="true">[문구 자리: 카카오를 여는 중]</button>'}[m];
 const fine='<div class="fine"><p class="note age">만 14세 이상만 쓸 수 있어요.</p><a class="tlink" href="#'+location.hash.slice(1)+'">개인정보 처리방침</a></div>';
 const hero='<header class="hero"><h1>잠시 멈춰서 돌아보면, 무엇이 떠오르나요?</h1><p class="lead">질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.</p></header>';
-const post='<section class="post" aria-label="로그인"'+(m==='wait'?' aria-hidden="true"':'')+'>'+body+'</section>';
+const post='<section class="post" aria-label="로그인"'+'>'+body+'</section>';
 const after='<div class="after"><button class="tlink">코드로 들어가기</button></div>';
 const group=(v==='mid'||v==='rest')?'<div class="group">'+hero+post+after+'</div>':hero+post+after;
-if(s){app.className='';app.innerHTML='<main class="land '+(v==='now'?'now':(v==='a'?'v a':'v '+v))+(m==='wait'?' wait':'')+'"><div class="col">'+group+(v==='mid'?'<div class="zone">'+fine+'</div>':fine)+'</div></main><div class="sys t" aria-hidden="true">9:41</div><div class="sys b" aria-hidden="true"></div>';return}
+if(s){app.className='';app.innerHTML='<main class="land '+(v==='now'?'now':(v==='a'?'v a':'v '+v))+'"><div class="col">'+group+(v==='mid'?'<div class="zone">'+fine+'</div>':fine)+'</div></main><div class="sys t" aria-hidden="true">9:41</div><div class="sys b" aria-hidden="true"></div>';return}
 const names={now:'지금',a:'앞 안 가(아래에 붙임)',mid:'가운데(고른 것): 화면 전체의 가운데',rest:'견줌: 아래 글을 뺀 공간의 가운데'};
 const fr=(v,w,h,x,cap)=>{const f='<iframe title="'+cap+'" width="'+w+'" height="'+h+'" src="#s=land&v='+v+x+'"></iframe>';return '<figure><figcaption>'+cap+'</figcaption>'+(w>1000?'<div class="sc">'+f+'</div>':f)+'</figure>'};
 const sec=(t,list)=>'<h2>'+t+'</h2><div class="row">'+list.join('')+'</div>';
 const all=(w,h,x)=>Object.keys(names).map(k=>fr(k,w,h,x,names[k]));
 app.className='gal';
-app.innerHTML='<h1>첫 화면: 가운데 배치</h1><p><b>진짜 앱이 아니라 앱의 값과 B 값으로 다시 그린 화면이에요.</b> 위의 점선은 상태 줄, 아래 흰 막대는 홈 막대 자리예요. 화면 안에서 밀어 내릴 수 있어요.</p>'
+app.innerHTML='<h1>첫 화면: 가운데 배치</h1><p><b>진짜 앱이 아니라 앱의 값과 B 값으로 다시 그린 화면이에요.</b> 위의 점선은 상태 줄, 아래 흰 막대는 홈 막대 자리예요. 화면 안에서 밀어 내릴 수 있어요. 위의 견줌은 운영 지금 모양(카카오만)이에요.</p>'
 +sec('390 × 844',all(390,844,'&sat=47&sab=34'))+sec('390 × 667',all(390,667,'&sat=20&sab=0'))+sec('320 × 568',all(320,568,'&sat=20&sab=0'))+sec('390 × 844, 글자 200%',all(390,844,'&sat=47&sab=34&z=2'))+sec('1280 × 800(반으로 줄여 보임)',all(1280,800,'&sat=0&sab=0'))
-+sec('가운데 안: 로그인 방법의 수와 상태(390 × 844)',[['both','둘 다'],['wait','아직 모름(자리만 잡음)'],['phone','번호만'],['kakao','카카오만'],['none','둘 다 꺼짐'],['err','카카오 실패']].map(([k,c])=>fr('mid',390,844,'&sat=47&sab=34&m='+k,c)));
++'<h2>운영 지금(카카오만): 답을 기다리는 동안부터 실패까지 (390 × 844)</h2><p>네 화면의 제목 자리는 같아요.</p><div class="row">'+[['wait','답을 기다림(10초 넘어도)'],['kakao','답: 카카오만'],['fail','못 받음·20초(제안)'],['leaving','누른 뒤']].map(([k,c])=>fr('mid',390,844,'&sat=47&sab=34&m='+k,c)).join('')+'</div>'
++sec('번호 로그인을 켠 뒤, 그리고 다른 상태',[['waitboth','답을 기다림(번호를 켠 뒤)'],['both','답: 둘 다'],['err','카카오 실패 문장'],['none','둘 다 꺼짐']].map(([k,c])=>fr('mid',390,844,'&sat=47&sab=34&m='+k,c)));
 }
 render();
 </script></body></html>
