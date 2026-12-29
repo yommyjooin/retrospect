@@ -33,7 +33,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
 - PR은 **초안(draft)으로 연다.** 초안에서는 `ci.yml`의 무거운 job이 돌지 않는다(아래 "CI 사용 규칙").
-- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트) → PM이 "Ready for review"로 바꿈 → CI 통과 → 대표 승인 → squash 머지.
+- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → 검수 전 점검(`/feature` 3d) → PM이 "Ready for review"로 바꿈 → CI와 `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트)을 동시에(반려가 2번 이상이면 QA 먼저) → 둘 다 통과 → 대표 승인 → squash 머지.
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
 ## CI가 도는 때 (#132)
@@ -72,7 +72,12 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 | 전체 e2e | 로컬이 아니라 CI에서 돈다. PR을 "Ready for review"로 바꾸면 10개 샤드로 돈다 |
 | 로컬 검증 | 바꾼 쪽의 lint·type·단위·관련 테스트 파일만. 전체 e2e를 에이전트 여러 개가 동시에 돌리지 않는다(컴퓨터 부하로 흔들림이 생긴다, #220) |
 | 초안 PR | 작업 중에는 초안으로 연다. 초안에서는 무거운 job이 건너뜀이라 push마다 CI가 돌지 않는다 |
-| QA 뒤 | qa-reviewer 통과 뒤 PM이 "Ready for review"로 바꾼다. CI 결과로 마무리한다 |
+| QA와 CI를 동시에 (2026-12-29 대표) | 구현이 끝나고 로컬 검증이 통과하면 PM이 QA 통과를 기다리지 않고 "Ready for review"로 바꾼다. 이렇게 ready로 두는 PR은 한 번에 1–2개다. PR 본문 "검수" 칸에 "QA 진행 중"과 QA가 보는 커밋 SHA를 적는다 |
+| 머지 조건 | QA와 CI가 모두 통과해야 한다. CI는 머지할 head SHA에서 통과해야 한다. QA 판정은 본 커밋 SHA와 함께 PR 코멘트에 적는다. CI만 초록이고 QA가 끝나지 않은 PR은 머지하지 않는다 |
+| QA 통과 뒤 커밋이 더 생기면 | `progress/`만 바뀌었으면 QA를 다시 하지 않는다. `origin/main`을 충돌 없이 합쳤고 main에서 온 파일이 이 PR이 고친 파일과 겹치지 않으면 CI만 다시 본다. 그 밖에는(충돌을 풀었음, 파일이 겹침, 이 PR이 따르는 계약·쓰는 공용 부품·마이그레이션이 main에서 바뀜, 코드·계약·테스트가 바뀜) QA가 바뀐 부분을 다시 본다 |
+| QA 중에 CI가 실패하면 | 러너 문제가 아니면 PM이 실패한 테스트를 QA에 알리고 PR을 초안으로 되돌린다. QA는 찾은 것과 **보지 못한 항목**을 보고하고 끝낸다. 다음 QA는 고친 곳과 보지 못한 항목을 함께 본다. 고치는 일은 QA가 끝난 뒤 한 번에 한다 |
+| QA가 반려하면 | PR을 초안으로 되돌린다(`gh pr ready <번호> --undo`). 고친 뒤 다시 ready로 바꾼다 |
+| 반려가 2번 이상인 PR | QA를 먼저 끝낸 뒤 ready로 바꾼다. 다시 고칠 가능성이 커서 CI를 헛되이 돌린다 |
 | 머지 전 확인 (12-24) | 마지막 커밋(head SHA)에서 e2e job이 **실제로 돌아 성공**했는지 본다: `gh run list --commit <head sha> --workflow CI --json databaseId,conclusion,event`와 `gh run view <id> --json jobs`에서 `web e2e (…)`가 `success`여야 한다. `skipped`면 통과가 아니다(초안 run은 모든 job이 건너뜀 = 통과로 보고되어 PR이 CLEAN이 된다). 초안에서 push한 뒤에는 그 run이 끝난 다음에 ready로 바꾼다. 릴리스 승인을 묻기 전에 `main`의 마지막 CI가 초록인지 본다 |
 | 실패 | 로그를 읽고 원인을 고친 뒤 push한다. 원인을 모르는 채 다시 돌리지 않는다. Re-run은 러너 문제일 때만 |
 | `main` 합치기 | 충돌이 있거나 ready 직전일 때만 한다 |

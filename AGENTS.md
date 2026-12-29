@@ -68,7 +68,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - 폴더 주인: `docs/design/flows.md`·`docs/design/flows/`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
-- 레포가 공개라 Actions는 무료다(2026-12-10). 전체 e2e는 CI에서 돈다. 로컬은 바꾼 쪽 검사만 하고, 에이전트 여러 개가 e2e를 동시에 돌리지 않는다. PR은 초안으로 열고 QA 통과 뒤 PM이 ready로 바꾼다. CI를 재시도 도구로 쓰지 않는다(`workflow.md` "CI 사용 규칙").
+- 레포가 공개라 Actions는 무료다(2026-12-10). 전체 e2e는 CI에서 돈다. 로컬은 바꾼 쪽 검사만 하고, 에이전트 여러 개가 e2e를 동시에 돌리지 않는다. PR은 초안으로 열고, 구현이 끝나면 PM이 ready로 바꿔 CI와 QA를 동시에 돌린다(한 번에 1–2개, 반려가 2번 이상이면 QA 먼저, 2026-12-29 대표). 둘 다 통과해야 머지한다. CI를 재시도 도구로 쓰지 않는다(`workflow.md` "CI 사용 규칙").
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
 - 병렬 PR끼리 같은 줄을 고치지 않게 한다: 핸드오프는 `progress/` 새 파일, 보태는 목록은 한 줄에 하나, 새 ❓·C 번호에는 이슈 번호(`workflow.md` "머지 충돌 줄이기").
 - QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").
