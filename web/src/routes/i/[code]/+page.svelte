@@ -207,7 +207,7 @@
 	const shown = $derived.by((): View | 'ended' => {
 		if (view !== 'yard' || season === null || !past) return view;
 		// 적던 글이 있는 글쓰기가 열려 있으면 카드는 그 글쓰기가 닫힌 뒤에 보인다(flows 09, #454)
-		if (writerOpen && holdsWork) return view;
+		if (writerOpen && holdsWork && writerTicket === data.ticket()) return view;
 		if (data.ticket() === 'anon') return 'ended';
 		if (viewer === null) {
 			if (data.stale || data.loading) return 'loading';
@@ -981,6 +981,8 @@
 	const holdsWork = $derived(writer !== null && writer.view !== 'read');
 	const writerClosed = $derived(season?.closed === true && !holdsWork);
 	const writerPast = $derived(past && !holdsWork);
+	/** 글쓰기를 올린 때의 로그인 표. 로그인이 바뀌면 적던 글이 있어도 카드를 미루지 않는다(web-client-auth 계약 14) */
+	let writerTicket = $state('');
 	const writerLocked = $derived(bodyLocked({ closed: writerClosed, past: writerPast }));
 	let failedBand = $state(false);
 	/** 실패 띠의 글(응답을 받지 못했거나 나만 보기·다시 남기기 같은 누른 일의 문장). `null`이면 글쓰기 모양별 지금 문장(#454) */
@@ -1176,6 +1178,7 @@
 	function applyWriter(init: WriterInit) {
 		writer = init;
 		openSerial += 1;
+		writerTicket = data.ticket();
 		if (init.view === 'edit') {
 			editBase = init.base;
 			editText = init.body;
@@ -1371,7 +1374,11 @@
 		}
 		if (res.kind === 'login') {
 			if (windowOpen) await deleteLoggedOut(key);
-			else notice(deleteFailureLine(res));
+			else {
+				// 창을 닫았거나 떠난 화면의 401: 다른 쓰기처럼 로그인이 끝난 것을 적는다. 열린 시트는 그 규칙이 닫는다(#454)
+				markLoggedOut();
+				notice(deleteFailureLine(res));
+			}
 			return;
 		}
 		if (res.kind === 'refused') {
