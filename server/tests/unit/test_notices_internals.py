@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import CheckConstraint, func, select, text
+from sqlalchemy import CheckConstraint, delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import (
@@ -197,3 +197,37 @@ async def test_the_check_names_in_the_database_are_the_model_names(sm: SM) -> No
             )
         )
     assert got == want == {"ck_notice_season_dismissals_kind"}
+
+
+async def test_an_author_deleted_between_the_reads_drops_only_that_row(
+    sm: SM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    me, gone, stays = await _user(sm, "me"), await _user(sm, "gone"), await _user(sm, "stays")
+    async with sm.begin() as s:
+        season = Season(owner_user_id=me, title="t", reveal_at=T0)
+        s.add(season)
+        await s.flush()
+        for position, (author, at) in enumerate(((gone, T0 + 2 * US), (stays, T0 + US)), 1):
+            question = Question(season_id=season.id, text="q", position=position)
+            s.add(question)
+            await s.flush()
+            answer = Answer(question_id=question.id, user_id=me, author_nickname="me", body="b")
+            s.add(answer)
+            await s.flush()
+            s.add(Comment(answer_id=answer.id, user_id=author, body="c", created_at=at))
+
+    async with sm() as s:
+        execute, calls = s.execute, 0
+
+        async def delete_before_the_authors_are_read(*args: object, **kwargs: object) -> object:
+            nonlocal calls
+            calls += 1
+            if calls == 3:  # 시즌 줄, 한마디 줄 다음이 쓴 사람 읽기다
+                async with sm.begin() as other:
+                    await other.execute(delete(User).where(User.id == gone))
+            return await execute(*args, **kwargs)  # type: ignore[call-overload]
+
+        monkeypatch.setattr(s, "execute", delete_before_the_authors_are_read)
+        items = (await service.list_notices(s, me, T0 + timedelta(days=1)))["items"]
+
+    assert [r["author_nickname"] for r in items if r["kind"] == "comment"] == ["stays"]
