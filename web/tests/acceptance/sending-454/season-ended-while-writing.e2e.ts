@@ -15,6 +15,7 @@ import {
   QB1,
   QB2,
   ROW_EDIT,
+  TOAST_SEASON_CLOSED,
   T_BOOK,
   book,
   chooseAction,
@@ -92,12 +93,15 @@ const ENDS = [
     end: (api: FakeApi) => setSeason(api, { stage: "past" }),
     onLeave: PAST_ON_LEAVE,
     onEdit: PAST_ON_EDIT,
+    inDiary: PAST_ON_EDIT,
   },
   {
     id: "closed",
     end: (api: FakeApi) => setSeason(api, { closed: true }),
     onLeave: SEASON_CLOSED,
     onEdit: SEASON_CLOSED,
+    // 다이어리의 지금 문장은 짧다(diary/helpers.ts)
+    inDiary: TOAST_SEASON_CLOSED,
   },
 ] as const;
 type End = (typeof ENDS)[number];
@@ -152,13 +156,6 @@ async function expectEditing(page: Page, text: string): Promise<void> {
   await expect(paper(page)).toHaveValue(text);
   await expect(paper(page)).toBeEditable();
   await expect(saveIn(page)).toHaveCount(1);
-}
-
-/** 읽기 시트에서 이 질문의 내 답을 다시 연다 */
-async function openMineAgain(page: Page): Promise<void> {
-  if ((await readSheet(page).count()) === 0) await openReadSheet(page);
-  await unfold(page, q(0));
-  await myCardWith(page, BODY.meQ0).click();
 }
 
 for (const e of ENDS) {
@@ -260,9 +257,10 @@ for (const e of ENDS) {
   }) => {
     await refusedWhileEditing(page, e);
     await page.reload();
-    await expect(readTree(page)).toBeVisible();
-    await openMineAgain(page);
+    // 새로고침은 보던 글쓰기를 되살린다. 고치던 글로 채우지 않는다
+    await expect(writer(page)).toBeVisible();
     await expectReadOnlyWriter(page, BODY.meQ0);
+    await expect(saveIn(page)).toHaveCount(0);
     await kept(page, TYPED);
   });
 
@@ -379,7 +377,7 @@ for (const e of ENDS) {
     if (e.id === "past") past = true;
     else ended = true;
     open();
-    await expect(toastExactly(page, e.onEdit)).toBeVisible();
+    await expect(toastExactly(page, e.inDiary)).toBeVisible();
     await letFramesPass(page);
     await expectEditing(page, TYPED);
     return api;
@@ -388,13 +386,13 @@ for (const e of ENDS) {
   test(`diary_late_season_${e.id}_leaves_the_edit_of_another_answer_and_its_own_refusal_shows_the_server_text`, async ({
     page,
   }) => {
-    const said = await countNotices(page, e.onEdit);
+    const said = await countNotices(page, e.inDiary);
     const api = await refusedInDiary(page);
     await runTimers(page);
     await expectEditing(page, TYPED);
     expect(said()).toBe(1);
     await saveIn(page).click();
-    await expect(toastExactly(page, e.onEdit)).toBeVisible();
+    await expect(toastExactly(page, e.inDiary)).toBeVisible();
     await expectReadOnlyWriter(page, BB2);
     await runTimers(page);
     expect(said(), "자기 거절도 알린다").toBe(2);
