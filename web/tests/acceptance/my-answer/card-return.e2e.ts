@@ -414,4 +414,44 @@ test.describe("read mode brought back by the browser history (07 펼침 표, 03 
       expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(0);
     });
   }
+
+  // 아래 두 길: PM 판단 12-30. 읽기가 어떻게 열렸든 닫으면 그 답의 줄은 펼친 채, 초점은 그 카드
+  for (const c of [
+    { name: "my_answer", seeds: standardSeeds, body: BODY.meQ0 },
+    { name: "my_second_answer", seeds: twoOnQ0, body: LATER },
+  ]) {
+    for (const how of HOWS) {
+      test(`read_mode_of_${c.name}_reloaded_and_closed_by_${how}_returns_to_the_unfolded_row_with_focus_on_that_card`, async ({
+        page,
+      }) => {
+        await openSheet(page, c.seeds());
+        await openCard(page, q(0), c.body);
+        await page.reload();
+        await expectReadMode(page, c.body);
+        await CLOSE[how](page);
+        await expectOnCard(page, q(0), c.body);
+      });
+    }
+  }
+
+  for (const how of HOWS) {
+    test(`read_mode_reopened_by_going_forward_twice_from_the_yard_and_closed_by_${how}_returns_to_the_unfolded_row_with_focus_on_my_card`, async ({
+      page,
+    }) => {
+      await openSheet(page);
+      await openAndCloseCard(page, q(0), BODY.meQ0);
+      await browserBack(page);
+      await expect(readSheet(page)).toHaveCount(0);
+      await expect(readTree(page)).toBeVisible();
+      await forward(page);
+      await expect(readSheet(page)).toBeVisible();
+      await settled(readSheet(page));
+      // 시트를 닫았다 연 것이라 여기서는 되돌릴 줄이 없다
+      await expectRow(page, q(0), false);
+      await forward(page);
+      await expectReadMode(page, BODY.meQ0);
+      await CLOSE[how](page);
+      await expectOnCard(page, q(0), BODY.meQ0);
+    });
+  }
 });
