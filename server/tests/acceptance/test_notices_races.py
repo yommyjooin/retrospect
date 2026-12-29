@@ -236,13 +236,14 @@ async def test_dismiss_and_seen_waiting_for_an_answer_delete_are_204_and_404(
     assert await dismissals(auth_db) == {}
 
 
-async def test_writes_waiting_for_the_account_delete_leave_nothing_and_are_never_503(
+async def test_every_write_waiting_for_the_account_delete_is_401_and_leaves_nothing(
     napi: NoticeApi, w: CommentWorld, auth_db: Any
 ) -> None:
+    """계정 행이 없으면 다섯 쓰기 모두 `401`이다. 본문이 맞으면 늘 `204`라는 규칙보다 먼저다."""
     code = napi.delete_code(w.a)
     now = napi.clock()
     made = await add_comment(auth_db, w.a1, w.b, now)
-    deleted, open_, clear_, *others = await release_after_blocked(
+    deleted, *writes = await release_after_blocked(
         auth_db,
         LOCK_COMMENT,
         {"c": uuid.UUID(made)},
@@ -252,13 +253,15 @@ async def test_writes_waiting_for_the_account_delete_leave_nothing_and_are_never
             clear(w, now),
             dismiss(w, "comment", now),
             dismiss(w, "revealed", now),
+            restore(w, "comment"),
+            restore(w, "revealed"),
+            seen(w, made),
         ],
     )
     assert deleted.status_code == 204, deleted.text
-    assert_unauthorized(open_)
-    assert_unauthorized(clear_)
-    for r in others:
-        assert r.status_code in (204, 401), (r.status_code, r.text)
+    assert len(writes) == 7
+    for r in writes:
+        assert_unauthorized(r)
     assert_unauthorized(napi.notices(w.a.token))
     for table in RECORDS:
         assert await fetch(auth_db, f"SELECT * FROM {table}") == [], table  # noqa: S608

@@ -303,6 +303,22 @@ async def test_nobody_can_dismiss_or_restore_another_accounts_row(
     assert await dismissals(auth_db) == kept, "되돌리기는 자기 기록만 없앤다"
 
 
+@pytest.mark.parametrize("kind", KINDS)
+async def test_an_uppercase_id_is_the_same_target(
+    napi: NoticeApi, w: CommentWorld, auth_db: Any, kind: str
+) -> None:
+    napi.write(w.b, w.a1, "한마디")
+    row = need(row_of(napi, w, kind))
+    target = target_of(w, kind)
+    assert target.upper() != target, "글자가 하나도 없는 UUID"
+    napi.dismiss(w.a, kind, target.upper(), row["at"])
+    assert row_of(napi, w, kind) is None
+    assert await dismissals(auth_db) == {(kind, target): instant(row["at"])}
+    napi.restore(w.a, kind, target.upper())
+    assert row_of(napi, w, kind) == row
+    assert await dismissals(auth_db) == {}
+
+
 async def test_dismissing_before_reveal_leaves_no_record_and_the_row_still_comes(
     napi: NoticeApi, w: CommentWorld, auth_db: Any
 ) -> None:
@@ -366,6 +382,25 @@ async def test_a_broken_body_is_invalid_body_and_writes_nothing(
     assert napi.post_notice(w.a.token, "dismiss", extra).status_code == 204
     assert set(await dismissals(auth_db)) == {("comment", w.a1)}
     assert await dismissals(auth_db, w.b) == {}
+
+
+async def test_times_with_0_to_6_fraction_digits_and_any_offset_are_taken_exactly(
+    napi: NoticeApi, w: CommentWorld, auth_db: Any
+) -> None:
+    second = napi.clock().replace(microsecond=0) - HOUR
+    for digits in range(7):
+        # 자리마다 더 늦은 값이다: 0, 0.1, 0.12, ... 0.123456초
+        at = second + timedelta(microseconds=int("123456"[:digits].ljust(6, "0")))
+        fraction = f".{'123456'[:digits]}" if digits else ""
+        for offset, name in ((0, "Z"), (0, "+00:00"), (540, "+09:00"), (-330, "-05:30")):
+            local = second + timedelta(minutes=offset)
+            sent = f"{local:%Y-%m-%dT%H:%M:%S}{fraction}{name}"
+            napi.open_list(w.a, sent)
+            napi.clear(w.a, sent)
+            napi.dismiss(w.a, "comment", w.a1, sent)
+            state = await notice_state(auth_db, w.a)
+            assert (state["opened"], state["cleared"]) == (at, at), sent
+            assert state["dismissed"] == {("comment", w.a1): at}, sent
 
 
 @pytest.mark.parametrize(
