@@ -411,13 +411,18 @@ body{display:flex;flex-direction:column;gap:0;padding:0;flex-wrap:nowrap;align-i
 .phone.big .editing .face{flex-direction:column}
 .phone.big .editing .rm{align-self:flex-end;margin:0 8px 8px 0}
 .phone.big .ud p{flex-basis:100%}
+/* #880 줄인 크기(1229-880). 글씨 200%에서는 쓰지 않는다 */
+.phone.dense:not(.big){--t-scene:400 20px/var(--lh-title) var(--f-title);--t-title:700 16px/var(--lh-ui) var(--f-body);--t-row:400 15px/var(--lh-ui) var(--f-body);--t-body:400 15px/var(--lh-body) var(--f-body);--t-body-strong:700 15px/var(--lh-body) var(--f-body);--t-label:400 14px/var(--lh-ui) var(--f-body);--t-button:700 16px/var(--lh-ui) var(--f-body);--t-button-s:700 15px/var(--lh-ui) var(--f-body)}
+.phone.dense .btn,.phone.dense .sheet .btn{border-width:1.5px}
+.phone.dense:not(.big) .toast2{font:var(--t-note)}
+.phone.dense .doneb span{min-height:32px}
 </style></head><body>
 <details class="panel" id="panel"><summary>바꿔 보기</summary><div class="in">
 <fieldset><legend>인터넷 연결</legend><label><input type="radio" name="net" value="" checked>잘 돼요</label><label><input type="radio" name="net" value="slow">느려요</label><label><input type="radio" name="net" value="off">안 돼요</label></fieldset>
 <fieldset><legend>글씨</legend><label><input type="radio" name="size" value="" checked>보통</label><label><input type="radio" name="size" value="big">아주 크게</label></fieldset>
 <fieldset><legend>움직임</legend><label><input type="radio" name="calm" value="" checked>보통</label><label><input type="radio" name="calm" value="calm">줄이기</label></fieldset>
 <button type="button" class="again" id="again">처음부터 다시</button>
-<p>오른쪽 위 휴지통을 누르면 줄마다 ×가 나와요. 손가락으로 알림 줄을 왼쪽으로 밀어 보세요. 조금 밀면 "지우기"가 나오고, 절반 넘게 밀면 바로 지워져요. 컴퓨터 마우스로는 밀지 않고 눌러서 지워요. 화면의 말은 임시 문구예요.</p>
+<p><label><input type="checkbox" id="dense"> #880 줄인 크기로 보기</label></p><p>오른쪽 위 휴지통을 누르면 줄마다 ×가 나와요. 손가락으로 알림 줄을 왼쪽으로 밀어 보세요. 조금 밀면 "지우기"가 나오고, 절반 넘게 밀면 바로 지워져요. 컴퓨터 마우스로는 밀지 않고 눌러서 지워요. 화면의 말은 임시 문구예요.</p>
 </div></details>
 <div class="stage"><main class="phone theme-night paper" id="app">
 <header class="head back"><button type="button" class="ib" aria-label="뒤로"><svg width="22" height="22" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor"/></svg></button><h2>알림</h2><button type="button" class="allb" id="all">모두 지우기</button><button type="button" class="doneb" id="done"><span>완료</span></button><button type="button" class="ib trash" id="edit" aria-label="알림 지우기 시작"><svg width="24" height="24" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 1h4v1H4zM2 2h8v1H2zM3 4h1v7H3zM8 4h1v7H8zM4 10h4v1H4zM5 5h1v4H5zM6 5h1v4H6z" opacity="1"/></svg></button></header>
@@ -490,6 +495,7 @@ $('#again').onclick=reset;
 const pick=(n,f)=>document.querySelectorAll(`input[name=${n}]`).forEach(r=>r.onchange=()=>f(r.value));
 pick('net',v=>net=v);
 pick('size',v=>{app.classList.toggle('big',v==='big');items().forEach(shut)});
+$('#dense').onchange=e=>app.classList.toggle('dense',e.target.checked);
 pick('calm',v=>app.classList.toggle('calm',v==='calm'));
 if(matchMedia('(min-width:900px)').matches)$('#panel').open=true;
 </script>
