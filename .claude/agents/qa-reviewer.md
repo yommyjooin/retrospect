@@ -30,6 +30,6 @@ tools: Read, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7_
 8. 린트·타입·마이그레이션 왕복·pytest를 직접 실행해 결과를 확인한다.
 
 보고 형식:
-- 판정: 통과 / 반려
+- 판정: 통과 / 반려, 본 커밋 SHA
 - 근거: 실행한 명령과 결과
 - 반려 사유와 고칠 것 (파일 경로와 함께)
