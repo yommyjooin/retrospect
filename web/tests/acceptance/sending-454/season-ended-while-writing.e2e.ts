@@ -345,7 +345,7 @@ for (const e of ENDS) {
       const body = r.body as { seasons: object[] };
       const now = {
         stage: past ? "past" : "revealed",
-        ...(ended ? { closed: true } : {}),
+        ...(ended ? { is_closed: true } : {}),
       };
       return {
         ...r,
