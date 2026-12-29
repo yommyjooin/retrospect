@@ -118,7 +118,7 @@
 
 	// --- 불러오기 ---
 	async function boot(id: string) {
-		if (diary.season(id)) return;
+		if (diary.season(id) && !diary.outdated(id)) return;
 		diary.refreshOnReturn = false; // 처음 받는 것이 곧 다시 받는 것이다
 		const r = await diary.fetchSeason(id);
 		if (r === 'login') onunauthorized();
@@ -152,7 +152,7 @@
 	/** 보내는 요청의 목록(#454). 키는 답 id. 요청 하나가 자기 항목만 바꾸고 지운다: 늦게 누른 요청이 앞 요청의 막음을 덮거나 풀지 않는다 */
 	const ledger = answerSends;
 	/** 이 화면이 낸 요청의 표(떠났다 돌아온 화면과 나눈다) */
-	const me = {};
+	const me = { patchesDiary: true };
 	const keyOf = (id: string | undefined) => (id === undefined ? null : answerKey(id, ''));
 	const busyOn = (id: string | undefined) => ledger.busy(keyOf(id));
 	const sendingOn = (id: string | undefined) => ledger.sending(keyOf(id));
@@ -263,6 +263,7 @@
 
 	async function openWriter(found: Found) {
 		const draft = await (await drafts()).load({ code: DRAFT_CODE, questionId: found.answer.questionId });
+		if (!alive) return;
 		writer = { found, body: draft?.body ?? found.answer.body };
 		failedBand = false;
 		void pushState('', { writer: { questionId: found.answer.questionId } });
@@ -351,6 +352,7 @@
 			if (alive) onunauthorized();
 			else {
 				// 떠난 화면은 옮기지 않는다: 세션이 끝난 것만 적고 누른 일의 실패 문장을 그 뒤에 담는다(로그아웃 전에 담은 글은 버려지므로, #454)
+				answerSends.noteLateUnauthorized();
 				markLoggedOut();
 				failed(false);
 			}
@@ -446,7 +448,7 @@
 				return;
 			}
 			if (ready.kind === 'stay') {
-				sheetFailure = ready.failure;
+				if (alive && overlay?.kind === 'delete' && overlay.id === t.answer.id) sheetFailure = ready.failure;
 				return;
 			}
 			h.leave();

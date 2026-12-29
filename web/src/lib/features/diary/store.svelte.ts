@@ -6,6 +6,7 @@
 //  - 시즌 안 화면의 다시 부름: 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
 import { listTicket, listTicketValid, type ListTicket } from '#lib/api/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
+import { answerSends } from '#lib/features/answer/index.js';
 import { onLogin, onLogout } from '#lib/features/auth/index.js';
 import { loadDiaryPage } from './api';
 import { mergeSeasons, patchAnswer, removeAnswer, type DiarySeason } from './model';
@@ -45,6 +46,9 @@ class DiaryStore {
 	 * 다른 탭에 갔다 돌아와도 받은 목록을 바로 보이고 뒤에서 다시 받는다. 없으면 점을 보이고 처음부터 받는다.
 	 */
 	private ticket: ListTicket | null = null;
+	/** 다이어리 밖(마당)에서 성공한 쓰기의 수와, 시즌마다 그것을 몇 번까지 안 때에 받았는지. 뒤진 시즌은 열 때 다시 받는다(#454) */
+	private writes = 0;
+	private readonly receivedAt = new Map<string, number>();
 
 	/** 이 화면에 온 길이 시즌 목록 화면인가(routes가 afterNavigate에서 알린다. 시즌 안 화면 덩어리는 늦게 와서 스스로 알 수 없다) */
 	setFromList(value: boolean): void {
@@ -54,6 +58,7 @@ class DiaryStore {
 	reset(): void {
 		this.generation += 1;
 		this.ticket = null;
+		this.receivedAt.clear();
 		this.seasons = [];
 		this.nextCursor = null;
 		this.status = 'idle';
@@ -63,6 +68,21 @@ class DiaryStore {
 		this.listHeight = 0;
 		this.reuse = false;
 		this.refreshOnReturn = false;
+	}
+
+	/** 다른 화면의 쓰기가 성공했다: 받아 둔 값은 옛 것일 수 있다 */
+	outdate(): void {
+		this.writes += 1;
+		this.ticket = null;
+	}
+
+	outdated(id: string): boolean {
+		return (this.receivedAt.get(id) ?? 0) < this.writes;
+	}
+
+	/** `at`: 요청을 보낼 때의 `writes`(응답을 기다리는 사이 성공한 쓰기는 담기지 않았을 수 있다) */
+	private received(seasons: readonly DiarySeason[], at: number): void {
+		for (const s of seasons) this.receivedAt.set(s.id, at);
 	}
 
 	season(id: string): DiarySeason | undefined {
@@ -89,6 +109,7 @@ class DiaryStore {
 	async loadFirst(keep: boolean, hide = false): Promise<Settled> {
 		const gen = ++this.generation;
 		const sent = listTicket();
+		const at = this.writes;
 		const want = keep ? this.seasons.length : 0;
 		// hide: 받은 시즌 수만큼 다시 받되(keep) 그동안 목록을 그리지 않는다(점)
 		if (!keep || hide) {
@@ -110,6 +131,7 @@ class DiaryStore {
 				this.ticket = null;
 				return 'ok';
 			}
+			this.received(got, at);
 			this.seasons = mergeSeasons([], got);
 			this.nextCursor = res.nextCursor;
 			this.status = 'ready';
@@ -130,9 +152,11 @@ class DiaryStore {
 		if (this.nextCursor === null || this.moreState === 'loading') return 'ok';
 		const gen = this.generation;
 		this.moreState = 'loading';
+		const at = this.writes;
 		const res = await loadDiaryPage(this.nextCursor);
 		if (gen !== this.generation) return 'ok';
 		if (res.kind === 'ok') {
+			this.received(res.seasons, at);
 			this.seasons = mergeSeasons(this.seasons, res.seasons);
 			this.nextCursor = res.nextCursor;
 			this.moreState = 'idle';
@@ -151,6 +175,7 @@ class DiaryStore {
 		const gen = ++this.generation;
 		this.moreState = 'idle';
 		const had = this.season(id) !== undefined;
+		const at = this.writes;
 		if (!had && this.status !== 'ready') this.status = 'loading';
 		let got: DiarySeason[] = [];
 		let cursor: string | null = null;
@@ -174,6 +199,7 @@ class DiaryStore {
 			cursor = next;
 		}
 		this.dirty = true;
+		this.received(had ? (found ? [found] : []) : got, at);
 		if (had) {
 			// 받은 목록에서 그 시즌만 바꾼다. 없어졌으면 목록에서도 뺀다
 			this.seasons = found
@@ -215,6 +241,10 @@ class DiaryStore {
 }
 
 export const diary = new DiaryStore();
+// 마당에서 보낸 요청의 성공은 이 저장소를 고치지 않는다(다이어리 화면이 낸 요청은 그 화면이 값을 넣는다: `patchesDiary`)
+answerSends.onDone((d) => {
+	if (!(d.owner !== null && 'patchesDiary' in d.owner)) diary.outdate();
+});
 
 // 로그아웃·계정이 바뀐 로그인 때 받은 답을 비운다. 안 비우면 뒤로 가기로 앞 계정의 답이 서버 요청 없이 보인다(web-client-auth.md 2-2~2-4)
 onLogout(() => diary.reset());

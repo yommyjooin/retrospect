@@ -47,12 +47,31 @@ export class SendLedger {
 	#items = $state.raw<readonly Entry[]>([]);
 	#done = $state.raw<SendDone | null>(null);
 	#seq = 0;
+	#lateUnauthorized = false;
+	#listeners: ((d: SendDone) => void)[] = [];
+
+	/** 떠났거나 다른 답으로 옮긴 뒤 온 401: 이어지는 로그인 전 모습은 지금 열린 글쓰기를 두고 바꾼다(계약 13 "동작의 규칙이 먼저") */
+	noteLateUnauthorized(): void {
+		this.#lateUnauthorized = true;
+	}
+	/** 한 번만 참이다. 로그인한 화면도 불러 지난 것을 버린다 */
+	takeLateUnauthorized(): boolean {
+		const was = this.#lateUnauthorized;
+		this.#lateUnauthorized = false;
+		return was;
+	}
+
+	/** 성공 알림을 화면 밖(받아 둔 목록의 저장소)에서 듣는다. 화면은 효과에서 `done`을 읽는다 */
+	onDone(listener: (d: SendDone) => void): () => void {
+		this.#listeners = [...this.#listeners, listener];
+		return () => void (this.#listeners = this.#listeners.filter((l) => l !== listener));
+	}
 
 	begin(key: string, kind: SendKind, owner: object | null = null): Send {
 		const id = (this.#seq += 1);
-		const ticket = loginTicket();
+		// 항목을 지운 뒤에도(`end` 뒤의 `succeeded`·`sameLogin`) 마지막 표를 안다
+		let ticket = loginTicket();
 		this.#items = [...this.#items, { id, key, kind, sent: false, ticket, owner }];
-		const mine = () => this.#items.find((e) => e.id === id);
 		const set = (patch: Partial<Entry>) => {
 			this.#items = this.#items.map((e) => (e.id === id ? { ...e, ...patch } : e));
 		};
@@ -60,19 +79,23 @@ export class SendLedger {
 			key,
 			kind,
 			get ticket() {
-				return mine()?.ticket ?? ticket;
+				return ticket;
 			},
 			leave: () => set({ sent: true }),
 			arrived: () => set({ sent: false }),
 			end: () => {
 				this.#items = this.#items.filter((e) => e.id !== id);
 			},
-			rebind: () => set({ ticket: loginTicket() }),
-			succeeded: () => {
-				const e = mine();
-				this.#done = { n: (this.#done?.n ?? 0) + 1, key, ticket: e?.ticket ?? ticket, owner };
+			rebind: () => {
+				ticket = loginTicket();
+				set({ ticket });
 			},
-			sameLogin: () => loginTicket() === (mine()?.ticket ?? ticket)
+			succeeded: () => {
+				const done = { n: (this.#done?.n ?? 0) + 1, key, ticket, owner };
+				this.#done = done;
+				for (const l of this.#listeners) l(done);
+			},
+			sameLogin: () => loginTicket() === ticket
 		};
 	}
 
