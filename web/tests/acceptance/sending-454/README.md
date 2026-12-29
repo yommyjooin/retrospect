@@ -77,6 +77,7 @@
 | 열린 글쓰기에서 질문이 보관·지워짐               | `late-gaps` `question_archived_of_…`, `question_deleted_of_…`, `invalid_question_of_…`                              |
 | 다이어리에 돌아와 같은 답을 연 뒤 실패           | `late-gaps` `diary_late_…_after_leaving_and_opening_the_same_answer_…`                                              |
 | 같은 질문의 답이 지워지고 새로 생김              | `late-gaps` `late_…_of_an_answer_deleted_elsewhere_…`                                                               |
+| 글쓰기를 연 채 시즌이 끝난 것을 앎(12-30)        | `season-ended-while-writing` 모두. 바뀐 글이 있는 고치기, 없는 고치기, 새 답, 다이어리, 카드                        |
 | 떠났다 돌아온 화면의 보내는 중                   | `return-while-sending` `…_still_sending_after_…`                                                                    |
 | 마당과 다이어리가 함께 안다                      | `return-while-sending` `edit_sent_in_the_diary_…`, `edit_sent_in_the_yard_…`                                        |
 | 늦은 성공은 뒤에 쓴 글을 지우지 않는다           | `return-while-sending` `text_written_after_a_…`, `text_loaded_again_…`, `text_written_in_another_tab_…`             |
