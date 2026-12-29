@@ -37,6 +37,9 @@ run-name: "e2e: ${{ inputs.ref }} · ${{ inputs.project }} ×${{ inputs.repeat }
 permissions:
   contents: read
 
+# 검수하지 않은 브랜치의 코드가 도므로 main의 캐시는 읽기만 한다
+cache-mode: read
+
 # 같은 브랜치·브라우저·경로를 다시 걸면 앞 실행을 멈춘다
 concurrency:
   group: e2e-pick-${{ inputs.ref }}-${{ inputs.project }}-${{ inputs.paths }}
