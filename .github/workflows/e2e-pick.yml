@@ -1,0 +1,105 @@
+name: e2e 골라 돌리기
+
+# 고른 화면 시험만 GitHub에서 돌린다. 검수·만들기 중인 브랜치를 로컬 컴퓨터 대신 여기서 확인한다.
+# 쓰는 법: gh workflow run e2e-pick.yml -f ref=<브랜치> -f paths="tests/acceptance/hanmadi tests/acceptance/my-answer" [-f project=webkit-390] [-f repeat=5] [-f shards=4]
+# 머지 조건이 아니다. 머지는 ci.yml의 전체 e2e로 확인한다.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 브랜치나 커밋
+        required: true
+        type: string
+      paths:
+        description: web/ 아래 시험 경로(빈칸으로 나눔)
+        required: true
+        type: string
+      project:
+        description: 브라우저와 폭
+        required: true
+        default: chromium-390
+        type: choice
+        options: [chromium-390, chromium-360, webkit-390]
+      repeat:
+        description: 되풀이 수(1-20)
+        required: true
+        default: "1"
+        type: string
+      shards:
+        description: 나누는 수
+        required: true
+        default: "1"
+        type: choice
+        options: ["1", "2", "4", "8"]
+
+run-name: "e2e: ${{ inputs.ref }} · ${{ inputs.project }} ×${{ inputs.repeat }}"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: 입력 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      # 입력은 셸 문장에 바로 끼우지 않고 환경 변수로만 받는다
+      - id: plan
+        env:
+          PATHS: ${{ inputs.paths }}
+          REPEAT: ${{ inputs.repeat }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          [[ "$REPEAT" =~ ^([1-9]|1[0-9]|20)$ ]] || { echo "repeat은 1-20"; exit 1; }
+          read -ra list <<< "$PATHS"
+          [ "${#list[@]}" -gt 0 ] || { echo "paths가 비었다"; exit 1; }
+          for p in "${list[@]}"; do
+            [[ "$p" =~ ^tests/(acceptance|e2e)/[A-Za-z0-9_./-]+(:[0-9]+)?$ && "$p" != *..* ]] || { echo "받지 않는 경로: $p"; exit 1; }
+          done
+          echo "shards=$(seq 1 "$SHARDS" | jq -cs .)" >> "$GITHUB_OUTPUT"
+  e2e:
+    name: ${{ inputs.project }} (${{ matrix.shard }}/${{ inputs.shards }})
+    needs: plan
+    runs-on: ${{ startsWith(inputs.project, 'webkit') && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Playwright 브라우저
+        env:
+          PROJECT: ${{ inputs.project }}
+        run: npx playwright install --with-deps "${PROJECT%%-*}"
+      - name: 고른 시험
+        env:
+          PATHS: ${{ inputs.paths }}
+          PROJECT: ${{ inputs.project }}
+          REPEAT: ${{ inputs.repeat }}
+          SHARD: ${{ matrix.shard }}/${{ inputs.shards }}
+          # ci.yml과 같은 작업자 수
+          WORKERS: ${{ startsWith(inputs.project, 'webkit') && '3' || '4' }}
+        run: |
+          read -ra list <<< "$PATHS"
+          npx playwright test "${list[@]}" --project="$PROJECT" --repeat-each="$REPEAT" --shard="$SHARD" --workers="$WORKERS" --fully-parallel
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: e2e-pick-${{ matrix.shard }}
+          path: web/test-results
+          retention-days: 3
