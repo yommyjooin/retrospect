@@ -8,6 +8,7 @@ import {
   B2,
   Q1,
   Q2,
+  ROW_DELETE,
   ROW_EDIT,
   TOAST_QUESTION_GONE,
   T_YEAR_END,
@@ -647,6 +648,63 @@ test("late_season_closed_makes_the_same_answer_opened_again_without_a_change_rea
   // 닫힌 시즌에는 "다시 남기기"가 없다. 화면이 바뀐 뒤에 글 칸을 누른다
   await expect(idleButton(page, AGAIN)).toHaveCount(0);
   await expectReadOnlyWriter(page, MY_Q0);
+});
+
+// 보내는 중인 고치기를 다시 열었다가 그냥 닫아도 보낸 글은 기기에 남는다(PM 12-30)
+for (const { error } of REFUSED.filter((x) => x.s === EDIT))
+  test(`edit_opened_again_while_sending_and_just_closed_keeps_the_sent_text_on_the_device_after_${error}`, async ({
+    page,
+  }) => {
+    await EDIT.arrive(page);
+    const held = await wireEach(page);
+    await idleButton(page, EDIT).click();
+    await sent(held, 1);
+    await throughSeasonTab(page);
+    await mineRow(page, q(0)).click();
+    await expectCloseDimmed(writer(page).getByRole("button").first());
+    // 보내는 중의 ×는 닫지 않는다. 뒤로 닫는다
+    await browserBack(page);
+    await expect(writer(page)).toHaveCount(0);
+    await expect(discardSheet(page)).toHaveCount(0);
+    await expect(questionSheet(page)).toBeVisible();
+    expect(await deviceHas(page, EDITED), "닫은 뒤 기기의 글").toBe(true);
+    held[0]?.release(refusal(error));
+    await expect(toastExactly(page, TOAST_QUESTION_GONE)).toBeVisible();
+    await letFramesPass(page);
+    expect(await deviceHas(page, EDITED), "거절 뒤 기기의 글").toBe(true);
+    expect(held).toHaveLength(1);
+  });
+
+// 다이어리는 고치던 글을 기기에 두고 나갈 수 있어, 지우기를 보내는 중에 연 글쓰기에도 바뀐 글이 있다
+test("diary_late_not_found_of_a_delete_leaves_the_changed_text_of_the_same_answer_opened_again", async ({
+  page,
+}) => {
+  const api = await openDiary(page, { seasons: [yearEnd()] });
+  const season = seasonPathOf(api, T_YEAR_END);
+  await chooseAction(page, Q1, ROW_EDIT);
+  await paper(page).fill(EDITED);
+  await expect.poll(() => deviceHas(page, EDITED)).toBe(true);
+  await browserBack(page);
+  await expect(paper(page)).toHaveCount(0);
+  await chooseAction(page, Q1, ROW_DELETE);
+  const held = await wireEach(page);
+  await idleButton(page, REMOVE).click();
+  await sent(held, 1);
+  await goInApp(page, "/more");
+  await goInApp(page, season);
+  await chooseAction(page, Q1, ROW_EDIT);
+  await expectCloseDimmed(writer(page).getByRole("button").first());
+  await expect(paper(page)).toHaveValue(EDITED);
+  const at = await now(page);
+  const { answers } = api.season(T_YEAR_END);
+  answers.splice(answers.indexOf(api.answer(Q1)), 1);
+  const said = await countSaid(page, GONE);
+  held[0]?.release();
+  await expect(toastExactly(page, GONE)).toBeVisible();
+  await expectWriterKept(page, at, EDITED);
+  expect(await deviceHas(page, EDITED), "적던 글이 기기에 있다").toBe(true);
+  expect(await said(), "한 번만 알린다").toBe(1);
+  expect(held).toHaveLength(1);
 });
 
 // 404: 바뀐 글이 없으면 글쓰기가 닫히고 연 시트로 돌아간다(03-answer.md 경계 "다른 기기에서 그 답을 지움")
