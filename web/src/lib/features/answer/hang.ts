@@ -132,7 +132,7 @@ export async function sendAnswer(action: AnswerAction, account: AccountBinding):
 		const answer = own(res.data.answer);
 		return answer ? { kind: 'done', answer } : { kind: 'failed', error: 'unknown' };
 	}
-	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	if (res.error === 'nickname_required') return { kind: 'nickname' };
 	return { kind: 'failed', error: res.error };
 }

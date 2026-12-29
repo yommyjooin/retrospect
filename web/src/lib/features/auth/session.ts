@@ -6,11 +6,12 @@ import {
 	setAccountChangedHandler,
 	setAccountSource,
 	setSessionEpochReader,
+	setUnauthorizedHandler,
 	type ApiClient
 } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
 import { handleAccountChanged, knownAccount, settleKnownAccount } from './account-changed';
-import { sessionEpoch } from './state.svelte';
+import { auth, markLoggedOut, sessionEpoch } from './state.svelte';
 
 let started: Promise<ApiClient> | null = null;
 
@@ -21,6 +22,12 @@ export function startSession(): Promise<ApiClient> {
 	// 쓰기는 화면·시트를 연 계정을 `X-Account`로 싣고 지금 계정과 다르면 보내지 않는다. 거절(409 account_changed)도 한 곳에서 확인한다(#755, `lib/api/result.ts`)
 	setAccountSource(knownAccount, settleKnownAccount);
 	setAccountChangedHandler(handleAccountChanged);
+	// 로그인이 필요한 쓰기의 401은 메모리 상태를 끈다(web-client-auth.md 2-3). 화면은 그 화면의 일(시트, 이동)만 한다
+	setUnauthorizedHandler(() => {
+		if (auth.status === 'out') return false;
+		markLoggedOut();
+		return true;
+	});
 	started ??= getPlatform().then((platform) =>
 		createApiClient({ baseUrl: API_BASE_URL, transport: platform.session })
 	);

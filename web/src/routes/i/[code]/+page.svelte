@@ -39,6 +39,7 @@
 		doneNotice,
 		draftExpired,
 		leavingForFirstAddress,
+		commentWritePending,
 		isBlankAnswer,
 		DiscardSheet,
 		ReplaceSheet,
@@ -938,11 +939,10 @@
 		const code = season?.code;
 		if (!code) return { ok: false, kind: 'failed' };
 		// 보낼 때와 로그인이 달라졌으면(#754 문장 11) 앞 계정의 응답이니 받지 않는다: 목록을 다시 받지도 않는다(새 로그인의 요약이 받는다). 목록은 로그인이 바뀔 때 이미 비워졌다
-		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok });
+		// 이 요청의 401은 `send()`가 이미 로그인 상태를 껐다: 로그인 표가 달라졌어도 결과를 그대로 받는다(#755)
+		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok, checkedOut: (r) => !r.ok && r.kind === 'unauthorized' });
 		if (sent.kind !== 'done') return { ok: false, kind: 'failed' };
 		const res = sent.value;
-		// 401: 로그인이 끝났다. 앱에 알려야 다음 누름이 나가지 않는다(#755: 다른 계정의 쿠키로 앞 계정의 쓰기를 보내지 않는다)
-		if (!res.ok && res.kind === 'unauthorized') markLoggedOut();
 		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
 		return res;
 	}
@@ -1310,7 +1310,11 @@
 			return;
 		}
 		writeTicket = data.ticket();
-		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id, pressedAccount), { succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true });
+		// 이 요청의 401은 `send()`가 먼저 상태를 끈다. 마당 동작이 보낸 요청이라 확인 창·글쓰기를 로그아웃 모습이 닫지 않는다(계약 13)
+		actionInFlight = true;
+		const sentDelete = await data
+			.write(() => deleteDiaryAnswer(own.id, pressedAccount), { succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true })
+			.finally(() => (actionInFlight = false));
 		writeTicket = null;
 		busy = false;
 		// 보낸 때와 로그인이 달라졌다(#754 12): 마당·로그인은 그대로다. 같은 계정이면 한 번 다시 받는다
@@ -1903,7 +1907,12 @@
 		waiting = null;
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
-			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
+			const start = auth.status !== 'in' ? 'intro' : 'nickname';
+			// 확인 시트에서 누른 것이면 로그인 시트가 그 자리를 갈아 끼운다(`lostSession`과 같다): 시트 위에 시트를 쌓지 않는다
+			if (page.state.confirm) {
+				loginOpenedHere = true;
+				void replaceLayer({ ...page.state, confirm: undefined, login: { start } }, 'login');
+			} else openLogin(start);
 			return;
 		}
 		await send();
@@ -2088,7 +2097,6 @@
 		if (writer?.question.id !== sentQid) {
 			// 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
 			if (res.kind === 'login') {
-				markLoggedOut();
 				await (await drafts()).flush();
 			} else if (res.kind === 'failed') {
 				notice(sentView === 'edit' ? answerMessages.failedSave : answerMessages.failed);
@@ -2160,7 +2168,6 @@
 			return;
 		}
 		if (res.kind === 'login') {
-			markLoggedOut();
 			await (await drafts()).flush();
 			openLogin('intro');
 		} else if (res.kind === 'nickname') {
@@ -2330,11 +2337,8 @@
 	 * 이미 있는 답을 보내다 401(03 #506, 확인된 보냄·글 칸을 눌러 연 고치기 모두): 로그인 시트를 연다. 불러온 고치기는 그 아래 그대로, 글 그대로.
 	 * 바꿔 남기기 확인 시트는 로그인 시트로 바꿔 끼운다(다시 열지 않는다). 로그인 시트가 이미 열려 있었으면(또 401) 처음부터 다시 연다
 	 */
-	/** 쓰기의 401로 세션을 잃은 줄 알았다(로그인 상태는 그대로 두고 시트만 연 때). 다음 로그인 알림이 14가 아니라 15로 다루게 한다 */
-	let sessionLost = false;
 	async function lostSession() {
-		sessionLost = true;
-		// 로그인 전 상태로 바꾸지 않는다: 로그인 시트를 닫고 다시 누르면 보내 보고 서버의 401로 다시 시트를 연다(03 #506 "로그인 시트를 닫음")
+		// 로그인 전 상태는 `send()`가 이미 알렸다. 로그인 시트를 닫고 다시 누르면 보내지 않고 바로 로그인 시트를 연다(03 #506, PM 12-27)
 		await (await drafts()).flush();
 		replaceNext = null;
 		const s = page.state;
@@ -2411,9 +2415,8 @@
 	$effect(() =>
 		onDraftsLogin(({ userId, from, replaced }) => {
 			// 이 탭이 로그인한 줄 알던 계정과 다른 계정이 됐다(14, 알게 된 길과 상관없다, 명세 62줄): 글쓰기까지 모두 닫고 보던 연출도 닫는다. 새로 열지 않는다(다음 진입).
-			// 쓰기의 401로 세션을 잃은 줄 알던 탭이면(`lostSession`) 이 탭은 이미 로그인 전 모습이다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
-			if (replaced === true && !sessionLost) showLoggedOutLook(true);
-			sessionLost = false;
+			// 쓰기의 401을 받은 탭은 이미 로그인 전 모습이라 `replaced`가 아니다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
+			if (replaced === true) showLoggedOutLook(true);
 			if (!writer) return;
 			const toast = from === 'this-tab';
 			// 누른 동작이 확인을 기다리는 중에 다른 계정으로 확인됐다: 저장하지 못했다는 토스트(W-755a)
@@ -2524,7 +2527,8 @@
 		editBase = null;
 		writer = null;
 		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
-		if (!leavingForFirstAddress()) backToYard();
+		// 한마디 쓰기의 401이면 `send()`가 상태를 먼저 끄고 한마디 부품이 이어서 이동한다: 그 사이에 기록을 되돌리지 않는다
+		if (!leavingForFirstAddress() && !(commentWritePending() && !fromOtherTab)) backToYard();
 	}
 
 	let seenTabLogouts = auth.tabLogouts;

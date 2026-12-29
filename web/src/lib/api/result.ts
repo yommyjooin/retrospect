@@ -1,7 +1,7 @@
 // 요청 하나의 결과를 화면이 고르기 쉬운 모양으로(#89). 오류 코드는 서버의 {"error": "<코드>"}, 끊김은 status 0.
 // 응답 본문을 로그에 남기지 않는다(web-client-auth.md 2-6).
 import {
-	accountChangedHandler,
+	accountChangedHandler, unauthorizedHandler,
 	carriesAccount,
 	currentAccount,
 	settleAccount,
@@ -23,6 +23,8 @@ export type ApiResult<T> =
 			readonly error: string;
 			/** Retry-After 초. 없거나 숫자가 아니면 null */
 			readonly retryAfter: number | null;
+		/** 이 401이 로그인 상태를 껐다(#755). 부르는 쪽은 자기 요청 때문에 로그인 표가 바뀐 것으로 안다 */
+		readonly endedSession?: true;
 	  };
 
 function errorCode(data: unknown): string {
@@ -136,10 +138,14 @@ export async function send<T>(
 			// 상태도 화면도 바꾸지 않게 로그아웃으로 이어지는 401로 돌려주지 않는다: 끊긴 요청과 같은 모양
 			return { ok: false, status: 0, error: 'stale_session', retryAfter: null };
 		}
+		// 로그인이 필요한 쓰기의 401: 로그인이 끝났다. 화면마다 끄지 않고 여기 한 곳에서 알린다(#755, web-client-auth.md 2-3 "401").
+		// 옛 세션의 늦은 401은 위에서 빠졌다. 누르지 않은 쓰기(연출 본 기록)는 상태를 바꾸지 않는다: 연출은 그대로 끝까지다(flows 06-reveal)
+		const endedSession = res.status === 401 && account !== null && !quietRefusal && unauthorizedHandler()?.() === true;
 		// 5xx는 오류 보고로 모은다: 서버 경로 틀·상태·X-Request-Id만(web-client-auth.md 7-1 1). 4xx는 정상 흐름이다
 		if (res.status >= 500) reportApiFailure(path, res.status, res.headers.get('X-Request-Id'));
 		if (res.ok) return { ok: true, status: res.status, data: res.data as T };
-		return { ok: false, status: res.status, error: errorCode(res.data), retryAfter: retryAfterOf(res.headers) };
+		const failed = { ok: false, status: res.status, error: errorCode(res.data), retryAfter: retryAfterOf(res.headers) } as const;
+		return endedSession ? { ...failed, endedSession: true } : failed;
 	} catch (e) {
 		if (mutates) clearLists();
 		if (e instanceof DOMException && e.name === 'AbortError') throw e;

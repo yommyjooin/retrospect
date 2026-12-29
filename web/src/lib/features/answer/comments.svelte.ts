@@ -21,6 +21,18 @@ export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[]
 let leaving = false;
 /** 한마디 401로 웹 첫 주소로 가는 중이다. 마당은 그 이동을 기록 되돌리기로 덮지 않는다(계약 13) */
 export const leavingForFirstAddress = (): boolean => leaving;
+let writes = 0;
+/** 한마디 쓰기·지우기의 응답을 기다리는 중이다. 401이면 위 이동이 뒤따른다(계약 13) */
+export const commentWritePending = (): boolean => writes > 0;
+async function counted<T>(request: Promise<T>): Promise<T> {
+	writes += 1;
+	try {
+		return await request;
+	} finally {
+		// 마당의 로그아웃 effect는 `send()`가 상태를 끈 때 예약돼 여기보다 먼저 돈다
+		writes -= 1;
+	}
+}
 function leaveForFirstAddress(): void {
 	if (leaving) return;
 	leaving = true;
@@ -105,7 +117,7 @@ export class CardComments {
 		this.sending = true;
 		this.sendNote = null;
 		const epoch = sessionEpoch();
-		const res = await postComment(this.answerId, text, this.account);
+		const res = await counted(postComment(this.answerId, text, this.account));
 		this.sending = false;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
@@ -151,7 +163,7 @@ export class CardComments {
 		this.deleteBusy = true;
 		this.deleteError = null;
 		const epoch = sessionEpoch();
-		const res = await deleteComment(target.id, this.account);
+		const res = await counted(deleteComment(target.id, this.account));
 		this.deleteBusy = false;
 		if (!res.ok && res.error === 'stale_session') {
 			// 옛 세션의 늦은 401: 아무것도 하지 않는다(#485 "무시"). 지우기 시트는 그대로
