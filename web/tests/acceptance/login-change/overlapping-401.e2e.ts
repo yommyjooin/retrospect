@@ -25,7 +25,13 @@ import {
   nicknameField,
 } from "../flow-01/helpers";
 import { q, type Reply } from "../flow-03/fake-api";
-import { anyTree, foldRow, myCards, writeLines } from "../flow-03/helpers";
+import {
+  anyTree,
+  closeReadSheet,
+  foldRow,
+  myCards,
+  writeLines,
+} from "../flow-03/helpers";
 import {
   flipBack,
   nextAnswer,
@@ -57,6 +63,7 @@ import {
 } from "../hanmadi/request-results";
 import { C, withMineOnMyAnswer } from "../hanmadi/scenarios";
 import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
+import { closeLoginSheet } from "../my-answer/session";
 import { loginButton } from "../read-sheet-login/helpers";
 import {
   A,
@@ -276,6 +283,22 @@ for (const from of ["leaving", "read_sheet"] as const) {
   });
 }
 
+test("naming_401_from_the_read_sheet_then_closing_the_login_sheet_shows_the_logged_out_yard", async ({
+  context,
+}) => {
+  const { t, confirm } = await openNaming(context, "read_sheet");
+  endSessionOnServer(t);
+  await confirm.click();
+  await expect(phoneLogin(t.a)).toBeVisible();
+  await settle(t.a, t.tracker);
+  // 글쓰기가 없으므로 아래 읽기 시트는 닫혔다. 로그인 시트 하나만 남는다
+  await expect(t.a.getByRole("dialog")).toHaveCount(1);
+  await closeLoginSheet(t.a, "close_button");
+  const settled = () => settle(t.a, t.tracker);
+  await settled();
+  await expectLoggedOutYard(t.a, YARD, settled, { reload: true });
+});
+
 // ----- 2. 쓰기가 도는 사이 다른 GET이 먼저 401 -----
 
 // 지우기는 보내는 동안 확인 창이 화면을 덮어 사람이 다른 카드로 갈 수 없다
@@ -430,6 +453,126 @@ for (const late of LATE) {
     expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
   });
 }
+
+// ----- 떠난 넘겨보기의 한마디가 처음으로 401(PM 12-30, 2-2의 15) -----
+
+for (const name of ["hide", "post"] as const) {
+  for (const at of ["read_sheet", "yard"] as const) {
+    test(`first_401_of_a_comment_write_after_closing_the_flip_leaves_the_logged_out_yard__${name}__on_the_${at}`, async ({
+      page,
+    }) => {
+      const yard = await openMyCard(page);
+      const where = pathname(page);
+      const held = await yard.send(name);
+      await flipBack(page).click();
+      await expect(flipBack(page)).toHaveCount(0);
+      if (at === "yard") await closeReadSheet(page);
+      await yard.settleBut(1);
+      endSession(yard.api);
+      held.answer("401");
+      const settled = () => settle(page, yard.tracker);
+      await settled();
+      await expectLoggedOutYard(page, where, settled, { reload: true });
+      expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+    });
+  }
+}
+
+// ----- 글쓰기가 열려 있으면 어느 요청의 401이든 글쓰기와 글이 그대로(PM 12-30) -----
+
+/** 한마디 쓰기를 붙잡은 채 넘겨보기를 닫고 내 답이 없는 질문의 글쓰기에 글을 쓴다 */
+async function writeWhile(page: Page, name: "hide" | "post") {
+  const yard = await openMyCard(page);
+  const where = pathname(page);
+  const held = await yard.send(name);
+  await flipBack(page).click();
+  await expect(flipBack(page)).toHaveCount(0);
+  await foldRow(page, q(2)).click();
+  await writeLines(page).click();
+  await paper(page).fill(DRAFT);
+  const expectKept = async () => {
+    await expect(paper(page)).toBeVisible();
+    await expect(paper(page)).toHaveValue(DRAFT);
+    expect(pathname(page)).toBe(where);
+    expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+    await expect(toast(page, LEFT)).toHaveCount(0);
+  };
+  return { yard, held, expectKept };
+}
+
+/** 로그인이 풀린 것을 아는 글쓰기의 "남기기"는 보내지 않고 로그인 시트를 연다(03-answer.md, PM 12-27) */
+async function expectLeaveAsksLogin(
+  page: Page,
+  sent: () => number,
+): Promise<void> {
+  const before = sent();
+  await leaveButton(page).click();
+  await expect(phoneLogin(page)).toBeVisible();
+  await expect(paper(page)).toHaveValue(DRAFT);
+  expect(sent()).toBe(before);
+}
+
+for (const name of ["hide", "post"] as const) {
+  test(`comment_401_while_the_writer_is_open_keeps_the_writer_and_its_text__${name}`, async ({
+    page,
+  }) => {
+    const { yard, held, expectKept } = await writeWhile(page, name);
+    await yard.settleBut(1);
+    endSession(yard.api);
+    held.answer("401");
+    await settle(page, yard.tracker);
+    await expectKept();
+    if ((await phoneLogin(page).count()) === 0)
+      await expectLeaveAsksLogin(page, () => yard.api.callsTo(LEAVE).length);
+    expect(yard.api.callsTo(LEAVE)).toHaveLength(0);
+  });
+}
+
+for (const late of LATE) {
+  test(`comment_401_while_leaving_runs_keeps_the_writer_and_its_text__leave_late_${late}`, async ({
+    page,
+  }) => {
+    const { yard, held, expectKept } = await writeWhile(page, "hide");
+    let answer!: (kind: Late) => void;
+    const kind = new Promise<Late>((done) => (answer = done));
+    yard.api.on(LEAVE, async (call, api) => {
+      const done = api.defaultReply(call);
+      return { "401": UNAUTHORIZED, success: done, cut: CUT }[await kind];
+    });
+    await leaveButton(page).click();
+    await expect.poll(() => yard.api.callsTo(LEAVE).length).toBe(1);
+    await yard.settleBut(2);
+    endSession(yard.api);
+    held.answer("401");
+    await yard.settleBut(1);
+    await expectKept();
+    answer(late);
+    await settle(page, yard.tracker);
+    await expectKept();
+    expect(yard.api.callsTo(LEAVE), "다시 보내지 않는다").toHaveLength(1);
+  });
+}
+
+test("session_check_401_while_the_writer_is_open_keeps_the_writer_and_its_text", async ({
+  context,
+  page,
+}) => {
+  const { yard, held, expectKept } = await writeWhile(page, "hide");
+  held.answer("success");
+  await settle(page, yard.tracker);
+  endSession(yard.api);
+  const refused = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/auth/me" && r.status() === 401,
+  );
+  await loginInAnotherTab(context);
+  await page.bringToFront();
+  await (await refused).finished();
+  await settle(page, yard.tracker);
+  await expectKept();
+  if ((await phoneLogin(page).count()) === 0)
+    await expectLeaveAsksLogin(page, () => yard.api.callsTo(LEAVE).length);
+  expect(yard.api.callsTo(LEAVE)).toHaveLength(0);
+});
 
 // ----- 4. 쓰기가 도는 사이 다른 탭의 로그아웃 알림이 먼저 -----
 

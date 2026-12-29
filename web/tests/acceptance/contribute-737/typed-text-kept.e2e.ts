@@ -1,9 +1,10 @@
 // #737 참여자 질문 목록에 쓰던 글: 뒤로 닫아도 남고, 늦은 응답·다른 줄 지우기가 지우지 않는다. 다른 계정·로그아웃 뒤·다른 시즌에는 없다(QA 반려 ①–④).
 // 명세: flows 10 "질문 목록" 열린 줄 규칙의 이유 "고친 글을 말없이 잃지 않는다"(뒤로에 적용은 PM 12-24), web-client-auth.md 2-4 13·14(다른 탭 로그아웃).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { installApi as installOwnerApi } from '../flow-04/fake-api';
 import { logoutFromMore } from '../auth-late-check/helpers';
 import { leaveButton, openSheet, paper, writeRow } from '../flow-02/helpers';
+import { letFramesPass } from '../invite-card/card-device';
 import { statusExactly } from '../history-entries/helpers';
 import { addAccounts, phoneLoginInSheet, type Accounts } from '../my-answer/session';
 import {
@@ -15,6 +16,7 @@ import {
 	PATCH,
 	POST,
 	SUMMARY,
+	alertIn,
 	button,
 	contributeButton,
 	field,
@@ -258,10 +260,38 @@ test.describe('closing the list while an add is on its way', () => {
 
 const LOGIN_AGAIN = '다시 로그인해 주세요.';
 
-for (const [id, key, open, press] of [
+const QUESTION_FIELDS = [
 	['add', POST, (p: Page) => openAdd(p, 'present'), '추가하기'],
 	['edit', PATCH, (p: Page) => myRow(p, MINE).click(), '저장']
-] as const) {
+] as const;
+
+/** 목록과 쓴 질문이 남고, 실패 문장 자리(목록 안 role=alert)에 한 줄이 있다 */
+async function expectAskedToLogInAgain(page: Page): Promise<void> {
+	await expect(alertIn(list(page))).toHaveText(LOGIN_AGAIN);
+	await expect(listHeading(page)).toBeVisible();
+	await expect(field(page)).toHaveValue(TYPED);
+}
+
+/** 로그인이 풀린 것을 아는 동안 다시 눌러도 요청이 없고 글과 문장이 그대로다(PM 12-30) */
+async function expectPressingAgainSendsNothing(page: Page, press: string, sent: () => number): Promise<void> {
+	const before = sent();
+	await button(list(page), press).click();
+	await letFramesPass(page, 5);
+	await expectAskedToLogInAgain(page);
+	expect(sent()).toBe(before);
+}
+
+/** 로그인한 다른 탭의 더보기에서 로그아웃한다. 이 탭의 서버 세션도 끝난다 */
+async function logOutElsewhere(page: Page, context: BrowserContext, w: World): Promise<void> {
+	const other = await context.newPage();
+	await installOwnerApi(other, { loggedIn: true, isNewUser: false, seasons: [{}] }, { clock: false });
+	await other.goto('/more');
+	w.api.loggedIn = false;
+	await logoutFromMore(other);
+	await page.bringToFront();
+}
+
+for (const [id, key, open, press] of QUESTION_FIELDS) {
 	test(`question_${id}_meeting_401_keeps_the_list_and_the_typed_question_and_says_to_log_in_again`, async ({ page }) => {
 		const { api } = await install(page);
 		await openList(page);
@@ -270,11 +300,37 @@ for (const [id, key, open, press] of [
 		const where = new URL(page.url()).pathname;
 		api.loggedIn = false;
 		await button(list(page), press).click();
-		await expect(page.getByText(LOGIN_AGAIN, { exact: true })).toBeVisible();
-		await expect(listHeading(page)).toBeVisible();
-		await expect(field(page)).toHaveValue(TYPED);
+		await expectAskedToLogInAgain(page);
 		expect(new URL(page.url()).pathname).toBe(where);
 		expect(api.callsTo(key)).toHaveLength(1);
+		await expectPressingAgainSendsNothing(page, press, () => questionWrites(api).length);
+	});
+
+	test(`logout_in_another_tab_with_a_typed_question_keeps_the_list_and_says_to_log_in_again__${id}`, async ({
+		page,
+		context
+	}) => {
+		const w = await install(page);
+		await openList(page);
+		await open(page);
+		await field(page).fill(TYPED);
+		const where = new URL(page.url()).pathname;
+		await logOutElsewhere(page, context, w);
+		await expectAskedToLogInAgain(page);
+		expect(new URL(page.url()).pathname).toBe(where);
+		await expectPressingAgainSendsNothing(page, press, () => questionWrites(w.api).length);
+		expect(questionWrites(w.api)).toHaveLength(0);
+	});
+
+	test(`logout_in_another_tab_without_a_typed_question_closes_the_list__${id}`, async ({ page, context }) => {
+		const w = await install(page);
+		await openList(page);
+		await open(page);
+		await logOutElsewhere(page, context, w);
+		await expect(listHeading(page)).toHaveCount(0);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /^트리: / })).toBeVisible();
+		await expect(page.getByText(LOGIN_AGAIN)).toHaveCount(0);
 	});
 }
 
