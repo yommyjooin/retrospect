@@ -23,7 +23,7 @@ import type { FakeApi as DiaryApi } from "../diary/fake-api";
 import { API_ORIGIN } from "../flow-01/fake-api";
 import { q, type Question } from "../flow-02/fake-api";
 import { openSheet, tree } from "../flow-02/helpers";
-import { BODY } from "../flow-03/fake-api";
+import { BODY, q as afterQ } from "../flow-03/fake-api";
 import {
   anyTree,
   answerCard,
@@ -156,7 +156,7 @@ async function returnToRevealedYard(page: Page) {
   const api = await installYard(page, { stage: "revealed" });
   await openRevealedYard(page);
   await openReadSheet(page);
-  await openWriteLine(page, q(2));
+  await openWriteLine(page, afterQ(2));
   await replaceText(page, NEW_BODY);
   const held = await wireEach(page);
   await leaveButton(page).click();
@@ -173,14 +173,14 @@ const OPEN: { id: string; open: (page: Page) => Promise<void> }[] = [
   {
     id: "unfolded_row",
     open: async (page) => {
-      await unfold(page, q(0));
+      await unfold(page, afterQ(0));
       await expect(answerCard(page, "가람")).toBeVisible();
     },
   },
   {
     id: "question_flip",
     open: async (page) => {
-      await unfold(page, q(0));
+      await unfold(page, afterQ(0));
       await answerCard(page, "가람").click();
       await expect(flipBack(page)).toBeVisible();
     },
@@ -266,7 +266,7 @@ test("late_unauthorized_keeps_the_writer_opened_over_the_read_sheet_of_the_revea
   page,
 }) => {
   const { api, held } = await returnToRevealedYard(page);
-  await openMyCardEditor(page, q(0), BODY.meQ0);
+  await openMyCardEditor(page, afterQ(0), BODY.meQ0);
   await replaceText(page, OTHER);
   const at = await now(page);
   await sessionEnds(page, api, held[0]);
@@ -739,7 +739,7 @@ test("late_not_found_after_the_reveal_closes_the_same_answer_opened_again_and_go
   });
   const openPrivate = async () => {
     await openReadSheet(page);
-    await unfold(page, q(1));
+    await unfold(page, afterQ(1));
     await myCardWith(page, BODY.meQ1).click();
     await expect(writer(page)).toBeVisible();
   };
@@ -753,14 +753,14 @@ test("late_not_found_after_the_reveal_closes_the_same_answer_opened_again_and_go
   await expect(readTree(page)).toBeVisible();
   await openPrivate();
   await expectCloseDimmed(writer(page).getByRole("button").first());
-  const gone = mine(api, q(1));
+  const gone = mine(api, afterQ(1));
   if (!gone) throw new Error("둘째 질문의 내 답이 없다");
   api.answers.splice(api.answers.indexOf(gone), 1);
   held[0]?.release();
   await expect(toastExactly(page, GONE)).toBeVisible();
   await expect(writer(page)).toHaveCount(0);
   await expect(readSheet(page), "연 시트로 돌아간다").toBeVisible();
-  await unfold(page, q(1));
+  await unfold(page, afterQ(1));
   await expect(writeLines(page), "질문 줄은 쓰기").toHaveCount(1);
   await expect(myCardWith(page, BODY.meQ1)).toHaveCount(0);
 });
