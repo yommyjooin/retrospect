@@ -71,6 +71,13 @@
 | 마당에 머문 채 늦은 결과 둘                      | `late-results` `yard_failed_…_told_one_after_another_while_staying`                                                 |
 | 확인이 끊긴 마당에서 남기고 돌아옴               | `late-results` `answer_left_after_a_failed_session_check_…`                                                         |
 | 토스트 뒤에 여는 화면은 바뀐 본문                | `late-results` `diary_opened_after_…`, `yard_opened_after_…`                                                        |
+| 돌아온 마당에 앞 요청의 `401`(13·15)             | `late-gaps` `late_unauthorized_…`                                                                                   |
+| 다이어리를 다시 받는 동안의 성공                 | `late-gaps` `diary_opened_after_a_success_told_on_…`, `diary_list_asked_before_…`                                   |
+| 답을 지운 뒤 다시 받는 요약이 `401`              | `late-gaps` `summary_received_again_after_a_late_delete_…`                                                          |
+| 열린 글쓰기에서 질문이 보관·지워짐               | `late-gaps` `question_archived_of_…`, `question_deleted_of_…`, `invalid_question_of_…`                              |
+| 다이어리에 돌아와 같은 답을 연 뒤 실패           | `late-gaps` `diary_late_…_after_leaving_and_opening_the_same_answer_…`                                              |
+| 같은 질문의 답이 지워지고 새로 생김              | `late-gaps` `late_…_of_an_answer_deleted_elsewhere_…`                                                               |
+| 글쓰기를 연 채 시즌이 끝난 것을 앎(12-30)        | `season-ended-while-writing` 모두. 바뀐 글이 있는 고치기, 없는 고치기, 새 답, 다이어리, 카드                        |
 | 떠났다 돌아온 화면의 보내는 중                   | `return-while-sending` `…_still_sending_after_…`                                                                    |
 | 마당과 다이어리가 함께 안다                      | `return-while-sending` `edit_sent_in_the_diary_…`, `edit_sent_in_the_yard_…`                                        |
 | 늦은 성공은 뒤에 쓴 글을 지우지 않는다           | `return-while-sending` `text_written_after_a_…`, `text_loaded_again_…`, `text_written_in_another_tab_…`             |
