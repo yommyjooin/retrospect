@@ -78,6 +78,6 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 
 1. 4단계에서 만든 `progress/` 노트 파일에 QA 결과를 보태고, 남은 일·다음 시작점을 최신으로 고친다
 2. push(로컬 검증을 마친 뒤), PR은 초안(draft)으로 열고 본문은 `.github/pull_request_template.md`를 채운다. 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다). 초안에서는 CI가 돌지 않는다(`workflow.md` "CI 사용 규칙").
-3. PR을 "Ready for review"로 바꿔 CI를 돌린다. 4단계 QA와 동시에 해도 된다: 로컬 검증을 마친 뒤, ready PR은 한 번에 1–2개, 두 번 넘게 반려된 PR은 QA 먼저. 반려되면 초안으로 되돌린다. 머지는 QA와 CI가 같은 커밋에서 모두 통과한 뒤에만 한다(`workflow.md` "CI 사용 규칙") (`gh api -X POST repos/yommyjooin/retrospect/pulls/<번호>/ccr/ready_for_review`).
-4. 대표가 머지를 승인할 때까지 머지하지 않는다. auto-merge는 쓰지 않는다(비공개 레포라 지금 플랜에서 쓸 수 없다). 대표가 이 세션에 "머지해"라고 하면 그것이 승인이다: `origin/main`을 합쳐 충돌이 없는지 보고, CI의 모든 검사가 끝나 성공(또는 건너뜀)인 것을 확인한 뒤 squash 머지한다(`gh api -X PUT repos/yommyjooin/retrospect/pulls/<번호>/merge -f merge_method=squash`). 진행 중인 검사가 있으면 끝날 때까지 기다린다. 대표가 직접 머지해도 된다.
+3. PR을 "Ready for review"로 바꿔 CI를 돌린다. 4단계 QA와 동시에 해도 된다: 로컬 검증을 마친 뒤, ready PR은 한 번에 1–2개, 반려가 2번 이상인 PR은 QA 먼저. 반려되면 초안으로 되돌린다. 머지는 QA와 CI가 모두 통과한 뒤에만 한다. QA 뒤에 커밋이 더 생겼을 때의 규칙도 같은 절에 있다(`workflow.md` "CI 사용 규칙") (`gh api -X POST repos/yommyjooin/retrospect/pulls/<번호>/ccr/ready_for_review`).
+4. 대표가 머지를 승인할 때까지 머지하지 않는다. auto-merge는 쓰지 않는다(비공개 레포라 지금 플랜에서 쓸 수 없다). 대표가 이 세션에 "머지해"라고 하면 그것이 승인이다: `origin/main`을 합쳐 충돌이 없는지 보고, QA가 통과한 커밋 SHA와 그 뒤에 생긴 커밋을 확인하고, CI의 모든 검사가 끝나 성공인 것을 확인한 뒤(건너뜀은 바꾼 경로 때문에 건너뛴 것만 괜찮다. 초안이라 건너뛴 것은 통과가 아니다. `workflow.md` "머지 전 확인") squash 머지한다(`gh api -X PUT repos/yommyjooin/retrospect/pulls/<번호>/merge -f merge_method=squash`). 진행 중인 검사가 있으면 끝날 때까지 기다린다. 대표가 직접 머지해도 된다.
 5. 대표에게 보고: 판정, 대표 결정이 필요한 것, PR 링크와 "머지 승인 대기".

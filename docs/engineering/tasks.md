@@ -37,8 +37,8 @@
 
 - `Todo`: 시작 전. 새 이슈의 기본값.
 - `In Progress`: 브랜치를 만들고 작업 중.
-- `In Review`: qa-reviewer 판정 대기.
-- `Owner Review`: QA 통과, 대표 머지 대기. 또는 `needs-owner`.
+- `In Review`: QA와 CI가 도는 중.
+- `Owner Review`: QA와 CI 통과, 대표 머지 대기. 또는 `needs-owner`.
 - `Done`: 이슈가 닫힘 / PR이 머지됨.
 - 대표는 `Owner Review` 칸과 `needs-owner` 라벨만 보면 된다.
 
