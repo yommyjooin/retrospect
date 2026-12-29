@@ -1024,6 +1024,28 @@
 			}
 		});
 	});
+	// 앞 화면이 낸 요청을 서버가 거절했다: 시즌 모양을 맞추고, 지워진 답의 바뀐 글 없는 글쓰기는 닫는다. 바뀐 글이 있으면 둔다(#454). 토스트는 낸 화면이 띄운다
+	let seenRefused = answerSends.refused?.n ?? 0;
+	$effect(() => {
+		const r = answerSends.refused;
+		untrack(() => {
+			if (!r || r.n <= seenRefused) return;
+			seenRefused = r.n;
+			if (r.owner === sendOwner || r.ticket !== loginTicket() || !season) return;
+			const here =
+				myAnswers.some((a) => answerKey(a.id, a.questionId) === r.key) || season.questions.some((q) => answerKey(null, q.id) === r.key);
+			if (!here) return;
+			if (r.error === 'season_closed') season = { ...season, closed: true };
+			else if (r.error === 'season_past') season = { ...season, past: true };
+			else if (r.error === 'not_found' && writerIs(r.key) && !holdsWork && writer) {
+				void discardEditDraft(writer.question.id);
+				leaveWriterLayers();
+			}
+			void refreshViewer(season.code, true);
+		});
+	});
+	/** 글쓰기를 올릴 때마다 오른다: 요청을 낸 글쓰기와 뒤에 다시 연 글쓰기를 나눈다 */
+	let openSerial = 0;
 	/** 나만 보기 확인 시트 안 실패 한 문장(03 "빈 상태, 로딩, 오류" 나만 보기 실패). 시트가 닫히면 비운다 */
 	let privateFailure = $state<string | null>(null);
 	$effect(() => {
@@ -1140,7 +1162,8 @@
 					(t.ownerUserId === null || auth.userId === null || t.ownerUserId === auth.userId);
 		}
 		if (closed || view === 'read') {
-			if (!closed) await store.discard({ code, questionId, edit: true });
+			// 이 탭에서 보냈는데 남긴 글이 되지 않은 고치던 글은 둔다(Q3-479c는 새 방문의 규칙이다, #454)
+			if (!closed && !answerSends.unsettled(answerKey(own.id, questionId))) await store.discard({ code, questionId, edit: true });
 			return { question, body: own.body, mine: own, mode, view: 'read', base: own.body, temp, loaded: false };
 		}
 		const draft = await store.load({ code, questionId, edit: true });
@@ -1152,6 +1175,7 @@
 	/** 준비한 글쓰기를 화면에 올린다. 고치기면 바뀐 글 비교 기준을 잡는다 */
 	function applyWriter(init: WriterInit) {
 		writer = init;
+		openSerial += 1;
 		if (init.view === 'edit') {
 			editBase = init.base;
 			editText = init.body;
@@ -1333,6 +1357,7 @@
 		if (sentDelete.kind !== 'done') return;
 		const res = sentDelete.value;
 		if (res.kind === 'done') h.succeeded(); // 떠났다 돌아온 화면이 그 답의 열린 글쓰기를 닫게 알린다
+		else if (res.kind === 'refused') h.refused(res.code);
 		// 응답 전에 뒤로 창을 닫았을 수 있다(#454, 창만 닫히고 글쓰기는 보내는 중 모양). 결과는 창이 있으면 창에, 없으면 토스트로 알린다
 		const windowOpen = open();
 		if (res.kind === 'done') {
@@ -1747,16 +1772,16 @@
 	 */
 	/** 지난 시즌이 되었다는 토스트를 이 마당에서 이미 말했다(거절이 여럿 와도 한 번, `enter`가 지운다) */
 	let pastSaid = false;
-	async function becamePast(sentView: 'new' | 'read' | 'edit', key: string) {
+	async function becamePast(sentView: 'new' | 'read' | 'edit', key: string, own_: boolean) {
 		if (!season) return;
 		const code = season.code;
 		// 자기 저장의 거절은 앞에서 같은 문장이 나왔어도 다시 말한다: 말없이 글이 바뀌지 않게(flows 03, #454)
-		const first = !pastSaid || writerIs(key);
+		const first = !pastSaid || own_;
 		pastSaid = true;
 		season = { ...season, past: true };
 		if (first) notice(sentView === 'edit' ? answerMessages.pastOnEdit : answerMessages.pastOnLeave);
 		// 떠난 화면이거나 지금 열린 글쓰기가 다른 답의 것이면 글쓰기·기록·보낼 것은 건드리지 않는다(#454)
-		if (!writerIs(key)) {
+		if (!own_) {
 			if (alive) await refreshViewer(code, true);
 			return;
 		}
@@ -2024,6 +2049,7 @@
 		const sentQid = writer.question.id;
 		const sentView = writer.view;
 		const sentAnswerId = writer.mine?.id;
+		const sentSerial = openSerial;
 		const sentLoaded = writer.loaded;
 		const code = season.code;
 		failedBand = false;
@@ -2152,12 +2178,20 @@
 			}
 			return;
 		}
+		if (res.kind === 'failed') h.refused(res.error);
+		// 다시 연 같은 답의 글쓰기에 바뀐 글이 있으면 앞 요청의 거절은 그 글쓰기의 것이 아니다(#454). 자기 "저장"의 거절에서 바뀐다
+		const reopenedWithWork =
+			res.kind === 'failed' &&
+			(res.error === 'season_past' || res.error === 'season_closed' || res.error === 'not_found') &&
+			openSerial !== sentSerial &&
+			holdsWork;
+		const ownWriter = writerIs(h.key) && !reopenedWithWork;
 		if (res.kind === 'failed' && res.error === 'season_past') {
 			// 어느 글쓰기에서 보낸 요청이든(그 사이 다른 질문 글쓰기로 옮겼어도) 마당이 지난 시즌 모양이 된다(#293)
-			await becamePast(sentView, h.key);
+			await becamePast(sentView, h.key, ownWriter);
 			return;
 		}
-		if (!writerIs(h.key)) {
+		if (!ownWriter) {
 			// 글쓰기를 나갔거나(뒤로) 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
 			// 글쓰기를 나간 뒤(뒤로)·다른 글쓰기를 연 뒤 온 실패는 토스트로 알린다. 401은 정해진 문장이 없어 누른 일의 실패 문장을 쓰고 로그인 시트를 열지 않는다(#454, #744 3)
 			if (res.kind === 'login') {

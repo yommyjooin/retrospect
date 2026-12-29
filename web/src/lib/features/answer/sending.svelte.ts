@@ -1,6 +1,7 @@
 // 보내는 요청의 목록(#454). "보내는 중"은 값 하나가 아니라 나가 있는 요청의 목록에서 키마다 파생한다.
 // 요청 하나가 항목 하나를 만들고 자기 항목만 바꾸고 지운다: 늦게 누른 요청이 앞 요청의 막음을 덮거나 풀 수 없다.
 // 목록은 앱에 하나다(`answerSends`): 마당과 다이어리가 함께 쓴다. 화면을 떠났다 돌아와도, 다른 화면에서 같은 답을 눌러도 같은 목록이 막는다.
+import { SvelteSet } from 'svelte/reactivity';
 import { loginTicket } from '#lib/features/auth/index.js';
 
 export type SendKind = string;
@@ -23,6 +24,9 @@ type Entry = {
 /** 성공한 요청의 알림: 요청을 낸 화면이 이미 떠났을 수 있어, 지금 화면이 열려 있는 글쓰기를 닫고 목록을 맞추는 데 쓴다 */
 export type SendDone = { readonly n: number; readonly key: string; readonly ticket: string; readonly owner: object | null };
 
+/** 서버가 거절한 요청의 알림. 떠난 화면이 낸 요청의 거절을 지금 화면이 열려 있는 글쓰기·시즌 모양에 맞추는 데 쓴다 */
+export type SendRefused = SendDone & { readonly error: string };
+
 /** 요청 하나가 들고 다니는 것: 자기 키, 누른 때의 로그인 표, 항목을 바꾸고 지우는 길 */
 export type Send = {
 	readonly key: string;
@@ -39,6 +43,8 @@ export type Send = {
 	rebind(): void;
 	/** 성공했다고 알린다(항목은 그대로). 다른 화면이 연 같은 답의 글쓰기를 닫게 한다 */
 	succeeded(): void;
+	/** 서버가 `error`로 거절했다고 알린다 */
+	refused(error: string): void;
 	/** 지금 로그인 표가 항목의 표와 같다 */
 	sameLogin(): boolean;
 };
@@ -46,6 +52,9 @@ export type Send = {
 export class SendLedger {
 	#items = $state.raw<readonly Entry[]>([]);
 	#done = $state.raw<SendDone | null>(null);
+	#refused = $state.raw<SendRefused | null>(null);
+	/** 서버로 나갔고 성공하지 않은 키(이 문서 안에서만) */
+	#unsettled = new SvelteSet<string>();
 	#seq = 0;
 	#listeners: ((d: SendDone) => void)[] = [];
 
@@ -69,7 +78,10 @@ export class SendLedger {
 			get ticket() {
 				return ticket;
 			},
-			leave: () => set({ sent: true }),
+			leave: () => {
+				this.#unsettled.add(key);
+				set({ sent: true });
+			},
 			arrived: () => set({ sent: false }),
 			end: () => {
 				this.#items = this.#items.filter((e) => e.id !== id);
@@ -80,8 +92,12 @@ export class SendLedger {
 			},
 			succeeded: () => {
 				const done = { n: (this.#done?.n ?? 0) + 1, key, ticket, owner };
+				this.#unsettled.delete(key);
 				this.#done = done;
 				for (const l of this.#listeners) l(done);
+			},
+			refused: (error) => {
+				this.#refused = { n: (this.#refused?.n ?? 0) + 1, key, ticket, owner, error };
 			},
 			sameLogin: () => loginTicket() === ticket
 		};
@@ -111,6 +127,13 @@ export class SendLedger {
 	}
 	get any(): boolean {
 		return this.#items.some((e) => this.#counts(e));
+	}
+	/** 그 키로 보낸 글이 아직 남긴 글이 되지 않았다(보내는 중이거나 거절·실패). 그 고치던 글은 다시 열 때 지우지 않는다 */
+	unsettled(key: string): boolean {
+		return this.#unsettled.has(key);
+	}
+	get refused(): SendRefused | null {
+		return this.#refused;
 	}
 	/** 가장 나중에 성공한 요청(없으면 `null`). `n`이 늘 때마다 새 알림이다 */
 	get done(): SendDone | null {

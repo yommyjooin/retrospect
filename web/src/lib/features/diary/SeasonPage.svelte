@@ -177,6 +177,26 @@
 			if (writerFor(id)) closeWriter();
 		});
 	});
+	// 마당·앞 화면이 낸 요청을 서버가 거절했다: 시즌 모양을 맞추고, 지워진 답의 바뀐 글 없는 글쓰기는 닫는다(#454). 토스트는 낸 화면이 띄운다
+	let seenRefused = answerSends.refused?.n ?? 0;
+	$effect(() => {
+		const r = answerSends.refused;
+		untrack(() => {
+			if (!r || r.n <= seenRefused) return;
+			seenRefused = r.n;
+			if (r.owner === me || r.ticket !== loginTicket() || !r.key.startsWith('a:')) return;
+			const id = idOfKey(r.key);
+			const found = findAnswer(diary.seasons, id);
+			if (!found) return;
+			if (r.error === 'season_closed') diary.markClosed(found.season.id);
+			else if (r.error === 'season_past') diary.markPast(found.season.id);
+			else if (r.error === 'not_found') {
+				if (overlay?.id === id) closeOverlay();
+				if (writerFor(id) && !holdsWork) closeWriter();
+				diary.outdate();
+			}
+		});
+	});
 	let sheetFailure = $state<string | null>(null);
 
 	const target = $derived<Found | null>(overlay ? findAnswer(diary.seasons, overlay.id) : null);
@@ -302,14 +322,18 @@
 	 * 서버가 받지 않는 요청(그 답 `id`의 것): 그 답의 열린 것을 닫고 토스트 + 이 시즌 다시 받기(분기표 3).
 	 * 다른 답의 글쓰기·창은 건드리지 않는다. 화면을 떠났으면 옮기거나 닫지 않고 토스트만 한다(#454)
 	 */
-	function refused(code: Parameters<typeof refusalText>[0], id: string) {
-		const here = writerFor(id);
+	function refused(code: Parameters<typeof refusalText>[0], id: string, sentWriter: WriterInit | null = writer) {
+		// 다시 연 같은 답의 글쓰기에 바뀐 글이 있으면 앞 요청의 거절은 그 글쓰기의 것이 아니다(#454). 자기 "저장"의 거절에서 바뀐다
+		const reopenedWithWork =
+			writer !== sentWriter && holdsWork && (code === 'season_past' || code === 'season_closed' || code === 'not_found');
+		const here = writerFor(id) && !reopenedWithWork;
 		const windowHere = alive && overlay?.id === id;
 		if (!alive) {
 			// 시즌이 닫히거나 지난 시즌이 된 것은 받아 둔 값에 맞춰 둔다(화면은 옮기지 않는다)
 			const sid = findAnswer(diary.seasons, id)?.season.id ?? seasonId;
 			if (code === 'season_closed') diary.markClosed(sid);
 			if (code === 'season_past') diary.markPast(sid);
+			if (code === 'not_found') diary.outdate();
 			say(code === 'season_closed' ? answerMessages.seasonClosedWhileWriting : refusalText(code));
 			return;
 		}
@@ -363,7 +387,8 @@
 		res: ActionResult,
 		h: Send,
 		ok: (r: Extract<ActionResult, { kind: 'done' }>) => void,
-		failed: (unsure: boolean) => void
+		failed: (unsure: boolean) => void,
+		sentWriter: WriterInit | null = writer
 	) {
 		// 계정 거절 뒤 확인이 로그인 전으로 끝난 401(`checked`)은 표가 이미 바뀌었어도 이 화면의 401 줄로 간다(#755)
 		if (!h.sameLogin() && !(res.kind === 'login' && res.checked === true)) return;
@@ -377,17 +402,21 @@
 				markLoggedOut();
 				failed(false);
 			}
-		} else if (res.kind === 'refused') refused(res.code, idOfKey(h.key));
+		} else if (res.kind === 'refused') {
+			h.refused(res.code);
+			refused(res.code, idOfKey(h.key), sentWriter);
+		}
 		else failed(res.unsure);
 	}
 
 	/** 답 하나를 고치는 요청을 보낸다. 항목은 응답이 오면 바로 지운다(성공 뒤 글쓰기가 닫히는 것은 `wroteDone`) */
 	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string, kind: string) {
+		const sentWriter = writer;
 		const h = ledger.begin(keyOf(id)!, kind, me);
 		h.leave();
 		try {
 			const res = await patchDiaryAnswer(id, p, before, undefined, () => h.arrived());
-			return { res, h };
+			return { res, h, sentWriter };
 		} finally {
 			h.end(); // 예외가 나도 항목을 끝낸다
 		}
@@ -430,7 +459,7 @@
 		if (!t || busyOn(t.answer.id)) return;
 		const fromWriter = overlay?.fromWriter === true;
 		sheetFailure = null;
-		const { res, h } = await run(t.answer.id, { is_private: true }, t.answer.body, 'make_private');
+		const { res, h, sentWriter } = await run(t.answer.id, { is_private: true }, t.answer.body, 'make_private');
 		// 응답 전에 창이 닫혔을 수 있다(뒤로, #454): 이 창이 그 답의 창으로 아직 열려 있을 때만 창을 닫고 글쓰기를 닫는다
 		const windowOpen = () => alive && overlay?.kind === 'private' && overlay.id === t.answer.id;
 		settle(
@@ -446,7 +475,8 @@
 				const line = unsure ? messages.privateUnsure : messages.privateFailed;
 				if (windowOpen()) sheetFailure = line;
 				else say(line);
-			}
+			},
+			sentWriter
 		);
 	}
 
@@ -454,6 +484,7 @@
 		const t = target;
 		if (!t || busyOn(t.answer.id)) return;
 		sheetFailure = null;
+		const sentWriter = writer;
 		const h = ledger.begin(keyOf(t.answer.id)!, 'delete', me);
 		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
 		const pressedAccount = auth.status === 'in' ? auth.userId : null;
@@ -493,7 +524,8 @@
 				const line = unsure ? messages.deleteUnsure : messages.deleteFailed;
 				if (windowOpen()) sheetFailure = line;
 				else say(line);
-			}
+			},
+			sentWriter
 		);
 	}
 
@@ -519,8 +551,8 @@
 		failedText = null;
 		const { found } = w;
 		const done = writerMode === 'private' ? answerMessages.savedPrivate : answerMessages.releft;
-		const { res, h } = await run(found.answer.id, { body }, found.answer.body, writerMode === 'private' ? 'save_private' : 'edit');
-		settle(res, h, (r) => void wroteDone(found, r, done), (unsure) => writerFailed(found.answer.id, unsure));
+		const { res, h, sentWriter } = await run(found.answer.id, { body }, found.answer.body, writerMode === 'private' ? 'save_private' : 'edit');
+		settle(res, h, (r) => void wroteDone(found, r, done), (unsure) => writerFailed(found.answer.id, unsure), sentWriter);
 	}
 
 	async function leaveAgainFromWriter(body: string) {
@@ -530,8 +562,8 @@
 		failedText = null;
 		const { found } = w;
 		// 지난 시즌은 본문을 고칠 수 없다(409 season_past): 본문 없이 {is_private: false}만 보낸다. 보이는 글은 서버의 내 답이다(#293)
-		const { res, h } = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body, 'leave_again');
-		settle(res, h, (r) => void wroteDone(found, r, answerMessages.leftAgain), (unsure) => writerFailed(found.answer.id, unsure));
+		const { res, h, sentWriter } = await run(found.answer.id, writerPast ? { is_private: false } : { body, is_private: false }, found.answer.body, 'leave_again');
+		settle(res, h, (r) => void wroteDone(found, r, answerMessages.leftAgain), (unsure) => writerFailed(found.answer.id, unsure), sentWriter);
 	}
 
 	/** 글쓰기에서 보낸 일이 하지 못했다: 그 글쓰기가 열려 있으면 띠, 뒤로 나갔거나 다른 답의 글쓰기를 열었으면 토스트(#454). 열린 다른 글쓰기는 건드리지 않는다 */
