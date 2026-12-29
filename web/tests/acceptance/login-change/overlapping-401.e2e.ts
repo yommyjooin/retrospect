@@ -308,12 +308,19 @@ for (const name of ["hide", "post"] as const) {
       const held = await yard.send(name);
       // 다른 탭의 로그인 알림을 받은 이 탭이 세션을 다시 확인한다. 그사이 그 세션도 끝났다
       endSession(yard.api);
-      const refused = page.waitForResponse(
-        (r) => new URL(r.url()).pathname === "/auth/me" && r.status() === 401,
-      );
+      let asked = 0;
+      let release!: () => void;
+      const gate = new Promise<void>((done) => (release = done));
+      yard.api.on("GET /auth/me", async () => {
+        asked += 1;
+        await gate;
+        return UNAUTHORIZED;
+      });
       await loginInAnotherTab(context);
       await page.bringToFront();
-      await (await refused).finished();
+      await expect.poll(() => asked).toBe(1);
+      await expect(flipBack(page)).toBeVisible();
+      release();
       await expect(flipBack(page)).toHaveCount(0);
       await yard.settleBut(1);
       const settled = () => settle(page, yard.tracker);

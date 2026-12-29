@@ -626,6 +626,13 @@ for (const way of ["this_tab", "other_tab"] as const) {
 const COMMENTS_OF_MINE =
   "GET /answers/00000000-0000-4000-8000-000000000002/comments";
 
+/** 답이 하나뿐이면 지울 수 없다(마지막 보이는 답). 그래서 둘이다 */
+const twoAnswersOfA = (): WorldOptions =>
+  linkSeason({
+    revealed: true,
+    answers: [friend, ofA, ofB, { q: 1, by: A, body: "앞 계정의 둘째 답" }],
+  });
+
 /** 공개 후 마당 → 내 답 → ⋯ → 지우기 → "지우기"에서 한마디 판정이 401이다. 로그인 시트가 열릴 때까지 */
 async function deleteCheckMeets401(t: Tabs): Promise<void> {
   await openYard(t);
@@ -666,7 +673,7 @@ for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
   test(`row15_delete_check_401_then_another_account_logs_in_elsewhere_closes_the_answer_and_keeps_the_read_sheet__${sheet}`, async ({
     context,
   }) => {
-    const t = await openTabs(context, linkSeason({ revealed: true }));
+    const t = await openTabs(context, twoAnswersOfA());
     await deleteCheckMeets401(t);
     if (sheet === "login_sheet_closed") await closeLoginSheet(t);
     const seen = await watch(t.a, DELETE_TOASTS);
@@ -681,7 +688,7 @@ for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
   test(`row6_delete_check_401_then_the_same_account_logs_in_elsewhere_keeps_the_answer_open_and_deletes_nothing__${sheet}`, async ({
     context,
   }) => {
-    const t = await openTabs(context, linkSeason({ revealed: true }));
+    const t = await openTabs(context, twoAnswersOfA());
     await deleteCheckMeets401(t);
     if (sheet === "login_sheet_closed") await closeLoginSheet(t);
     const seen = await watch(t.a, DELETE_TOASTS);
@@ -698,7 +705,7 @@ for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
 test("delete_check_401_then_closing_the_login_sheet_stays_on_the_answer_and_deletes_nothing", async ({
   context,
 }) => {
-  const t = await openTabs(context, linkSeason({ revealed: true }));
+  const t = await openTabs(context, twoAnswersOfA());
   await deleteCheckMeets401(t);
   const seen = await watch(t.a, DELETE_TOASTS);
   await closeLoginSheet(t);
