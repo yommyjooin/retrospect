@@ -33,7 +33,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
 - PR은 **초안(draft)으로 연다.** 초안에서는 `ci.yml`의 무거운 job이 돌지 않는다(아래 "CI 사용 규칙").
-- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → PM이 "Ready for review"로 바꿈 → CI와 `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트)을 동시에(반려가 2번 이상이면 QA 먼저) → 둘 다 통과 → 대표 승인 → squash 머지.
+- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → 검수 전 점검(`/feature` 3d) → PM이 "Ready for review"로 바꿈 → CI와 `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트)을 동시에(반려가 2번 이상이면 QA 먼저) → 둘 다 통과 → 대표 승인 → squash 머지.
 - 검수를 부르기 전에 `python3 scripts/precheck.py`를 돌린다(#883, `git fetch origin` 뒤에). 쌓은 브랜치는 `--base <앞 브랜치>`를 준다. 노트·API 타입·CI e2e 목록·배포 절차 줄·깨끗함·기준(`origin/main` 또는 `--base`) 합침을 본다. 종료 코드 0이 아니면(확인 못 함 포함) 고치고 다시 돌린다. 이 명령의 시험은 `python3 -m unittest discover -s scripts`다.
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
