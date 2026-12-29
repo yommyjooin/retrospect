@@ -22,6 +22,7 @@ import { skipButton } from "../flow-03-reveal/helpers";
 import { watchStatusText } from "../history-entries/helpers";
 import { letFramesPass } from "../invite-card/card-device";
 import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
+import { closeLoginSheet as closeLoginDialog } from "../my-answer/session";
 import { loginSheet, sheetCloseIn } from "../read-sheet-login/helpers";
 import {
   A,
@@ -675,7 +676,8 @@ for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
   }) => {
     const t = await openTabs(context, twoAnswersOfA());
     await deleteCheckMeets401(t);
-    if (sheet === "login_sheet_closed") await closeLoginSheet(t);
+    if (sheet === "login_sheet_closed")
+      await closeLoginDialog(t.a, "close_button");
     const seen = await watch(t.a, DELETE_TOASTS);
     await loginElsewhere(t, B);
     await expect(phoneLogin(t.a)).toHaveCount(0);
@@ -690,7 +692,8 @@ for (const sheet of ["login_sheet_open", "login_sheet_closed"] as const) {
   }) => {
     const t = await openTabs(context, twoAnswersOfA());
     await deleteCheckMeets401(t);
-    if (sheet === "login_sheet_closed") await closeLoginSheet(t);
+    if (sheet === "login_sheet_closed")
+      await closeLoginDialog(t.a, "close_button");
     const seen = await watch(t.a, DELETE_TOASTS);
     await loginElsewhere(t, A);
     await expect(phoneLogin(t.a)).toHaveCount(0);
@@ -708,7 +711,7 @@ test("delete_check_401_then_closing_the_login_sheet_stays_on_the_answer_and_dele
   const t = await openTabs(context, twoAnswersOfA());
   await deleteCheckMeets401(t);
   const seen = await watch(t.a, DELETE_TOASTS);
-  await closeLoginSheet(t);
+  await closeLoginDialog(t.a, "close_button");
   await settle(t.a, t.tracker);
   expectStillInTheYard(t, seen);
   await expect(myAnswerTextBox(t.a)).toBeVisible();

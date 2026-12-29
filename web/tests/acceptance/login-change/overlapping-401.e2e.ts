@@ -159,11 +159,13 @@ async function openMyCard(page: Page) {
 /** 다른 탭에서 번호로 로그인한다. 한마디 가짜와 따로인 서버를 쓴다: 알림만 이 탭에 닿는다 */
 async function loginInAnotherTab(context: BrowserContext): Promise<void> {
   const b = await context.newPage();
-  await installOwnerApi(
+  const api = await installOwnerApi(
     b,
     { loggedIn: false, isNewUser: false, seasons: [{}] },
     { clock: false },
   );
+  api.nickname = A.nickname;
+  api.icon = A.icon;
   await b.goto("/");
   await loginByPhone(b);
 }
@@ -473,6 +475,22 @@ for (const name of WRITES) {
   }
 }
 
+/**
+ * 이 탭의 POST 하나를 붙잡았다가 응답 없이 끊는다. login-change의 가짜 서버(installSharedApi)는 abort를 모른다.
+ */
+async function holdThenCut(p: Page, path: RegExp) {
+  let n = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((done) => (release = done));
+  await p.route(path, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    n += 1;
+    await gate;
+    return route.abort("internetdisconnected");
+  });
+  return { count: () => n, release };
+}
+
 /** 붙잡은 쓰기 하나와, 다른 탭의 로그아웃을 이 탭이 따라간 마당 */
 async function logoutWhile(
   t: Tabs,
@@ -481,8 +499,10 @@ async function logoutWhile(
   press: () => Promise<void>,
 ): Promise<void> {
   // 401은 서버가 로그아웃 뒤에 받은 요청이다. success는 그 전에 끝낸 일이다
-  const held = t.world.hold(key, () => true, late === "401");
-  if (late === "cut") t.world.special.set(key, () => CUT);
+  const held =
+    late === "cut"
+      ? await holdThenCut(t.a, /\/invites\/[^/]+\/answers$/)
+      : t.world.hold(key, () => true, late === "401");
   await openMore(t);
   await t.a.bringToFront();
   await press();
@@ -497,7 +517,7 @@ async function logoutWhile(
   await expectLoggedOutYard(t.a, YARD, settled, { reload: false });
   expect(await storedText(t.a)).not.toContain(DRAFT);
   await expectLoggedOutYard(t.a, YARD, settled, { reload: true });
-  expect(t.world.sent(key), "다시 보내지 않는다").toBe(1);
+  expect(held.count(), "다시 보내지 않는다").toBe(1);
 }
 
 for (const late of LATE) {
@@ -522,35 +542,40 @@ for (const late of LATE) {
   }) => {
     const { t, confirm } = await openNaming(context, "leaving");
     const mark = t.world.sent(LEAVE);
-    // POST /me/profile은 World의 길이 아니라 덮어쓴 응답이다. 여기서 직접 붙잡는다
-    const usual = t.world.api.overrides.get("POST /me/profile");
-    let count = 0;
-    let release!: () => void;
-    const gate = new Promise<void>((done) => (release = done));
-    t.world.api.on("POST /me/profile", async (call, api) => {
-      count += 1;
-      const done =
-        late === "success"
-          ? ((await usual?.(call, api)) ?? api.defaultReply(call))
-          : undefined;
-      await gate;
-      return done ?? (late === "cut" ? CUT : UNAUTHORIZED);
-    });
+    // POST /me/profile은 World가 붙잡지 못한다. 여기서 직접 붙잡는다
+    let held: { count: () => number; release: () => void };
+    if (late === "cut") held = await holdThenCut(t.a, /\/me\/profile$/);
+    else {
+      const usual = t.world.api.overrides.get("POST /me/profile");
+      let count = 0;
+      let release!: () => void;
+      const gate = new Promise<void>((done) => (release = done));
+      t.world.api.on("POST /me/profile", async (call, api) => {
+        count += 1;
+        const done =
+          late === "success"
+            ? ((await usual?.(call, api)) ?? api.defaultReply(call))
+            : UNAUTHORIZED;
+        await gate;
+        return done;
+      });
+      held = { count: () => count, release };
+    }
     await openMore(t);
     await t.a.bringToFront();
     await confirm.click();
-    await expect.poll(() => count).toBe(1);
+    await expect.poll(held.count).toBe(1);
     await logoutElsewhere(t);
     await expect(nicknameField(t.a)).toHaveCount(0);
     const settled = () => settle(t.a, t.tracker);
     await settle(t.a, { inFlight: () => t.tracker.inFlight() - 1 });
     await expectLoggedOutYard(t.a, YARD, settled, { reload: false });
-    release();
+    held.release();
     await settled();
     await expectLoggedOutYard(t.a, YARD, settled, { reload: false });
     expect(await storedText(t.a)).not.toContain(DRAFT);
     await expectLoggedOutYard(t.a, YARD, settled, { reload: true });
-    expect(count).toBe(1);
+    expect(held.count()).toBe(1);
     expect(t.world.sent(LEAVE)).toBe(mark);
   });
 }
