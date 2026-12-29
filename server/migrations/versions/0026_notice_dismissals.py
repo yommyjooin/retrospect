@@ -62,7 +62,7 @@ def upgrade() -> None:
         sa.Column("kind", sa.Text(), nullable=False),
         _through(),
         sa.PrimaryKeyConstraint("user_id", "season_id", "kind", name="pk_notice_season_dismissals"),
-        sa.CheckConstraint("kind IN ('revealed')", name="ck_notice_season_dismissals_kind"),
+        sa.CheckConstraint("kind IN ('revealed')", name=op.f("ck_notice_season_dismissals_kind")),
     )
     op.create_index(
         "ix_notice_season_dismissals_season_id", "notice_season_dismissals", ["season_id"]

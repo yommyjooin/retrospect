@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import CheckConstraint, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import (
@@ -181,3 +181,19 @@ def test_a_time_without_a_timezone_or_with_extra_characters_is_refused(raw: obje
 def test_an_aware_time_is_read(suffix: str) -> None:
     parsed = api._aware_time(f"2031-03-14T01:00:00.000001{suffix}")
     assert parsed is not None and parsed.microsecond == 1
+
+
+async def test_the_check_names_in_the_database_are_the_model_names(sm: SM) -> None:
+    """`alembic check`는 CHECK를 견주지 않는다. 이름이 다르면 뒤에 CHECK를 지우지 못한다."""
+    table = NoticeSeasonDismissal.__table__
+    want = {str(c.name) for c in table.constraints if isinstance(c, CheckConstraint)}
+    async with sm() as s:
+        got = set(
+            await s.scalars(
+                text(
+                    "SELECT conname::text FROM pg_constraint WHERE contype = 'c' "
+                    "AND conrelid = 'notice_season_dismissals'::regclass"
+                )
+            )
+        )
+    assert got == want == {"ck_notice_season_dismissals_kind"}
