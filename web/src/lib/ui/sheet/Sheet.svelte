@@ -48,6 +48,8 @@
 		hideClose?: boolean;
 		/** 한 시트 안의 단계(#644 얼굴 시트: 고르기 → 확인). 값이 바뀌면 초점이 새 제목으로 간다. 처음 값은 열 때 초점 규칙을 따른다 */
 		step?: string;
+		/** 값이 바뀌어 시트 안의 눌 것이 없어지는 때를 알린다. 그때 초점이 어디에도 없으면 닫기 버튼으로 둔다(#454: 답을 받지 않게 되면 쓰기 줄이 사라진다) */
+		content?: string;
 		/** 제목 위 왼쪽 줄(머리 ← 버튼, #290). 없으면 그리지 않는다 */
 		lead?: Snippet;
 		/** 바닥 영역(스크롤 밖 맨 아래, system.md 6절 "주 버튼은 스크롤 영역 밖 아래 고정", #459). 없으면 그리지 않는다 */
@@ -63,6 +65,7 @@
 		onclose,
 		closeDisabled = false,
 		focusTitle = false,
+		content,
 		hideClose = false,
 		step,
 		lead,
@@ -109,6 +112,17 @@
 			for (const el of inerted) el.inert = false;
 			if (opener?.isConnected) opener.focus();
 		};
+	});
+
+	// 내용이 바뀌며 초점이 있던 것이 사라졌거나, 이미 어디에도 없으면(WebKit은 누른 버튼에 초점을 주지 않아 글쓰기를 닫은 뒤가 그렇다) 닫기 버튼으로.
+	// 위에 다른 창이 있으면 시트는 inert라 focus()가 아무것도 하지 않는다
+	let shownContent = untrack(() => content);
+	$effect(() => {
+		const now = content;
+		if (now === shownContent) return;
+		shownContent = now;
+		const active = document.activeElement;
+		if (active === null || active === document.body) untrack(() => closeButton?.focus({ preventScroll: true }));
 	});
 
 	// 단계가 바뀌면 새 제목으로(처음 그릴 때는 위 열기 규칙이 맡는다)
