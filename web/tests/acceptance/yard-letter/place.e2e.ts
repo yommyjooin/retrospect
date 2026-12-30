@@ -1,0 +1,304 @@
+// 줄의 자리와 크기(#871 10-9 "낮은 화면", "31명 이상", "질문이 길다", "안내·둘러보기 말풍선", 10-10 문장 6, 7).
+// 정한 값만 본다: 겹치지 않음, 누르는 자리 48px, 두 줄(높이 600 이하는 한 줄). 줄의 높이나 여백은 단언하지 않는다.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { ME, fifteenSeeds } from "../flow-03/fake-api";
+import {
+  HINT_OWNER,
+  YARD_PATH,
+  anyTree,
+  nameTag,
+  readTree,
+} from "../flow-03/helpers";
+import { CROWD, crowdSeeds, crowdSign } from "../flow-03-reveal/helpers";
+import {
+  OWNER_WITHOUT_ANSWER,
+  type YardOptions,
+} from "../past-season-yard-293/helpers";
+import { expectReallyVisible } from "../visible";
+import { whenStill } from "../when-still";
+import { freezeClock } from "../yard-loading/helpers";
+import { AFTER, expectBubble, gotItButton, nextButton, tour } from "../yard-tour/helpers";
+import {
+  enter,
+  expectSameBox,
+  install,
+  letNoticesPass,
+  line,
+  lookOf,
+  openYard,
+  setLetters,
+  type Look,
+} from "./helpers";
+
+test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+
+const SIZES = [
+  [390, 844],
+  [390, 667],
+  [360, 640],
+  [320, 568],
+] as const;
+/** 소수점 자리 레이아웃에서 48px가 47.99…로 읽히는 것만 받는다(flow-03 yard와 같다) */
+const TAP_MIN = 48 - 0.01;
+/** 200자 질문 */
+const LONG = "읽고 나서 가장 오래 남은 문장을 천천히 적어 볼까요 "
+  .repeat(8)
+  .slice(0, 199)
+  .trimEnd()
+  .padEnd(199, "요")
+  .concat("?");
+
+const SEASONS: readonly [string, YardOptions, readonly string[]][] = [
+  [
+    "fifteen_people",
+    { seeds: fifteenSeeds(), owner: null },
+    [...new Set(fifteenSeeds().map((s) => s.by))],
+  ],
+  ["thirty_one_and_more", { seeds: crowdSeeds(40) }, [ME, ...CROWD]],
+];
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const overlap = (a: Rect, b: Rect) =>
+  Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 &&
+  Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
+
+/** 줄, 트리의 가운데를 누르면 닿는 곳, 줄과 겹치는 다른 누르는 것(트리 빼고) */
+async function measure(page: Page) {
+  const tree = await anyTree(page).elementHandle();
+  return whenStill(
+    line(page),
+    (el, treeEl) => {
+      const rect = (n: Element) => {
+        const r = n.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      };
+      const me = rect(el);
+      const t = rect(treeEl);
+      const hit = document.elementFromPoint(t.x + t.w / 2, t.y + t.h / 2);
+      const covered = Array.from(
+        document.querySelectorAll('button, a[href], [role="button"]'),
+      )
+        .filter((n) => n !== el && n !== treeEl && !el.contains(n))
+        .filter((n) => n.checkVisibility({ visibilityProperty: true }))
+        .map((n) => ({
+          name: n.getAttribute("aria-label") ?? n.textContent.trim(),
+          ...rect(n),
+        }))
+        .filter(
+          (r) =>
+            r.w > 2 &&
+            r.h > 2 &&
+            Math.min(me.x + me.w, r.x + r.w) - Math.max(me.x, r.x) > 0.5 &&
+            Math.min(me.y + me.h, r.y + r.h) - Math.max(me.y, r.y) > 0.5,
+        )
+        .map((r) => r.name);
+      return {
+        me,
+        treeCentreIsTree:
+          hit !== null && (treeEl).contains(hit) && !el.contains(hit),
+        covered,
+        view: { w: innerWidth, h: innerHeight },
+      };
+    },
+    tree as unknown as Element,
+  );
+}
+
+async function expectGoodPlace(page: Page): Promise<Rect> {
+  await expect(line(page)).toBeVisible();
+  const m = await measure(page);
+  expect(m.me.w).toBeGreaterThanOrEqual(TAP_MIN);
+  expect(m.me.h).toBeGreaterThanOrEqual(TAP_MIN);
+  expect(m.me.x).toBeGreaterThanOrEqual(-0.5);
+  expect(m.me.y).toBeGreaterThanOrEqual(-0.5);
+  expect(m.me.x + m.me.w).toBeLessThanOrEqual(m.view.w + 0.5);
+  expect(m.me.y + m.me.h, "내리지 않아도 다 보인다").toBeLessThanOrEqual(
+    m.view.h + 0.5,
+  );
+  expect(m.treeCentreIsTree, "트리의 가운데를 누르면 트리다").toBe(true);
+  expect(m.covered, "줄이 덮은 단추").toEqual([]);
+  return m.me;
+}
+
+/** 이 사람들의 이름표를 하나씩 띄워 줄과 겹치는 이름을 모은다 */
+async function tagsUnderLine(
+  page: Page,
+  names: readonly string[],
+  me: Rect,
+): Promise<{ shown: number; under: string[] }> {
+  const under: string[] = [];
+  let shown = 0;
+  for (const name of names) {
+    const face = page.getByRole("button", {
+      name: new RegExp(`^${name}\\s*(\\(나\\))?$`),
+    });
+    if ((await face.count()) === 0) continue;
+    // 앞 이름표가 다음 얼굴 위에 있을 수 있어 요소에 직접 보낸다(flow-03 yard와 같다)
+    await face.dispatchEvent("click");
+    const tag = nameTag(page, name);
+    await expect(tag).toBeVisible();
+    shown += 1;
+    const box = await whenStill(tag, (el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    });
+    if (overlap(box, me)) under.push(name);
+  }
+  return { shown, under };
+}
+
+for (const [width, height] of SIZES) {
+  test.describe(`${width}x${height}`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const [id, o, names] of SEASONS) {
+      test(`s06_line_covers_no_tree_centre_face_or_name_tag_and_is_48px__${id}`, async ({
+        page,
+      }) => {
+        const y = await openYard(page, o);
+        await letNoticesPass(page, y);
+        const me = await expectGoodPlace(page);
+        await expectReallyVisible(line(page), { minVisibleShare: 0.99 });
+        if (id === "thirty_one_and_more")
+          await expect(crowdSign(page)).toBeVisible();
+        const tags = await tagsUnderLine(page, names, me);
+        expect(tags.shown).toBeGreaterThanOrEqual(
+          id === "fifteen_people" ? 15 : 6,
+        );
+        expect(tags.under, "줄이 덮은 이름표").toEqual([]);
+        expectSameBox((await lookOf(page)).box, me);
+      });
+    }
+
+    test("s06_a_200_character_question_is_cut_and_the_name_has_all_of_it", async ({
+      page,
+    }) => {
+      expect([...LONG]).toHaveLength(200);
+      const y = await install(page, { seeds: fifteenSeeds(), owner: null });
+      setLetters(y.api, [LONG]);
+      await enter(page, y);
+      await letNoticesPass(page, y);
+      await expect(line(page, LONG)).toHaveCount(1);
+      const rows = await whenStill(line(page, LONG), (el) => {
+        // 질문 글이 든 글 조각의 줄 가운데, 잘리지 않고 반 넘게 보이는 것
+        const tops = new Set<number>();
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (!(n.textContent ?? "").includes("읽고 나서")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of Array.from(range.getClientRects())) {
+            let top = r.top;
+            let bottom = r.bottom;
+            for (
+              let p = n.parentElement;
+              p && el.contains(p);
+              p = p.parentElement
+            ) {
+              if (p !== el && getComputedStyle(p).overflowY === "visible")
+                continue;
+              const b = p.getBoundingClientRect();
+              top = Math.max(top, b.top);
+              bottom = Math.min(bottom, b.bottom);
+            }
+            if (r.width > 1 && bottom - top > r.height / 2)
+              tops.add(Math.round(r.top));
+          }
+        }
+        return tops.size;
+      });
+      expect(rows).toBeGreaterThanOrEqual(1);
+      expect(rows).toBeLessThanOrEqual(height <= 600 ? 1 : 2);
+      const me = await line(page, LONG).boundingBox();
+      if (!me) throw new Error("줄의 상자가 없다");
+      expect(me.height).toBeGreaterThanOrEqual(TAP_MIN);
+      expect(me.y + me.height).toBeLessThanOrEqual(height + 0.5);
+      for (const name of new Set(fifteenSeeds().map((s) => s.by))) {
+        const face = await page
+          .getByRole("button", { name: new RegExp(`^${name}\\s*(\\(나\\))?$`) })
+          .boundingBox();
+        if (!face) throw new Error(`${name}의 얼굴이 없다`);
+        expect(
+          overlap(
+            { x: face.x, y: face.y, w: face.width, h: face.height },
+            { x: me.x, y: me.y, w: me.width, h: me.height },
+          ),
+          name,
+        ).toBe(false);
+      }
+    });
+
+    test("s07_line_keeps_its_place_under_the_tour_bubbles", async ({ page }) => {
+      const y = await install(page, { tourSeen: false });
+      await page.goto(YARD_PATH);
+      await expectBubble(page, AFTER.treeReader);
+      const first = await apart(page, tour(page).getByText(AFTER.treeReader));
+      await nextButton(page).click();
+      await expectBubble(page, AFTER.faceReader);
+      const second = await apart(page, tour(page).getByText(AFTER.faceReader));
+      await gotItButton(page).click();
+      await expect(tour(page)).toHaveCount(0);
+      await letNoticesPass(page, y);
+      const after = await lookOf(page);
+      expectSameBox(first, after.box);
+      expectSameBox(second, after.box);
+    });
+
+    test("s07_line_keeps_its_place_under_the_first_entry_notice", async ({
+      page,
+    }) => {
+      // 답 없는 시즌 주인에게는 들어올 때마다 안내가 뜬다(07 "마당 구성" 표)
+      const y = await install(page, OWNER_WITHOUT_ANSWER);
+      await page.goto(YARD_PATH);
+      const notice = page.getByRole("status").filter({ hasText: HINT_OWNER });
+      await expect(notice).toBeVisible();
+      await freezeClock(page);
+      const during = await apart(page, notice);
+      await page.clock.resume();
+      await letNoticesPass(page, y);
+      await expect(notice).toHaveCount(0);
+      expectSameBox(during, (await lookOf(page)).box);
+    });
+  });
+}
+
+/** 말풍선(칠한 상자와 그 안의 단추)과 줄이 겹치지 않는다. 줄의 자리를 돌려준다 */
+async function apart(page: Page, text: Locator): Promise<Look["box"]> {
+  await expect(readTree(page)).toBeVisible();
+  await expect(line(page)).toBeVisible();
+  const handle = await line(page).elementHandle();
+  const m = await whenStill(
+    text,
+    (el, lineEl) => {
+      const rect = (n: Element) => {
+        const r = n.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      };
+      const painted = (n: Element) => {
+        const s = getComputedStyle(n);
+        return (
+          !/^(transparent|rgba\(.*, 0\))$/.test(s.backgroundColor) ||
+          s.backgroundImage !== "none" ||
+          s.borderTopWidth !== "0px"
+        );
+      };
+      // 글에서 위로 올라가며 칠한 상자를 찾는다. 화면만 한 상자는 말풍선이 아니다
+      let bubble: Element = el;
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        const r = rect(n);
+        if (r.w * r.h > innerWidth * innerHeight * 0.6) break;
+        if (painted(n)) bubble = n;
+      }
+      return { bubble: rect(bubble), me: rect(lineEl) };
+    },
+    handle as unknown as Element,
+  );
+  expect(m.bubble.w).toBeGreaterThan(0);
+  expect(overlap(m.bubble, m.me), "말풍선과 줄이 겹치지 않는다").toBe(false);
+  return m.me;
+}

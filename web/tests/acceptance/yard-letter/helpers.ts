@@ -1,0 +1,324 @@
+// 마당 아래 "공개일 질문" 봉투 줄(#871 첫 조각)의 손잡이.
+// 명세: docs/design/flows/reading-together-871.md 10-3(마당 칸), 10-9, 10-10. 이름 약속은 README "구현이 맞춰야 할 공개 이름".
+// 가짜 API는 ../past-season-yard-293(흐름 03 가짜 + 로그인 + 닫힘·지난 시즌)과 ../login-change(계정 여럿)의 것을 고치지 않고 쓴다.
+// 순서는 요청을 붙잡았다 푸는 것으로 만든다. 화면의 타이머는 page.clock으로 돌린다.
+import { randomUUID } from "node:crypto";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { settle, trackApi } from "../auth-late-check/helpers";
+import { accessibleName } from "../flow-01/helpers";
+import {
+  ME,
+  QUESTIONS,
+  REVEAL_QUESTION,
+  standardSeeds,
+  type FakeApi,
+  type Reply,
+  type Seed,
+} from "../flow-03/fake-api";
+import { YARD_PATH, anyTree } from "../flow-03/helpers";
+import { letFramesPass } from "../invite-card/card-device";
+import {
+  closeNew,
+  closeRead,
+  escapeRe,
+  paper,
+  settled,
+  writer,
+} from "../my-answer/helpers";
+import { installYard, type YardOptions } from "../past-season-yard-293/helpers";
+import { whenStill } from "../when-still";
+
+export const NAME = "공개일 질문";
+export const LETTER = REVEAL_QUESTION.text;
+export const SECOND = "다시 만나고 싶은 문장은 무엇인가요?";
+export const THIRD = "읽고 나서 누구에게 말을 걸고 싶나요?";
+/** 내가 공개일 질문에 남긴 답 */
+export const MINE = "조금 떨리고 많이 따뜻해요";
+export const DRAFT = "천천히 읽고 나서 적어 보는 글";
+export const LEFT = "남겼어요";
+export const LIST = "GET /invites/{code}/answers";
+export const LEAVE = "POST /invites/{code}/answers";
+
+// ----- 줄 -----
+
+/** 이 질문의 줄: 버튼, 접근 이름에 "공개일 질문"과 질문의 전체 글(차례와 사이 글자는 정하지 않는다) */
+export const line = (p: Page, question: string = LETTER): Locator =>
+  p.getByRole("button", {
+    name: new RegExp(
+      `${NAME}[\\s\\S]*${escapeRe(question)}|${escapeRe(question)}[\\s\\S]*${NAME}`,
+    ),
+  });
+/** 어느 질문이든 줄. 화면 읽기에서 가린 것도 센다 */
+export const anyLine = (p: Page): Locator =>
+  p.getByRole("button", { name: new RegExp(NAME), includeHidden: true });
+
+/** 마당에 줄도, 줄의 글도 없다. 마당이 다 그려진 뒤에 부른다 */
+export async function expectNoLine(
+  page: Page,
+  questions: readonly string[] = [LETTER],
+): Promise<void> {
+  await expect(anyLine(page)).toHaveCount(0);
+  await expect(page.getByText(NAME)).toHaveCount(0);
+  for (const text of questions)
+    await expect(page.getByText(text)).toHaveCount(0);
+}
+
+export interface Look {
+  text: string;
+  name: string;
+  box: { x: number; y: number; w: number; h: number };
+  /** 줄과 그 안의 것들의 칠과 글씨 */
+  paint: string[];
+}
+
+/** 줄의 글, 이름, 자리, 칠. 초점과 마우스가 만드는 모양은 뺀다 */
+export async function lookOf(page: Page, l: Locator = line(page)): Promise<Look> {
+  await expect(l).toBeVisible();
+  await l.evaluate((el) => {
+    (el as HTMLElement).blur();
+  });
+  await page.mouse.move(0, 0);
+  const name = await accessibleName(l);
+  const seen = await whenStill(l, (el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      text: (el as HTMLElement).innerText.replace(/\s+/g, " ").trim(),
+      box: { x: r.x, y: r.y, w: r.width, h: r.height },
+      paint: [el, ...Array.from(el.querySelectorAll("*"))].map((n) => {
+        const s = getComputedStyle(n);
+        return [
+          n.tagName,
+          s.color,
+          s.backgroundColor,
+          s.backgroundImage,
+          s.borderTopColor,
+          s.borderTopWidth,
+          s.opacity,
+          s.filter,
+          s.transform,
+          s.fontSize,
+          s.fontWeight,
+          s.textDecorationLine,
+          s.visibility,
+        ].join(" ");
+      }),
+    };
+  });
+  return { ...seen, name };
+}
+
+/** 두 때의 줄이 같다. 자리는 0.5px까지 같다고 본다 */
+export function expectSameLook(now: Look, before: Look): void {
+  expect({ ...now, box: null }).toEqual({ ...before, box: null });
+  expectSameBox(now.box, before.box);
+}
+export function expectSameBox(now: Look["box"], before: Look["box"]): void {
+  for (const k of ["x", "y", "w", "h"] as const)
+    expect(Math.abs(now[k] - before[k]), `줄의 ${k}`).toBeLessThanOrEqual(0.5);
+}
+
+// ----- 사람과 시즌 -----
+
+/** 내가 공개일 질문에 답했다 */
+export const withMine = (isPrivate = false): Seed[] => [
+  ...standardSeeds(),
+  {
+    by: ME,
+    q: "reveal",
+    body: MINE,
+    at: "2026-12-25T11:00:00Z",
+    private: isPrivate,
+  },
+];
+
+/** 내 답의 세 경우: 없음, 보이는 답, 나만 보는 답 */
+export const MY_ANSWERS = [
+  { id: "no_answer", seeds: standardSeeds, mine: false },
+  { id: "my_answer", seeds: () => withMine(), mine: true },
+  { id: "my_private_answer", seeds: () => withMine(true), mine: true },
+] as const;
+
+/** 이 시즌의 공개일 질문을 이 글들로 바꾼다. 첫 질문의 id는 그대로라 q: "reveal" 답이 첫 질문의 답이다 */
+export function setLetters(api: FakeApi, texts: readonly string[]): void {
+  const before = QUESTIONS.filter((x) => x.answer_phase === "before_reveal");
+  api.questions.splice(
+    0,
+    api.questions.length,
+    ...before,
+    ...texts.map((text, i) => ({
+      ...REVEAL_QUESTION,
+      id: i === 0 ? REVEAL_QUESTION.id : randomUUID(),
+      position: before.length + 1 + i,
+      text,
+    })),
+  );
+}
+
+export interface Yard {
+  api: FakeApi;
+  tracker: ReturnType<typeof trackApi>;
+}
+
+/** 공개 후 시즌을 깐다. 페이지는 아직 열지 않는다. 기본은 공개일 질문에 답하지 않은 함께한 사람 */
+export async function install(page: Page, o: YardOptions = {}): Promise<Yard> {
+  const tracker = trackApi(page);
+  const api = await installYard(page, { stage: "revealed", ...o });
+  return { api, tracker };
+}
+
+/** 마당을 열고 요청이 모두 끝날 때까지 */
+export async function enter(page: Page, y: Yard): Promise<void> {
+  await page.goto(YARD_PATH);
+  await expect(anyTree(page)).toBeVisible();
+  await settle(page, y.tracker);
+}
+
+export async function openYard(page: Page, o: YardOptions = {}): Promise<Yard> {
+  const y = await install(page, o);
+  await enter(page, y);
+  return y;
+}
+
+/** 첫 진입 안내처럼 저절로 사라지는 것이 다 지나가게 화면의 시계를 돌린다 */
+export async function letNoticesPass(page: Page, y: Yard): Promise<void> {
+  await page.clock.runFor(8_000);
+  await settle(page, y.tracker);
+}
+
+// ----- 답 목록 -----
+
+export type ListFailure = "unavailable" | "cut";
+export const LIST_FAILURES: readonly ListFailure[] = ["unavailable", "cut"];
+const failure = (f: ListFailure): Reply =>
+  f === "cut"
+    ? { status: 0, abort: true }
+    : { status: 503, body: { error: "unavailable" } };
+
+export interface ListGate {
+  /** 지금까지 받은 답 목록 요청 수 */
+  count: () => number;
+  /** 지금부터 도착하는 요청을 붙잡는다 */
+  hold: () => void;
+  /** 붙잡은 요청을 모두 보내고 더 붙잡지 않는다 */
+  release: () => void;
+  /** null이면 평소 응답, 아니면 실패. 응답은 보내는 때의 값으로 정한다 */
+  fail: (f: ListFailure | null) => void;
+}
+
+/** 답 목록 요청을 붙잡고 실패하게 한다. 마당을 열기 전에 부른다 */
+export function gateList(api: FakeApi): ListGate {
+  let n = 0;
+  let failing: ListFailure | null = null;
+  let holding = false;
+  let waiting: (() => void)[] = [];
+  const usual = api.overrides.get(LIST);
+  api.on(LIST, async (call, a) => {
+    n += 1;
+    if (holding) await new Promise<void>((go) => waiting.push(go));
+    return failing === null ? usual?.(call, a) : failure(failing);
+  });
+  return {
+    count: () => n,
+    hold: () => {
+      holding = true;
+    },
+    release: () => {
+      holding = false;
+      const go = waiting;
+      waiting = [];
+      for (const f of go) f();
+    },
+    fail: (f) => {
+      failing = f;
+    },
+  };
+}
+
+/** 답 목록을 받는 중인 마당에서 줄을 눌러 기다리게 한다 */
+export async function pressAndWait(
+  page: Page,
+  gate: ListGate,
+  l: Locator = line(page),
+): Promise<void> {
+  await expect(l).toBeVisible();
+  await l.click();
+  await expect(l, "기다리는 것을 화면 읽기에 알린다").toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await expect.poll(gate.count).toBeGreaterThan(0);
+  await letFramesPass(page);
+  await expectNoWriter(page);
+}
+
+// ----- 글쓰기, 시트, 토스트 -----
+
+/** 화면 읽기에서 가린 것까지, 읽기 시트가 문서에 없다 */
+export const expectNoSheet = (p: Page) =>
+  expect(
+    p.locator('[role="tab"]').filter({ hasText: "함께한 사람" }),
+    "읽기 시트가 없다",
+  ).toHaveCount(0);
+export async function expectNoWriter(page: Page): Promise<void> {
+  await expect(page.locator("textarea")).toHaveCount(0);
+  await expect(writer(page)).toHaveCount(0);
+}
+
+/** 새 답 쓰기: 이 질문, 이 글. 키보드가 열린다. 읽기 시트가 뒤에 없다 */
+export async function expectNewWriter(
+  page: Page,
+  o: { question?: string; text?: string; focused?: boolean } = {},
+): Promise<void> {
+  await expect(writer(page)).toHaveCount(1);
+  await expect(
+    writer(page).getByText(o.question ?? LETTER, { exact: true }).first(),
+  ).toBeVisible();
+  await expect(paper(page)).toHaveValue(o.text ?? "");
+  await expect(paper(page)).toBeEditable();
+  if (o.focused !== false)
+    await expect(paper(page), "키보드가 열린다").toBeFocused();
+  await expect(closeNew(page)).toBeVisible();
+  await expectNoSheet(page);
+}
+
+/** 마당만 있다: 글쓰기, 시트, 창이 없고 주소가 마당이다 */
+export async function expectYardOnly(page: Page): Promise<void> {
+  await expect(anyTree(page)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectNoWriter(page);
+  await expectNoSheet(page);
+  expect(new URL(page.url()).pathname).toBe(YARD_PATH);
+}
+
+/** 마당이고 초점이 줄에 있다 */
+export async function expectBackOnLine(
+  page: Page,
+  l: Locator = line(page),
+): Promise<void> {
+  await expectYardOnly(page);
+  await expect(l).toHaveCount(1);
+  await expect(l, "초점이 줄에 있다").toBeFocused();
+}
+
+/** 글이 있는 상태 알림(말풍선, 토스트) */
+export const notices = (p: Page) =>
+  p
+    .locator('[role="status"], [role="alert"]')
+    .filter({ hasText: /\S/, visible: true });
+
+/** 창 밖의 "다시 시도" 단추(토스트). 읽기 시트 안의 "다시 시도하기"는 세지 않는다 */
+export const retryToast = (p: Page) =>
+  p
+    .getByRole("button", { name: /^다시 시도/ })
+    .and(p.locator(':not([role="dialog"] *)'));
+
+/** 닫는 길 셋 */
+export const CLOSES = ["back", "close_button", "esc"] as const;
+export type Close = (typeof CLOSES)[number];
+/** 글쓰기를 닫는다. 보이는 모양(새 답 쓰기, 내 답 읽기)의 ×를 쓴다 */
+export async function closeBy(page: Page, how: Close): Promise<void> {
+  await settled(writer(page));
+  if (how === "back") await page.evaluate(() => history.back());
+  else if (how === "esc") await page.keyboard.press("Escape");
+  else await closeNew(page).or(closeRead(page)).click();
+}

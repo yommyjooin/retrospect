@@ -1,0 +1,339 @@
+// 답 목록을 받는 중이거나 받지 못했을 때 줄을 누름(#871 10-10 "줄이 뜨는 때"·"기다리는 동안" 표, 문장 9, 10, 11, 12).
+import { expect, test, type Page } from "@playwright/test";
+import { settle } from "../auth-late-check/helpers";
+import { realReload } from "../clock";
+import { historyLength } from "../feedback-737/helpers";
+import {
+  YARD_PATH,
+  anyTree,
+  backButton,
+  inviteButtons,
+  nameTag,
+  openReadSheet,
+  ornament,
+  outsiderTree,
+  readSheet,
+  closeReadSheet,
+} from "../flow-03/helpers";
+import { letFramesPass } from "../invite-card/card-device";
+import {
+  deviceHas,
+  expectReadMode,
+  paper,
+  writer,
+} from "../my-answer/helpers";
+import {
+  DRAFT,
+  LIST_FAILURES,
+  MINE,
+  MY_ANSWERS,
+  closeBy,
+  enter,
+  expectBackOnLine,
+  expectNewWriter,
+  expectNoLine,
+  expectNoSheet,
+  expectNoWriter,
+  expectYardOnly,
+  gateList,
+  install,
+  letNoticesPass,
+  line,
+  lookOf,
+  notices,
+  pressAndWait,
+  retryToast,
+  withMine,
+  type ListGate,
+  type Yard,
+} from "./helpers";
+import type { YardOptions } from "../past-season-yard-293/helpers";
+
+test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+
+/** 답 목록을 받는 중인 마당. 줄은 이미 있다 */
+async function openWhileListIsHeld(
+  page: Page,
+  o: YardOptions = {},
+): Promise<Yard & { gate: ListGate }> {
+  const y = await install(page, o);
+  const gate = gateList(y.api);
+  gate.hold();
+  await page.goto(YARD_PATH);
+  await expect(anyTree(page)).toBeVisible();
+  await expect(line(page)).toBeVisible();
+  return { ...y, gate };
+}
+
+/** 답 목록을 받지 못한 마당 */
+async function openWhileListFails(
+  page: Page,
+  f: (typeof LIST_FAILURES)[number],
+  o: YardOptions = {},
+): Promise<Yard & { gate: ListGate }> {
+  const y = await install(page, o);
+  const gate = gateList(y.api);
+  gate.fail(f);
+  await enter(page, y);
+  await expect(line(page)).toBeVisible();
+  await letNoticesPass(page, y);
+  return { ...y, gate };
+}
+
+for (const c of MY_ANSWERS) {
+  test(`s09_press_waits_for_the_list_and_then_opens_the_right_writer__${c.id}`, async ({
+    page,
+  }) => {
+    const y = await openWhileListIsHeld(page, { seeds: c.seeds() });
+    const before = await line(page).boundingBox();
+    const text = await line(page).innerText();
+    await pressAndWait(page, y.gate);
+    expect(await line(page).innerText()).toBe(text);
+    const now = await line(page).boundingBox();
+    expect(now?.y).toBeCloseTo(before?.y ?? -1, 0);
+    expect(now?.x).toBeCloseTo(before?.x ?? -1, 0);
+    y.gate.release();
+    if (c.mine) {
+      await expectReadMode(page, MINE);
+      await expectNoSheet(page);
+    } else await expectNewWriter(page);
+    await closeBy(page, "back");
+    await expectBackOnLine(page);
+    await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+  });
+}
+
+test("s09_text_kept_on_this_device_is_shown_only_after_the_list_comes", async ({
+  page,
+}) => {
+  const y = await install(page);
+  const gate = gateList(y.api);
+  await enter(page, y);
+  await line(page).click();
+  await paper(page).fill(DRAFT);
+  await expect.poll(() => deviceHas(page, DRAFT)).toBe(true);
+  await closeBy(page, "back");
+  await expectBackOnLine(page);
+  gate.hold();
+  await page.goto(YARD_PATH);
+  await pressAndWait(page, gate);
+  await expect(page.getByText(DRAFT)).toHaveCount(0);
+  gate.release();
+  await expectNewWriter(page, { text: DRAFT });
+});
+
+test("s09_line_looks_the_same_before_and_after_the_list_comes", async ({
+  page,
+}) => {
+  const y = await openWhileListIsHeld(page);
+  const held = await lookOf(page);
+  y.gate.release();
+  await settle(page, y.tracker);
+  await letNoticesPass(page, y);
+  expect(await lookOf(page)).toEqual(held);
+});
+
+for (const c of MY_ANSWERS) {
+  test(`s12_two_presses_while_waiting_make_one_request_and_one_writer__${c.id}`, async ({
+    page,
+  }) => {
+    const y = await openWhileListIsHeld(page, { seeds: c.seeds() });
+    await pressAndWait(page, y.gate);
+    const asked = y.gate.count();
+    const entries = await historyLength(page);
+    await line(page).click({ force: true });
+    await line(page).click({ force: true });
+    await letFramesPass(page);
+    expect(y.gate.count(), "요청을 더 보내지 않는다").toBe(asked);
+    await expectNoWriter(page);
+    y.gate.release();
+    await expect(writer(page)).toHaveCount(1);
+    await settle(page, y.tracker);
+    await expect(writer(page)).toHaveCount(1);
+    expect(await historyLength(page)).toBe(entries + 1);
+    await closeBy(page, "back");
+    await expectBackOnLine(page);
+    await settle(page, y.tracker);
+    await expectYardOnly(page);
+  });
+}
+
+test.describe("the list failed", () => {
+  for (const f of LIST_FAILURES) {
+    for (const c of MY_ANSWERS) {
+      test(`s10_press_asks_once_more_and_opens_when_it_comes__${f}__${c.id}`, async ({
+        page,
+      }) => {
+        const y = await openWhileListFails(page, f, { seeds: c.seeds() });
+        const asked = y.gate.count();
+        y.gate.fail(null);
+        await line(page).click();
+        if (c.mine) await expectReadMode(page, MINE);
+        else await expectNewWriter(page);
+        await settle(page, y.tracker);
+        expect(y.gate.count()).toBe(asked + 1);
+        await expect(retryToast(page)).toHaveCount(0);
+      });
+    }
+
+    test(`s10_failing_again_shows_a_toast_with_retry_and_retry_opens__${f}`, async ({
+      page,
+    }) => {
+      const y = await openWhileListFails(page, f, { seeds: withMine() });
+      await expect(retryToast(page), "누르기 전에는 토스트가 없다").toHaveCount(0);
+      const asked = y.gate.count();
+      y.gate.hold();
+      await pressAndWait(page, y.gate);
+      await expect.poll(y.gate.count).toBe(asked + 1);
+      y.gate.release();
+      await expect(retryToast(page)).toHaveCount(1);
+      await expect(retryToast(page)).toBeVisible();
+      await expect(notices(page).first()).toBeVisible();
+      await settle(page, y.tracker);
+      expect(y.gate.count(), "한 번만 다시 받는다").toBe(asked + 1);
+      await expectNoWriter(page);
+      await expect(line(page)).toBeVisible();
+      await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+      // 다시 시도도 실패하면 다시 나온다
+      await retryToast(page).click();
+      await expect.poll(y.gate.count).toBe(asked + 2);
+      await expect(retryToast(page)).toBeVisible();
+      await settle(page, y.tracker);
+      await expectNoWriter(page);
+      y.gate.fail(null);
+      await retryToast(page).click();
+      await expectReadMode(page, MINE);
+      await expect(retryToast(page)).toHaveCount(0);
+    });
+
+    test(`s10_failing_while_waiting_shows_the_same_toast_and_the_line_can_be_pressed_again__${f}`, async ({
+      page,
+    }) => {
+      const y = await openWhileListIsHeld(page);
+      await letNoticesPassWhileHeld(page);
+      await pressAndWait(page, y.gate);
+      y.gate.fail(f);
+      y.gate.release();
+      await expect(retryToast(page)).toBeVisible();
+      await settle(page, y.tracker);
+      await expectNoWriter(page);
+      await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+      y.gate.fail(null);
+      await line(page).click();
+      await expectNewWriter(page);
+    });
+  }
+});
+
+/** 답 목록을 붙잡은 채라 요청이 끝나기를 기다리지 않는다 */
+const letNoticesPassWhileHeld = (page: Page) => page.clock.runFor(8_000);
+
+interface Away {
+  id: string;
+  go: (page: Page) => Promise<void>;
+  /** 목록이 온 뒤 다시 줄을 누를 수 있는 마당으로 */
+  back: (page: Page, y: Yard) => Promise<void>;
+}
+const AWAY: readonly Away[] = [
+  {
+    id: "tree",
+    go: async (page) => {
+      await openReadSheet(page);
+    },
+    back: async (page) => {
+      await expect(readSheet(page)).toBeVisible();
+      await closeReadSheet(page);
+    },
+  },
+  {
+    id: "face",
+    go: async (page) => {
+      await ornament(page, "가람").click();
+      await expect(nameTag(page, "가람")).toBeVisible();
+    },
+    back: async (page) => {
+      await expect(nameTag(page, "가람")).toBeVisible();
+    },
+  },
+  {
+    id: "invite",
+    go: async (page) => {
+      await inviteButtons(page).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    },
+    back: async (page) => {
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    },
+  },
+  {
+    id: "season_tab",
+    go: async (page) => {
+      await backButton(page).click();
+      await expect
+        .poll(() => new URL(page.url()).pathname)
+        .toBe("/seasons");
+    },
+    back: async (page, y) => {
+      expect(new URL(page.url()).pathname).toBe("/seasons");
+      await enter(page, y);
+    },
+  },
+];
+
+for (const away of AWAY) {
+  for (const result of ["comes", "fails"] as const) {
+    test(`s11_doing_something_else_ends_the_wait__${away.id}__list_${result}`, async ({
+      page,
+    }) => {
+      const y = await openWhileListIsHeld(page);
+      await letNoticesPassWhileHeld(page);
+      await pressAndWait(page, y.gate);
+      await away.go(page);
+      if (result === "fails") y.gate.fail("unavailable");
+      y.gate.release();
+      await settle(page, y.tracker);
+      await letFramesPass(page);
+      await expectNoWriter(page);
+      await expect(retryToast(page), "토스트도 없다").toHaveCount(0);
+      y.gate.fail(null);
+      await away.back(page, y);
+      await expectNoWriter(page);
+      // 다음에 누르면 연다
+      await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+      await line(page).click();
+      await expectNewWriter(page);
+    });
+  }
+}
+
+test("reload_while_waiting_shows_the_yard_and_opens_nothing", async ({
+  page,
+}) => {
+  const y = await openWhileListIsHeld(page);
+  await pressAndWait(page, y.gate);
+  await realReload(page);
+  await expect(line(page)).toBeVisible();
+  await letNoticesPassWhileHeld(page);
+  y.gate.release();
+  await settle(page, y.tracker);
+  await letFramesPass(page);
+  await expectYardOnly(page);
+  await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+  await expect(notices(page)).toHaveCount(0);
+});
+
+test("session_that_ends_while_waiting_opens_nothing_and_removes_the_line", async ({
+  page,
+}) => {
+  const y = await openWhileListIsHeld(page, { seeds: withMine() });
+  await pressAndWait(page, y.gate);
+  y.api.loggedIn = false;
+  y.gate.release();
+  await expect(outsiderTree(page)).toBeVisible();
+  await settle(page, y.tracker);
+  await expectYardOnly(page);
+  await expectNoLine(page);
+  await expect(page.getByText(MINE)).toHaveCount(0);
+});

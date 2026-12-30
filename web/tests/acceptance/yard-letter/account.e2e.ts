@@ -1,0 +1,177 @@
+// 줄과 계정(#871 10-10 문장 17, "기다리는 사이 로그인이 풀림·다른 계정이 됨", #755 X-Account, web-client-auth.md 세션 세대).
+import { settle } from "../auth-late-check/helpers";
+import { letFramesPass } from "../invite-card/card-device";
+import {
+  A,
+  ANSWERS,
+  B,
+  FRIEND,
+  HOST,
+  YARD,
+  endSessionOnServer,
+  leaveButton,
+  loginElsewhere,
+  logoutElsewhere,
+  openMore,
+  openTabs,
+  openYard,
+  paper,
+  skipKeepsake,
+  tree,
+  watch,
+  type Tabs,
+  type WorldOptions,
+} from "../login-change/helpers";
+import { expectReadMode, writer } from "../my-answer/helpers";
+import {
+  ORDERS,
+  changedToast,
+  deviceText,
+  expect,
+  expectNothingOfThePrevious,
+  switchUnnoticed,
+  test,
+  type Seen,
+} from "../unnoticed-account-switch/helpers";
+import {
+  DRAFT,
+  anyLine,
+  expectNoLine,
+  expectNoSheet,
+  expectNoWriter,
+  line,
+} from "./helpers";
+
+test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
+
+const OF_A = "앞 계정이 공개일 질문에 남긴 답";
+const OF_B = "다른 계정이 공개일 질문에 남긴 답";
+/** 질문 3은 공개일 질문이다(공개 전 질문 셋 다음) */
+const season = (letters: WorldOptions["answers"] = []): WorldOptions => ({
+  loggedIn: A,
+  owner: HOST,
+  revealed: true,
+  seen: [A, B],
+  answers: [
+    { q: 0, by: FRIEND, body: "친구가 남긴 답" },
+    { q: 0, by: A, body: "앞 계정이 남긴 답" },
+    { q: 2, by: B, body: "다른 계정이 남긴 답" },
+    ...letters,
+  ],
+});
+const leaves = (seen: Seen) =>
+  seen.writes.filter((w) => w.key.endsWith("/answers")).map((w) => w.account);
+
+for (const order of ORDERS) {
+  test(`s17_answer_written_by_a_is_refused_after_b_took_over_unnoticed__${order}`, async ({
+    context,
+    seen,
+  }) => {
+    const t = await openTabs(context, season());
+    await openYard(t);
+    await skipKeepsake(t.a);
+    await line(t.a).click();
+    await paper(t.a).fill(DRAFT);
+    await expect.poll(() => deviceText(t.a)).toContain(DRAFT);
+    const finish = await switchUnnoticed(t, B, order);
+    await leaveButton(t.a).click();
+    await letFramesPass(t.a);
+    await finish();
+    await expect(changedToast(t.a)).toBeVisible();
+    await settle(t.a, t.tracker);
+    await expect(tree(t.a)).toBeVisible();
+    await expectNoWriter(t.a);
+    await expectNoSheet(t.a);
+    expect(new URL(t.a.url()).pathname).toBe(YARD);
+    await expectNothingOfThePrevious(t.a, seen, { toast: 1, gone: [DRAFT] });
+    expect(leaves(seen)).toEqual([A.id]);
+    expect(t.world.rows.filter((r) => r.body === DRAFT)).toEqual([]);
+    expect(t.world.rows).toHaveLength(3);
+    // B의 마당이다. B도 함께한 사람이라 줄이 있고, 누르면 빈 새 답이다
+    await line(t.a).click();
+    await expect(paper(t.a)).toHaveValue("");
+  });
+}
+
+/** A의 답 목록을 붙잡은 채 마당에서 줄을 눌러 기다린다 */
+async function waitAsA(t: Tabs) {
+  const old = t.world.hold(ANSWERS, () => t.world.account?.id === A.id);
+  await t.a.bringToFront();
+  await t.a.goto(YARD);
+  await expect(line(t.a)).toBeVisible();
+  await line(t.a).click();
+  await expect(line(t.a)).toHaveAttribute("aria-busy", "true");
+  await expect.poll(old.count).toBeGreaterThan(0);
+  await expectNoWriter(t.a);
+  return old;
+}
+
+test("logout_in_another_tab_while_waiting_opens_nothing_and_removes_the_line", async ({
+  context,
+}) => {
+  const t = await openTabs(context, season([{ q: 3, by: A, body: OF_A }]));
+  await openMore(t);
+  const old = await waitAsA(t);
+  const shown = await watch(t.a, { "앞 계정의 답": OF_A });
+  await logoutElsewhere(t);
+  await expect(anyLine(t.a)).toHaveCount(0);
+  old.release();
+  await settle(t.a, t.tracker);
+  await letFramesPass(t.a);
+  await expect(tree(t.a)).toBeVisible();
+  await expectNoWriter(t.a);
+  await expectNoLine(t.a);
+  expect(shown()).toEqual([]);
+});
+
+for (const way of ["after_logout", "after_the_session_ended"] as const) {
+  test(`another_account_while_waiting_opens_nothing_and_the_line_is_of_the_new_account__${way}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(
+      context,
+      season([
+        { q: 3, by: A, body: OF_A },
+        { q: 3, by: B, body: OF_B },
+      ]),
+    );
+    if (way === "after_logout") await openMore(t);
+    const old = await waitAsA(t);
+    // B는 함께한 사람이라 A가 공개일에 남긴 답을 볼 수 있지만, 마당에는 어느 답도 없다
+    const shown = await watch(t.a, {
+      "앞 계정의 답": OF_A,
+      "지금 계정의 답": OF_B,
+    });
+    if (way === "after_logout") await logoutElsewhere(t);
+    else endSessionOnServer(t);
+    await loginElsewhere(t, B);
+    await expect(line(t.a)).toBeVisible();
+    old.release();
+    await settle(t.a, t.tracker);
+    await letFramesPass(t.a);
+    await expectNoWriter(t.a);
+    expect(shown()).toEqual([]);
+    await expect(line(t.a)).not.toHaveAttribute("aria-busy", "true");
+    await line(t.a).click();
+    await expectReadMode(t.a, OF_B);
+    await expect(writer(t.a).getByText(OF_A)).toHaveCount(0);
+  });
+}
+
+test("another_account_that_did_not_join_has_no_line", async ({ context }) => {
+  const o = season([{ q: 3, by: A, body: OF_A }]);
+  const t = await openTabs(context, {
+    ...o,
+    answers: (o.answers ?? []).filter((x) => x.by.id !== B.id),
+  });
+  await openMore(t);
+  const old = await waitAsA(t);
+  await logoutElsewhere(t);
+  await loginElsewhere(t, B);
+  await expect(anyLine(t.a)).toHaveCount(0);
+  old.release();
+  await settle(t.a, t.tracker);
+  await expect(tree(t.a)).toBeVisible();
+  await expectNoWriter(t.a);
+  await expectNoLine(t.a);
+});
