@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#871 칩 모양, 연출 끝, 질문 보탠 사람</title>
+<style>
+
+:root{--paper:#FFFDF6;--paper2:#F1EEE4;--ink:#141414;--sub:#4A4F57;--meta:#565C66;--hair:#D9D4C7;--gold:#F5C842;--red:#D7263D;--link:#1F5FA8;
+--fs1:.8125rem;--fs2:.875rem;--fs3:1rem;--fs4:1.125rem;--fs6:1.625rem;
+--f:"Gothic A1","Noto Sans KR",system-ui,sans-serif;--ft:"Black Han Sans","Gothic A1",sans-serif;--pad:20px}
+.theme-night{--bg:#16224A;--on:#FFFFFF;--onsub:#C9D3EE;--cta:#FF8A1F;--ctaink:#141414}
+.theme-fir{--bg:#1E4D36;--on:#FFFFFF;--onsub:#CFE3D6;--cta:#F5C842;--ctaink:#141414}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d6cc;font-family:var(--f);word-break:keep-all;overflow-wrap:break-word;display:flex;justify-content:center}
+button,a{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left;text-decoration:none}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--link);outline-offset:-3px}
+.phone{width:390px;max-width:100vw;height:100vh;height:100dvh;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font-size:var(--fs3);line-height:1.6}
+.phone.bg{background:var(--bg);color:var(--on)}
+svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 머리: 뒤로와 시즌 이름만. 글쓰기 화면과 같은 모양 */
+.hd{flex:none;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;min-height:56px;padding:0 8px}
+.ib{width:48px;height:48px;display:grid;place-items:center;text-align:center}
+.hd .season{text-align:center;font:700 var(--fs2)/1.4 var(--f);color:var(--meta);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bg .hd .season{color:var(--onsub)}
+.sc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--pad) 40px}
+.q{font:700 1.25rem/1.45 var(--f);padding:8px 0 0}
+.qmark{font:700 var(--fs2)/1.4 var(--f);color:var(--meta);padding-top:8px}
+/* 사람 거르기: 접힌 칩 하나 */
+.tools{display:flex;align-items:center;min-height:48px;margin:4px 0 8px}
+.chip{min-height:48px;display:inline-flex;align-items:center;min-width:48px;max-width:100%}
+.chip>span{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:999px;background:var(--paper2);font:700 var(--fs2)/1.4 var(--f);min-width:0}
+.chip b{font-weight:700;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.chip.on>span{background:var(--ink);color:var(--paper)}
+.clear{width:48px;height:48px;display:grid;place-items:center;flex:none}
+/* 답: 상자도 줄도 없다. 여백으로 묶는다 */
+.ans{padding:14px 0}
+.who{display:flex;align-items:center;gap:8px;min-height:32px;flex-wrap:wrap}
+.face{width:32px;height:32px;border-radius:50%;border:1px solid var(--ink);display:grid;place-items:center;flex:none;font:700 13px/1 var(--f);color:var(--ink)}
+.face.me{box-shadow:0 0 0 2px var(--gold)}
+.who b{font:700 var(--fs2)/1.4 var(--f)}
+.date{font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
+.open{display:block;width:100%;min-height:48px}
+.txt{display:block;font:400 var(--fs3)/1.65 var(--f);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}
+.txt.cl{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.more{min-height:48px;font:700 var(--fs2)/1.4 var(--f);color:var(--link)}
+.cm{display:flex;gap:6px;align-items:flex-start;margin-top:6px;font:400 var(--fs2)/1.5 var(--f);color:var(--sub)}
+.cm svg{margin-top:2px}
+.empty{padding:20px 0;color:var(--sub)}
+/* 내 답 쓰기: 빈 편지지 두 줄. 남의 답과 모양이 다르다 */
+.slip{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:64px;padding:0 0 0;margin:4px 0 8px;font:700 var(--fs3)/32px var(--f);color:var(--ink);background:repeating-linear-gradient(transparent 0 31px,var(--hair) 31px 32px)}
+.slip span{flex:1}.slip svg{margin-top:8px;color:var(--ink)}
+/* 다음·앞 질문 */
+.nav{margin-top:28px;display:grid;gap:4px}
+.nav button{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 0}
+.nav span{flex:1;font:700 var(--fs3)/1.5 var(--f)}
+.nav small{display:block;font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
+/* 나안: 롤링 페이퍼 */
+.na .sc{padding-bottom:96px}
+.na .ans{padding:16px 0}
+.na .txt{margin-top:0}
+.na .sig{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.float{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
+.float>*{pointer-events:auto}
+.float .chip>span{box-shadow:0 6px 20px rgb(20 20 20/.22);background:var(--paper);min-height:44px;padding:8px 18px}
+.float .chip.on>span{background:var(--ink)}
+.float .clear{background:var(--paper);border-radius:50%;margin-left:6px;box-shadow:0 6px 20px rgb(20 20 20/.22)}
+/* 사람 고르기 창 */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:5}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;z-index:6}
+.grip{width:100%;height:24px;display:grid;place-items:center;flex:none}
+.grip i{width:40px;height:5px;border-radius:3px;background:#B9B3A4}
+.grip{height:48px;margin-bottom:-20px}
+.sh{display:flex;align-items:center;gap:8px;padding:0 var(--pad);flex:none}
+.sh h2{flex:1;font:700 var(--fs4)/1.4 var(--f)}
+.hint{padding:0 var(--pad) 4px;font:400 var(--fs2)/1.6 var(--f);color:var(--sub);flex:none}
+.face.none{border-color:transparent}
+.plist{overflow-y:auto;padding:4px var(--pad) 24px}
+.plist button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px}
+.plist button span.n{flex:1;font:400 var(--fs3)/1.4 var(--f)}
+.plist button[aria-checked=true] span.n{font-weight:700}
+.plist button svg{visibility:hidden}.plist button[aria-checked=true] svg{visibility:visible}
+/* 봉투: 도착한 편지, 마당 줄, 목록 맨 위가 같은 물건 */
+.air{display:block;height:6px;flex:none;background:repeating-linear-gradient(90deg,var(--red) 0 12px,transparent 12px 18px,var(--link) 18px 30px,transparent 30px 36px)}
+.env{display:block;width:100%;background:var(--paper);color:var(--ink);border-radius:4px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.env .in{display:flex;gap:14px;align-items:center;padding:12px 14px}
+.env small{display:block;font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
+.env strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 var(--fs3)/1.5 var(--f)}
+.env .in>span{flex:1;min-width:0}
+/* 마당과 연출 끝 */
+.title{font:400 var(--fs6)/1.25 var(--ft);text-align:center;padding:28px 16px 0;text-shadow:2px 2px 0 var(--ink);flex:none}
+.tree{flex:1 1 0;min-height:80px;position:relative;margin:12px 0}
+.tree svg{position:absolute;inset:0;width:100%;height:100%}
+.tree button{position:absolute;inset:0;width:100%;text-align:center}
+.tree i{position:absolute;width:12px;height:12px;background:var(--gold)}
+.lit i{animation:lit .5s both}
+@keyframes lit{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+.foot{flex:none;padding:0 var(--pad) 16px;display:flex;flex-direction:column;gap:10px}
+.btn{min-height:48px;border-radius:12px;background:var(--cta);color:var(--ctaink);border:1px solid var(--ink);font:700 var(--fs3)/1.4 var(--f);text-align:center;box-shadow:0 2px 0 var(--ink);padding:8px}
+.tl{min-height:48px;text-align:center;text-decoration:underline;text-underline-offset:3px;font:700 var(--fs2)/1.4 var(--f)}
+.bubble{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;padding:10px 14px;font:400 var(--fs2)/1.6 var(--f);box-shadow:0 2px 0 var(--ink)}
+.slot{visibility:hidden;order:-1}
+@media (max-height:600px){.env strong{-webkit-line-clamp:1}.env .in{padding:8px 14px}}
+.wr textarea[readonly]{outline:0}.wr .paperw{flex:1;display:flex;flex-direction:column;position:relative;min-height:96px}.paperw .pen{position:absolute;right:24px;bottom:8px;pointer-events:none;color:var(--sub)}
+.slot.here{visibility:visible;animation:arrive .5s cubic-bezier(.2,.8,.3,1.2)}.slot.here.still{animation:none}
+@keyframes arrive{from{opacity:0;transform:translateY(-48px) rotate(-4deg)}to{opacity:1;transform:none}}
+/* 낮은 화면·큰 글자: 화면 전체를 내려 본다. 아무것도 잘리지 않는다 */
+.phone.scroll{overflow-y:auto}.scroll>.stage{flex:1 0 auto;min-height:200px}.scroll>.foot,.scroll>.hd{flex:none}
+/* 편지(한 통) */
+.lq{padding:0 var(--pad) 12px;font:700 var(--fs4)/1.45 var(--f);flex:none}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 16px}
+.leaf{flex:1;min-height:0;overflow-y:auto;background:var(--paper);color:var(--ink);border-radius:12px;padding:16px 20px;border:1px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.leaf .who{gap:10px}.leaf .who .pen{margin-left:auto;width:48px;height:48px;display:grid;place-items:center;color:var(--ink)}
+.leaf p{font:400 var(--fs4)/1.7 var(--f);white-space:pre-wrap;margin-top:12px;overflow-wrap:anywhere}
+.arrows{display:flex;justify-content:space-between;flex:none;padding:4px 8px}
+.cin{flex:none;margin:0 16px 16px;min-height:52px;border-radius:12px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:0 14px;font:400 var(--fs3)/1.4 var(--f);width:calc(100% - 32px)}
+/* 글쓰기(PaperWriter 모양) */
+.wr .hd{border-bottom:1px solid var(--hair);grid-template-columns:48px 1fr auto}
+.wr .hd .season{color:var(--ink);font-size:var(--fs4)}
+.pill{min-height:48px;padding:0 12px;display:flex;align-items:center}
+.pill span{display:flex;align-items:center;min-height:36px;padding:0 16px;border:1px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--ctaink);font:700 var(--fs2)/1.4 var(--f)}
+.wr .q{font-size:var(--fs4);padding:4px var(--pad) 8px}.wr .qmark{padding:16px var(--pad) 0}
+.wr textarea{flex:1;min-height:96px;margin:0 var(--pad);border:0;resize:none;background:repeating-linear-gradient(transparent 0 calc(1.7em - 1px),var(--hair) calc(1.7em - 1px) 1.7em);font:400 var(--fs4)/1.7 var(--f);color:var(--ink)}
+.tb{min-height:48px;padding:12px var(--pad);color:var(--sub);font:400 var(--fs2)/1.6 var(--f)}
+/* 질문 목록(지금 읽기 시트) */
+.lsheet{flex:1;min-height:0;margin-top:64px;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;display:flex;flex-direction:column}
+.lsheet .sh{min-height:56px}
+.tabs{display:flex;padding:0 var(--pad);gap:20px;flex:none;border-bottom:1px solid var(--hair)}
+.tabs span{min-height:48px;display:flex;align-items:center;font:700 var(--fs3)/1.4 var(--f);color:var(--meta)}
+.tabs span.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink)}
+.lbody{overflow-y:auto;padding:0 var(--pad) 32px}
+.lbody h3{font:700 var(--fs2)/1.4 var(--f);color:var(--meta);margin:20px 0 4px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 0}
+.row>span{flex:1;min-width:0;font:700 var(--fs3)/1.5 var(--f)}
+.stack{display:flex;margin-top:6px}.stack .face{width:26px;height:26px;margin-right:-6px;font-size:13px}
+.special{margin-top:14px}.special .air{height:4px}.special .air{margin-bottom:0}.special h3{margin-top:12px}
+.special+.air,.special .air.b{margin-top:4px}
+.toast{position:absolute;left:20px;right:20px;bottom:24px;z-index:9;background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 16px;font:700 var(--fs3)/1.6 var(--f);text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* 비교 페이지 */
+body{display:block;padding:12px;font-size:14px;line-height:1.6;color:#141414}
+.wrap{max-width:1218px;margin:0 auto}
+h1{font:700 18px/1.4 var(--f);margin:4px 0 8px}h2{font:700 16px/1.4 var(--f);margin:32px 0 4px}h3.c{font:700 14px/1.4 var(--f);margin:0 0 4px}
+.note{max-width:720px;margin:0 0 8px}
+.cols{display:flex;flex-wrap:wrap;gap:24px 24px;align-items:flex-start}.col{width:390px;max-width:100%}
+.col>p:not(.st){min-height:92px;margin:0 0 8px}
+.st{font:700 13px/1.4 var(--f);color:#4A4F57;margin:12px 0 4px}
+.crop{width:100%;height:330px;min-height:0;border:1px solid #141414}
+.full{width:100%;height:844px;min-height:0}
+.crop.short{height:300px}
+/* 칩 모양 둘째: 글과 꺾쇠만. 고르면 굵은 글 아래 금빛 밑칠 */
+.t2 .chip>span{background:none;padding:4px 0;color:var(--sub);font-weight:400}
+.t2 .chip b{font-weight:400}
+.t2 .chip.on>span{color:var(--ink)}
+.t2 .chip.on b{font-weight:700;box-shadow:inset 0 -7px 0 var(--gold)}
+/* 칩 모양 셋째: 겹친 얼굴과 글 */
+.t3 .chip>span{background:none;padding:2px 0;gap:8px}
+.t3 .chip.on>span{color:var(--ink)}
+.fs{display:flex;flex:none}.fs .face{width:24px;height:24px;margin-right:-6px;box-shadow:0 0 0 1px var(--paper)}.fs{padding-right:6px}
+/* 연출 끝: 나란히 두 단추 */
+.pair{display:flex;flex-wrap:wrap;gap:10px}.pair>button{flex:1 1 130px}
+.btn.line{background:var(--paper);color:var(--ink)}
+.rhd{display:flex;justify-content:flex-end;padding:4px 8px 0;flex:none}.rhd+.title{padding-top:0}
+.tx{display:block;text-align:center;min-height:48px;font:700 14px/1.4 var(--f);text-decoration:underline;text-underline-offset:3px;width:100%}
+/* 보탠 사람 */
+.by{display:flex;align-items:center;gap:6px;min-width:0;font:400 13px/1.4 var(--f);color:var(--meta);margin-bottom:2px;white-space:nowrap}
+.by i{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.by.word{gap:0}.by .face{width:18px;height:18px;font-size:13px}
+.row>span .by{font-weight:400}
+.q+.tools{margin-top:4px}
+</style></head><body><div class="wrap">
+<h1>#871 대표가 고를 모양 셋 가지 일</h1>
+<p class="note">1. 사람 거르기 칩. 2. 연출 끝 단추. 3. 참여자가 보탠 질문의 표시. 자리와 동작은 앞에서 정한 그대로다. 눌러 보기는 <a href="open.html" style="display:inline;text-decoration:underline;color:#1F5FA8">open.html</a>.</p>
+<h2>1. 칩 모양</h2><div class="cols" id="c1"></div>
+<h2>2. 연출이 끝난 화면</h2><div class="cols" id="c2"></div>
+<h2>3. 보탠 사람 표시</h2><div class="cols" id="c3"></div>
+</div>
+<script>
+const G={
+ back:['M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z'],
+ fwd:['M0 4h7v1H0zM5 3h1v1H5zM4 2h1v1H4zM3 1h1v1H3zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z'],
+ down:['M1 3h1v1H1zM2 4h1v1H2zM3 5h2v1H3zM5 4h1v1H5zM6 3h1v1H6z'],
+ x:['M1 1h1v1H1zM2 2h1v1H2zM3 3h2v2H3zM5 5h1v1H5zM6 6h1v1H6zM6 1h1v1H6zM5 2h1v1H5zM2 5h1v1H2zM1 6h1v1H1z'],
+ ok:['M7 1h1v1H7zM6 2h2v1H6zM5 3h2v1H5zM0 4h2v1H0zM4 4h2v1H4zM1 5h4v1H1zM2 6h2v1H2z'],
+ env:['M0 1h8v1H0zM0 6h8v1H0zM0 2h1v4H0zM7 2h1v4H7zM1 2h1v1H1zM6 2h1v1H6zM2 3h1v1H2zM5 3h1v1H5zM3 4h2v1H3z'],
+ cm:['M0 0h8v1H0zM0 5h8v1H0zM0 1h1v4H0zM7 1h1v4H7zM2 6h2v1H2zM2 7h1v1H2z'],
+ pen:['M5 0h2v1H5zM4 1h4v1H4zM3 2h4v1H3zM2 3h4v1H2zM1 4h4v1H1zM0 5h4v1H0zM0 6h3v1H0zM0 7h2v1H0z']};
+const ic=(n,s=16)=>`<svg class="g" width="${s}" height="${s}" viewBox="0 0 8 8" aria-hidden="true"><path d="${G[n][0]}"/></svg>`;
+/* 봉투 그림 16×12칸, 칸 2px */
+const ENV=`<svg class="g" width="32" height="24" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v1H0zM0 11h16v1H0zM0 1h1v10H0zM15 1h1v10h-1zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM7 7h2v1H7zM9 6h1v1H9zM10 5h1v1h-1zM11 4h1v1h-1zM12 3h1v1h-1zM13 2h1v1h-1zM14 1h1v1h-1z"/></svg>`;
+
+const COL={'털실':'#BDEFCE','귤껍질':'#FAE89E','눈오리':'#BDDAEF','모과':'#D5BDEF','별사탕':'#EFCFBD'};
+const LONGN='겨울밤을좋아하는눈사람친구들모임장';
+COL[LONGN]='#EFBDCE';
+const face=n=>`<span class="face ${n==='털실'?'me':''}" style="background:${COL[n]}" aria-hidden="true">${n[0]}</span>`;
+const hd=`<header class="hd"><button class="ib" aria-label="질문 목록으로">${ic('back',22)}</button><span class="season">크리스마스 트리</span><span></span></header>`;
+const Q='요즘 나를 버티게 하는 것은 무엇인가요?';
+const A={'털실':'아침에 내리는 커피 냄새.','귤껍질':'자기 전에 읽는 소설 두 쪽.','눈오리':'퇴근길에 듣는 노래 한 곡.','모과':'점심 산책이요. 십 분이면 돼요.','별사탕':'엄마가 보내 준 귤 한 상자.'};
+A[LONGN]='집 앞 고양이가 이제 도망가지 않는 것.';
+const ans=n=>`<article class="ans"><span class="who">${face(n)}<b>${n==='털실'?'털실 (나)':n}</b><span class="date">12월 7일</span></span><span class="txt">${A[n]}</span></article>`;
+function chip(type,sel){
+ const names=sel.join(', '),on=sel.length;
+ const label=on?names:'모두의 답';
+ const faces=type===3?`<span class="fs" aria-hidden="true">${(on?sel:['털실','귤껍질','눈오리']).slice(0,3).map(face).join('')}</span>`:'';
+ return `<div class="tools"><button class="chip ${on?'on':''}" aria-haspopup="dialog" aria-label="${on?names+'의 답. 사람 바꾸기':'사람 골라 보기. 지금 모두의 답'}"><span>${faces}<b>${label}</b>${ic('down',12)}</span></button>${on?`<button class="clear" aria-label="고른 것 풀고 모두 보기">${ic('x',14)}</button>`:''}</div>`}
+const screen=(type,sel)=>`<div class="phone crop t${type}">${hd}<div class="sc"><h4 class="q">${Q}</h4>${chip(type,sel)}${(sel.length?sel:['털실','귤껍질']).slice(0,2).map(ans).join('')}</div></div>`;
+const sheetScreen=type=>`<div class="phone full t${type}" style="height:520px">${hd}<div class="sc"><h4 class="q">${Q}</h4>${chip(type,['눈오리'])}${ans('눈오리')}</div><div class="scrim"></div><section class="sheet" aria-label="누구의 답"><div class="grip"><i></i></div><div class="sh"><h2>누구의 답</h2></div><p class="hint">여러 명을 고를 수 있어요</p><div class="plist"><button role="checkbox" aria-checked="false"><span class="face none"></span><span class="n">모두</span>${ic('ok',16)}</button>${['털실','귤껍질','눈오리'].map(n=>`<button role="checkbox" aria-checked="${n==='눈오리'}">${face(n)}<span class="n">${n}</span>${ic('ok',16)}</button>`).join('')}</div></section></div>`;
+const T=[[1,'가1. 채운 칩 (지금)','둘째로 눈에 드는 것이 회색 알약이다. 질문 다음에 답의 이름보다 도구를 먼저 본다. 누르는 것임은 바로 안다.'],
+ [2,'가2. 글과 꺾쇠만 (추천)','질문, 이름, 답 순으로 읽힌다. 도구는 작은 회색 글로 물러난다. 고르면 굵은 먹 글에 금빛 밑칠이 생겨 거른 상태가 보인다. 약한 점: 안 고른 때에는 누르는 것임이 덜 보인다.'],
+ [3,'가3. 겹친 얼굴과 글','색 얼굴이 질문보다 먼저 눈에 든다. 바로 아래 답의 얼굴과 두 번 보인다. 대표가 흩어진다고 한 그 모양에 가깝다.']];
+const S=[['안 고름',[]],['한 명',['눈오리']],['세 명',['귤껍질','눈오리','모과']],['긴 닉네임',[LONGN]]];
+document.getElementById('c1').innerHTML=T.map(([t,h,d])=>`<div class="col"><h3 class="c">${h}</h3><p>${d}</p>${S.map(([n,s])=>`<p class="st">${n}</p>${screen(t,s)}`).join('')}<p class="st">고르는 창이 열림</p>${sheetScreen(t)}</div>`).join('');
+/* 2. 연출 끝 */
+const tree=`<div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges"><path fill="#2F6B4C" d="M50 2 66 28H60L76 54H68L88 88H12L32 54H24L40 28H34Z"/></svg></div>`;
+const env=`<button class="env" aria-label="공개일 질문이 도착했어요. 지금 이 답들을 읽는 기분은?"><span class="air"></span><span class="in">${ENV}<span><small>공개일 질문이 도착했어요</small><strong>지금 이 답들을 읽는 기분은?</strong></span></span><span class="air"></span></button>`;
+const x=`<div class="rhd"><button class="ib" aria-label="닫고 마당으로">${ic('x',18)}</button></div>`;
+const end=(head,foot,top)=>`<div class="phone full bg theme-night">${head}<h4 class="title">12월 25일, 공개됐어요</h4>${tree}<div class="foot">${foot}</div></div>`;
+const R=[['나란히 두 단추 (추천)','아래는 편지 하나와 한 줄. 높이 48 한 줄이라 무겁지 않다. 왼쪽이 먼저 읽히는 "한 통씩 읽기"다. "나중에" 글은 없다. 오른쪽 위 ×(건너뛰기가 있던 자리)와 기기 뒤로 가기가 마당으로 간다.',end(x,env+`<div class="pair"><button class="btn">한 통씩 읽기</button><button class="btn line">모아 보기</button></div>`)],
+ ['단추 하나와 글 하나','가장 가볍다. 하지만 "모아 보기"가 곁가지로 보인다. 두 읽기를 같이 권하기 어렵다.',end(x,env+`<button class="btn">한 통씩 읽기</button><button class="tx">모아 보기</button>`)],
+ ['위아래 두 단추','편지, 주황, 흰 면 셋이 쌓여 아래 절반이 무겁다. 트리가 작아진다.',end(x,env+`<button class="btn">한 통씩 읽기</button><button class="btn line">모아 보기</button>`)]];
+document.getElementById('c2').innerHTML=R.map(([h,d,s])=>`<div class="col"><h3 class="c">${h}</h3><p>${d}</p>${s}</div>`).join('');
+/* 3. 보탠 사람 */
+const by=(t,n)=>t===1?`<span class="by word"><i>${n}</i>의 질문</span>`:`<span class="by">${face(n)}<i>${n}</i></span>`;
+const row=(q,m,f)=>`<button class="row"><span>${m}${q}<span class="stack" aria-hidden="true">${f.map(face).join('')}</span></span>${ic('fwd',14)}</button>`;
+const mark=t=>`<div class="phone crop theme-night" style="height:430px"><div class="sc"><p class="st">질문 목록</p>${row(Q,'',['털실','귤껍질','눈오리'])}${row('올해 처음 해 본 것은 무엇인가요?',by(t,'귤껍질'),['귤껍질','모과'])}${row('겨울에 꼭 하고 싶은 것은 무엇인가요?',by(t,LONGN),['눈오리','별사탕'])}</div></div>
+<p class="st">모아 읽기 머리 (긴 닉네임)</p><div class="phone crop short t2">${hd}<div class="sc"><div style="padding-top:8px">${by(t,LONGN)}</div><h4 class="q" style="padding-top:0">겨울에 꼭 하고 싶은 것은 무엇인가요?</h4>${chip(2,[])}${ans('눈오리')}</div></div>`;
+document.getElementById('c3').innerHTML=[[1,'"{닉네임}의 질문" (추천)','글만 있어 아래의 답한 사람 얼굴과 섞이지 않는다. 읽으면 뜻이 끝난다. 질문 위 작은 한 줄이라 "공개일 질문"과 같은 자리다. 긴 닉네임은 이름만 줄인다.'],[2,'작은 얼굴 + 닉네임','바로 아래 답한 사람 얼굴 묶음과 같은 모양이라 "이 사람이 답했다"로 읽힐 수 있다. 무엇을 한 사람인지 글이 말하지 않는다.']].map(([t,h,d])=>`<div class="col"><h3 class="c">${h}</h3><p>${d}</p>${mark(t)}</div>`).join('');
+</script></body></html>
