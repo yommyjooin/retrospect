@@ -591,12 +591,19 @@ async function expectNoAnswersInDom(
   expect(left, "문서에 남은 답과 한마디").toEqual([]);
 }
 
-/** key의 첫 요청을 붙잡았다가 401로 답한다. 뒤의 요청은 평소대로다 */
+/** 다른 계정의 세션이라는 거절. 웹은 이어서 세션을 확인한다(2-4) */
+const ACCOUNT_CHANGED: Reply = {
+  status: 409,
+  body: { error: "account_changed" },
+};
+
+/** key의 첫 요청을 붙잡았다가 거절한다(평소에는 401). 뒤의 요청은 평소대로다 */
 function holdFirst(
   server: {
     on: (key: string, fn: () => Promise<Reply | undefined>) => unknown;
   },
   key: string,
+  refusal: Reply = UNAUTHORIZED,
 ) {
   let count = 0;
   let refuse!: () => void;
@@ -605,7 +612,7 @@ function holdFirst(
     count += 1;
     if (count > 1) return undefined;
     await gate;
-    return UNAUTHORIZED;
+    return refusal;
   });
   return { count: () => count, refuse };
 }
@@ -845,6 +852,111 @@ for (const name of REQUESTS) {
     await expectNoAnswersInDom(page);
     await expectLoggedOutYard(page, where, settled, { reload: true });
     expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+  });
+}
+
+// ----- 떠난 뒤의 계정 확인 401과, 같은 마당을 다시 연 뒤의 401(QA 10차, 2-2 "적용(#755 QA 9차)") -----
+// 계정 확인을 기다린 쓰기도 떠난 화면의 것이고, 돌아와도 떠난 것이다
+
+const OPEN = ["read_sheet", "flip"] as const;
+type Yard = Omit<Awaited<ReturnType<typeof readInYard>>, "refuseNow">;
+
+async function backToDiary(page: Page, yard: Yard): Promise<void> {
+  await deviceBackUntil(
+    page,
+    () => yard.settleBut(1),
+    () => Promise.resolve(pathname(page) === DIARY_SEASON),
+  );
+  await expect(diaryAnswer(page, q(0).text).first()).toBeVisible();
+}
+
+/** 다이어리에서 같은 마당을 새로 열고 읽기 시트나 넘겨보기를 연다 */
+async function openSameYardAgain(
+  page: Page,
+  yard: Yard,
+  open: (typeof OPEN)[number],
+): Promise<void> {
+  await page
+    .getByRole("link", { name: `${DEFAULT_TITLE} 마당 보기`, exact: true })
+    .click();
+  await expect(readTree(page)).toBeVisible();
+  await yard.settleBut(1);
+  await openReadSheet(page);
+  if (open === "flip") {
+    await unfold(page, q(0));
+    await answerCard(page, "가람").click();
+    await expect(flipBack(page)).toBeVisible();
+  }
+  await yard.settleBut(1);
+}
+
+/** 연 것이 모두 닫히고 마당의 로그인 전 모습만 남았다. 첫 주소로 가지 않았다 */
+async function expectOnlyLoggedOutYard(
+  page: Page,
+  yard: Yard,
+  where: string,
+): Promise<void> {
+  const settled = () => settle(page, yard.tracker);
+  await expectLoggedOutYard(page, where, settled, { reload: false });
+  await expectNoAnswersInDom(page);
+  await expectLoggedOutYard(page, where, settled, { reload: true });
+  expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+}
+
+/** 마당에서 내 답 지우기를 보내고(붙잡음) 다이어리로 떠난다. 놓으면 409, 이어진 세션 확인은 401이다 */
+async function deleteThenLeave(page: Page) {
+  const yard = await readInYard(page, "diary");
+  const where = pathname(page);
+  const held = holdFirst(
+    yard.api,
+    "DELETE /answers/{answer_id}",
+    ACCOUNT_CHANGED,
+  );
+  await unfold(page, q(1));
+  await myCardWith(page, BODY.meQ1).click();
+  await expect(myAnswerTextBox(page)).toBeVisible();
+  await chooseDelete(page);
+  await windowConfirm(page).click();
+  await expect.poll(held.count, "지우기가 서버에 닿았다").toBe(1);
+  await backToDiary(page, yard);
+  const checks = () => yard.api.callsTo("GET /auth/me").length;
+  const refuseNow = async () => {
+    const before = checks();
+    await yard.refuseNow(held);
+    expect(checks(), "409 뒤 세션을 확인했다").toBeGreaterThan(before);
+  };
+  return { yard, where, refuseNow };
+}
+
+test("account_changed_then_check_401_after_leaving_the_yard_goes_from_the_diary_to_the_first_address", async ({
+  page,
+}) => {
+  const { yard, refuseNow } = await deleteThenLeave(page);
+  expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+  await refuseNow();
+  await expectFirstAddress(page, yard.arrivals);
+  await expectNoAnswersInDom(page);
+});
+
+for (const open of OPEN) {
+  test(`account_changed_then_check_401_after_opening_the_same_yard_again_leaves_only_the_logged_out_yard__${open}_open`, async ({
+    page,
+  }) => {
+    const { yard, where, refuseNow } = await deleteThenLeave(page);
+    await openSameYardAgain(page, yard, open);
+    await refuseNow();
+    await expectOnlyLoggedOutYard(page, yard, where);
+  });
+
+  test(`comment_get_401_after_opening_the_same_yard_again_leaves_only_the_logged_out_yard__${open}_open`, async ({
+    page,
+  }) => {
+    const yard = await requestInYard(page, "get", "diary");
+    const where = pathname(page);
+    await backToDiary(page, yard);
+    await openSameYardAgain(page, yard, open);
+    await yard.refuseNow();
+    await expectOnlyLoggedOutYard(page, yard, where);
   });
 }
 
