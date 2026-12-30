@@ -1496,6 +1496,7 @@
 				// 창을 닫았거나 떠난 화면의 401: 다른 쓰기처럼 로그인이 끝난 것을 적는다. 열린 시트는 그 규칙이 닫는다(#454)
 				markLoggedOut();
 				notice(deleteFailureLine(res));
+				closeAfterAnswer();
 			}
 			return;
 		}
@@ -1985,6 +1986,12 @@
 		} else notice(authMessages.loggedIn);
 	}
 
+	/** 로그인 시트의 마무리. 확인을 기다리는 사이 시트를 닫았으면 아무것도 이어서 하지 않는다(#754: 글은 두고 보내지 않는다) */
+	function loginDone() {
+		if (page.state.login === undefined) return;
+		void (readLogin ? afterReadLogin() : afterLogin());
+	}
+
 	/** 읽기 시트의 로그인 시트가 끝났다(로그인 + 닉네임 있음): 기록을 돌아가 요약을 다시 받고 계정에 맞는 마당으로 */
 	async function afterReadLogin() {
 		if (!season) return;
@@ -2213,11 +2220,22 @@
 		} finally {
 			inFlight -= 1;
 			h.end(); // 자기 항목만 지운다
+			closeAfterAnswer();
 			// 더 새로 시작한 보내기가 있으면 그쪽이 쥔 값을 풀지 않는다
 			if (id === sendSeq) {
 				writeTicket = null;
 			}
 		}
+	}
+
+	/**
+	 * 답 요청이 끝났다. 그사이 401로 로그인이 꺼졌는데 지킬 답 글이 없으면(글쓰기가 닫혔고 다른 답 요청도 없음) 열린 시트·넘겨보기와 그 기록을 걷는다
+	 * (계약 13 ②: 401을 받은 그 요청 자신은 "도는 중"에 세지 않는다). 로그인 시트와 쓰던 질문 글은 그대로다
+	 */
+	function closeAfterAnswer() {
+		if (!alive || auth.status !== 'out' || holdsAnswer()) return;
+		if (page.state.login !== undefined || (contributeOpen && listTyped())) return;
+		if (page.state.sheet !== undefined || page.state.flip !== undefined) closeForLogout();
 	}
 
 	async function sendInner(h: Send) {
@@ -2828,7 +2846,7 @@
 	 * 로그아웃을 따라 같은 주소에서 로그인 전 모습으로 바꾼다(#607, 계약 13): "(나)"·←·관리·내 답을 없애고 열린 시트·넘겨보기·한 장·연출을 닫는다. 토스트 없음.
 	 * 다른 탭의 로그아웃·계정 삭제 알림이면(#605, 계약 14) 열린 글쓰기도 닫는다: 쓰던 글은 알림이 이미 지웠고 닫으면 입력이 없어 다시 저장되지 않는다.
 	 * 글쓰기가 열려 있거나 남기기가 도는 중이면 어느 요청의 401이든 글쓰기와 그 아래 기록을 둔다(계약 13, 03 "늦은 결과"). 누가 낸 401이든 그 밖에는 열린 시트·넘겨보기를 닫는다.
-	 * `auth.outByAction`은 여기서 보지 않는다(#454). 질문을 쓰는 칸이 열려 있으면 글쓰기처럼 두고 목록도 닫지 않는다(다른 탭 로그아웃은 닫는다)
+	 * 질문을 쓰는 칸이 열려 있으면 글쓰기처럼 두고 목록도 닫지 않는다(다른 탭 로그아웃은 닫는다)
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
 		center = null;
@@ -2841,8 +2859,8 @@
 			droppedUnderLogin = true;
 			return;
 		}
-		// 글쓰기가 열려 있거나 남기기가 도는 중이면 어느 요청의 401이든 그대로 둔다
-		if (holdsAnswer()) return;
+		// 누른 동작의 401(`outByAction`)은 그 동작이 갈 곳을 정한다(한마디는 `followRequestLogout`, #755). 글쓰기가 열려 있거나 남기기가 도는 중이면 어느 요청의 401이든 그대로 둔다
+		if (auth.outByAction || holdsAnswer()) return;
 		closeForLogout();
 	}
 
@@ -3234,7 +3252,7 @@
 		{kakaoFailed}
 		sending={sendingHere}
 		onclose={closeLogin}
-		ondone={readLogin ? () => void afterReadLogin() : () => void afterLogin()}
+		ondone={loginDone}
 	/>
 	{/key}
 {/if}
