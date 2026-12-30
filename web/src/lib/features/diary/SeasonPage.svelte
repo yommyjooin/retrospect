@@ -243,6 +243,14 @@
 	/** 실패 띠의 글(응답을 받지 못한 때 "…확인하지 못했어요"). `null`이면 글쓰기 모양별 지금 문장 */
 	let failedText = $state<string | null>(null);
 	const writerOpen = $derived(page.state.writer !== undefined && writer !== null);
+	/** 글쓰기가 열린 동안 새로 그려진 뒤 화면(다시 받기 실패 화면)은 `inertBehind`가 지난 뒤라 여기서 막는다. 먼저 있던 화면은 글쓰기가 막는다 */
+	function behindWriter(node: HTMLElement) {
+		if (!untrack(() => writerOpen)) return;
+		node.inert = true;
+		$effect(() => {
+			if (!writerOpen) node.inert = false;
+		});
+	}
 	/** 열린 글쓰기의 답이 보내는 중(또는 기다리는 중)이다. 다른 답의 글쓰기는 글을 받고 ×도 된다 */
 	const writerBusy = $derived(writerOpen && busyOn(writer?.found.answer.id));
 	const writerSending = $derived(writerOpen && sendingOn(writer?.found.answer.id));
@@ -643,14 +651,16 @@
 {/snippet}
 
 {#if !season && diary.status === 'failed'}
-	<Offline
-		title={messages.loadFailedTitle}
-		reason={diary.failure}
-		line={messages.loadFailedLine}
-		onretry={() => void (diary.season(seasonId) ? reload() : boot(seasonId))}
-	/>
+	<div {@attach behindWriter}>
+		<Offline
+			title={messages.loadFailedTitle}
+			reason={diary.failure}
+			line={messages.loadFailedLine}
+			onretry={() => void (diary.season(seasonId) ? reload() : boot(seasonId))}
+		/>
+	</div>
 {:else}
-	<div class="screen surface-paper paper-screen">
+	<div class="screen surface-paper paper-screen" {@attach behindWriter}>
 		<SeasonHead
 			backLabel={messages.backToList}
 			onback={() => toList(false)}
