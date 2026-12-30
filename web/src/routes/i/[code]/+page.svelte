@@ -301,8 +301,8 @@
 		const init = await prepareWriter(q.id, own ? 'read' : 'new', null, alive);
 		if (!init || !alive()) return;
 		letterSeen = false;
-		applyWriter({ ...init, letter: true });
-		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: { ...writerState(q.id, init.view, init.mine?.id), letter: auth.userId ?? '' } }));
+		applyWriter({ ...init, letter: auth.userId ?? '' });
+		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view, init.mine?.id) }));
 	}
 
 	function cancelLetterToast() {
@@ -319,10 +319,8 @@
 
 	/** 봉투 줄에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
 	let letterSeen = false;
-	/** 새로고침으로 되살아난 봉투 줄의 새 답 기록(질문 id). 다시 여는 것이지 앞으로 가기가 아니다 */
-	let reloadedLetter = untrack(() => (page.state.writer?.letter !== undefined ? page.state.writer.questionId : null));
-	/** 봉투 줄의 기록에 새로 들어온다(새로고침, 닫은 뒤 앞으로 가기). 열지 말지는 그때 한 번만 정한다: 닫는 중에 다시 정해 기록을 두 번 돌리지 않는다 */
-	let letterArriving = untrack(() => reloadedLetter !== null);
+	/** 열지 않고 마당으로 돌려보낸 기록. 그 이동이 끝나기 전에 효과가 다시 돌아도 두 번 돌아가지 않는다 */
+	let bounced: App.PageState['writer'];
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -1087,8 +1085,8 @@
 		temp: boolean;
 		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
 		loaded: boolean;
-		/** 마당 아래 봉투 줄에서 열었다(#871) */
-		letter?: boolean;
+		/** 마당 아래 봉투 줄에서 열었다(#871): 연 계정. 이 글쓰기의 모든 기록이 이어받는다(`writerState`) */
+		letter?: string;
 	};
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
@@ -1126,7 +1124,8 @@
 	/** 글쓰기 기록. 내 답 읽기·고치기는 어느 답인지도 싣는다: 새로고침·앞으로 가기가 같은 답을 연다(한 질문에 내 답이 둘 이상일 때, #870) */
 	const writerState = (questionId: string, view: WriterView, answerId: string | undefined) => ({
 		questionId,
-		...(view === 'new' ? {} : { view, answerId })
+		...(view === 'new' ? {} : { view, answerId }),
+		...(writer?.question.id === questionId && writer.letter !== undefined ? { letter: writer.letter } : {})
 	});
 
 	/**
@@ -1638,7 +1637,7 @@
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
 		void replaceLayer((s) => ({ ...s, writer: writerState(qid, 'read', init.mine?.id) }));
-		applyWriter(init);
+		applyWriter({ ...init, letter: writer.letter });
 	}
 
 	// 글쓰기 기록과 준비한 글이 어긋나면(새로고침·앞으로 가기·뒤로 가기) 다시 준비한다. 답을 다 받은 뒤(view yard)에만.
@@ -1651,6 +1650,7 @@
 			return;
 		}
 		if (!w) {
+			bounced = undefined;
 			if (pendingNav) return;
 			untrack(() => {
 				editBase = null;
@@ -1658,8 +1658,7 @@
 				// 봉투 줄에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
 				if (restacking === 0 && !recording && letterSeen) {
 					letterSeen = false;
-					letterArriving = true;
-					if (writer?.letter === true) writer = null;
+					if (writer?.letter !== undefined) writer = null;
 					void focusAfterLetter();
 				}
 			});
@@ -1669,24 +1668,24 @@
 		const undone = stateView === 'edit' && writer?.view === 'read';
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
-			if (w.letter !== undefined) [letterSeen, letterArriving] = [true, false];
+			if (w.letter !== undefined) letterSeen = true;
 			return;
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		// 봉투 줄의 기록이 열지 않을 때는 돌아간다(#871): 연 계정과 지금 계정이 다르다, 또는 남긴 뒤 앞으로 가기다(그 질문에 내 답이 있는 새 답 기록).
-		// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(그때는 조건이 거짓이라 새 답 쓰기가 열린다). 새로고침으로 다시 여는 것은 앞으로 가기가 아니다
-		if (w.letter !== undefined && letterArriving) {
-			letterArriving = false;
-			const reload = reloadedLetter === qid;
-			reloadedLetter = null;
+		// 봉투 줄의 기록을 열지 않고 마당으로 돌아가는 때(#871): 연 계정과 지금 계정이 다르다, 또는 새 답 기록인데 그 질문에 내 답이 있다(남긴 뒤).
+		// 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다. 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(새 답 쓰기가 열린다)
+		if (w.letter !== undefined) {
 			const gone = untrack(
 				() =>
 					(auth.userId !== null && w.letter !== '' && w.letter !== auth.userId) ||
-					(!reload && w.view === undefined && myAnswers.some((a) => a.questionId === qid))
+					(w.view === undefined && myAnswers.some((a) => a.questionId === qid))
 			);
 			if (gone) {
-				history.back();
+				if (bounced !== w) {
+					bounced = w;
+					goBack(stackDepth(page.state));
+				}
 				return;
 			}
 		}
@@ -1695,13 +1694,14 @@
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
 			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
+			const opened = cur.letter !== undefined ? { ...init, letter: cur.letter } : init;
 			if (init.view === 'edit' && !init.loaded && init.body === init.base) {
-				applyWriter({ ...init, view: 'read' });
+				applyWriter({ ...opened, view: 'read' });
 				return;
 			}
 			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
 			if (cur.letter !== undefined) letterSeen = true;
-			applyWriter(cur.letter !== undefined ? { ...init, letter: true } : init);
+			applyWriter(opened);
 		});
 	});
 
