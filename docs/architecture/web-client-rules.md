@@ -33,7 +33,7 @@
 | 생성 타입 직접 쓰기 금지 | `lib/api/schema.d.ts`의 `AnswerItem`을 `lib/api` 밖에서 import하지 않는다 | eslint `no-restricted-imports` |
 | 장면 엔진 | `SceneInput`에 본문 칸이 없다(`web-client-scene.md` 1-3) | `svelte-check` |
 | 개수 | 화면 모델에 답 개수가 없다. 결정 12-04 Q2-5: 공개 전 개수를 화면과 API에서 뺀다. `answer_count`는 #93(#76 첫 덩어리)으로 계약에서 빠졌다. `lib/api` 변환은 응답에 남은 개수 키가 있어도 화면 모델에 넣지 않는다 | Vitest: 변환 결과에 `count`가 든 키가 없다 |
-| 기기 저장 | 저장 어댑터는 `Draft`, `SeenFlag`, `IconDraft` 타입만 받는다. `Token`은 앱 토큰 어댑터만 받는다. `localStorage` 등은 `lib/platform` 밖에서 금지 | `svelte-check`, eslint(`web-client.md` 2-3) |
+| 기기 저장 | 저장 어댑터는 `Draft`, `SeenFlag`, `IconDraft` 타입과 `hasLoggedIn`(참만)을 받는다. `Token`은 앱 토큰 어댑터만 받는다. `localStorage` 등은 `lib/platform` 밖에서 금지 | `svelte-check`, eslint(`web-client.md` 2-3) |
 | 실제 흐름 | 시험 서버에 공개 전 시즌을 만들고 다른 계정의 답 본문에 표식 글(예: `LEAK-<무작위>`)을 넣는다. 내 계정으로 마당·질문 시트·글쓰기를 돈다. ① 받은 모든 응답 본문 ② `localStorage`·`sessionStorage`·IndexedDB·Cache Storage ③ 화면 글 ④ 콘솔 메시지 어디에도 표식이 없다 | Playwright + 진짜 서버(`docs/engineering/testing.md` "진짜 DB") |
 | 내 답만 | 공개 전 답 목록 응답에 남의 행이 있어도(#76 전) 화면 모델에는 `is_mine: true` 행만 남는다. 남의 행 수가 화면 어디에도 나오지 않는다 | Vitest(모의 응답) |
 | HTTP 캐시 | `lib/api`의 모든 `fetch`가 `cache: 'no-store'`다. 진짜 서버의 인증이 필요한 응답에 `Cache-Control: no-store`가 있다(서버 이슈 뒤) | Vitest(가짜 `fetch`), Playwright 응답 헤더 검사 |
