@@ -312,6 +312,37 @@ export const retryToast = (p: Page) =>
     .getByRole("button", { name: /^다시 시도/ })
     .and(p.locator(':not([role="dialog"] *)'));
 
+/**
+ * 지금부터 창 밖에 "다시 시도" 단추가 한 번이라도 그려졌는지 적는다.
+ * 토스트는 저절로 사라지므로 나중에 화면만 보면 놓친다. 문서를 새로 열면 다시 부른다
+ */
+export async function watchRetryToast(
+  page: Page,
+): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __retry871: number };
+    w.__retry871 = 0;
+    const look = () => {
+      const there = Array.from(document.querySelectorAll("button")).some(
+        (b) =>
+          b.textContent.trim().startsWith("다시 시도") &&
+          b.closest('[role="dialog"]') === null,
+      );
+      if (there) w.__retry871 += 1;
+    };
+    look();
+    new MutationObserver(look).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    });
+  });
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __retry871: number }).__retry871,
+    );
+}
+
 /** 닫는 길 셋 */
 export const CLOSES = ["back", "close_button", "esc"] as const;
 export type Close = (typeof CLOSES)[number];

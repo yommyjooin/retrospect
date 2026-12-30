@@ -42,6 +42,7 @@ import {
   notices,
   pressAndWait,
   retryToast,
+  watchRetryToast,
   withMine,
   type ListGate,
   type Yard,
@@ -322,16 +323,15 @@ for (const away of AWAY) {
     }) => {
       const y = await openWhileListIsHeld(page);
       await pressAndWait(page, y.gate);
+      const retries = await watchRetryToast(page);
       await away.go(page);
       if (result === "fails") y.gate.fail("unavailable");
       y.gate.release();
       await settle(page, y.tracker);
       await letFramesPass(page);
       await expectNoWriter(page);
-      await expect(retryToast(page), "토스트도 없다").toHaveCount(0);
       y.gate.fail(null);
-      // 실패 뒤 세션 확인 같은 다음 요청까지 끝난 뒤, 창이 닫혀 토스트가 보일 수 있을 때 다시 본다
-      await settle(page, y.tracker);
+      expect(await retries(), "토스트도 없다").toBe(0);
       await away.back(page, y);
       await letFramesPass(page);
       await expectNoWriter(page);
@@ -350,6 +350,7 @@ test("reload_while_waiting_shows_the_yard_and_opens_nothing", async ({
   const y = await openWhileListIsHeld(page);
   await pressAndWait(page, y.gate);
   await realReload(page);
+  const retries = await watchRetryToast(page);
   // 답 목록을 받기 전에 마당이 보이는지는 정하지 않는다
   await letNoticesPassWhileHeld(page);
   y.gate.release();
@@ -359,6 +360,7 @@ test("reload_while_waiting_shows_the_yard_and_opens_nothing", async ({
   await expectYardOnly(page);
   await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
   await expect(notices(page)).toHaveCount(0);
+  expect(await retries()).toBe(0);
 });
 
 test("session_that_ends_while_waiting_opens_nothing_and_removes_the_line", async ({
