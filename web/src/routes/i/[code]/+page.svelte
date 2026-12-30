@@ -319,9 +319,6 @@
 
 	/** 봉투 줄에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
 	let letterSeen = false;
-	/** 열지 않고 마당으로 돌려보낸 기록. 그 이동이 끝나기 전에 효과가 다시 돌아도 두 번 돌아가지 않는다 */
-	let bounced: App.PageState['writer'];
-
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
@@ -1650,7 +1647,6 @@
 			return;
 		}
 		if (!w) {
-			bounced = undefined;
 			if (pendingNav) return;
 			untrack(() => {
 				editBase = null;
@@ -1682,10 +1678,8 @@
 					(w.view === undefined && myAnswers.some((a) => a.questionId === qid))
 			);
 			if (gone) {
-				if (bounced !== w) {
-					bounced = w;
-					goBack(stackDepth(page.state));
-				}
+				// 로그아웃·계정 바뀜이 이미 마당까지 되돌리는 중이면 한 번 더 돌아가지 않는다(`unwinding`)
+				untrack(backToYard);
 				return;
 			}
 		}
@@ -2014,7 +2008,7 @@
 	function backToSheet() {
 		// 시트가 없으면(브라우저 뒤로를 여러 번 눌러 마당까지 갔다가 고치기가 다시 쌓은 글쓰기 `reenterEdit`) 글쓰기 층만 닫는다
 		const st = stackOf(page.state);
-		goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
+		if (!unwinding) goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
 	}
 
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
