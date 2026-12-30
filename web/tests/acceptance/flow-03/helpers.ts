@@ -262,6 +262,18 @@ export async function unfold(page: Page, x: Question): Promise<void> {
   await expect(row).toHaveAttribute("aria-expanded", "true");
 }
 
+/** 질문 줄이 여닫는 곳(aria-controls). 줄이 여럿 펼쳐졌을 때 그 질문의 카드와 쓰기 줄만 찾는다 */
+export async function rowPanel(page: Page, x: Question): Promise<Locator> {
+  const row = foldRow(page, x);
+  await expect(row).toHaveAttribute("aria-controls", /\S/);
+  const ids = ((await row.getAttribute("aria-controls")) ?? "").trim().split(/\s+/);
+  const id = (ids[0] ?? "").replace(/["\\]/g, (c) => `\\${c}`);
+  return readSheet(page).locator(`[id="${id}"]`);
+}
+/** 이 범위 안의 "이 질문에 답 쓰기" 줄 */
+const writeLineIn = (scope: Locator) =>
+  scope.getByRole("button", { name: new RegExp(escapeRe(WRITE_LINE)) });
+
 /**
  * #714: 질문 줄을 펼치고 그 안의 내 답 카드(이 본문)를 눌러 내 답 고치기로 간다(07 "펼침" 표 "내 답 있음 × 열린 시즌").
  * 고치기 상태(입력칸에 포커스, 쓸 수 있음)가 될 때까지 기다린다. 카드는 내 답 읽기로 열리고(#870) 글 칸을 한 번 눌러 고치기로 간다
@@ -279,8 +291,10 @@ export async function openMyCardEditor(
 /** #714: 질문 줄을 펼치고 맨 아래 "이 질문에 답 쓰기" 줄을 눌러 새 답 글쓰기를 연다 */
 export async function openWriteLine(page: Page, x: Question): Promise<void> {
   await unfold(page, x);
-  await expect(writeLines(page)).toHaveCount(1);
-  await writeLines(page).click();
+  // 다른 줄도 펼쳐져 있을 수 있다(#870: 글쓰기를 닫고 돌아온 시트는 펼쳤던 줄을 그대로 둔다). 이 질문의 줄 안에서만 찾는다
+  const line = writeLineIn(await rowPanel(page, x));
+  await expect(line).toHaveCount(1);
+  await line.click();
   await expect(page.locator("textarea")).toBeVisible();
 }
 

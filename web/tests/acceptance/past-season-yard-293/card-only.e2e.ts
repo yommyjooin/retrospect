@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { REVEAL_QUESTION, ME, SEEN_AT, q, standardSeeds } from '../flow-03/fake-api';
 import {
 	answerCard,
+	foldRow,
 	leaveButton,
 	openWriteLine,
 	openReadSheet,
@@ -367,6 +368,7 @@ test.describe('the refusal of an answer arrives after moving to another question
 		await expect.poll(held.count).toBe(1);
 		await closeWriter(page).click();
 		await expect(paper(page)).toHaveCount(0);
+		if (member) await expect(foldRow(page, q(2)), '글쓰기를 닫아도 펼쳤던 줄은 펼친 채다(#870)').toHaveAttribute('aria-expanded', 'true');
 		await write(member ? REVEAL_QUESTION : q(1), SECOND);
 		setSeason(api, { stage: 'past' });
 		held.release();
