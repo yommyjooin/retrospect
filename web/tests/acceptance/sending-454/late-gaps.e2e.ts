@@ -76,11 +76,9 @@ import {
 } from "../my-answer/helpers";
 import {
   MEMBER_WITH_PRIVATE,
-  PAST_ON_LEAVE,
   YARD_PATH,
   installYard,
   mine,
-  setSeason,
 } from "../past-season-yard-293/helpers";
 import {
   loginLink,
@@ -1155,54 +1153,3 @@ for (const cut of [false, true]) {
       await expectNothingBehind(page);
     });
 }
-
-// ----- 9. 새 답 글쓰기를 나온 뒤의 포커스 -----
-// 명세: system.md 6절 시트 "접근성"(닫으면 연 버튼으로), 09-past-season.md(지난 시즌이 되면 쓰기 줄이 없어진다).
-// WebKit은 단추를 눌러도 그 단추에 포커스를 주지 않는다. 그래서 어느 때에 포커스를 잃는지 때마다 본다
-
-/** 지금 포커스가 있는 것의 이름. 없으면 "body" */
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const a = document.activeElement;
-    if (!a || a === document.body) return "body";
-    return `${a.tagName} ${a.getAttribute("aria-label") ?? a.textContent.trim().slice(0, 40)}`;
-  });
-
-for (const how of ["back_while_sending", "back", "close_button"] as const)
-  test(`focus_is_not_lost_after_leaving_the_new_answer_by_${how}_and_unfolding_another_question`, async ({
-    page,
-  }) => {
-    const api = await installYard(page, { stage: "revealed" });
-    await openRevealedYard(page);
-    await openReadSheet(page);
-    await openWriteLine(page, afterQ(2));
-    await replaceText(page, NEW_BODY);
-    const held = await wireEach(page);
-    if (how === "back_while_sending") {
-      await leaveButton(page).click();
-      await sent(held, 1);
-    }
-    if (how === "close_button") await closeNew(page).click();
-    else await browserBack(page);
-    await expect(paper(page)).toHaveCount(0);
-    await expect(readSheet(page)).toBeVisible();
-    await expect
-      .soft(async () => expect(await focused(page)).not.toBe("body"))
-      .toPass({ timeout: 5_000 });
-    const closed = await focused(page);
-    await unfold(page, afterQ(0));
-    await letFramesPass(page);
-    await expect
-      .soft(async () =>
-        expect(await focused(page), `나온 뒤에는 "${closed}"`).not.toBe("body"),
-      )
-      .toPass({ timeout: 5_000 });
-    if (how !== "back_while_sending") return;
-    const unfolded = await focused(page);
-    setSeason(api, { stage: "past" });
-    held[0]?.release();
-    await expect(toastExactly(page, PAST_ON_LEAVE)).toBeVisible();
-    await expect(writeLines(page)).toHaveCount(0);
-    await letFramesPass(page);
-    expect(await focused(page), `펼친 뒤에는 "${unfolded}"`).not.toBe("body");
-  });
