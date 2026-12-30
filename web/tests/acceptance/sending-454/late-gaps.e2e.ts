@@ -62,6 +62,7 @@ import {
   answerElsewhere,
   browserBack,
   closeNew,
+  closeRead,
   discardConfirm,
   discardKeep,
   discardSheet,
@@ -980,7 +981,11 @@ for (const w of [
     expect(await deviceHas(a, OTHER), "적던 글이 기기에 있다").toBe(true);
     // 글쓰기가 열린 동안 아래 시트는 그려지지 않는다. 글쓰기를 닫아서 본다
     await writer(a).getByRole("button").first().click();
-    if (w.id === "edit") await discardConfirm(a).click();
+    if (w.id === "edit") {
+      // "나가기"는 내 답 읽기로 간다(03 "고치기에서 나가기"). 한 번 더 닫는다
+      await discardConfirm(a).click();
+      await closeRead(a).click();
+    }
     await expect(paper(a)).toHaveCount(0);
     await expect(readSheet(a), "글쓰기를 연 시트로 돌아온다").toBeVisible();
     for (const body of [BODY.garamQ0, BODY.skyQ0, BODY.meQ0])
