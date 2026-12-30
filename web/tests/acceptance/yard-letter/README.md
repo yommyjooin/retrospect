@@ -47,7 +47,7 @@
 | 19 내 답 읽기 닫기            | `open-close`                                  | `s04_s19_*`                                                                                                            |
 | "기다리는 동안" 표의 나머지   | `waiting`, `account`                          | `reload_while_waiting_*`, `session_that_ends_*`, `logout_in_another_tab_*`, `another_account_*`, `text_of_another_account_*`(누름, 앞으로 가기)                        |
 | "편지지가 열린 뒤" 표의 나머지 | `results`, `open-close`                       | `edit_refused_*`, `failed_leave_*`, `answer_already_left_*`, `text_refused_because_*`, `my answer opened from the line`, `forward_after_*`(남긴 뒤, 남기지 않고 뒤로 간 뒤) |
-| 새 답 × 남김 성공의 반짝임 | `sparkle` | `leaving_a_new_answer_*`(움직임 있음·줄이기 × 8명·15명, 없음 × 16명·40명), `changing_my_answer_to_private_does_not_sparkle` |
+| 남김 성공의 반짝임(새 답, 고치기, 다시 남기기. `03-answer.md` 35줄, 119줄) | `sparkle` | `leaving_a_new_answer_*`(움직임 있음·줄이기 × 8명·15명, 없음 × 16명·40명), `saving_an_edit_of_a_visible_answer_*`, `leaving_a_private_answer_again_*`, `saving_an_edit_of_a_private_answer_does_not_sparkle`, `changing_my_answer_to_private_does_not_sparkle` |
 | 앞으로 가기 × 계정이 바뀜 | `account` | `forward_after_the_account_changed_*` |
 
 ## 방식
@@ -61,7 +61,6 @@
 ## 보지 않는 것
 
 - 마당에 처음 들어올 때 답 목록이 늦은 때의 줄. 지금처럼 불러오는 화면이다(10-10, PM 판단 12-30).
-- 보이는 답을 고쳐 저장한 뒤의 반짝임. 문서와 맡긴 말이 달라 PM에게 물었다(`03-answer.md` "남긴 뒤 가는 곳").
 - 반짝임의 모양, 색, 길이. 떴다가 사라지는 것만 본다(`sparkle`). 눈으로 본다.
 - 줄의 높이, 여백, 색, 눌린 모양. 디자인이 정한다.
 - 줄과 트리 버튼 상자 전체의 겹침. 가운데만 본다(문장 6).
