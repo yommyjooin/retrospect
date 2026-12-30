@@ -936,7 +936,9 @@ async function checkingOverReadSheet(
   await open(a);
   const checks = await holdChecks(a);
   const b = await context.newPage();
-  await installYard(b, { stage: "revealed", loggedIn: false });
+  const other = await installYard(b, { stage: "revealed", loggedIn: false });
+  // 같은 계정이다. 두 탭은 기기 저장소를 나눠 써서, 다른 계정이 로그인하면 앞 계정의 쓰던 글을 지우는 것이 맞다(web-client-parts.md 2-5)
+  Object.assign(other, { userId: api.userId });
   await openGuestReadSheet(b);
   await openLoginFromLink(b);
   await phoneLoginInSheet(b);
@@ -971,6 +973,7 @@ for (const w of [
         await expect.poll(() => deviceHas(page, OTHER)).toBe(true);
       },
     );
+    expect(await deviceHas(a, OTHER), "확인의 401 앞").toBe(true);
     const at = await now(a);
     await refuseCheck();
     await expectWriterKept(a, at, OTHER);
