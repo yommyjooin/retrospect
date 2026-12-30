@@ -172,13 +172,13 @@ class DiaryStore {
 	 * 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다. 이미 받은 목록에 그 시즌이 있으면 그 자리만 새 값으로 바꾼다.
 	 * 목록에 없던 시즌이면 받은 것으로 목록을 새로 채운다(다음 쪽은 next_cursor).
 	 */
-	async fetchSeason(id: string, seen = false): Promise<SeasonFetch> {
+	async fetchSeason(id: string): Promise<SeasonFetch> {
 		const gen = ++this.generation;
 		this.moreState = 'idle';
 		const had = this.season(id) !== undefined;
 		const at = this.writes;
-		// 아직 보이지 않은 낡은 시즌을 받는다: 옛 값은 그리지 않으니 처음 받을 때처럼 불러오는 중이고, 못 받으면 실패 모양이다. 이미 본 목록(`seen`)은 그대로 둔다
-		const blank = !had || (!seen && this.outdated(id));
+		// 낡은 시즌을 다시 받는다: 옛 값은 그리지 않으니 처음 받을 때처럼 불러오는 중이고, 못 받으면 실패 모양이다
+		const blank = !had || this.outdated(id);
 		if (blank && (had || this.status !== 'ready')) this.status = 'loading';
 		let got: DiarySeason[] = [];
 		let cursor: string | null = null;
