@@ -22,7 +22,7 @@ declare global {
 			stack?: ('sheet' | 'contribute' | 'flip' | 'writer' | 'edit' | 'login' | 'confirm' | 'reveal')[];
 			sheet?: { id: string; size: 'base' | 'full' };
 			/** depth: 옛 기록 읽기용(#744, 한 릴리스 뒤 지움). 새로 쓰지 않는다. 칸 수는 stack이 안다 */
-			writer?: { questionId: string; view?: 'read' | 'edit'; answerId?: string; depth?: 1 | 2; letter?: true };
+			writer?: { questionId: string; view?: 'read' | 'edit'; answerId?: string; depth?: 1 | 2; letter?: string };
 			login?: { start: 'intro' | 'phone' | 'nickname'; purpose?: 'create' | 'login' };
 			code?: true | 'link-error';
 			confirm?: 'private' | 'discard' | 'replace' | 'deleteTemp' | 'deleteAnswer';

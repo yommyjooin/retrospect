@@ -302,7 +302,7 @@
 		if (!init || !alive()) return;
 		letterSeen = false;
 		applyWriter({ ...init, letter: true });
-		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: { ...writerState(q.id, init.view, init.mine?.id), letter: true } }));
+		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: { ...writerState(q.id, init.view, init.mine?.id), letter: auth.userId ?? '' } }));
 	}
 
 	function cancelLetterToast() {
@@ -319,6 +319,8 @@
 
 	/** 봉투 줄에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
 	let letterSeen = false;
+	/** 새로고침으로 되살아난 봉투 줄의 새 답 기록(질문 id). 다시 여는 것이지 앞으로 가기가 아니다 */
+	let reloadedLetter = untrack(() => (page.state.writer?.letter !== undefined ? page.state.writer.questionId : null));
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -1368,7 +1370,9 @@
 		editText = t.body;
 		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
 		void store.flush();
-		if (!stacked) void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit', own.id) }));
+		if (stacked) return;
+		restacking += 1;
+		void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit', own.id) })).finally(() => (restacking -= 1));
 	}
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
@@ -1597,6 +1601,22 @@
 	async function reenterEdit() {
 		if (!writer) return;
 		pendingNav = true;
+		restacking += 1;
+		try {
+			await restackEdit();
+		} finally {
+			restacking -= 1;
+		}
+	}
+
+	/**
+	 * 글쓰기 기록을 다시 쌓는 일이 가는 중인 수(`reenterEdit`·[불러와 고치기]. 첫 고치기는 `recording`). 그동안 기록에 글쓰기 층이 없는 것은 떠남이 아니다.
+	 * 효과가 몇 번 도는지와 상관없이 이 값으로 가른다
+	 */
+	let restacking = 0;
+
+	async function restackEdit() {
+		if (!writer) return;
 		// 기록을 다시 쌓는 동안 글쓰기 부품이 다시 만들어진다: 처음 글이 아니라 지금까지 쓴 글로 채운다(#737 QA 1)
 		writer = { ...writer, body: editText };
 		const qid = writer.question.id;
@@ -1634,7 +1654,7 @@
 				editBase = null;
 				pendingNav = false;
 				// 봉투 줄에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
-				if (letterSeen && writer?.letter === true) {
+				if (restacking === 0 && !recording && letterSeen && writer?.letter === true) {
 					letterSeen = false;
 					writer = null;
 					void focusAfterLetter();
@@ -1646,15 +1666,25 @@
 		const undone = stateView === 'edit' && writer?.view === 'read';
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
-			if (w.letter) letterSeen = true;
+			if (w.letter !== undefined) letterSeen = true;
 			return;
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		// 남긴 뒤 앞으로 가기: 이미 답이 있는 질문의 새 답 기록은 열지 않고 돌아간다(#871)
-		if (w.letter && w.view === undefined && untrack(() => myAnswers.some((a) => a.questionId === qid))) {
-			history.back();
-			return;
+		// 봉투 줄의 기록이 열지 않을 때는 돌아간다(#871): 연 계정과 지금 계정이 다르다, 또는 남긴 뒤 앞으로 가기다(그 질문에 내 답이 있는 새 답 기록).
+		// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(그때는 조건이 거짓이라 새 답 쓰기가 열린다). 새로고침으로 다시 여는 것은 앞으로 가기가 아니다
+		if (w.letter !== undefined) {
+			const reload = reloadedLetter === qid;
+			reloadedLetter = null;
+			const gone = untrack(
+				() =>
+					(auth.userId !== null && w.letter !== '' && w.letter !== auth.userId) ||
+					(!reload && w.view === undefined && myAnswers.some((a) => a.questionId === qid))
+			);
+			if (gone) {
+				history.back();
+				return;
+			}
 		}
 		void prepareWriter(qid, stateView, w.answerId).then((init) => {
 			const cur = page.state.writer;
@@ -1666,8 +1696,8 @@
 				return;
 			}
 			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
-			if (cur.letter) letterSeen = true;
-			applyWriter(cur.letter ? { ...init, letter: true } : init);
+			if (cur.letter !== undefined) letterSeen = true;
+			applyWriter(cur.letter !== undefined ? { ...init, letter: true } : init);
 		});
 	});
 
