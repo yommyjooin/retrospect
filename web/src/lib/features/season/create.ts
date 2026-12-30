@@ -1,6 +1,6 @@
 // 시즌 만들기(flows 10 "단계", 계약 seasons POST /seasons #295).
 // 화면(CreateSeason.svelte)은 적은 값(초안)만 들고, 규칙(질문 자리, 검사, 요청 본문, 결과 고르기)은 여기 있다.
-import { send, type SeasonOptionsWire, type SeasonResultWire } from '#lib/api/index.js';
+import { type AccountBinding, send, type SeasonOptionsWire, type SeasonResultWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { CreateQuestionWire, CreateSeasonBodyWire, VisibilityWire } from './manage-wire';
 import { isAvailable, ZONES, type AvailableQuestionSet, type QuestionSetId, type Zone } from './question-sets';
@@ -206,9 +206,9 @@ export function limitHours(retryAfter: number | null): number {
 }
 
 /** POST /seasons. 저절로 다시 보내지 않는다(flows 10 분기표 "만들기 실패") */
-export async function createSeason(body: CreateSeasonBodyWire): Promise<CreateResult> {
+export async function createSeason(body: CreateSeasonBodyWire, account: AccountBinding): Promise<CreateResult> {
 	const api = await startSession();
-	const res = await send<SeasonResultWire>(api, 'POST', '/seasons', { body });
+	const res = await send<SeasonResultWire>(api, 'POST', '/seasons', { body, account });
 	if (res.ok) {
 		const v = res.data.season.visibility;
 		return { kind: 'created', code: res.data.season.invite_code, visibility: v === 'private' ? 'private' : 'link' };

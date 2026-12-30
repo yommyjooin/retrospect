@@ -20,10 +20,13 @@
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
+	import { AccountExit } from './session-gate.svelte';
 	import {
 		auth,
 		type AuthStatus,
 		leaveToNewDocument,
+		leavingForAccount,
 		loginNoticeText,
 		willOpenNewDocument,
 		signalFirstAddressShown,
@@ -137,13 +140,48 @@
 		if (auth.status === 'in' && !login && !closing && !pushed) toSeasonTab();
 	});
 
+	// 로그인 시트가 열린 사이(번호 확인 뒤 닉네임·얼굴 짓기) 이 탭이 모르게 다른 계정으로 바뀐 것을 알았다(#755, 처음 짓기가 거절됨):
+	// 시트 기록 칸을 돌아가 시즌 탭으로 간다. 칸의 닉네임·얼굴은 앞 계정의 것이라 버려진다
+	const accountExit = new AccountExit();
+	let sheetAccount: string | null = null;
+	$effect(() => {
+		const id = auth.status === 'in' ? auth.userId : null;
+		if (page.state.login === undefined) {
+			sheetAccount = null;
+			return;
+		}
+		if (id === null) return;
+		if (sheetAccount === null) sheetAccount = id;
+		else if (id !== sheetAccount) {
+			sheetAccount = null;
+			// 시트를 닫는 길은 하나다: 다른 탭 알림의 `closeSheet()`가 이미 닫는 중이면 그쪽이 맡는다(뒤로 두 번 가지 않는다, #755 QA 2)
+			if (!sheetClosing) accountExit.start(pushed);
+		}
+	});
+
+	// 시트가 이미 열린 채 이 화면이 열렸고 그사이 다른 탭의 로그인을 알았다(앞 화면이 로그인 전 모습이 되어 시트를 넘겨주는 동안 새 계정이 확인된 경우, #755):
+	// 이 탭은 이미 로그인했다. 로그인이 할 일은 끝났으니 시트를 닫고 시즌 탭으로 간다. 시트가 나타날 때 한 번만 본다(번호 확인을 마치고 시트 안에서 이어 가는 길은 건드리지 않는다)
+	let judgedLogin = false;
+	$effect(() => {
+		const l = page.state.login;
+		if (l === undefined) {
+			judgedLogin = false;
+			return;
+		}
+		if (judgedLogin) return;
+		judgedLogin = true;
+		untrack(() => {
+			if (auth.status === 'in' && l.start !== 'nickname' && !sheetClosing && !leavingForAccount()) closeSheet();
+		});
+	});
+
 	// 다른 탭의 로그인을 따라갔다: 열린 로그인 시트는 닫는다(이미 로그인됐다)
 	let seenTabLogins = auth.tabLogins;
 	$effect(() => {
 		const n = auth.tabLogins;
 		if (n === seenTabLogins) return;
 		seenTabLogins = n;
-		if (page.state.login) closeSheet();
+		if (page.state.login && !leavingForAccount()) closeSheet();
 	});
 
 	function openSheet(state: NonNullable<App.PageState['login']>) {
@@ -231,7 +269,8 @@
 {/if}
 <!-- 로그인한 뒤·시즌을 지운 뒤·계정을 지운 뒤 토스트(#171, #211) -->
 <NoticeToast />
-{#if login}
+<!-- 계정이 바뀌어 나가는 중에는 앞 계정에서 연 시트를 그리지 않는다(#755) -->
+{#if login && !accountExit.active}
 	<LoginSheet
 		start={login.start}
 		purpose={login.purpose ?? 'hang'}

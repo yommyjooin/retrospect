@@ -9,12 +9,15 @@
   않는다. 새 행동 이벤트가 없다. 요청 로그의 `route`는 `/me/azit/bubbles`다.
 - 계정 삭제(`POST /me/delete` 성공)는 그 계정의 말풍선 목록을 같은 트랜잭션에서 지운다. 삭제 뒤 DB
   어디에도 그 계정의 말풍선 글이 없다(PM 전달: 확정). `GET /me/delete/preview`에 새 키가 없다.
+- 계정 삭제를 기다렸다가 처리된 `PUT`은 `401`이고, 인증 출처가 쿠키면 쿠키 지우기를 준다
+  (auth 계약 "세션 쿠키", #872).
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import uuid
 from functools import partial
 from typing import Any
 
@@ -22,7 +25,7 @@ import pytest
 
 # isort: split
 from tests.acceptance.support import dump_database, run_concurrently
-from tests.acceptance.support_answers import Person, temp_nickname
+from tests.acceptance.support_answers import Person, assert_unauthorized, temp_nickname
 from tests.acceptance.support_bubbles import (
     BUBBLE_CAP,
     BUBBLES_PATH,
@@ -32,9 +35,16 @@ from tests.acceptance.support_bubbles import (
     put_bubbles,
     put_bubbles_ok,
 )
+from tests.acceptance.support_comments import build_comment_world
 from tests.acceptance.support_lines import capture_lines
 from tests.acceptance.support_lists import count_queries
-from tests.acceptance.support_web import WebApi
+from tests.acceptance.support_notices import add_comment, as_notice_api, release_after_blocked
+from tests.acceptance.support_web import (
+    WebApi,
+    assert_cleared_cookie,
+    assert_no_session_cookie,
+    cookie_header,
+)
 
 # 계약 `PUT /me/azit/bubbles` 쿼리 수 상한(인증 포함 전체).
 CAP_PUT = 3
@@ -197,3 +207,36 @@ def test_the_delete_preview_has_no_new_key_for_bubbles(web: WebApi, owner: Perso
     put_bubbles_ok(web, owner, markers(BUBBLE_CAP))
     body = web.preview_ok(owner)  # 키가 정확히 계약 PREVIEW_KEYS인지 본다
     assert not any("bubble" in k for k in body), sorted(body)
+
+
+@pytest.mark.parametrize("source", ["cookie", "bearer", "bearer-with-cookie"])
+async def test_a_put_waiting_for_the_account_delete_is_401_and_clears_only_a_cookie_session(
+    web: WebApi, auth_db: Any, source: str
+) -> None:
+    """삭제가 그 계정의 답에 달린 한마디 행에서 멈춘 동안 온 `PUT`. 차례는 잠금으로 만든다."""
+    w = build_comment_world(as_notice_api(web))
+    w.open()
+    code = web.delete_code(w.a)
+    made = await add_comment(auth_db, w.a1, w.b, web.clock())
+    token = w.a.token
+    auths: dict[str, dict[str, Any]] = {
+        "cookie": {"cookie": token},
+        "bearer": {"bearer": token},
+        "bearer-with-cookie": {"bearer": token, "headers": cookie_header(token)},
+    }
+    auth = auths[source]
+    deleted, late = await release_after_blocked(
+        auth_db,
+        "SELECT id FROM comments WHERE id = :c FOR UPDATE",
+        {"c": uuid.UUID(made)},
+        [
+            partial(web.delete_account, token, {"code": code}),
+            partial(web.send, "PUT", BUBBLES_PATH, json={"bubbles": markers(1, "Late")}, **auth),
+        ],
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert_unauthorized(late)
+    if source == "cookie":
+        assert_cleared_cookie(late)
+    else:
+        assert_no_session_cookie(late)

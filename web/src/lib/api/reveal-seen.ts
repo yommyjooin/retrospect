@@ -1,5 +1,6 @@
 // 연출 본 기록(계약 answers POST /invites/{code}/reveal-seen, #76 3덩어리 #181, #190).
 // 연출을 연 순간 한 번 보낸다. 연출 다시 보기는 보내지 않는다(흐름 03 화면이 부른다).
+import type { AccountBinding } from './account';
 import type { ApiClient } from './client';
 import { send } from './result';
 import type { RevealSeenResultWire } from './wire';
@@ -20,8 +21,8 @@ export type RevealSeenResult =
 	  };
 
 /** POST /invites/{code}/reveal-seen. 던지지 않는다. 요청 본문은 보내지 않는다(계약: 서버가 보지 않음) */
-export async function recordRevealSeen(client: ApiClient, code: string): Promise<RevealSeenResult> {
-	const res = await send<RevealSeenResultWire>(client, 'POST', '/invites/{code}/reveal-seen', { params: { code } });
+export async function recordRevealSeen(client: ApiClient, code: string, account: AccountBinding): Promise<RevealSeenResult> {
+	const res = await send<RevealSeenResultWire>(client, 'POST', '/invites/{code}/reveal-seen', { params: { code }, quietRefusal: true, account });
 	if (res.ok) return { ok: true, seenAt: res.data.reveal_seen_at };
 	if (res.status === 409 && res.error === 'not_revealed') return { ok: false, reason: 'not_revealed' };
 	if (res.status === 403 && res.error === 'not_participant') return { ok: false, reason: 'not_participant' };

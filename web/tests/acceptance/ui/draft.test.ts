@@ -239,3 +239,76 @@ describe('30일 지난 글(2-5)', () => {
 		expect(storage.map.get(KEY)).toMatchObject({ body: '다시 고침', updatedAt: NOW.toISOString() });
 	});
 });
+
+// 글의 주인(#755 QA 1, #757 PM 12-25, 메모리와 기기의 글이 같은 규칙: PM 12-26). 화면은 계정이 바뀐 순간 글쓰기를 닫으므로 이 규칙은 화면 시험으로 보이지 않는다.
+describe('the owner of a draft that is still being written', () => {
+	const write = (s: ReturnType<typeof createDraftStore>, body: string, ownerUserId: string | null) =>
+		s.edit({ ...at, body, ownerUserId, baseAnswerId: null });
+
+	it('text that already has an owner is never taken over by another account', async () => {
+		const s = createDraftStore({ storage, lifecycle });
+		write(s, '앞 계정의 글', 'A');
+		write(s, '앞 계정의 글!', 'B');
+		expect((await s.load(at))?.ownerUserId).toBe('A');
+		await s.flush();
+		expect(storage.map.get(KEY)).toMatchObject({ ownerUserId: 'A' });
+		await s.onLogin('B');
+		expect(await s.load(at)).toBeNull();
+		expect(storage.map.has(KEY)).toBe(false);
+	});
+
+	/** 새로고침: 메모리가 비고 기기 저장만 남은 저장소가 그 글을 불러왔다 */
+	async function reloaded(ownerUserId: string | null) {
+		storage.map.set(KEY, draftOf({ body: '기기에 있던 글', ownerUserId }));
+		const s = createDraftStore({ storage, lifecycle });
+		expect((await s.load(at))?.body).toBe('기기에 있던 글');
+		return s;
+	}
+
+	it('text loaded from the device that already has an owner is never taken over by another account', async () => {
+		const s = await reloaded('A');
+		write(s, '기기에 있던 글!', 'B');
+		expect((await s.load(at))?.ownerUserId).toBe('A');
+		await s.flush();
+		expect(storage.map.get(KEY)).toMatchObject({ ownerUserId: 'A' });
+		await s.onLogin('B');
+		expect(await s.load(at)).toBeNull();
+		expect(storage.map.has(KEY)).toBe(false);
+	});
+
+	it('text loaded from the device without an owner belongs to the account that goes on writing it', async () => {
+		const s = await reloaded(null);
+		write(s, '기기에 있던 글을 이어 씀', 'B');
+		expect((await s.load(at))?.ownerUserId).toBe('B');
+	});
+
+	it('text written after the loaded text was cleared belongs to the account that writes it', async () => {
+		const s = await reloaded('A');
+		write(s, '', 'A');
+		write(s, '새 글', 'B');
+		expect((await s.load(at))?.ownerUserId).toBe('B');
+	});
+
+	it.each([
+		['empty', ''],
+		['spaces_only', '  \n ']
+	])('text written after the previous text was cleared belongs to the account that writes it (%s)', async (_id, blank) => {
+		const s = createDraftStore({ storage, lifecycle });
+		write(s, '앞 계정의 글', 'A');
+		write(s, blank, 'A');
+		write(s, '새 글', 'B');
+		expect((await s.load(at))?.ownerUserId).toBe('B');
+		await s.onLogin('B');
+		expect((await s.load(at))?.body).toBe('새 글');
+	});
+
+	it('text written before login belongs to the account that goes on writing it', async () => {
+		const s = createDraftStore({ storage, lifecycle });
+		write(s, '로그인 전에 쓴 글', null);
+		await s.onLogin('B');
+		write(s, '로그인 전에 쓴 글을 이어 씀', 'B');
+		expect((await s.load(at))?.ownerUserId).toBe('B');
+		await s.onLogin('A');
+		expect(await s.load(at)).toBeNull();
+	});
+});

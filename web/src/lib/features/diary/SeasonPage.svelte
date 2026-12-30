@@ -21,6 +21,7 @@
 	import { page } from '$app/state';
 	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
+	import { bindAccount } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
@@ -49,6 +50,8 @@
 
 	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
 	let { seasonId, onunauthorized }: { seasonId: string; onunauthorized: () => void } = $props();
+	// 이 화면을 연 계정(#755). 답 고치기·지우기는 이 계정으로만 보낸다
+	const account = bindAccount();
 
 	/** 쓰던 글 저장 자리(drafts의 code 칸). 마당의 초대 코드와 겹치지 않는 이름 */
 	const DRAFT_CODE = 'diary';
@@ -264,7 +267,7 @@
 
 	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string) {
 		busy = true;
-		const res = await patchDiaryAnswer(id, p, before);
+		const res = await patchDiaryAnswer(id, p, before, account);
 		busy = false;
 		return res;
 	}
@@ -336,7 +339,7 @@
 			sheetFailure = ready.failure;
 			return;
 		}
-		const res = await deleteDiaryAnswer(t.answer.id);
+		const res = await deleteDiaryAnswer(t.answer.id, account);
 		busy = false;
 		settle(
 			res,

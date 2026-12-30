@@ -16,6 +16,7 @@ import {
   retryAfterSeconds,
   type StoredComment,
 } from "./comment-rules";
+import { refuseOtherAccount } from "../x-account";
 
 /** CommentItem(계약 "한마디"). 키는 정확히 이것뿐이다 */
 export interface CommentItem {
@@ -280,7 +281,10 @@ export async function installComments(
     fake.calls.push(call);
     api.calls.push(call);
     const override = fake.overrides.get(key);
-    const reply = (override ? await override(call, fake) : undefined) ?? fake.defaultReply(call);
+    const reply =
+      refuseOtherAccount(call, api) ??
+      (override ? await override(call, fake) : undefined) ??
+      fake.defaultReply(call);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
     if (reply.abort) {
       await route.abort("internetdisconnected");

@@ -1,7 +1,7 @@
 // 질문 보태기(참여자, #737, 계약 seasons "질문 보태기 (#737)", answers "질문 보태기 (#737)").
 // 화면은 열림 여부와 마감 시각을 서버 값(`viewer.can_contribute`, `viewer.contribute_closes_at`)으로만 정한다. 기기 시계로 계산하지 않는다.
 // 요청 결과는 화면이 문장을 고르기 쉬운 거절 종류로 줄인다(서버 오류 코드는 여기서만 읽는다).
-import { send, type ApiResult } from '#lib/api/index.js';
+import { type AccountBinding, send, type ApiResult } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { dayLabel } from '#lib/ui/day.js';
 import { timeLabel } from './when';
@@ -108,11 +108,12 @@ function toResult<T>(res: ApiResult<T>, id?: (data: T) => string): ContributeRes
 }
 
 /** POST /invites/{code}/questions. 성공하면 새 질문 id */
-export async function contributeQuestion(code: string, text: string, zone: ZoneWire): Promise<ContributeResult> {
+export async function contributeQuestion(code: string, text: string, zone: ZoneWire, account: AccountBinding): Promise<ContributeResult> {
 	const api = await startSession();
 	const res = await send<{ question_id: string }>(api, 'POST', '/invites/{code}/questions', {
 		params: { code },
-		body: { text, zone }
+		body: { text, zone },
+		account
 	});
 	return toResult(res, (d) => d.question_id);
 }
@@ -121,21 +122,24 @@ export async function contributeQuestion(code: string, text: string, zone: ZoneW
 export async function changeContributed(
 	code: string,
 	questionId: string,
-	patch: { text?: string; zone?: ZoneWire }
+	patch: { text?: string; zone?: ZoneWire },
+	account: AccountBinding
 ): Promise<ContributeResult> {
 	const api = await startSession();
 	const res = await send<null>(api, 'PATCH', '/invites/{code}/questions/{question_id}', {
 		params: { code, question_id: questionId },
-		body: patch
+		body: patch,
+		account
 	});
 	return toResult(res);
 }
 
 /** DELETE /invites/{code}/questions/{id} */
-export async function deleteContributed(code: string, questionId: string): Promise<ContributeResult> {
+export async function deleteContributed(code: string, questionId: string, account: AccountBinding): Promise<ContributeResult> {
 	const api = await startSession();
 	const res = await send<null>(api, 'DELETE', '/invites/{code}/questions/{question_id}', {
-		params: { code, question_id: questionId }
+		params: { code, question_id: questionId },
+		account
 	});
 	return toResult(res);
 }

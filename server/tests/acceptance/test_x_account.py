@@ -14,9 +14,11 @@ import httpx
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
+from sqlalchemy import text
 
 from tests.acceptance.support import dump_database, run_concurrently, wrong_code
 from tests.acceptance.support_answers import comparable
+from tests.acceptance.support_contribute import in_thread, wait_for_lock
 from tests.acceptance.support_icon_change import tickets
 from tests.acceptance.support_kakao import KakaoWeb, assert_state_cleared
 from tests.acceptance.support_lines import capture_lines
@@ -290,6 +292,35 @@ def test_the_account_check_comes_before_429(w: AccountWorld) -> None:
     assert "retry-after" not in r.headers
 
 
+@pytest.mark.parametrize(
+    "op", ["PUT /me/nickname", "POST /seasons"], ids=["put-nickname", "post-seasons"]
+)
+async def test_a_different_account_is_refused_without_waiting_for_the_account_row_lock(
+    w: AccountWorld, auth_db: Any, op: str
+) -> None:
+    """다른 트랜잭션이 세션 계정의 행을 쥔 동안 틀린 요청은 바로 409, 맞는 요청은 기다린다."""
+    req = CASES[op](w)
+    async with auth_db.connect() as holder:
+        await holder.execute(
+            text("SELECT id FROM users WHERE id = :id FOR UPDATE"),
+            {"id": uuid.UUID(req.who.user_id)},
+        )
+        wrong = in_thread(lambda: call(w.api, op, req, "cookie", w.other.user_id))
+        waited = await wait_for_lock(auth_db, wrong)
+        if waited:
+            await holder.rollback()
+        refused = await wrong
+        assert not waited, "틀린 계정의 요청이 계정 행 잠금을 기다렸다"
+        assert_account_changed(refused)
+
+        right = in_thread(lambda: call(w.api, op, req, "cookie", req.who.user_id))
+        waited = await wait_for_lock(auth_db, right)
+        await holder.rollback()
+        done = await right
+        assert waited, "맞는 계정의 요청은 계정 행 잠금을 기다린다"
+        assert done.is_success, (done.status_code, done.text)
+
+
 # ================================================================ 변경권
 
 
@@ -303,6 +334,23 @@ async def test_a_refused_change_keeps_the_nickname_and_face_tickets(
         assert_account_changed(call(w.api, op, CASES[op](w), "cookie", w.other.user_id))
     assert await tickets(auth_db, w.me.user_id) == had
     assert w.api.get_profile(w.me.token).json() == profile
+
+
+# ================================================================ 알림 모아보기 (#872)
+
+
+@every_source
+async def test_a_refused_restore_keeps_the_dismissed_notice(
+    w: AccountWorld, auth_db: Any, source: str
+) -> None:
+    dismiss, restore = "POST /me/notices/dismiss", "POST /me/notices/restore"
+    assert call(w.api, dismiss, CASES[dismiss](w), source, w.me.user_id).status_code == 204
+    before = await dump_database(auth_db)
+    req = CASES[restore](w)
+    assert_account_changed(call(w.api, restore, req, source, w.other.user_id))
+    assert await dump_database(auth_db) == before
+    assert call(w.api, restore, req, source, w.me.user_id).status_code == 204
+    assert await dump_database(auth_db) != before
 
 
 # ================================================================ 로그와 본문

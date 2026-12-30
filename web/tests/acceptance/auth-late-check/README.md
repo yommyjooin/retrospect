@@ -45,7 +45,7 @@
 - e2e로 못 잡은 변형(아래 표 "못 잡음")은 모듈 시험이 잡는다: 프로필 뒤 검사 없음(4 실패), 로그아웃이 세대를 안 올림(5 실패), 로그인이 세대를 안 올림(1 실패). 새 확인이 세대를 안 올림(1)·로그아웃 뒤 모든 확인을 버림(4)도 잡는다.
 - QA R2 변형: m6(check가 프로필 읽기 결과를 무시하고 in·로그인 알림을 진행)은 `check_profile_discarded_by_new_login…`·`check_profile_discarded_by_new_check…`가 잡는다. m7(markLoggedIn이 프로필 읽기 결과를 무시)은 계약 6 시험 셋이 잡는다.
 - 계약 6 e2e는 상태만 고쳐서는 초록이 되지 않았다(사본). 다른 탭 login 알림으로 시트가 닫히는 것과 로그인 끝(`done`)이 둘 다 시트를 닫아 `/`가 "불러오는 중"에 머물렀다. `routes/+page.svelte`에서 둘이 겹치지 않게 하자 초록(5번 반복 10/10)이었다. 고치는 방법은 구현이 정한다.
-- PR #584 QA 권고 M1(로그아웃 처리 빼기): `kakaoDelete.ts`의 401 분기는 `late_auth_me_200_after_401…`·`after_late_check_logout_moving_to_more…`가 잡는다(확인이 늦는 동안 로그인 버튼이 보여야 함). `/more/delete`의 `unauthorized()`는 `preview_load_401…`·`code_request_401…`가 잡는다. `delete_confirm_401…`은 그 변형을 잡지 않는다(그 401은 다른 길로 끝난다). 끝 상태만 본다.
+- PR #584 QA 권고 M1(로그아웃 처리 빼기): `kakaoDelete.ts`의 401 분기는 이 폴더가 더는 보지 않는다. #755부터 카카오 삭제는 세션 확인이 끝난 뒤에만 나간다. 그래서 `late_auth_me_200_after_401…`·`after_late_check_logout_moving_to_more…`는 다이어리 목록의 401로 만든다(12-26). `/more/delete`의 `unauthorized()`는 `preview_load_401…`·`code_request_401…`가 잡는다. `delete_confirm_401…`은 그 변형을 잡지 않는다(그 401은 다른 길로 끝난다). 끝 상태만 본다.
 
 - 계약 3의 시험은 구현 전 코드에서도 통과했다. 까닭: 정직한 서버에서는 늦은 `GET /auth/me` 200 뒤의 프로필 요청이 로그아웃 뒤에 나가서 401이다. 늦은 프로필 200만 오면 구현 전 코드도 로그인 상태로 되돌리지 않는다. 이 시험들은 회귀를 막는 몫이다.
 - #579의 `/seasons` 되돌림은 "로그아웃 뒤에 늦은 `/auth/me` 200과 그 뒤 프로필 200"이 둘 다 와야 생긴다. 세션이 끝난 서버에서 로그아웃 뒤에 보낸 프로필 요청이 200일 수 없어 이 폴더에서는 만들지 않는다.

@@ -1,7 +1,7 @@
 import type { KakaoReturn, TabStorageAdapter } from '../types';
 
 const ACTIONS = new Set(['hang', 'login', 'create', 'account_delete']);
-const FIELDS = new Set(['v', 'action', 'from', 'code', 'questionId', 'sent']);
+const FIELDS = new Set(['v', 'action', 'from', 'code', 'questionId', 'sent', 'account']);
 
 /** 시작한 곳 경로: 같은 출처의 '/'로 시작하는 경로만(//host, 쿼리·조각, 공백 없음) */
 export function isLocalPath(v: unknown): v is string {
@@ -17,6 +17,9 @@ export function isKakaoReturn(v: unknown): v is KakaoReturn {
 	if (o.code !== undefined && (typeof o.code !== 'string' || !/^[0-9A-Z-]{1,16}$/.test(o.code))) return false;
 	if (o.questionId !== undefined && (typeof o.questionId !== 'string' || o.questionId.length > 64)) return false;
 	if (o.sent !== undefined && typeof o.sent !== 'boolean') return false;
+	// 계정 id(UUID 모양)만. 계정 삭제 다시 확인에서만 둔다(#755)
+	if (o.account !== undefined && (o.action !== 'account_delete' || typeof o.account !== 'string' || !/^[0-9a-fA-F-]{8,64}$/.test(o.account)))
+		return false;
 	return true;
 }
 

@@ -3,10 +3,10 @@
 // 누르면 GET을 다시 부른다), 11-azit-diary.md "시즌 안 화면 공통" "부르는 때" 3(다시 부르는 길은 미리보기 실패 줄과 한 장의 "다시 시도하기"),
 // "미리보기 실패 줄"("다시 부른 결과": 실패 → 그대로 실패, 다시 누를 수 있다), "답마다 한마디 상태"(불러오기 실패: 다시 해 볼 수 있다).
 // e2e(failure.e2e.ts)는 가짜 서버 응답으로 다시 시도를 본다. 이 파일은 요청 함수가 응답 대신 예외를 던진 경우까지 부품 하나로 본다.
-// 부품의 공개 모양(생성자 (답 id, 내 답인가, 알림), load(), status, items)과 요청 함수 loadComments는 src/lib/features/answer/comments.test.ts와 같은 이음매다.
+// 부품의 공개 모양(생성자 (답 id, 내 답인가, 알림, 연 계정(#755)), load(), status, items)과 요청 함수 loadComments는 src/lib/features/answer/comments.test.ts와 같은 이음매다.
 // 작성: test-designer(#590). 구현이 이 파일을 고치지 않는다.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CommentItemWire } from '#lib/api/index.js';
+import { AccountBinding, type CommentItemWire } from '#lib/api/index.js';
 
 const m = vi.hoisted(() => ({
 	epoch: 1,
@@ -18,7 +18,9 @@ const m = vi.hoisted(() => ({
 	setCommentHidden: vi.fn()
 }));
 
-vi.mock('#lib/features/auth/index.js', () => ({
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	// 이름을 하나씩 적지 않는다: 부품이 auth의 새 이름을 써도 여기는 깨지지 않는다
+	...(await orig<object>()),
 	markLoggedOut: () => {
 		m.markLoggedOut();
 	},
@@ -60,7 +62,7 @@ const FIRST_FAILURES: readonly [string, () => void][] = [
 	['thrown', () => m.loadComments.mockRejectedValueOnce(new TypeError('Failed to fetch'))]
 ];
 
-const make = () => new CardComments('a1', false, vi.fn());
+const make = () => new CardComments('a1', false, vi.fn(), new AccountBinding('u-1'));
 
 /** 실패한 부르기는 거절될 수도 있다(예외). 어느 쪽이든 다음 부르기를 막지 않아야 한다 */
 const loadIgnoringErrors = (c: CardComments) => c.load().catch(() => undefined);

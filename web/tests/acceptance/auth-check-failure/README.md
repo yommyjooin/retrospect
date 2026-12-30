@@ -49,6 +49,8 @@
 | | `late_401_from_{seasons,season_manage}_keeps_the_invite_yard_entered_from_first_address` | 15 | 통과 |
 | | `late_401_from_seasons_after_moving_to_the_invite_yard_keeps_the_yard_address_with_logged_out_look` | 15, 13 | 실패("(나)"가 남음) |
 | | `late_401_from_seasons_after_moving_to_more_replaces_with_web_first_address` | 15 | 실패(더보기에 머묾) |
+| | `late_401_of_a_nickname_save_after_moving_to_{the_invite_yard_logs_out_and_keeps_the_yard,more_goes_to_the_web_first_address}` | 15 × 저장(#755) | 실패(a07936b3: 로그인한 모습이 남음) |
+| | `late_401_of_a_nickname_save_sent_before_a_logout_and_a_new_login_does_not_end_the_new_login` | 15 끝 문장 × 저장(#755) | 통과(지킴 시험) |
 | `check-failure-seen.e2e.ts` (716560e) | `after_try_again_also_fails_on_seasons_tab_to_diary_checks_again_and_opens_diary` | 적용 줄 settleSession: recheckSession 실패는 받은 것(QA 5차 R1) | 실패(새 확인 0번) |
 | | `late_cut_of_the_timed_out_seasons_check_does_not_undo_seen_and_diary_checks_again` | 같은 확인의 두 번째 실패(QA 5차 R2) | 실패(새 확인 0번) |
 | | `diary_check_failing_after_seasons_failure_then_tab_to_more_checks_again_and_opens_more` | 화면이 기다린 확인의 실패(QA 뮤테이션 E) | 통과(회귀 막기) |

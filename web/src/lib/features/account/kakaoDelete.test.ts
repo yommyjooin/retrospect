@@ -38,13 +38,20 @@ vi.mock('../auth/session', () => ({ startSession: () => Promise.resolve(client) 
 
 const authMod = await import('#lib/features/auth/index.js');
 const { finishKakaoDelete } = await import('./kakaoDelete');
+const { setAccountSource, setUnauthorizedHandler } = await import('#lib/api/index.js');
 
-const DELETE: KakaoReturn = { v: 1, action: 'account_delete', from: '/more/delete' };
-const KAKAO_USER = { id: 'u-k', phone: null, login_method: 'kakao' };
+const DELETE: KakaoReturn = { v: 1, action: 'account_delete', from: '/more/delete', account: 'u-1' };
+const KAKAO_USER = { id: 'u-1', phone: null, login_method: 'kakao' };
 const params = (q: string) => authMod.readKakaoParams(new URL(`https://retro.dogu.im/auth/kakao?${q}`));
 const deleteCalls = () => calls.filter((c) => c.path === '/me/delete/kakao');
 
 beforeEach(async () => {
+	// 세션 시작(`startSession`)이 거는 계정 읽기를 이 시험이 대신 건다
+	setAccountSource(authMod.knownAccount, authMod.settleKnownAccount);
+	setUnauthorizedHandler(() => {
+		authMod.markLoggedOut(true);
+		return true;
+	});
 	calls.length = 0;
 	replies = {
 		'GET /auth/me': () => res(200, { user: KAKAO_USER }),
@@ -65,12 +72,22 @@ function replyDelete(r: () => ApiResponse) {
 }
 
 describe('finishKakaoDelete', () => {
+	it('응답을 못 받음: 미리 보기 + 실패 줄, "보냄" 기록은 남는다(새로고침 뒤 /auth/me로 가린다)', async () => {
+		replyDelete(() => {
+			throw new TypeError('Failed to fetch');
+		});
+		const out = await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn());
+		expect(out).toEqual({ kind: 'back', to: '/more/delete', line: 'failed' });
+		expect(tab).toEqual({ v: 1, action: 'account_delete', from: '/more/delete', sent: true });
+	});
+
 	it('같은 카카오 계정(204): 지워졌다 → 로그아웃 상태로 웹 첫 주소, 다른 탭에 알림', async () => {
 		replyDelete(() => res(204));
 		const out = await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn());
 		expect(out).toEqual({ kind: 'deleted', to: '/' });
 		expect(deleteCalls()).toEqual([{ method: 'POST', path: '/me/delete/kakao', body: { code: 'c1', state: 's1' } }]);
-		expect(tabAtSend).toEqual({ ...DELETE, sent: true });
+		// 보내는 순간 계정 id는 이미 지웠다(#755)
+		expect(tabAtSend).toEqual({ v: 1, action: 'account_delete', from: '/more/delete', sent: true });
 		expect(authMod.auth.status).toBe('out');
 		expect(notify).toHaveBeenCalledWith('logout');
 		expect(tab).toBeNull();
@@ -157,5 +174,17 @@ describe('finishKakaoDelete', () => {
 			afterSent: true
 		});
 		expect(authMod.auth.status).toBe('out');
+	});
+});
+
+describe('계정 삭제: 떠나기 전 계정(#755)', () => {
+	it('돌아온 값에 계정이 없으면 보내지 않고 미리 보기로 돌아간다', async () => {
+		const out = await finishKakaoDelete(params('code=c1&state=s1'), {
+			action: { kind: 'account_delete' },
+			from: '/more/delete',
+			sent: false,
+			account: null
+		});
+		expect(out).toEqual({ kind: 'back', to: '/more/delete', line: 'failed' });
 	});
 });

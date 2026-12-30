@@ -12,7 +12,7 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { bubbleEnabled } from '#lib/features/azit/index.js';
-	import { canAutoVerify, expiredLine, markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
+	import { bindAccount, canAutoVerify, expiredLine, markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { commonMessages, failureLine, waitMessages } from '#lib/ui/messages.js';
@@ -47,6 +47,8 @@
 	};
 
 	let { onquit, ondone, onunauthorized, from = '/more/delete', blocked }: Props = $props();
+	// 이 화면·시트를 연 계정(#755). 쓰기는 이 계정으로만 보낸다
+	const account = bindAccount();
 
 	type View = 'loading' | 'load_failed' | 'preview' | 'code';
 	let view = $state<View>(untrack(() => (blocked ? 'load_failed' : 'loading')));
@@ -139,7 +141,7 @@
 		getError = '';
 		let res: Awaited<ReturnType<typeof requestDeleteCode>>;
 		try {
-			res = await requestDeleteCode();
+			res = await requestDeleteCode(account);
 		} finally {
 			busy = false;
 		}
@@ -243,10 +245,15 @@
 		confirming = true;
 		let res: Awaited<ReturnType<typeof confirmDelete>>;
 		try {
-			res = await confirmDelete(code);
+			res = await confirmDelete(code, account);
 		} finally {
 			confirming = false;
 			busy = false;
+		}
+		if (res.kind === 'unauthorized') {
+			stopTimers();
+			onunauthorized();
+			return;
 		}
 		if (res.kind !== 'deleted' && quitAfterConfirm) {
 			quitAfterConfirm = false;
@@ -285,7 +292,7 @@
 		confirmFailed = false;
 		let res: Awaited<ReturnType<typeof requestDeleteCode>>;
 		try {
-			res = await requestDeleteCode();
+			res = await requestDeleteCode(account);
 		} finally {
 			busy = false;
 		}

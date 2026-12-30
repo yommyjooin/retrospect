@@ -10,7 +10,7 @@
 	import { stayingHere } from '../../../session-here';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { markLoggedOut } from '#lib/features/auth/index.js';
+	import { accountMoved, bindAccount, fillAccount, markLoggedOut } from '#lib/features/auth/index.js';
 	import { untrack } from 'svelte';
 	import { SessionGate } from '../../../session-gate.svelte';
 	import {
@@ -32,6 +32,8 @@
 	let people = $state<readonly SeasonParticipant[]>([]);
 	let failed = $state<LoadFailure | null>(null);
 	let loadVersion = 0;
+	// 이 화면을 연 계정(#755). 불러온 자료와 관리 쓰기는 이 계정의 것이다
+	const account = bindAccount();
 
 	const yard = (code: string) => resolve('/i/[code]', { code });
 
@@ -64,12 +66,15 @@
 
 	async function loadOwned(): Promise<boolean | void> {
 		const version = myVersion;
+		fillAccount(account);
 		const code = normalizeInviteCode(rawCode);
 		if (code === null) {
 			await goto(yard(rawCode), { replaceState: true });
 			return false;
 		}
 		const res = await findOwnedSeason(code);
+		// 불러오는 사이 다른 계정이 됐다: 받은 것은 앞 계정의 시즌이다. 그리지 않는다(화면은 시즌 탭으로 나간다)
+		if (accountMoved(account)) return;
 		// 앞 코드의 늦은 401도 로그아웃이다: 지금 주소 기준으로 웹 첫 주소로 간다(#625, 2-2 15)
 		if (res.kind === 'unauthorized') {
 			unauthorized();
@@ -79,6 +84,7 @@
 		if (res.kind === 'ok') {
 			season = res.season;
 			const viewer = await loadViewer(res.season.code);
+			if (accountMoved(account)) return;
 			if (viewer.kind === 'unauthorized') {
 				unauthorized();
 				return false;
@@ -110,11 +116,13 @@
 	<title>{pageTitle(screenNames.seasonManage)}</title>
 </svelte:head>
 
-{#if season}
+<!-- 문이 닫히면(다른 계정이 된 것을 앎) 앞 계정의 화면을 그리지 않는다(#755) -->
+{#if season && gate.ready}
 	{#key season.id}
 		<ManageSeason
 			{season}
 			{people}
+			{account}
 			onback={() => toYard(season?.code ?? '', false)}
 			onclosed={() => toYard(season?.code ?? '', true)}
 			ondeleted={() => void goto(resolve('/seasons'), { replaceState: true })}

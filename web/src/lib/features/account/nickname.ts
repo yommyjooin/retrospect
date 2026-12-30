@@ -4,7 +4,8 @@ import {
 	send,
 	type ApiResult,
 	type NicknameSuggestionsWire,
-	type SavedNicknameWire
+	type SavedNicknameWire,
+	type AccountBinding
 } from '#lib/api/index.js';
 import { authGeneration, startSession } from '#lib/features/auth/index.js';
 
@@ -23,7 +24,7 @@ export type ChangeResult =
 	| { kind: 'failed' };
 
 /** PUT /me/nickname. 닉네임은 칸 값 그대로 보낸다(정리는 서버가 한다) */
-export async function changeNickname(nickname: string): Promise<ChangeResult> {
+export async function changeNickname(nickname: string, account: AccountBinding): Promise<ChangeResult> {
 	const api = await startSession();
 	const sentAt = authGeneration();
 	const controller = new AbortController();
@@ -31,7 +32,8 @@ export async function changeNickname(nickname: string): Promise<ChangeResult> {
 	try {
 		const res = await send<SavedNicknameWire>(api, 'PUT', '/me/nickname', {
 			body: { nickname },
-			signal: controller.signal
+			signal: controller.signal,
+			account
 		});
 		return toChangeResult(res, sentAt);
 	} catch (error) {
@@ -55,10 +57,11 @@ function toChangeResult(res: ApiResult<SavedNicknameWire>, sentAt: number): Chan
 }
 
 /** POST /me/nickname-suggestions: 겹친 이름의 제안. 0개·429·실패는 모두 빈 목록(칩 자리 없음, 4-B) */
-export async function suggestNicknames(nickname: string): Promise<string[]> {
+export async function suggestNicknames(nickname: string, account: AccountBinding): Promise<string[]> {
 	const api = await startSession();
 	const res = await send<NicknameSuggestionsWire>(api, 'POST', '/me/nickname-suggestions', {
-		body: { nickname }
+		body: { nickname },
+		account
 	});
 	return res.ok ? res.data.suggestions : [];
 }

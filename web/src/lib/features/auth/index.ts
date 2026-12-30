@@ -35,7 +35,9 @@ export {
 	SESSION_CHECK_TIMEOUT_MS
 } from './state.svelte';
 export type { AuthStatus, LoginMethod } from './state.svelte';
+export { followLeftLogout, followRequestLogout, leavingForFirstAddress, markScreen, needsLogin, noteScreenChange, setYardLogout } from './after-logout';
 export { authMethods, loadAuthMethods } from './auth-methods.svelte';
+export { accountMoved, bindAccount, fillAccount, followAccount, knownAccount, settleKnownAccount, leavingForAccount, releaseDeferredToast, setLeavingForAccount } from './account-changed';
 export { onLogin, onLogout } from './events';
 export type { LoginFrom } from './events';
 export { FacePicker } from './faces';

@@ -35,7 +35,8 @@
 		SHORT_WAIT_MAX_SEC,
 		waitLength,
 		type FaceView,
-		type IconCandidatesResult
+		type IconCandidatesResult,
+		bindAccount
 	} from '#lib/features/auth/index.js';
 	import { describePerson, PersonIcon } from '#lib/scene/index.js';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
@@ -64,6 +65,8 @@
 	};
 
 	let { onleave, onunauthorized }: Props = $props();
+	// 이 화면·시트를 연 계정(#755). 쓰기는 이 계정으로만 보낸다
+	const account = bindAccount();
 
 	const FACE_SHEET = 'face-sheet';
 	const NICKNAME_SHEET = 'nickname-confirm';
@@ -229,7 +232,7 @@
 	let lastCandidates: IconCandidatesResult | null = null;
 	async function fetchCandidates(): Promise<IconCandidatesResult> {
 		candidateRequests += 1;
-		const res = await fetchIconCandidates();
+		const res = await fetchIconCandidates(account);
 		lastCandidates = res;
 		return res;
 	}
@@ -356,7 +359,7 @@
 		if (next === null) return;
 		leftConfirmation = false;
 		sending = true;
-		const res = await changeIcon(next);
+		const res = await changeIcon(next, account);
 		if (!active) return;
 		sending = false;
 		if (res.kind === 'ok') {
@@ -415,7 +418,7 @@
 		const before = nickname;
 		leftConfirmation = false;
 		sending = true;
-		const res = await changeNickname(value);
+		const res = await changeNickname(value, account);
 		if (!active) return;
 		sending = false;
 		if (res.kind === 'ok') {
@@ -464,7 +467,7 @@
 			error = m.errors.invalid;
 		} else if (res.kind === 'taken') {
 			suggesting = true;
-			const list = await suggestNicknames(value);
+			const list = await suggestNicknames(value, account);
 			if (!active) return;
 			suggesting = false;
 			suggestions = list;

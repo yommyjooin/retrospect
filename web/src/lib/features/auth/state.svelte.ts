@@ -32,6 +32,8 @@ class AuthState {
 	tabLogins = $state(0);
 	/** 다른 탭의 로그아웃·계정 삭제를 따라가 로그인 전이 된 횟수(#598). 로그인이 필요한 화면이 웹 첫 주소로 가는 데 쓴다 */
 	tabLogouts = $state(0);
+	/** 로그인을 끈 것이 사람이 누른 일이다(그 쓰기의 401, 그 쓰기가 기다리는 계정 확인, 쓰기에 앞선 판정 읽기의 401)(#755). 참이면 화면은 그 일을 한 쪽이 옮긴다 */
+	outByAction = $state(false);
 	/**
 	 * 세션 확인 실패(#609, web-client-auth.md 2-2 12): 응답 없음·5xx·20초. 로그인했는지 모른다(`status`는 `unknown` 그대로).
 	 * 화면이 "확인 중"(`unknown` + false)과 "확인 실패"(`unknown` + true)를 가른다. 401·로그인으로 `status`가 정해지면 false로 돌아간다
@@ -76,8 +78,15 @@ export const authGeneration = (): number => identityGen;
 /** 로그인 기다림이 20초를 넘겨 알림 없이 끝난 계정. 그 확인이 늦게 끝나면 그때 알린다(계약 7) */
 let unannounced: string | null = null;
 
+let writeConfirming: () => boolean = () => false;
+/** `startSession()`이 `lib/api`의 것을 건다 */
+export function setWriteConfirmingReader(fn: () => boolean): void {
+	writeConfirming = fn;
+}
+
 function setOut(): void {
 	auth.status = 'out';
+	auth.outByAction = false;
 	auth.checkFailed = false;
 	auth.userId = null;
 	auth.nickname = null;
@@ -182,6 +191,9 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 		}
 		const before = auth.userId;
 		const wasIn = auth.status === 'in';
+		// 이 탭이 로그인한 줄 알던 계정과 다른 계정이다: "계정이 바뀌었다"는 `GET /auth/me`만으로 정해진다(#755 QA 1).
+		// 계정이 바뀌는 것과 알림(#754 14)이 한 번에 일어난다. 프로필 읽기는 그 뒤의 일이라 실패해도 알림은 이미 갔고, 읽는 동안에도 앞 계정의 닉네임·얼굴이 새 계정 것처럼 남지 않는다
+		const replaced = wasIn && before !== null && before !== res.data.user.id;
 		if (before !== res.data.user.id) {
 			epoch += 1;
 			clearLists();
@@ -189,6 +201,13 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			identityGen += 1;
 		}
 		setUser(res.data.user);
+		if (replaced) {
+			auth.nickname = null;
+			auth.icon = null;
+			auth.iconChangeable = null;
+			auth.nicknameChangeable = null;
+			emitLogin(res.data.user.id, mark.from ?? 'check', { replaced: true });
+		}
 		const read = await readProfile();
 		if (read === 'stale') return;
 		if (read === 'failed') {
@@ -205,11 +224,8 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			auth.status = 'in';
 			auth.checkFailed = false;
 		}
-		if ((before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
-			// 이 탭이 로그인한 줄 알던 계정(앞 계정)과 다른 계정이 됐으면 알림에 싣는다(#754 14). 길(다른 탭·세션 확인)과 상관없다.
-			// 앞 계정은 요약 응답이 아니라 여기서 userId를 바꾸기 직전 값이다
-			if (wasIn && before !== null && before !== auth.userId) emitLogin(auth.userId, mark.from ?? 'check', { replaced: true });
-			else emitLogin(auth.userId, mark.from ?? 'check');
+		if (!replaced && (before !== auth.userId || unannounced === auth.userId) && auth.userId !== null) {
+			emitLogin(auth.userId, mark.from ?? 'check');
 		}
 		unannounced = null;
 	} catch (error) {
@@ -283,18 +299,21 @@ export const isCheckRunning = (): boolean => running !== null;
 /**
  * 로그인이 필요한 동작이 세션 확인 중(`unknown`, 실패 아님)이거나 다른 탭 로그인의 다시 확인이 도는 중에 눌렸다(#626, flows 01-entry 1-C "세션 확인 중 × 로그인이 필요한 동작").
  * 도는 확인이 있으면 새 `GET /auth/me`를 보내지 않고 그 확인(다른 탭 로그인이 시작한 새 확인까지)이 끝나기를 기다린다. 도는 확인이 없으면 새로 확인한다.
+ * `untilEnd`: 로그인함으로 보여도 도는 확인이 끝날 때까지 기다린다(#755 저장 거절: 도는 확인이 계정이 바뀐 것을 알리는 중일 수 있다).
  * 기다림에 새 20초 시계를 걸지 않는다: 기다린 확인의 20초(`screenWait`)가 끝이다. 끝: 로그인함 `in`, 401 `out`, 확인 실패 `failed`(그 동작의 끊김 규칙, 다시 확인하지 않는다).
  */
-export async function awaitRunningCheck(): Promise<'in' | 'out' | 'failed'> {
+export async function awaitRunningCheck(untilEnd = false): Promise<'in' | 'out' | 'failed'> {
 	if (!runningCheck()) await recheckSession();
 	else {
 		// 이 확인의 실패는 이 동작이 받는다(`settleSession`과 같다)
 		current.screen = true;
-		for (let waiting = runningCheck(); waiting && auth.status !== 'in'; waiting = runningCheck()) {
+		for (let waiting = runningCheck(); waiting && (untilEnd || auth.status !== 'in'); waiting = runningCheck()) {
 			await (screenWait.get(waiting) ?? waiting);
 			if (runningCheck() === waiting) break;
 		}
 	}
+	// 기다린 확인이 실패로 끝났다: 로그인함이던 탭도 `failed`다(`untilEnd`: 계정을 확인하려던 호출이 읽는다, #755)
+	if (untilEnd && current.lost) return 'failed';
 	if (auth.status === 'in') return 'in';
 	// 실패 먼저: 실패로 끝난 확인을 로그인 전으로 읽지 않는다(`unknown`인데 정하지 못한 중단도 실패 갈래)
 	if (current.lost || auth.checkFailed || auth.status === 'unknown') return 'failed';
@@ -360,7 +379,9 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 }
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
-export function markLoggedOut(): void {
+export function markLoggedOut(byAction = false): void {
+	// 이미 로그인 전이다(#755): 다시 적지 않는다. 같은 일을 또 적으면 상태 세대가 올라 도는 확인(다른 탭 로그인을 따라가는 확인)의 응답이 늦은 것으로 버려진다
+	if (auth.status === 'out') return;
 	// 받아 둔 목록(시즌 탭·다이어리·내 아지트)은 앞 계정 것이다(list-cache.ts)
 	clearLists();
 	stateGen += 1;
@@ -368,6 +389,7 @@ export function markLoggedOut(): void {
 	identityGen += 1;
 	unannounced = null;
 	setOut();
+	auth.outByAction = byAction || writeConfirming();
 	checking = Promise.resolve();
 }
 

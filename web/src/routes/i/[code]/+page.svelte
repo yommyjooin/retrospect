@@ -38,7 +38,6 @@
 		answerMessages,
 		doneNotice,
 		draftExpired,
-		leavingForFirstAddress,
 		isBlankAnswer,
 		DiscardSheet,
 		ReplaceSheet,
@@ -66,6 +65,8 @@
 	import {
 		auth,
 		authMessages,
+		leavingForFirstAddress,
+		setYardLogout,
 		checkSession,
 		recheckSession,
 		awaitRunningCheck,
@@ -73,6 +74,8 @@
 		type AuthStatus,
 		loginTicket,
 		onLogin,
+		bindAccount,
+		followAccount,
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
@@ -81,7 +84,7 @@
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
 	import { ArrivalScene, claimKeepsakeScene, seoulYear } from '#lib/features/azit/index.js';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { SKY } from '#lib/scene/index.js';
@@ -105,6 +108,7 @@
 		deadlineLine,
 		deleteContributed,
 		createListDraft,
+		hasTypedText,
 		resetListDraft,
 		participantRows,
 		QuestionList,
@@ -560,7 +564,7 @@
 	/** 처음 보는 연출을 연다(기록은 쌓지 않는다). 본 기록은 연 순간 한 번 */
 	function openFirstReveal(code: string) {
 		firstReveal = true;
-		void markRevealSeen(code);
+		void markRevealSeen(code, account);
 	}
 
 	/** 마당 위에 쌓인 기록(시트·질문 목록·넘겨보기·글쓰기·로그인·확인·연출)의 수. 0이면 마당만 보인다. 층 목록(`stack`)이 원본이다(#744) */
@@ -617,7 +621,7 @@
 		firstRevealLive = true;
 		revealWithoutMe = newcomer;
 		void pushLayer('reveal', { reveal: true });
-		void markRevealSeen(code);
+		void markRevealSeen(code, account);
 	}
 
 	/** 미뤄 둔 토스트가 있으면 지금 띄운다(한 번만) */
@@ -741,6 +745,11 @@
 		});
 	});
 
+	// 쓰기를 보내는 계정(#755): 글쓰기·고치기·질문 보태기·지우기·연출 본 기록이 이 계정으로 간다. 마당은 머무는 화면이라 계정이 바뀌면 새로 묶는다(그 위의 시트는 그때 닫힌다).
+	// 로그인 전에는 비어 있다가 로그인이 확인된 때 한 번 채워진다(쓰던 글을 로그인하고 남기는 길, #754·#757)
+	let account = bindAccount();
+	$effect(() => onLogin((id) => (account = followAccount(account, id))));
+
 	/**
 	 * 다른 탭에서 로그인했다(#754 6·8): 이 탭의 로그인 시트는 닫는다. 이어 보낼 것은 버린다: 저절로 남기지 않는다("남기기"를 다시 누른다).
 	 * 글쓰기와 쓰던 글은 그대로다(주인이 다른 글은 5단계가 지운다)
@@ -858,7 +867,23 @@
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
 	let readTab = $state<'questions' | 'people'>('questions');
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.contribute);
+	/** 로그인 시트가 떠 있고 글쓰기가 없는데 로그인이 꺼졌다: 그 아래 읽기 시트·넘겨보기는 닫고, 로그인 시트를 닫으면 마당이다(PM 12-30) */
+	let droppedUnderLogin = $state(false);
+	const sheetOpen = $derived(
+		!droppedUnderLogin && page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.contribute
+	);
+	$effect(() => {
+		const login = page.state.login;
+		const status = auth.status;
+		untrack(() => {
+			if (!droppedUnderLogin) return;
+			if (status === 'in') droppedUnderLogin = false;
+			else if (login === undefined) {
+				droppedUnderLogin = false;
+				backToYard();
+			}
+		});
+	});
 
 	function openSheet() {
 		restoreContribute = false;
@@ -893,14 +918,32 @@
 	$effect(() => {
 		const id = auth.userId;
 		untrack(() => {
-			if (draftOwner !== null && id !== draftOwner) resetListDraft(listDraft);
+			// 로그인이 꺼진 것(id 없음)만으로는 비우지 않는다: 그 일은 로그아웃 모습이 정한다. 다른 계정이 되면 비운다
+			if (id === null) return;
+			if (draftOwner !== null && id !== draftOwner) {
+				resetListDraft(listDraft);
+				// 로그인이 풀린 채 남겨 둔 목록이 다른 계정의 로그인을 만났다(PM 12-30): 닫는다
+				if (page.state.contribute) backToYard();
+			}
 			draftOwner = id;
 		});
 	});
-	const contributeOpen = $derived(!staleLayers && page.state.contribute === true && !revealed && season !== null && viewer !== null);
-	const contributeRows = $derived(season && viewer ? participantRows(season.questions, viewer.questionMeta) : []);
+	/** 질문을 쓰거나 고치는 칸에 아직 보내지 않은 글이 있다 */
+	const listTyped = () =>
+		season !== null && lastViewer !== null && hasTypedText(listDraft, participantRows(season.questions, lastViewer.questionMeta));
+	/** 로그인이 꺼진 뒤에도 쓰는 칸이 열려 있으면 그 목록을 그대로 그린다(계약 13, PM 12-30). 요약은 그때 비므로 마지막 것을 쓴다 */
+	let lastSeen = $state.raw<{ viewer: NonNullable<typeof viewer>; user: string | null } | null>(null);
+	$effect(() => {
+		const v = viewer;
+		if (v !== null) lastSeen = { viewer: v, user: untrack(() => auth.userId) };
+	});
+	// 다른 계정이 확인되면 앞 계정의 것은 쓰지 않는다. 확인 전(id 없음)에는 둔다
+	const lastViewer = $derived(lastSeen !== null && (auth.userId === null || auth.userId === lastSeen.user) ? lastSeen.viewer : null);
+	const listViewer = $derived(viewer ?? (listDraft.addZone !== null || listDraft.openId !== null ? lastViewer : null));
+	const contributeOpen = $derived(!staleLayers && page.state.contribute === true && !revealed && season !== null && listViewer !== null);
+	const contributeRows = $derived(season && listViewer ? participantRows(season.questions, listViewer.questionMeta) : []);
 	const contributeLine = $derived.by(() => {
-		const line = season && viewer ? deadlineLine(viewer.contribute.closesAt, season.revealAt, Date.now()) : null;
+		const line = season && listViewer ? deadlineLine(listViewer.contribute.closesAt, season.revealAt, Date.now()) : null;
 		return line ? contributeMessages.closesLine(line) : null;
 	});
 
@@ -931,9 +974,12 @@
 		const code = season?.code;
 		if (!code) return { ok: false, kind: 'failed' };
 		// 보낼 때와 로그인이 달라졌으면(#754 문장 11) 앞 계정의 응답이니 받지 않는다: 목록을 다시 받지도 않는다(새 로그인의 요약이 받는다). 목록은 로그인이 바뀔 때 이미 비워졌다
-		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok });
+		// 이 요청의 401은 `send()`가 이미 로그인 상태를 껐다: 로그인 표가 달라졌어도 결과를 그대로 받는다(#755)
+		const sent = await data.write(() => run(code), { succeeded: (r) => r.ok, checkedOut: (r) => !r.ok && r.kind === 'unauthorized' });
 		if (sent.kind !== 'done') return { ok: false, kind: 'failed' };
 		const res = sent.value;
+		// 질문 보태기의 401에는 따로 열 로그인 시트가 없다. 쓰는 칸이 있으면 목록에 "다시 로그인해 주세요."가 서고, 없으면(지우기) 열린 시트를 닫는다(계약 13)
+		if (!res.ok && res.kind === 'unauthorized' && !listTyped()) closeForLogout();
 		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
 		return res;
 	}
@@ -1043,6 +1089,8 @@
 		const own = (answerId === null ? undefined : myAnswers.find((a) => a.id === answerId && a.questionId === questionId)) ?? myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
 		const store = await drafts();
+		// 기기의 글이 이 탭이 아는 계정의 글이 아니다(#755 "글쓰기를 열 때 기기의 글"): 보이지 않고 열지도 않은 채 세션을 먼저 확인한다
+		if ((await verifyDeviceText(store, code, questionId)) === 'stop') return null;
 		// 로그인 시트를 연 채 새로고침(03 #506): 세션이 없어 서버의 내 답을 모른다. 고치기 저장분으로 불러온 고치기를 다시 연다.
 		// 서버 본문·나만 보기 여부는 로그인이 끝난 뒤 받는다(afterLogin). 그 전에는 보내지 않는다(로그인 시트가 위에 있다)
 		if (own === null && view === 'edit' && !closed && auth.status !== 'in') {
@@ -1065,7 +1113,7 @@
 		}
 		if (own === null || view === 'new') {
 			// 새 답의 쓰던 글은 닫힌 시즌만 건드리지 않는다. 지난 시즌에서 남기기로 돌아온 길(카카오)은 쓰던 글을 보내 서버 거절(season_past)을 받는다(#293)
-			const draft = season.closed ? null : await store.load({ code, questionId });
+			const draft = season.closed ? null : await ownDraft(store, { code, questionId });
 			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '', temp: false, loaded: false };
 		}
 		// 임시 저장된 글(#458): 새 답 쓰던 글 칸의 글. 30일이 지났으면 지운다(마지막으로 고친 때부터, 03 "지워지는 때")
@@ -1084,10 +1132,53 @@
 			if (!closed) await store.discard({ code, questionId, edit: true });
 			return { question, body: own.body, mine: own, mode, view: 'read', base: own.body, temp, loaded: false };
 		}
-		const draft = await store.load({ code, questionId, edit: true });
+		const draft = await ownDraft(store, { code, questionId, edit: true });
 		const mine = draft !== null && draft.baseAnswerId === own.id;
 		const body = mine ? draft.body : own.body;
 		return { question, body, mine: own, mode, view: 'edit', base: own.body, temp, loaded: mine && draft.loaded === true };
+	}
+
+	/**
+	 * 글쓰기를 열기 전에 기기의 글의 주인을 본다(#755). 이 탭이 계정을 아는데(로그인함) 그 질문의 비지 않은 글의 주인이 다른 계정이면 글을 보이지 않고 세션을 확인한다. 확인 전에는 지우지 않는다.
+	 * - 다른 계정: 열지 않는다(확인이 이미 "일어난 일" 14를 시작했다). 글은 남는다: 확인된 계정이 주인이면 다음에 열 때 보인다
+	 * - 같은 계정: 그 글 없이 연다. 이때 지운다
+	 * - 로그아웃(401): 열지 않는다(로그인이 끝난 때의 처리). 글은 남는다
+	 * - 확인 실패: 열지 않는다. 토스트 + 다시 시도. 글은 남는다
+	 * 이 탭이 계정을 모르는 때는 묻지 않는다(그 기기가 마지막으로 안 계정의 글이 보인다: 알려진 예외, #854)
+	 */
+	async function verifyDeviceText(store: Awaited<ReturnType<typeof drafts>>, code: string, questionId: string): Promise<'open' | 'stop'> {
+		const known = auth.status === 'in' ? auth.userId : null;
+		if (known === null) return 'open';
+		const ats = [{ code, questionId }, { code, questionId, edit: true }];
+		await Promise.all(ats.map((at) => store.load(at)));
+		const others = ats.filter((at) => {
+			const id = store.ownerOfDraft(at);
+			return typeof id === 'string' && id !== known;
+		});
+		if (others.length === 0) return 'open';
+		const logouts = auth.tabLogouts;
+		const end = await awaitRunningCheck(true);
+		if (auth.tabLogouts !== logouts) return 'stop';
+		if (end === 'failed') {
+			retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'writer', questionId };
+			return 'stop';
+		}
+		if (end === 'out' || auth.userId !== known) return 'stop';
+		for (const at of others) await store.discard(at);
+		return 'open';
+	}
+
+	/**
+	 * 쓰던 글을 불러온다. 주인이 이 계정이 아닌 글은 앞 계정의 글이라 보이지 않고 지운다(#754·#757: 로그인 때 남의 글은 지운다).
+	 * 남기면 이어 쓴 글의 주인이 앞 계정으로 남아 보낼 수 없다(#755)
+	 */
+	async function ownDraft(store: Awaited<ReturnType<typeof drafts>>, at: { code: string; questionId: string; edit?: boolean }) {
+		const d = await store.load(at);
+		if (d !== null && !isBlankAnswer(d.body) && d.ownerUserId !== null && auth.status === 'in' && auth.userId !== null && d.ownerUserId !== auth.userId) {
+			await store.discard(at);
+			return null;
+		}
+		return d;
 	}
 
 	/** 준비한 글쓰기를 화면에 올린다. 고치기면 바뀐 글 비교 기준을 잡는다 */
@@ -1238,6 +1329,8 @@
 		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
 		busy = true; // 두 번 눌러도 한 번만 보낸다
 		deleteFailure = null;
+		// 누른 때 묶인 계정(#755). 한마디 판정을 기다린 뒤에 바뀐 묶음이 아니다
+		const pressedAccount = account;
 		const ready = await judge.ready();
 		if (!open() || ready.kind === 'stale') {
 			busy = false;
@@ -1254,7 +1347,7 @@
 			return;
 		}
 		writeTicket = data.ticket();
-		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id), { succeeded: (r) => r.kind === 'done' });
+		const sentDelete = await data.write(() => deleteDiaryAnswer(own.id, pressedAccount), { succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true });
 		writeTicket = null;
 		busy = false;
 		// 보낸 때와 로그인이 달라졌다(#754 12): 마당·로그인은 그대로다. 같은 계정이면 한 번 다시 받는다
@@ -1300,6 +1393,8 @@
 
 	/** 지우기 중 401: 창을 닫고 로그인 시트. 이어 보내지 않는다(다시 누르면 창부터, 03 "401 뒤 이어 보내지 않음") */
 	async function deleteLoggedOut() {
+		// 지우기에 앞선 판정 읽기(한마디 목록)의 401은 여기서만 안다. 누른 일이라 확인 창·글쓰기는 닫지 않는다(쓰기의 401이면 이미 꺼져 있다)
+		markLoggedOut(true);
 		pending = null;
 		await lostSession();
 	}
@@ -1579,7 +1674,7 @@
 		(auth.status === 'unknown' && !auth.checkFailed) || (auth.status === 'out' && isCheckRunning());
 
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
-	let retryToast = $state<{ text: string; key: number; retry?: 'summary' } | null>(null);
+	let retryToast = $state<{ text: string; key: number; retry?: 'summary' | 'writer'; questionId?: string } | null>(null);
 	/** 읽기 시트의 로그인 링크가 확인을 기다리는 중(없으면 `null`). 읽기 시트를 닫으면 취소한다: 확인 결과로 로그인 시트를 열지 않는다(flows 1-C, #626) */
 	let readWait: AbortController | null = null;
 	$effect(() => {
@@ -1847,7 +1942,12 @@
 		waiting = null;
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
-			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
+			const start = auth.status !== 'in' ? 'intro' : 'nickname';
+			// 확인 시트에서 누른 것이면 로그인 시트가 그 자리를 갈아 끼운다(`lostSession`과 같다): 시트 위에 시트를 쌓지 않는다
+			if (page.state.confirm) {
+				loginOpenedHere = true;
+				void replaceLayer({ ...page.state, confirm: undefined, login: { start } }, 'login');
+			} else openLogin(start);
 			return;
 		}
 		await send();
@@ -1919,6 +2019,8 @@
 		failedBand = false;
 		privateFailure = null;
 		const sentTicket = data.ticket();
+		// 누른 때 묶인 계정(#755). 아래 기다림(글 저장소 열기) 뒤가 아니라 지금 잡는다
+		const sentAccount = account;
 		const store = await drafts();
 		const at = { code, questionId: sentQid };
 		// 보내기 직전 견주기(안전판, "글의 주인" 표): 글이나 열린 답의 주인이 지금 계정이 아니면 보내지 않는다. 15와 같게 끝난다
@@ -1927,12 +2029,13 @@
 			foreign(store.ownerOfDraft(at)) ||
 			foreign(store.ownerOfDraft({ ...at, edit: true })) ||
 			(writer?.mine != null && writerOwner !== null && writerOwner !== auth.userId);
-		const sent = await data.write(() => sendAnswer(action), { blocked, succeeded: (r) => r.kind === 'done' });
+		const sent = await data.write(() => sendAnswer(action, sentAccount), { blocked, succeeded: (r) => r.kind === 'done', checkedOut: (r) => r.kind === 'login' && r.checked === true });
 		// 남기기가 성공하면 보내는 중은 그 글쓰기가 닫히는 순간까지 이어진다: 그사이 "남기기"가 또 가지 않게. 닫은 뒤의 요약·목록 받기는 다음 글을 막지 않는다
 		if (!(sent.kind === 'done' && sent.value.kind === 'done')) busy = false;
 		if (sent.kind === 'blocked') {
 			pending = null;
-			orphan = { toast: false, keepSheet: true };
+			// 누른 저장이 글의 주인이 다른 계정이라 나가지 않았다: 저장하지 못했다는 토스트(W-755a)
+			orphan = { toast: false, changed: true, keepSheet: true };
 			return;
 		}
 		if (sent.kind === 'stale') {
@@ -2029,7 +2132,6 @@
 		if (writer?.question.id !== sentQid) {
 			// 다른 질문 글쓰기로 옮겨 간 뒤에 온 실패·거절: 지금 글쓰기에 띠·닫기·확인 시트 되돌리기를 하지 않는다(#737 QA 2). 세션이 끊긴 일만 따로 다룬다
 			if (res.kind === 'login') {
-				markLoggedOut();
 				await (await drafts()).flush();
 			} else if (res.kind === 'failed') {
 				notice(sentView === 'edit' ? answerMessages.failedSave : answerMessages.failed);
@@ -2101,7 +2203,6 @@
 			return;
 		}
 		if (res.kind === 'login') {
-			markLoggedOut();
 			await (await drafts()).flush();
 			openLogin('intro');
 		} else if (res.kind === 'nickname') {
@@ -2180,7 +2281,7 @@
 		void replaceLayer({ sheet: { id: SHEET_ID, size: 'base' } }, 'sheet');
 	}
 
-	const flipOpen = $derived(!staleLayers && page.state.flip !== undefined && canRead);
+	const flipOpen = $derived(!staleLayers && !droppedUnderLogin && page.state.flip !== undefined && canRead);
 	/**
 	 * 연출 칸을 넘겨보기로 바꿔 끼운 직후다(`readMixed`): 연출 동안 읽기 시트는 그려지지 않았다. 시트가 넘겨보기와 같은 때 새로 그려지면 `Sheet`가 옆 요소인 넘겨보기를 inert로 막으므로
 	 * 넘겨보기가 열려 있는 동안 시트를 그리지 않는다(닫히면 시트가 그려진다). 넘겨보기 기록이 없으면 이 값은 시트를 숨기지 않고, 넘겨보기가 한 번 열렸다 닫히면 꺼진다
@@ -2271,11 +2372,8 @@
 	 * 이미 있는 답을 보내다 401(03 #506, 확인된 보냄·글 칸을 눌러 연 고치기 모두): 로그인 시트를 연다. 불러온 고치기는 그 아래 그대로, 글 그대로.
 	 * 바꿔 남기기 확인 시트는 로그인 시트로 바꿔 끼운다(다시 열지 않는다). 로그인 시트가 이미 열려 있었으면(또 401) 처음부터 다시 연다
 	 */
-	/** 쓰기의 401로 세션을 잃은 줄 알았다(로그인 상태는 그대로 두고 시트만 연 때). 다음 로그인 알림이 14가 아니라 15로 다루게 한다 */
-	let sessionLost = false;
 	async function lostSession() {
-		sessionLost = true;
-		// 로그인 전 상태로 바꾸지 않는다: 로그인 시트를 닫고 다시 누르면 보내 보고 서버의 401로 다시 시트를 연다(03 #506 "로그인 시트를 닫음")
+		// 로그인 전 상태는 `send()`가 이미 알렸다. 로그인 시트를 닫고 다시 누르면 보내지 않고 바로 로그인 시트를 연다(03 #506, PM 12-27)
 		await (await drafts()).flush();
 		replaceNext = null;
 		const s = page.state;
@@ -2293,7 +2391,7 @@
 	 * 쓰던 글·열린 답의 주인이 지금 계정이 아니다(#754 12·14·15·16, "글의 주인" 표): 앞 계정의 글을 모두 지우고 보내지 않는다. 글쓰기까지 닫는다.
 	 * 마당은 새로 로그인한 계정으로 다시 받는다(03 #506). 토스트는 이 탭에서 로그인했을 때만(12·16), 다른 탭·세션 확인이 알려 준 15·14는 없다
 	 */
-	async function leaveOtherAccount(opts: { toast: boolean; keepSheet: boolean }) {
+	async function leaveOtherAccount(opts: { toast: boolean; changed?: boolean; keepSheet: boolean }) {
 		orphan = null;
 		if (!writer || !season) return;
 		const code = season.code;
@@ -2311,13 +2409,14 @@
 		else backToYard();
 		await refreshViewer(code, true, true);
 		if (opts.toast) notice(authMessages.loggedIn);
+		else if (opts.changed === true) notice(authMessages.accountChanged);
 	}
 
 	/**
 	 * 글의 주인이 지금 계정이 아니라서 글쓰기를 닫아야 하는 자리(#754). 로그인 알림(`onDraftsLogin`)과 보내기 직전 견주기가 적고, 효과 하나가 로그인 시트가 닫힌 뒤 닫는다.
 	 * 시트가 열려 있는 동안은 두고 본다(시트의 마무리가 `afterLogin`이다)
 	 */
-	let orphan = $state<{ toast: boolean; keepSheet: boolean } | null>(null);
+	let orphan = $state<{ toast: boolean; changed?: boolean; keepSheet: boolean } | null>(null);
 	/** 이 글쓰기를 연 때의 계정(없으면 null). 내 답 읽기·고치기의 주인이다: 그 답은 이 계정의 것이다("글의 주인" 표) */
 	let writerOwner: string | null = null;
 	let writerKey = '';
@@ -2351,13 +2450,14 @@
 	$effect(() =>
 		onDraftsLogin(({ userId, from, replaced }) => {
 			// 이 탭이 로그인한 줄 알던 계정과 다른 계정이 됐다(14, 알게 된 길과 상관없다, 명세 62줄): 글쓰기까지 모두 닫고 보던 연출도 닫는다. 새로 열지 않는다(다음 진입).
-			// 쓰기의 401로 세션을 잃은 줄 알던 탭이면(`lostSession`) 이 탭은 이미 로그인 전 모습이다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
-			if (replaced === true && !sessionLost) showLoggedOutLook(true);
-			sessionLost = false;
+			// 쓰기의 401을 받은 탭은 이미 로그인 전 모습이라 `replaced`가 아니다(15): 닫을 것이 없고 글쓰기는 아래 주인 판단이 가른다
+			if (replaced === true) showLoggedOutLook(true);
 			if (!writer) return;
 			const toast = from === 'this-tab';
+			// 누른 동작이 확인을 기다리는 중에 다른 계정으로 확인됐다: 저장하지 못했다는 토스트(W-755a)
+			const changed = from === 'check' && (actionInFlight || waiting !== null);
 			orphanDecision = textIsOtherAccounts(userId).then((other) => {
-				if (other) orphan = { toast, keepSheet: from === 'other-tab' };
+				if (other) orphan = { toast, changed, keepSheet: from === 'other-tab' };
 			});
 		})
 	);
@@ -2448,13 +2548,45 @@
 	/**
 	 * 로그아웃을 따라 같은 주소에서 로그인 전 모습으로 바꾼다(#607, 계약 13): "(나)"·←·관리·내 답을 없애고 열린 시트·넘겨보기·한 장·연출을 닫는다. 토스트 없음.
 	 * 다른 탭의 로그아웃·계정 삭제 알림이면(#605, 계약 14) 열린 글쓰기도 닫는다: 쓰던 글은 알림이 이미 지웠고 닫으면 입력이 없어 다시 저장되지 않는다.
-	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
+	 * 누른 쓰기가 로그인을 껐으면(`auth.outByAction`) 화면은 보낸 쪽이 옮긴다(글쓰기는 로그인 시트, 한마디는 첫 주소,
+	 * 질문 보태기는 쓰는 칸이 없으면 `closeForLogout`): 데이터만 바꾸고 기록은 건드리지 않는다. 쓰기의 401을 어디서 받았든 이 한 줄이 정한다.
+	 * 질문을 쓰는 칸이 열려 있으면 글쓰기처럼 두고 목록도 닫지 않는다(다른 탭 로그아웃은 닫는다)
 	 */
 	function showLoggedOutLook(fromOtherTab: boolean) {
-		resetListDraft(listDraft);
 		center = null;
 		firstReveal = false;
-		if (actionInFlight && !fromOtherTab) return;
+		// 질문 칸에 쓰던 글이 있으면 다른 탭의 로그아웃도 401과 같다: 목록과 글이 남는다
+		if (contributeOpen && listTyped()) return;
+		resetListDraft(listDraft);
+		if (fromOtherTab) return closeForLogout();
+		if (page.state.login !== undefined && !writerOpen) {
+			droppedUnderLogin = true;
+			return;
+		}
+		// 글쓰기가 열려 있거나 남기기가 도는 중이면 어느 요청의 401이든 그대로 둔다
+		if (auth.outByAction || holdsAnswer()) return;
+		closeForLogout();
+	}
+
+	/** 지킬 답 글이 있다: 글쓰기가 열려 있거나 남기기가 도는 중 */
+	const holdsAnswer = () => actionInFlight || writerOpen;
+
+	/**
+	 * 한마디의 401이 로그인을 껐고 이 마당이 떠 있다(그 요청을 낸 카드가 남아 있는지는 상관없다).
+	 * 지킬 답 글·질문 글이 있으면 그대로, 넘겨보기가 열려 있으면 웹 첫 주소(false), 닫았으면 마당의 로그인 전 모습이다(계약 13).
+	 * 이 마당에서 보낸 한마디만 여기로 온다. 로그인한 채 보낸 것이라 그때 로그인 시트는 떠 있지 않다
+	 */
+	function takeCommentLogout(): boolean {
+		// 질문 글: 넘겨보기를 닫고 질문 칸에 쓰는 사이 늦은 401이 올 수 있다. 그 글은 남긴다
+		if (holdsAnswer() || (contributeOpen && listTyped())) return true;
+		if (page.state.flip !== undefined) return false;
+		closeForLogout();
+		return true;
+	}
+	onMount(() => setYardLogout(takeCommentLogout));
+	onDestroy(() => data.dispose());
+
+	function closeForLogout() {
 		tourOn = false;
 		cancelWaiting();
 		pending = null;
@@ -2663,16 +2795,17 @@
 			{restoreContribute}
 		/>
 	{/if}
-	{#if contributeOpen && season && viewer}
+	{#if contributeOpen && season && listViewer}
 		<QuestionList
 			rows={contributeRows}
-			open={viewer.contribute.canContribute}
+			open={listViewer.contribute.canContribute}
+			signedOut={auth.status !== 'in'}
 			topLine={contributeLine}
 			draft={listDraft}
 			onback={() => history.back()}
-			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone))}
-			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch))}
-			ondelete={(id: string) => contributeThen((code) => deleteContributed(code, id))}
+			onadd={(zone: ZoneWire, text: string) => contributeThen((code) => contributeQuestion(code, text, zone, account))}
+			onsave={(id: string, patch: { text?: string; zone?: ZoneWire }) => contributeThen((code) => changeContributed(code, id, patch, account))}
+			ondelete={(id: string) => contributeThen((code) => deleteContributed(code, id, account))}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}
@@ -2823,8 +2956,10 @@
 		onclick: () => {
 			// 누르는 순간 닫는다(누른 버튼에 포커스가 남아 시간이 멈추므로 부르는 쪽이 닫는다). 다시 실패하면 새 key로 다시 나온다
 			const summary = retryToast?.retry === 'summary';
+			const writerQ = retryToast?.retry === 'writer' ? season?.questions.find((q) => q.id === retryToast?.questionId) : undefined;
 			retryToast = null;
 			if (summary && season) void receiveSummary(season.code);
+			else if (writerQ) void openWriter(writerQ);
 			else void pressReadLogin();
 		}
 	}}
