@@ -1019,7 +1019,7 @@
 		if (sent.kind !== 'done') return { ok: false, kind: 'failed' };
 		const res = sent.value;
 		// 질문 보태기의 401에는 따로 열 로그인 시트가 없다. 쓰는 칸이 있으면 목록에 "다시 로그인해 주세요."가 서고, 없으면(지우기) 열린 시트를 닫는다(계약 13)
-		if (!res.ok && res.kind === 'unauthorized' && !listTyped()) closeForLogout();
+		if (alive && !res.ok && res.kind === 'unauthorized' && !listTyped()) closeForLogout(); // 떠난 화면은 옮기지 않는다
 		if (res.ok || ['closed', 'locked', 'gone', 'last_question', 'too_many', 'duplicate'].includes(res.kind)) await refreshContribute();
 		return res;
 	}
@@ -2862,7 +2862,6 @@
 		return true;
 	}
 	onMount(() => setYardLogout(takeCommentLogout));
-	onDestroy(() => data.dispose());
 
 	function closeForLogout() {
 		tourOn = false;
@@ -2914,6 +2913,12 @@
 			(!loginRevived || revivedStart !== null) &&
 			((writerOpen && loginAfterWriter) || page.state.login.purpose === 'login' || (past && shown !== 'yard'))
 	);
+
+	/**
+	 * 로그인 시트의 마무리가 글쓰기의 것이 아니다: 읽는 로그인이거나, 마당이 아닌 갈래에서 글쓰기 없이 연 것(#293).
+	 * 글쓰기가 있으면 마당이 잠깐 '불러오는 중'이어도(지난 시즌에서 로그인한 직후) 누른 일을 이어 한다(#800, #755)
+	 */
+	const readLogin = $derived(page.state.login?.purpose === 'login' || (shown !== 'yard' && !writerOpen));
 
 	// 로그인 시트가 닫혔다(×·Esc·뒤로, 보낸 결과 포함): 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506)
 	let hadLogin = false;
@@ -3225,11 +3230,11 @@
 	<LoginSheet
 		start={loginRevived ? (revivedStart ?? page.state.login.start) : page.state.login.start}
 		purpose={page.state.login.purpose === 'login' ? 'login' : 'hang'}
-		kakao={page.state.login.purpose === 'login' || shown !== 'yard' ? kakaoForLogin : kakaoFor}
+		kakao={readLogin ? kakaoForLogin : kakaoFor}
 		{kakaoFailed}
 		sending={sendingHere}
 		onclose={closeLogin}
-		ondone={page.state.login.purpose === 'login' || shown !== 'yard' ? () => void afterReadLogin() : () => void afterLogin()}
+		ondone={readLogin ? () => void afterReadLogin() : () => void afterLogin()}
 	/>
 	{/key}
 {/if}
