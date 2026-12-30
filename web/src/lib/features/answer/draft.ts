@@ -25,8 +25,10 @@ export function draftExpired(d: Draft, now = Date.now()): boolean {
 export interface DraftStore {
 	/** 글이 바뀔 때마다 부른다. 0.5초 뒤 저장한다. */
 	edit(e: DraftEdit): void;
-	/** 이 문서에서 그 칸에 글을 적은 적이 있다(지운 뒤에는 아니다). 같은 탭에서 다시 여는 것은 새 방문이 아니다 */
+	/** 이 문서에서 그 칸의 글을 적었거나 입력칸에 채운 적이 있다(지운 뒤에는 아니다). 같은 탭에서 다시 여는 것은 새 방문이 아니다 */
 	writtenHere(at: DraftAt): boolean;
+	/** 저장된 글을 입력칸에 채웠다(새로고침으로 되살아난 고치던 글): 이 문서의 글이 된다 */
+	markHere(at: DraftAt): void;
 	/** 기다리는 저장을 바로 한다(남기기를 눌러 로그인 시트를 열기 직전). 실패해도 던지지 않는다. */
 	flush(): Promise<void>;
 	/** 메모리(저장 전 글 포함) → 기기 저장 순으로 찾는다. */
@@ -152,6 +154,7 @@ export function createDraftStore(deps: {
 
 	return {
 		writtenHere: (at) => written.has(keyOf(at)),
+		markHere: (at) => void written.add(keyOf(at)),
 		edit(e) {
 			const key = keyOf(e);
 			written.add(key);

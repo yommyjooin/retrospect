@@ -1178,6 +1178,7 @@
 		}
 		const draft = await store.load({ code, questionId, edit: true });
 		const mine = draft !== null && draft.baseAnswerId === own.id;
+		if (mine) store.markHere({ code, questionId, edit: true });
 		const body = mine ? draft.body : own.body;
 		return { question, body, mine: own, mode, view: 'edit', base: own.body, temp, loaded: mine && draft.loaded === true };
 	}
