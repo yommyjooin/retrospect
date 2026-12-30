@@ -1,19 +1,10 @@
 // 늦은 결과의 빈틈(#454 QA 4차). 앞 파일(late-results)이 보지 않는 길만 본다.
 // 명세: 03-answer.md "보내는 중의 뒤로"(PM 12-26·12-28 줄), "겹친 요청", 분기표 "질문이 그 사이 보관·지워짐",
 //       web-client-auth.md 2-2 13(로그아웃된 초대 마당)·15(떠난 화면의 늦은 401).
-import {
-  expect,
-  test,
-  type BrowserContext,
-  type Page,
-  type Route,
-} from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { settle, trackApi } from "../auth-late-check/helpers";
 import { holdChecks } from "../check-pending-actions/helpers";
-import {
-  expectReadOnlyWriter,
-  focusIsInsideWriter,
-} from "../closed-season/helpers";
+import { expectReadOnlyWriter } from "../closed-season/helpers";
 import {
   B1,
   B2,
@@ -88,7 +79,6 @@ import {
   sheetCloseIn,
 } from "../read-sheet-login/helpers";
 import { markTourSeen } from "../tour-seen";
-import { isInertForBrowser } from "../writer-inert/a11y";
 import {
   AGAIN,
   E401,
@@ -1020,116 +1010,129 @@ test("check_unauthorized_after_pressing_leave_opens_the_login_sheet_and_keeps_th
 });
 
 // ----- 8. 다이어리에서 다른 답을 고치는 동안 다시 부르기가 실패 -----
-// 명세: 11-azit-diary.md "다시 부름", web-client-ui.md `PaperWriter`(뒤 화면은 inert, Tab은 글쓰기 안에서만 돈다)
+// 명세: 11-azit-diary.md "다시 부름이 실패하면"(이미 본 목록을 지우지 않는다. 처음 불러오기 실패 화면을 쓰지 않는다. 토스트를 더하지 않는다),
+//       같은 절 표 "성공"(그 답 카드만 서버 응답 값으로 고친다)
 
-/** 이제부터의 `GET /me/diary`가 실패한다. failed는 첫 실패를 기다린다 */
-async function breakDiary(page: Page, api: DiaryApi, cut: boolean) {
+/** 이제부터의 `GET /me/diary`가 실패한다. 첫 실패를 기다리는 약속을 돌려준다 */
+async function breakDiary(
+  page: Page,
+  api: DiaryApi,
+  cut: boolean,
+): Promise<{ failed: Promise<unknown> }> {
   const isDiary = (url: string) => new URL(url).pathname === "/me/diary";
-  const drop = (route: Route) => route.abort("internetdisconnected");
-  const pattern = `${API_ORIGIN}/me/diary*`;
-  if (cut) await page.route(pattern, drop);
-  else
-    api.on("GET /me/diary", () => ({
-      status: 500,
-      body: { error: "internal" },
-    }));
-  const failed: Promise<unknown> = cut
-    ? page.waitForEvent("requestfailed", (r) => isDiary(r.url()))
-    : page.waitForResponse((r) => isDiary(r.url()) && r.status() === 500);
-  const mend = async () => {
-    if (cut) await page.unroute(pattern, drop);
-    else api.overrides.delete("GET /me/diary");
+  if (cut) {
+    await page.route(`${API_ORIGIN}/me/diary*`, (route) =>
+      route.abort("internetdisconnected"),
+    );
+    return {
+      failed: page.waitForEvent("requestfailed", (r) => isDiary(r.url())),
+    };
+  }
+  api.on("GET /me/diary", () => ({
+    status: 500,
+    body: { error: "internal" },
+  }));
+  return {
+    failed: page.waitForResponse((r) => isDiary(r.url()) && r.status() === 500),
   };
-  return { failed, mend };
-}
-const tryAgain = (page: Page) =>
-  page.getByRole("button", { name: TRY_AGAIN, includeHidden: true });
-
-/** 뒤에 그려진 "다시 시도하기"에 포커스가 가지 않고, Tab은 글쓰기 안에서만 돈다 */
-async function expectNothingBehind(page: Page): Promise<void> {
-  for (const b of await tryAgain(page).all())
-    expect(await isInertForBrowser(b), `"${TRY_AGAIN}"가 inert다`).toBe(true);
-  await paper(page).focus();
-  for (const key of ["Tab", "Shift+Tab"])
-    for (let i = 0; i < 5; i += 1) {
-      await page.keyboard.press(key);
-      expect(await focusIsInsideWriter(page), "포커스는 글쓰기 안").toBe(true);
-    }
-  await expect(paper(page)).toHaveValue(OTHER);
 }
 
-/** 둘째 답의 고치기를 열고 글을 적는다 */
-async function editAnother(page: Page) {
-  await chooseAction(page, Q2, ROW_EDIT);
-  await paper(page).fill(OTHER);
-  await expect.poll(() => deviceHas(page, OTHER)).toBe(true);
-  return now(page);
-}
-
-for (const cut of [false, true]) {
-  const how = cut ? "no_response" : "a_server_error";
-
-  // 마당에서 보낸 고치기가 성공했다. 옛 본문은 보일 수 없어 실패 화면이 그려진다
-  test(`diary_received_again_with_${how}_after_a_late_success_from_the_yard_is_out_of_reach_until_the_writer_of_another_answer_is_closed`, async ({
-    page,
-  }) => {
-    const { api, held } = await editSentFromYard(page);
-    await goInApp(page, seasonPathOf(api, T_YEAR_END));
-    await expect(diaryAnswer(page, Q2)).toBeVisible();
-    const at = await editAnother(page);
-    const { failed, mend } = await breakDiary(page, api, cut);
-    held[0]?.release();
-    await failed;
-    await expect(toastExactly(page, EDIT.done)).toBeVisible();
-    await expect(tryAgain(page), "글쓰기 뒤의 실패 화면").toHaveCount(1);
-    await expectWriterKept(page, at, OTHER);
-    await expectNothingBehind(page);
-
-    await writer(page).getByRole("button").first().click();
-    await expect(paper(page)).toHaveCount(0);
-    await mend();
-    await tryAgain(page).click();
-    await expect(diaryAnswer(page, Q1)).toContainText(EDITED);
-    await expect(diaryAnswer(page, Q2)).toContainText(B2);
+/** 이제부터 알림 자리에 나타난 글을 모두 모은다(같은 문서 안) */
+async function collectToasts(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    (window as unknown as { __toasts454: Set<string> }).__toasts454 = seen;
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll(
+        '[role="status"], [role="alert"]',
+      )) {
+        const text = el.textContent.trim();
+        if (text !== "") seen.add(text);
+      }
+    }).observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
   });
+  return () =>
+    page.evaluate(() => [
+      ...(window as unknown as { __toasts454: Set<string> }).__toasts454,
+    ]);
+}
 
-  // 거절 뒤에 바로 다시 부른다
+for (const cut of [false, true])
   for (const f of [
-    { id: "not_found", said: GONE, outcome: E404, leave: false },
+    {
+      id: "success_from_the_yard",
+      said: EDIT.done,
+      outcome: "server" as Outcome,
+      first: EDITED,
+    },
+    { id: "not_found", said: GONE, outcome: E404, first: B1 },
     {
       id: "not_found_after_leaving_the_screen",
       said: GONE,
       outcome: E404,
-      leave: true,
+      first: B1,
     },
     {
       id: "season_closed",
       said: SEASON_CLOSED,
       outcome: refusal("season_closed"),
-      leave: false,
+      first: B1,
     },
   ])
-    test(`diary_received_again_with_${how}_after_a_late_${f.id}_leaves_nothing_to_reach_behind_the_writer_of_another_answer`, async ({
+    test(`diary_received_again_with_${cut ? "no_response" : "a_server_error"}_after_a_late_${f.id}_keeps_the_list_behind_the_writer_of_another_answer`, async ({
       page,
     }) => {
-      const api = await openDiary(page, { seasons: [yearEnd()] });
-      await chooseAction(page, Q1, ROW_EDIT);
-      await paper(page).fill(EDITED);
-      const held = await wireEach(page);
-      await idleButton(page, EDIT).click();
-      await sent(held, 1);
-      await browserBack(page);
-      await expect(paper(page)).toHaveCount(0);
-      if (f.leave) {
-        await goInApp(page, "/more");
+      let api: DiaryApi;
+      let held: HeldAnswer[];
+      if (f.id === "success_from_the_yard") {
+        ({ api, held } = await editSentFromYard(page));
         await goInApp(page, seasonPathOf(api, T_YEAR_END));
+      } else {
+        api = await openDiary(page, { seasons: [yearEnd()] });
+        await chooseAction(page, Q1, ROW_EDIT);
+        await paper(page).fill(EDITED);
+        held = await wireEach(page);
+        await idleButton(page, EDIT).click();
+        await sent(held, 1);
+        await browserBack(page);
+        await expect(paper(page)).toHaveCount(0);
+        if (f.id === "not_found_after_leaving_the_screen") {
+          await goInApp(page, "/more");
+          await goInApp(page, seasonPathOf(api, T_YEAR_END));
+        }
       }
-      const at = await editAnother(page);
+      // 목록을 한 번 봤다
+      await expect(diaryAnswer(page, Q1)).toContainText(B1);
+      await expect(diaryAnswer(page, Q2)).toContainText(B2);
+      await chooseAction(page, Q2, ROW_EDIT);
+      await paper(page).fill(OTHER);
+      await expect.poll(() => deviceHas(page, OTHER)).toBe(true);
+      const at = await now(page);
+
+      const toasts = await collectToasts(page);
       const { failed } = await breakDiary(page, api, cut);
       held[0]?.release(f.outcome);
       await failed;
       await expect(toastExactly(page, f.said)).toBeVisible();
       await expectWriterKept(page, at, OTHER);
-      await expectNothingBehind(page);
+      const tryAgain = page.getByRole("button", {
+        name: TRY_AGAIN,
+        includeHidden: true,
+      });
+      await expect(tryAgain, "글쓰기 뒤에 실패 화면이 없다").toHaveCount(0);
+
+      await writer(page).getByRole("button").first().click();
+      await expect(paper(page)).toHaveCount(0);
+      await expect(diaryAnswer(page, Q1), "보던 목록").toContainText(f.first);
+      await expect(diaryAnswer(page, Q2), "보던 목록").toContainText(B2);
+      await expect(tryAgain).toHaveCount(0);
+      // 앞 토스트가 끝난 뒤에 기다리던 다른 토스트도 없다
+      await page.mouse.move(1, 1);
+      await expect(toastExactly(page, f.said)).toHaveCount(0);
+      await letFramesPass(page);
+      expect(await toasts(), "알린 글은 하나다").toEqual([f.said]);
     });
-}
