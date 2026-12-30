@@ -171,6 +171,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
+		// 웹 첫 주소의 우체통 장면·로그인 버튼·로그인 표시(#120) 여섯 파일
+		const landing120 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/landing-120\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(landing120?.[1]?.split(' ').sort()).toEqual(['buttons', 'check-pending', 'leaving', 'mark', 'scene', 'waiting-dots']);
 		// 남기기 401 뒤 다른 계정(#757)
 		expect(e2e).toContain('grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts"');
 		// 열어 둔 마당에서 로그인이 바뀜(#754·#755) 일곱 파일
@@ -486,6 +489,8 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/past-season-yard-293/summary-missing.e2e.ts',
 			'tests/acceptance/past-season-yard-293/turned-past.e2e.ts',
 			'tests/acceptance/analytics',
+			'tests/acceptance/landing-120/buttons.e2e.ts',
+			'tests/acceptance/landing-120/check-pending.e2e.ts',
 			'tests/acceptance/login-change/leave-login.e2e.ts',
 			'tests/acceptance/login-change/other-tab.e2e.ts',
 			'tests/acceptance/login-change/overlapping-401.e2e.ts',
