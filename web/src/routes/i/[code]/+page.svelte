@@ -1669,21 +1669,37 @@
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		// 봉투 줄의 기록을 열지 않고 마당으로 돌아가는 때(#871): 연 계정과 지금 계정이 다르다, 또는 새 답 기록인데 그 질문에 내 답이 있다(남긴 뒤).
-		// 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다. 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(새 답 쓰기가 열린다)
+		// 봉투 줄의 기록을 열지 않고 마당으로 돌아가는 때(#871). 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다
 		if (w.letter !== undefined) {
-			const gone = untrack(
-				() =>
-					(auth.userId !== null && w.letter !== '' && w.letter !== auth.userId) ||
-					(w.view === undefined && myAnswers.some((a) => a.questionId === qid))
-			);
-			if (gone) {
-				// 로그아웃·계정 바뀜이 이미 마당까지 되돌리는 중이면 한 번 더 돌아가지 않는다(`unwinding`)
+			// 연 계정과 지금 계정이 다르다
+			if (untrack(() => auth.userId !== null && w.letter !== '' && w.letter !== auth.userId)) {
 				untrack(backToYard);
 				return;
 			}
+			// 새 답 기록인데 그 질문에 내 답이 있다: 이 계정의 새 답 글이 기기에 남아 있을 때만 연다. 남기기가 성공하면 그 글은 지워진다.
+			// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(새 답 쓰기가 열린다)
+			if (w.view === undefined && untrack(() => myAnswers.some((a) => a.questionId === qid))) {
+				void untrack(() => hasNewDraft(qid)).then((has) => {
+					if (page.state.writer !== w) return;
+					if (has) reopenWriter(qid, stateView, w.answerId);
+					else backToYard();
+				});
+				return;
+			}
 		}
-		void prepareWriter(qid, stateView, w.answerId).then((init) => {
+		reopenWriter(qid, stateView, w.answerId);
+	});
+
+	/** 이 계정(또는 주인 없는)의 빈 글이 아닌 새 답 글이 기기에 있다. 닫힌 시즌은 그 글을 보이지 않으므로 없는 것이다 */
+	async function hasNewDraft(questionId: string): Promise<boolean> {
+		if (!season || season.closed) return false;
+		const d = await (await drafts()).load({ code: season.code, questionId });
+		return d !== null && !isBlankAnswer(d.body) && (d.ownerUserId === null || d.ownerUserId === auth.userId);
+	}
+
+	/** 기록의 모양대로 글쓰기를 다시 준비해 연다 */
+	function reopenWriter(qid: string, stateView: WriterView, answerId: string | undefined) {
+		void prepareWriter(qid, stateView, answerId).then((init) => {
 			const cur = page.state.writer;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
@@ -1697,7 +1713,7 @@
 			if (cur.letter !== undefined) letterSeen = true;
 			applyWriter(opened);
 		});
-	});
+	}
 
 	/** 봉투 줄에서 연 글쓰기가 닫혔다: 초점은 줄, 줄이 없어졌으면 마당의 첫 단추. 닫은 쪽이 다른 곳에 두었으면 건드리지 않는다 */
 	async function focusAfterLetter() {
