@@ -16,7 +16,7 @@
 	import CommentBar from './CommentBar.svelte';
 	import CommentDeleteSheet from './CommentDeleteSheet.svelte';
 	import CommentThread from './CommentThread.svelte';
-	import { auth, bindAccount } from '#lib/features/auth/index.js';
+	import { bindAccount, isOutNow } from '#lib/features/auth/index.js';
 	import { CardComments } from './comments.svelte';
 	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
@@ -120,7 +120,7 @@
 	const threads: Record<string, CardComments> = {};
 	// 사람이 닫았다(로그인한 채 사라짐): 그 뒤의 401은 이 화면이 옮기지 않는다. 로그아웃 때문에 사라지는 것은 아니다
 	onDestroy(() => {
-		if (auth.status === 'in' && onlogoutafterclose) for (const t of Object.values(threads)) t.whenLeft = onlogoutafterclose;
+		if (!isOutNow() && onlogoutafterclose) for (const t of Object.values(threads)) t.whenLeft = onlogoutafterclose;
 	});
 	const thread = $derived.by(() => {
 		if (!card) return null;

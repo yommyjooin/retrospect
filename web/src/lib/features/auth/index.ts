@@ -21,6 +21,7 @@ export {
 	isCheckRunning,
 	settleSession,
 	markLoggedOut,
+	isOutNow,
 	sessionEpoch,
 	authGeneration,
 	loginTicket,
