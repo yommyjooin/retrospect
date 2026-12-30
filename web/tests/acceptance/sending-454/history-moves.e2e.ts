@@ -188,7 +188,7 @@ async function reviveEdit(page: Page) {
 }
 
 // 같은 탭에서 앱을 떠나지 않고 다시 연 것은 새 방문이 아니다
-test("edit_revived_by_a_reload_keeps_its_text_on_the_device_when_the_answer_is_opened_again_after_one_jump_out_of_the_yard", async ({
+test("edit_revived_by_a_reload_stays_on_the_device_and_the_server_text_shows_when_the_answer_is_opened_again_after_one_jump_out_of_the_yard", async ({
   page,
 }) => {
   const { api, seasons } = await reviveEdit(page);
@@ -205,7 +205,8 @@ test("edit_revived_by_a_reload_keeps_its_text_on_the_device_when_the_answer_is_o
   await openReadSheet(page);
   await openMyCardEditor(page, q(0), BODY.meQ0);
   await letFramesPass(page);
-  // 기기의 글만 본다. 다시 연 글쓰기에서 그 글을 볼 길은 명세에 없다(PM에게 물음)
+  // 고치던 글로 채우지 않는다(되살리는 것은 새로고침과 뒤로·앞으로뿐, Q3-479c A). 기기의 글은 지우지 않는다
+  await expect(paper(page), "서버 본문").toHaveValue(BODY.meQ0);
   await saved(page);
   expect(api.callsTo(PATCH)).toHaveLength(0);
 });
