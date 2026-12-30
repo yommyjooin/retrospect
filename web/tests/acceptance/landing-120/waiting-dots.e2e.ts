@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectHeld, holdApi, loadingDotGroups, viewportCenter, type DotGroup } from '../feedback-714/helpers';
 import { installApi } from '../flow-01c/fake-api';
-import { expectSeasonTab } from '../flow-01c/helpers';
+import { expectSeasonTab, kakaoLogin, nicknameField, phoneLoginFromLanding } from '../flow-01c/helpers';
 import { seedLoginMark } from '../login-mark';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });
@@ -72,6 +72,23 @@ test('marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_seas
 	await list.release();
 	await expectSeasonTab(page);
 });
+
+// 점은 다음 화면이 그려질 때까지만 있다. 로그인 시트(닉네임 짓기) 뒤 바탕에는 없다
+for (const way of ['phone', 'kakao'] as const) {
+	for (const marked of [false, true]) {
+		test(`no_dots_behind_the_nickname_step_after_${way}_login_${marked ? 'with' : 'without'}_the_mark`, async ({
+			page
+		}) => {
+			const api = await installApi(page, { isNewUser: true });
+			if (marked) await seedLoginMark(page);
+			await page.goto('/');
+			if (way === 'phone') await phoneLoginFromLanding(page, api);
+			else await kakaoLogin(page).click();
+			await expect(nicknameField(page)).toBeVisible();
+			expect(await loadingDotGroups(page)).toEqual([]);
+		});
+	}
+}
 
 test('unmarked_first_address_shows_no_dots', async ({ page }) => {
 	await installApi(page);

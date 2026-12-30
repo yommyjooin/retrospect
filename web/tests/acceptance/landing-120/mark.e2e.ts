@@ -364,6 +364,94 @@ test.describe('removing the mark', () => {
 	}
 });
 
+// #755(login-change-754.md, web-client-auth.md 2-2·2-4): 저장(쓰기)이 받은 401·409와 표시.
+// 표시는 이 탭의 로그인 상태를 따른다. 버리는 늦은 응답은 표시도 바꾸지 않는다
+test.describe('the mark follows what a write or a read learned about the session', () => {
+	const OTP = 'POST /me/delete/otp';
+	const askOtp = (p: Page) => p.getByRole('button', { name: /^인증번호 받기/ });
+
+	/** 로그인한 채 /more/delete의 "인증번호 받기"까지. 표시가 있다 */
+	async function readyToWrite(page: Page): Promise<void> {
+		await page.goto('/more/delete');
+		await expect(askOtp(page)).toBeEnabled();
+		await expectLoginMark(page, true, '누르기 전');
+	}
+
+	test('a_write_401_removes_the_mark', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true });
+		await readyToWrite(page);
+		api.on(OTP, (_c, a) => {
+			a.loggedIn = false;
+			return UNAUTHORIZED;
+		});
+		await askOtp(page).click();
+		await expect.poll(() => pathOf(page)).toBe('/');
+		await expectFirstScreen(page);
+		await expectLoginMark(page, false, '저장이 받은 401');
+	});
+
+	test('a_list_401_on_the_season_tab_removes_the_mark', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true });
+		const list = api.hold('GET /seasons');
+		await page.goto('/seasons');
+		await expect.poll(() => list.held).toBe(1);
+		await expectLoginMark(page, true, '목록을 받기 전');
+		api.loggedIn = false;
+		list.release(UNAUTHORIZED);
+		await expect.poll(() => pathOf(page)).toBe('/');
+		await expectFirstScreen(page);
+		await expectLoginMark(page, false, '읽기가 받은 401');
+	});
+
+	for (const [id, reply, kept] of [
+		['other_account', undefined, true],
+		['status_503', UNAVAILABLE, true],
+		['unauthorized', UNAUTHORIZED, false]
+	] as const) {
+		test(`a_write_refused_as_account_changed_then_check_${id}_${kept ? 'keeps' : 'removes'}_the_mark`, async ({
+			page
+		}) => {
+			const api = await installApi(page, { loggedIn: true });
+			await readyToWrite(page);
+			api.on(OTP, () => ({ status: 409, body: { error: 'account_changed' } }));
+			const other = { id: '7c1d2e3f-4a5b-4c6d-8e7f-901234567890', phone: '+8210****9999', login_method: 'phone' };
+			const me = api.hold(ME);
+			await askOtp(page).click();
+			await expect.poll(() => me.held).toBe(1);
+			expect(await loginMark(page), '확인이 끝나기 전').toBe(LOGIN_MARK_VALUE);
+			await releaseAndDrain(page, '/auth/me', () => me.release(reply ?? { status: 200, body: { user: other } }));
+			if (kept) {
+				if (id === 'other_account') await expect.poll(() => pathOf(page)).toBe('/seasons');
+				expect(await loginMark(page)).toBe(LOGIN_MARK_VALUE);
+			} else {
+				await expectLoginMark(page, false, '확인이 받은 401');
+			}
+		});
+	}
+
+	test('a_late_write_401_from_before_another_login_keeps_the_mark', async ({ context }) => {
+		const api = await installApi(context, { loggedIn: true, isNewUser: false });
+		const a = await context.newPage();
+		await readyToWrite(a);
+		const late = api.hold(OTP);
+		await askOtp(a).click();
+		await expect.poll(() => late.held).toBe(1);
+		const b = await context.newPage();
+		await b.goto('/more');
+		await expect(logoutRow(b)).toBeVisible();
+		await logoutFromMore(b);
+		await expect.poll(() => pathOf(a)).toBe('/');
+		await expectLoginMark(a, false, '다른 탭 로그아웃');
+		await phoneLoginFromLanding(b, api);
+		await expectSeasonTab(b);
+		await expectSeasonTab(a);
+		await expectLoginMark(a, true, '다시 로그인');
+		await releaseAndDrain(a, '/me/delete/otp', () => late.release(UNAUTHORIZED));
+		expect(await loginMark(a), '버린 401은 표시를 바꾸지 않는다').toBe(LOGIN_MARK_VALUE);
+		await expectSeasonTab(a);
+	});
+});
+
 test.describe('storage that cannot be used', () => {
 	const BROKEN = [
 		{

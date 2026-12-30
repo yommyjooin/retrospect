@@ -66,7 +66,7 @@
 | 24 | `scene` | `two_buttons_at_{320x568,390x844_double_text}_fold_the_picture_or_leave_it_whole_room`(모호한 점 5), `two_buttons_at_{320x480,390x720_double_text}_fold_the_picture_and_show_the_story`, 반례 `picture_and_caption_are_shown_and_story_is_not_seen_at_390x844` |
 | 25 | — | 이 브랜치에는 14세 줄과 처리방침 링크가 없다. 시험은 그것이 있어도 통과하게 썼다. 처리방침 브랜치와 합친 뒤 이 폴더를 다시 돌린다 |
 | 26 | `mark` | `without_the_mark_the_first_screen_is_shown_while_the_check_is_pending` |
-| 27 | `mark`, `waiting-dots` | 2의 시험(없는 것, 읽기, 탭 제목, 시즌 탭). 점 셋의 자리는 `marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list`, 바탕색은 `marked_first_address_waits_on_the_same_background_as_the_season_tab`에만 있다 |
+| 27 | `mark`, `waiting-dots` | 2의 시험(없는 것, 읽기, 탭 제목, 시즌 탭). 점 셋의 자리는 `marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list`, 바탕색은 `marked_first_address_waits_on_the_same_background_as_the_season_tab`에만 있다. 닉네임 짓기 시트 뒤에 점이 없는 것은 `no_dots_behind_the_nickname_step_after_{phone,kakao}_login_{with,without}_the_mark` |
 | 28 | `mark` | `with_the_mark_a_401_…`, `with_the_mark_a_check_failure_{cut,status_503}_…`, `with_the_mark_a_check_not_ended_in_20s_…` |
 | 29 | `mark` | `{phone,kakao}_login_writes_the_mark_for_{existing_account,new_account_before_naming}`, `logged_in_check_on_the_{season_tab,yard}_writes_the_mark`, `logged_in_check_writes_the_mark_even_when_the_profile_fails` |
 | 30 | `mark` | `logout_removes_the_mark`, `account_deletion_removes_the_mark`, `failed_logout_{status_503,cut}_keeps_the_mark`, `{logout,account_deletion}_in_another_tab_leaves_no_mark` |
@@ -87,6 +87,9 @@
 |---|---|
 | `401`로 로그인 전이 됨 → 표시를 지움(다른 주소) | `401_check_on_the_season_tab_removes_the_mark` |
 | 세션 확인 실패 → 표시를 바꾸지 않음(없으면 없는 채) | `failed_check_on_the_season_tab_does_not_write_the_mark` |
+| 저장·읽기의 `401`로 로그인 전이 됨 → 지움(#755) | `a_write_401_removes_the_mark`, `a_list_401_on_the_season_tab_removes_the_mark` |
+| `409 account_changed` 뒤의 세션 확인(#755) | `a_write_refused_as_account_changed_then_check_{other_account,status_503}_keeps_the_mark`, `…_unauthorized_removes_the_mark` |
+| 버리는 늦은 `401`은 표시를 바꾸지 않음(#755) | `a_late_write_401_from_before_another_login_keeps_the_mark` |
 | 모르는 값은 없음과 같다 | `unknown_mark_value_{false,one,empty,object,broken_json}_is_the_same_as_no_mark` |
 | 표시는 열릴 때 한 번 읽는다 | `changing_the_mark_after_opening_does_not_change_the_screen` |
 | 떠나는 중 × 그림 | `picture_press_only_replays_the_scene_while_leaving` |
@@ -115,9 +118,9 @@
 
 ## 결과 (2026-12-30, 로컬 chromium-390)
 
-- 구현 전 앱(기준 커밋 345e3621): 175개 가운데 164개 실패, 11개 통과. 실패의 까닭: 결과 전에 카카오 버튼이 없음, 그림과 네 문장이 없음, 표시를 적지 않음, 표시가 없어도 첫 화면 대신 바탕이 보임, 카카오 20초 제한이 없음. 통과한 11개는 앞 규칙과 같은 줄이다.
-- 버리는 참조 구현(레포 밖 사본): 175개를 3번 되풀이해 525개 통과. `/`와 로그인 시트를 쓰는 다른 시험 파일도 함께 통과했다.
-- 일부러 틀린 구현 38개 가운데 35개를 잡았다. 남은 셋: 문장 시각이 0.1초 다른 것 둘(0.3초까지 허용한다. 0.4초 다른 것은 잡는다), 20초 뒤 상태를 덜 지운 것 하나(밖에서 보이는 동작이 같다. 20초 뒤 늦은 응답으로 떠나는 구현은 잡는다).
+- 구현 전 앱(#755가 든 main을 합친 d3f2ee64): 185개 가운데 170개 실패, 15개 통과. 실패의 까닭: 결과 전에 카카오 버튼이 없음, 그림과 네 문장이 없음, 표시를 적지 않음, 표시가 없어도 첫 화면 대신 바탕이 보임, 카카오 20초 제한이 없음. 통과한 15개는 앞 규칙과 같은 줄이다.
+- 버리는 참조 구현(같은 커밋 위, 레포 밖 사본): 185개 통과. `login-change/`, `unnoticed-account-switch/`와 `/`, 로그인 시트를 쓰는 다른 시험 1734개도 통과했다(건너뜀 1).
+- 일부러 틀린 구현 43개 가운데 40개를 잡았다. 38개는 #755를 합치기 전, 표시와 #755 규칙의 5개는 합친 뒤에 돌렸다. 남은 셋: 문장 시각이 0.1초 다른 것 둘(0.3초까지 허용한다. 0.4초 다른 것은 잡는다), 20초 뒤 상태를 덜 지운 것 하나(밖에서 보이는 동작이 같다. 20초 뒤 늦은 응답으로 떠나는 구현은 잡는다).
 - WebKit에서는 아직 돌리지 않았다.
 
 ## 모호한 점
@@ -129,6 +132,8 @@
 5. 24와 25가 이 브랜치에서 부딪친다. 시안(`landing3.html`)에서 그림 자리를 재면(2026-12-30, Chromium) 14세 줄이 있을 때 320×568은 120, 390×844 글자 200%는 82라 접는다. 그 줄을 빼면 192와 190이라 두 배 그림(184)이 들어간다. 접는 규칙대로면 그 줄이 없는 빌드에서는 접지 않는다. 시험은 접거나, 그 줄이 없고 그림 자리가 168 이상이면 통과한다. 두 빌드 모두 접는 크기(320×480, 390×720 글자 200%)는 따로 엄격하게 본다. 접는 값도 둘이다: 명세 184, 시안의 재는 법 168(84의 두 배).
 6. 37의 "저장소를 막은 브라우저"에는 `window.localStorage`를 읽는 것부터 오류인 것이 있다. 지금 앱은 거기서 시작하지 못한다(세션 확인도 나가지 않는다). `storage_access_throws_…`가 본다.
 
-## #755(PR #834) 뒤에 볼 곳
+## #755(PR #834)와 닿는 곳
 
-이 브랜치에는 #755의 세션 규칙이 없다. #834를 합친 뒤 34, 35, 36, 40과 `login_in_another_tab_*`, `*_in_another_tab_leaves_no_mark`를 다시 돌린다. `login-change/`의 시험은 표시를 넣지 않고 `/`를 여는 곳이 있으면 첫 화면이 먼저 보인다.
+#755가 든 main을 합친 뒤 다시 봤다(2026-12-30). 34, 35, 36, 40과 표시의 적고 지우는 때는 `web-client-auth.md` 2-2, 2-4와 부딪히지 않는다. 표시는 이 탭의 로그인 상태를 따른다: 저장이 받은 `401`은 지우고, `409 account_changed`는 그 뒤의 세션 확인이 정하고, 버리는 늦은 `401`은 바꾸지 않는다.
+
+정하지 않은 줄 하나: 이미 로그인 전인 탭의 세션 확인이 또 `401`을 받을 때다(다른 탭이 로그인해 표시를 적은 바로 뒤 그 세션이 끊긴 경우). 상태가 바뀌지 않으므로 표시를 지우는지 명세에 없다. 시험하지 않는다.
