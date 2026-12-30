@@ -371,6 +371,36 @@ for (const [id, twoSent] of Object.entries(TWO_SENT)) {
       });
 }
 
+// 다른 답 요청이 아직 도는 동안 넘겨보기가 사라졌다. 넘겨보기의 기록이 빈 칸으로 남지 않는다
+for (const [how, close] of [
+  [
+    "close_button",
+    (page: Page) =>
+      readSheet(page)
+        .getByRole("button", { name: "닫기", exact: true })
+        .click(),
+  ],
+  ["back", browserBack],
+] as const)
+  test(`one_${how}_closes_the_read_sheet_left_after_the_flip_is_gone_while_another_answer_is_still_sending`, async ({
+    page,
+  }) => {
+    const { api, held } = await TWO_SENT.question_flip(page);
+    const url = page.url();
+    await sessionEnds(page, api, held[0]);
+    await expect(toastExactly(page, NEW.failed)).toBeVisible();
+    await expect(flipBack(page)).toHaveCount(0);
+    await expect(readSheet(page)).toBeVisible();
+    await expectNoAnswers(page);
+    await letFramesPass(page);
+    await close(page);
+    await expectOnlyYard(page, url);
+    // 요청이 끝나도 마당을 떠나거나 무엇이 열리지 않는다
+    await end(page, held[1], "cut");
+    await expectOnlyYard(page, url);
+    await expectOneBackLeaves(page);
+  });
+
 // 둘째의 글쓰기가 열린 채 보내는 중이면, 그것이 실패로 끝나도 글쓰기가 있으니 그대로다
 for (const e of SECOND_ENDS.slice(1))
   test(`unauthorized_of_the_first_answer_keeps_the_writer_that_is_still_sending_and_the_sheet_after_it_ends_with_${e.id}`, async ({
