@@ -330,8 +330,12 @@ for (const away of AWAY) {
       await expectNoWriter(page);
       await expect(retryToast(page), "토스트도 없다").toHaveCount(0);
       y.gate.fail(null);
+      // 실패 뒤 세션 확인 같은 다음 요청까지 끝난 뒤, 창이 닫혀 토스트가 보일 수 있을 때 다시 본다
+      await settle(page, y.tracker);
       await away.back(page, y);
+      await letFramesPass(page);
       await expectNoWriter(page);
+      await expect(retryToast(page), "토스트도 없다").toHaveCount(0);
       // 다음에 누르면 연다
       await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
       await line(page).click();

@@ -1,5 +1,5 @@
 // 줄과 계정(#871 10-10 문장 17, "기다리는 사이 로그인이 풀림·다른 계정이 됨", #755 X-Account, web-client-auth.md 세션 세대).
-import { settle } from "../auth-late-check/helpers";
+import { holdNext, settle } from "../auth-late-check/helpers";
 import { letFramesPass } from "../invite-card/card-device";
 import {
   A,
@@ -176,3 +176,56 @@ test("another_account_that_did_not_join_has_no_line", async ({ context }) => {
   await expectNoWriter(t.a);
   await expectNoLine(t.a);
 });
+
+/** 기기에 남은 B의 쓰던 글. 이 탭은 A로 안다 */
+const TEXT_OF_B = "다른 계정이 이 질문에 쓰던 글";
+for (const way of ["press", "forward"] as const) {
+  for (const real of ["another_account", "this_account"] as const) {
+    test(`text_of_another_account_on_this_device_is_not_shown_and_the_check_decides__${way}__${real}`, async ({
+      context,
+      seen,
+    }) => {
+      const t = await openTabs(context, season());
+      await openYard(t);
+      await skipKeepsake(t.a);
+      if (way === "forward") {
+        await line(t.a).click();
+        await expect(paper(t.a)).toBeEditable();
+        await t.a.evaluate(() => history.back());
+        await expectNoWriter(t.a);
+      }
+      t.world.become(B);
+      await t.b.goto(YARD);
+      await expect(tree(t.b)).toBeVisible();
+      await skipKeepsake(t.b);
+      await line(t.b).click();
+      await paper(t.b).fill(TEXT_OF_B);
+      await expect.poll(() => deviceText(t.b)).toContain(TEXT_OF_B);
+      await t.b.goto("about:blank");
+      await t.a.bringToFront();
+      if (real === "this_account") t.world.become(A);
+      const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
+      if (way === "press") await line(t.a).click();
+      else await t.a.evaluate(() => history.forward());
+      await check.arrived;
+      await letFramesPass(t.a);
+      await expectNoWriter(t.a);
+      expect(await deviceText(t.a)).toContain(TEXT_OF_B);
+      check.release();
+      if (real === "another_account") {
+        await settle(t.a, t.tracker);
+        await letFramesPass(t.a);
+        await expect(tree(t.a)).toBeVisible();
+        await expectNoWriter(t.a);
+        expect(await deviceText(t.a)).toContain(TEXT_OF_B);
+      } else {
+        await expect(paper(t.a)).toBeEditable();
+        await expect(paper(t.a)).toHaveValue("");
+        await expect
+          .poll(() => deviceText(t.a))
+          .not.toContain(TEXT_OF_B);
+      }
+      expect(seen.writes).toEqual([]);
+    });
+  }
+}

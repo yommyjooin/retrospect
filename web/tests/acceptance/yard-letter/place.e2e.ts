@@ -303,3 +303,71 @@ async function apart(page: Page, text: Locator): Promise<Look["box"]> {
   expect(overlap(m.bubble, m.me), "말풍선과 줄이 겹치지 않는다").toBe(false);
   return m.me;
 }
+
+/** 장면: 트리 버튼을 담은 상자 가운데 큰 그림(canvas·svg·img)이 든 가장 가까운 것. 그 그림들의 보이는 자리를 돌려준다 */
+async function sceneOf(page: Page): Promise<Rect[]> {
+  return whenStill(anyTree(page), (tree) => {
+    const clipped = (n: Element) => {
+      const r = n.getBoundingClientRect();
+      let [x1, y1, x2, y2] = [r.left, r.top, r.right, r.bottom];
+      for (let p = n.parentElement; p; p = p.parentElement) {
+        if (getComputedStyle(p).overflowY === "visible") continue;
+        const b = p.getBoundingClientRect();
+        x1 = Math.max(x1, b.left);
+        y1 = Math.max(y1, b.top);
+        x2 = Math.min(x2, b.right);
+        y2 = Math.min(y2, b.bottom);
+      }
+      return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    };
+    for (let box = tree.parentElement; box; box = box.parentElement) {
+      const big = Array.from(box.querySelectorAll("canvas, svg, img"))
+        .filter((n) => n.checkVisibility())
+        .map(clipped)
+        .filter((r) => r.w > innerWidth / 2 && r.h > innerHeight / 4);
+      if (big.length > 0) return big;
+    }
+    throw new Error("장면 그림이 없다");
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 600],
+] as const) {
+  for (const n of [8, 40]) {
+    test(`line_is_below_the_scene_and_never_over_it__${width}x${height}__${n}_people`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const y = await openYard(page, { seeds: crowdSeeds(n) });
+      const early = await sceneOf(page);
+      await letNoticesPass(page, y);
+      const me = await expectGoodPlace(page);
+      const scene = await sceneOf(page);
+      for (const r of [...early, ...scene]) {
+        expect(overlap(r, me), "줄과 장면이 겹친다").toBe(false);
+        expect(r.y + r.h, "줄은 장면 아래다").toBeLessThanOrEqual(me.y + 0.5);
+      }
+      // 장면이 줄어도 그 안의 사람과 팻말은 잘리지 않는다
+      const bottom = Math.max(...scene.map((r) => r.y + r.h));
+      const inside = [
+        ...[ME, ...CROWD].map((name) =>
+          page.getByRole("button", {
+            name: new RegExp(`^${name}\\s*(\\(나\\))?$`),
+          }),
+        ),
+        ...(n === 40 ? [crowdSign(page)] : []),
+      ];
+      let seen = 0;
+      for (const l of inside) {
+        if ((await l.count()) === 0) continue;
+        const b = await l.boundingBox();
+        if (!b) throw new Error("사람이나 팻말의 상자가 없다");
+        seen += 1;
+        expect(b.y + b.height).toBeLessThanOrEqual(bottom + 0.5);
+      }
+      expect(seen).toBeGreaterThanOrEqual(n === 40 ? 7 : 8);
+    });
+  }
+}
