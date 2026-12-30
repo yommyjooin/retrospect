@@ -1,7 +1,7 @@
 // 웹 첫 주소의 우체통 장면·로그인 버튼·로그인 표시(#120)의 손잡이. 명세: docs/design/flows/landing-120.md.
 // 셀렉터는 역할·접근 가능한 이름·확정 문구만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 가짜 API는 ../flow-01c/fake-api.ts를 그대로 쓴다. 차례는 응답을 붙잡았다 놓아 만든다(api.hold).
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 import { installClock } from '../clock';
 import { API_ORIGIN, type FakeApi, type Reply } from '../flow-01c/fake-api';
 import { KAKAO_FAILED, LOGIN_LINE_FOR_CREATE, codeLink, dialog, exactly } from '../flow-01c/helpers';
@@ -74,15 +74,24 @@ export async function drain(page: Page): Promise<void> {
 	}
 }
 
-/** release를 부르고, 그 경로의 응답(또는 끊김)이 페이지에 닿은 뒤 뒷일이 끝날 때까지 기다린다 */
+/** 요청이 끝날 때까지(응답을 다 받음, 끊김, 앱이 그만둠). 이미 끝났으면 바로 돌아온다 */
+async function requestEnd(r: Request): Promise<void> {
+	const res = await r.response();
+	await res?.finished();
+}
+
+/**
+ * release를 부르고, 그 경로의 요청이 끝난 뒤 뒷일이 끝날 때까지 기다린다.
+ * 끝난 사건(requestfinished, requestfailed)을 기다리지 않는다: 화면을 닫아 앱이 요청을 그만두면 그 사건이 듣기 전에 지나간다.
+ * 붙잡은 요청의 끝을 본다. 아직 나가지 않은 요청이면(release 뒤에 이어지는 요청) 나갈 때부터 본다
+ */
 export async function releaseAndDrain(page: Page, path: string, release: () => void): Promise<void> {
 	const url = `${API_ORIGIN}${path}`;
-	const ended = Promise.race([
-		page.waitForEvent('requestfinished', { predicate: (r) => r.url() === url && r.method() !== 'OPTIONS' }),
-		page.waitForEvent('requestfailed', { predicate: (r) => r.url() === url && r.method() !== 'OPTIONS' })
-	]);
+	const wanted = (r: Request) => r.url() === url && r.method() !== 'OPTIONS';
+	const sent = (await page.requests()).filter(wanted);
+	const next = sent.length === 0 ? page.waitForRequest(wanted) : undefined;
 	release();
-	await ended;
+	await Promise.all([...sent, ...(next ? [await next] : [])].map(requestEnd));
 	await drain(page);
 }
 
