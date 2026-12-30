@@ -2229,13 +2229,16 @@
 	}
 
 	/**
-	 * 답 요청이 끝났다. 그사이 401로 로그인이 꺼졌는데 지킬 답 글이 없으면(글쓰기가 닫혔고 다른 답 요청도 없음) 열린 시트·넘겨보기와 그 기록을 걷는다
-	 * (계약 13 ②: 401을 받은 그 요청 자신은 "도는 중"에 세지 않는다). 로그인 시트와 쓰던 질문 글은 그대로다
+	 * 답 요청이 끝났다(성공·실패·버린 늦은 결과 모두). 그사이 401로 로그인이 꺼졌고 글쓰기가 닫혀 있으면 열린 시트·넘겨보기와 그 기록을 걷는다
+	 * (계약 13 ②: 401을 받은 그 요청 자신은 "도는 중"에 세지 않는다). 다른 답 요청이 아직 돌면 시트는 두고, 그릴 수 없게 된 넘겨보기의 기록만 걷는다
+	 * (남으면 ×·뒤로의 첫 누름이 헛돈다). 그사이 다시 로그인했으면 새 로그인의 화면이라 손대지 않는다. 로그인 시트와 쓰던 질문 글은 그대로다
 	 */
 	function closeAfterAnswer() {
-		if (!alive || auth.status !== 'out' || holdsAnswer()) return;
+		if (!alive || auth.status !== 'out' || writerOpen) return;
 		if (page.state.login !== undefined || (contributeOpen && listTyped())) return;
-		if (page.state.sheet !== undefined || page.state.flip !== undefined) closeForLogout();
+		if (inFlight > 0) {
+			if (page.state.flip !== undefined) goBack(1);
+		} else if (page.state.sheet !== undefined || page.state.flip !== undefined) closeForLogout();
 	}
 
 	async function sendInner(h: Send) {
