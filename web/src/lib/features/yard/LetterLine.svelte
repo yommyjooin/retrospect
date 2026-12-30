@@ -40,16 +40,17 @@
 		overflow: hidden;
 		background: var(--paper);
 		color: var(--ink);
-		box-shadow: var(--shadow);
 		text-align: left;
 		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
 	}
-	/* 눌린 모양: 자리는 그대로 두고 바탕과 그림자만 바꾼다 */
-	.line:active,
+	/* 눌러서 여는 카드는 그림자가 없고 누르는 동안 2px 내려앉는다(system.md 3절). 기다리는 동안은 자리를 두고 바탕만 바꾼다 */
+	.line:active {
+		transform: translateY(var(--btn-press-y));
+		box-shadow: var(--shadow-press);
+	}
 	.line[aria-busy='true'] {
 		background: var(--paper2);
-		box-shadow: var(--shadow-press);
 	}
 	.line:focus-visible {
 		outline: 3px dashed var(--cta);
