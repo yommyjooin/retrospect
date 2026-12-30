@@ -40,6 +40,9 @@ import {
   appendText,
   browserBack,
   closeRead,
+  discardConfirm,
+  discardSheet,
+  expectChanged,
   expectReadMode,
   leaveIn,
   paper,
@@ -332,4 +335,123 @@ test.describe("coming back touches only the row I left (07)", () => {
     for (const x of [q(0), q(1), q(2)]) await expectRow(page, x, false);
     await expect(myCards(page)).toHaveCount(0);
   });
+});
+
+test.describe("read mode brought back by the browser history (07 펼침 표, 03 되살리는 것은 새로고침과 뒤로·앞으로)", () => {
+  const forward = (page: Page) => page.evaluate(() => history.forward());
+  const CLOSE = {
+    close_button: (page: Page) => closeRead(page).click(),
+    browser_back: browserBack,
+  } as const;
+  const HOWS = ["close_button", "browser_back"] as const;
+
+  /** 글쓰기가 닫히고 읽기 시트, 줄은 펼친 채, 초점은 이 카드 */
+  async function expectOnCard(page: Page, x: Question, body: string) {
+    await expect(writer(page), "글쓰기가 닫힘").toHaveCount(0);
+    await expect(readSheet(page)).toBeVisible();
+    await expectRow(page, x, true);
+    await expect(myCardWith(page, body)).toBeVisible();
+    await settled(readSheet(page));
+    await expect
+      .poll(() => focusIsIn(myCardWith(page, body)), {
+        message: "초점은 이 내 답 카드",
+      })
+      .toBe(true);
+  }
+
+  for (const how of HOWS) {
+    test(`read_mode_reopened_by_forward_and_closed_by_${how}_returns_to_the_unfolded_row_with_focus_on_my_card`, async ({
+      page,
+    }) => {
+      await openSheet(page);
+      await openAndCloseCard(page, q(0), BODY.meQ0);
+      await forward(page);
+      await expectReadMode(page, BODY.meQ0);
+      await CLOSE[how](page);
+      await expectOnCard(page, q(0), BODY.meQ0);
+    });
+  }
+
+  test("read_mode_of_my_second_answer_reopened_by_forward_returns_the_focus_to_that_second_card", async ({
+    page,
+  }) => {
+    await openSheet(page, twoOnQ0());
+    await openAndCloseCard(page, q(0), LATER);
+    await forward(page);
+    await expectReadMode(page, LATER);
+    await closeRead(page).click();
+    await expectOnCard(page, q(0), LATER);
+  });
+
+  test("going_forward_and_closing_again_and_again_always_returns_the_focus_to_my_card", async ({
+    page,
+  }) => {
+    await openSheet(page);
+    await openAndCloseCard(page, q(0), BODY.meQ0);
+    for (const how of HOWS) {
+      await forward(page);
+      await expectReadMode(page, BODY.meQ0);
+      await CLOSE[how](page);
+      await expectOnCard(page, q(0), BODY.meQ0);
+    }
+  });
+
+  for (const how of HOWS) {
+    test(`after_jumping_back_two_entries_while_editing_and_leaving_the_edit_closing_read_mode_by_${how}_returns_the_focus_to_my_card`, async ({
+      page,
+    }) => {
+      const api = await openSheet(page);
+      await openCard(page, q(0), BODY.meQ0);
+      await tapToEdit(page);
+      await appendText(page, " 그리고 하나 더");
+      await expectChanged(page, `${BODY.meQ0} 그리고 하나 더`);
+      await page.evaluate(() => history.go(-2));
+      await expect(discardSheet(page), "묻는다").toBeVisible();
+      await discardConfirm(page).click();
+      await expectReadMode(page, BODY.meQ0);
+      await CLOSE[how](page);
+      await expectOnCard(page, q(0), BODY.meQ0);
+      expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(0);
+    });
+  }
+
+  // 아래 두 길: PM 판단 12-30. 읽기가 어떻게 열렸든 닫으면 그 답의 줄은 펼친 채, 초점은 그 카드
+  for (const c of [
+    { name: "my_answer", seeds: standardSeeds, body: BODY.meQ0 },
+    { name: "my_second_answer", seeds: twoOnQ0, body: LATER },
+  ]) {
+    for (const how of HOWS) {
+      test(`read_mode_of_${c.name}_reloaded_and_closed_by_${how}_returns_to_the_unfolded_row_with_focus_on_that_card`, async ({
+        page,
+      }) => {
+        await openSheet(page, c.seeds());
+        await openCard(page, q(0), c.body);
+        await page.reload();
+        await expectReadMode(page, c.body);
+        await CLOSE[how](page);
+        await expectOnCard(page, q(0), c.body);
+      });
+    }
+  }
+
+  for (const how of HOWS) {
+    test(`read_mode_reopened_by_going_forward_twice_from_the_yard_and_closed_by_${how}_returns_to_the_unfolded_row_with_focus_on_my_card`, async ({
+      page,
+    }) => {
+      await openSheet(page);
+      await openAndCloseCard(page, q(0), BODY.meQ0);
+      await browserBack(page);
+      await expect(readSheet(page)).toHaveCount(0);
+      await expect(readTree(page)).toBeVisible();
+      await forward(page);
+      await expect(readSheet(page)).toBeVisible();
+      await settled(readSheet(page));
+      // 시트를 닫았다 연 것이라 여기서는 되돌릴 줄이 없다
+      await expectRow(page, q(0), false);
+      await forward(page);
+      await expectReadMode(page, BODY.meQ0);
+      await CLOSE[how](page);
+      await expectOnCard(page, q(0), BODY.meQ0);
+    });
+  }
 });

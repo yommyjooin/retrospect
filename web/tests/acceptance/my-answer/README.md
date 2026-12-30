@@ -403,3 +403,6 @@ acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 
 | 구역 접힘 기억: 공개일 질문에서 돌아와도 접은 "오늘"은 접힌 채 | `closing_my_reveal_question_answer_keeps_the_today_group_folded` |
 | 03 "남긴 뒤 가는 곳": 초점은 새 내 답 카드(앞서 읽은 카드가 아님) | `a_new_answer_after_reading_my_other_answer_gets_the_focus_on_its_own_card` |
 | 되돌리기는 돌아온 때 한 번만: 시트를 닫았다 열면 되돌릴 줄이 없다 | `closing_and_reopening_the_sheet_brings_no_row_back` |
+| 앞으로 가기로 되살린 내 답 읽기도(03 "되살리는 것은 새로고침과 뒤로·앞으로") 남기지 않고 닫으면 줄은 펼친 채, 초점은 그 카드(QA 2차) | `read_mode_reopened_by_forward_and_closed_by_{close_button,browser_back}_…`, `read_mode_of_my_second_answer_reopened_by_forward_…`, `going_forward_and_closing_again_and_again_…` |
+| 고치는 중 기록 두 칸을 한 번에 뒤로 → 나가기 확인 시트 → 내 답 읽기 → 닫기도 같다(QA 2차) | `after_jumping_back_two_entries_while_editing_and_leaving_the_edit_closing_read_mode_by_{close_button,browser_back}_…` |
+| 읽기가 어떻게 열렸든(새로고침, 마당에서 앞으로 두 번) 닫으면 그 답의 줄은 펼친 채, 초점은 그 카드. 시트를 닫았다 열면 되돌릴 줄이 없는 것은 그대로(PM 12-30) | `read_mode_of_{my_answer,my_second_answer}_reloaded_and_closed_by_{close_button,browser_back}_…`, `read_mode_reopened_by_going_forward_twice_from_the_yard_and_closed_by_{close_button,browser_back}_…` |
