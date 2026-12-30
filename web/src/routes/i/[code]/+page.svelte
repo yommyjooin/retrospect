@@ -301,8 +301,8 @@
 		const init = await prepareWriter(q.id, own ? 'read' : 'new', null, alive);
 		if (!init || !alive()) return;
 		letterSeen = false;
-		applyWriter({ ...init, letter: true });
-		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: { ...writerState(q.id, init.view, init.mine?.id), letter: auth.userId ?? '' } }));
+		applyWriter({ ...init, letter: auth.userId ?? '' });
+		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view, init.mine?.id) }));
 	}
 
 	function cancelLetterToast() {
@@ -319,11 +319,6 @@
 
 	/** 봉투 줄에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
 	let letterSeen = false;
-	/** 새로고침으로 되살아난 봉투 줄의 새 답 기록(질문 id). 다시 여는 것이지 앞으로 가기가 아니다 */
-	let reloadedLetter = untrack(() => (page.state.writer?.letter !== undefined ? page.state.writer.questionId : null));
-	/** 봉투 줄의 기록에 새로 들어온다(새로고침, 닫은 뒤 앞으로 가기). 열지 말지는 그때 한 번만 정한다: 닫는 중에 다시 정해 기록을 두 번 돌리지 않는다 */
-	let letterArriving = untrack(() => reloadedLetter !== null);
-
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
@@ -1087,8 +1082,8 @@
 		temp: boolean;
 		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
 		loaded: boolean;
-		/** 마당 아래 봉투 줄에서 열었다(#871) */
-		letter?: boolean;
+		/** 마당 아래 봉투 줄에서 열었다(#871): 연 계정. 이 글쓰기의 모든 기록이 이어받는다(`writerState`) */
+		letter?: string;
 	};
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
@@ -1126,7 +1121,8 @@
 	/** 글쓰기 기록. 내 답 읽기·고치기는 어느 답인지도 싣는다: 새로고침·앞으로 가기가 같은 답을 연다(한 질문에 내 답이 둘 이상일 때, #870) */
 	const writerState = (questionId: string, view: WriterView, answerId: string | undefined) => ({
 		questionId,
-		...(view === 'new' ? {} : { view, answerId })
+		...(view === 'new' ? {} : { view, answerId }),
+		...(writer?.question.id === questionId && writer.letter !== undefined ? { letter: writer.letter } : {})
 	});
 
 	/**
@@ -1638,7 +1634,7 @@
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
 		void replaceLayer((s) => ({ ...s, writer: writerState(qid, 'read', init.mine?.id) }));
-		applyWriter(init);
+		applyWriter({ ...init, letter: writer.letter });
 	}
 
 	// 글쓰기 기록과 준비한 글이 어긋나면(새로고침·앞으로 가기·뒤로 가기) 다시 준비한다. 답을 다 받은 뒤(view yard)에만.
@@ -1658,8 +1654,7 @@
 				// 봉투 줄에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
 				if (restacking === 0 && !recording && letterSeen) {
 					letterSeen = false;
-					letterArriving = true;
-					if (writer?.letter === true) writer = null;
+					if (writer?.letter !== undefined) writer = null;
 					void focusAfterLetter();
 				}
 			});
@@ -1669,41 +1664,56 @@
 		const undone = stateView === 'edit' && writer?.view === 'read';
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
-			if (w.letter !== undefined) [letterSeen, letterArriving] = [true, false];
+			if (w.letter !== undefined) letterSeen = true;
 			return;
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		// 봉투 줄의 기록이 열지 않을 때는 돌아간다(#871): 연 계정과 지금 계정이 다르다, 또는 남긴 뒤 앞으로 가기다(그 질문에 내 답이 있는 새 답 기록).
-		// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(그때는 조건이 거짓이라 새 답 쓰기가 열린다). 새로고침으로 다시 여는 것은 앞으로 가기가 아니다
-		if (w.letter !== undefined && letterArriving) {
-			letterArriving = false;
-			const reload = reloadedLetter === qid;
-			reloadedLetter = null;
-			const gone = untrack(
-				() =>
-					(auth.userId !== null && w.letter !== '' && w.letter !== auth.userId) ||
-					(!reload && w.view === undefined && myAnswers.some((a) => a.questionId === qid))
-			);
-			if (gone) {
-				history.back();
+		// 봉투 줄의 기록을 열지 않고 마당으로 돌아가는 때(#871). 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다
+		if (w.letter !== undefined) {
+			// 연 계정과 지금 계정이 다르다
+			if (untrack(() => auth.userId !== null && w.letter !== '' && w.letter !== auth.userId)) {
+				untrack(backToYard);
+				return;
+			}
+			// 새 답 기록인데 그 질문에 내 답이 있다: 이 계정의 새 답 글이 기기에 남아 있을 때만 연다. 남기기가 성공하면 그 글은 지워진다.
+			// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(새 답 쓰기가 열린다)
+			if (w.view === undefined && untrack(() => myAnswers.some((a) => a.questionId === qid))) {
+				void untrack(() => hasNewDraft(qid)).then((has) => {
+					if (page.state.writer !== w) return;
+					if (has) reopenWriter(qid, stateView, w.answerId);
+					else backToYard();
+				});
 				return;
 			}
 		}
-		void prepareWriter(qid, stateView, w.answerId).then((init) => {
+		reopenWriter(qid, stateView, w.answerId);
+	});
+
+	/** 이 계정(또는 주인 없는)의 빈 글이 아닌 새 답 글이 기기에 있다. 닫힌 시즌은 그 글을 보이지 않으므로 없는 것이다 */
+	async function hasNewDraft(questionId: string): Promise<boolean> {
+		if (!season || season.closed) return false;
+		const d = await (await drafts()).load({ code: season.code, questionId });
+		return d !== null && !isBlankAnswer(d.body) && (d.ownerUserId === null || d.ownerUserId === auth.userId);
+	}
+
+	/** 기록의 모양대로 글쓰기를 다시 준비해 연다 */
+	function reopenWriter(qid: string, stateView: WriterView, answerId: string | undefined) {
+		void prepareWriter(qid, stateView, answerId).then((init) => {
 			const cur = page.state.writer;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
 			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
+			const opened = cur.letter !== undefined ? { ...init, letter: cur.letter } : init;
 			if (init.view === 'edit' && !init.loaded && init.body === init.base) {
-				applyWriter({ ...init, view: 'read' });
+				applyWriter({ ...opened, view: 'read' });
 				return;
 			}
 			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
 			if (cur.letter !== undefined) letterSeen = true;
-			applyWriter(cur.letter !== undefined ? { ...init, letter: true } : init);
+			applyWriter(opened);
 		});
-	});
+	}
 
 	/** 봉투 줄에서 연 글쓰기가 닫혔다: 초점은 줄, 줄이 없어졌으면 마당의 첫 단추. 닫은 쪽이 다른 곳에 두었으면 건드리지 않는다 */
 	async function focusAfterLetter() {
@@ -2014,7 +2024,7 @@
 	function backToSheet() {
 		// 시트가 없으면(브라우저 뒤로를 여러 번 눌러 마당까지 갔다가 고치기가 다시 쌓은 글쓰기 `reenterEdit`) 글쓰기 층만 닫는다
 		const st = stackOf(page.state);
-		goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
+		if (!unwinding) goBack(popsAbove(st, 'sheet') ?? popsBelow(st, 'writer'));
 	}
 
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */

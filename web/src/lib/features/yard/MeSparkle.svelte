@@ -1,12 +1,25 @@
-<!-- 공개 후 마당에서 남긴 뒤 내 얼굴 장식이 한 번 반짝인다(#871 10-10). 그림만이다. CSS 한 번 돌고 사라진다(타이머 없음) -->
-<div class="sparkle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<!-- 공개 후 마당에서 남긴 뒤 내 얼굴 장식이 한 번 반짝인다(#871 10-10). 그림만이다.
+     공개 전 마당(Yard.svelte)처럼 정한 시간(SPARKLE_MS) 뒤에 걷는다. 움직임 줄이기는 모든 애니메이션을 끄므로(global.css) CSS로는 사라지지 않는다 -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { SPARKLE_MS } from './sparkle';
+
+	let shown = $state(true);
+	onMount(() => {
+		const id = setTimeout(() => (shown = false), SPARKLE_MS);
+		return () => clearTimeout(id);
+	});
+</script>
+
+{#if shown}
+	<div class="sparkle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+{/if}
 
 <style>
 	.sparkle {
 		position: absolute;
 		inset: -6px;
 		pointer-events: none;
-		animation: gone 1.5s steps(1, end) forwards;
 	}
 	i {
 		position: absolute;
@@ -34,11 +47,6 @@
 		right: 6px;
 		bottom: 8px;
 		animation-delay: 375ms;
-	}
-	@keyframes gone {
-		to {
-			visibility: hidden;
-		}
 	}
 	@keyframes twinkle {
 		to {
