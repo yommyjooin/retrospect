@@ -23,7 +23,12 @@ import {
   unfold,
   unfoldPerson,
 } from "../flow-03/helpers";
-import { flipBack } from "../flow-03-flip/helpers";
+import { flipBack, flipToAnswerOf } from "../flow-03-flip/helpers";
+import { commentItem, hideIn, installHanmadi } from "../hanmadi/helpers";
+import { endSession, watchArrivals } from "../hanmadi/request-results";
+import { C, withMineOnMyAnswer } from "../hanmadi/scenarios";
+import { loginByPhone } from "../auth-late-check/helpers";
+import * as world from "../login-change/helpers";
 import { openDeleteWindow } from "../madang-delete/fixtures";
 import {
   browserBack,
@@ -57,6 +62,7 @@ import {
   letFramesPass,
   paper,
   questionSheet,
+  willTell,
   wireEach,
   writer,
   type HeldAnswer,
@@ -67,7 +73,9 @@ import {
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const OTHER = "다른 답에 이어 쓰던 귤 이야기";
+const THIRD = "기다리는 동안 새로 쓴 난로 이야기";
 
+const pathOf = (url: string) => new URL(url).pathname;
 const sent = (held: HeldAnswer[], n: number) =>
   expect.poll(() => held.length, "나간 답 요청").toBe(n);
 
@@ -309,7 +317,8 @@ test("own_unauthorized_of_save_edit_after_back_keeps_the_writer_its_text_and_the
 });
 
 // ----- 3. 답 요청 둘이 도는 중 하나가 401 -----
-// 둘째의 토스트는 보지 않는다: 로그인이 풀린 뒤의 응답을 알리는지는 명세가 갈린다(README)
+// 알림은 로그인을 끈 요청의 실패 문장 하나다. 그 뒤에 온 결과는 무엇이든 알리지 않는다:
+// "보낼 때와 응답이 온 때의 로그인이 다르면 토스트도 이동도 없다"(03-answer.md "보내는 중의 뒤로", login-change-754.md "응답 규칙")
 
 const SECOND_ENDS: { id: string; outcome: Outcome }[] = [
   { id: "success", outcome: "processed" },
@@ -356,6 +365,7 @@ for (const [id, twoSent] of Object.entries(TWO_SENT)) {
         // 로그인이 풀리면 남의 답을 두지 않는다. 그래서 넘겨보기 아래의 읽기 시트가 남는지 본다
         const open =
           id === "question_flip" ? readSheet(page) : questionSheet(page);
+        const told = await willTell(page, NEW.failed);
         await sessionEnds(page, api, held[first]);
         await expect(toastExactly(page, NEW.failed)).toBeVisible();
         await letFramesPass(page);
@@ -363,8 +373,15 @@ for (const [id, twoSent] of Object.entries(TWO_SENT)) {
         await expectNoAnswers(page);
         await expect(loginSheet(page)).toHaveCount(0);
         await expect(loginDialog(page)).toHaveCount(0);
+        // 첫 토스트가 사라진 뒤에 끝낸다. 같은 문장이 한 번 더 나오면 보인다
+        await page.mouse.move(1, 1);
+        await expect(toastExactly(page, NEW.failed)).toHaveCount(0);
+        await expect(open, "토스트가 사라져도 그대로").toBeVisible();
         await end(page, held[last], e.outcome);
         await expectOnlyYard(page, url);
+        expect(await told.seen(), "알림은 이 문장 하나, 한 번").toEqual([
+          [NEW.failed],
+        ]);
         await expectNoAnswers(page);
         expect(held, "다시 보내지 않는다").toHaveLength(2);
         await expectOneBackLeaves(page);
@@ -432,7 +449,11 @@ for (const e of SECOND_ENDS.slice(1))
 // 공개 전 고치기는 late-results late_unauthorized_of_…_leaves_the_edit_of_another_answer_…이 본다
 
 /** 글쓰기, 적던 글, 그 아래 시트, 주소, 기록이 그대로이고 저절로 열린 시트가 없다 */
-async function expectKept(page: Page, act: () => Promise<void>): Promise<void> {
+async function expectKept(
+  page: Page,
+  act: () => Promise<void>,
+  text = OTHER,
+): Promise<void> {
   const shape = async () => ({
     url: page.url(),
     steps: await page.evaluate(() => history.length),
@@ -441,11 +462,11 @@ async function expectKept(page: Page, act: () => Promise<void>): Promise<void> {
   const at = await shape();
   await act();
   await letFramesPass(page);
-  await expect(paper(page)).toHaveValue(OTHER);
+  await expect(paper(page)).toHaveValue(text);
   await expect(paper(page)).toBeEditable();
   await expect(discardSheet(page)).toHaveCount(0);
   expect(await shape()).toEqual(at);
-  expect(await deviceHas(page, OTHER), "글이 기기에 있다").toBe(true);
+  expect(await deviceHas(page, text), "글이 기기에 있다").toBe(true);
 }
 
 for (const w of ["new_answer", "edit"] as const) {
@@ -484,4 +505,163 @@ for (const w of ["new_answer", "edit"] as const) {
     for (const body of [BODY.garamQ0, BODY.skyQ0])
       expect(dom, "남의 답 본문이 없다").not.toContain(body);
   });
+}
+
+// ----- 5. 답 요청이 도는 동안 답 요청이 아닌 요청이 401 -----
+// 남기기가 도는 중이면 화면을 옮기거나 시트를 닫지 않는다(web-client-auth.md 2-2의 13, 07-after-reveal.md "한마디 요청 결과" `401` 줄).
+// 답 요청이 끝났을 때 글쓰기가 없으면 닫는다(PM 판단 12-30). 로그인을 끈 것이 답 요청이 아니니 알림은 하나도 없다
+
+/** 이 탭의 세션 확인만 401이다. 다른 탭의 로그인 알림을 받으면 다시 확인한다 */
+async function sessionCheckRefused(t: world.Tabs): Promise<void> {
+  await t.a.route("**/auth/me", (route) =>
+    route.fulfill({
+      status: 401,
+      headers: {
+        "access-control-allow-origin":
+          route.request().headers()["origin"] ?? "*",
+        "access-control-allow-credentials": "true",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ error: "unauthorized" }),
+    }),
+  );
+  const refused = t.a.waitForResponse(
+    (r) => pathOf(r.url()) === "/auth/me" && r.status() === 401,
+  );
+  world.endSessionOnServer(t);
+  await t.b.goto("/");
+  await loginByPhone(t.b);
+  await t.a.bringToFront();
+  await (await refused).finished();
+}
+
+/** 두 탭의 가짜 서버에서 새 답 n개를 보내고 모두 뒤로 닫았다. 질문 시트가 열려 있다 */
+async function sentInTabs(t: world.Tabs, n: 1 | 2): Promise<HeldAnswer[]> {
+  await world.openYard(t);
+  const held = await wireEach(t.a);
+  for (const [i, body] of [NEW_BODY, OTHER].slice(0, n).entries()) {
+    await world.write(t.a, i, body);
+    await world.leaveButton(t.a).click();
+    await sent(held, i + 1);
+    await browserBack(t.a);
+    await expect(world.paper(t.a)).toHaveCount(0);
+    await expect(world.yardSheet(t.a)).toBeVisible();
+  }
+  return held;
+}
+
+for (const e of SECOND_ENDS) {
+  test(`unauthorized_of_a_session_check_leaves_the_question_sheet_open_until_the_answer_ends_with_${e.id}`, async ({
+    context,
+  }) => {
+    const t = await world.openTabs(context, { loggedIn: world.A });
+    const held = await sentInTabs(t, 1);
+    const url = t.a.url();
+    const told = await willTell(t.a, NEW.failed);
+    await sessionCheckRefused(t);
+    await letFramesPass(t.a);
+    await expect(
+      world.yardSheet(t.a),
+      "답 요청이 도는 동안은 그대로",
+    ).toBeVisible();
+    await end(t.a, held[0], e.outcome);
+    await expectOnlyYard(t.a, url);
+    expect(await told.seen(), "알림이 없다").toEqual([]);
+    expect(held, "다시 보내지 않는다").toHaveLength(1);
+    await expectOneBackLeaves(t.a);
+  });
+
+  for (const by of ["get", "hide"] as const)
+    test(`unauthorized_of_a_comment_${by}_leaves_the_read_sheet_open_in_the_yard_until_the_answer_ends_with_${e.id}`, async ({
+      page,
+    }) => {
+      const { api } = await installHanmadi(page, withMineOnMyAnswer());
+      const arrivals = await watchArrivals(page);
+      await openYard(page);
+      await openReadSheet(page);
+      await openWriteLine(page, afterQ(2));
+      await replaceText(page, NEW_BODY);
+      const held = await wireEach(page);
+      await idleButton(page, NEW).click();
+      await sent(held, 1);
+      await backOut(page, NEW);
+      await unfold(page, afterQ(0));
+      const url = page.url();
+      const told = await willTell(page, NEW.failed);
+      const refused = page.waitForResponse(
+        (r) => pathOf(r.url()).includes("comments") && r.status() === 401,
+      );
+      if (by === "get") {
+        endSession(api);
+        await answerCard(page, "가람").first().click();
+      } else {
+        await answerCard(page, "가람").first().click();
+        await expect(flipBack(page)).toBeVisible();
+        await flipToAnswerOf(page, afterQ(0), "털실");
+        await expect(hideIn(commentItem(page, C.skyOnMe))).toBeVisible();
+        endSession(api);
+        await hideIn(commentItem(page, C.skyOnMe)).click();
+      }
+      await (await refused).finished();
+      await expect(flipBack(page), "로그인이 풀린 넘겨보기").toHaveCount(0);
+      await letFramesPass(page);
+      await expect(
+        readSheet(page),
+        "답 요청이 도는 동안은 그대로",
+      ).toBeVisible();
+      expect(page.url(), "화면을 옮기지 않는다").toBe(url);
+      await expectNoAnswers(page);
+      await end(page, held[0], e.outcome);
+      await expectOnlyYard(page, url);
+      await expectNoAnswers(page);
+      expect(arrivals(), "첫 주소로 간 횟수").toBe(0);
+      expect(await told.seen(), "알림이 없다").toEqual([]);
+      expect(held, "다시 보내지 않는다").toHaveLength(1);
+      await expectOneBackLeaves(page);
+    });
+}
+
+// ----- 6. 나머지 답 요청을 기다리는 동안 사람이 한 일 -----
+
+for (const e of SECOND_ENDS) {
+  test(`writer_opened_while_waiting_for_the_other_answer_keeps_its_text_and_the_sheet_after_it_ends_with_${e.id}`, async ({
+    page,
+  }) => {
+    const { api, held } = await TWO_SENT.question_sheet(page);
+    await sessionEnds(page, api, held[0]);
+    await expect(toastExactly(page, NEW.failed)).toBeVisible();
+    await newRow(page, q(1)).click();
+    await paper(page).fill(THIRD);
+    await expect.poll(() => deviceHas(page, THIRD)).toBe(true);
+    await expectKept(page, () => end(page, held[1], e.outcome), THIRD);
+    expect(held, "다시 보내지 않는다").toHaveLength(2);
+    await expectSheetUnderWriter(page);
+  });
+
+  for (const [who, account] of [
+    ["the_same_account", world.A],
+    ["another_account", world.B],
+  ] as const)
+    test(`login_of_${who}_while_waiting_for_the_other_answer_keeps_the_sheet_open_after_it_ends_with_${e.id}`, async ({
+      context,
+    }) => {
+      const t = await world.openTabs(context, { loggedIn: world.A });
+      const held = await sentInTabs(t, 2);
+      const url = t.a.url();
+      world.endSessionOnServer(t);
+      await end(t.a, held[0], E401);
+      await expect(toastExactly(t.a, NEW.failed)).toBeVisible();
+      await world.loginElsewhere(t, account);
+      await expect(world.entries(t.a).first(), "로그인한 모습").toBeAttached();
+      // 새 로그인의 시트. 로그인이 바뀌며 앞 시트가 닫혔으면 사람이 다시 연다
+      if ((await world.yardSheet(t.a).count()) === 0)
+        await world.openSheet(t.a);
+      await letFramesPass(t.a);
+      await expect(world.yardSheet(t.a)).toBeVisible();
+      await end(t.a, held[1], e.outcome);
+      await letFramesPass(t.a);
+      await expect(world.yardSheet(t.a), "새 로그인의 시트").toBeVisible();
+      expect(t.a.url()).toBe(url);
+      expect(held, "다시 보내지 않는다").toHaveLength(2);
+    });
 }

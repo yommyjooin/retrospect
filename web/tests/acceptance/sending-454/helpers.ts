@@ -530,6 +530,45 @@ export function answerEnds(page: Page, outcome: Outcome): Promise<unknown> {
     : page.waitForEvent("requestfinished", mine);
 }
 
+export interface Told {
+  text: string;
+  /** 지금까지 한때에 함께 있었던 알림들. 바뀔 때마다 하나 */
+  seen: () => Promise<string[][]>;
+}
+/** 응답이 오기 전에 부른다. 토스트는 2초라 나중에 보면 놓칠 수 있어 나타난 것을 모두 적는다(같은 문서 안) */
+export async function willTell(page: Page, text: string): Promise<Told> {
+  await page.evaluate(() => {
+    const seen: string[][] = [];
+    (window as unknown as { __notices: string[][] }).__notices = seen;
+    let last = "[]";
+    const look = () => {
+      // noticeLines와 같은 것을 센다
+      const now = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[role="alert"], [role="status"]',
+        ),
+        (el) => el.textContent.trim(),
+      ).filter((t) => t !== "" && !t.includes("님의 답. "));
+      if (JSON.stringify(now) === last) return;
+      last = JSON.stringify(now);
+      if (now.length > 0) seen.push(now);
+    };
+    new MutationObserver(look).observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    look();
+  });
+  return {
+    text,
+    seen: () =>
+      page.evaluate(
+        () => (window as unknown as { __notices: string[][] }).__notices,
+      ),
+  };
+}
+
 /** 이 글이 새로 나타난 수를 센다(같은 문서 안) */
 export async function countSaid(
   page: Page,
