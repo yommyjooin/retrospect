@@ -2,6 +2,7 @@ name: e2e 골라 돌리기
 
 # 고른 화면 시험만 GitHub에서 돌린다. 검수·만들기 중인 브랜치를 로컬 컴퓨터 대신 여기서 확인한다.
 # 쓰는 법: gh workflow run e2e-pick.yml -f ref=<브랜치> -f paths="tests/acceptance/hanmadi tests/acceptance/my-answer" [-f project=webkit-390] [-f repeat=5] [-f shards=4]
+# 전체는 -f paths=tests -f shards=8
 # 머지 조건이 아니다. 머지는 ci.yml의 전체 e2e로 확인한다.
 on:
   workflow_dispatch:
@@ -40,11 +41,6 @@ permissions:
 # 검수하지 않은 브랜치의 코드가 도므로 main의 캐시는 읽기만 한다
 cache-mode: read
 
-# 같은 브랜치·브라우저·경로를 다시 걸면 앞 실행을 멈춘다
-concurrency:
-  group: e2e-pick-${{ inputs.ref }}-${{ inputs.project }}-${{ inputs.paths }}
-  cancel-in-progress: true
-
 jobs:
   plan:
     name: 입력 확인
@@ -53,6 +49,7 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       sha: ${{ steps.plan.outputs.sha }}
+      key: ${{ steps.plan.outputs.key }}
     steps:
       # 입력은 셸 문장에 바로 끼우지 않고 환경 변수로만 받는다
       - id: plan
@@ -72,19 +69,24 @@ jobs:
           read -ra list <<< "$PATHS"
           [ "${#list[@]}" -gt 0 ] || { echo "paths가 비었다"; exit 1; }
           for p in "${list[@]}"; do
-            [[ "$p" =~ ^tests/(acceptance|e2e)/[A-Za-z0-9_./-]+(:[0-9]+)?$ && "$p" != *..* ]] || { echo "받지 않는 경로: $p"; exit 1; }
+            { [[ "$p" =~ ^tests/(acceptance|e2e)/[A-Za-z0-9_./-]+(:[0-9]+)?$ || "$p" =~ ^tests(/(acceptance|e2e))?$ ]] && [[ "$p" != *..* ]]; } || { echo "받지 않는 경로: $p"; exit 1; }
           done
           # 이 레포의 브랜치만 받는다(포크 PR의 코드를 넣지 않는다). 모든 샤드가 같은 커밋을 본다
           sha=$(gh api "repos/$REPO/git/ref/heads/$REF" --jq .object.sha) || { echo "이 레포에 없는 브랜치: $REF"; exit 1; }
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "커밋을 찾지 못했다: $REF"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "시험한 커밋: \`$sha\` ($REF), $PROJECT, 되풀이 $REPEAT. 머지 조건이 아니다." >> "$GITHUB_STEP_SUMMARY"
+          echo "key=$(printf '%s|%s|%s' "$REF" "$PROJECT" "${list[*]}" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
           echo "shards=$(seq 1 "$SHARDS" | jq -cs .)" >> "$GITHUB_OUTPUT"
   e2e:
     name: ${{ inputs.project }} (${{ matrix.shard }}/${{ inputs.shards }})
     needs: plan
     runs-on: ${{ startsWith(inputs.project, 'webkit') && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 30
+    # 같은 브랜치·브라우저·경로를 다시 걸면 앞 실행을 멈춘다. 경로를 그대로 넣으면 이름이 길어져 실행이 시작하지 못한다
+    concurrency:
+      group: e2e-pick-${{ needs.plan.outputs.key }}-${{ matrix.shard }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
