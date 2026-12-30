@@ -62,6 +62,7 @@ import {
   answerElsewhere,
   browserBack,
   closeNew,
+  discardConfirm,
   discardKeep,
   discardSheet,
   mineRow,
@@ -598,7 +599,10 @@ for (const f of FAILS)
     await expect(diaryAnswer(page, Q2)).toContainText(B2);
   });
 
+/** 지금 열린 글쓰기가 스스로 보낸 것의 거절, 다이어리를 떠난 뒤의 늦은 거절(PM 판단 12-30) */
 const SEASON_CLOSED = "이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.";
+/** 다이어리 화면에 있는 동안 온 그 밖의 늦은 거절. 같은 답을 다시 연 경우도 같다: 열린 글쓰기의 글은 아직 거절되지 않았다 */
+const SEASON_CLOSED_LATE = "이 시즌은 답 받기를 멈췄어요.";
 // 앞 요청의 거절은 다시 연 글쓰기의 글을 바꾸지 않는다. 자기 "저장"의 거절에서 바뀐다(03-answer.md 12-30 절과 같은 원칙)
 for (const f of [
   {
@@ -641,14 +645,16 @@ for (const f of [
       await chooseAction(page, Q1, ROW_EDIT);
       await expectBusy(page, EDIT);
       const at = await now(page);
+      const late =
+        way !== "" && f.id === "season_closed" ? SEASON_CLOSED_LATE : f.said;
       f.before(api);
       held[0]?.release();
-      await expect(toastExactly(page, f.said)).toBeVisible();
+      await expect(toastExactly(page, late)).toBeVisible();
       await expectWriterKept(page, at, EDITED);
       await expectIdle(page, EDIT);
       // 앞 토스트가 사라진 뒤에 누른다
       await page.mouse.move(1, 1);
-      await expect(toastExactly(page, f.said)).toHaveCount(0);
+      await expect(toastExactly(page, late)).toHaveCount(0);
       await idleButton(page, EDIT).click();
       await sent(held, 2);
       held[1]?.release();
@@ -968,8 +974,14 @@ for (const w of [
     const at = await now(a);
     await refuseCheck();
     await expectWriterKept(a, at, OTHER);
-    await expect(readSheet(a), "글쓰기를 연 시트").toHaveCount(1);
     expect(await deviceHas(a, OTHER), "적던 글이 기기에 있다").toBe(true);
+    // 글쓰기가 열린 동안 아래 시트는 그려지지 않는다. 글쓰기를 닫아서 본다
+    await writer(a).getByRole("button").first().click();
+    if (w.id === "edit") await discardConfirm(a).click();
+    await expect(paper(a)).toHaveCount(0);
+    await expect(readSheet(a), "글쓰기를 연 시트로 돌아온다").toBeVisible();
+    for (const body of [BODY.garamQ0, BODY.skyQ0, BODY.meQ0])
+      await expect(a.getByText(body), "답 본문이 없다").toHaveCount(0);
   });
 
 test("check_unauthorized_closes_the_read_sheet_when_no_writer_is_open", async ({
@@ -1104,7 +1116,7 @@ for (const cut of [false, true]) {
     },
     {
       id: "season_closed",
-      said: SEASON_CLOSED,
+      said: SEASON_CLOSED_LATE,
       outcome: refusal("season_closed"),
       leave: false,
     },
