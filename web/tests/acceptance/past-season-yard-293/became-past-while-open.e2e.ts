@@ -7,6 +7,7 @@ import { BODY, SEEN_AT, q, type FakeApi } from '../flow-03/fake-api';
 import {
 	answerCard,
 	beforeChip,
+	foldRow,
 	leaveButton,
 	myCardWith,
 	openMyCardEditor,
@@ -18,6 +19,7 @@ import {
 	readSheet,
 	replaceText,
 	revealedChip,
+	rowPanel,
 	saveButton,
 	toPrivateLink,
 	toast,
@@ -341,9 +343,10 @@ test.describe('the refusal of a new answer arrives after the writer was closed',
 			await closeWriter(page).click();
 			await expect(paper(page)).toHaveCount(0);
 			await expect(readSheet(page)).toBeVisible();
+			await expect(foldRow(page, q(2)), '글쓰기를 닫아도 펼쳤던 줄은 펼친 채다(#870)').toHaveAttribute('aria-expanded', 'true');
 			await unfold(page, q(0));
 			if (open === 'flip') {
-				await answerCard(page, '하늘').click();
+				await (await rowPanel(page, q(0))).getByRole('button', { name: /^하늘\s*,.*,\s*넘겨 읽기$/ }).click();
 				await expect(flipBack(page)).toBeVisible();
 			}
 			setSeason(api, { stage: 'past' });
