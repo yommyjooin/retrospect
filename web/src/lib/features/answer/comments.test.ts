@@ -7,21 +7,26 @@ const m = vi.hoisted(() => ({
 	auth: { status: 'in' },
 	markLoggedOut: vi.fn(),
 	goto: vi.fn(),
+	page: { url: new URL('http://localhost/diary/s1') },
 	loadComments: vi.fn(),
 	postComment: vi.fn(),
 	deleteComment: vi.fn(),
 	setCommentHidden: vi.fn()
 }));
 
-vi.mock('#lib/features/auth/index.js', () => ({
+vi.mock('#lib/features/auth/index.js', async () => ({
+	// 401 뒤 어디로 갈지는 진짜 규칙이다
+	...(await vi.importActual<object>('../auth/after-logout')),
 	auth: m.auth,
 	markLoggedOut: () => {
+		if (m.auth.status === 'out') return; // 실제 markLoggedOut처럼 이미 꺼져 있으면 아무것도 하지 않는다
 		m.auth.status = 'out';
 		m.markLoggedOut(); // 실제 markLoggedOut(setOut)은 세션 세대를 올리지 않는다
 	},
 	sessionEpoch: () => m.epoch
 }));
 vi.mock('$app/navigation', () => ({ goto: m.goto }));
+vi.mock('$app/state', () => ({ page: m.page }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 vi.mock('./comments', async (orig) => ({
 	...(await orig<typeof import('./comments')>()),

@@ -11,12 +11,12 @@
 -->
 <script lang="ts">
 	import { bodyLocked } from './lock';
-	import { onDestroy, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import CommentBar from './CommentBar.svelte';
 	import CommentDeleteSheet from './CommentDeleteSheet.svelte';
 	import CommentThread from './CommentThread.svelte';
-	import { bindAccount, isOutNow } from '#lib/features/auth/index.js';
+	import { bindAccount } from '#lib/features/auth/index.js';
 	import { CardComments } from './comments.svelte';
 	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
@@ -49,11 +49,9 @@
 		/** 지난 시즌(#293): 쓰기 입구가 없는 모양은 닫힌 시즌과 같다 */
 		past?: boolean;
 		onwrite: () => void;
-		/** 사람이 이 화면을 닫은 뒤, 여기서 보낸 한마디 요청의 401이 로그인을 껐다(계약 15). 없으면 첫 주소로 간다 */
-		onlogoutafterclose?: () => void;
 	};
 
-	let { mode, target, start, questions, answers, participants, revealAt, from, closed: closedProp = false, past = false, onclose, onfinish, onwrite, onlogoutafterclose }: Props = $props();
+	let { mode, target, start, questions, answers, participants, revealAt, from, closed: closedProp = false, past = false, onclose, onfinish, onwrite }: Props = $props();
 	/** 쓰기 입구가 없다: 닫힌 시즌 또는 지난 시즌(`lock.ts`) */
 	const closed = $derived(bodyLocked({ closed: closedProp, past }));
 
@@ -118,10 +116,6 @@
 	// 이 읽기 시트를 연 계정(#755)
 	const account = bindAccount();
 	const threads: Record<string, CardComments> = {};
-	// 사람이 닫았다(로그인한 채 사라짐): 그 뒤의 401은 이 화면이 옮기지 않는다. 로그아웃 때문에 사라지는 것은 아니다
-	onDestroy(() => {
-		if (!isOutNow() && onlogoutafterclose) for (const t of Object.values(threads)) t.whenLeft = onlogoutafterclose;
-	});
 	const thread = $derived.by(() => {
 		if (!card) return null;
 		return (threads[card.id] ??= new CardComments(card.id, card.isMine, notify, account));

@@ -38,7 +38,6 @@
 		answerMessages,
 		doneNotice,
 		draftExpired,
-		leavingForFirstAddress,
 		isBlankAnswer,
 		DiscardSheet,
 		ReplaceSheet,
@@ -66,6 +65,8 @@
 	import {
 		auth,
 		authMessages,
+		leavingForFirstAddress,
+		setYardLogout,
 		checkSession,
 		recheckSession,
 		awaitRunningCheck,
@@ -83,7 +84,7 @@
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
 	import { ArrivalScene, claimKeepsakeScene, seoulYear } from '#lib/features/azit/index.js';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import { SKY } from '#lib/scene/index.js';
@@ -2570,11 +2571,19 @@
 	/** 지킬 답 글이 있다: 글쓰기가 열려 있거나 남기기가 도는 중 */
 	const holdsAnswer = () => actionInFlight || writerOpen;
 
-	/** 닫은 넘겨보기의 한마디 요청이 뒤늦게 401로 로그인을 껐다: 첫 주소로 가지 않고 마당이 로그인 전 모습이 된다 */
-	function takeOverLogout() {
-		if (holdsAnswer() || (contributeOpen && listTyped())) return;
+	/**
+	 * 한마디의 401이 로그인을 껐고 이 마당이 떠 있다(그 요청을 낸 카드가 남아 있는지는 상관없다).
+	 * 지킬 답 글·질문 글이 있으면 그대로, 넘겨보기가 열려 있으면 웹 첫 주소(false), 닫았으면 마당의 로그인 전 모습이다(계약 13).
+	 * 로그인 시트가 떠 있으면 `showLoggedOutLook`이 아래 층을 닫고 시트는 남긴다
+	 */
+	function takeCommentLogout(): boolean {
+		if (holdsAnswer() || (contributeOpen && listTyped()) || page.state.login !== undefined) return true;
+		if (page.state.flip !== undefined) return false;
 		closeForLogout();
+		return true;
 	}
+	onMount(() => setYardLogout(takeCommentLogout));
+	onDestroy(() => data.dispose());
 
 	function closeForLogout() {
 		tourOn = false;
@@ -2800,7 +2809,6 @@
 	{/if}
 	{#if flipOpen && page.state.flip}
 		<AnswerFlip
-			onlogoutafterclose={takeOverLogout}
 			mode={page.state.flip.mode}
 			target={page.state.flip.target}
 			start={page.state.flip.start}

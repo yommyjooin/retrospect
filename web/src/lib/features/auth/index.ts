@@ -21,7 +21,6 @@ export {
 	isCheckRunning,
 	settleSession,
 	markLoggedOut,
-	isOutNow,
 	sessionEpoch,
 	authGeneration,
 	loginTicket,
@@ -36,6 +35,7 @@ export {
 	SESSION_CHECK_TIMEOUT_MS
 } from './state.svelte';
 export type { AuthStatus, LoginMethod } from './state.svelte';
+export { followRequestLogout, leavingForFirstAddress, needsLogin, setYardLogout } from './after-logout';
 export { authMethods, loadAuthMethods } from './auth-methods.svelte';
 export { accountMoved, bindAccount, fillAccount, followAccount, knownAccount, settleKnownAccount, leavingForAccount, releaseDeferredToast, setLeavingForAccount } from './account-changed';
 export { onLogin, onLogout } from './events';

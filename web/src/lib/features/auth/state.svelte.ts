@@ -84,12 +84,7 @@ export function setWriteConfirmingReader(fn: () => boolean): void {
 	writeConfirming = fn;
 }
 
-/** 지금 로그인이 꺼져 있는가. 반응 값이 아니다: 컴포넌트가 사라지며 부르는 곳(teardown)에서는 `auth.status`가 바뀌기 전 값으로 읽힌다 */
-let outNow = false;
-export const isOutNow = (): boolean => outNow;
-
 function setOut(): void {
-	outNow = true;
 	auth.status = 'out';
 	auth.outByAction = false;
 	auth.checkFailed = false;
@@ -226,7 +221,6 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			return;
 		}
 		if (auth.userId !== null) {
-			outNow = false;
 			auth.status = 'in';
 			auth.checkFailed = false;
 		}
@@ -378,7 +372,6 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 		return;
 	}
 	if (auth.userId === null) return;
-	outNow = false;
 	auth.status = 'in';
 	auth.checkFailed = false;
 	emitLogin(userId, 'this-tab');

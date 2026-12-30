@@ -1,9 +1,7 @@
 // 카드 하나의 한마디 상태(#481). 넘겨보기 카드마다 하나 만들고, 목록(카드 안)과 입력 줄(카드 밖)이 같이 쓴다.
 // 서버 응답이 정한다: 목록은 서버가 준 것만, 숨김은 서버가 준 is_hidden(답 주인에게만 값)으로 가른다.
 import type { AccountBinding, CommentItemWire } from '#lib/api/index.js';
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
-import { auth, markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
+import { auth, followRequestLogout, markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
 import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure, type WriteNote } from './comments';
 import { messages } from './messages';
 
@@ -14,25 +12,9 @@ export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[]
 	return [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 
-/**
- * 세션이 끝났다(어느 한마디 요청이든 401): 웹 첫 주소로 한 번만 간다(앱의 다른 화면과 같은 길: markLoggedOut + goto('/')).
- * 토스트·문장 없음. 여러 요청이 함께 401을 받아도, 여러 카드가 있어도 이동은 한 번이다.
- */
 /** 쓰기의 401이 로그인을 끈 것인가: `send()`가 껐거나, 그 쓰기가 기다린 계정 확인이 껐다 */
 const endedBy = (res: { readonly error: string; readonly endedSession?: true }): boolean =>
 	res.endedSession === true || res.error === 'account_changed';
-let leaving = false;
-/** 한마디 401로 웹 첫 주소로 가는 중이다. 마당은 그 이동을 기록 되돌리기로 덮지 않는다(계약 13) */
-export const leavingForFirstAddress = (): boolean => leaving;
-function leaveForFirstAddress(): void {
-	if (leaving) return;
-	leaving = true;
-	markLoggedOut();
-	void goto(resolve('/'), { replaceState: true }).finally(() => {
-		leaving = false;
-	});
-}
-
 export class CardComments {
 	items = $state<CommentItemWire[]>([]);
 	status = $state<CommentsStatus>('loading');
@@ -61,9 +43,6 @@ export class CardComments {
 		/** 이 화면을 연 계정(#755). 쓰기·지우기·숨기기는 이 계정으로 보낸다 */
 		private readonly account: AccountBinding
 	) {}
-
-	/** 이 카드의 화면을 사람이 닫았다(넘겨보기 닫기). 있으면 401은 첫 주소 대신 이것을 부른다(계약 15, PM 12-30) */
-	whenLeft: (() => void) | null = null;
 
 	/** 보이는 목록: 답 주인에게는 숨기지 않은 것만, 그 밖에는 서버가 준 그대로 */
 	readonly shown = $derived(this.items.filter((c) => c.is_hidden !== true));
@@ -131,16 +110,18 @@ export class CardComments {
 	/**
 	 * 401: 요청을 보낸 뒤 세션이 바뀌었으면(다시 로그인했거나 이미 로그아웃 처리됨) 옛 세션의 늦은 401이라 무시한다.
 	 * `ended`: 이 요청이 로그인을 끈 것인가. 다른 요청·다른 탭이 먼저 껐으면 끈 쪽이 화면을 맡으므로 아무것도 하지 않는다(#755).
-	 * 아니면 열린 지우기 시트를 닫고, 이 부품의 쓴 글·받은 한마디를 비운 뒤(방어용) 첫 주소로 간다.
+	 * 아니면 열린 지우기 시트·쓴 글·받은 한마디를 비우고, 먼저 로그인을 끈 뒤 지금 떠 있는 화면의 규칙을 따른다.
+	 * 이 카드가 이미 닫혔어도 같다: 어디로 갈지 카드가 정하지 않는다.
 	 */
 	private expire(epoch: number, ended: boolean): void {
 		if (epoch !== sessionEpoch() || !ended) return;
-		if (this.whenLeft) return this.whenLeft();
 		this.deleting = null;
 		this.deleteError = null;
 		this.draft = '';
 		this.items = [];
-		leaveForFirstAddress();
+		// 누른 동작처럼 끈다(`byAction`): 마당의 로그아웃 효과가 아니라 아래 한 곳이 화면을 옮긴다
+		markLoggedOut(true);
+		followRequestLogout();
 	}
 
 	askDelete(item: CommentItemWire): void {
