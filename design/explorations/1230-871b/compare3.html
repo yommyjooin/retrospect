@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>#871 칩 디테일과 마당의 봉투 (비교 3)</title>
+<style>
+:root{--paper:#FFFDF6;--paper2:#F1EEE4;--ink:#141414;--sub:#4A4F57;--meta:#565C66;--hair:#D9D4C7;--gold:#F5C842;--red:#D7263D;--link:#1F5FA8;
+--f:"Gothic A1","Noto Sans KR",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d6cc;font-family:var(--f);color:var(--ink);word-break:keep-all;overflow-wrap:break-word;line-height:1.6;padding:16px}
+main{max-width:1180px;margin:0 auto}
+h1{font-size:1.375rem;margin-bottom:4px}h2{font-size:1.125rem;margin:32px 0 8px}h3{font-size:1rem;margin-bottom:4px}
+p,li,td,th{font-size:.875rem}ul{padding-left:18px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.card{background:var(--paper);border-radius:12px;padding:16px}
+.col{width:358px;max-width:100%}
+.st{font-size:.8125rem;color:var(--meta);margin:14px 0 2px}
+.rec{display:inline-block;background:var(--gold);border-radius:4px;padding:0 6px;font-size:.8125rem;font-weight:700}
+table{border-collapse:collapse;background:var(--paper);margin-top:12px;width:100%}td,th{border:1px solid var(--hair);padding:6px 8px;text-align:left;vertical-align:top}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
+.q{font-weight:700;font-size:1.25rem;line-height:1.45;margin-bottom:6px}
+.ans{margin-top:10px;font-size:1rem}.ans small{display:block;font-size:.8125rem;color:var(--meta)}
+/* 칩: 누르는 자리는 늘 48px, 보이는 높이는 36px */
+.chips{display:flex;align-items:center;min-height:48px;gap:4px}
+.hit{min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center}
+.v{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.875rem;line-height:1;white-space:nowrap}
+.a .v{height:36px;border-radius:999px;background:var(--paper2);padding:0 12px 0 14px}
+.a .press .v{background:var(--hair)}
+.a .on .v{background:var(--ink);color:var(--paper)}
+.a .x .v{width:36px;padding:0;justify-content:center}
+.b .box{display:inline-flex;align-items:stretch;height:36px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);box-shadow:0 2px 0 var(--ink);margin-bottom:2px}
+.b .box button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px 0 12px;font-weight:700;font-size:.875rem;white-space:nowrap}
+.b .box button::after{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}
+.b .box.on{background:var(--gold)}
+.b .box .x{width:44px;padding:0;border-left:2px solid var(--ink)}
+.b .box.press{transform:translateY(2px);box-shadow:none;background:var(--paper2)}
+.b .box.on.press{background:#E0B52F}
+.c .v{font-size:1rem;padding:4px 2px}
+.c .press .v{background:var(--paper2)}
+.c .on .v{box-shadow:inset 0 -8px 0 var(--gold)}
+.c .x .v{width:28px;height:28px;border-radius:50%;background:var(--paper2);padding:0;justify-content:center}
+.zoom{zoom:2;width:fit-content;max-width:100%;padding:2px 4px}
+/* 마당 */
+.ph{position:relative;overflow:hidden;border-radius:14px;border:1px solid var(--ink);background:#EDEFFB;flex:none}
+.ph img{position:absolute;left:0;top:0;display:block}
+
+.slot{position:absolute;left:12px;right:12px;bottom:8px}
+.air{display:block;height:6px;background:repeating-linear-gradient(90deg,var(--red) 0 12px,transparent 12px 18px,var(--link) 18px 30px,transparent 30px 36px)}
+.env{display:block;width:100%;text-align:left;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);overflow:hidden;color:var(--ink)}
+.env .in{display:flex;gap:12px;align-items:center;padding:8px 12px}
+.env small{display:block;font-size:.8125rem;color:var(--meta);line-height:1.4}
+.env strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:1rem;line-height:1.45}
+.low .env strong{-webkit-line-clamp:1}
+.fly{position:absolute;color:var(--ink);filter:drop-shadow(0 3px 0 rgb(20 20 20/.35))}
+.fly path.pp{fill:var(--paper)}
+.dot{position:absolute;width:6px;height:6px;background:var(--paper);border:1px solid var(--ink)}
+.cap{font-size:.8125rem;margin-top:6px;max-width:390px}
+.play .fly{animation:fly .8s cubic-bezier(.3,.1,.3,1) .5s both}
+.play .slot{animation:land .25s ease-out 1.25s both}
+@keyframes fly{0%{left:78%;top:14%;transform:rotate(-14deg);opacity:0}10%{opacity:1}60%{left:28%;top:56%;transform:rotate(8deg)}95%{opacity:1}100%{left:8%;top:88%;transform:rotate(0);opacity:0}}
+@keyframes land{0%{opacity:0;transform:translateY(10px) scaleY(.6)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.play .fly{display:none}.play .slot{animation:none}}
+.replay{min-height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:12px;background:var(--paper);font-weight:700;margin-top:8px}
+@media (max-width:430px){.ph{zoom:.9}}
+</style></head><body><main>
+<h1>#871 칩 디테일과 마당의 봉투</h1>
+<p>앞 비교 페이지(compare.html, compare2.html)는 그대로 둡니다. 2) 두 읽기의 전환, 3) 연출 끝 두 단추는 다음에 이 페이지에 보탭니다.</p>
+
+<h2>1) 사람 고르기 칩</h2>
+<div class="row" id="chips"></div>
+<table id="spec"></table>
+
+<h2>4) 마당의 봉투</h2>
+<p>바탕 그림은 실제 앱(main)을 가짜 API로 띄워 찍은 공개 후 마당입니다. 봉투 줄만 그려 얹었습니다. 봉투는 창이 아닙니다. 마당이 줄의 높이만큼 위에서 자리를 잡고, 줄은 그 아래에 있습니다.</p>
+<h3 style="margin-top:12px">읽기에서 나온 순간 (15명 이하, 390×844)</h3>
+<div class="row" id="arrive"></div>
+<h3 style="margin-top:20px">움직여 보기</h3>
+<div class="row" id="live"></div>
+<h3 style="margin-top:20px">다시 왔을 때: 처음부터 놓여 있습니다</h3>
+<div class="row" id="rest"></div>
+<h3 style="margin-top:20px">처음 안내 말풍선과 함께</h3>
+<div class="row" id="tour"></div>
+<h3 style="margin-top:20px">견줌: 자리를 비우지 않고 위에 얹으면 (쓰지 않습니다)</h3>
+<div class="row" id="over"></div>
+<table id="yardspec"></table>
+</main>
+<script src="compare3-shots.js"></script>
+<script>
+const P=d=>`<path d="${d}"/>`;
+const ic=(d,s=12)=>`<svg class="g" width="${s}" height="${s}" viewBox="0 0 8 8" aria-hidden="true">${P(d)}</svg>`;
+const DOWN=ic('M1 2h1v1H1zM2 3h1v1H2zM3 4h2v1H3zM5 3h1v1H5zM6 2h1v1H6z');
+const X=ic('M1 1h1v1H1zM2 2h1v1H2zM3 3h2v2H3zM5 2h1v1H5zM6 1h1v1H6zM2 5h1v1H2zM1 6h1v1H1zM5 5h1v1H5zM6 6h1v1H6z');
+const ENVP='M0 0h16v1H0zM0 11h16v1H0zM0 1h1v10H0zM15 1h1v10h-1zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM7 7h2v1H7zM9 6h1v1H9zM10 5h1v1h-1zM11 4h1v1h-1zM12 3h1v1h-1zM13 2h1v1h-1zM14 1h1v1h-1z';
+const env=(w)=>`<svg class="g" width="${w}" height="${w*.75}" viewBox="0 0 16 12" aria-hidden="true"><path class="pp" d="M0 0h16v12H0z" style="fill:var(--paper)"/>${P(ENVP)}</svg>`;
+
+/* 1) 칩 */
+const name='눈오리, 모과';
+function chip(k,state){
+ const on=state==='on'||state==='onpress', press=state==='press'||state==='onpress';
+ const label=on?name:'모두의 답';
+ const al=on?`${name}의 답. 사람 바꾸기`:'사람 골라 보기. 지금 모두의 답';
+ const x=`aria-label="고른 것 풀고 모두 보기"`;
+ if(k==='b') return `<div class="chips b"><div class="box ${on?'on':''} ${press?'press':''}"><button aria-label="${al}">${label}${DOWN}</button>${on?`<button class="x" ${x}>${X}</button>`:''}</div></div>`;
+ return `<div class="chips ${k}"><button class="hit ${on?'on':''} ${press?'press':''}" aria-label="${al}"><span class="v">${label}${DOWN}</span></button>${on?`<button class="hit x" ${x}><span class="v">${X}</span></button>`:''}</div>`;
+}
+const V=[
+ ['a','A 알약 (앞 시안 가1을 다듬음)','회색 채움, 테두리 없음. 고르면 먹색. × 는 떨어진 동그라미.'],
+ ['b','B 우표 단추 <span class="rec">추천</span>','마당의 "공개 완료", 안내 말풍선과 같은 먹선 2px와 아래 그림자. 고르면 금빛, × 는 같은 상자 안의 칸.'],
+ ['c','C 글자 (앞 시안 가2를 다듬음)','상자 없음. 고르면 글자 아래 금빛 형광펜.']];
+document.getElementById('chips').innerHTML=V.map(([k,t,d])=>`<section class="card col"><h3>${t}</h3><p>${d}</p>
+ <p class="st">실제 크기: 안 고름</p><p class="q">요즘 나를 버티게 하는 것은 무엇인가요?</p>${chip(k,'none')}<div class="ans"><small>눈오리 · 12월 7일</small>점심 산책이요. 십 분이면 돼요.</div>
+ <p class="st">누르는 중</p>${chip(k,'press')}
+ <p class="st">고름</p>${chip(k,'on')}
+ <p class="st">고른 것을 누르는 중</p>${chip(k,'onpress')}
+ <p class="st">2배: 안 고름, 고름</p><div class="zoom">${chip(k,'none')}</div><div class="zoom">${chip(k,'on')}</div></section>`).join('');
+
+const tr=(a,h)=>'<tr>'+a.map(c=>h?`<th scope="col">${c}</th>`:`<td>${c}</td>`).join('')+'</tr>';
+document.getElementById('spec').innerHTML=tr(['값','A 알약','B 우표 단추 (추천)','C 글자'],1)+[
+ ['보이는 높이 / 누르는 높이','36 / 48','36 + 그림자 2 / 48','글자 24 / 48'],
+ ['모서리','999','10','없음'],
+ ['테두리','없음','2px --ink, 아래 그림자 0 2px 0 --ink','없음'],
+ ['안쪽 여백','왼 14, 오른 12','왼 12, 오른 10. × 칸 44','좌우 2'],
+ ['글','14 / 700','14 / 700','16 / 700'],
+ ['⌄, ×','12px 픽셀, 글자와 6. × 동그라미 36, 칩과 4','12px 픽셀, 글자와 6. × 칸은 2px 선으로 나눔','12px 픽셀, 글자와 6. × 동그라미 28'],
+ ['안 고름 (바탕 / 글)','--paper2 / --ink','--paper / --ink','없음 / --ink'],
+ ['누르는 중','--hair','2px 내려앉고 그림자 없음, --paper2','--paper2'],
+ ['고름','--ink / --paper','--gold / --ink (누르는 중 #E0B52F)','--gold 8px 밑줄 / --ink'],
+ ['질문 → 칩 → 첫 답','6 → 칩 → 10 (보이는 끝 기준 12 → 16)','같음','같음'],
+ ['글 대비','안 고름 15.9, 고름 18.1','안 고름 18.1, 고름 11.6','18.1, 금빛 위 11.6'],
+ ['상자가 바탕과 갈리는 대비','안 고름 1.14, 고름 18.1','먹선 18.1 (안 고름, 고름 모두)','상자 없음'],
+ ['누르는 것으로 보이나','약함. ⌄에 기댐','뚜렷함. 앱의 다른 단추와 같은 모양','약함. 작은 제목처럼 보임'],
+ ['고른 것이 눈에 띄나','뚜렷함. 다만 흔한 검은 알약','뚜렷함. 색과 × 칸 두 가지로 앎','보통']
+].map(r=>tr(r)).join('');
+
+/* 4) 마당 */
+const S=window.SHOTS||{};
+if(!window.SHOTS)document.getElementById('arrive').insertAdjacentHTML('beforebegin','<p><b>마당 그림이 없습니다.</b> 찍은 화면은 레포에 넣지 않습니다. 같은 폴더의 compare3-shots.js가 있어야 보입니다.</p>');
+const envLine=(q)=>`<button class="env" aria-label="공개일 질문. ${q}"><span class="air"></span><span class="in">${env(32)}<span><small>공개일 질문</small><strong>${q}</strong></span></span><span class="air"></span></button>`;
+const Q='지금 이 답들을 읽는 기분은?';
+const LQ='올해의 마지막 날에 이 답들을 다 읽고 나니, 가장 오래 마음에 남는 문장은 무엇인가요?';
+/* 폭 w, 전체 높이 h. 마당은 h-r 높이로 찍었고, 남은 자리는 눈 바닥을 뒤집어 잇는다 */
+function yard({n,w,h,tour='seen',line=true,over=false,extra='',q=Q,cls=''}){
+ const full=over||false;
+ const r=w===390?90:78, sh=full?h:h-r;
+ const src=S[`${n}-${w}x${sh}-${tour}`]||'';
+ return `<div class="ph ${h<=600?'low':''} ${cls}" style="width:${w}px;height:${h}px"><img src="${src}" width="${w}" height="${sh}" alt="공개 후 마당 (${n===8?'8명':'40명'})">${line?`<div class="slot">${envLine(q)}</div>`:''}${extra}</div>`;
+}
+const fig=(y,c)=>`<figure>${y}<figcaption class="cap">${c}</figcaption></figure>`;
+const fly=(l,t,rot,w=56)=>`<span class="fly" style="left:${l}px;top:${t}px;transform:rotate(${rot}deg)">${env(w)}</span>`;
+const dots=a=>a.map(([x,y])=>`<span class="dot" style="left:${x}px;top:${y}px"></span>`).join('');
+document.getElementById('arrive').innerHTML=
+ fig(yard({n:8,w:390,h:844,line:false,extra:fly(300,120,-14,48)}),'장면 1 (0초). 마당이 보입니다. 아래 자리는 처음부터 비어 있어 트리가 밀리지 않습니다. 봉투가 달 옆에서 옵니다.')+
+ fig(yard({n:8,w:390,h:844,line:false,extra:dots([[262,500],[238,540],[212,575],[186,610]])+fly(100,620,8,64)}),'장면 2 (0.5초). 눈길을 따라 내려옵니다. 지나온 자리에 작은 종이 점이 남았다가 사라집니다.')+
+ fig(yard({n:8,w:390,h:844}),'장면 3 (1초). 빈자리에 내려앉아 편지 줄이 됩니다. 더 움직이지 않습니다.');
+document.getElementById('live').innerHTML=`<figure><div id="stage">${yard({n:8,w:390,h:844,cls:'play',extra:fly(0,0,0,56)})}</div><button class="replay" id="replay">도착 다시 보기</button></figure>`;
+document.getElementById('replay').onclick=()=>{const s=document.getElementById('stage');s.innerHTML=s.innerHTML};
+document.getElementById('rest').innerHTML=
+ fig(yard({n:8,w:390,h:844}),'15명 이하, 390×844')+fig(yard({n:40,w:390,h:844}),'31명 이상, 390×844. 사람들, 팻말, 나 표시를 가리지 않습니다.')+
+ fig(yard({n:8,w:360,h:600}),'15명 이하, 360×600. 질문은 한 줄.')+fig(yard({n:40,w:360,h:600}),'31명 이상, 360×600')+
+ fig(yard({n:40,w:360,h:600,q:LQ}),'긴 질문. 낮은 화면은 한 줄에서 자르고, 화면 읽기는 전체를 읽습니다.');
+document.getElementById('tour').innerHTML=
+ fig(yard({n:8,w:390,h:844,tour:'first'}),'말풍선은 봉투가 놓인 뒤에 뜹니다(flows 10-3). 위 왼쪽이라 줄과 겹치지 않습니다.')+
+ fig(yard({n:40,w:360,h:600,tour:'first'}),'31명 이상, 360×600, 말풍선');
+document.getElementById('over').innerHTML=
+ fig(yard({n:40,w:360,h:600,over:true}),'31명 이상, 360×600에 그냥 얹으면 내 자리 표시와 동물 자리를 가립니다.');
+document.getElementById('yardspec').innerHTML=tr(['항목','값'],1)+[
+ ['줄','좌우 12, 아래 8 + 안전 영역. --paper, 먹선 2px, 모서리 12, 아래 그림자 2px. 위아래 항공 우편 줄무늬 6px'],
+ ['속','봉투 픽셀 32×24, "공개일 질문" 13 --meta, 질문 16/700. 2줄까지, 높이 600 이하 1줄'],
+ ['마당','줄은 마당 위에 겹치지 않고 아래에 둔다. 마당 높이 = 화면 − 줄 자리(1줄 줄 높이 73px + 아래 8px. 2줄이면 약 96px). 바닥 색과 눈 그림이 줄 뒤까지 이어진다'],
+ ['도착','약 1초 한 번. 봉투 56–64px가 오른쪽 위에서 줄 자리로. 끝나면 안내 말풍선. 누르면 바로 놓임'],
+ ['움직임 줄이기','움직임 없이 놓여 있음'],
+ ['답한 뒤, 다시 옴','같은 줄, 같은 자리. "새", 점, 숫자 없음'],
+ ['화면 읽기','도착 때 한 번 "공개일 질문이 도착했어요". 초점은 트리']
+].map(r=>tr(r)).join('');
+</script></body></html>
