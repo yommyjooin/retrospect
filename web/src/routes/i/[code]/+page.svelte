@@ -321,6 +321,8 @@
 	let letterSeen = false;
 	/** 새로고침으로 되살아난 봉투 줄의 새 답 기록(질문 id). 다시 여는 것이지 앞으로 가기가 아니다 */
 	let reloadedLetter = untrack(() => (page.state.writer?.letter !== undefined ? page.state.writer.questionId : null));
+	/** 봉투 줄의 기록에 새로 들어온다(새로고침, 닫은 뒤 앞으로 가기). 열지 말지는 그때 한 번만 정한다: 닫는 중에 다시 정해 기록을 두 번 돌리지 않는다 */
+	let letterArriving = untrack(() => reloadedLetter !== null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -1654,9 +1656,10 @@
 				editBase = null;
 				pendingNav = false;
 				// 봉투 줄에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
-				if (restacking === 0 && !recording && letterSeen && writer?.letter === true) {
+				if (restacking === 0 && !recording && letterSeen) {
 					letterSeen = false;
-					writer = null;
+					letterArriving = true;
+					if (writer?.letter === true) writer = null;
 					void focusAfterLetter();
 				}
 			});
@@ -1666,14 +1669,15 @@
 		const undone = stateView === 'edit' && writer?.view === 'read';
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
-			if (w.letter !== undefined) letterSeen = true;
+			if (w.letter !== undefined) [letterSeen, letterArriving] = [true, false];
 			return;
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
 		// 봉투 줄의 기록이 열지 않을 때는 돌아간다(#871): 연 계정과 지금 계정이 다르다, 또는 남긴 뒤 앞으로 가기다(그 질문에 내 답이 있는 새 답 기록).
 		// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(그때는 조건이 거짓이라 새 답 쓰기가 열린다). 새로고침으로 다시 여는 것은 앞으로 가기가 아니다
-		if (w.letter !== undefined) {
+		if (w.letter !== undefined && letterArriving) {
+			letterArriving = false;
 			const reload = reloadedLetter === qid;
 			reloadedLetter = null;
 			const gone = untrack(
