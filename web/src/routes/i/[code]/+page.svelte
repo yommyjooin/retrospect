@@ -1172,7 +1172,7 @@
 
 	/** forceNew: 카카오에서 남기기로 돌아온 길은 쓴 글로 새 답을 남기려던 것이다(#458: 내 답이 있어도 읽기·고치기로 열지 않는다) */
 	async function openWriter(q: SeasonQuestion, forceNew = false) {
-		restored();
+		restoreQ = null;
 		const own = myAnswers.find((a) => a.questionId === q.id);
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
@@ -1517,8 +1517,7 @@
 		}
 		// 고치다가 기준 글로 되돌린 글쓰기: 기록은 고치기 그대로이고 모양만 읽기다(기록을 돌아가지 않는다, #737 F6)
 		const undone = stateView === 'edit' && writer?.view === 'read';
-		const sameAnswer = w.answerId === undefined || writer?.mine?.id === w.answerId;
-		if (writer?.question.id === w.questionId && sameAnswer && (writer.view === stateView || undone)) {
+		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
 			return;
 		}
@@ -1533,9 +1532,7 @@
 				applyWriter({ ...init, view: 'read' });
 				return;
 			}
-			// 그 답이 없어져 다른 답으로 열렸어도 기록을 맞춘다
-			if (init.view !== (cur.view ?? 'new') || (cur.answerId !== undefined && init.mine?.id !== cur.answerId))
-				void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
+			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
 			applyWriter(init);
 		});
 	});
