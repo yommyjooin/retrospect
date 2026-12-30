@@ -1,17 +1,17 @@
 <!--
-  웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 1·2번): 처음 온 사람의 `/`.
-  제목 + 한 줄, 종이 카드 안에 번호 로그인(주 버튼) + 카카오 로그인(보조) + 두 계정 안내 한 줄, 카드 밖 보조 글자 링크 "코드로 들어가기".
-  "새 시즌 만들기"·아래 탭·←·숫자는 없다. 이 화면은 서버에 묻지 않고, 앱이 시작할 때 받은 켜진 로그인 방법(`authMethods`, #649)을 그린다(로그인 버튼을 누른 뒤의 API는 로그인 시트·카카오).
-  카카오 버튼은 동작 login, 시작한 곳 `/`로 떠난다. 돌아와서 실패하면 여는 쪽이 kakaoFailed로 같은 문장을 띄운다(취소는 문장 없음).
-  start가 실패하면 옮기지 않고 같은 자리에 문장을 띄운다(로그인 시트를 열지 않는다, 버튼이 화면에 있다).
+  웹 첫 주소 화면(flows 1-C, landing-120.md): 처음 온 사람의 `/`.
+  위에서부터 우체통 장면(LandingScene), 그림 아래 문장, 제목, 이어진 문장, 로그인 버튼(두 계정 안내, 번호, 카카오, 실패 문장), 보조 글자 링크 "코드로 들어가기".
+  "새 시즌 만들기"·아래 탭·←·숫자는 없다. 이 화면은 서버에 묻지 않고, 앱이 시작할 때 보낸 `authMethods`(#649)를 그린다.
+  카카오 버튼은 방법 결과와 세션 확인을 기다리지 않는다(버튼 판단은 login-buttons.svelte.ts). 동작 login, 시작한 곳 `/`로 떠난다.
+  돌아와서 실패하면 여는 쪽이 kakaoFailed로 같은 문장을 띄운다(취소는 문장 없음). start가 실패하면 옮기지 않고 같은 자리에 문장을 띄운다.
 -->
 <script lang="ts">
 	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { authMethods } from './auth-methods.svelte';
-	import { goKakao } from './kakao';
 	import KakaoButton from './KakaoButton.svelte';
+	import LandingScene from './LandingScene.svelte';
+	import { keepFocusWhenKakaoLeaves, LoginButtons } from './login-buttons.svelte';
 	import { messages } from './messages';
 
 	type Props = {
@@ -21,62 +21,62 @@
 		oncode: () => void;
 		/** 카카오에서 돌아왔는데 실패 */
 		kakaoFailed?: boolean;
+		/** 카카오에서 취소·실패로 돌아왔다: 장면은 마지막 모습 */
+		still?: boolean;
 		/** 로그인 시트가 위에 열려 있다: 아래 화면은 보조기기에서 숨긴다(시트가 inert로 막는 것과 같다. 시트와 이름이 같은 버튼이 둘 읽히지 않게) */
 		covered?: boolean;
 		/** 로그인을 시작하기 전에 부른다(세션 확인 실패 뒤 다시 확인, #609). false면 이어 가지 않는다 */
 		beforeLogin?: () => Promise<boolean>;
 	};
 
-	let { onphone, oncode, kakaoFailed = false, covered = false, beforeLogin }: Props = $props();
+	let { onphone, oncode, kakaoFailed = false, still = false, covered = false, beforeLogin }: Props = $props();
 
-	let kakaoError = $state(untrack(() => kakaoFailed));
-	/** 카카오로 떠나는 중(start 요청 ~ 페이지 이동). 두 번 눌러도 한 번 */
-	let leaving = $state(false);
-
-	async function startKakao() {
-		if (leaving) return;
-		kakaoError = false;
-		leaving = true;
-		if (beforeLogin && !(await beforeLogin())) {
-			leaving = false;
-			return;
-		}
-		const res = await goKakao({ kind: 'login' }, resolve('/'));
-		if (res === 'failed') {
-			leaving = false;
-			kakaoError = true;
-		}
-	}
+	const buttons = new LoginButtons(() => true, untrack(() => kakaoFailed));
+	let area = $state<HTMLElement>();
+	keepFocusWhenKakaoLeaves(
+		() => area,
+		() => buttons.kakao
+	);
 </script>
+
+<svelte:window onpageshow={buttons.restored} />
 
 <main class="land surface-theme" aria-hidden={covered ? true : undefined}>
 	<div class="col">
-		<header class="hero">
-			<h1>{messages.landingTitle}</h1>
-			<p class="lead">{messages.landingLine}</p>
-		</header>
-		<section class="post surface-paper" aria-label={messages.landingRegion}>
-			<!-- 로그인 방법(#649, web-client-auth.md 2-7): 결과 전에는 아무것도 그리지 않는다. 실패·20초는 둘 다 켜짐 -->
-			{#if authMethods.known}
-				{#if authMethods.phone}
-					<button type="button" class="btn primary" disabled={leaving} onclick={onphone}>{messages.loginPhone}</button>
-				{/if}
-				{#if authMethods.kakao}
-					<KakaoButton label={messages.landingKakao} {leaving} onclick={startKakao} />
-					{#if kakaoError}
+		<LandingScene paused={covered} {still}>
+			{#snippet children(folded: boolean)}
+				<h1>{messages.landingTitle}</h1>
+				<p data-story class={folded ? 'story' : 'sr-only'}>{messages.landingStory}</p>
+				<section class="auth" aria-label={messages.landingRegion} bind:this={area}>
+					{#if buttons.notice}
+						<p class="note">{messages.landingOneMethod}</p>
+					{/if}
+					{#if buttons.phone}
+						<button type="button" class="btn primary" data-kakao-next onclick={() => buttons.leaving || onphone()}
+							>{messages.loginPhone}</button
+						>
+					{/if}
+					{#if buttons.kakao}
+						<div data-kakao>
+							<KakaoButton
+								label={messages.landingKakao}
+								leaving={buttons.leaving}
+								onclick={() => void buttons.startKakao({ kind: 'login' }, resolve('/'), beforeLogin)}
+							/>
+						</div>
+					{/if}
+					{#if buttons.showFailed}
 						<div class="err"><InlineNote text={messages.landingKakaoFailed} /></div>
 					{/if}
-				{/if}
-				{#if authMethods.phone && authMethods.kakao}
-					<p class="note">{messages.landingOneMethod}</p>
-				{:else if !authMethods.phone && !authMethods.kakao}
-					<p class="note">{messages.loginUnavailable}</p>
-				{/if}
-			{/if}
-		</section>
-		<div class="after">
-			<button type="button" class="tlink" onclick={oncode}>{messages.landingCode}</button>
-		</div>
+					{#if buttons.none}
+						<p class="note" data-kakao-next tabindex="-1">{messages.loginUnavailable}</p>
+					{/if}
+				</section>
+				<div class="after">
+					<button type="button" class="tlink" onclick={() => buttons.leaving || oncode()}>{messages.landingCode}</button>
+				</div>
+			{/snippet}
+		</LandingScene>
 	</div>
 </main>
 
@@ -94,39 +94,32 @@
 		max-width: 440px;
 		display: flex;
 		flex-direction: column;
-		padding: 0 var(--pad);
+		justify-content: flex-end;
+		padding: env(safe-area-inset-top, 0) var(--pad) max(8px, env(safe-area-inset-bottom, 0px));
 	}
 	@media (min-width: 900px) {
 		.col {
 			max-width: 480px;
 		}
 	}
-	.hero {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		justify-content: flex-end;
-		gap: 10px;
-		padding-bottom: 36px;
-	}
 	h1 {
+		margin-bottom: 24px;
 		font: var(--t-screen);
 		color: var(--tx);
+		text-align: center;
 		text-shadow: var(--title-shadow);
+		text-wrap: balance;
 	}
-	.lead {
+	.story {
+		margin-bottom: 24px;
 		font: var(--t-body);
 		color: var(--tx-sub);
+		text-align: center;
 	}
-	.post {
+	.auth {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 20px;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
-		background: var(--paper);
-		color: var(--tx);
+		gap: 12px;
 	}
 	.btn {
 		display: flex;
@@ -173,7 +166,6 @@
 		}
 	}
 	.note {
-		margin-top: 2px;
 		font: var(--t-note);
 		color: var(--tx-sub);
 		text-align: center;
@@ -181,7 +173,7 @@
 	.after {
 		display: flex;
 		justify-content: center;
-		padding: 6px 0 20px;
+		margin-top: 8px;
 	}
 	.tlink {
 		padding: 0 16px;

@@ -8,7 +8,7 @@ import { send, type AuthUserWire, type KakaoCallbackRequestWire, type KakaoStart
 import { getPlatform, type KakaoReturn } from '#lib/platform/index.js';
 import { pickUser } from './login';
 import { startSession } from './session';
-import { auth, checkSession, markLoggedIn, type AuthStatus } from './state.svelte';
+import { auth, checkSession, markLoggedIn, SESSION_CHECK_TIMEOUT_MS, type AuthStatus } from './state.svelte';
 
 /** 카카오가 돌려보내는 웹 경로(KAKAO_REDIRECT_URI = https://retro.dogu.im/auth/kakao). 로그인과 계정 삭제가 같은 주소다 */
 export const KAKAO_RETURN_PATH = '/auth/kakao';
@@ -62,22 +62,39 @@ export type KakaoLeaveDeps = {
 	leave?: (url: string) => void;
 	/** 지금 주소(기본 location.href) */
 	here?: string;
+	/** 누른 화면이 떠났다: 늦은 응답으로 옮기지 않는다(#120) */
+	signal?: AbortSignal;
 };
 
 /**
  * 카카오로 떠난다. 성공이면 페이지가 옮겨지므로 'left'(화면은 기다림 그대로).
- * start가 실패하면(503·403·끊김·모양이 다름) 옮기지 않고 둔 것을 지우고 'failed'(flows 4절 분기표 "start 실패").
+ * start가 실패하면(503·403·끊김·모양이 다름·20초) 옮기지 않고 둔 것을 지우고 'failed'(flows 4절 분기표 "start 실패").
+ * 누른 화면이 먼저 떠났으면(`deps.signal`) 옮기지 않고 'dropped'.
  */
-export async function goKakao(action: KakaoAction, from: string, deps: KakaoLeaveDeps = {}): Promise<'left' | 'failed'> {
+export async function goKakao(action: KakaoAction, from: string, deps: KakaoLeaveDeps = {}): Promise<'left' | 'failed' | 'dropped'> {
 	const platform = await getPlatform();
 	await platform.tab.set('kakaoReturn', toRecord(action, from));
 	const api = await startSession();
 	const body: KakaoStartRequestWire = { purpose: action.kind === 'account_delete' ? 'account_delete' : 'login' };
-	const res = await send<KakaoStartedWire>(api, 'POST', '/auth/kakao/start', { body });
-	const url = res.ok ? safeAuthorizeUrl(res.data.authorize_url, deps.here ?? location.href) : null;
-	if (url === null) {
+	// 요청의 시간 제한(세션 확인과 같은 20초). `AbortSignal.timeout`은 시험의 시계로 흐르지 않는다
+	const request = new AbortController();
+	const timer = setTimeout(() => request.abort(), SESSION_CHECK_TIMEOUT_MS);
+	const drop = () => request.abort();
+	deps.signal?.addEventListener('abort', drop);
+	if (deps.signal?.aborted) drop();
+	let url: string | null = null;
+	try {
+		const res = await send<KakaoStartedWire>(api, 'POST', '/auth/kakao/start', { body, signal: request.signal });
+		url = res.ok ? safeAuthorizeUrl(res.data.authorize_url, deps.here ?? location.href) : null;
+	} catch (error) {
+		if (!request.signal.aborted) throw error;
+	} finally {
+		clearTimeout(timer);
+		deps.signal?.removeEventListener('abort', drop);
+	}
+	if (deps.signal?.aborted || url === null) {
 		await platform.tab.remove('kakaoReturn');
-		return 'failed';
+		return deps.signal?.aborted ? 'dropped' : 'failed';
 	}
 	(deps.leave ?? ((u: string) => location.assign(u)))(url);
 	return 'left';

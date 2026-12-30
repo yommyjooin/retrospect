@@ -17,3 +17,5 @@ export type { PersonIcon as PersonIconValue, PersonSize } from './sprites/person
 // 초대장 카드(#737)가 캔버스에 올리는 칸 그림
 export { cardFace, cardTree } from './card-art';
 export type { CardArt } from './card-art';
+// 웹 첫 주소의 우체통 장면(#120)
+export { drawMailScene, MAIL_W, MAIL_H, MAIL_END } from './mail-scene';

@@ -33,10 +33,10 @@
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { authMethods } from './auth-methods.svelte';
 	import { FacePicker, type FaceView } from './faces';
 	import KakaoButton from './KakaoButton.svelte';
-	import { goKakao, type KakaoAction } from './kakao';
+	import type { KakaoAction } from './kakao';
+	import { keepFocusWhenKakaoLeaves, LoginButtons } from './login-buttons.svelte';
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
@@ -119,20 +119,18 @@
 		toast = { text, key: (toast?.key ?? 0) + 1 };
 	}
 
-	// --- 카카오 ---
-	let kakaoError = $state(untrack(() => kakaoFailed));
-	/** 카카오로 떠나는 중(start 요청 ~ 페이지 이동). 두 번 눌러도 한 번 */
-	let leaving = $state(false);
+	// --- 로그인 방법·카카오(login-buttons.svelte.ts) ---
+	const buttons = new LoginButtons(
+		() => !!kakao,
+		untrack(() => kakaoFailed)
+	);
+	keepFocusWhenKakaoLeaves(
+		() => body,
+		() => buttons.kakao
+	);
 
-	async function startKakao() {
-		if (!kakao || leaving || busy) return;
-		kakaoError = false;
-		leaving = true;
-		const res = await goKakao(kakao.action, kakao.from);
-		if (res === 'failed') {
-			leaving = false;
-			kakaoError = true;
-		}
+	function startKakao() {
+		if (kakao && !busy) void buttons.startKakao(kakao.action, kakao.from);
 	}
 
 	// --- 번호 ---
@@ -502,32 +500,32 @@
 	<BackButton label={messages.otpBackAria} onclick={backToPhone} />
 {/snippet}
 
+<svelte:window onpageshow={buttons.restored} />
+
 <Sheet title={titles[step]} size={step === 'intro' ? 'fit' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>
-			<!-- 로그인 방법(#649, web-client-auth.md 2-7): 결과 전에는 버튼·안내·꺼짐 문장을 그리지 않는다. 실패·20초는 둘 다 켜짐 -->
-			{#if authMethods.known}
-				{@const showPhone = authMethods.phone}
-				{@const showKakao = authMethods.kakao && !!kakao}
-				{#if showPhone && showKakao}
-					<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
-					<p class="note">{messages.loginOneMethod}</p>
-				{/if}
-				{#if showPhone}
-					<button type="button" class="btn primary" disabled={leaving} onclick={() => go('phone')}
-						>{messages.loginPhone}</button
-					>
-				{/if}
-				{#if showKakao}
-					<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
-					{#if kakaoError}
-						<InlineNote text={messages.kakaoLoginFailed} />
-					{/if}
-				{/if}
-				{#if !showPhone && !showKakao}
-					<p class="note">{messages.loginUnavailable}</p>
-				{/if}
+			<!-- 로그인 방법(#649, #120): 결과 전에는 카카오만. 받지 못함·20초는 둘 다 켜짐 -->
+			{#if buttons.notice}
+				<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
+				<p class="note">{messages.loginOneMethod}</p>
+			{/if}
+			{#if buttons.phone}
+				<button type="button" class="btn primary" data-kakao-next disabled={buttons.leaving} onclick={() => go('phone')}
+					>{messages.loginPhone}</button
+				>
+			{/if}
+			{#if buttons.kakao}
+				<div data-kakao>
+					<KakaoButton label={messages.loginKakao} leaving={buttons.leaving} onclick={startKakao} />
+				</div>
+			{/if}
+			{#if buttons.showFailed}
+				<InlineNote text={messages.kakaoLoginFailed} />
+			{/if}
+			{#if buttons.none}
+				<p class="note" data-kakao-next tabindex="-1">{messages.loginUnavailable}</p>
 			{/if}
 		{:else if step === 'phone'}
 			<p class="lead note-size">{messages.phoneTrust}</p>

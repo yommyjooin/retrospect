@@ -1,6 +1,6 @@
 <!--
   웹 첫 주소(web-client.md 1-2 `/`, flows 1-C). 세션에 따라 화면이 셋이다(조립만 한다, 규칙은 features):
-  - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 바탕만. 로그인한 사람에게 첫 화면이 한 번도 그려지지 않게 한다.
+  - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 로그인 표시가 있으면(#120, landing-120.md) 점 셋만, 없으면 웹 첫 주소 화면을 바로 보인다.
   - 처음 온 사람(401, 세션 확인 실패 = 응답 없음·5xx·20초 시간 초과, #609: 실패는 20초를 기다리지 않고 바로 이 화면. 로그인 상태는 모름 그대로라 "로그인"을 누르면 시트 전에 다시 확인한다): 웹 첫 주소 화면(Landing). "코드로 들어가기"는 같은 주소의 shallow 상태 code로 코드 화면(←, "새 시즌 만들기" 없음).
     링크 오류 화면의 "코드로 들어가기"는 상태 code(값 link-error)를 넣어 보내 코드 화면이 바로 열린다(그때 ←는 기록을 바꿔 넣는다. 그 밖에는 history.back()).
   - 로그인한 사람(#261): 이 화면은 그리지 않는다. /seasons로 replace한다(기록에 `/`를 남기지 않는다). 그때까지는 바탕만.
@@ -32,11 +32,12 @@
 		signalFirstAddressShown,
 		Landing,
 		LoginSheet,
+		onLogin,
+		readLoginMark,
 		recheckSession,
 		showLoginNotice,
 		takeKakaoRootHandoff
 	} from '#lib/features/auth/index.js';
-	import { SKY } from '#lib/scene/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
@@ -51,16 +52,39 @@
 	const fromLogin = handoff !== null && handoff.action.kind === 'login';
 	let landingKakaoFailed = $state(fromLogin && handoff?.kind === 'failed');
 	let createKakaoFailed = $state(!fromLogin && handoff?.kind === 'failed');
+	const cameBack = handoff?.kind === 'cancelled' || handoff?.kind === 'failed';
+
+	// 로그인 표시(#120): 세션 확인이 아직이면 화면이 열릴 때 한 번 읽어, 있으면 확인을 기다리고 없으면 첫 화면을 바로 보인다.
+	// 이미 로그인 여부를 알면(확인 실패 포함) 보지 않는다. 읽는 동안(null)은 기다린다
+	let marked = $state<boolean | null>(auth.status === 'unknown' && !auth.checkFailed ? null : false);
+	if (untrack(() => marked) === null) void readLoginMark().then((there) => (marked = there));
 
 	const login = $derived(page.state.login);
 	const codeOpen = $derived(page.state.code !== undefined);
+	/** 로그인한 줄 모른 채 연 코드 화면: 로그인함을 알아도 머문다(#120). ← 하면 시즌 탭 */
+	let codeStays = $state(false);
 	const view = $derived(
-		closing || auth.status === 'in' || (auth.status === 'unknown' && !auth.checkFailed)
+		closing
 			? 'wait'
-			: codeOpen
-					? 'guest-code'
-					: 'landing'
+			: codeOpen && codeStays
+				? 'guest-code'
+				: auth.status === 'in' || (auth.status === 'unknown' && !auth.checkFailed && marked !== false)
+					? 'wait'
+					: codeOpen
+						? 'guest-code'
+						: 'landing'
 	);
+	$effect(() => {
+		if (!codeOpen) codeStays = false;
+		else if (view === 'guest-code' && auth.status !== 'in') codeStays = true;
+	});
+	// 머문 코드 화면에서 로그인했다가 다른 탭이 로그아웃했다: 코드를 버리고 웹 첫 주소 화면으로
+	let codeSawLogin = false;
+	$effect(() => {
+		if (!codeStays) codeSawLogin = false;
+		else if (auth.status === 'in') codeSawLogin = true;
+		else if (codeSawLogin && auth.status === 'out') void replaceState('', {});
+	});
 
 	// 탭 제목(#219, C-234c): 처음 온 사람의 첫 화면은 "로그인", 코드 화면은 "코드로 들어가기". 세션 확인 중에는 껍데기 제목(서비스 이름)을 그대로 둔다
 	const title = $derived(
@@ -119,6 +143,16 @@
 		if (closing && !login) closing = false;
 	});
 
+	// 시트 기록을 브라우저 뒤로로 벗어난 때에도 `pushed`를 푼다. 남으면 뒤에 로그인함을 알아도 시즌 탭으로 가지 않는다
+	let sheetSeen = false;
+	$effect(() => {
+		if (login) sheetSeen = true;
+		else if (sheetSeen) {
+			sheetSeen = false;
+			pushed = false;
+		}
+	});
+
 	$effect(() => {
 		const o = handoff;
 		if (!o || o.kind === 'already') return;
@@ -137,7 +171,7 @@
 
 	// 위 두 effect(handoff)보다 뒤에 둔다: 시즌 만들기 쪽 이동이 먼저 정해져야 한다
 	$effect(() => {
-		if (auth.status === 'in' && !login && !closing && !pushed) toSeasonTab();
+		if (auth.status === 'in' && !login && !closing && !pushed && !(codeOpen && codeStays)) toSeasonTab();
 	});
 
 	// 로그인 시트가 열린 사이(번호 확인 뒤 닉네임·얼굴 짓기) 이 탭이 모르게 다른 계정으로 바뀐 것을 알았다(#755, 처음 짓기가 거절됨):
@@ -183,6 +217,15 @@
 		seenTabLogins = n;
 		if (page.state.login && !leavingForAccount()) closeSheet();
 	});
+
+	// 첫 화면이 먼저 보인 사이 세션 확인이 로그인함으로 끝났다(#120): 번호 시트는 닫고 시즌 탭으로. 시트 안에서 로그인한 것('this-tab')은 시트가 이어 간다
+	$effect(() =>
+		onLogin((_id, from, extra) => {
+			const open = page.state.login;
+			if (from === 'check' && !extra?.replaced && open?.purpose === 'login' && open.start !== 'nickname' && !leavingForAccount())
+				closeSheet();
+		})
+	);
 
 	function openSheet(state: NonNullable<App.PageState['login']>) {
 		pushed = true;
@@ -261,11 +304,19 @@
 
 <div class="sr-only" aria-live="polite">{announce}</div>
 {#if view === 'landing'}
-	<Landing onphone={() => void openPhone()} oncode={openCode} beforeLogin={continueLogin} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
+	<Landing
+		onphone={() => void openPhone()}
+		oncode={openCode}
+		beforeLogin={continueLogin}
+		kakaoFailed={landingKakaoFailed}
+		still={cameBack}
+		covered={login !== undefined}
+	/>
 {:else if view === 'guest-code'}
 	<CodeEntry onback={closeCode} />
 {:else}
-	<Loading background={SKY} />
+	<!-- 시즌 탭의 목록 기다림과 같은 바탕·점(#120). 로그인 시트 뒤에는 점이 없다 -->
+	<Loading background="var(--bg)" dots={login === undefined ? 0 : undefined} />
 {/if}
 <!-- 로그인한 뒤·시즌을 지운 뒤·계정을 지운 뒤 토스트(#171, #211) -->
 <NoticeToast />

@@ -47,6 +47,7 @@ export type { IconCandidatesResult } from './login';
 export { default as LoginSheet } from './LoginSheet.svelte';
 export { default as Landing } from './Landing.svelte';
 export { loginNoticeText, showLoginNotice } from './landing';
+export { readLoginMark } from './login-mark';
 export { waitKind, waitLength, FALLBACK_WAIT_SEC, SHORT_WAIT_MAX_SEC } from './wait';
 export type { WaitKind } from './wait';
 export { clampNickname, NICKNAME_MAX } from './nickname';
