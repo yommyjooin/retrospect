@@ -305,24 +305,68 @@ async function expectNoSideways(page: Page): Promise<void> {
 }
 
 test.describe('folding the picture', () => {
-	// 수용 기준 24의 두 크기. 14세 줄과 처리방침 링크가 있으면 자리가 모자라 접는다.
-	// 그 줄이 없는 빌드에서는 두 배 그림의 자리(시안의 값 168)가 몇 px 남을 수 있다(README 모호한 점 5). 그때는 그림이 다 들어가는지 본다
+	/** 크기를 바꾸고 페이지가 resize를 받을 때까지 기다린다. 받기 전에 재면 앞 크기의 모습이다 */
+	async function resizeTo(page: Page, width: number, height: number): Promise<void> {
+		const now = page.viewportSize();
+		if (now?.width === width && now.height === height) return;
+		await page.evaluate(() => {
+			const w = window as unknown as { __resized?: Promise<void> };
+			w.__resized = new Promise((r) => window.addEventListener('resize', () => r(), { once: true }));
+		});
+		await page.setViewportSize({ width, height });
+		await page.evaluate(() => (window as unknown as { __resized?: Promise<void> }).__resized);
+	}
+
+	/** 두 배 그림의 높이(그림 92칸 × 2). 그림 자리가 이보다 작을 때만 접는다 */
+	const PICTURE_ROOM = 184;
+
+	// 수용 기준 24의 두 크기. 14세 줄과 처리방침 링크가 있는 빌드에서는 접는다.
+	// 그 줄이 없는 빌드에서는 자리가 되면 그림이 다 보인다(25)
 	for (const [id, width, height, double] of [
 		['320x568', 320, 568, false],
 		['390x844_double_text', 390, 844, true]
 	] as const) {
-		test(`two_buttons_at_${id}_fold_the_picture_or_leave_it_whole_room`, async ({ page }) => {
+		test(`two_buttons_at_${id}_fold_with_the_age_line_and_never_cut_the_picture_without_it`, async ({ page }) => {
 			await page.setViewportSize({ width, height });
 			await openScene(page);
 			if (double) await doubleText(page);
 			await run(page, 1);
-			if ((await picture(page).count()) === 0) {
+			if ((await page.getByText(/만 14세/).count()) > 0 || (await picture(page).count()) === 0) {
 				await expectFolded(page);
 				return;
 			}
-			await expect(page.getByText(/만 14세/), '14세 줄이 있으면 접는다').toHaveCount(0);
-			expect((await picture(page).boundingBox())?.height ?? 0, '두 배 그림의 자리').toBeGreaterThanOrEqual(168);
+			const box = await picture(page).boundingBox();
+			expect(box?.height ?? 0, '그림의 높이').toBeGreaterThanOrEqual(PICTURE_ROOM);
+			expect(box?.y ?? -1, '그림의 위').toBeGreaterThanOrEqual(0);
 			await expectNoSideways(page);
+		});
+	}
+
+	// 25: 경계. 화면 높이를 1px까지 좁혀, 그림이 보이는 가장 낮은 화면에서 그림이 꼭 184px인지 본다.
+	// 이보다 크면 자리가 되는데 접은 것이고, 작으면 그림이 잘린 것이다
+	for (const width of [320, 390]) {
+		test(`picture_folds_exactly_when_its_room_is_under_184px_at_width_${width}`, async ({ page }) => {
+			await openScene(page);
+			const heightAt = async (h: number): Promise<number | null> => {
+				await resizeTo(page, width, h);
+				await run(page, 0.1);
+				await drain(page);
+				return (await picture(page).count()) === 0 ? null : ((await picture(page).boundingBox())?.height ?? 0);
+			};
+			let folded = 400;
+			let shown = 844;
+			expect(await heightAt(shown), '높은 화면').not.toBeNull();
+			expect(await heightAt(folded), '낮은 화면').toBeNull();
+			while (shown - folded > 1) {
+				const mid = Math.floor((shown + folded) / 2);
+				if ((await heightAt(mid)) === null) folded = mid;
+				else shown = mid;
+			}
+			const least = (await heightAt(shown)) ?? 0;
+			expect(least, `${shown}px 화면의 그림 높이`).toBeGreaterThanOrEqual(PICTURE_ROOM);
+			expect(least, `${shown}px 화면의 그림 높이`).toBeLessThan(PICTURE_ROOM + 2);
+			expect(await heightAt(shown - 1), '1px 낮으면 접는다').toBeNull();
+			await expectFolded(page);
 		});
 	}
 

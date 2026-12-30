@@ -63,8 +63,8 @@
 | 21 | `scene` | `code_screen_{back_arrow,browser_back}_shows_the_last_look_and_does_not_play`, `reload_plays_the_scene_from_the_start_again` |
 | 22 | `scene` | `kakao_{cancel,failure}_shows_the_last_look_and_does_not_play` |
 | 23 | `scene` | `story_is_read_once_and_captions_never_at_{0_5,3,11}s` |
-| 24 | `scene` | `two_buttons_at_{320x568,390x844_double_text}_fold_the_picture_or_leave_it_whole_room`(모호한 점 5), `two_buttons_at_{320x480,390x720_double_text}_fold_the_picture_and_show_the_story`, 반례 `picture_and_caption_are_shown_and_story_is_not_seen_at_390x844` |
-| 25 | — | 이 브랜치에는 14세 줄과 처리방침 링크가 없다. 시험은 그것이 있어도 통과하게 썼다. 처리방침 브랜치와 합친 뒤 이 폴더를 다시 돌린다 |
+| 24 | `scene` | `two_buttons_at_{320x568,390x844_double_text}_fold_with_the_age_line_and_never_cut_the_picture_without_it`, `two_buttons_at_{320x480,390x720_double_text}_fold_the_picture_and_show_the_story`, 반례 `picture_and_caption_are_shown_and_story_is_not_seen_at_390x844` |
+| 25 | `scene` | `picture_folds_exactly_when_its_room_is_under_184px_at_width_{320,390}`. 이 브랜치에는 14세 줄과 처리방침 링크가 없다. 1–24의 시험은 그것이 있어도 통과하게 썼다. 처리방침 브랜치와 합친 뒤 이 폴더를 다시 돌린다 |
 | 26 | `mark` | `without_the_mark_the_first_screen_is_shown_while_the_check_is_pending` |
 | 27 | `mark`, `waiting-dots` | 2의 시험(없는 것, 읽기, 탭 제목, 시즌 탭). 점 셋의 자리는 `marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list`, 바탕색은 `marked_first_address_waits_on_the_same_background_as_the_season_tab`에만 있다. 닉네임 짓기 시트 뒤에 점이 없는 것은 `no_dots_behind_the_nickname_step_after_{phone,kakao}_login_{with,without}_the_mark` |
 | 28 | `mark` | `with_the_mark_a_401_…`, `with_the_mark_a_check_failure_{cut,status_503}_…`, `with_the_mark_a_check_not_ended_in_20s_…` |
@@ -118,9 +118,9 @@
 
 ## 결과 (2026-12-30, 로컬 chromium-390)
 
-- 구현 전 앱(#755가 든 main을 합친 d3f2ee64): 185개 가운데 170개 실패, 15개 통과. 실패의 까닭: 결과 전에 카카오 버튼이 없음, 그림과 네 문장이 없음, 표시를 적지 않음, 표시가 없어도 첫 화면 대신 바탕이 보임, 카카오 20초 제한이 없음. 통과한 15개는 앞 규칙과 같은 줄이다.
-- 버리는 참조 구현(같은 커밋 위, 레포 밖 사본): 185개 통과. `login-change/`, `unnoticed-account-switch/`와 `/`, 로그인 시트를 쓰는 다른 시험 1734개도 통과했다(건너뜀 1).
-- 일부러 틀린 구현 43개 가운데 40개를 잡았다. 38개는 #755를 합치기 전, 표시와 #755 규칙의 5개는 합친 뒤에 돌렸다. 남은 셋: 문장 시각이 0.1초 다른 것 둘(0.3초까지 허용한다. 0.4초 다른 것은 잡는다), 20초 뒤 상태를 덜 지운 것 하나(밖에서 보이는 동작이 같다. 20초 뒤 늦은 응답으로 떠나는 구현은 잡는다).
+- 구현 전 앱(#755가 든 main을 합친 뒤): 187개 가운데 172개 실패, 15개 통과. 실패의 까닭: 결과 전에 카카오 버튼이 없음, 그림과 네 문장이 없음, 표시를 적지 않음, 표시가 없어도 첫 화면 대신 바탕이 보임, 카카오 20초 제한이 없음. 통과한 15개는 앞 규칙과 같은 줄이다.
+- 버리는 참조 구현(같은 main 위, 레포 밖 사본): 187개 통과. `login-change/`, `unnoticed-account-switch/`와 `/`, 로그인 시트를 쓰는 다른 시험 1734개도 통과했다(건너뜀 1).
+- 일부러 틀린 구현 45개 가운데 42개를 잡았다. 38개는 #755를 합치기 전, 표시와 #755 규칙의 5개와 접는 값(168, 200)의 2개는 합친 뒤에 돌렸다. 남은 셋: 문장 시각이 0.1초 다른 것 둘(0.3초까지 허용한다. 0.4초 다른 것은 잡는다), 20초 뒤 상태를 덜 지운 것 하나(밖에서 보이는 동작이 같다. 20초 뒤 늦은 응답으로 떠나는 구현은 잡는다).
 - WebKit에서는 아직 돌리지 않았다.
 
 ## 모호한 점
@@ -129,7 +129,7 @@
 2. 글자 200%를 재는 법이 명세에 없다. 모든 글자를 두 배로 두고 `resize`를 보낸다. 실제 기기의 글자 크기 설정은 사람이 확인해야 한다.
 3. Playwright의 Chromium은 앞 화면 되살리기를 끈다. 14는 `pageshow` 사건으로만 본다. 실제 휴대폰에서 한 번 확인해야 한다.
 4. "떠나는 중 모양"의 생김새는 정해지지 않았다. 버튼이 하나 있고 다시 눌러도 요청이 하나인 것만 본다.
-5. 24와 25가 이 브랜치에서 부딪친다. 시안(`landing3.html`)에서 그림 자리를 재면(2026-12-30, Chromium) 14세 줄이 있을 때 320×568은 120, 390×844 글자 200%는 82라 접는다. 그 줄을 빼면 192와 190이라 두 배 그림(184)이 들어간다. 접는 규칙대로면 그 줄이 없는 빌드에서는 접지 않는다. 시험은 접거나, 그 줄이 없고 그림 자리가 168 이상이면 통과한다. 두 빌드 모두 접는 크기(320×480, 390×720 글자 200%)는 따로 엄격하게 본다. 접는 값도 둘이다: 명세 184, 시안의 재는 법 168(84의 두 배).
+5. 그림 버튼의 높이로 그림 자리를 본다. 그림이 보이는 가장 낮은 화면에서 버튼이 184px 이상 186px 미만이어야 한다. 버튼이 그림보다 크거나 작게 잡히는 구현이면 여기서 실패한다.
 6. 37의 "저장소를 막은 브라우저"에는 `window.localStorage`를 읽는 것부터 오류인 것이 있다. 지금 앱은 거기서 시작하지 못한다(세션 확인도 나가지 않는다). `storage_access_throws_…`가 본다.
 
 ## #755(PR #834)와 닿는 곳
