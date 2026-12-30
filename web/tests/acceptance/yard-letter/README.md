@@ -16,6 +16,7 @@
 | 줄이 없음        | "공개일 질문" 이름의 버튼이 문서에 없다. 화면 읽기에서 가린 것도 없다. 마당에 질문 글도 없다                       |
 | 장면             | 트리 버튼을 담은 가장 가까운 상자의 큰 그림(canvas·svg·img). 줄은 그 아래에 있다. 장면의 크기는 정하지 않는다 |
 | 기다리는 중      | 줄에 `aria-busy="true"`. 끝나면 `true`가 아니다                                                                  |
+| 반짝임 | 내 장식(`[data-me-ball]`)에 겹치는 새 요소(장식의 단추 안이어도 된다). 글이 없고 장식의 세 배보다 작다. 사라지면 문서에 없거나 투명하다. "나" 고리(`[data-me-ring]`)와는 다른 요소다 |
 | 받지 못한 토스트 | 창(`role=dialog`) 밖의 버튼 "다시 시도…"(지금 `ActionToast`의 "다시 시도하기"도 맞는다). 앞의 글은 단언하지 않는다 |
 
 ## 문장 ↔ 테스트
@@ -46,6 +47,7 @@
 | 19 내 답 읽기 닫기            | `open-close`                                  | `s04_s19_*`                                                                                                            |
 | "기다리는 동안" 표의 나머지   | `waiting`, `account`                          | `reload_while_waiting_*`, `session_that_ends_*`, `logout_in_another_tab_*`, `another_account_*`, `text_of_another_account_*`(누름, 앞으로 가기)                        |
 | "편지지가 열린 뒤" 표의 나머지 | `results`, `open-close`                       | `edit_refused_*`, `failed_leave_*`, `answer_already_left_*`, `text_refused_because_*`, `my answer opened from the line`, `forward_after_*`(남긴 뒤, 남기지 않고 뒤로 간 뒤) |
+| 새 답 × 남김 성공의 반짝임 | `sparkle` | `leaving_a_new_answer_*`(움직임 있음·줄이기 × 8명·15명, 없음 × 16명·40명), `changing_my_answer_to_private_does_not_sparkle` |
 | 앞으로 가기 × 계정이 바뀜 | `account` | `forward_after_the_account_changed_*` |
 
 ## 방식
@@ -59,7 +61,8 @@
 ## 보지 않는 것
 
 - 마당에 처음 들어올 때 답 목록이 늦은 때의 줄. 지금처럼 불러오는 화면이다(10-10, PM 판단 12-30).
-- 남긴 뒤 내 얼굴 장식의 반짝임. 시험은 다음 커밋에서 더한다.
+- 보이는 답을 고쳐 저장한 뒤의 반짝임. 문서와 맡긴 말이 달라 PM에게 물었다(`03-answer.md` "남긴 뒤 가는 곳").
+- 반짝임의 모양, 색, 길이. 떴다가 사라지는 것만 본다(`sparkle`). 눈으로 본다.
 - 줄의 높이, 여백, 색, 눌린 모양. 디자인이 정한다.
 - 줄과 트리 버튼 상자 전체의 겹침. 가운데만 본다(문장 6).
 - `401` 뒤 로그인해 이어 남긴 다음의 초점이 줄인가. `body`가 아닌 것만 본다(문장 16에 없다).
