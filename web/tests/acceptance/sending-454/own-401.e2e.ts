@@ -27,6 +27,7 @@ import { flipBack } from "../flow-03-flip/helpers";
 import { openDeleteWindow } from "../madang-delete/fixtures";
 import {
   browserBack,
+  discardConfirm,
   discardSheet,
   mineRow,
   newRow,
@@ -106,6 +107,22 @@ async function backOut(page: Page, s: Send): Promise<void> {
   }
   await browserBack(page);
   await expect(writer(page)).toHaveCount(0);
+}
+
+/**
+ * 글쓰기가 열린 동안 그 아래 시트는 그려지지 않는다. 글쓰기를 나와서 시트가 남았는지 본다.
+ * 위에 로그인 시트가 있으면 먼저 닫힌다. 나가기를 물으면 나간다
+ */
+async function expectSheetUnderWriter(page: Page): Promise<void> {
+  for (let i = 0; i < 4 && (await writer(page).count()) > 0; i += 1) {
+    await browserBack(page);
+    await letFramesPass(page);
+    if (await discardSheet(page).isVisible())
+      await discardConfirm(page).click();
+    await letFramesPass(page);
+  }
+  await expect(writer(page)).toHaveCount(0);
+  await expect(questionSheet(page), "글쓰기를 연 시트").toBeVisible();
 }
 
 /** 연 시트·넘겨보기·로그인 시트가 모두 없고 주소는 그대로다 */
@@ -234,11 +251,12 @@ const OPEN: Record<string, (page: Page) => Promise<void>> = {
   read_sheet: () => Promise.resolve(),
   unfolded_row: async (page) => {
     await unfold(page, afterQ(0));
-    await expect(answerCard(page, "가람")).toBeVisible();
+    await expect(answerCard(page, "가람").first()).toBeVisible();
   },
   question_flip: async (page) => {
     await unfold(page, afterQ(0));
-    await answerCard(page, "가람").click();
+    // 앞에서 펼친 줄에도 이 사람의 답이 있을 수 있다. 첫 질문의 것을 연다
+    await answerCard(page, "가람").first().click();
     await expect(flipBack(page)).toBeVisible();
   },
   person_flip: async (page) => {
@@ -285,9 +303,9 @@ test("own_unauthorized_of_save_edit_after_back_keeps_the_writer_its_text_and_the
   await expect(loginDialog(page)).toBeVisible();
   await expect(paper(page)).toHaveValue(EDITED);
   await expect(discardSheet(page)).toHaveCount(0);
-  await expect(questionSheet(page), "아래 시트").toHaveCount(1);
   expect(page.url()).toBe(url);
   expect(held).toHaveLength(1);
+  await expectSheetUnderWriter(page);
 });
 
 // ----- 3. 답 요청 둘이 도는 중 하나가 401 -----
@@ -323,23 +341,26 @@ const TWO_SENT = {
   },
 };
 
-for (const [id, twoSent] of Object.entries(TWO_SENT))
+for (const [id, twoSent] of Object.entries(TWO_SENT)) {
+  const sheet = id === "question_flip" ? "read_sheet_under_the_flip" : id;
   for (const [first, last] of [
     [0, 1],
     [1, 0],
   ] as const)
     for (const e of SECOND_ENDS)
-      test(`unauthorized_of_the_${first === 0 ? "first" : "second"}_answer_leaves_the_${id}_open_until_the_other_answer_ends_with_${e.id}`, async ({
+      test(`unauthorized_of_the_${first === 0 ? "first" : "second"}_answer_leaves_the_${sheet}_open_until_the_other_answer_ends_with_${e.id}`, async ({
         page,
       }) => {
         const { api, held } = await twoSent(page);
         const url = page.url();
+        // 로그인이 풀리면 남의 답을 두지 않는다. 그래서 넘겨보기 아래의 읽기 시트가 남는지 본다
         const open =
-          id === "question_flip" ? flipBack(page) : questionSheet(page);
+          id === "question_flip" ? readSheet(page) : questionSheet(page);
         await sessionEnds(page, api, held[first]);
         await expect(toastExactly(page, NEW.failed)).toBeVisible();
         await letFramesPass(page);
         await expect(open, "다른 답 요청이 도는 동안은 그대로").toBeVisible();
+        await expectNoAnswers(page);
         await expect(loginSheet(page)).toHaveCount(0);
         await expect(loginDialog(page)).toHaveCount(0);
         await end(page, held[last], e.outcome);
@@ -348,6 +369,7 @@ for (const [id, twoSent] of Object.entries(TWO_SENT))
         expect(held, "다시 보내지 않는다").toHaveLength(2);
         await expectOneBackLeaves(page);
       });
+}
 
 // 둘째의 글쓰기가 열린 채 보내는 중이면, 그것이 실패로 끝나도 글쓰기가 있으니 그대로다
 for (const e of SECOND_ENDS.slice(1))
@@ -363,7 +385,6 @@ for (const e of SECOND_ENDS.slice(1))
     const kept = async () => {
       await letFramesPass(page);
       await expect(paper(page)).toHaveValue(OTHER);
-      await expect(questionSheet(page), "아래 시트").toHaveCount(1);
       await expect(discardSheet(page)).toHaveCount(0);
       expect(page.url()).toBe(url);
     };
@@ -374,6 +395,7 @@ for (const e of SECOND_ENDS.slice(1))
     await kept();
     expect(await deviceHas(page, OTHER), "글이 기기에 있다").toBe(true);
     expect(held).toHaveLength(2);
+    await expectSheetUnderWriter(page);
   });
 
 // ----- 4. 반례: 다른 답의 글쓰기가 열려 있다 -----
@@ -412,7 +434,7 @@ for (const w of ["new_answer", "edit"] as const) {
       await sessionEnds(page, api, held[0]);
       await expect(toastExactly(page, NEW.failed)).toBeVisible();
     });
-    await expect(questionSheet(page)).toHaveCount(1);
+    await expectSheetUnderWriter(page);
   });
 
   test(`own_unauthorized_after_back_keeps_the_${w}_writer_of_another_answer_over_the_read_sheet`, async ({
