@@ -25,7 +25,17 @@ import {
   nicknameField,
 } from "../flow-01/helpers";
 import * as ask from "../contribute-737/helpers";
-import { diaryAnswer, tabItem } from "../diary/helpers";
+import {
+  DELETE_CONFIRM,
+  PRIVATE_CONFIRM,
+  ROW_DELETE,
+  ROW_PRIVATE,
+  chooseAction,
+  deleteSheet as diaryDeleteWindow,
+  diaryAnswer,
+  privateSheet as diaryPrivateWindow,
+  tabItem,
+} from "../diary/helpers";
 import {
   BODY,
   DEFAULT_TITLE,
@@ -837,6 +847,99 @@ for (const name of REQUESTS) {
     expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
   });
 }
+
+// ----- 다이어리에서 보낸 쓰기의 401이 마당에 온 뒤 처음으로 옴(QA 9차 12-30) -----
+// 떠난 다이어리가 아니라 지금 있는 마당의 규칙을 따른다: 글쓰기가 없으면 연 시트와 넘겨보기를 닫고(2-2의 13·15), 있으면 그대로 둔다(②)
+
+const DIARY_WRITES = {
+  only_me: {
+    key: "PATCH /answers/{answer_id}",
+    press: async (p: Page) => {
+      await chooseAction(p, q(0).text, ROW_PRIVATE);
+      await diaryPrivateWindow(p)
+        .getByRole("button", { name: PRIVATE_CONFIRM, exact: true })
+        .click();
+    },
+  },
+  delete: {
+    key: "DELETE /answers/{answer_id}",
+    press: async (p: Page) => {
+      await chooseAction(p, q(0).text, ROW_DELETE);
+      await diaryDeleteWindow(p)
+        .getByRole("button", { name: DELETE_CONFIRM, exact: true })
+        .click();
+    },
+  },
+} as const;
+
+/** 다이어리 시즌 안 → 마당 보기 → 뒤로 → 쓰기(붙잡음) → 앞으로 가기로 마당 → 읽기 시트 */
+async function diaryWriteThenYard(page: Page, name: keyof typeof DIARY_WRITES) {
+  const yard = await readInYard(page, "diary");
+  const where = pathname(page);
+  await deviceBackUntil(
+    page,
+    () => yard.settleBut(0),
+    () => Promise.resolve(pathname(page) === DIARY_SEASON),
+  );
+  await expect(diaryAnswer(page, q(0).text).first()).toBeVisible();
+  const { key, press } = DIARY_WRITES[name];
+  const held = holdFirst(yard.api, key);
+  await press(page);
+  await expect.poll(held.count, `${name}이 서버에 닿았다`).toBe(1);
+  await page.goForward();
+  await expect.poll(() => pathname(page)).toBe(where);
+  await expect(readTree(page)).toBeVisible();
+  await yard.settleBut(1);
+  if ((await page.getByRole("dialog").count()) === 0) await openReadSheet(page);
+  await yard.settleBut(1);
+  return { ...yard, where, refuseNow: () => yard.refuseNow(held) };
+}
+
+for (const name of ["only_me", "delete"] as const) {
+  for (const open of ["read_sheet", "flip"] as const) {
+    test(`diary_${name}_401_in_the_yard_closes_what_is_open_and_one_back_leaves_the_yard__${open}_open`, async ({
+      page,
+    }) => {
+      const yard = await diaryWriteThenYard(page, name);
+      const { where, tracker } = yard;
+      if (open === "flip") {
+        await unfold(page, q(0));
+        await answerCard(page, "가람").click();
+        await expect(flipBack(page)).toBeVisible();
+        await yard.settleBut(1);
+      }
+      await yard.refuseNow();
+      const settled = () => settle(page, tracker);
+      await expectLoggedOutYard(page, where, settled, { reload: false });
+      await expectNoAnswersInDom(page);
+      expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+      // 빈 기록 칸이 없다: 뒤로 한 번이면 다이어리 시즌 안 화면이고, 그 화면은 로그인 전이라 웹 첫 주소로 간다
+      const mark = tracker.navigations.length;
+      await page.goBack();
+      await expect
+        .poll(() => tracker.navigations.slice(mark))
+        .toContain(DIARY_SEASON);
+      await settled();
+      await expectFirstAddress(page, yard.arrivals);
+    });
+  }
+}
+
+test("diary_only_me_401_in_the_yard_keeps_the_open_writer_and_its_text", async ({
+  page,
+}) => {
+  const yard = await diaryWriteThenYard(page, "only_me");
+  await foldRow(page, q(2)).click();
+  await writeLines(page).click();
+  await paper(page).fill(DRAFT);
+  await yard.settleBut(1);
+  await yard.refuseNow();
+  await expect(paper(page)).toHaveValue(DRAFT);
+  expect(pathname(page)).toBe(yard.where);
+  expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+  // 남의 답과 한마디는 글쓰기 아래에도 없다
+  await expectNoAnswersInDom(page);
+});
 
 // ----- 글쓰기가 열려 있으면 어느 요청의 401이든 글쓰기와 글이 그대로(PM 12-30) -----
 
