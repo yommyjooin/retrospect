@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>첫 주소의 기다림 비교</title><style>
+:root{--bg:#16224A;--sky:#0C1230;--tabbg:#0D1530;--sub:#C9D3EE;--cta:#FF8A1F;--gold:#F5C842}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#F4F1EA;color:#1c1a17;font:15px/1.5 -apple-system,"Apple SD Gothic Neo",sans-serif;word-break:keep-all;padding:16px}
+h1{font-size:20px}h2{font-size:17px;margin:24px 0 8px}p.lead{margin:4px 0 12px}
+button{min-height:48px;padding:0 20px;font:600 15px inherit;font-family:inherit;border:1px solid #1c1a17;border-radius:8px;background:#fff;color:#1c1a17;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:16px}
+figure{width:260px}figcaption{font-size:14px;margin-bottom:8px;min-height:88px}figcaption b{display:block;font-size:15px}
+.ph{position:relative;width:260px;height:520px;overflow:hidden;background:var(--bg);color:#fff;outline:6px solid #222;border-radius:12px;margin:6px 0}
+.wait,.tabui,.land,.keep{position:absolute;inset:0}
+.wait{display:flex;align-items:center;justify-content:center}
+.sky .wait{background:var(--sky)}
+.tabui{display:none;background:var(--bg)}
+.keep{display:none;align-items:center;justify-content:center}
+.go .wait,.go .land,.go>.ph .wait{display:none}
+.go .tabui{display:block}.go .keep{display:flex}
+.name{font-size:22px;font-weight:700}
+.dots{display:flex;gap:8px;align-items:flex-end;height:20px}
+.dots i{width:8px;height:8px;background:var(--gold);animation:hop 1.4s step-end infinite}
+.dots i:nth-child(2){animation-delay:.18s}.dots i:nth-child(3){animation-delay:.36s}
+@keyframes hop{0%,42%,100%{transform:none}7%,35%{transform:translateY(-4px)}14%,28%{transform:translateY(-8px)}21%{transform:translateY(-12px)}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.6}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.h{font-size:22px;font-weight:700;padding:14px 16px}
+.acts{display:flex;gap:8px;padding:0 16px}
+.b{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:8px;font-size:13px;font-weight:600;border:2px solid #111;text-align:center;padding:4px 8px}
+.b.p{background:var(--cta);color:#141414}.b.g{border-color:#fff}
+.bar{position:absolute;bottom:0;left:0;right:0;height:56px;background:var(--tabbg);display:flex}
+.bar span{flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--sub)}.bar .on{color:#fff;font-weight:700}
+.land{display:flex;flex-direction:column;align-items:center;padding:24px 16px;text-align:center;gap:12px}
+.art{position:relative;width:228px;height:220px;background:#1A2157}
+.moon{position:absolute;right:24px;top:24px;width:24px;height:24px;background:#FFF1C9}
+.box{position:absolute;left:90px;bottom:24px;width:48px;height:72px;background:#D8473A}
+.t{font-size:18px;font-weight:700;margin-top:8px}
+.kk{align-self:stretch;margin-top:auto;min-height:48px;display:flex;align-items:center;justify-content:center;background:#FEE500;color:#191600;border-radius:8px;font-weight:600}
+.ln{font-size:13px;color:var(--sub);text-decoration:underline;padding:12px}
+</style><body>
+<h1>로그인 확인을 기다리는 모습</h1><p class="lead">단추를 누르면 확인이 끝난 뒤의 화면으로 바뀝니다. 다시 누르면 돌아옵니다.</p>
+<button id="t" type="button" aria-pressed="false">확인 끝내기</button>
+<h2>로그인한 적이 있는 사람</h2><div class="row"><figure><figcaption><b>1. 빈 바탕</b>지금 모습입니다. 멈춘 것인지 기다리는 것인지 알 수 없습니다.</figcaption><div class="ph sky flow" ><div class="wait"></div><div class="tabui"><p class="h">시즌</p><div class="acts"><span class="b p">새 시즌 만들기</span><span class="b g">초대 코드로 들어가기</span></div><div class="bar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></div></div><div class="keep"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div></div></figure><figure><figcaption><b>2. 이름만</b>이름이 잠깐 나왔다가 사라집니다. 다음 화면에는 없는 글자입니다.</figcaption><div class="ph sky flow" ><div class="wait"><span class="name">Retrospect</span></div><div class="tabui"><p class="h">시즌</p><div class="acts"><span class="b p">새 시즌 만들기</span><span class="b g">초대 코드로 들어가기</span></div><div class="bar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></div></div><div class="keep"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div></div></figure><figure><figcaption><b>3. 점 셋, 어두운 밤하늘</b>점은 이어지지만 시즌 화면에서 바탕색이 한 번 바뀝니다.</figcaption><div class="ph sky flow" ><div class="wait"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div><div class="tabui"><p class="h">시즌</p><div class="acts"><span class="b p">새 시즌 만들기</span><span class="b g">초대 코드로 들어가기</span></div><div class="bar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></div></div><div class="keep"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div></div></figure><figure><figcaption><b>4. 점 셋, 같은 남색 (추천)</b>점은 제자리에 있고 바탕색이 처음부터 끝까지 같습니다.</figcaption><div class="ph same flow" ><div class="wait"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div><div class="tabui"><p class="h">시즌</p><div class="acts"><span class="b p">새 시즌 만들기</span><span class="b g">초대 코드로 들어가기</span></div><div class="bar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></div></div><div class="keep"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div></div></figure></div>
+<h2>로그인했지만 기록이 없는 사람 (브라우저마다 한 번)</h2><div class="row"><figure><figcaption><b>첫 화면 → 시즌 화면</b>바탕색은 그대로이고 내용만 한 번에 바뀝니다. 흐려지며 넘어가는 효과와 알림 글은 넣지 않습니다. 첫 화면의 그림은 자리만 그렸습니다.</figcaption><div class="ph same flow2" ><div class="land"><div class="art" aria-hidden="true"><i class="moon"></i><i class="box"></i></div><p class="t">잠시 멈춰서 돌아보면,<br>무엇이 떠오르나요?</p><span class="kk">카카오로 시작하기</span><span class="ln">코드로 들어가기</span></div><div class="tabui"><p class="h">시즌</p><div class="acts"><span class="b p">새 시즌 만들기</span><span class="b g">초대 코드로 들어가기</span></div><div class="bar"><span class="on">시즌</span><span>다이어리</span><span>아지트</span><span>더보기</span></div></div><div class="keep"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><span class="sr">불러오는 중</span></div></div></figure></div>
+<script>
+var t=document.getElementById('t');
+function set(v){document.body.classList.toggle('go',v);t.setAttribute('aria-pressed',v);t.textContent=v?'처음으로':'확인 끝내기'}
+t.onclick=function(){set(!document.body.classList.contains('go'))};
+if(location.hash==='#go')set(true);
+</script></body></html>
