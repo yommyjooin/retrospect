@@ -1171,8 +1171,9 @@
 					(t.ownerUserId === null || auth.userId === null || t.ownerUserId === auth.userId);
 		}
 		if (closed || view === 'read') {
-			// 이 탭에서 보냈는데 남긴 글이 되지 않은 고치던 글은 둔다(Q3-479c는 새 방문의 규칙이다, #454)
-			if (!closed && !answerSends.unsettled(answerKey(own.id, questionId))) await store.discard({ code, questionId, edit: true });
+			// 이 문서에서 쓰거나 보낸 고치던 글은 다시 열어도 둔다: 남은 글을 지우는 것은 새 방문의 규칙이다(Q3-479c, #454)
+			const kept = answerSends.unsettled(answerKey(own.id, questionId)) || store.writtenHere({ code, questionId, edit: true });
+			if (!closed && !kept) await store.discard({ code, questionId, edit: true });
 			return { question, body: own.body, mine: own, mode, view: 'read', base: own.body, temp, loaded: false };
 		}
 		const draft = await store.load({ code, questionId, edit: true });
@@ -1187,7 +1188,6 @@
 		openSerial += 1;
 		writerTicket = data.ticket();
 		openedLocked = bodyIsLocked;
-		noKeptText = init.view === 'new' && init.body.trim() === '';
 		if (init.view === 'edit') {
 			editBase = init.base;
 			editText = init.body;
@@ -1279,7 +1279,9 @@
 		editText = t.body;
 		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
 		void store.flush();
-		if (!stacked) void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit') }));
+		if (stacked) return;
+		restacking += 1;
+		void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit') })).finally(() => (restacking -= 1));
 	}
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
@@ -1535,6 +1537,16 @@
 	async function reenterEdit() {
 		if (!writer) return;
 		pendingNav = true;
+		restacking += 1;
+		try {
+			await restackEdit();
+		} finally {
+			restacking -= 1;
+		}
+	}
+
+	async function restackEdit() {
+		if (!writer) return;
 		// 기록을 다시 쌓는 동안 글쓰기 부품이 다시 만들어진다: 처음 글이 아니라 지금까지 쓴 글로 채운다(#737 QA 1)
 		writer = { ...writer, body: editText };
 		const qid = writer.question.id;
@@ -1557,6 +1569,11 @@
 		applyWriter(init);
 	}
 
+	/**
+	 * 글쓰기 기록을 다시 쌓는 일이 가는 중인 수(`reenterEdit`·[불러와 고치기]. 첫 고치기는 `recording`). 그동안 기록에 글쓰기 층이 없는 것은 떠남이 아니다:
+	 * 쌓기가 끝나면 층이 다시 있다. 효과가 몇 번 도는지와 상관없이 이 값으로 가른다
+	 */
+	let restacking = 0;
 	let hadWriterLayer = false;
 	let leftWriter: WriterInit | null = null;
 	// 글쓰기 기록과 준비한 글이 어긋나면(새로고침·앞으로 가기·뒤로 가기) 다시 준비한다. 답을 다 받은 뒤(view yard)에만.
@@ -1569,6 +1586,7 @@
 			return;
 		}
 		if (!w) {
+			if (restacking > 0 || recording) return;
 			// 글쓰기 기록에서 벗어났다: 앞으로 가기로 다시 오면 새로고침처럼 처음부터 준비한다(남은 객체의 옛 글이 저장분을 덮지 않게, #454)
 			if (hadWriterLayer) leftWriter = untrack(() => writer);
 			hadWriterLayer = false;
@@ -1713,13 +1731,7 @@
 	 */
 	async function waitForCheck(needWriter: boolean): Promise<'stay' | 'failed' | 'stop'> {
 		const logouts = auth.tabLogouts;
-		checkWaiting = true;
-		let end: Awaited<ReturnType<typeof awaitRunningCheck>>;
-		try {
-			end = await awaitRunningCheck();
-		} finally {
-			checkWaiting = false;
-		}
+		const end = await awaitRunningCheck();
 		if (auth.tabLogouts !== logouts) return 'stop';
 		if (needWriter && !writerOpen) return 'stop';
 		return end === 'failed' ? 'failed' : 'stay';
@@ -2037,9 +2049,6 @@
 		}
 		void pushLayer('confirm', (s) => ({ ...s, confirm: 'private' }));
 	}
-
-	/** 누른 동작이 세션 확인을 기다리는 중이다(#626): 그 확인의 401은 동작이 로그인 시트를 열 것이라 열린 시트를 닫지 않는다 */
-	let checkWaiting = false;
 
 	/**
 	 * 로그인 효과가 마당 값을 받지 않는 때(PM 12-25): 지금 로그인 표로 보낸 쓰기가 가는 중이거나, 로그인 시트가 이어 보낼 것(`pending`)을 쥐고 있다.
@@ -2685,7 +2694,7 @@
 		firstReveal = false;
 		// 이 탭의 로그아웃(누른 쓰기·다시 받기·늦은 응답의 401): 글쓰기가 열려 있으면 글쓰기와 그 아래 기록은 그대로다(적던 글, 계약 13, 03 "늦은 결과").
 		// 열린 글쓰기가 없으면 누가 낸 401이든 시트·넘겨보기를 모두 닫는다
-		if (!fromOtherTab && (writerOpen || checkWaiting)) return;
+		if (!fromOtherTab && writerOpen) return;
 		tourOn = false;
 		cancelWaiting();
 		pending = null;

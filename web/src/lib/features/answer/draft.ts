@@ -25,6 +25,8 @@ export function draftExpired(d: Draft, now = Date.now()): boolean {
 export interface DraftStore {
 	/** 글이 바뀔 때마다 부른다. 0.5초 뒤 저장한다. */
 	edit(e: DraftEdit): void;
+	/** 이 문서에서 그 칸에 글을 적은 적이 있다(지운 뒤에는 아니다). 같은 탭에서 다시 여는 것은 새 방문이 아니다 */
+	writtenHere(at: DraftAt): boolean;
 	/** 기다리는 저장을 바로 한다(남기기를 눌러 로그인 시트를 열기 직전). 실패해도 던지지 않는다. */
 	flush(): Promise<void>;
 	/** 메모리(저장 전 글 포함) → 기기 저장 순으로 찾는다. */
@@ -81,6 +83,7 @@ export function createDraftStore(deps: {
 	/** 기기 저장에서 불러온 글의 주인(#757). 이어 쓸 때 계정이 없어도(401 뒤) 그 글의 주인을 잇는다. 글을 지우면 잊는다 */
 	const storedOwners = new Map<DraftKey, string>();
 
+	const written = new Set<DraftKey>();
 	const isBlank = (body: string): boolean => body.trim() === '';
 
 	/**
@@ -148,8 +151,10 @@ export function createDraftStore(deps: {
 	const stopHide = lifecycle.onHide(() => void flush());
 
 	return {
+		writtenHere: (at) => written.has(keyOf(at)),
 		edit(e) {
 			const key = keyOf(e);
+			written.add(key);
 			dropped.delete(key);
 			memory.set(key, {
 				v: 1,
@@ -184,6 +189,7 @@ export function createDraftStore(deps: {
 		},
 		async discard(at) {
 			const key = keyOf(at);
+			written.delete(key);
 			dropped.delete(key);
 			forget(key);
 			await removeQuietly(key);
