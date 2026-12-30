@@ -24,21 +24,40 @@ import {
   nicknameConfirm,
   nicknameField,
 } from "../flow-01/helpers";
-import { q, type Reply } from "../flow-03/fake-api";
+import * as ask from "../contribute-737/helpers";
+import { diaryAnswer, tabItem } from "../diary/helpers";
 import {
+  BODY,
+  DEFAULT_TITLE,
+  ME,
+  REVEAL_AT,
+  q,
+  type FakeApi,
+  type Reply,
+} from "../flow-03/fake-api";
+import {
+  answerCard,
   anyTree,
   closeReadSheet,
   foldRow,
+  myCardWith,
   myCards,
+  openReadSheet,
+  openYard as openRevealedYard,
+  readTree,
+  unfold,
   writeLines,
 } from "../flow-03/helpers";
 import {
+  expectAt,
   flipBack,
   nextAnswer,
   openQuestionFlip,
+  prevAnswer,
 } from "../flow-03-flip/helpers";
 import { installApi as installOwnerApi } from "../flow-04/fake-api";
 import { startWithName } from "../flow-04/helpers";
+import { toItem } from "../flow-14/fake-api";
 import {
   DELETE_COMMENT,
   GET_COMMENTS,
@@ -67,6 +86,7 @@ import { closeLoginSheet } from "../my-answer/session";
 import { loginButton } from "../read-sheet-login/helpers";
 import {
   A,
+  CODE,
   FRIEND,
   HOST,
   LEAVE,
@@ -96,6 +116,7 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 const DRAFT = "겹친 요청 사이에 쓴 글이다";
 const COMMENT = "겹친 요청 사이에 쓴 한마디";
 const NAME = "새로지은이름";
+const QUESTION = "마당을 떠나기 전에 지은 질문은 무엇일까?";
 
 /** 뒤에 오는 응답: 401, 성공, 끊김 */
 const LATE = ["401", "success", "cut"] as const;
@@ -177,14 +198,15 @@ async function loginInAnotherTab(context: BrowserContext): Promise<void> {
   await loginByPhone(b);
 }
 
-/** 웹 첫 주소에 한 번 왔고 앞 화면의 것이 남지 않았다 */
+/** 웹 첫 주소에 한 번 왔고 앞 화면의 것이 남지 않았다. before는 그 전에 정상 이동으로 지나간 횟수다 */
 async function expectFirstAddress(
   page: Page,
   arrivals: () => number,
+  before = 0,
 ): Promise<void> {
   await expect(phoneLogin(page)).toBeVisible();
   expect(pathname(page)).toBe("/");
-  expect(arrivals(), "첫 주소로 간 횟수").toBe(1);
+  expect(arrivals() - before, "첫 주소로 간 횟수").toBe(1);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(flipBack(page)).toHaveCount(0);
   expect(await noticeLines(page).allInnerTexts()).toEqual([]);
@@ -476,6 +498,344 @@ for (const name of ["hide", "post"] as const) {
       expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
     });
   }
+}
+
+// ----- 마당을 떠난 뒤 다른 화면에서 온 한마디의 401(2-2의 15: 지금 있는 화면의 로그아웃 규칙) -----
+
+const DIARY_SEASON = "/diary/5f0c7a52-3f0e-4c1b-9d57-2b8f4a1c6e90";
+const REQUESTS = ["post", "delete", "hide", "get"] as const;
+type RequestName = (typeof REQUESTS)[number];
+
+/** 흐름 03 가짜에 없는 목록 셋을 계약 모양으로 더한다. 다이어리에는 이 마당의 내 답이 있다 */
+function addScreens(api: FakeApi): void {
+  const lists: Record<string, () => unknown> = {
+    "GET /seasons": () => ({
+      seasons: [
+        toItem({
+          title: DEFAULT_TITLE,
+          code: CODE,
+          revealAt: REVEAL_AT,
+          stage: "revealed",
+          owner: false,
+        }),
+      ],
+      next_cursor: null,
+    }),
+    "GET /me/azit": () => ({
+      nickname: ME,
+      icon: api.iconOf(ME),
+      keepsakes: [],
+      bubbles: [],
+    }),
+    "GET /me/diary": () => ({
+      seasons: [
+        {
+          id: DIARY_SEASON.split("/")[2],
+          title: DEFAULT_TITLE,
+          reveal_at: REVEAL_AT,
+          revealed: true,
+          is_solo: false,
+          is_deleted: false,
+          is_closed: false,
+          invite_code: CODE,
+          answers: api.answers
+            .filter((a) => a.by === ME)
+            .map((a) => ({
+              id: a.id,
+              question_id: a.question_id,
+              question_text: api.questions.find((x) => x.id === a.question_id)
+                ?.text,
+              answer_phase: "before_reveal",
+              question_state: "visible",
+              body: a.body,
+              created_at: a.created_at,
+              is_private: a.is_private,
+            })),
+        },
+      ],
+      next_cursor: null,
+    }),
+  };
+  for (const [key, body] of Object.entries(lists))
+    api.on(key, (_call, self) =>
+      self.loggedIn ? { status: 200, body: body() } : UNAUTHORIZED,
+    );
+}
+
+/** 마당에서 읽던 글이 문서 어디에도(보이지 않는 곳과 입력칸까지) 없다 */
+async function expectNoAnswersInDom(
+  page: Page,
+  typed = COMMENT,
+): Promise<void> {
+  const dom = await page.evaluate(() =>
+    [
+      document.documentElement.outerHTML,
+      ...Array.from(document.querySelectorAll("input, textarea"), (el) =>
+        "value" in el ? String(el.value) : "",
+      ),
+    ].join("\n"),
+  );
+  const left = [...Object.values(BODY), ...Object.values(C), typed].filter(
+    (text) => dom.includes(text),
+  );
+  expect(left, "문서에 남은 답과 한마디").toEqual([]);
+}
+
+/** key의 첫 요청을 붙잡았다가 401로 답한다. 뒤의 요청은 평소대로다 */
+function holdFirst(
+  server: {
+    on: (key: string, fn: () => Promise<Reply | undefined>) => unknown;
+  },
+  key: string,
+) {
+  let count = 0;
+  let refuse!: () => void;
+  const gate = new Promise<void>((done) => (refuse = done));
+  server.on(key, async () => {
+    count += 1;
+    if (count > 1) return undefined;
+    await gate;
+    return UNAUTHORIZED;
+  });
+  return { count: () => count, refuse };
+}
+
+/** 다이어리 시즌 안 화면이나 주소로 마당을 열고 읽기 시트까지 연다 */
+async function readInYard(page: Page, from: "address" | "diary") {
+  const { api, comments } = await installHanmadi(page, withMineOnMyAnswer());
+  addScreens(api);
+  const arrivals = await watchArrivals(page);
+  const tracker = trackApi(page);
+  const settleBut = (n: number) =>
+    settle(page, { inFlight: () => tracker.inFlight() - n });
+  if (from === "diary") {
+    await page.goto(DIARY_SEASON);
+    await page
+      .getByRole("link", { name: `${DEFAULT_TITLE} 마당 보기`, exact: true })
+      .click();
+    await expect(readTree(page)).toBeVisible();
+  } else await openRevealedYard(page);
+  await openReadSheet(page);
+  await settleBut(0);
+  /** 서버의 세션이 끝났다. 붙잡은 요청이 이 탭의 첫 401이다 */
+  const refuseNow = async (held: { refuse: () => void }) => {
+    endSession(api);
+    held.refuse();
+    await settle(page, tracker);
+  };
+  return { api, comments, arrivals, tracker, settleBut, refuseNow };
+}
+
+/** 내 답 카드를 열고 한마디 요청 하나를 붙잡는다 */
+async function requestInYard(
+  page: Page,
+  name: RequestName,
+  from: "address" | "diary",
+) {
+  const yard = await readInYard(page, from);
+  const { comments, settleBut } = yard;
+  await unfold(page, q(0));
+  await answerCard(page, "가람").click();
+  await expect(flipBack(page)).toBeVisible();
+  await settleBut(0);
+
+  const key = name === "get" ? GET_COMMENTS : COMMENT_WRITES[name].key;
+  let held: ReturnType<typeof holdFirst>;
+  if (name === "get") {
+    held = holdFirst(comments, key);
+    await prevAnswer(page).click();
+    await expectAt(page, ME, q(0));
+  } else {
+    await prevAnswer(page).click();
+    await expectAt(page, ME, q(0));
+    await expect(hideIn(commentItem(page, C.skyOnMe))).toBeVisible();
+    await settleBut(0);
+    held = holdFirst(comments, key);
+    await COMMENT_WRITES[name].press(page);
+  }
+  await expect.poll(held.count, `${name}이 서버에 닿았다`).toBe(1);
+  await settleBut(1);
+  return { ...yard, refuseNow: () => yard.refuseNow(held) };
+}
+
+/**
+ * 마당의 ←로 시즌 탭에 간다. ←는 `/`로 가고 `/`가 시즌 탭으로 바꿔 넣는다(14-season-list.md 머리).
+ * 그 정상 이동이 끝난 뒤의 첫 주소 횟수를 돌려준다. 401 뒤에는 거기서 하나만 는다
+ */
+async function backArrowToSeasons(
+  page: Page,
+  arrivals: () => number,
+  settled: () => Promise<void>,
+): Promise<number> {
+  expect(arrivals(), "마당을 떠나기 전 첫 주소로 간 횟수").toBe(0);
+  await backArrow(page).click();
+  await expect.poll(() => pathname(page)).toBe("/seasons");
+  await settled();
+  expect(pathname(page)).toBe("/seasons");
+  return arrivals();
+}
+
+/** 기기의 뒤로 가기를 누른다. 열린 것이 하나씩 닫히므로 그 상태가 될 때까지 되풀이한다 */
+async function deviceBackUntil(
+  page: Page,
+  settled: () => Promise<void>,
+  there: () => Promise<boolean>,
+): Promise<void> {
+  for (let i = 0; i < 6; i += 1) {
+    if (await there()) return;
+    await page.goBack();
+    await settled();
+  }
+  expect(await there(), "뒤로 가기로 떠났다").toBe(true);
+}
+
+for (const name of REQUESTS) {
+  test(`comment_401_after_going_back_from_the_yard_to_the_diary_season_goes_to_the_first_address__${name}`, async ({
+    page,
+  }) => {
+    const yard = await requestInYard(page, name, "diary");
+    await deviceBackUntil(
+      page,
+      () => yard.settleBut(1),
+      () => Promise.resolve(pathname(page) === DIARY_SEASON),
+    );
+    await expect(diaryAnswer(page, q(0).text).first()).toBeVisible();
+    await expect(page.getByText(BODY.meQ0).first()).toBeVisible();
+    expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+    await yard.refuseNow();
+    await expectFirstAddress(page, yard.arrivals);
+    await expectNoAnswersInDom(page);
+  });
+}
+
+for (const [tab, path] of [
+  [null, "/seasons"],
+  ["아지트", "/azit"],
+  ["다이어리", "/diary"],
+  ["더보기", "/more"],
+] as const) {
+  test(`comment_401_after_leaving_the_yard_by_its_back_arrow_and_a_tab_goes_to_the_first_address__post__on_${path.slice(1)}`, async ({
+    page,
+  }) => {
+    const yard = await requestInYard(page, "post", "address");
+    await flipBack(page).click();
+    await expect(flipBack(page)).toHaveCount(0);
+    await closeReadSheet(page);
+    // 마당의 ←는 시즌 탭으로 간다. 거기서 다른 탭을 누른다
+    const before = await backArrowToSeasons(page, yard.arrivals, () =>
+      yard.settleBut(1),
+    );
+    if (tab) {
+      await tabItem(page, tab).click();
+      await expect.poll(() => pathname(page)).toBe(path);
+    }
+    await yard.settleBut(1);
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    expect(pathname(page)).toBe(path);
+    expect(yard.arrivals(), "401 전 첫 주소로 간 횟수").toBe(before);
+    await yard.refuseNow();
+    await expectFirstAddress(page, yard.arrivals, before);
+    await expectNoAnswersInDom(page);
+  });
+}
+
+// 마당의 다른 쓰기도 같은 규칙이다(PM 12-30). 보내는 중의 기기 뒤로 가기는 막지 못한다(03-answer.md "보내는 중의 뒤로")
+for (const name of ["leave", "delete_answer"] as const) {
+  test(`${name}_401_after_going_back_from_the_yard_to_the_diary_season_goes_to_the_first_address`, async ({
+    page,
+  }) => {
+    const yard = await readInYard(page, "diary");
+    const held = holdFirst(
+      yard.api,
+      name === "leave" ? LEAVE : "DELETE /answers/{answer_id}",
+    );
+    if (name === "leave") {
+      await foldRow(page, q(2)).click();
+      await writeLines(page).click();
+      await paper(page).fill(DRAFT);
+      await leaveButton(page).click();
+    } else {
+      // 한마디가 없는 내 답
+      await unfold(page, q(1));
+      await myCardWith(page, BODY.meQ1).click();
+      await expect(myAnswerTextBox(page)).toBeVisible();
+      await chooseDelete(page);
+      await windowConfirm(page).click();
+    }
+    await expect.poll(held.count, `${name}이 서버에 닿았다`).toBe(1);
+    await yard.settleBut(1);
+    await deviceBackUntil(
+      page,
+      () => yard.settleBut(1),
+      () => Promise.resolve(pathname(page) === DIARY_SEASON),
+    );
+    await expect(diaryAnswer(page, q(0).text).first()).toBeVisible();
+    expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+    await yard.refuseNow(held);
+    await expectFirstAddress(page, yard.arrivals);
+    await expectNoAnswersInDom(page, DRAFT);
+    expect(held.count(), "다시 보내지 않는다").toBe(1);
+    // 401은 쓰던 글을 지우지 않는다(2-3). 남기던 글은 기기에 남는다
+    if (name === "leave") expect(await storedText(page)).toContain(DRAFT);
+  });
+}
+
+test("question_add_401_after_leaving_the_yard_to_the_season_tab_goes_to_the_first_address", async ({
+  page,
+}) => {
+  const { api } = await ask.install(page);
+  api.on("GET /seasons", (_call, self) =>
+    self.loggedIn
+      ? { status: 200, body: { seasons: [], next_cursor: null } }
+      : UNAUTHORIZED,
+  );
+  const arrivals = await watchArrivals(page);
+  const tracker = trackApi(page);
+  const settleBut = (n: number) =>
+    settle(page, { inFlight: () => tracker.inFlight() - n });
+  await ask.openList(page);
+  await ask.openAdd(page, "present");
+  await ask.field(page).fill(QUESTION);
+  await settleBut(0);
+  const held = holdFirst(api, ask.POST);
+  await ask.button(ask.list(page), "추가하기").click();
+  await expect.poll(held.count, "추가가 서버에 닿았다").toBe(1);
+  await settleBut(1);
+  await deviceBackUntil(
+    page,
+    () => settleBut(1),
+    async () =>
+      (await ask.listHeading(page).count()) === 0 &&
+      (await ask.questionSheet(page).count()) === 0,
+  );
+  const before = await backArrowToSeasons(page, arrivals, () => settleBut(1));
+  api.loggedIn = false;
+  held.refuse();
+  await settle(page, tracker);
+  await expectFirstAddress(page, arrivals, before);
+  await expectNoAnswersInDom(page, QUESTION);
+  expect(held.count(), "다시 보내지 않는다").toBe(1);
+});
+
+for (const name of REQUESTS) {
+  test(`comment_401_after_going_back_from_the_flip_leaves_the_logged_out_yard_without_answers__${name}`, async ({
+    page,
+  }) => {
+    const yard = await requestInYard(page, name, "address");
+    const where = pathname(page);
+    await deviceBackUntil(
+      page,
+      () => yard.settleBut(1),
+      async () => (await flipBack(page).count()) === 0,
+    );
+    expect(pathname(page)).toBe(where);
+    await yard.refuseNow();
+    const settled = () => settle(page, yard.tracker);
+    await expectLoggedOutYard(page, where, settled, { reload: false });
+    await expectNoAnswersInDom(page);
+    await expectLoggedOutYard(page, where, settled, { reload: true });
+    expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+  });
 }
 
 // ----- 글쓰기가 열려 있으면 어느 요청의 401이든 글쓰기와 글이 그대로(PM 12-30) -----
