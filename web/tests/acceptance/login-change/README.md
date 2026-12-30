@@ -94,3 +94,10 @@
 
 - 시계는 `../clock.ts`로 깐다. 그래야 웹이 새로고침을 새로고침으로 읽는다. 앞 판은 새 방문으로 읽어 진짜 브라우저와 다른 길을 봤다.
 - `look`이 연 시트는 새로고침하면 다시 열린다(`03-answer.md` "글쓰기·로그인 중 새로고침"). 새로 연 모습과 견주는 시험은 시트를 닫고 새로고침한다(acceptance-change).
+
+## 떠난 뒤 `401`의 알림 (12-30 #454, acceptance-change)
+
+- `overlapping-401`의 아홉은 정확히 한 문장을 본다: `{leave,delete_answer}_401_after_going_back_*` 둘, `account_changed_then_check_401_*` 셋, `diary_{only_me,delete}_401_in_the_yard_closes_*` 넷. 앞 판은 알림이 없음을 봤다.
+- 까닭: 답의 쓰기가 `401`로 실패했다. 알리지 않으면 사람이 숨겼거나 지웠다고 믿는다. `03-answer.md` "보내는 중의 뒤로": 떠난 뒤의 `401`은 토스트로만 알리고, 문장은 누른 것의 `5xx` 문장이다. `account_changed` 뒤 확인이 `401`이면 그 화면의 `401` 줄이다(`web-client-auth.md`).
+- `web-client-auth.md` 2-2의 11·13 "토스트 없음"은 로그인이 풀려 화면이 바뀌는 쪽의 말이다(PM 판단 12-30).
+- 한마디와 읽기의 `401`은 그대로 알림이 없다. 도우미의 기본값은 빈 목록이다.
