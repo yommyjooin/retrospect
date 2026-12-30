@@ -15,6 +15,7 @@
 - `../x-account.ts`: 거절 규칙 하나. 로그인이 필요한 쓰기를 받는 공용 가짜 API가 모두 이것을 부른다. 머리가 없으면 전과 같다. 규칙의 시험은 `../x-account.test.ts`다.
 - `helpers.ts`의 `test`: 모든 시험의 끝에 `X-Account` 없이 나간 쓰기가 0인지 본다. W-755a와 성공 문장이 뜬 횟수도 적는다.
 - `screens.ts`의 `ROWS`: 쓰기마다 누르기 직전까지 가는 길. 새 쓰기가 계약(`openapi.json`)에 생기면 `every_write_of_the_contract_that_needs_login_has_a_row`가 실패한다. 그때 줄을 더한다.
+- `every-write`의 `NOT_CALLED_YET`: 계약에는 있지만 웹이 아직 부르지 않는 쓰기(알림 #872의 다섯). 웹 코드에 그 경로가 생기거나, 계약에서 이름이 없어지거나, `ROWS`에 줄이 생기면 `a_write_without_a_row_is_in_the_contract_and_is_not_called_by_the_web_yet`가 실패한다. 웹이 부르기 시작하면 `ROWS`에 줄을 더하고 목록에서 뺀다. 경로를 조각내어 이어 붙인 코드는 찾지 못한다.
 
 ## 이 탭이 모르는 순서 (`helpers.ts` `Order`)
 
