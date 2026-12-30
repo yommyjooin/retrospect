@@ -57,7 +57,13 @@
 	const DRAFT_CODE = 'diary';
 
 	/** 다른 화면의 쓰기 뒤 낡은 시즌은 새로 받을 때까지 그리지 않는다(불러오는 중, 03 "늦은 결과"): 옛 본문을 보이거나 고치게 하지 않는다 */
-	const season = $derived(diary.outdated(seasonId) ? undefined : diary.season(seasonId));
+	/** 이 화면에서 목록을 한 번 보인 시즌. 본 뒤의 다시 받기는 목록을 지우지 않는다(flows 11 "다시 부름이 실패하면") */
+	let seenId = $state<string | null>(null);
+	// 보이기 전에 낡은 것이 된 시즌은 옛 값을 그리지 않는다(#454)
+	const season = $derived(seenId !== seasonId && diary.outdated(seasonId) ? undefined : diary.season(seasonId));
+	$effect(() => {
+		if (season) seenId = season.id;
+	});
 	// --- 토스트 ---
 	let toast = $state<{ text: string; key: number; lent?: number } | null>(null);
 	let toastKey = 0;
@@ -146,7 +152,7 @@
 
 	/** 서버가 받지 않은 뒤 이 시즌을 다시 받는다(처음부터 limit 50, 찾으면 멈춘다) */
 	async function reload() {
-		const r = await diary.fetchSeason(seasonId);
+		const r = await diary.fetchSeason(seasonId, untrack(() => seenId === seasonId));
 		if (!alive) return;
 		if (r === 'login') onunauthorized();
 		else if (r === 'missing') gone();
@@ -243,14 +249,6 @@
 	/** 실패 띠의 글(응답을 받지 못한 때 "…확인하지 못했어요"). `null`이면 글쓰기 모양별 지금 문장 */
 	let failedText = $state<string | null>(null);
 	const writerOpen = $derived(page.state.writer !== undefined && writer !== null);
-	/** 글쓰기가 열린 동안 새로 그려진 뒤 화면(다시 받기 실패 화면)은 `inertBehind`가 지난 뒤라 여기서 막는다. 먼저 있던 화면은 글쓰기가 막는다 */
-	function behindWriter(node: HTMLElement) {
-		if (!untrack(() => writerOpen)) return;
-		node.inert = true;
-		$effect(() => {
-			if (!writerOpen) node.inert = false;
-		});
-	}
 	/** 열린 글쓰기의 답이 보내는 중(또는 기다리는 중)이다. 다른 답의 글쓰기는 글을 받고 ×도 된다 */
 	const writerBusy = $derived(writerOpen && busyOn(writer?.found.answer.id));
 	const writerSending = $derived(writerOpen && sendingOn(writer?.found.answer.id));
@@ -651,16 +649,14 @@
 {/snippet}
 
 {#if !season && diary.status === 'failed'}
-	<div {@attach behindWriter}>
-		<Offline
-			title={messages.loadFailedTitle}
-			reason={diary.failure}
-			line={messages.loadFailedLine}
-			onretry={() => void (diary.season(seasonId) ? reload() : boot(seasonId))}
-		/>
-	</div>
+	<Offline
+		title={messages.loadFailedTitle}
+		reason={diary.failure}
+		line={messages.loadFailedLine}
+		onretry={() => void (diary.season(seasonId) ? reload() : boot(seasonId))}
+	/>
 {:else}
-	<div class="screen surface-paper paper-screen" {@attach behindWriter}>
+	<div class="screen surface-paper paper-screen">
 		<SeasonHead
 			backLabel={messages.backToList}
 			onback={() => toList(false)}
