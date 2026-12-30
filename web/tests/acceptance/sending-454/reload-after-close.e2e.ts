@@ -1,7 +1,8 @@
 // 쓰던 글이 기기에 있는 채 시즌이 끝나고(닫힘·지난 시즌) 글쓰기가 다시 열릴 때(#454 QA 5차).
 // 명세: 03-answer.md 분기표 "글쓰기·로그인 중 새로고침"(글은 기기 저장분), "글쓰기를 연 채 시즌이 지난 시즌·닫힌 시즌인 것을 앎"의 새로고침 줄,
 //       "쓰던 글 저장"(되살리는 길은 새로고침과 뒤로·앞으로, 닫힌 시즌은 저장분을 두고 쓰지 않음), web-client-ui.md `PaperWriter`(닫힌 시즌은 읽기 전용).
-//       새 답 × 새로고침의 기대(글을 받지 않고 쓰던 글이 보인다)는 PM이 적은 문장이다(12-30).
+//       새 답의 기대는 PM이 정한 문장이다(PM 판단 12-30): 새로고침과 뒤로·앞으로가 같다. 글을 받지 않고 쓰던 글이 읽힌다.
+//       닫힌 시즌도 "남기기"가 없다. 아래에 까닭 한 줄이 있다. 함께하지 않은 사람 × 지난 시즌: 쓰던 글이 있으면 글쓰기가 먼저, 닫으면 카드. 없으면 바로 카드.
 import { expect, test, type Page } from "@playwright/test";
 import {
   deviceDraftHas,
@@ -17,19 +18,32 @@ import {
 } from "../flow-02/helpers";
 import { BODY, q } from "../flow-03/fake-api";
 import {
+  YARD_PATH,
   leaveButton,
   openMyCardEditor,
   openReadSheet,
   openWriteLine,
   openYard,
+  outsiderTree,
   replaceText,
+  writeChip,
 } from "../flow-03/helpers";
-import { browserBack, newRow, saveIn } from "../my-answer/helpers";
+import {
+  browserBack,
+  closeRead,
+  closeNew,
+  newRow,
+  saveIn,
+} from "../my-answer/helpers";
 import {
   LEAVE,
+  OUTSIDER,
   PATCH,
+  endedTitle,
+  expectOnlyCard,
   installYard,
   setSeason,
+  travel,
 } from "../past-season-yard-293/helpers";
 import { MY_Q0, goInApp, paper, writer } from "./helpers";
 
@@ -66,6 +80,24 @@ async function expectLocked(page: Page, shown: string): Promise<void> {
   ]);
 }
 
+/**
+ * 새 답 글쓰기가 글을 받지 않는다: 쓰던 글이 읽히고, "남기기"가 없고, 까닭 한 줄이 있다.
+ * 까닭의 문장은 아직 정해지지 않았다(PM 12-30). 후보 문장에 모두 있는 말만 본다
+ */
+async function expectLockedNew(
+  page: Page,
+  season: "closed" | "past",
+): Promise<void> {
+  await expectLocked(page, TYPED);
+  await expect(leaveButton(page), '"남기기"가 없다').toHaveCount(0);
+  await expect(
+    writer(page)
+      .getByText(season === "closed" ? /답 받기를 멈/ : /지난 시즌/)
+      .filter({ visible: true }),
+    "까닭 한 줄",
+  ).toHaveCount(1);
+}
+
 test("new_answer_reloaded_after_the_season_closed_before_the_reveal_takes_no_text_and_shows_the_kept_text", async ({
   page,
 }) => {
@@ -81,7 +113,7 @@ test("new_answer_reloaded_after_the_season_closed_before_the_reveal_takes_no_tex
   setSeasonClosed(api, true);
   await page.reload();
   await expect(tree(page)).toBeAttached();
-  await expectLocked(page, TYPED);
+  await expectLockedNew(page, "closed");
   expect(api.callsTo(LEAVE)).toHaveLength(0);
 });
 
@@ -91,22 +123,32 @@ const ENDS = [
 ] as const;
 
 for (const e of ENDS) {
-  test(`new_answer_reloaded_after_the_season_became_${e.id}_after_the_reveal_takes_no_text_and_keeps_it_on_the_device`, async ({
-    page,
-  }) => {
-    const api = await installYard(page, { stage: "revealed" });
-    await openYard(page);
-    await openReadSheet(page);
-    await openWriteLine(page, q(2));
-    await replaceText(page, TYPED);
-    await saved(page);
-    setSeason(api, e.next);
-    await page.reload();
-    await expectLocked(page, TYPED);
-    if (e.id === "past")
-      await expect(leaveButton(page), '"남기기"가 없다').toHaveCount(0);
-    expect(api.callsTo(LEAVE)).toHaveLength(0);
-  });
+  for (const way of ["reload", "browser_back", "browser_forward"] as const)
+    test(`new_answer_opened_again_by_${way}_after_the_season_became_${e.id}_takes_no_text_and_keeps_it_on_the_device`, async ({
+      page,
+    }) => {
+      const api = await installYard(page, { stage: "revealed" });
+      if (way === "browser_forward") {
+        await page.goto("/seasons");
+        await goInApp(page, YARD_PATH);
+      } else await openYard(page);
+      await openReadSheet(page);
+      await openWriteLine(page, q(2));
+      await replaceText(page, TYPED);
+      await saved(page);
+      if (way === "browser_back") await goInApp(page, "/seasons");
+      if (way === "browser_forward") {
+        // 글쓰기, 읽기 시트, 마당을 차례로 나간다
+        for (let i = 0; i < 3; i += 1) await travel(page, "back");
+        await expect(page).toHaveURL(/\/seasons$/);
+      }
+      setSeason(api, e.next);
+      if (way === "reload") await page.reload();
+      else if (way === "browser_back") await browserBack(page);
+      else for (let i = 0; i < 3; i += 1) await travel(page, "forward");
+      await expectLockedNew(page, e.id);
+      expect(api.callsTo(LEAVE)).toHaveLength(0);
+    });
 
   for (const way of ["reload", "browser_back"] as const)
     test(`changed_edit_opened_again_by_${way}_after_the_season_became_${e.id}_shows_the_server_text_read_only_and_keeps_the_text`, async ({
@@ -126,4 +168,48 @@ for (const e of ENDS) {
       await expect(saveIn(page)).toHaveCount(0);
       expect(api.callsTo(PATCH)).toHaveLength(0);
     });
+}
+
+// ----- 함께하지 않은 사람 × 지난 시즌 -----
+
+for (const who of ["logged_in", "logged_out"] as const) {
+  /** 셋째 질문의 새 답 글쓰기를 연다 */
+  const openNew = async (page: Page) => {
+    const api = await installYard(page, {
+      ...OUTSIDER,
+      loggedIn: who === "logged_in",
+      stage: "revealed",
+    });
+    await openYard(page, outsiderTree);
+    await openReadSheet(page, outsiderTree);
+    await writeChip(page, q(2)).click();
+    await expect(paper(page)).toBeEditable();
+    return api;
+  };
+
+  test(`person_who_did_not_join_and_is_${who}_reads_the_kept_text_first_and_gets_the_card_after_closing_it_when_reloaded_in_a_past_season`, async ({
+    page,
+  }) => {
+    const api = await openNew(page);
+    await replaceText(page, TYPED);
+    await saved(page);
+    setSeason(api, { stage: "past" });
+    await page.reload();
+    await expectLockedNew(page, "past");
+    await expect(endedTitle(page), "카드는 글쓰기가 닫힌 뒤").toHaveCount(0);
+    // 닫기의 이름은 정해지지 않았다: 새 답의 닫기나 읽기의 닫기
+    await closeNew(page).or(closeRead(page)).click();
+    await expectOnlyCard(page, who);
+    expect(await draftBodies(page), "닫은 뒤 기기의 글").toEqual([TYPED]);
+    expect(api.callsTo(LEAVE)).toHaveLength(0);
+  });
+
+  test(`person_who_did_not_join_and_is_${who}_gets_the_card_at_once_when_reloaded_with_no_text_in_a_past_season`, async ({
+    page,
+  }) => {
+    const api = await openNew(page);
+    setSeason(api, { stage: "past" });
+    await page.reload();
+    await expectOnlyCard(page, who);
+  });
 }
