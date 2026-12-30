@@ -1,6 +1,12 @@
 // 줄이 있는 때와 없는 때, 줄의 글(#871 10-9 "있는 때" 표, 10-10 문장 1, 2, 3, 8, 13).
 import { expect, test } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
+import {
+  A,
+  openTabs,
+  openYard as openTabYard,
+  skipKeepsake,
+} from "../login-change/helpers";
 import { NOW, REVEAL_AT, SEEN_AT, standardSeeds } from "../flow-03/fake-api";
 import { YARD_PATH, anyTree, outsiderTree } from "../flow-03/helpers";
 import {
@@ -35,6 +41,7 @@ import {
   anyLine,
   closeBy,
   enter,
+  expectNewWriter,
   expectNoLine,
   expectSameLook,
   expectYardOnly,
@@ -69,6 +76,26 @@ test.describe("the line is there", () => {
       await expect(line(page)).toContainText(LETTER);
     });
   }
+
+  test("s01_one_line_in_a_season_only_for_me", async ({ context }) => {
+    // 혼자 시즌(visibility private). 계정 여럿의 가짜 API만 이 시즌을 만든다
+    const t = await openTabs(context, {
+      visibility: "private",
+      revealed: true,
+      owner: A,
+      loggedIn: A,
+      seen: [A],
+      answers: [{ q: 0, by: A, body: "혼자 적어 둔 답" }],
+    });
+    await openTabYard(t);
+    await skipKeepsake(t.a);
+    await expect(anyLine(t.a)).toHaveCount(1);
+    await expect(line(t.a)).toBeVisible();
+    await line(t.a).click();
+    await expectNewWriter(t.a);
+    await closeBy(t.a, "back");
+    await expect(line(t.a)).toBeFocused();
+  });
 
   test("s01_line_looks_the_same_before_and_after_answering_hiding_and_deleting", async ({
     page,
@@ -135,6 +162,30 @@ for (const answered of [false, true]) {
     await expect(line(page)).toBeVisible();
     for (const other of [SECOND, THIRD])
       await expect(page.getByText(other)).toHaveCount(0);
+  });
+}
+
+for (const [id, order] of [
+  ["reversed", [2, 1, 0]],
+  ["first_in_the_middle", [1, 0, 2]],
+] as const) {
+  test(`s03_the_first_question_is_the_one_with_the_lowest_position__${id}`, async ({
+    page,
+  }) => {
+    const y = await install(page);
+    setLetters(y.api, [LETTER, SECOND, THIRD]);
+    const letters = y.api.questions.splice(-3);
+    // 받는 순서만 바꾼다. position은 그대로다
+    for (const i of order) {
+      const q = letters[i];
+      if (!q) throw new Error("공개일 질문이 셋이어야 한다");
+      y.api.questions.push(q);
+    }
+    await enter(page, y);
+    await expect(anyLine(page)).toHaveCount(1);
+    await expect(line(page, LETTER)).toBeVisible();
+    await line(page, LETTER).click();
+    await expectNewWriter(page, { question: LETTER });
   });
 }
 

@@ -353,3 +353,54 @@ export async function closeBy(page: Page, how: Close): Promise<void> {
   else if (how === "esc") await page.keyboard.press("Escape");
   else await closeNew(page).or(closeRead(page)).click();
 }
+
+// ----- 방문 기록 -----
+
+/**
+ * 앞으로 가기. 기록이 옮겨진 것까지 Playwright가 기다린다(앞 기록이 없으면 그대로다).
+ * 그 뒤 요청이 비고 화면을 몇 번 그릴 때까지 둔다
+ */
+export async function goForward(
+  page: Page,
+  tracker: Yard["tracker"],
+): Promise<void> {
+  await page.goForward();
+  await settle(page, tracker);
+  await letFramesPass(page);
+}
+export async function goBack(
+  page: Page,
+  tracker: Yard["tracker"],
+): Promise<void> {
+  await page.goBack();
+  await settle(page, tracker);
+  await letFramesPass(page);
+}
+
+/**
+ * 지금부터 입력칸이 한 번이라도 생기면 적는다. 잠깐 떴다 닫힌 글쓰기도 잡는다.
+ * 문서를 새로 열어도 이어진다. 한 페이지에서 한 번만 부른다
+ */
+export async function watchWriter(page: Page): Promise<() => number> {
+  let n = 0;
+  await page.exposeFunction("__sawWriter871", () => {
+    n += 1;
+  });
+  const look = () => {
+    const w = window as unknown as { __sawWriter871: () => Promise<void> };
+    let there = false;
+    const check = () => {
+      const now = document.querySelector("textarea") !== null;
+      if (now && !there) void w.__sawWriter871();
+      there = now;
+    };
+    check();
+    new MutationObserver(check).observe(document, {
+      subtree: true,
+      childList: true,
+    });
+  };
+  await page.addInitScript(look);
+  await page.evaluate(look);
+  return () => n;
+}

@@ -122,6 +122,7 @@ async function measure(page: Page, question: string) {
 async function expectGoodPlace(
   page: Page,
   question: string = LETTER,
+  o: { mayScroll?: boolean } = {},
 ): Promise<Rect> {
   await expect(line(page, question)).toBeVisible();
   const m = await measure(page, question);
@@ -130,13 +131,47 @@ async function expectGoodPlace(
   expect(m.me.x).toBeGreaterThanOrEqual(-0.5);
   expect(m.me.y).toBeGreaterThanOrEqual(-0.5);
   expect(m.me.x + m.me.w).toBeLessThanOrEqual(m.view.w + 0.5);
-  expect(m.me.y + m.me.h, "내리지 않아도 다 보인다").toBeLessThanOrEqual(
-    m.view.h + 0.5,
-  );
+  if (!o.mayScroll)
+    expect(m.me.y + m.me.h, "내리지 않아도 다 보인다").toBeLessThanOrEqual(
+      m.view.h + 0.5,
+    );
   expect(m.coversTreeCentre, "줄이 트리의 가운데를 덮는다").toBe(false);
   expect(m.covered, "줄이 덮은 단추").toEqual([]);
   return m.me;
 }
+
+/**
+ * 글씨 200%: 지금 있는 모든 글의 크기와 줄 간격을 두 배로 한다(휴대폰의 글자 크기 설정처럼 px로 적은 글도 커진다).
+ * 화면 확대가 아니다. 상자의 크기는 바꾸지 않는다
+ */
+async function doubleText(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const all = Array.from(document.body.querySelectorAll("*"))
+      .filter((n) => n instanceof HTMLElement)
+      .map((n) => {
+        const s = getComputedStyle(n);
+        return {
+          n,
+          size: parseFloat(s.fontSize),
+          row: parseFloat(s.lineHeight),
+        };
+      });
+    for (const { n, size, row } of all) {
+      n.style.setProperty("font-size", `${size * 2}px`, "important");
+      if (!Number.isNaN(row))
+        n.style.setProperty("line-height", `${row * 2}px`, "important");
+    }
+  });
+}
+/** 줄 안에서 가장 큰 글씨 */
+const biggestText = (l: Locator) =>
+  l.evaluate((el) =>
+    Math.max(
+      ...[el, ...Array.from(el.querySelectorAll("*"))].map((n) =>
+        parseFloat(getComputedStyle(n).fontSize),
+      ),
+    ),
+  );
 
 /** 이 사람들의 이름표를 하나씩 띄워 줄과 겹치는 이름을 모은다 */
 async function tagsUnderLine(
@@ -245,6 +280,36 @@ for (const [width, height] of SIZES) {
         ).toBe(false);
       }
     });
+
+    for (const [id, o, names] of SEASONS) {
+      for (const [length, question] of [
+        ["short_question", LETTER],
+        ["200_characters", LONG],
+      ] as const) {
+        test(`s06_with_text_at_200_percent_the_line_covers_no_face__${id}__${length}`, async ({
+          page,
+        }) => {
+          const y = await install(page, o);
+          setLetters(y.api, [question]);
+          await enter(page, y);
+          await letNoticesPass(page, y);
+          const before = await biggestText(line(page, question));
+          await doubleText(page);
+          expect(await biggestText(line(page, question))).toBeCloseTo(
+            before * 2,
+            1,
+          );
+          // 얼굴이 실제로 있어야 "가리지 않는다"가 뜻이 있다
+          const faces = page.getByRole("button", {
+            name: new RegExp(`^(${names.join("|")})\\s*(\\(나\\))?$`),
+          });
+          expect(await faces.count()).toBeGreaterThanOrEqual(
+            id === "fifteen_people" ? 15 : 6,
+          );
+          await expectGoodPlace(page, question, { mayScroll: true });
+        });
+      }
+    }
 
     test("s07_line_keeps_its_place_under_the_tour_bubbles", async ({ page }) => {
       const y = await install(page, { tourSeen: false });
