@@ -94,6 +94,7 @@ import { C, withMineOnMyAnswer } from "../hanmadi/scenarios";
 import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
 import { closeLoginSheet } from "../my-answer/session";
 import { loginButton } from "../read-sheet-login/helpers";
+import { letFramesPass } from "../sending-454/helpers";
 import {
   A,
   CODE,
@@ -208,18 +209,84 @@ async function loginInAnotherTab(context: BrowserContext): Promise<void> {
   await loginByPhone(b);
 }
 
+/**
+ * 떠난 뒤 401로 끝난 답의 쓰기가 알리는 문장(#454, 03-answer.md "보내는 중의 뒤로": 떠난 뒤의 401은 토스트로만 알린다.
+ * 문장은 누른 것의 5xx 문장). 한마디·읽기의 401은 알림이 없다
+ */
+const FAILED = {
+  leave: "남기지 못했어요. 다시 남겨 주세요.",
+  delete: "지우지 못했어요. 다시 해 주세요.",
+  only_me: "나만 보기로 바꾸지 못했어요. 다시 해 주세요.",
+} as const;
+
+interface Told {
+  text: string;
+  /** 지금까지 한때에 함께 있었던 알림들. 바뀔 때마다 하나 */
+  seen: () => Promise<string[][]>;
+}
+/** 401이 오기 전에 부른다. 토스트는 2초라 나중에 보면 놓칠 수 있어 나타난 것을 모두 적는다(같은 문서 안) */
+async function willTell(page: Page, text: string): Promise<Told> {
+  await page.evaluate(() => {
+    const seen: string[][] = [];
+    (window as unknown as { __notices: string[][] }).__notices = seen;
+    let last = "[]";
+    const look = () => {
+      // noticeLines와 같은 것을 센다
+      const now = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[role="alert"], [role="status"]',
+        ),
+        (el) => el.textContent.trim(),
+      ).filter((t) => t !== "" && !t.includes("님의 답. "));
+      if (JSON.stringify(now) === last) return;
+      last = JSON.stringify(now);
+      if (now.length > 0) seen.push(now);
+    };
+    new MutationObserver(look).observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+    look();
+  });
+  return {
+    text,
+    seen: () =>
+      page.evaluate(
+        () => (window as unknown as { __notices: string[][] }).__notices,
+      ),
+  };
+}
+
+/** 알림이 없다. told를 주면 그 문장 하나만 있었고, 사라진 뒤 다시 나오지 않는다 */
+async function expectNotices(page: Page, told?: Told): Promise<void> {
+  const lines = () => noticeLines(page).allInnerTexts();
+  if (told) {
+    await expect
+      .poll(async () => (await told.seen()).length, "알림이 나왔다")
+      .toBeGreaterThan(0);
+    // 포인터가 올라 있으면 토스트의 시간이 멈춘다(12-more.md)
+    await page.mouse.move(1, 1);
+    await expect.poll(lines, "토스트가 사라진다").toEqual([]);
+    await letFramesPass(page, 40);
+    expect(await told.seen(), "이 문장 하나만, 한 번만").toEqual([[told.text]]);
+  }
+  expect(await lines()).toEqual([]);
+}
+
 /** 웹 첫 주소에 한 번 왔고 앞 화면의 것이 남지 않았다. before는 그 전에 정상 이동으로 지나간 횟수다 */
 async function expectFirstAddress(
   page: Page,
   arrivals: () => number,
   before = 0,
+  told?: Told,
 ): Promise<void> {
   await expect(phoneLogin(page)).toBeVisible();
   expect(pathname(page)).toBe("/");
   expect(arrivals() - before, "첫 주소로 간 횟수").toBe(1);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(flipBack(page)).toHaveCount(0);
-  expect(await noticeLines(page).allInnerTexts()).toEqual([]);
+  await expectNotices(page, told);
 }
 
 const names = (l: Locator) =>
@@ -234,7 +301,7 @@ async function expectLoggedOutYard(
   page: Page,
   where: string,
   settled: () => Promise<void>,
-  o: { reload: boolean },
+  o: { reload: boolean; told?: Told },
 ): Promise<void> {
   const check = async () => {
     await expect(anyTree(page)).toBeVisible();
@@ -245,7 +312,7 @@ async function expectLoggedOutYard(
     await expect(flipBack(page)).toHaveCount(0);
     await expect(paper(page)).toHaveCount(0);
     await expect(phoneLogin(page)).toHaveCount(0);
-    expect(await noticeLines(page).allInnerTexts()).toEqual([]);
+    await expectNotices(page, o.told);
   };
   await check();
   if (!o.reload) return;
@@ -788,8 +855,12 @@ for (const name of ["leave", "delete_answer"] as const) {
     );
     await expect(diaryAnswer(page, q(0).text).first()).toBeVisible();
     expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+    const told = await willTell(
+      page,
+      name === "leave" ? FAILED.leave : FAILED.delete,
+    );
     await yard.refuseNow(held);
-    await expectFirstAddress(page, yard.arrivals);
+    await expectFirstAddress(page, yard.arrivals, 0, told);
     await expectNoAnswersInDom(page, DRAFT);
     expect(held.count(), "다시 보내지 않는다").toBe(1);
     // 401은 쓰던 글을 지우지 않는다(2-3). 남기던 글은 기기에 남는다
@@ -895,9 +966,13 @@ async function expectOnlyLoggedOutYard(
   page: Page,
   yard: Yard,
   where: string,
+  told?: Told,
 ): Promise<void> {
   const settled = () => settle(page, yard.tracker);
-  await expectLoggedOutYard(page, where, settled, { reload: false });
+  await expectLoggedOutYard(page, where, settled, {
+    reload: false,
+    ...(told ? { told } : {}),
+  });
   await expectNoAnswersInDom(page);
   await expectLoggedOutYard(page, where, settled, { reload: true });
   expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
@@ -933,8 +1008,9 @@ test("account_changed_then_check_401_after_leaving_the_yard_goes_from_the_diary_
 }) => {
   const { yard, refuseNow } = await deleteThenLeave(page);
   expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
+  const told = await willTell(page, FAILED.delete);
   await refuseNow();
-  await expectFirstAddress(page, yard.arrivals);
+  await expectFirstAddress(page, yard.arrivals, 0, told);
   await expectNoAnswersInDom(page);
 });
 
@@ -944,8 +1020,9 @@ for (const open of OPEN) {
   }) => {
     const { yard, where, refuseNow } = await deleteThenLeave(page);
     await openSameYardAgain(page, yard, open);
+    const told = await willTell(page, FAILED.delete);
     await refuseNow();
-    await expectOnlyLoggedOutYard(page, yard, where);
+    await expectOnlyLoggedOutYard(page, yard, where, told);
   });
 
   test(`comment_get_401_after_opening_the_same_yard_again_leaves_only_the_logged_out_yard__${open}_open`, async ({
@@ -1020,9 +1097,13 @@ for (const name of ["only_me", "delete"] as const) {
         await expect(flipBack(page)).toBeVisible();
         await yard.settleBut(1);
       }
+      const told = await willTell(page, FAILED[name]);
       await yard.refuseNow();
       const settled = () => settle(page, tracker);
-      await expectLoggedOutYard(page, where, settled, { reload: false });
+      await expectLoggedOutYard(page, where, settled, {
+        reload: false,
+        told,
+      });
       await expectNoAnswersInDom(page);
       expect(yard.arrivals(), "첫 주소로 간 횟수").toBe(0);
       // 빈 기록 칸이 없다: 뒤로 한 번이면 다이어리 시즌 안 화면이고, 그 화면은 로그인 전이라 웹 첫 주소로 간다

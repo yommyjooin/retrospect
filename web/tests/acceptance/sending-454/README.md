@@ -85,6 +85,7 @@
 | 다시 부르기가 실패해도 글쓰기 뒤에 닿지 않음                         | `late-gaps` `diary_received_again_with_…`                                                                                                                                                       |
 | 읽기 전용 글쓰기의 닫기에서 Backspace(WebKit)                        | `reload-after-close` `backspace_on_the_close_button_…`                                                                                                                                          |
 | 쓰던 글이 있는 글쓰기에서 기록을 움직임(12-30 QA 6차)                | `history-moves` 모두. 칸마다는 아래 "기록 움직임 × 쓰던 글"                                                                                                                                     |
+| 뒤로 닫고 같은 마당에 머문 채 그 요청의 `401`(계약 13·②)             | `own-401` 모두. 아래 "자기 요청의 401"                                                                                                                                                          |
 | 떠났다 돌아온 화면의 보내는 중                                       | `return-while-sending` `…_still_sending_after_…`                                                                                                                                                |
 | 마당과 다이어리가 함께 안다                                          | `return-while-sending` `edit_sent_in_the_diary_…`, `edit_sent_in_the_yard_…`                                                                                                                    |
 | 늦은 성공은 뒤에 쓴 글을 지우지 않는다                               | `return-while-sending` `text_written_after_a_…`, `text_loaded_again_…`, `text_written_in_another_tab_…`                                                                                         |
@@ -110,6 +111,15 @@
 새로고침으로 되살아난 고치던 글: 같은 탭에서 마당 밖에 다녀와 다시 열면 서버 본문이 보이고 고치던 글은 기기에 남는다 `edit_revived_by_a_reload_stays_on_the_device_…`, 주소로 다시 들어오면 지운다 `edit_revived_by_a_reload_is_erased_…`(새 탭은 `../my-answer/edit-mode` `closing_the_tab_while_editing_…`).
 
 시즌이 끝난 뒤의 새로고침·뒤로·앞으로는 `reload-after-close`가 본다. 마당 밖(시즌 탭)까지 한 번에 뒤로 가는 것을 막는지는 명세가 말하지 않는다. `changed_edit_keeps_its_text_after_one_jump_out_of_the_yard_…`는 글이 남는 것만 본다.
+
+### 자기 요청의 401
+
+`own-401`이 본다. PM 판단(12-30): "남기기가 도는 중"은 아직 응답을 받지 못한 답 요청만 뜻한다.
+
+- 고치기는 보내는 중 뒤로로 닫히지 않는다. 그래서 글쓰기가 있는 때(글쓰기와 시트가 남고 로그인 시트가 열림)로 본다.
+- 답 요청 둘: 둘째의 토스트는 보지 않는다. 로그인이 풀린 뒤 온 응답을 알리는지 `login-change-754.md` "응답 규칙"과 03 "보내는 중의 뒤로"가 갈린다.
+- 둘째의 글쓰기가 열린 채 둘째가 성공하는 때는 같은 까닭으로 보지 않는다.
+- 공개 전 다른 답의 고치기는 `late-results` `late_unauthorized_of_…`도 본다.
 
 ### 늦은 결과 × 고치던 다른 답
 
