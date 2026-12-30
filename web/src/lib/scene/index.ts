@@ -18,4 +18,4 @@ export type { PersonIcon as PersonIconValue, PersonSize } from './sprites/person
 export { cardFace, cardTree } from './card-art';
 export type { CardArt } from './card-art';
 // 웹 첫 주소의 우체통 장면(#120)
-export { drawMailScene, MAIL_W, MAIL_H, MAIL_END } from './mail-scene';
+export { drawMailScene, MAIL_W, MAIL_H, MAIL_END, MAIL_CONTENT_W } from './mail-scene';

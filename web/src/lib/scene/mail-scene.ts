@@ -1,4 +1,5 @@
-// 웹 첫 주소의 우체통 장면(#120, flows landing-120.md "장면"). 시각 t(초)의 그림 하나를 200×92칸 캔버스에 그린다.
+// 웹 첫 주소의 우체통 장면(#120, flows landing-120.md "장면"). 시각 t(초)의 그림 하나를 높이 92칸 캔버스에 그린다.
+// 그림은 너비 200칸의 가운데에 있다. 캔버스가 더 넓으면 가운데 두고 땅만 양 끝까지 잇는다.
 // 시간을 재고 멈추는 일은 부르는 화면이 한다. 그림은 design/explorations/1230-landing2/landing3.html을 옮겼다.
 // 장면표: 0–2.0 질문 도착, 2.0–4.6 각자 씀, 4.6–7.2 우체통에 넣음, 7.2–9.6 같이 엶(landing2.md 8절).
 import { Grid } from './sprites/grid';
@@ -7,6 +8,8 @@ import { MOON, STAR, STAR_DIM, STAR_HALO } from './palette';
 
 export const MAIL_W = 200;
 export const MAIL_H = 92;
+/** 가로로 잘리면 안 되는 너비(칸). 가장 먼 것은 오른쪽 연필 끝(165칸)이라 가운데에서 양쪽 65칸이다 */
+export const MAIL_CONTENT_W = 130;
 /** 한 번의 길이(초). 마지막 모습의 시각 */
 export const MAIL_END = 9.6;
 /** 그림 아래 문장이 바뀌는 시각(초) */
@@ -203,12 +206,15 @@ function written(p: Person, t: number): number {
 	return clamp(done / span) * total(p);
 }
 
-function ground(c: Ctx): void {
-	box(c, 0, 76, MAIL_W, 12, '#24435E');
-	box(c, 0, 76, MAIL_W, 2, '#3E6A86');
-	box(c, 0, 84, MAIL_W, 4, '#1B324B');
-	for (let x = 0; x < MAIL_W; x += 2) {
-		box(c, x + ((x / 2) % 2), 88, 1, 1, '#1B324B');
+/** side: 200칸 양옆으로 더 잇는 칸 */
+function ground(c: Ctx, side: number): void {
+	const from = -2 * Math.ceil(side / 2);
+	const width = MAIL_W - 2 * from;
+	box(c, from, 76, width, 12, '#24435E');
+	box(c, from, 76, width, 2, '#3E6A86');
+	box(c, from, 84, width, 4, '#1B324B');
+	for (let x = from; x < MAIL_W - from; x += 2) {
+		box(c, x + Math.abs((x / 2) % 2), 88, 1, 1, '#1B324B');
 		box(c, x, 87, 1, 1, '#24435E');
 		box(c, x + 1, 90, 1, 1, '#1B324B');
 	}
@@ -220,14 +226,16 @@ function ground(c: Ctx): void {
 
 /** 시각 t의 그림을 그리고 그때의 장면 번호(0–3, 그림 아래 문장)를 돌려준다 */
 export function drawMailScene(c: Ctx, t: number): number {
-	c.clearRect(0, 0, MAIL_W, MAIL_H);
+	const side = Math.max(0, (c.canvas.width - MAIL_W) / 2);
+	c.setTransform(1, 0, 0, 1, side, 0);
+	c.clearRect(-side, 0, c.canvas.width, MAIL_H);
 	const phase = t < WRITE_AT ? 0 : t < SEND_AT ? 1 : t < OPEN_AT ? 2 : 3;
 	const step = Math.floor(t * 10) / 10;
 	STARS.forEach(([x, y], i) => box(c, x, y, 1, 1, i % 3 ? STAR_DIM : STAR));
 	[[2, 6], [1, 8], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [0, 10], [1, 8], [2, 6]].forEach(([x = 0, w = 0], j) =>
 		box(c, 151 + x, 2 + j, w, 1, MOON)
 	);
-	ground(c);
+	ground(c, side);
 	mailbox(c, 89, 45, phase === 3);
 	if (phase < 3) questionCard(c, 91, phase === 0 ? Math.round(lerp(-18, 22, step / 1.2)) : 22);
 

@@ -13,7 +13,7 @@
 
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
-	import { drawMailScene, MAIL_END, MAIL_H, MAIL_W } from '#lib/scene/index.js';
+	import { drawMailScene, MAIL_CONTENT_W, MAIL_END, MAIL_H, MAIL_W } from '#lib/scene/index.js';
 	import { messages } from './messages';
 
 	type Props = {
@@ -35,6 +35,8 @@
 	let folded = $state(false);
 	let noCanvas = false;
 	let scale = $state(2);
+	/** 캔버스의 너비(칸). 칸보다 그림이 좁으면 넓혀 땅이 양 끝에 닿게 한다 */
+	let cells = $state(MAIL_W);
 	let caption = $state(0);
 	let canvas = $state<HTMLCanvasElement>();
 	let below = $state<HTMLElement>();
@@ -105,10 +107,10 @@
 			base = MAIL_END;
 		}
 		folded = next;
-		// 위아래가 모두 들어가는 가장 큰 정수배. 가로는 양옆의 빈 곳만 잘린다
-		const wide = window.innerWidth >= 900 ? 520 : 440;
-		const byWidth = Math.floor(Math.min(window.innerWidth, wide) / 130);
-		scale = Math.max(2, Math.min(4, byWidth, Math.floor(room / MAIL_H)));
+		// 위아래와 그림의 내용이 가운데 칸에 모두 들어가는 가장 큰 정수배. 가로는 양옆의 빈 곳만 잘린다
+		const width = column.clientWidth;
+		scale = Math.max(2, Math.min(Math.floor(width / MAIL_CONTENT_W), Math.floor(room / MAIL_H)));
+		cells = Math.max(MAIL_W, 2 * Math.ceil(width / scale / 2));
 	}
 
 	// 캔버스가 생겼다(처음, 다시 펴짐): 지금 시각을 그리고 이어 간다
@@ -125,6 +127,12 @@
 			run();
 		});
 		return () => stop();
+	});
+
+	// 캔버스 너비가 바뀌면 지워지므로 지금 시각을 다시 그린다
+	$effect(() => {
+		void cells;
+		untrack(() => draw(frame === null ? base : clock()));
 	});
 
 	$effect(() => {
@@ -162,9 +170,9 @@
 {#snippet picture()}
 	<canvas
 		bind:this={canvas}
-		width={MAIL_W}
+		width={cells}
 		height={MAIL_H}
-		style:width="{MAIL_W * scale}px"
+		style:width="{cells * scale}px"
 		style:height="{MAIL_H * scale}px"
 		aria-hidden="true"
 	></canvas>
@@ -198,11 +206,6 @@
 	}
 	.press {
 		cursor: pointer;
-	}
-	@media (min-width: 900px) {
-		.art {
-			margin: 0 -160px;
-		}
 	}
 	canvas {
 		display: block;
