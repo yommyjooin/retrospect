@@ -1,4 +1,4 @@
-// 표시가 있을 때 `/`의 점 셋(수용 기준 27의 둘째 문장). 모양과 자리를 designer가 확인하는 중이라 이 파일에만 둔다.
+// 표시가 있을 때 `/`의 점 셋과 바탕색(수용 기준 27). 기다리는 화면의 생김새는 이 파일에만 둔다.
 // 명세: docs/design/flows/landing-120.md "/를 열 때" 표, 00-common-states.md 0-17. 점은 움직임 줄이기에서 잰다(자리가 움직이지 않는다).
 import { expect, test, type Page } from '@playwright/test';
 import { expectHeld, holdApi, loadingDotGroups, viewportCenter, type DotGroup } from '../feedback-714/helpers';
@@ -27,6 +27,35 @@ async function centeredDots(page: Page, why: string): Promise<DotGroup> {
 	expect(Math.abs(g.cy - c.y), `${why}: 세로`).toBeLessThanOrEqual(CENTER_TOL);
 	return g;
 }
+
+/** 글, 점, 시즌 탭의 빈 마당 그림(y 100보다 아래)이 없는 두 곳(왼쪽·오른쪽 가장자리)에 실제로 칠해진 색. 색 값은 적지 않고 두 화면을 견준다 */
+async function paintedEdges(page: Page): Promise<string[]> {
+	const { width } = page.viewportSize() ?? { width: 390, height: 844 };
+	const out: string[] = [];
+	for (const x of [2, width - 4]) {
+		const png = await page.screenshot({ clip: { x, y: 100, width: 2, height: 2 } });
+		out.push(png.toString('base64'));
+	}
+	return out;
+}
+
+test('marked_first_address_waits_on_the_same_background_as_the_season_tab', async ({ page }) => {
+	await installApi(page, { loggedIn: true });
+	await seedLoginMark(page);
+	const me = await holdApi(page, (p, m) => m === 'GET' && p === '/auth/me');
+	const list = await holdApi(page, (p, m) => m === 'GET' && p === '/seasons');
+	await page.goto('/');
+	await expectHeld(me, '세션 확인');
+	await centeredDots(page, '첫 주소');
+	const first = await paintedEdges(page);
+	await me.release();
+	await expectHeld(list, '시즌 목록');
+	await centeredDots(page, '시즌 탭');
+	expect(await paintedEdges(page), '시즌 탭의 기다림과 같은 바탕').toEqual(first);
+	await list.release();
+	await expectSeasonTab(page);
+	expect(await paintedEdges(page), '시즌 탭과 같은 바탕').toEqual(first);
+});
 
 test('marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list', async ({ page }) => {
 	await installApi(page, { loggedIn: true });

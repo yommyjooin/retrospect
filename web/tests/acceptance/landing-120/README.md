@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #120), 2026-12-30. 상태: 구현 전. 기준 커밋 a9f784ae.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #120), 2026-12-30. 상태: 구현 전. 기준 커밋 345e3621.
 
 # 인수 테스트: 웹 첫 주소의 우체통 장면, 로그인 버튼, 로그인 표시 (#120)
 
@@ -66,7 +66,7 @@
 | 24 | `scene` | `two_buttons_at_{320x568,390x844_double_text}_fold_the_picture_or_leave_it_whole_room`(모호한 점 5), `two_buttons_at_{320x480,390x720_double_text}_fold_the_picture_and_show_the_story`, 반례 `picture_and_caption_are_shown_and_story_is_not_seen_at_390x844` |
 | 25 | — | 이 브랜치에는 14세 줄과 처리방침 링크가 없다. 시험은 그것이 있어도 통과하게 썼다. 처리방침 브랜치와 합친 뒤 이 폴더를 다시 돌린다 |
 | 26 | `mark` | `without_the_mark_the_first_screen_is_shown_while_the_check_is_pending` |
-| 27 | `mark`, `waiting-dots` | 2의 시험(없는 것, 읽기, 탭 제목, 시즌 탭). 점 셋의 자리는 `marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list` 하나에만 있다 |
+| 27 | `mark`, `waiting-dots` | 2의 시험(없는 것, 읽기, 탭 제목, 시즌 탭). 점 셋의 자리는 `marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list`, 바탕색은 `marked_first_address_waits_on_the_same_background_as_the_season_tab`에만 있다 |
 | 28 | `mark` | `with_the_mark_a_401_…`, `with_the_mark_a_check_failure_{cut,status_503}_…`, `with_the_mark_a_check_not_ended_in_20s_…` |
 | 29 | `mark` | `{phone,kakao}_login_writes_the_mark_for_{existing_account,new_account_before_naming}`, `logged_in_check_on_the_{season_tab,yard}_writes_the_mark`, `logged_in_check_writes_the_mark_even_when_the_profile_fails` |
 | 30 | `mark` | `logout_removes_the_mark`, `account_deletion_removes_the_mark`, `failed_logout_{status_503,cut}_keeps_the_mark`, `{logout,account_deletion}_in_another_tab_leaves_no_mark` |
