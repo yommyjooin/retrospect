@@ -2574,10 +2574,11 @@
 	/**
 	 * 한마디의 401이 로그인을 껐고 이 마당이 떠 있다(그 요청을 낸 카드가 남아 있는지는 상관없다).
 	 * 지킬 답 글·질문 글이 있으면 그대로, 넘겨보기가 열려 있으면 웹 첫 주소(false), 닫았으면 마당의 로그인 전 모습이다(계약 13).
-	 * 로그인 시트가 떠 있으면 `showLoggedOutLook`이 아래 층을 닫고 시트는 남긴다
+	 * 이 마당에서 보낸 한마디만 여기로 온다. 로그인한 채 보낸 것이라 그때 로그인 시트는 떠 있지 않다
 	 */
 	function takeCommentLogout(): boolean {
-		if (holdsAnswer() || (contributeOpen && listTyped()) || page.state.login !== undefined) return true;
+		// 질문 글: 넘겨보기를 닫고 질문 칸에 쓰는 사이 늦은 401이 올 수 있다. 그 글은 남긴다
+		if (holdsAnswer() || (contributeOpen && listTyped())) return true;
 		if (page.state.flip !== undefined) return false;
 		closeForLogout();
 		return true;

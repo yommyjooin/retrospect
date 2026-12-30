@@ -3,6 +3,7 @@
 import {
 	accountChangedHandler,
 	unauthorizedHandler,
+	screenMark,
 	whileConfirming,
 	carriesAccount,
 	currentAccount,
@@ -62,6 +63,12 @@ function refused(outcome: AccountRefusal): ApiResult<never> {
 	}
 }
 
+/** 누른 쓰기의 거절. 확인이 로그인 전으로 끝났는데 보낸 화면이 떠났으면 지금 화면의 규칙을 따르게 알린다 */
+function refusedPress(outcome: AccountRefusal, quiet: boolean, stayed: () => boolean): ApiResult<never> {
+	if (outcome === 'out' && !quiet && !stayed()) unauthorizedHandler()?.(true);
+	return refused(outcome);
+}
+
 /** `quietRefusal`: 저장을 누르지 않은 요청(연출 본 기록 등). 묶음이 어긋나 거절돼도 토스트를 띄우지 않는다(#755) */
 export interface SendOptions extends Omit<RequestOptions, 'account'> {
 	readonly quietRefusal?: boolean;
@@ -82,11 +89,11 @@ export type AccountlessPath = Extract<ApiPath, `/auth/${string}`>;
  * - 묶음이 비어 있으면 지금 계정으로 채운다(로그인이 확인된 때 한 번)
  * - 다르면 거절 처리(토스트·이동)를 부르고 `stale_session`(다른 계정) 또는 그 확인 결과로 끝낸다
  */
-async function bound(binding: AccountBinding, quiet: boolean): Promise<string | ApiResult<never>> {
+async function bound(binding: AccountBinding, quiet: boolean, stayed: () => boolean): Promise<string | ApiResult<never>> {
 	let now = currentAccount();
 	if (now === null) {
-		const settled = await (quiet ? settleAccount() : whileConfirming(settleAccount));
-		if (settled.kind === 'out') return refused('out');
+		const settled = await (quiet ? settleAccount() : whileConfirming(settleAccount, stayed));
+		if (settled.kind === 'out') return refusedPress('out', quiet, stayed);
 		if (settled.kind === 'failed') return refused('failed');
 		now = settled.id;
 	}
@@ -96,7 +103,7 @@ async function bound(binding: AccountBinding, quiet: boolean): Promise<string | 
 	const handle = accountChangedHandler();
 	if (handle === null) return refused('other');
 	const confirm = () => handle(sent, quiet);
-	return refused(await (quiet ? confirm() : whileConfirming(confirm)));
+	return refusedPress(await (quiet ? confirm() : whileConfirming(confirm, stayed)), quiet, stayed);
 }
 
 /**
@@ -116,8 +123,10 @@ export async function send<T>(
 	const { quietRefusal = false, beforeSend, account: binding, ...rest } = sendOptions;
 	let options: RequestOptions = rest;
 	let account: string | null = null;
+	// 누른 때의 화면. 응답이 올 때 이 화면을 떠났으면 보낸 쪽은 화면을 옮길 수 없다(계약 15)
+	const stayed = screenMark();
 	if (binding !== undefined && carriesAccount(method, path)) {
-		const verdict = await bound(binding, quietRefusal);
+		const verdict = await bound(binding, quietRefusal, stayed);
 		if (typeof verdict !== 'string') return verdict;
 		account = verdict;
 		options = { ...options, account };
@@ -136,7 +145,7 @@ export async function send<T>(
 			const handle = accountChangedHandler();
 			const sent = account;
 			const confirm = handle === null ? null : () => handle(sent, quietRefusal);
-			if (confirm !== null) return refused(await (quietRefusal ? confirm() : whileConfirming(confirm)));
+			if (confirm !== null) return refusedPress(await (quietRefusal ? confirm() : whileConfirming(confirm, stayed)), quietRefusal, stayed);
 		}
 		// 세션이 끝났다: 받아 둔 목록을 비운다
 		if (res.status === 401) clearLists();
@@ -146,7 +155,7 @@ export async function send<T>(
 		}
 		// 로그인이 필요한 쓰기의 401: 로그인이 끝났다. 화면마다 끄지 않고 여기 한 곳에서 알린다(#755, web-client-auth.md 2-3 "401").
 		// 옛 세션의 늦은 401은 위에서 빠졌다. 누르지 않은 쓰기(연출 본 기록)는 상태를 바꾸지 않는다: 연출은 그대로 끝까지다(flows 06-reveal)
-		const endedSession = res.status === 401 && account !== null && !quietRefusal && unauthorizedHandler()?.() === true;
+		const endedSession = res.status === 401 && account !== null && !quietRefusal && unauthorizedHandler()?.(!stayed()) === true;
 		// 5xx는 오류 보고로 모은다: 서버 경로 틀·상태·X-Request-Id만(web-client-auth.md 7-1 1). 4xx는 정상 흐름이다
 		if (res.status >= 500) reportApiFailure(path, res.status, res.headers.get('X-Request-Id'));
 		if (res.ok) return { ok: true, status: res.status, data: res.data as T };

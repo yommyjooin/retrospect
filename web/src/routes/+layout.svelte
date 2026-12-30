@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { auth, carryNoticeToNewDocument, guardNavigation, needsLogin, noteNavigation, screenViewed, takeCarriedNotice } from '#lib/features/auth/index.js';
+	import { auth, carryNoticeToNewDocument, guardNavigation, needsLogin, noteNavigation, noteScreenChange, screenViewed, takeCarriedNotice } from '#lib/features/auth/index.js';
 	import { notice, showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import '#lib/ui/global.css';
 	import { watchKeyboard } from '#lib/ui/viewport.js';
@@ -37,7 +37,9 @@
 
 	// 화면 보기(#193, web-client-auth.md 6절): 경로 틀만, 한 화면에 한 번. 시트(shallow 기록)·replaceState는 새 화면이 아니다
 	// (afterNavigate가 돌지 않는다). 실제 주소·쿼리·해시는 보내지 않는다.
-	afterNavigate(({ to }) => {
+	afterNavigate(({ from, to }) => {
+		// 떠난 화면이 보낸 쓰기의 401을 가린다(web-client-auth.md 2-2 15). 시트(shallow 기록)는 새 화면이 아니다
+		if (to !== null && from !== null && from.url.pathname !== to.url.pathname) noteScreenChange();
 		if (to !== null) noteNavigation(to.url.pathname);
 		if (to !== null) screenViewed(to.route.id, to.url.pathname);
 	});

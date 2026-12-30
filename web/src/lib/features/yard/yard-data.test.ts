@@ -3,11 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let ticket = 'anon';
 const markLoggedOut = vi.fn();
-const followRequestLogout = vi.fn();
 vi.mock('#lib/features/auth/index.js', () => ({
 	loginTicket: (): string => ticket,
-	markLoggedOut: (): void => void markLoggedOut(),
-	followRequestLogout: (): void => void followRequestLogout()
+	markLoggedOut: (): void => void markLoggedOut()
 }));
 
 const { YardData } = await import('./yard-data.svelte');
@@ -42,7 +40,6 @@ function loaders(viewers: Deferred<unknown>[]) {
 beforeEach(() => {
 	ticket = 'anon';
 	markLoggedOut.mockClear();
-	followRequestLogout.mockClear();
 });
 
 describe('YardData', () => {
@@ -132,7 +129,7 @@ describe('YardData', () => {
 		expect(data.viewer).toBeNull();
 	});
 
-	it('떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있으면 결과를 버리고 지금 화면의 규칙을 따른다', async () => {
+	it('떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있으면 결과를 버린다', async () => {
 		ticket = '1|A';
 		const data = new YardData(loaders([]));
 		const out = deferred<string>();
@@ -141,7 +138,6 @@ describe('YardData', () => {
 		ticket = 'anon';
 		out.resolve('x');
 		expect(await w).toEqual({ kind: 'stale', sameAccount: false });
-		expect(followRequestLogout).toHaveBeenCalledOnce();
 	});
 
 	it('떠난 마당의 쓰기라도 로그인이 그대로면 결과를 받는다', async () => {
@@ -149,6 +145,5 @@ describe('YardData', () => {
 		const data = new YardData(loaders([]));
 		data.dispose();
 		expect(await data.write(() => Promise.resolve('y'))).toEqual({ kind: 'done', value: 'y' });
-		expect(followRequestLogout).not.toHaveBeenCalled();
 	});
 });

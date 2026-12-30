@@ -52,24 +52,33 @@ export function setAccountChangedHandler(fn: (sent: string, quiet: boolean) => P
 
 export const accountChangedHandler = (): ((sent: string, quiet: boolean) => Promise<AccountRefusal>) | null => onRefused;
 
-let onUnauthorized: (() => boolean) | null = null;
+let onUnauthorized: ((left: boolean) => boolean) | null = null;
 
-/** `X-Account`를 실은 요청이 401을 받았을 때 `send()`가 부른다. 로그인 상태를 이번에 껐으면 true */
-export function setUnauthorizedHandler(fn: (() => boolean) | null): void {
+/** `X-Account`를 실은 요청이 401을 받았을 때 `send()`가 부른다. `left`: 요청을 보낸 화면이 이미 떠났다. 로그인 상태를 이번에 껐으면 true */
+export function setUnauthorizedHandler(fn: ((left: boolean) => boolean) | null): void {
 	onUnauthorized = fn;
 }
 
-export const unauthorizedHandler = (): (() => boolean) | null => onUnauthorized;
+export const unauthorizedHandler = (): ((left: boolean) => boolean) | null => onUnauthorized;
 
-let confirming = 0;
-/** 사람이 누른 쓰기가 계정 확인(`/auth/me`)을 기다리는 중이다. 그 확인이 로그인을 끄면 그 쓰기가 401로 끝나 화면을 옮긴다(#755) */
-export const writeConfirming = (): boolean => confirming > 0;
-export async function whileConfirming<T>(run: () => Promise<T>): Promise<T> {
-	confirming += 1;
+/** 지금 화면을 적어 두고, 나중에 아직 그 화면인지 묻는 함수를 돌려준다 */
+type ScreenMark = () => () => boolean;
+let markScreen: ScreenMark = () => () => true;
+export function setScreenMark(fn: ScreenMark): void {
+	markScreen = fn;
+}
+export const screenMark = (): (() => boolean) => markScreen();
+
+const confirming = new Set<{ stayed: () => boolean }>();
+/** 사람이 누른 쓰기가 계정 확인(`/auth/me`)을 기다리는 중이고 그 화면이 아직 떠 있다. 그 확인이 로그인을 끄면 그 쓰기가 401로 끝나 화면을 옮긴다(#755) */
+export const writeConfirming = (): boolean => [...confirming].some((c) => c.stayed());
+export async function whileConfirming<T>(run: () => Promise<T>, stayed: () => boolean = () => true): Promise<T> {
+	const mine = { stayed };
+	confirming.add(mine);
 	try {
 		return await run();
 	} finally {
-		confirming -= 1;
+		confirming.delete(mine);
 	}
 }
 

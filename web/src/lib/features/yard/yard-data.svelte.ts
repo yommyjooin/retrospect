@@ -4,7 +4,7 @@
 // - 늦은 응답은 `#commit` 한 곳에서 버린다: 표가 지금과 다르거나, 더 늦게 보낸 요청이 있으면 쓰지 않는다. 부르는 쪽은 규칙을 모른다.
 // - 쓰기(남기기·고치기·지우기) 요청은 `write()`로 감싼다: 보내기 직전에 글의 주인을 견주고, 응답이 올 때 표를 견준다.
 // 서버를 부르는 함수는 만들 때 받는다(기능 폴더 경계: yard는 season·answer의 구현을 import하지 않는다).
-import { followRequestLogout, loginTicket, markLoggedOut } from '#lib/features/auth/index.js';
+import { loginTicket, markLoggedOut } from '#lib/features/auth/index.js';
 import type { OwnAnswer, ReadAnswer, SeasonAnswers } from '#lib/features/answer/index.js';
 import type { SeasonViewer, ViewerResult } from '#lib/features/season/index.js';
 
@@ -245,11 +245,8 @@ export class YardData {
 		const ticket = loginTicket();
 		const value = await run();
 		const now = loginTicket();
-		// 떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있다: 결과는 버리고, 어디로 갈지는 지금 떠 있는 화면이 정한다(계약 15)
-		if (this.#disposed && ticket !== now && now === 'anon') {
-			followRequestLogout();
-			return { kind: 'stale', sameAccount: false };
-		}
+		// 떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있다: 결과는 버린다. 어디로 갈지는 `send()`가 이미 지금 화면에 맡겼다(계약 15)
+		if (this.#disposed && ticket !== now && now === 'anon') return { kind: 'stale', sameAccount: false };
 		// 계정 거절 뒤 세션 확인이 401로 끝나 이 탭이 로그인 전이 됐다(#755): 보낸 계정의 응답을 그대로 받는다. 9(로그인 시트)로 가는 줄이다
 		if (ticket !== now && now === 'anon' && opts.checkedOut?.(value) === true) return { kind: 'done', value };
 		if (ticket !== now) {

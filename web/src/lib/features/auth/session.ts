@@ -6,12 +6,14 @@ import {
 	setAccountChangedHandler,
 	setAccountSource,
 	setSessionEpochReader,
+	setScreenMark,
 	setUnauthorizedHandler,
 	writeConfirming,
 	type ApiClient
 } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
 import { handleAccountChanged, knownAccount, settleKnownAccount } from './account-changed';
+import { followLeftLogout, markScreen } from './after-logout';
 import { auth, markLoggedOut, sessionEpoch, setWriteConfirmingReader } from './state.svelte';
 
 let started: Promise<ApiClient> | null = null;
@@ -25,10 +27,13 @@ export function startSession(): Promise<ApiClient> {
 	setAccountChangedHandler(handleAccountChanged);
 	setWriteConfirmingReader(writeConfirming);
 	// 로그인이 필요한 쓰기의 401은 메모리 상태를 끈다(web-client-auth.md 2-3). 화면은 그 화면의 일(시트, 이동)만 한다
-	setUnauthorizedHandler(() => {
-		if (auth.status === 'out') return false;
-		markLoggedOut(true);
-		return true;
+	// `left`(보낸 화면이 떠났다): "누른 쪽이 옮긴다"가 아니다. 지금 화면이 정한다(계약 15)
+	setScreenMark(markScreen);
+	setUnauthorizedHandler((left) => {
+		const turnedOff = auth.status !== 'out';
+		if (turnedOff) markLoggedOut(!left);
+		if (left) followLeftLogout();
+		return turnedOff;
 	});
 	started ??= getPlatform().then((platform) =>
 		createApiClient({ baseUrl: API_BASE_URL, transport: platform.session })

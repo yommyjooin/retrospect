@@ -6,7 +6,7 @@ vi.mock('$app/navigation', () => ({ goto: m.goto }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 vi.mock('$app/state', () => ({ page: m.page }));
 
-import { followRequestLogout, leavingForFirstAddress, setYardLogout } from './after-logout';
+import { followLeftLogout, followRequestLogout, leavingForFirstAddress, markScreen, noteScreenChange, setYardLogout } from './after-logout';
 
 const at = (path: string) => (m.page.url = new URL(`http://localhost${path}`));
 
@@ -50,12 +50,41 @@ describe('followRequestLogout', () => {
 
 	it('마당이 첫 주소를 고르면 한 번만 간다', () => {
 		at('/i/c');
-		m.goto.mockReturnValue(new Promise(() => {}));
+		let done!: () => void;
+		m.goto.mockReturnValue(new Promise<void>((r) => (done = r)));
 		const off = setYardLogout(() => false);
 		followRequestLogout();
 		followRequestLogout();
 		expect(m.goto).toHaveBeenCalledOnce();
 		expect(leavingForFirstAddress()).toBe(true);
 		off();
+		done();
+	});
+});
+
+describe('떠난 화면이 보낸 쓰기의 401', () => {
+	it.each(['/diary/s1', '/seasons', '/more'])('지금 %s: 웹 첫 주소로 replace', async (path) => {
+		at(path);
+		followLeftLogout();
+		expect(m.goto).toHaveBeenCalledExactlyOnceWith('/', { replaceState: true });
+		await Promise.resolve();
+		await Promise.resolve();
+	});
+
+	it('지금 마당이면 마당 규칙을 묻지 않고 옮기지 않는다(마당이 로그아웃을 보고 바뀐다)', () => {
+		at('/i/c');
+		const take = vi.fn(() => false);
+		const off = setYardLogout(take);
+		followLeftLogout();
+		expect(take).not.toHaveBeenCalled();
+		expect(m.goto).not.toHaveBeenCalled();
+		off();
+	});
+
+	it('화면 표시는 다른 주소로 옮기면 거짓이 된다', () => {
+		const stayed = markScreen();
+		expect(stayed()).toBe(true);
+		noteScreenChange();
+		expect(stayed()).toBe(false);
 	});
 });
