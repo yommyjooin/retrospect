@@ -70,7 +70,7 @@
 					{/if}
 				</section>
 				<div class="after">
-					<button type="button" class="tlink" onclick={oncode}>{messages.landingCode}</button>
+					<button type="button" class="tlink" onclick={() => buttons.leaving || oncode()}>{messages.landingCode}</button>
 				</div>
 			{/snippet}
 		</LandingScene>
