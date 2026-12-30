@@ -10,6 +10,7 @@ import {
 	LANDING_LINE,
 	LANDING_TITLE,
 	LOADING_LABEL,
+	OLD_LANDING_LINE,
 	WRONG_CODE,
 	YARD_PATH,
 	anyAlertText,
@@ -31,6 +32,7 @@ import {
 	tree,
 	visibleText
 } from './helpers';
+import { seedLoginMark } from '../login-mark';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -41,7 +43,10 @@ test.describe('logged-out first address screen', () => {
 		await expectLanding(page);
 		// 제목 + 한 줄은 12-10 대표 확정 문구다. 글자를 정확히 본다(flow-01c-landing.md "문구")
 		await expect(page.getByRole('heading', { name: LANDING_TITLE, exact: true })).toBeVisible();
-		await expect(page.getByText(exactly(LANDING_LINE))).toBeVisible();
+		// 이어진 문장은 그림이 있으면 화면에 보이지 않고 읽기 프로그램이 읽는다(#120). 보이는 때는 landing-120/scene.e2e.ts가 본다
+		await expect(page.getByText(exactly(LANDING_LINE))).toHaveCount(1);
+		expect((await page.locator('body').ariaSnapshot()).replace(/\s+/g, ' ')).toContain(LANDING_LINE);
+		await expect(page.getByText(exactly(OLD_LANDING_LINE))).toHaveCount(0);
 		// 로그인 버튼은 화면에 바로 있다(시트가 아니다, ❓Q1-211c 추천 A)
 		await expect(dialog(page)).toHaveCount(0);
 	});
@@ -179,9 +184,11 @@ test.describe('code screen opened from the first address', () => {
 	});
 });
 
+// 세션 확인 중에 첫 화면을 가리는 것은 로그인 표시가 있을 때뿐이다(#120, landing-120.md 27). 표시가 없을 때는 landing-120/가 본다
 test.describe('session check', () => {
-	test('while_the_session_check_is_pending_only_the_backdrop_is_drawn', async ({ page }) => {
+	test('with_the_login_mark_a_pending_session_check_draws_only_the_backdrop', async ({ page }) => {
 		const api = await installApi(page);
+		await seedLoginMark(page);
 		const gate = api.hold('GET /auth/me');
 		await page.goto('/');
 		await expect.poll(() => gate.held).toBeGreaterThan(0);
@@ -203,8 +210,9 @@ test.describe('session check', () => {
 	});
 
 	// #261 PM 정리 1: 세션 확인 중에는 바탕만, 로그인됨이면 시즌 탭(`/seasons`)
-	test('pending_session_check_then_logged_in_goes_to_the_season_tab_not_the_landing', async ({ page }) => {
+	test('with_the_login_mark_a_pending_check_then_logged_in_goes_to_the_season_tab_not_the_landing', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
+		await seedLoginMark(page);
 		const gate = api.hold('GET /auth/me');
 		await page.goto('/');
 		await expect.poll(() => gate.held).toBeGreaterThan(0);
@@ -243,9 +251,10 @@ test.describe('session check', () => {
 		}
 	});
 
-	test('session_check_timeout_after_20_seconds_shows_the_landing', async ({ page }) => {
+	test('with_the_login_mark_session_check_timeout_after_20_seconds_shows_the_landing', async ({ page }) => {
 		test.setTimeout(75_000);
 		const api = await installApi(page);
+		await seedLoginMark(page);
 		api.hold('GET /auth/me');
 		await page.goto('/');
 		// 20초 전에는 아직 세션 확인 중(바탕만)

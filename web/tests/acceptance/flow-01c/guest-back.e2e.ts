@@ -112,12 +112,15 @@ test.describe('kept code is dropped when the session ends in another tab', () =>
 		await a.goBack();
 		await expectGuestCodeScreen(a);
 		await expect(codeField(a)).toHaveValue(CODE_NORMAL);
-		// 다른 탭 번호 로그인 → 이 탭은 로그인한 사람의 `/` = 시즌 탭(#261)
+		// 다른 탭 번호 로그인 → 이 탭은 코드 화면에 머물고 코드도 그대로다(#120, landing-120.md "코드로 들어가기" 줄)
 		const b = await context.newPage();
 		await b.goto('/');
+		const profile = a.waitForResponse((r) => new URL(r.url()).pathname === '/me/profile' && r.status() === 200);
 		await phoneLoginFromLanding(b, api);
 		await expectSeasonTab(b);
-		await expectSeasonTab(a);
+		await (await profile).finished();
+		await expectGuestCodeScreen(a);
+		await expect(codeField(a)).toHaveValue(CODE_NORMAL);
 		// 다른 탭 계정 삭제 → 이 탭은 웹 첫 주소 화면
 		await endSessionInTab(b, api);
 		await expect.poll(() => pathOf(a)).toBe('/');

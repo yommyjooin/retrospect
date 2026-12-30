@@ -11,6 +11,7 @@ import { installApi as installLandingApi } from '../flow-01c/fake-api';
 import { codeField, enterButton, enterByCode, tree } from '../flow-01b/helpers';
 import { codeLink, phoneLogin } from '../flow-01c/helpers';
 import { newSeasonEntry } from '../flow-04/helpers';
+import { seedLoginMark } from '../login-mark';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -107,6 +108,8 @@ test.describe('every screen has a document title', () => {
 
 	test('root_title_is_only_the_service_name_while_the_session_check_is_pending', async ({ page }) => {
 		const api = await installLandingApi(page);
+		// 로그인 표시가 있을 때만 기다린다(#120)
+		await seedLoginMark(page);
 		const gate = api.hold('GET /auth/me');
 		await page.goto('/');
 		await expect.poll(() => gate.held).toBeGreaterThan(0);

@@ -31,7 +31,10 @@ export const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다�
 export const DISCONNECTED_TITLE = '마당을 불러오지 못했어요';
 /** 웹 첫 주소 화면 제목·한 줄(12-10 대표 확정, flow-01c-landing.md "문구" 1·2·6) */
 export const LANDING_TITLE = '잠시 멈춰서 돌아보면, 무엇이 떠오르나요?';
-export const LANDING_LINE = '질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.';
+/** 이어진 문장(대표 12-30 #120 벌 1). 그림이 있으면 읽기 프로그램만 읽는다 */
+export const LANDING_LINE = '같은 질문을 받고 저마다 답을 적어서 우체통에 넣어 두면, 정해진 날 같이 열어봐요.';
+/** 앞 설명 문장(12-10, #120이 대신함) */
+export const OLD_LANDING_LINE = '질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.';
 /** 세션 확인 중 스크린리더 글(flow-01c-landing.md 3) */
 export const LOADING_LABEL = '불러오는 중';
 

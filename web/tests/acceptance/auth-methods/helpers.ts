@@ -170,10 +170,12 @@ export async function expectSheetFor(page: Page, m: Methods): Promise<void> {
 	await expect(phoneStepParts(dialog(page)), 'sheet: 처음 단계에 번호 칸 없음').toHaveCount(0);
 }
 
-/** 로그인 방법 부분이 하나도 없다(결과를 기다리는 중) */
-export async function expectNoParts(parts: Parts, where: string): Promise<void> {
+/** 결과를 기다리는 중: 누를 수 있는 카카오 버튼만 있다(2-7 3, 대표 12-30 #120) */
+export async function expectOnlyKakaoPart(parts: Parts, where: string): Promise<void> {
+	await expect(parts.kakao, `${where}: 카카오`).toHaveCount(1);
+	await expect(parts.kakao, `${where}: 카카오`).toBeVisible();
+	await expect(parts.kakao, `${where}: 카카오를 누를 수 있다`).toBeEnabled();
 	await expect(parts.phone, `${where}: 번호 로그인`).toHaveCount(0);
-	await expect(parts.kakao, `${where}: 카카오`).toHaveCount(0);
 	await expect(parts.notice, `${where}: 두 계정 안내`).toHaveCount(0);
 	await expect(parts.none, `${where}: 한 줄`).toHaveCount(0);
 }
@@ -234,6 +236,15 @@ export function allowedKinds(m: Methods): string[] {
 	if (m.phone && m.kakao) out.push('notice');
 	if (!m.phone && !m.kakao) out.push('none');
 	return out.sort();
+}
+
+/**
+ * 한 번이라도 그려진 것이 이 조합대로다. 카카오 버튼은 결과 전에 늘 보이므로(2-7 3, #120) 꺼진 조합에서도 그려졌을 수 있다.
+ * 번호 버튼, 두 계정 안내, 꺼짐 문장은 맞지 않는 조합에서 한 번도 그려지지 않는다(2-7 8).
+ */
+export async function expectSeenFor(page: Page, where: 'page' | 'dialog', m: Methods): Promise<void> {
+	const seen = await seenAt(page, where);
+	expect(seen.filter((k) => m.kakao || k !== 'kakao')).toEqual(allowedKinds(m));
 }
 
 /** localStorage·sessionStorage 전체를 글로 */

@@ -18,8 +18,9 @@
 - `../flow-01c/fake-api.ts`의 `installApi`(context.route)를 그대로 쓴다. `GET /auth/methods`만 `api.on`(응답)과 `api.hold`(붙잡기)로 더한다. 그 폴더의 파일은 고치지 않는다.
 - 다른 폴더의 가짜 API는 `GET /auth/methods`를 모른다(`401`·`404`를 준다). 2-7 4(5f2c944: `200`이 아닌 모든 응답)에 따라 웹은 둘 다 그린다. 그래서 다른 폴더의 시험은 #649 전과 같은 화면을 본다.
 - `after-timeout.e2e.ts`만 `../flow-02/fake-api.ts`(초대 마당, 로그인 전)를 쓰고 `GET /auth/methods`를 `page.route`로 덮는다(남기기에서 여는 시트).
+- 결과 전에는 누를 수 있는 카카오 버튼만 보인다(2-7 3, 대표 12-30 #120). 앞 규칙(결과 전에는 아무것도 없음)의 시험을 2026-12-30에 고쳤다. 카카오가 꺼진 조합에서도 카카오 버튼은 결과 전에 그려질 수 있어 감시가 세지 않는다(`expectSeenFor`). 누름과 결과의 차례는 `../landing-120/`가 본다.
 - "한 번도 그려지지 않음"은 `helpers.ts`의 감시(MutationObserver, 페이지보다 먼저 심음)로 본다. 로그인 방법 부분이 DOM에 한 번이라도 생기면 `{page|dialog}:{phone|kakao|notice|none}`을 적는다. 숨긴 것도 센다.
-- 결과 전 상태는 `api.hold('GET /auth/methods')`로 응답을 붙잡아 만든다. 붙잡은 동안 1초를 기다려 버튼이 없음을 본다(고정 기다림은 이 "없음을 보는 창"과 늦은 결과 뒤 1초뿐이다).
+- 결과 전 상태는 `api.hold('GET /auth/methods')`로 응답을 붙잡아 만든다. 붙잡은 동안 1초를 기다려 카카오 버튼만 있음을 본다(고정 기다림은 이 "없음을 보는 창"과 늦은 결과 뒤 1초뿐이다).
 - 20초는 `page.clock`(setTimeout 계열)으로 흘린다(`auth-check-failure`와 같은 방법, 그 README 모호한 점 4).
 
 ## 구현이 맞춰야 할 공개 이름
@@ -38,7 +39,7 @@
 |---|---|---|
 | `landing.e2e.ts` | `first_address_with_{both_on,phone_only,kakao_only,both_off}_shows_only_the_enabled_methods` | 2-7 2, 8 |
 | | `first_address_with_both_off_shows_exactly_the_one_line_and_still_the_code_link` | 2-7 2(한 줄, 다른 동작 없음), 3(다른 부분 그대로) |
-| | `first_address_draws_no_login_button_until_the_result_then_{4조합}` | 2-7 3, 8 |
+| | `first_address_draws_only_kakao_until_the_result_then_{4조합}` | 2-7 3, 8 |
 | | `methods_request_goes_out_with_the_session_check_not_after_it` | 2-7 1 |
 | | `both_on_result_keeps_both_buttons_once_drawn` | 2-7 8 |
 | | `first_address_methods_{status_500,status_502,status_503,status_401,status_404,status_429,status_201_with_valid_body,status_203_with_valid_body,network_cut,shape_*}_shows_both_buttons_and_the_notice`(18) | 2-7 4 |
@@ -49,7 +50,7 @@
 | `sheet.e2e.ts` | `login_sheet_with_{4조합}_shows_only_the_enabled_methods`(닫으면 같은 조합의 웹 첫 주소) | 2-7 2 |
 | | `login_sheet_ignores_extra_keys_and_draws_by_phone_and_kakao` | 2-7 4 본문 모양 |
 | | `login_sheet_with_both_off_shows_exactly_the_one_line` | 2-7 2 |
-| | `open_login_sheet_draws_no_method_until_the_result_then_{4조합}_and_stays_open` | 2-7 3, 5, 8 |
+| | `open_login_sheet_draws_only_kakao_until_the_result_then_{4조합}_and_stays_open` | 2-7 3, 5, 8 |
 | | `open_login_sheet_shows_both_at_20s_and_a_later_result_does_not_change_them` | 2-7 3, 4, 5 |
 | | `login_sheet_methods_{18 실패}_shows_both_and_the_notice` | 2-7 4 |
 | | `kakao_only_sheet_kakao_button_starts_kakao_login` | 2-7 2(켜진 버튼은 그대로 동작) |

@@ -27,6 +27,7 @@ import {
 } from "./helpers";
 import type { FakeApi } from "../flow-04/fake-api";
 import { CARD_NAMES, STEP1, setCard, stepHeading } from "../flow-04/helpers";
+import { seedLoginMark } from "../login-mark";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -299,6 +300,8 @@ test.describe("web first address draws at once on check failure (contract 12, fl
       page,
     }) => {
       await installSharedApi(page.context(), { loggedIn: true, seasons: [{}] });
+      // 로그인 표시가 있어야 확인을 기다린다(#120 landing-120.md)
+      await seedLoginMark(page);
       // 20초를 기다려 그리면 5초 안에 보이지 않는다
       const fail = await failNext(page, "/auth/me", mode);
       await page.goto("/");
@@ -314,6 +317,8 @@ test.describe("web first address draws at once on check failure (contract 12, fl
   }) => {
     await installSharedApi(page.context(), { loggedIn: true, seasons: [{}] });
     await page.clock.install({ time: NOW });
+    // 로그인 표시가 있어야 확인을 기다린다(#120 landing-120.md)
+    await seedLoginMark(page);
     const h = await hang(page, "/auth/me");
     await page.goto("/");
     await h.arrived;

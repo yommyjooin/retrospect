@@ -1,0 +1,54 @@
+// 표시가 있을 때 `/`의 점 셋(수용 기준 27의 둘째 문장). 모양과 자리를 designer가 확인하는 중이라 이 파일에만 둔다.
+// 명세: docs/design/flows/landing-120.md "/를 열 때" 표, 00-common-states.md 0-17. 점은 움직임 줄이기에서 잰다(자리가 움직이지 않는다).
+import { expect, test, type Page } from '@playwright/test';
+import { expectHeld, holdApi, loadingDotGroups, viewportCenter, type DotGroup } from '../feedback-714/helpers';
+import { installApi } from '../flow-01c/fake-api';
+import { expectSeasonTab } from '../flow-01c/helpers';
+import { seedLoginMark } from '../login-mark';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR', reducedMotion: 'reduce' });
+
+/** 0-17 "각 차이 8px 이하" */
+const CENTER_TOL = 8;
+/** 0-17 "두 기다림의 점 묶음 가운데 차이 2px 이하" */
+const NO_JUMP = 2;
+
+async function centeredDots(page: Page, why: string): Promise<DotGroup> {
+	let found: DotGroup[] = [];
+	await expect
+		.poll(async () => {
+			found = await loadingDotGroups(page);
+			return found.length;
+		}, `${why}: 점 묶음 하나`)
+		.toBe(1);
+	const g = found[0] as DotGroup;
+	const c = await viewportCenter(page);
+	expect(Math.abs(g.cx - c.x), `${why}: 가로`).toBeLessThanOrEqual(CENTER_TOL);
+	expect(Math.abs(g.cy - c.y), `${why}: 세로`).toBeLessThanOrEqual(CENTER_TOL);
+	return g;
+}
+
+test('marked_first_address_shows_dots_at_the_center_and_they_stay_until_the_season_list', async ({ page }) => {
+	await installApi(page, { loggedIn: true });
+	await seedLoginMark(page);
+	const me = await holdApi(page, (p, m) => m === 'GET' && p === '/auth/me');
+	const list = await holdApi(page, (p, m) => m === 'GET' && p === '/seasons');
+	await page.goto('/');
+	await expectHeld(me, '세션 확인');
+	const first = await centeredDots(page, '첫 주소');
+	await me.release();
+	await expectHeld(list, '시즌 목록');
+	const next = await centeredDots(page, '시즌 탭');
+	expect(Math.hypot(first.cx - next.cx, first.cy - next.cy), '점이 옮겨 가지 않는다').toBeLessThanOrEqual(NO_JUMP);
+	await list.release();
+	await expectSeasonTab(page);
+});
+
+test('unmarked_first_address_shows_no_dots', async ({ page }) => {
+	await installApi(page);
+	const me = await holdApi(page, (p, m) => m === 'GET' && p === '/auth/me');
+	await page.goto('/');
+	await expectHeld(me, '세션 확인');
+	await expect(page.getByRole('heading', { level: 1 }).or(page.getByRole('heading')).first()).toBeVisible();
+	expect(await loadingDotGroups(page)).toEqual([]);
+});

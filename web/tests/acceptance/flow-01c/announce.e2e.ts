@@ -329,7 +329,7 @@ test.describe('the same screen name announced twice in a row still changes the l
 	// 코드 화면("코드로 들어가기" 알림) → 다른 탭 로그인 → 다른 탭 세션 끝 → 다시 "코드로 들어가기".
 	// 줄의 글이 그대로면 DOM이 바뀌지 않아 읽기 프로그램이 다시 읽지 않는다. 감시는 글이 다른 값(빈 줄 포함)을
 	// 거쳐 다시 화면 이름이 될 때만 새로 적는다.
-	// #261 뒤: 다른 탭 로그인으로 이 탭은 시즌 탭(`/seasons`)으로 가고, 다른 탭 세션 끝에서 웹 첫 주소 화면 `/`로 돌아온다
+	// #120 뒤: 다른 탭에서 로그인해도 코드 화면에 머문다. ←를 누르면 시즌 탭(`/seasons`)이고, 다른 탭 세션 끝에서 웹 첫 주소 화면 `/`로 돌아온다
 	// (대표 결정, #261 댓글 1). 그 사이 알림은 없다.
 	test('repeated_code_screen_name_after_other_tab_changes_is_announced_again', async ({ context }) => {
 		const api = await openWatchedContext(context);
@@ -340,8 +340,12 @@ test.describe('the same screen name announced twice in a row still changes the l
 		await expectHiddenLiveRegionSays(a, CODE_NAME);
 		const b = await context.newPage();
 		await b.goto('/');
+		const profile = a.waitForResponse((r) => new URL(r.url()).pathname === '/me/profile' && r.status() === 200);
 		await phoneLoginFromLanding(b, api);
 		await expectSeasonTab(b);
+		await (await profile).finished();
+		await expectGuestCodeScreen(a);
+		await backButton(a).click();
 		await expectSeasonTab(a);
 		await endSessionInTab(b, api);
 		await expect.poll(() => pathOf(a)).toBe('/');
