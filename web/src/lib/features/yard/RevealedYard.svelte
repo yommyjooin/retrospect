@@ -29,7 +29,7 @@
 		waitingSeatCell,
 		waitingSeatCenterX
 	} from '#lib/scene/layout/index.js';
-	import { PersonIcon, Scene, SKY, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import { PersonIcon, Scene, SceneGround, SKY, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
 	import InviteBubbleText from './InviteBubbleText.svelte';
@@ -479,7 +479,12 @@
 	<YardMotion {motion} />
 	<YardTop title={season.title} {loggedIn} {chip} {head} {onback} {backLabel} {oninvite} {canInvite} />
 	</div>
-	{@render foot?.()}
+	{#if foot}
+		<div class="below">
+			<SceneGround {input} sceneWidth={boxW} sceneHeight={boxH} />
+			{@render foot()}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -493,6 +498,11 @@
 		flex-direction: column;
 		/* 글씨가 커서 자리가 모자라면 세로로 내려 본다 */
 		overflow: hidden auto;
+	}
+	/* 장면 아래 칸: 바탕은 장면의 바닥이 이어진다 */
+	.below {
+		position: relative;
+		flex: none;
 	}
 	.stage {
 		position: relative;

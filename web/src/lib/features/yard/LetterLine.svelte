@@ -27,16 +27,16 @@
 
 <style>
 	.foot {
-		flex: none;
-		padding: 0 var(--pad) calc(8px + env(safe-area-inset-bottom, 0px));
+		position: relative;
+		padding: 0 12px calc(8px + env(safe-area-inset-bottom, 0px));
 	}
 	.line {
 		display: block;
 		width: 100%;
 		min-height: 48px;
 		padding: 0;
-		border: 0;
-		border-radius: 4px;
+		border: 2px solid var(--ink);
+		border-radius: 12px;
 		overflow: hidden;
 		background: var(--paper);
 		color: var(--ink);
@@ -69,8 +69,8 @@
 	.in {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		padding: 10px 14px;
+		gap: 12px;
+		padding: 8px 12px;
 	}
 	svg {
 		flex: none;
@@ -95,9 +95,6 @@
 		font: var(--t-row);
 	}
 	@media (max-height: 600px) {
-		.in {
-			padding-block: 8px;
-		}
 		strong {
 			-webkit-line-clamp: 1;
 			line-clamp: 1;

@@ -228,6 +228,7 @@ type Icon = {
 - 살아 있는 마당(#714, `LivingYard.svelte`): 기존 장면 캔버스는 `TWINKLE_MS`마다 전체를 다시 그리므로 같은 캔버스에 얹지 않는다. 땅 띠·하늘 띠 캔버스 두 장이 따로 있고 그림 순서는 장면 → 살아 있는 마당 → 버튼·말풍선이다. 움직이는 것은 동시에 3개 이하, 발자국 24개 이하. 공개 후 마당과 공개 전 마당이 같이 쓴다(#765): 상태("정지"·덮임·느린 기기·움직임 줄이기)는 `features/yard/yard-motion.svelte.ts`의 `createYardMotion`, 층과 "정지"·"재생" 단추는 `YardMotion.svelte`다. 땅 사건의 자리는 `settleGround`가 금지 구역을 뺀 맞는 자리에서 씨앗으로 뽑는다(없을 때만 건너뜀). 눈 두 겹(#737 F7a)은 캔버스가 아니라 CSS 애니메이션 DOM(`LivingSnow.svelte`, `[data-living-snow="back"|"front"]`, `aria-hidden`, 누름 없음)이고 `Scene`이 그린다: 뒤 겹은 장면 캔버스 위에 트리 칸을 마스크로 뺀 채, 앞 겹은 사람 버튼 아래에 둔다. 멈춤은 `animation-play-state`, 움직임 줄이기에서는 그리지 않는다. 하늘 띠 별이 늘고(`bandStarCount`) 장면 별 46개 가운데 24개가 반짝이는 값은 `Scene`의 `living` 속성이 정한다(기본은 공개 후만, 공개 전 `Yard`는 켠다, #765). 사람 그림(뒷모습·얼굴)은 `living`과 상관없이 `phase`가 정한다.
 - 트리 가장자리 선(#691, `draw/ring.ts` `drawTreeRing`): 키보드 초점(`:focus-visible`)일 때만 있다. 트리 모양(층·밑동·별, `sprites/yard.ts` `treeShapeCells`) 둘레 바깥에 노랑 + 바깥 남색 받침 2px 고정 선을 장면 그림 위 캔버스 하나(`aria-hidden`, 누름 없음)에 그린다. 네모 `outline`은 없다(`forced-colors: active`에서만 `outline`). 마우스·터치로 온 초점에는 선이 없다. 마당에는 반짝 쉼이 없다(12-23 #714, 앞 판 `pulse` 속성·5초 반짝은 없앴다. 공개일 연출의 것은 그대로).
 - 공개 후 그림은 불 켜진 트리다(시안 1안, 방울 없음). 얼굴 장식은 장면 위에 얹는 버튼이다(`features/yard/RevealedYard.svelte`, 자리 `scene/layout/ornaments.ts`, #201).
+- 장면 아래 칸의 바닥(#871): 장면 상자 밑에 다른 것(공개일 질문 줄)을 둘 때는 `SceneGround.svelte`로 바탕을 잇는다. `drawGround`(`draw/index.ts`)가 장면과 같은 구도로 아랫변 칸을 거울처럼 뒤집어 그린다(사람 제외). 장면 상자는 겹치지 않고 위에서 끝난다.
 
 ### 4-3. 사람 자리 (공개 전, proto-yard.md "좁은 화면 자리 배치")
 

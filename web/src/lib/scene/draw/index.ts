@@ -95,6 +95,52 @@ function twinkleScene(grid: Grid, beat: number): Grid {
 	return out;
 }
 
+/** 칸 색 (c, r)을 기기 픽셀에 칠한다. 같은 색 칸은 가로로 이어 한 번에. `dy`: 칸 0줄의 기기 픽셀 y */
+function paintCells(
+	ctx: CanvasRenderingContext2D,
+	geom: SceneGeom,
+	rows: readonly [number, number],
+	dy: number,
+	colorAt: (c: number, r: number) => string
+): void {
+	const D = geom.D;
+	const X0 = Math.round(geom.left * geom.dpr);
+	const c0 = Math.floor(-X0 / D);
+	const c1 = Math.ceil((geom.pixelWidth - X0) / D);
+	for (let r = rows[0]; r < rows[1]; r++) {
+		let runStart = c0;
+		let runColor = colorAt(c0, r);
+		for (let c = c0 + 1; c <= c1; c++) {
+			const color = c < c1 ? colorAt(c, r) : '';
+			if (color === runColor) continue;
+			ctx.fillStyle = runColor;
+			ctx.fillRect(X0 + runStart * D, dy + r * D, (c - runStart) * D, D);
+			runStart = c;
+			runColor = color;
+		}
+	}
+}
+
+const clampX = (c: number) => Math.min(CANVAS_W - 1, Math.max(0, c));
+
+/**
+ * 장면 상자 아래에 덧대는 바닥(#871 봉투 줄 뒤). 장면의 아래 끝을 거울처럼 뒤집어 이어 그린다. 사람은 넣지 않는다.
+ * ctx.canvas는 geom.pixelWidth × heightPx(기기 픽셀)이고 그 윗변이 장면 상자의 아랫변이다. 바닥 색과 눈 그림은 장면(테마)의 것이다.
+ */
+export function drawGround(ctx: CanvasRenderingContext2D, input: SceneInput, geom: SceneGeom, heightPx: number): void {
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.imageSmoothingEnabled = false;
+	const Y0 = Math.round(geom.top * geom.dpr);
+	const edge = Math.ceil((geom.pixelHeight - Y0) / geom.D);
+	const yard = sceneCanvasGrid({ ...input, people: [] }, geom);
+	const foreRows = Math.max(CANVAS_H, edge) - CANVAS_H;
+	const fore = foreRows > 0 ? foreGrid(foreRows) : null;
+	const sceneAt = (c: number, r: number): string =>
+		(r < CANVAS_H ? yard.get(clampX(c), Math.max(0, r)) : fore?.get(clampX(c), r - CANVAS_H)) || SKY;
+	const last = Math.ceil((geom.pixelHeight + heightPx - Y0) / geom.D);
+	paintCells(ctx, geom, [edge - 1, last], Y0 - geom.pixelHeight, (c, r) => sceneAt(c, r < edge ? r : 2 * edge - 1 - r));
+}
+
 /**
  * 장면 상자 전체를 그린다: 위 하늘 띠, 캔버스 그림, 아래 눈 바닥.
  * ctx.canvas는 geom.pixelWidth × geom.pixelHeight다. 변환을 기기 픽셀 그대로(단위 행렬)로 두고 그린다.
@@ -108,10 +154,7 @@ export function drawScene(
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.imageSmoothingEnabled = false;
 	const D = geom.D;
-	const X0 = Math.round(geom.left * geom.dpr);
 	const Y0 = Math.round(geom.top * geom.dpr);
-	const c0 = Math.floor(-X0 / D);
-	const c1 = Math.ceil((geom.pixelWidth - X0) / D);
 	const r0 = Math.min(0, Math.floor(-Y0 / D));
 	const r1 = Math.max(CANVAS_H, Math.ceil((geom.pixelHeight - Y0) / D));
 
@@ -128,7 +171,6 @@ export function drawScene(
 	const foreRows = r1 - CANVAS_H;
 	const fore = foreRows > 0 ? foreGrid(foreRows) : null;
 
-	const clampX = (c: number) => Math.min(CANVAS_W - 1, Math.max(0, c));
 	const colorAt = (c: number, r: number): string => {
 		if (r < 0) {
 			if (!bandPainted || c < 0 || c >= CANVAS_W) return SKY;
@@ -138,16 +180,5 @@ export function drawScene(
 		return fore?.get(clampX(c), r - CANVAS_H) || SKY;
 	};
 
-	for (let r = r0; r < r1; r++) {
-		let runStart = c0;
-		let runColor = colorAt(c0, r);
-		for (let c = c0 + 1; c <= c1; c++) {
-			const color = c < c1 ? colorAt(c, r) : '';
-			if (color === runColor) continue;
-			ctx.fillStyle = runColor;
-			ctx.fillRect(X0 + runStart * D, Y0 + r * D, (c - runStart) * D, D);
-			runStart = c;
-			runColor = color;
-		}
-	}
+	paintCells(ctx, geom, [r0, r1], Y0, colorAt);
 }
