@@ -65,7 +65,9 @@ body{font-family:"Gothic A1",system-ui,sans-serif;word-break:keep-all;overflow-w
 button{font-family:inherit;background:none;border:0;color:inherit;cursor:pointer}
 /* 누르는 곳은 48 이상, 보이는 면은 ::before */
 .btn{position:relative;z-index:0;display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:max(48px,var(--h));padding:4px 12px;font:700 calc(var(--f)*var(--z))/1.4 "Gothic A1",sans-serif;color:#141414}
-.btn::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:calc(50% - var(--h)/2);bottom:calc(50% - var(--h)/2);min-height:var(--h);border:1px solid var(--ink);border-radius:12px;background:var(--paper)}
+.btn::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:calc(50% - var(--h)/2);bottom:calc(50% - var(--h)/2);box-sizing:border-box;min-height:var(--h);border:1px solid var(--ink);border-radius:12px;background:var(--paper)}
+/* 안 A·B는 글을 면의 가운데에 둔다(buttons.md 7절). 지금은 앱 그대로 */
+.scr.a .bt,.scr.b .bt{text-box:trim-both cap alphabetic}
 .big{--h:var(--big);--f:var(--big-f)}.pair{--h:var(--pair);--f:var(--pair-f)}.win{--h:var(--win);--f:var(--win-f)}
 .sm{--h:var(--sm);--f:var(--sm-f);width:auto;flex:none;padding:4px 14px}
 .go::before{background:var(--cta)}.kakao::before{border:0;background:#FEE500}
@@ -112,7 +114,7 @@ const app=document.getElementById('app');
 const q=new URLSearchParams(location.hash.slice(1)),D=window.DEF||{};
 const s=q.get('s')||D.s,v=q.get('v')||D.v||'now';
 if(q.get('z'))document.documentElement.style.setProperty('--z',q.get('z'));
-const B=(t,c)=>'<button class="btn '+c+'">'+t+'</button>';
+const B=(t,c)=>'<button class="btn '+c+'"><span class="bt">'+t+'</span></button>';
 const X='<button class="x">닫기</button>';
 const sheet=(title,body,x)=>'<div class="dimbg"></div><div class="sheet" role="dialog" aria-label="'+title+'"><div class="grip"></div><div class="shead"><h2>'+title+'</h2>'+(x===false?'':X)+'</div>'+body+'</div>';
 const S={
