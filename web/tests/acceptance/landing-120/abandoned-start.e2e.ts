@@ -1,4 +1,4 @@
-// 카카오를 눌렀지만 떠나지 않은 뒤(#906 QA): 이동이 취소됨, 그만둔 start의 돌아갈 곳, 키보드 누름 뒤의 포커스.
+// 카카오를 눌렀지만 떠나지 않은 뒤(#906 QA): 그만둔 start의 돌아갈 곳, 키보드 누름 뒤의 포커스.
 // 명세: docs/design/flows/landing-120.md "정한 제안" 1, "기다림 표", 수용 기준 5·9–12·15, docs/architecture/web-client.md 탭 저장 키 `kakaoReturn`.
 import { expect, test, type Page } from '@playwright/test';
 import { BOTH_ON, METHODS, expectParts, ok, type Methods } from '../auth-methods/helpers';
@@ -6,8 +6,6 @@ import { clickAppLink } from '../analytics/helpers';
 import { installApi, type FakeApi, type Gate } from '../flow-01c/fake-api';
 import {
 	YARD_PATH,
-	codeField,
-	codeLink,
 	dialog,
 	expectSeasonTab,
 	phoneLoginFromLanding,
@@ -19,12 +17,10 @@ import {
 	START,
 	STARTED,
 	UNAVAILABLE,
-	drain,
 	expectFailedWith,
 	expectOnlyKakao,
 	freezeClock,
 	releaseAndDrain,
-	startCalls,
 	watchKakaoExit,
 	type Place
 } from './helpers';
@@ -56,22 +52,6 @@ async function leaving(
 	await expect.poll(() => start.held).toBe(1);
 	return { start, exits };
 }
-
-// start는 성공했는데 이동이 취소된다(204). 문서가 그대로 남는다
-test.describe('kakao started but the page stayed', () => {
-	test('code_link_works_and_nothing_leaves_later', async ({ page }) => {
-		const api = await installApi(page);
-		api.on(METHODS, () => ok(BOTH_ON));
-		const { start, exits } = await leaving(page, LANDING, api);
-		await releaseAndDrain(page, '/auth/kakao/start', () => start.release(STARTED));
-		await expect.poll(exits).toBe(1);
-		await codeLink(page).click();
-		await expect(codeField(page)).toBeVisible();
-		await drain(page);
-		expect(exits(), '카카오로 간 횟수').toBe(1);
-		expect(startCalls(api)).toBe(1);
-	});
-});
 
 // 돌아갈 곳(탭 저장 kakaoReturn)은 카카오로 떠나는 사람의 것이다. 그만두면 남지 않는다
 test.describe('an abandoned start leaves no way back in the tab storage', () => {

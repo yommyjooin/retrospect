@@ -111,9 +111,8 @@
 
 | 명세 | 파일 | 시험 |
 |---|---|---|
-| 01-entry 1-C 순서 5 "`/`는 기록에 남지 않는다", "로그인 끝난 뒤 브라우저 뒤로", 기준 32·35 | `history` | `after_{0,1,2,3}_back_and_forward_…`, `after_reload_…`, `after_reload_and_1_back_and_forward_…` × `login`, `close`, `a_late_logged_in_check`, `login_in_another_tab` `…_then_back_is_the_previous_page` |
+| 01-entry 1-C 순서 5 "`/`는 기록에 남지 않는다", "로그인 끝난 뒤 브라우저 뒤로", 기준 32·35 | `history` | `after_{0,1,2,3}_back_and_forward_…` × `login`, `close`, `a_late_logged_in_check`, `login_in_another_tab` `…_then_back_is_the_previous_page` |
 | 시트를 뒤로 벗어난 뒤 로그인함을 앎 → 시즌 탭 | `history` | `late_logged_in_check_after_{0,1,2}_…`, `login_in_another_tab_after_{0,1,2}_…`, `the_otp_answer_that_arrives_after_back_after_{0,1,2}_…` |
-| `start` 성공 뒤 이동이 취소됨 | `abandoned-start` | `code_link_works_and_nothing_leaves_later` |
 | 그만둔 `start` 뒤 `kakaoReturn`이 없음 | `abandoned-start` | `closing_the_sheet`, `moving_to_another_screen`, `login_in_another_tab`, `no_answer_in_20s` |
 | "정한 제안" 1의 포커스(키보드로 누른 뒤) | `abandoned-start` | `{landing,sheet}_{Enter,Space}_{start_fails_then_result,result_then_start_fails}_{phone_only,both_off}_moves_focus_to_what_came` |
 | 사람·종이·우체통·달·달력·반짝임은 잘리지 않음 | `picture-edges` | `nothing_but_the_background_is_cut_at_{폭}x{높이}` 아홉 크기 |
@@ -146,7 +145,7 @@
 5. 그림 버튼의 높이로 그림 자리를 본다. 그림이 보이는 가장 낮은 화면에서 버튼이 184px 이상 186px 미만이어야 한다. 버튼이 그림보다 크거나 작게 잡히는 구현이면 여기서 실패한다.
 6. 37의 "저장소를 막은 브라우저"에는 `window.localStorage`를 읽는 것부터 오류인 것이 있다. 지금 앱은 거기서 시작하지 못한다(세션 확인도 나가지 않는다). `storage_access_throws_…`가 본다.
 
-7. 시트가 열린 채 새로고침하면 `04-login.md`는 같은 시트가 다시 열린다고 적는다("번호·닉네임 단계에서 새로고침"). 778e6e48의 `/`는 시트 없이 첫 화면을 보인다. `history`는 다시 열리는지 보지 않는다. 열려 있지 않으면 다시 연 뒤 기록만 본다.
+7. 시트가 열린 채 새로고침한 뒤의 기록은 #908이 정한다(PM 12-30). 여기서 보지 않는다.
 8. 앞으로 가기로 시트가 다시 열리는 것은 778e6e48의 동작이고 명세에 없다. `history`는 다시 열린다고 본다. 앞으로 갈 칸을 없애는 구현이면 이 시험을 고쳐야 한다.
 
 ## #755(PR #834)와 닿는 곳

@@ -1,6 +1,7 @@
-// 웹 첫 주소의 로그인 시트와 브라우저 기록(#906 QA). 시트를 뒤로·앞으로 오가도, 새로고침해도 기록에 `/`가 남지 않는다.
+// 웹 첫 주소의 로그인 시트와 브라우저 기록(#906 QA). 시트를 뒤로·앞으로 오가도 기록에 `/`가 남지 않는다.
 // 명세: docs/design/flows/01-entry.md 1-C 화면 순서 5("`/`는 기록에 남지 않는다"), 분기표 "로그인 끝난 뒤 브라우저 뒤로",
-// "다른 탭에서 로그인", 04-login.md 분기표 "번호·닉네임 단계에서 새로고침", landing-120.md 수용 기준 32·35.
+// "다른 탭에서 로그인", landing-120.md 수용 기준 32·35.
+// 시트가 열린 채 새로고침한 뒤의 기록은 #908이다. 여기서 보지 않는다.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { installApi, type FakeApi, type Gate } from '../flow-01c/fake-api';
 import {
@@ -65,68 +66,50 @@ async function expectBackIsPreviousPage(page: Page): Promise<void> {
 }
 
 const TIMES = [0, 1, 2, 3] as const;
-/** 시트가 열린 채 새로고침한 뒤 같은 일을 한다 */
-const WAYS = [
-	...TIMES.map((n) => ({ id: `${n}_back_and_forward`, n, reload: false })),
-	{ id: 'reload', n: 0, reload: true },
-	{ id: 'reload_and_1_back_and_forward', n: 1, reload: true }
-] as const;
-
-/** 새로고침 뒤 시트가 다시 열려 있지 않으면 다시 연다(다시 열리는지는 여기서 보지 않는다, README 모호한 점) */
-async function goAround(page: Page, way: (typeof WAYS)[number]): Promise<void> {
-	if (way.reload) {
-		await page.reload();
-		// 시트가 열려 있으면 뒤의 첫 화면은 역할로 찾을 수 없다: 둘 가운데 하나만 보인다
-		await expect(phoneLogin(page).or(phoneField(dialog(page)))).toBeVisible();
-		if ((await dialog(page).count()) === 0) await openSheet(page);
-	}
-	await backAndForward(page, way.n);
-}
-
 test.describe('the login sheet leaves no first address in the history', () => {
-	for (const way of WAYS) {
-		test(`after_${way.id}_login_then_back_is_the_previous_page`, async ({ page }) => {
+	for (const n of TIMES) {
+		test(`after_${n}_back_and_forward_login_then_back_is_the_previous_page`, async ({ page }) => {
 			const api = await installApi(page, { isNewUser: false });
 			await arrive(page, api);
 			await page.goto('/');
 			await openSheet(page);
-			await goAround(page, way);
+			await backAndForward(page, n);
 			await finishLogin(page, api);
 			await expect(dialog(page)).toHaveCount(0);
 			await expectBackIsPreviousPage(page);
 		});
 
-		test(`after_${way.id}_close_then_back_is_the_previous_page`, async ({ page }) => {
+		test(`after_${n}_back_and_forward_close_then_back_is_the_previous_page`, async ({ page }) => {
 			const api = await installApi(page);
 			await arrive(page, api);
 			await page.goto('/');
 			await openSheet(page);
-			await goAround(page, way);
+			await backAndForward(page, n);
 			await sheetClose(dialog(page)).click();
 			await expect(dialog(page)).toHaveCount(0);
 			await expectFirstScreen(page);
 			await expectBackIsPreviousPage(page);
 		});
 
-		test(`after_${way.id}_a_late_logged_in_check_then_back_is_the_previous_page`, async ({ page }) => {
+		test(`after_${n}_back_and_forward_a_late_logged_in_check_then_back_is_the_previous_page`, async ({ page }) => {
 			const api = await installApi(page, { loggedIn: true });
 			await arrive(page, api);
 			const me = api.hold(ME);
 			await page.goto('/');
 			await expect.poll(() => me.held).toBe(1);
 			await openSheet(page);
-			await goAround(page, way);
-			await expect.poll(() => me.held).toBe(way.reload ? 2 : 1);
+			await backAndForward(page, n);
+			await expect.poll(() => me.held).toBe(1);
 			me.release();
 			await expectSeasonTab(page);
 			await expect(dialog(page)).toHaveCount(0);
 			await expectBackIsPreviousPage(page);
 		});
 
-		test(`after_${way.id}_login_in_another_tab_then_back_is_the_previous_page`, async ({ context }) => {
+		test(`after_${n}_back_and_forward_login_in_another_tab_then_back_is_the_previous_page`, async ({ context }) => {
 			const { a, api } = await openInTab(context);
 			await openSheet(a);
-			await goAround(a, way);
+			await backAndForward(a, n);
 			await loginInAnotherTab(context, api);
 			await a.bringToFront();
 			await expectSeasonTab(a);
