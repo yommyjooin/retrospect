@@ -543,7 +543,7 @@ jobs:
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 답을 보내는 중의 닫기·뒤로·20초(#454), 다른 탭·이어 보내기(#744 2·3, #800)
-          for f in while-sending before-sending back-while-sending time-limit other-tab login-resume diary login-800 two-requests after-leaving return-while-sending handed-toasts late-results; do
+          for f in while-sending before-sending back-while-sending time-limit other-tab login-resume diary login-800 two-requests after-leaving return-while-sending handed-toasts late-results late-gaps season-ended-while-writing; do
             grep -q "acceptance/sending-454/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 계정이 바뀐 것을 모르는 탭의 저장(#755)
