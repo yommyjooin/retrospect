@@ -195,7 +195,7 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    // #714: 칩 대신 줄 이름 "{질문}, 내 답 있음", 내 카드는 고치기 단추(넘겨 읽기 아님)
+    // #714: 칩 대신 줄 이름 "{질문}, 내 답 있음", 내 카드는 내 답을 여는 단추(넘겨 읽기 아님)
     await expect(exactFoldRow(page, q(1), true)).toBeVisible();
     await unfold(page, q(1));
     const mine = myCardWith(page, BODY.meQ1);
@@ -246,7 +246,7 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
       await unfold(page, x);
     }
     await expect(myCards(page).or(answerCards(page))).toHaveCount(230);
-    // #714: 내 카드 4장(질문마다 하나)은 고치기 단추다. 남의 카드 226장은 넘겨 읽기
+    // #714: 내 카드 4장(질문마다 하나)은 내 답을 여는 단추다. 남의 카드 226장은 넘겨 읽기
     await expect(myCards(page)).toHaveCount(4);
 
     // 순서: 질문 순서대로, 질문 안에서는 (내 카드 맨 위 →) 가나다순(서버 created_at 순서와 다르다). 중복·누락이 없다.

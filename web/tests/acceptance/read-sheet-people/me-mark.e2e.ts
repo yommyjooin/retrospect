@@ -36,7 +36,7 @@ test.describe('read sheet after reveal (07 내 표시)', () => {
 		await openYard(page);
 		await openReadSheet(page);
 		await unfold(page, q(0));
-		// #714: 내 카드는 넘겨 읽기 카드가 아니라 고치기 단추다. 접근 이름은 content-writer 몫이라 보지 않는다(앞 판: ^털실(나), )
+		// #714: 내 카드는 넘겨 읽기 카드가 아니라 내 답을 여는 단추다. 접근 이름은 ../my-answer/card-opens-read.e2e.ts가 본다(#870. 앞 판: ^털실(나), )
 		const mine = myCards(page);
 		await expect(mine).toHaveCount(1);
 		await expect(mine).toContainText(withMark(ME));

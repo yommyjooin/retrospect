@@ -42,6 +42,7 @@ import {
   expectReadMode,
   leaveIn,
   paper,
+  tapToEdit,
 } from "../my-answer/helpers";
 import { stackFaces, stackShape } from "./helpers";
 
@@ -330,15 +331,15 @@ test.describe("unfolded question row in an open season (18)", () => {
     ).toHaveCount(0);
   });
 
-  test("pressing_my_card_in_an_open_season_opens_my_answer_already_in_edit_state", async ({
+  test("pressing_my_card_in_an_open_season_opens_my_answer_in_read_mode_not_edit", async ({
     page,
   }) => {
     await installApi(page);
     await openSheet(page);
     await unfold(page, q(0));
     await myCardWith(page, BODY.meQ0).click();
-    // 3절 "글 칸을 눌러 고치기"의 고치기(바뀐 글 없음): 입력칸에 포커스, 쓸 수 있음, 머리 ⋯. 넘겨보기가 아니다
-    await expectEditMode(page, BODY.meQ0);
+    // #870 acceptance-change(12-27 대표): 앞 판은 곧바로 고치기. 이제 내 답 읽기(입력칸에 포커스 없음, 머리 ⋯). 넘겨보기가 아니다
+    await expectReadMode(page, BODY.meQ0);
     await expect(
       page.getByRole("button", { name: "다음 답", exact: true }),
     ).toHaveCount(0);
@@ -351,6 +352,8 @@ test.describe("unfolded question row in an open season (18)", () => {
     await openSheet(page);
     await unfold(page, q(0));
     await myCardWith(page, BODY.meQ0).click();
+    await expectReadMode(page, BODY.meQ0);
+    await tapToEdit(page);
     await expectEditMode(page, BODY.meQ0);
     await paper(page).fill(`${BODY.meQ0} 그리고 하나 더`);
     await expectChanged(page, `${BODY.meQ0} 그리고 하나 더`);
@@ -365,7 +368,7 @@ test.describe("unfolded question row in an open season (18)", () => {
     expect(patches).toEqual([{ body: `${BODY.meQ0} 그리고 하나 더` }]);
   });
 
-  test("my_private_card_opens_the_same_edit_state", async ({ page }) => {
+  test("my_private_card_opens_the_same_read_mode_and_a_tap_edits_it", async ({ page }) => {
     const seeds = standardSeeds().map((s) =>
       s.by === ME && s.q === 1 ? { ...s, private: true } : s,
     );
@@ -375,6 +378,9 @@ test.describe("unfolded question row in an open season (18)", () => {
     const mine = myCardWith(page, BODY.meQ1);
     await expect(mine).toContainText("나만 보는 답");
     await mine.click();
+    // #870 acceptance-change(12-27 대표): 나만 보는 답도 읽기로 열고 글 칸을 눌러 고친다
+    await expectReadMode(page, BODY.meQ1);
+    await tapToEdit(page);
     await expectEditMode(page, BODY.meQ1);
   });
 
@@ -397,6 +403,9 @@ test.describe("unfolded question row in an open season (18)", () => {
       await comesBefore(myCards(page).nth(1), othersCards(page).first()),
     ).toBe(true);
     await myCards(page).nth(1).click();
+    // #870 acceptance-change(12-27 대표): 읽기로 열고, 글 칸을 누르면 그 답을 고친다
+    await expectReadMode(page, later);
+    await tapToEdit(page);
     await expectEditMode(page, later);
   });
 
@@ -550,7 +559,7 @@ test.describe("unfolded question row in a closed season (18)", () => {
 });
 
 test.describe("reveal question card follows the same rules (18)", () => {
-  test("reveal_question_card_with_my_answer_shows_my_card_on_top_that_edits", async ({
+  test("reveal_question_card_with_my_answer_shows_my_card_on_top_that_opens_read_mode", async ({
     page,
   }) => {
     await installApi(page, { seeds: withMyRevealAnswer() });
@@ -575,6 +584,9 @@ test.describe("reveal question card follows the same rules (18)", () => {
       revealCard(page).getByRole("button", { name: /이 질문에 답 쓰기/ }),
     ).toHaveCount(0);
     await mine.click();
+    // #870 acceptance-change(12-27 대표)
+    await expectReadMode(page, MY_REVEAL_BODY);
+    await tapToEdit(page);
     await expectEditMode(page, MY_REVEAL_BODY);
   });
 

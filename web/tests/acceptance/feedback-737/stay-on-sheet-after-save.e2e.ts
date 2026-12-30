@@ -493,6 +493,9 @@ test.describe("after reveal: read sheet stays after a successful leave (F4, Q7-7
     const x = qAfter(0);
     await unfold(page, x);
     await myCardWith(page, BODY.meQ0).click();
+    // #870 acceptance-change(12-27 대표): 카드는 내 답 읽기로 열린다
+    await expectReadMode(page, BODY.meQ0);
+    await tapToEdit(page);
     await expectEditMode(page, BODY.meQ0);
     await paper(page).fill(`${BODY.meQ0}${EDIT_TAIL}`);
     await saveIn(page).click();

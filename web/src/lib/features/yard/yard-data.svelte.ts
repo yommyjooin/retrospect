@@ -59,8 +59,14 @@ export class YardData {
 	get myAnswers(): OwnAnswer[] {
 		return this.#now().myAnswers;
 	}
+	/**
+	 * 읽을 수 있는 답. 내 답의 원본은 `myAnswers` 하나다: 받아 둔 목록의 내 답은 그 값으로 읽고(없어졌으면 빠진다), 새로 남긴 답은 뒤에 붙인다.
+	 * 그래서 남기기·고치기·지우기는 `myAnswers`만 고치면 된다(#870)
+	 */
 	get readable(): ReadAnswer[] {
-		return this.#now().readable;
+		const { readable, myAnswers } = this.#now();
+		const kept = readable.flatMap((a): ReadAnswer[] => (a.isMine ? myAnswers.filter((m) => m.id === a.id) : [a]));
+		return [...kept, ...myAnswers.filter((m) => !readable.some((a) => a.id === m.id))];
 	}
 	get answersState(): AnswersState {
 		return this.#now().answersState;
