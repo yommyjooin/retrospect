@@ -87,6 +87,7 @@
 | 삭제 이벤트 한 줄, 계정 번호 없음 | `server/app/features/accounts/api.py:580,675` |
 | 백업에 사본이 남을 수 있고 정해 둔 기간 뒤 사라짐 | PM 12-26(백업 설정 만듦, 실제 값은 확인 대기). 숫자는 쓰지 않음 |
 | 기기 저장소 지우기 | 사실표 6절 |
+| 계정을 삭제한 기기에서 로그인한 적이 있다는 표시를 지움 | 결정(12-30, 대표 승인 "네"), 규칙 `docs/design/flows/landing-120.md` "처리방침에 넣을 글" |
 
 ## 7절 보이는 범위
 
@@ -139,6 +140,7 @@
 | `draft:` 지우기: 30일 지난 글은 그 브라우저에서 서비스를 열면(시작 때) 지움, 다른 계정으로 로그인하면 앞 계정의 글을 지움 | `web/src/lib/features/answer/drafts.ts:25-31` |
 | `analytics:carried-notice`(이 탭의 임시 저장소): 로그인 뒤 한 번 보여 줄 안내 글. 첫 화면에서 로그인해 새 문서로 넘어갈 때 쓰고, 보여 주면 바로 지우고, 아니면 탭을 닫을 때 사라짐. #787 배포 뒤 참이 되는 줄 | PM 12-26(`retro-cwa` 24f1f94a), `web/src/lib/platform/analytics.ts` `CARRY_KEY`·`carryNoticeToNewDocument`·`takeCarriedNotice`(읽음) |
 | `sveltekit:…` 임시 저장소: 화면 상태, 입력하던 초대 코드 | QA 12-26(운영 번들 키 이름), `web/src/lib/features/season/CodeEntry.svelte:28-33`. 저장된 값은 열어 보지 않음 |
+| 기기 저장소 `hasLoggedIn`: 표시 하나(계정·이름·시각 없음), 로그아웃·계정 삭제·로그인 끝 확인 때 지움. 지금 로그인했는지는 탭 메모리에만 두고 기기에는 이 표시만 남김 | 결정(12-30, 대표 승인 "네"), 규칙 `docs/design/flows/landing-120.md`. 구현 코드는 확인하지 않음. 표시가 배포되기 전에 본문에 넣음 |
 | 측정용 쿠키·기기 id 없음 | 사실표 "없음을 확인한 것" |
 | Web Analytics는 쿠키·기기 저장소 없음 | 조사 3-1(`cloudflare.com/web-analytics/`) |
 | 브라우저 경로 5개 | 조사 2절(확인 표시가 있는 것만. Firefox·삼성 인터넷 제외) |
