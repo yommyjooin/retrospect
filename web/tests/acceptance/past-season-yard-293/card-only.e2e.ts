@@ -6,6 +6,7 @@ import { REVEAL_QUESTION, ME, SEEN_AT, q, standardSeeds } from '../flow-03/fake-
 import {
 	answerCard,
 	closeWriter,
+	foldRow,
 	leaveButton,
 	openWriteLine,
 	openReadSheet,
@@ -368,6 +369,7 @@ test.describe('the refusal of an answer arrives after moving to another question
 		// 12-26 #454 acceptance-change: 보내는 중의 ×는 닫지 않는다. 뒤로 나간다
 		await page.evaluate(() => history.back());
 		await expect(paper(page)).toHaveCount(0);
+		if (member) await expect(foldRow(page, q(2)), '글쓰기를 닫아도 펼쳤던 줄은 펼친 채다(#870)').toHaveAttribute('aria-expanded', 'true');
 		await write(member ? REVEAL_QUESTION : q(1), SECOND);
 		setSeason(api, { stage: 'past' });
 		held.release();

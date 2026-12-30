@@ -129,7 +129,7 @@ export const exactFoldRow = (p: Page, x: Question, mine: boolean) =>
   });
 /**
  * #714: 펼친 [질문] 줄의 내 답 카드. 카드 전체가 단추 하나이고 "(나)"가 보인다(07 "펼침" 표 "내 답 있음" 줄).
- * 접근 이름은 content-writer("내 답, 고치기" 류)라 보지 않는다. 남의 답 카드에는 "(나)"가 없다.
+ * 접근 이름 "내 답, 읽기"(#870)는 ../my-answer/card-opens-read.e2e.ts가 본다. 남의 답 카드에는 "(나)"가 없다.
  * 펼친 줄이 하나일 때 쓴다(펼친 줄마다 내 카드가 있다).
  */
 export const myCards = (p: Page) =>
@@ -263,10 +263,22 @@ export async function unfold(page: Page, x: Question): Promise<void> {
   await expect(row).toHaveAttribute("aria-expanded", "true");
 }
 
+/** 질문 줄이 여닫는 곳(aria-controls). 줄이 여럿 펼쳐졌을 때 그 질문의 카드와 쓰기 줄만 찾는다 */
+export async function rowPanel(page: Page, x: Question): Promise<Locator> {
+  const row = foldRow(page, x);
+  await expect(row).toHaveAttribute("aria-controls", /\S/);
+  const ids = ((await row.getAttribute("aria-controls")) ?? "").trim().split(/\s+/);
+  const id = (ids[0] ?? "").replace(/["\\]/g, (c) => `\\${c}`);
+  return readSheet(page).locator(`[id="${id}"]`);
+}
+/** 이 범위 안의 "이 질문에 답 쓰기" 줄 */
+const writeLineIn = (scope: Locator) =>
+  scope.getByRole("button", { name: new RegExp(escapeRe(WRITE_LINE)) });
+
 /**
  * #714: 질문 줄을 펼치고 그 안의 내 답 카드(이 본문)를 눌러 내 답 고치기로 간다(07 "펼침" 표 "내 답 있음 × 열린 시즌").
- * 고치기 상태(입력칸에 포커스, 쓸 수 있음)가 될 때까지 기다린다. 카드가 내 답 읽기로 열어도 글 칸을 한 번 눌러 고치기로 간다
- * (흐름 01 openMyAnswerEditor). 고치기 상태로 바로 여는지는 ../feedback-714-w2/read-sheet-rows.e2e.ts가 본다.
+ * 고치기 상태(입력칸에 포커스, 쓸 수 있음)가 될 때까지 기다린다. 카드는 내 답 읽기로 열리고(#870) 글 칸을 한 번 눌러 고치기로 간다
+ * (흐름 01 openMyAnswerEditor). 읽기로 여는지는 ../my-answer/card-opens-read.e2e.ts가 본다.
  */
 export async function openMyCardEditor(
   page: Page,
@@ -280,8 +292,10 @@ export async function openMyCardEditor(
 /** #714: 질문 줄을 펼치고 맨 아래 "이 질문에 답 쓰기" 줄을 눌러 새 답 글쓰기를 연다 */
 export async function openWriteLine(page: Page, x: Question): Promise<void> {
   await unfold(page, x);
-  await expect(writeLines(page)).toHaveCount(1);
-  await writeLines(page).click();
+  // 다른 줄도 펼쳐져 있을 수 있다(#870: 글쓰기를 닫고 돌아온 시트는 펼쳤던 줄을 그대로 둔다). 이 질문의 줄 안에서만 찾는다
+  const line = writeLineIn(await rowPanel(page, x));
+  await expect(line).toHaveCount(1);
+  await line.click();
   await expect(page.locator("textarea")).toBeVisible();
 }
 
@@ -300,7 +314,7 @@ export async function cardNicknames(page: Page): Promise<string[]> {
 
 /**
  * #714: 읽는 사람이 펼친 줄의 카드 차례. 내 카드(글에 "(나)")는 ME, 남의 카드는 닉네임(위에서 아래로).
- * 내 카드는 이제 넘겨보기 카드가 아니라 고치기 단추라 cardNicknames에 들지 않을 수 있다(07 "펼침" 표).
+ * 내 카드는 이제 넘겨보기 카드가 아니라 내 답을 여는 단추라 cardNicknames에 들지 않을 수 있다(07 "펼침" 표).
  * 내 카드가 남의 카드보다 모두 위인지는 comesBefore로 확인하고, 아니면 던진다.
  */
 export async function readerCardOrder(page: Page): Promise<string[]> {

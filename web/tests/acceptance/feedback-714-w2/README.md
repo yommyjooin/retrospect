@@ -26,7 +26,7 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 - "얼굴 + 닉네임을 묶은 링크 하나"는 링크 글에 닉네임이 있고, 링크 안에 글 없는 12×12 이상 요소(얼굴)가 있는 것으로 본다.
 - 아직 못 보는 아지트는 카드의 "돌아가기"(단추 또는 링크)와 heading "{닉네임}의 아지트"로 알아본다. 카드 한 줄의 글은 보지 않는다(content-writer가 정하는 중).
   네 경우가 같은지는 닉네임을 `{N}`으로 바꾼 정말 보이는 글·body aria 스냅샷·아래 탭 밖 단추와 링크 이름으로 견준다.
-- 내 답 카드는 이름과 상관없이 "읽기 시트 안 단추 중 글에 `(나)`가 든 것"으로 찾는다(`../flow-03/helpers.ts` `myCards`). 접근 이름은 content-writer 몫이다.
+- 내 답 카드는 이름과 상관없이 "읽기 시트 안 단추 중 글에 `(나)`가 든 것"으로 찾는다(`../flow-03/helpers.ts` `myCards`). 접근 이름 "내 답, 읽기"(#870)는 `../my-answer/card-opens-read.e2e.ts`가 본다.
 
 ## 구현이 맞춰야 할 공개 이름
 
@@ -62,8 +62,8 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 | 펼침 표 줄                                              | 테스트                                                                                                                                                                                                             |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 내 답 있음 × 열린 시즌: 맨 위 카드 전체가 단추(48 이상) | `my_card_is_at_the_top_of_the_unfolded_row_as_one_button_of_at_least_48px`                                                                                                                                         |
-| 누르면 고치기 상태                                      | `pressing_my_card_in_an_open_season_opens_my_answer_already_in_edit_state`, `saving_an_edit_opened_from_my_card_patches_the_body_and_returns_to_the_yard_with_a_toast`                                             |
-| 나만 보는 답도 같은 고치기                              | `my_private_card_opens_the_same_edit_state`                                                                                                                                                                        |
+| 누르면 내 답 읽기(#870)                                 | `pressing_my_card_in_an_open_season_opens_my_answer_in_read_mode_not_edit`, `saving_an_edit_opened_from_my_card_patches_the_body_and_returns_to_the_yard_with_a_toast`                                             |
+| 나만 보는 답도 같은 읽기                               | `my_private_card_opens_the_same_read_mode_and_a_tap_edits_it`                                                                                                                                                                        |
 | 한 질문에 내 답 둘 이상                                 | `two_answers_of_mine_on_one_question_are_both_on_top_in_written_order_and_each_edits_itself`                                                                                                                       |
 | 내 답 없음 × 열린 시즌: 맨 아래 "이 질문에 답 쓰기"(48) | `a_row_without_my_answer_ends_with_the_write_line_below_others_cards`                                                                                                                                              |
 | 누르면 종이 글쓰기(새 답)                               | `pressing_the_write_line_opens_a_new_paper_writer_for_that_question`                                                                                                                                               |
@@ -74,7 +74,7 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 | 내 답 있음 × 닫힌 시즌: 읽기 전용                       | `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`                                                                                                                                                    |
 | 내 답 없음 × 닫힌 시즌: 쓰기 줄 없음                    | `a_row_without_my_answer_in_a_closed_season_has_no_write_line`                                                                                                                                                     |
 | 닫힌 시즌 접힌 줄도 같다                                | `closed_season_folded_rows_keep_the_same_names_and_faces`                                                                                                                                                          |
-| 공개일 질문 카드도 같다                                 | `reveal_question_card_with_my_answer_shows_my_card_on_top_that_edits`, `reveal_question_card_without_my_answer_shows_the_write_line_that_posts_to_it`, `reveal_question_card_in_a_closed_season_has_no_write_line` |
+| 공개일 질문 카드도 같다                                 | `reveal_question_card_with_my_answer_shows_my_card_on_top_that_opens_read_mode`, `reveal_question_card_without_my_answer_shows_the_write_line_that_posts_to_it`, `reveal_question_card_in_a_closed_season_has_no_write_line` |
 
 ### 19. 함께하지 않은 사람 (`read-sheet-rows.e2e.ts` "non-readers")
 
@@ -167,12 +167,12 @@ CI 목록(`.github/workflows/ci.yml`, `web/tests/rules/ci-steps.test.ts`)에 이
 - `../flow-03/last-visible.e2e.ts`, `owner-last-visible.e2e.ts`, `principles.e2e.ts`(읽는 사람 쪽 하나), `outsider.e2e.ts`(남긴 뒤 내 카드): 여는 길만.
 - `../closed-season/after-reveal.e2e.ts`: `rows_and_reveal_card_have_no_write_chip_for_a_reader_in_a_closed_season` → `rows_and_reveal_card_have_no_chip_and_no_write_line_for_a_reader_in_a_closed_season`, `reader_sees_write_chip_on_rows_without_my_answer_and_on_reveal_card_in_an_open_season` → `reader_sees_the_write_line_…`. 읽는 사람의 칩 누름은 내 카드 누름으로. `../closed-season/open-season-backspace.e2e.ts`: 여는 길만.
 - `../my-answer/preview.e2e.ts`: `collapsed_row_shows_my_preview_and_unfolding_hides_it`·`read_sheet_preview_row_has_no_dates_or_counts` → `a_readers_collapsed_rows_show_no_my_answer_preview_folded_or_unfolded_and_back`(C-714f).
-- `../my-answer/read-mode.e2e.ts`: `after_reveal_my_answer_chip_opens_editable_read_mode_in_an_open_season` → `after_reveal_my_card_opens_my_answer_in_edit_state_in_an_open_season`. 닫힌 시즌 시험은 여는 길만. `edit-mode.e2e.ts`(공개 후 둘), `new-answer.e2e.ts`(`after_reveal_write_chip_…` → `after_reveal_write_line_…`): 여는 길.
+- `../my-answer/read-mode.e2e.ts`: `after_reveal_my_answer_chip_opens_editable_read_mode_in_an_open_season` → `after_reveal_my_card_opens_my_answer_in_edit_state_in_an_open_season`(#870에서 `after_reveal_my_card_opens_editable_read_mode_in_an_open_season`). 닫힌 시즌 시험은 여는 길만. `edit-mode.e2e.ts`(공개 후 둘), `new-answer.e2e.ts`(`after_reveal_write_chip_…` → `after_reveal_write_line_…`): 여는 길.
 - `../madang-delete/fixtures.ts` `openMineAfter`: 펼친 줄 내 카드로. `writeChipIn` → `foldRowIn`. `flow.e2e.ts` 지운 뒤 칩 검사 → 줄 이름 검사.
 - `../face-change/everywhere.e2e.ts`: 내 카드는 `myCards`로.
 - `../read-sheet-people/me-mark.e2e.ts` `my_answer_card_shows_my_nickname_with_the_me_mark`: 내 카드의 접근 이름(`^털실(나), `) 검사를 뺌(content-writer). `unfold.e2e.ts`: "쓰기" 칩 → 줄 이름.
 - `../flow-03-flip/flip-write-and-failure.e2e.ts`, `../writer-esc/writer-esc.e2e.ts`, `../history-entries/kakao-leave-unfinished.e2e.ts`(읽는 사람 쪽 둘), `../azit-visit/yard-link.e2e.ts`(내 카드로 열기, "나가기" 뒤는 남은 것을 닫음): 여는 길.
-- `../hanmadi/solo.e2e.ts`: `solo_season_question_flip_from_the_read_sheet_also_has_the_input`(입구 ② 내 답 카드 → 질문별 넘겨보기) → `solo_season_person_flip_from_the_read_sheet_people_tab_also_has_the_input`(입구 ③) + `solo_season_my_card_in_the_question_tab_opens_my_answer_edit_not_a_flip`. 07 혼자 시즌 절의 입구 표 ②는 #714 "잃는 것"과 부딪친다(planner에 알림).
+- `../hanmadi/solo.e2e.ts`: `solo_season_question_flip_from_the_read_sheet_also_has_the_input`(입구 ② 내 답 카드 → 질문별 넘겨보기) → `solo_season_person_flip_from_the_read_sheet_people_tab_also_has_the_input`(입구 ③) + `solo_season_my_card_in_the_question_tab_opens_my_answer_read_mode_not_a_flip`. 07 혼자 시즌 절의 입구 표 ②는 #714 "잃는 것"과 부딪친다(planner에 알림).
 - `../azit-visit/helpers.ts`: `NOT_VISITABLE`(글) → `notVisibleBack`("돌아가기"). `states.e2e.ts`: `unknown_nickname_shows_the_not_visitable_line_with_a_back_control` → `unknown_nickname_shows_the_not_yet_visible_azit_with_a_back_control`, `not_visitable_screen_does_not_show_the_nickname_or_keepsakes` → `not_visitable_screen_shows_the_address_nickname_on_the_sign_but_no_keepsakes`, 같은 화면 시험은 닉네임을 `{N}`으로 바꿔 견주고 300ms 기다림을 heading 기다림으로. `principles.e2e.ts`: 알아보는 법만.
 - `../azit-visit/entry.e2e.ts`: `my_own_row_has_no_azit_link` → `my_own_row_has_the_same_link_to_my_own_azit`(11 자리 표 8).
 - `../flow-02/helpers.ts` `personBubble`: 닉네임 뒤 짧은 글(›)을 받는다. `../flow-02/yard.e2e.ts`: `tapping_a_person_shows_nickname_and_reveal_date_without_a_way_to_answers` → `tapping_a_person_shows_nickname_and_reveal_date_with_only_the_azit_link_and_no_way_to_answers`.
@@ -183,7 +183,7 @@ PM이 12-23에 모두 답했다. 테스트는 아래 답을 따른다.
 
 1. 시즌 관리 말풍선(`10-season-manage.md`) ↔ 11 자리 표 15: **11을 따른다**(링크 하나).
 2. 나만 보는 답만 있는 질문 줄도 "{질문}, 내 답 있음": **그렇다**.
-3. 내 카드의 접근 이름: **그대로**(content-writer. 테스트는 글 `(나)`로 찾는다).
+3. 내 카드의 접근 이름: ~~그대로(content-writer)~~ 12-27 #870 PM 판단 "내 답, 읽기". 카드를 찾는 법은 글 `(나)` 그대로다.
 4. 사람 줄 미리보기: **보이는 글이되 aria-hidden.** 사람 줄 접근 이름은 지금 그대로("{닉네임}[(나)], 답 목록"). 기존 `person_row_screen_reader_name_is_nickname_and_answer_list`를 유지한다.
 5. "첫 줄": **본문의 첫 줄바꿈까지, 그 줄을 한 줄 말줄임으로.**
 6. "돌아가기" 글: **그대로**(바뀌면 `helpers.ts` `GO_BACK`, `../azit-visit/helpers.ts` `notVisibleBack`).

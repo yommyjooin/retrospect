@@ -170,9 +170,13 @@ export async function loadMyAnswers(code: string): Promise<OwnAnswer[] | null> {
 	return out;
 }
 
-/** 받은 내 답 하나를 목록에 넣거나 바꾼다(같은 질문의 내 답은 하나다, 계약 already_answered) */
+/**
+ * 받은 내 답 하나를 목록에 넣거나 바꾼다. 목록에 있는 답(고치기)은 그것만 바꾼다. 없는 답(새로 남김)이면 같은 질문의 낡은 답을 뺀다
+ * (같은 질문의 새 답은 하나만 남길 수 있다, 계약 already_answered. 남아 있다면 다른 곳에서 지운 답이다)
+ */
 export function upsertAnswer(list: readonly OwnAnswer[], answer: OwnAnswer): OwnAnswer[] {
-	return [...list.filter((a) => a.id !== answer.id && a.questionId !== answer.questionId), answer];
+	const known = list.some((a) => a.id === answer.id);
+	return [...list.filter((a) => (known ? a.id !== answer.id : a.questionId !== answer.questionId)), answer];
 }
 
 /**

@@ -32,6 +32,7 @@ import {
   parseLine,
   walkToEnd,
 } from "../flow-03-flip/helpers";
+import { expectReadMode } from "../my-answer/helpers";
 import { cleanCommentBody, commentsFor, type StoredComment } from "./comment-rules";
 import { commentRouteKey } from "./fake-comments";
 import {
@@ -254,7 +255,7 @@ test.describe("solo season my answer card (12-17 Q7-481c B)", () => {
 
   test("solo_season_person_flip_from_the_read_sheet_people_tab_also_has_the_input", async ({ page }) => {
     // #714 acceptance-change: 앞 판 solo_season_question_flip_from_the_read_sheet_also_has_the_input(입구 ②: [질문] 펼침 → 내 답 카드 →
-    // 질문별 넘겨보기). 07 "[질문] 칸: 접힌 줄과 펼침"(12-22 밤 #714): 내 답 카드는 고치기를 열고, 넘겨보기는 남의 카드에서 연다("잃는 것").
+    // 질문별 넘겨보기). 07 "[질문] 칸: 접힌 줄과 펼침"(12-22 밤 #714): 내 답 카드는 내 답을 열고(#870부터 읽기), 넘겨보기는 남의 카드에서 연다("잃는 것").
     // 혼자 시즌에는 남의 카드가 없어 읽기 시트에서 넘겨보기로 가는 길은 입구 ③([함께한 사람] 내 줄 → 펼친 답 줄 → 사람별 넘겨보기)이다.
     // 지키려던 것(읽기 시트에서 연 넘겨보기의 내 카드에도 입력 줄)을 이 길로 본다.
     const s = await installSolo(page);
@@ -269,7 +270,7 @@ test.describe("solo season my answer card (12-17 Q7-481c B)", () => {
     await expect(myCommentInput(page)).toBeVisible();
   });
 
-  test("solo_season_my_card_in_the_question_tab_opens_my_answer_edit_not_a_flip", async ({ page }) => {
+  test("solo_season_my_card_in_the_question_tab_opens_my_answer_read_mode_not_a_flip", async ({ page }) => {
     // 07 "펼침" 표 "내 답 있음 × 열린 시즌"(혼자 시즌도 링크 시즌과 같은 화면, 07 혼자 시즌 절)
     const s = await installSolo(page);
     await page.goto(`/i/${s.api.season.invite_code}`);
@@ -277,8 +278,8 @@ test.describe("solo season my answer card (12-17 Q7-481c B)", () => {
     await expect(readSheet(page)).toBeVisible();
     await unfold(page, s.q0);
     await myCardWith(page, MINE_Q0).click();
-    await expect(page.locator("textarea")).toBeFocused();
-    await expect(page.locator("textarea")).toHaveValue(MINE_Q0);
+    // #870 acceptance-change(12-27 대표): 앞 판은 곧바로 고치기(입력칸에 포커스)
+    await expectReadMode(page, MINE_Q0);
     await expect(flipBack(page)).toHaveCount(0);
   });
 

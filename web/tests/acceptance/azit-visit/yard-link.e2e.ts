@@ -147,7 +147,7 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
 // --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 접힌 줄 "{질문}[, 내 답 있음]"과 그 안 맨 위 내 카드("(나)", #714),
 // 읽기 머리 ⋯ "이 답에 할 수 있는 것", 닫기 "닫기",
 // 바뀐 글이 있는 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(12-22 #691), 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
-/** #714: 읽는 사람 시트에서 그 질문 줄을 펼치고 맨 위 내 카드를 누른다(바뀐 글 없는 고치기가 열린다) */
+/** #714: 읽는 사람 시트에서 그 질문 줄을 펼치고 맨 위 내 카드를 누른다(내 답 읽기가 열린다, #870) */
 async function openMyCard(p: Page, question: string): Promise<void> {
 	const row = p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 있음`, exact: true });
 	await expect(row).toBeVisible();
@@ -418,7 +418,7 @@ test.describe('pressing the yard link and the yard back', () => {
 		await paperField(page).pressSequentially(' 더');
 		await closeWithoutEditing(page).click();
 		await page.getByRole('button', { name: '나가기', exact: true }).click(); // 12-24 #737 F5: 앞 판 "그만 고치기"
-		// #714: 내 카드에서 연 고치기를 그만둔 뒤 어디로 가는지(내 답 읽기·시트)는 이 테스트가 보지 않는다. 남은 것을 모두 닫는다
+		// #714: 내 카드에서 연 내 답의 고치기를 그만둔 뒤 어디로 가는지(내 답 읽기·시트)는 이 테스트가 보지 않는다. 남은 것을 모두 닫는다
 		await expect(closeWithoutEditing(page)).toHaveCount(0);
 		await closeEverythingInYard(page);
 		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();

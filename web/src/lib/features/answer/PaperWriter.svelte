@@ -74,8 +74,6 @@
 		past?: boolean;
 		/** 내 답 읽기(#479, 바뀐 글 없음): 포커스는 닫기 ×, 머리 ⋯. 글 칸을 눌러야 입력칸이 열린다(#691) */
 		reading?: boolean;
-		/** 내 답 읽기를 글 칸에 들어온 채로 연다(열 때만 읽는다, #714): 읽기 시트의 내 답 카드. 포커스가 입력칸에 있고 바뀐 글은 없다 */
-		startEditing?: boolean;
 		/** 내 답 읽기에서 이어진 고치기(바뀐 글 있음, #479·#691): 머리 알약 "저장", 닫기 이름 7a, 고치던 글은 따로 저장한다. 다이어리는 false */
 		editFromRead?: boolean;
 		/** 입력칸 글이 바뀔 때마다(바뀐 글 비교와 읽기 ↔ 고치기 바꾸기는 여는 쪽이 한다) */
@@ -118,7 +116,6 @@
 		closed = false,
 		past = false,
 		reading = false,
-		startEditing = false,
 		editFromRead = false,
 		onbody,
 		refocus = 0,
@@ -137,7 +134,7 @@
 	 */
 	/** 본문을 고칠 수 없다: 닫힌 시즌 또는 지난 시즌(판단은 `lock.ts` 한 곳). 아래 `locked`(속성)는 다른 뜻이다: 보내는 중 */
 	const bodyFixed = $derived(bodyLocked({ closed, past }));
-	let editing = $state(untrack(() => startEditing && reading && !bodyLocked({ closed, past })));
+	let editing = $state(false);
 	/** 입력칸이 글을 받는다: 닫힌 시즌·지난 시즌은 안 받는다. 내 답 읽기는 글 칸에 들어왔을 때만. 보내는 동안은 어느 모양이든 안 받는다(#742: 누른 때의 글을 보내므로 그 뒤 이어 쓴 글을 잃지 않게). 보내는 중이 아닌 다른 글쓰기(앞 글쓰기의 응답을 기다리는 새 글쓰기)는 `locked`로 받는다 */
 	const editable = $derived(!bodyFixed && (reading ? editing : !(locked ?? (busy && mode !== 'new'))));
 	const readOnly = $derived(!editable);
@@ -171,7 +168,7 @@
 	// 열면 포커스를 안으로(system.md 6·8절). 읽기(닫힌 시즌·내 답 읽기)는 입력칸이 아니라 닫기 버튼에 둔다(키보드가 열리지 않는다, #479). 한 번만 한다
 	$effect(() => {
 		untrack(() => {
-			if (bodyFixed || (reading && !editing)) closeBtn?.focus();
+			if (bodyFixed || reading) closeBtn?.focus();
 			else focusEnd();
 		});
 	});
