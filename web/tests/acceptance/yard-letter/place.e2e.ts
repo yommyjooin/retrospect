@@ -10,15 +10,24 @@ import {
   readTree,
 } from "../flow-03/helpers";
 import { CROWD, crowdSeeds, crowdSign } from "../flow-03-reveal/helpers";
+import { leaveIn, paper } from "../my-answer/helpers";
 import {
   OWNER_WITHOUT_ANSWER,
+  setSeason,
   type YardOptions,
 } from "../past-season-yard-293/helpers";
+import {
+  openGuestReadSheet,
+  openLoginFromLink,
+  phoneLoginInSheet,
+} from "../read-sheet-login/helpers";
 import { expectReallyVisible } from "../visible";
 import { whenStill } from "../when-still";
 import { freezeClock } from "../yard-loading/helpers";
 import { AFTER, expectBubble, gotItButton, nextButton, tour } from "../yard-tour/helpers";
 import {
+  DRAFT,
+  LETTER,
   enter,
   expectSameBox,
   install,
@@ -68,10 +77,10 @@ const overlap = (a: Rect, b: Rect) =>
   Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 
 /** 줄, 트리의 가운데를 덮는가, 줄과 겹치는 다른 누르는 것(트리 빼고) */
-async function measure(page: Page) {
+async function measure(page: Page, question: string) {
   const tree = await anyTree(page).elementHandle();
   return whenStill(
-    line(page),
+    line(page, question),
     (el, treeEl) => {
       const rect = (n: Element) => {
         const r = n.getBoundingClientRect();
@@ -110,9 +119,12 @@ async function measure(page: Page) {
   );
 }
 
-async function expectGoodPlace(page: Page): Promise<Rect> {
-  await expect(line(page)).toBeVisible();
-  const m = await measure(page);
+async function expectGoodPlace(
+  page: Page,
+  question: string = LETTER,
+): Promise<Rect> {
+  await expect(line(page, question)).toBeVisible();
+  const m = await measure(page, question);
   expect(m.me.w).toBeGreaterThanOrEqual(TAP_MIN);
   expect(m.me.h).toBeGreaterThanOrEqual(TAP_MIN);
   expect(m.me.x).toBeGreaterThanOrEqual(-0.5);
@@ -334,16 +346,34 @@ async function sceneOf(page: Page): Promise<Rect[]> {
 for (const [width, height] of [
   [390, 844],
   [360, 600],
+  [320, 568],
 ] as const) {
-  for (const n of [8, 40]) {
-    test(`line_is_below_the_scene_and_never_over_it__${width}x${height}__${n}_people`, async ({
+  test(`s20_scene_keeps_the_whole_height_without_the_line__${width}x${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openYard(page, { closed: true });
+    const scene = await sceneOf(page);
+    expect(Math.max(...scene.map((r) => r.y + r.h))).toBeGreaterThanOrEqual(
+      height - 0.5,
+    );
+  });
+
+  for (const [n, id, question] of [
+    [8, "8_people", LETTER],
+    [40, "40_people", LETTER],
+    [40, "40_people_long_question", LONG],
+  ] as const) {
+    test(`s20_line_is_below_the_scene_and_never_over_it__${width}x${height}__${id}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      const y = await openYard(page, { seeds: crowdSeeds(n) });
+      const y = await install(page, { seeds: crowdSeeds(n) });
+      setLetters(y.api, [question]);
+      await enter(page, y);
       const early = await sceneOf(page);
       await letNoticesPass(page, y);
-      const me = await expectGoodPlace(page);
+      const me = await expectGoodPlace(page, question);
       const scene = await sceneOf(page);
       for (const r of [...early, ...scene]) {
         expect(overlap(r, me), "줄과 장면이 겹친다").toBe(false);
@@ -371,3 +401,55 @@ for (const [width, height] of [
     });
   }
 }
+
+const bottomOf = async (page: Page) =>
+  Math.max(...(await sceneOf(page)).map((r) => r.y + r.h));
+
+test("s20_scene_takes_the_whole_height_back_when_the_line_goes_away_while_the_yard_is_open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const y = await openYard(page);
+  expect(await bottomOf(page)).toBeLessThan(844 - 48);
+  setSeason(y.api, { closed: true });
+  await line(page).click();
+  await paper(page).fill(DRAFT);
+  await leaveIn(page).click();
+  await expect(page.locator("textarea")).toHaveCount(0);
+  await expect(line(page)).toHaveCount(0);
+  await expect.poll(() => bottomOf(page)).toBeGreaterThanOrEqual(844 - 0.5);
+});
+
+test("s20_scene_makes_room_when_the_line_comes_while_the_yard_is_open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await install(page, { loggedIn: false });
+  await openGuestReadSheet(page);
+  expect(await bottomOf(page)).toBeGreaterThanOrEqual(844 - 0.5);
+  await openLoginFromLink(page);
+  await phoneLoginInSheet(page);
+  await expect(line(page)).toBeVisible();
+  await expect
+    .poll(async () => {
+      const me = await line(page).boundingBox();
+      return me !== null && (await bottomOf(page)) <= me.y + 0.5;
+    })
+    .toBe(true);
+});
+
+test("s20_line_stays_above_the_safe_area_of_the_phone", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "안전 영역은 CDP로만 만든다");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { bottom: 34 },
+  });
+  await openYard(page);
+  const me = await expectGoodPlace(page);
+  expect(me.y + me.h).toBeLessThanOrEqual(844 - 34 - 8 + 0.5);
+  expect(await bottomOf(page)).toBeLessThanOrEqual(me.y + 0.5);
+});
