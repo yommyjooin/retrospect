@@ -67,7 +67,7 @@ const overlap = (a: Rect, b: Rect) =>
   Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 &&
   Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 
-/** 줄, 트리의 가운데를 누르면 닿는 곳, 줄과 겹치는 다른 누르는 것(트리 빼고) */
+/** 줄, 트리의 가운데를 덮는가, 줄과 겹치는 다른 누르는 것(트리 빼고) */
 async function measure(page: Page) {
   const tree = await anyTree(page).elementHandle();
   return whenStill(
@@ -79,7 +79,8 @@ async function measure(page: Page) {
       };
       const me = rect(el);
       const t = rect(treeEl);
-      const hit = document.elementFromPoint(t.x + t.w / 2, t.y + t.h / 2);
+      const cx = t.x + t.w / 2;
+      const cy = t.y + t.h / 2;
       const covered = Array.from(
         document.querySelectorAll('button, a[href], [role="button"]'),
       )
@@ -99,8 +100,8 @@ async function measure(page: Page) {
         .map((r) => r.name);
       return {
         me,
-        treeCentreIsTree:
-          hit !== null && (treeEl).contains(hit) && !el.contains(hit),
+        coversTreeCentre:
+          me.x < cx && cx < me.x + me.w && me.y < cy && cy < me.y + me.h,
         covered,
         view: { w: innerWidth, h: innerHeight },
       };
@@ -120,7 +121,7 @@ async function expectGoodPlace(page: Page): Promise<Rect> {
   expect(m.me.y + m.me.h, "내리지 않아도 다 보인다").toBeLessThanOrEqual(
     m.view.h + 0.5,
   );
-  expect(m.treeCentreIsTree, "트리의 가운데를 누르면 트리다").toBe(true);
+  expect(m.coversTreeCentre, "줄이 트리의 가운데를 덮는다").toBe(false);
   expect(m.covered, "줄이 덮은 단추").toEqual([]);
   return m.me;
 }

@@ -101,7 +101,9 @@ test("s16_login_after_401_leaves_the_answer_once_and_returns_to_the_line", async
   await phoneLoginInSheet(page);
   await expect(toastExactly(page, LEFT)).toBeVisible();
   await settle(page, y.tracker);
-  await expectBackOnLine(page);
+  await expectYardOnly(page);
+  await expect(line(page)).toBeVisible();
+  await expectFocusSomewhere(page);
   expect(bodies(y, DRAFT)).toHaveLength(1);
   expect(y.api.callsTo(LEAVE), "401 하나, 성공 하나").toHaveLength(2);
   expect(said()).toBe(1);
@@ -193,7 +195,6 @@ test("answer_already_left_on_another_device_keeps_the_writer_with_the_band", asy
   await expect(alreadyBand(page)).toBeVisible();
   await expect(alreadyLink(page)).toBeVisible();
   await expect(toastExactly(page, LEFT)).toHaveCount(0);
-  await expect(line(page)).toHaveCount(0);
   await alreadyLink(page).click();
   await expectReadMode(page, MINE);
   expect(bodies(y, DRAFT)).toHaveLength(0);

@@ -12,7 +12,6 @@ import {
   leaveButton,
   loginElsewhere,
   logoutElsewhere,
-  openMore,
   openTabs,
   openYard,
   paper,
@@ -93,11 +92,12 @@ for (const order of ORDERS) {
   });
 }
 
-/** A의 답 목록을 붙잡은 채 마당에서 줄을 눌러 기다린다 */
+/** 로그인 전 마당에서 다른 탭이 A로 로그인했다. A의 답 목록을 붙잡은 채 줄을 눌러 기다린다 */
 async function waitAsA(t: Tabs) {
+  await openYard(t);
+  await skipKeepsake(t.a);
   const old = t.world.hold(ANSWERS, () => t.world.account?.id === A.id);
-  await t.a.bringToFront();
-  await t.a.goto(YARD);
+  await loginElsewhere(t, A);
   await expect(line(t.a)).toBeVisible();
   await line(t.a).click();
   await expect(line(t.a)).toHaveAttribute("aria-busy", "true");
@@ -109,8 +109,10 @@ async function waitAsA(t: Tabs) {
 test("logout_in_another_tab_while_waiting_opens_nothing_and_removes_the_line", async ({
   context,
 }) => {
-  const t = await openTabs(context, season([{ q: 3, by: A, body: OF_A }]));
-  await openMore(t);
+  const t = await openTabs(context, {
+    ...season([{ q: 3, by: A, body: OF_A }]),
+    loggedIn: null,
+  });
   const old = await waitAsA(t);
   const shown = await watch(t.a, { "앞 계정의 답": OF_A });
   await logoutElsewhere(t);
@@ -128,14 +130,13 @@ for (const way of ["after_logout", "after_the_session_ended"] as const) {
   test(`another_account_while_waiting_opens_nothing_and_the_line_is_of_the_new_account__${way}`, async ({
     context,
   }) => {
-    const t = await openTabs(
-      context,
-      season([
+    const t = await openTabs(context, {
+      ...season([
         { q: 3, by: A, body: OF_A },
         { q: 3, by: B, body: OF_B },
       ]),
-    );
-    if (way === "after_logout") await openMore(t);
+      loggedIn: null,
+    });
     const old = await waitAsA(t);
     // B는 함께한 사람이라 A가 공개일에 남긴 답을 볼 수 있지만, 마당에는 어느 답도 없다
     const shown = await watch(t.a, {
@@ -162,9 +163,9 @@ test("another_account_that_did_not_join_has_no_line", async ({ context }) => {
   const o = season([{ q: 3, by: A, body: OF_A }]);
   const t = await openTabs(context, {
     ...o,
+    loggedIn: null,
     answers: (o.answers ?? []).filter((x) => x.by.id !== B.id),
   });
-  await openMore(t);
   const old = await waitAsA(t);
   await logoutElsewhere(t);
   await loginElsewhere(t, B);

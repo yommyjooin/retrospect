@@ -4,8 +4,6 @@ import { settle } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
 import { historyLength } from "../feedback-737/helpers";
 import {
-  YARD_PATH,
-  anyTree,
   backButton,
   inviteButtons,
   nameTag,
@@ -34,6 +32,7 @@ import {
   expectNoLine,
   expectNoSheet,
   expectNoWriter,
+  expectSameLook,
   expectYardOnly,
   gateList,
   install,
@@ -47,30 +46,60 @@ import {
   type ListGate,
   type Yard,
 } from "./helpers";
+import {
+  loginSheet,
+  openGuestReadSheet,
+  openLoginFromLink,
+  phoneLoginInSheet,
+} from "../read-sheet-login/helpers";
 import type { YardOptions } from "../past-season-yard-293/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
-/** 답 목록을 받는 중인 마당. 줄은 이미 있다 */
+type Held = Yard & { gate: ListGate };
+
+/** 처음 답 목록은 받지 못했고, 다음 요청은 붙잡힌다. 줄을 누르면 다시 받으며 기다린다 */
 async function openWhileListIsHeld(
   page: Page,
   o: YardOptions = {},
-): Promise<Yard & { gate: ListGate }> {
-  const y = await install(page, o);
+): Promise<Held> {
+  const y = await openWhileListFails(page, "unavailable", o);
+  y.gate.fail(null);
+  y.gate.hold();
+  return y;
+}
+
+/** 마당에서 막 로그인해 요약은 받았고 처음 답 목록은 받는 중이다 */
+async function openWhileFirstListIsHeld(
+  page: Page,
+  o: YardOptions = {},
+): Promise<Held> {
+  const y = await install(page, { ...o, loggedIn: false });
   const gate = gateList(y.api);
+  await openGuestReadSheet(page);
+  await settle(page, y.tracker);
   gate.hold();
-  await page.goto(YARD_PATH);
-  await expect(anyTree(page)).toBeVisible();
+  await openLoginFromLink(page);
+  await phoneLoginInSheet(page);
+  await expect.poll(gate.count).toBeGreaterThan(0);
+  await expect(loginSheet(page)).toHaveCount(0);
+  // 지금 앱은 로그인이 끝나면 읽기 시트를 닫고 마당을 보인다
+  await expect(readSheet(page)).toHaveCount(0);
   await expect(line(page)).toBeVisible();
+  await letNoticesPassWhileHeld(page);
   return { ...y, gate };
 }
+const HELD = [
+  ["asking_again_after_a_failure", openWhileListIsHeld],
+  ["first_list_on_its_way", openWhileFirstListIsHeld],
+] as const;
 
 /** 답 목록을 받지 못한 마당 */
 async function openWhileListFails(
   page: Page,
   f: (typeof LIST_FAILURES)[number],
   o: YardOptions = {},
-): Promise<Yard & { gate: ListGate }> {
+): Promise<Held> {
   const y = await install(page, o);
   const gate = gateList(y.api);
   gate.fail(f);
@@ -80,11 +109,14 @@ async function openWhileListFails(
   return { ...y, gate };
 }
 
-for (const c of MY_ANSWERS) {
-  test(`s09_press_waits_for_the_list_and_then_opens_the_right_writer__${c.id}`, async ({
+const NINE = HELD.flatMap(([id, open]) =>
+  MY_ANSWERS.map((c) => [`${id}__${c.id}`, open, c] as const),
+);
+for (const [id, open, c] of NINE) {
+  test(`s09_press_waits_for_the_list_and_then_opens_the_right_writer__${id}`, async ({
     page,
   }) => {
-    const y = await openWhileListIsHeld(page, { seeds: c.seeds() });
+    const y = await open(page, { seeds: c.seeds() });
     const before = await line(page).boundingBox();
     const text = await line(page).innerText();
     await pressAndWait(page, y.gate);
@@ -114,8 +146,10 @@ test("s09_text_kept_on_this_device_is_shown_only_after_the_list_comes", async ({
   await expect.poll(() => deviceHas(page, DRAFT)).toBe(true);
   await closeBy(page, "back");
   await expectBackOnLine(page);
+  gate.fail("unavailable");
+  await enter(page, y);
+  gate.fail(null);
   gate.hold();
-  await page.goto(YARD_PATH);
   await pressAndWait(page, gate);
   await expect(page.getByText(DRAFT)).toHaveCount(0);
   gate.release();
@@ -125,12 +159,12 @@ test("s09_text_kept_on_this_device_is_shown_only_after_the_list_comes", async ({
 test("s09_line_looks_the_same_before_and_after_the_list_comes", async ({
   page,
 }) => {
-  const y = await openWhileListIsHeld(page);
+  const y = await openWhileFirstListIsHeld(page);
   const held = await lookOf(page);
   y.gate.release();
   await settle(page, y.tracker);
   await letNoticesPass(page, y);
-  expect(await lookOf(page)).toEqual(held);
+  expectSameLook(await lookOf(page), held);
 });
 
 for (const c of MY_ANSWERS) {
@@ -209,8 +243,7 @@ test.describe("the list failed", () => {
     test(`s10_failing_while_waiting_shows_the_same_toast_and_the_line_can_be_pressed_again__${f}`, async ({
       page,
     }) => {
-      const y = await openWhileListIsHeld(page);
-      await letNoticesPassWhileHeld(page);
+      const y = await openWhileFirstListIsHeld(page);
       await pressAndWait(page, y.gate);
       y.gate.fail(f);
       y.gate.release();
@@ -288,7 +321,6 @@ for (const away of AWAY) {
       page,
     }) => {
       const y = await openWhileListIsHeld(page);
-      await letNoticesPassWhileHeld(page);
       await pressAndWait(page, y.gate);
       await away.go(page);
       if (result === "fails") y.gate.fail("unavailable");
@@ -314,10 +346,11 @@ test("reload_while_waiting_shows_the_yard_and_opens_nothing", async ({
   const y = await openWhileListIsHeld(page);
   await pressAndWait(page, y.gate);
   await realReload(page);
-  await expect(line(page)).toBeVisible();
+  // 답 목록을 받기 전에 마당이 보이는지는 정하지 않는다
   await letNoticesPassWhileHeld(page);
   y.gate.release();
-  await settle(page, y.tracker);
+  await expect(line(page)).toBeVisible();
+  await letNoticesPass(page, y);
   await letFramesPass(page);
   await expectYardOnly(page);
   await expect(line(page)).not.toHaveAttribute("aria-busy", "true");

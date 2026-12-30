@@ -205,9 +205,24 @@ test.describe("reload and forward", () => {
     await closeBy(page, "back");
     await expectBackOnLine(page);
     await forward(page);
-    await expectNewWriter(page, { text: DRAFT, focused: false });
+    await expect(writer(page)).toHaveCount(1);
+    await expect(paper(page)).toBeEditable();
+    await expectNoSheet(page);
     await closeBy(page, "back");
     await expectYardOnly(page);
+  });
+
+  test("forward_after_back_shows_the_text_kept_on_this_device", async ({
+    page,
+  }) => {
+    await openYard(page);
+    await line(page).click();
+    await paper(page).fill(DRAFT);
+    await saved(page, DRAFT);
+    await closeBy(page, "back");
+    await expectBackOnLine(page);
+    await forward(page);
+    await expectNewWriter(page, { text: DRAFT, focused: false });
   });
 
   test("forward_after_leaving_does_not_open_a_writer", async ({ page }) => {

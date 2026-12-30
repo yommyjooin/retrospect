@@ -2,23 +2,26 @@
 import { expect, test } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
 import { NOW, REVEAL_AT, SEEN_AT, standardSeeds } from "../flow-03/fake-api";
-import { YARD_PATH, anyTree } from "../flow-03/helpers";
+import { YARD_PATH, anyTree, outsiderTree } from "../flow-03/helpers";
 import {
   laterButton,
   revealScene,
   skipButton,
 } from "../flow-03-reveal/helpers";
 import { letFramesPass } from "../invite-card/card-device";
-import { leaveIn, paper, toastExactly } from "../my-answer/helpers";
+import {
+  expectReadMode,
+  leaveIn,
+  paper,
+  toastExactly,
+} from "../my-answer/helpers";
 import {
   FAILURES,
   MEMBER,
   OUTSIDER,
   OWNER_WITHOUT_ANSWER,
   PRIVATE_ONLY,
-  failedYard,
   missSummary,
-  retryYard,
   setSeason,
   type YardOptions,
 } from "../past-season-yard-293/helpers";
@@ -147,7 +150,7 @@ test("s03_after_answering_the_first_question_the_line_still_opens_the_first", as
   await expect(toastExactly(page, LEFT)).toBeVisible();
   await expect(anyLine(page)).toHaveCount(1);
   await line(page).click();
-  await expect(page.getByText("첫 질문의 답")).toBeVisible();
+  await expectReadMode(page, "첫 질문의 답");
   await closeBy(page, "close_button");
   await expect(line(page)).toBeVisible();
 });
@@ -266,11 +269,12 @@ for (const f of FAILURES) {
     const summary = missSummary(y.api);
     summary.fail(f);
     await page.goto(YARD_PATH);
-    await expect(failedYard(page)).toBeVisible();
+    // 요약을 받지 못한 마당은 로그인 전 모습이다(지금 실패 규칙)
+    await expect(outsiderTree(page)).toBeVisible();
     await settle(page, y.tracker);
     await expectNoLine(page);
     summary.heal();
-    await retryYard(page).click();
+    await enter(page, y);
     await expect(line(page)).toBeVisible();
   });
 }
