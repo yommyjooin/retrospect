@@ -134,6 +134,7 @@ export function createDraftStore(deps: {
 	}
 
 	function forget(key: DraftKey): void {
+		written.delete(key);
 		storedOwners.delete(key);
 		const t = timers.get(key);
 		if (t !== undefined) clearTimeout(t);
@@ -199,7 +200,6 @@ export function createDraftStore(deps: {
 		},
 		async discard(at) {
 			const key = keyOf(at);
-			written.delete(key);
 			dropped.delete(key);
 			forget(key);
 			await removeQuietly(key);
@@ -229,6 +229,7 @@ export function createDraftStore(deps: {
 		async clearAll() {
 			dropped = new Set();
 			storedOwners.clear();
+			written.clear();
 			for (const k of [...memory.keys()]) forget(k);
 			const keys = (await storage.keys('draft:')) as DraftKey[];
 			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);

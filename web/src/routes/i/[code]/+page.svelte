@@ -211,6 +211,8 @@
 	 */
 	const shown = $derived.by((): View | 'ended' => {
 		if (view !== 'yard' || season === null || !past) return view;
+		// 이 탭의 401(계약 13): 열린 글쓰기는 남고 카드는 닫은 뒤다. 다른 탭 로그아웃·계정 바뀜은 글쓰기를 닫아 여기 걸리지 않는다
+		if (writerOpen && writerTicket !== 'anon' && data.ticket() === 'anon') return view;
 		// 적던 글이 있는 글쓰기가 열려 있으면 카드는 그 글쓰기가 닫힌 뒤에 보인다(flows 09, #454)
 		if (writerOpen && holdsWork && writerTicket === data.ticket()) return view;
 		// 다시 열린 새 답 글쓰기에 남은 쓰던 글이 있으면 읽기 전용으로 먼저 보이고, 닫은 뒤에 카드다. 글이 없으면 바로 카드(flows 09, #454)
