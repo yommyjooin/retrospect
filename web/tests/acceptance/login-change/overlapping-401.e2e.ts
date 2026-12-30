@@ -94,7 +94,7 @@ import { C, withMineOnMyAnswer } from "../hanmadi/scenarios";
 import { chooseDelete, windowConfirm } from "../madang-delete/fixtures";
 import { closeLoginSheet } from "../my-answer/session";
 import { loginButton } from "../read-sheet-login/helpers";
-import { letFramesPass } from "../sending-454/helpers";
+import { letFramesPass, willTell, type Told } from "../sending-454/helpers";
 import {
   A,
   CODE,
@@ -218,45 +218,6 @@ const FAILED = {
   delete: "지우지 못했어요. 다시 해 주세요.",
   only_me: "나만 보기로 바꾸지 못했어요. 다시 해 주세요.",
 } as const;
-
-interface Told {
-  text: string;
-  /** 지금까지 한때에 함께 있었던 알림들. 바뀔 때마다 하나 */
-  seen: () => Promise<string[][]>;
-}
-/** 401이 오기 전에 부른다. 토스트는 2초라 나중에 보면 놓칠 수 있어 나타난 것을 모두 적는다(같은 문서 안) */
-async function willTell(page: Page, text: string): Promise<Told> {
-  await page.evaluate(() => {
-    const seen: string[][] = [];
-    (window as unknown as { __notices: string[][] }).__notices = seen;
-    let last = "[]";
-    const look = () => {
-      // noticeLines와 같은 것을 센다
-      const now = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          '[role="alert"], [role="status"]',
-        ),
-        (el) => el.textContent.trim(),
-      ).filter((t) => t !== "" && !t.includes("님의 답. "));
-      if (JSON.stringify(now) === last) return;
-      last = JSON.stringify(now);
-      if (now.length > 0) seen.push(now);
-    };
-    new MutationObserver(look).observe(document, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-    });
-    look();
-  });
-  return {
-    text,
-    seen: () =>
-      page.evaluate(
-        () => (window as unknown as { __notices: string[][] }).__notices,
-      ),
-  };
-}
 
 /** 알림이 없다. told를 주면 그 문장 하나만 있었고, 사라진 뒤 다시 나오지 않는다 */
 async function expectNotices(page: Page, told?: Told): Promise<void> {
