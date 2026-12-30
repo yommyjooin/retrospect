@@ -5,11 +5,14 @@ import {
 	carriesAccount,
 	setAccountChangedHandler,
 	setAccountSource,
+	setUnauthorizedHandler,
+	writeConfirming,
 	type AccountRefusal,
 	type AccountSettled
 } from './account';
 import { createApiClient, type ApiClient, type SessionTransport } from './client';
 import { send } from './result';
+import { setSessionEpochReader } from './session-epoch';
 
 const web: SessionTransport = { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) };
 
@@ -162,4 +165,89 @@ describe('409 account_changed', () => {
 			expect(sent()).toBe(1);
 		});
 	}
+});
+
+describe('서버의 401', () => {
+	for (const quiet of [true, false]) {
+		it(`묶음을 끝내지 않는다(quietRefusal ${quiet}): 앱이 아직 같은 계정으로 알면 다음 누름이 나간다`, async () => {
+			setAccountSource(() => 'user-a', never);
+			const replies = [401, 200];
+			const f = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: replies.shift() })));
+			const api = createApiClient({ baseUrl: 'https://api.example', transport: web, fetch: f });
+			const account = new AccountBinding('user-a');
+			await send(api, 'POST', '/invites/{code}/reveal-seen', { account, quietRefusal: quiet, params: { code: 'X' } });
+			const res = await send(api, 'POST', '/seasons', { account });
+			expect(res).toMatchObject({ ok: true, status: 200 });
+			expect(f).toHaveBeenCalledTimes(2);
+		});
+	}
+});
+
+describe('로그인이 필요한 쓰기의 401은 send 한 곳에서 로그인 상태를 끈다', () => {
+	const answering = (status: number) => createApiClient({
+		baseUrl: 'https://api.example',
+		transport: web,
+		fetch: () => Promise.resolve(new Response('{}', { status }))
+	});
+	const watch = (turnsOff = true) => {
+		setAccountSource(() => 'user-a', never);
+		const off = vi.fn(() => turnsOff);
+		setUnauthorizedHandler(off);
+		return off;
+	};
+	afterEach(() => {
+		setUnauthorizedHandler(null);
+		setSessionEpochReader(() => 0);
+	});
+
+	it('401: 한 번 알리고, 껐으면 결과에 적는다. 이미 꺼져 있었으면 적지 않는다', async () => {
+		const off = watch();
+		expect(await send(answering(401), 'POST', '/seasons', { account: new AccountBinding('user-a') })).toMatchObject({ status: 401, endedSession: true });
+		expect(off).toHaveBeenCalledOnce();
+		watch(false);
+		expect(await send(answering(401), 'POST', '/seasons', { account: new AccountBinding('user-a') })).not.toHaveProperty('endedSession');
+	});
+
+	it('보낸 뒤 새 세션이 생겼으면(세대가 다름) 알리지 않는다', async () => {
+		const off = watch();
+		let epoch = 0;
+		setSessionEpochReader(() => epoch++);
+		const res = await send(answering(401), 'POST', '/seasons', { account: new AccountBinding('user-a') });
+		expect(res).toMatchObject({ status: 0, error: 'stale_session' });
+		expect(off).not.toHaveBeenCalled();
+	});
+
+	it('/auth/*, /client-reports, GET, 누르지 않은 쓰기, 401이 아닌 응답은 알리지 않는다', async () => {
+		const off = watch();
+		const account = new AccountBinding('user-a');
+		await send(answering(401), 'POST', '/auth/logout');
+		await send(answering(401), 'POST', '/client-reports', { account });
+		await send(answering(401), 'GET', '/me/profile');
+		await send(answering(401), 'POST', '/invites/{code}/reveal-seen', { account, quietRefusal: true, params: { code: 'X' } });
+		await send(answering(403), 'POST', '/seasons', { account });
+		expect(off).not.toHaveBeenCalled();
+	});
+});
+
+
+describe('사람이 누른 쓰기의 계정 확인인지는 send 한 곳에서 안다', () => {
+	const run = async (quietRefusal: boolean) => {
+		let during: boolean | null = null;
+		setAccountSource(
+			() => null,
+			() => {
+				during = writeConfirming();
+				return Promise.resolve({ kind: 'out' });
+			}
+		);
+		const api = createApiClient({ baseUrl: 'https://api.example', transport: web, fetch: () => Promise.reject(new Error('no request')) });
+		await send(api, 'POST', '/seasons', { account: new AccountBinding(null), quietRefusal });
+		return during;
+	};
+
+	it('누른 쓰기의 확인 중에는 참, 누르지 않은 쓰기는 거짓, 끝나면 거짓', async () => {
+		expect(await run(false)).toBe(true);
+		expect(await run(true)).toBe(false);
+		expect(writeConfirming()).toBe(false);
+	});
 });

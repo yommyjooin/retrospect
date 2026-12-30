@@ -98,6 +98,13 @@ let ticketSeq = 0;
 /** 새 요청 표 번호 */
 export const nextTicket = (): number => ++ticketSeq;
 
+/** 더하기 칸이나 고치는 줄에 아직 보내지 않은 글(바꾼 값)이 있는가 */
+export function hasTypedText(d: ListDraft, rows: readonly ListRow[]): boolean {
+	if (d.addZone !== null && d.addText.trim() !== '') return true;
+	const row = d.openId === null ? undefined : rows.find((r) => r.id === d.openId);
+	return row !== undefined && (d.draftText.trim() !== row.text || d.draftZone !== row.zone);
+}
+
 export function resetListDraft(d: ListDraft): void {
 	Object.assign(d, createListDraft());
 }

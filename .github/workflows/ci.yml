@@ -539,7 +539,7 @@ jobs:
           grep -q "acceptance/leave-other-account/leave-other-account.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           grep -q "acceptance/leave-other-account/reload-at-login.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           # 열어 둔 마당에서 로그인이 바뀜(#754)
-          for f in invite-404 late-replies leave-login other-tab owner-of-text solo; do
+          for f in invite-404 late-replies leave-login other-tab overlapping-401 owner-of-text solo; do
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 계정이 바뀐 것을 모르는 탭의 저장(#755)
@@ -674,6 +674,7 @@ jobs:
           tests/acceptance/analytics
           tests/acceptance/login-change/leave-login.e2e.ts
           tests/acceptance/login-change/other-tab.e2e.ts
+          tests/acceptance/login-change/overlapping-401.e2e.ts
           tests/acceptance/login-change/owner-of-text.e2e.ts
           tests/acceptance/unnoticed-account-switch
           tests/acceptance/yard-tour

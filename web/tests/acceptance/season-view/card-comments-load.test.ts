@@ -18,7 +18,9 @@ const m = vi.hoisted(() => ({
 	setCommentHidden: vi.fn()
 }));
 
-vi.mock('#lib/features/auth/index.js', () => ({
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	// 이름을 하나씩 적지 않는다: 부품이 auth의 새 이름을 써도 여기는 깨지지 않는다
+	...(await orig<object>()),
 	markLoggedOut: () => {
 		m.markLoggedOut();
 	},

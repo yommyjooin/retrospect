@@ -49,7 +49,7 @@ export async function patchDiaryAnswer(
 		const a = res.data.answer;
 		return { kind: 'done', body: a.body ?? previousBody, isPrivate: a.is_private === true };
 	}
-	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
 	return code ? { kind: 'refused', code } : { kind: 'failed' };
 }
@@ -59,7 +59,7 @@ export async function deleteDiaryAnswer(answerId: string, account: AccountBindin
 	const api = await startSession();
 	const res = await send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, account });
 	if (res.ok) return { kind: 'done', body: '', isPrivate: false };
-	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
 	return code ? { kind: 'refused', code } : { kind: 'failed' };
 }

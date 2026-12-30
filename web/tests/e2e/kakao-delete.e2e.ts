@@ -4,6 +4,7 @@
 // 가짜 API는 흐름 04 인수 테스트의 것을 그대로 쓰고 카카오 엔드포인트와 GET /auth/me만 덮는다.
 // authorize_url은 같은 출처의 돌아온 주소다(카카오가 302로 돌려보내는 것과 같다).
 import { expect, test, type Page } from '@playwright/test';
+import { watchStatusText } from '../acceptance/history-entries/helpers';
 import { installApi, OWNER_ICON, type Call, type FakeApi, type Reply } from '../acceptance/flow-04/fake-api';
 import {
 	alertWith,
@@ -164,6 +165,61 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
 		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toHaveCount(0);
 		expect(api.callsTo('POST /me/delete/kakao')).toHaveLength(1);
+	});
+
+	test('로그인 확인을 기다리는 중 새로고침 + 세션 없음: 보낸 적이 없으니 끝 토스트 없이 웹 첫 주소', async ({ page }) => {
+		const doneSeen = await watchStatusText(page, '__kakaoDone', '계정을 지웠어요');
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE });
+		// 돌아온 문서의 첫 확인은 답이 오지 않는다. 새로고침 뒤의 확인은 세션 없음(401)
+		let asked = 0;
+		api.on('GET /auth/me', (_c, a) => {
+			asked += 1;
+			if (asked === 1) return { status: 200, body: { user: { id: a.userId, phone: null, login_method: 'kakao' } }, delayMs: 15_000 };
+			a.loggedIn = false;
+			return { status: 401, body: { error: 'unauthorized' }, headers: { 'www-authenticate': 'Bearer' } };
+		});
+		await kakaoConfirm(page).click();
+		await page.waitForURL((u) => u.pathname === '/auth/kakao' && u.search === '');
+		await expect.poll(() => asked).toBe(1);
+		// 돌아온 주소의 처리가 확인을 기다리는 자리까지 가게 둔다
+		await page.waitForTimeout(500);
+		// 아직 보내지 않았다: 여기서 문서가 죽어도 남는 기록에 "보냄"이 없다
+		expect(await page.evaluate(() => sessionStorage.getItem('kakaoReturn') ?? '')).not.toContain('"sent"');
+		await page.reload();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+		await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
+		// 떠 있다 사라진 토스트도 센다
+		await page.waitForTimeout(500);
+		expect(doneSeen(), '"계정을 지웠어요"가 나온 횟수').toBe(0);
+		expect(api.callsTo('POST /me/delete/kakao')).toEqual([]);
+	});
+
+	test('삭제 요청의 응답 전에 새로고침(서버는 이미 지움): 다시 보내지 않고 웹 첫 주소 + 끝 토스트', async ({ page }) => {
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => {
+			api.loggedIn = false;
+			return { status: 204, delayMs: 15_000 };
+		});
+		await kakaoConfirm(page).click();
+		await expect.poll(() => api.callsTo('POST /me/delete/kakao').length).toBe(1);
+		await page.reload();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toBeVisible();
+		expect(api.callsTo('POST /me/delete/kakao')).toHaveLength(1);
+	});
+
+	test('삭제 요청이 끊긴 뒤(지운 것 없음) 세션이 끝나고 돌아온 주소가 다시 열림: 끝 토스트 없음', async ({ page }) => {
+		const doneSeen = await watchStatusText(page, '__kakaoDone', '계정을 지웠어요');
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => ({ status: 0, abort: true }));
+		await kakaoConfirm(page).click();
+		await expect(alertWith(page).filter({ hasText: NOT_DELETED })).toBeVisible();
+		// 살아 있는 문서가 미리 보기에 섰다: 탭에 "보냄" 기록이 남지 않는다
+		await expect.poll(() => page.evaluate(() => sessionStorage.getItem('kakaoReturn'))).toBeNull();
+		// 세션이 끝난 뒤 카카오 화면에서 "계속하기"를 다시 누른 것과 같은 주소
+		api.loggedIn = false;
+		await page.goto('/auth/kakao?code=c-1&state=' + STATE);
+		await expect.poll(() => new URL(page.url()).pathname).not.toBe('/auth/kakao');
+		await page.waitForTimeout(500);
+		expect(doneSeen(), '"계정을 지웠어요"가 나온 횟수').toBe(0);
 	});
 
 	test('다른 카카오 계정(400 kakao_mismatch): 미리 보기 + 그 문장, 세션 그대로', async ({ page }) => {

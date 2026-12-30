@@ -5,8 +5,11 @@ import {
   holdNext,
   loginByPhone,
   logoutFromMore,
+  otpField,
   pathname,
+  phoneField,
   phoneLogin,
+  requestCode,
   settle,
   trackApi,
 } from "../auth-late-check/helpers";
@@ -20,6 +23,7 @@ import { expectSameDocument, markDocument } from "../history-entries/helpers";
 import {
   A,
   B,
+  LEFT,
   YARD,
   endSessionOnServer,
   leaveButton,
@@ -28,11 +32,14 @@ import {
   logoutElsewhere,
   newcomer,
   openTabs,
+  openWriter,
   openYard,
   paper,
   skipKeepsake,
+  toast,
   tree,
   write,
+  type Account,
   type Tabs,
   type WorldOptions,
 } from "../login-change/helpers";
@@ -49,6 +56,8 @@ import { ROWS, season as rows } from "./screens";
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const BODY = "앞 계정이 쓴 글이다";
+/** 이 마당의 남기기(Seen.writes의 key) */
+const LEAVE_YARD = `POST /invites/${YARD.replace("/i/", "")}/answers`;
 const season: WorldOptions = {
   ...rows,
   answers: rows.answers?.filter((x) => x.q !== 1) ?? [],
@@ -57,15 +66,23 @@ const bodies = (t: Tabs) => t.world.rows.map((r) => r.body);
 
 // ----- 프로필을 받지 못하거나 늦음: 계정은 세션 확인만으로 정한다 -----
 
-/** 이 탭의 GET /me/profile만 실패하거나 끝내 답을 받지 못한다. 다른 탭과 세션 확인은 평소대로다 */
+/**
+ * 이 탭의 GET /me/profile만 실패하거나 답을 받지 못한다. 다른 탭과 세션 확인은 평소대로다.
+ * 돌려준 함수를 부르면 멈춘 요청이 답을 받고, 그 뒤의 요청도 평소대로다
+ */
 async function profileOfThisTab(
   page: Page,
   how: "fails" | "late",
-): Promise<void> {
+): Promise<() => void> {
+  const waiting: (() => void)[] = [];
+  let usual = false;
   await page.route(`${API_ORIGIN}/me/profile`, async (route) => {
     const req: Request = route.request();
-    if (req.method() !== "GET") return route.fallback();
-    if (how === "late") return;
+    if (req.method() !== "GET" || usual) return route.fallback();
+    if (how === "late") {
+      await new Promise<void>((go) => waiting.push(go));
+      return route.fallback();
+    }
     await route.fulfill({
       status: 500,
       headers: {
@@ -76,22 +93,37 @@ async function profileOfThisTab(
       body: JSON.stringify({ error: "internal" }),
     });
   });
+  return () => {
+    usual = true;
+    for (const go of waiting.splice(0)) go();
+  };
 }
 
-/** B가 된 것을 이 탭이 아는 길. 돌려주는 값은 W-755a가 뜨는 횟수 */
-const WAYS: Record<string, (t: Tabs) => Promise<0 | 1>> = {
-  refusal: async (t) => {
-    t.world.become(B);
+/** 이 탭이 who가 된 것을 아는 길. 돌려주는 값은 W-755a가 뜨는 횟수 */
+const WAYS: Record<string, (t: Tabs, who: Account) => Promise<0 | 1>> = {
+  refusal: async (t, who) => {
+    t.world.become(who);
     await leaveButton(t.a).click();
     return 1;
   },
-  other_tab_login: async (t) => {
+  other_tab_login: async (t, who) => {
     endSessionOnServer(t);
-    await loginElsewhere(t, B);
+    t.world.next = who;
+    await t.b.goto("/");
+    await t.b.bringToFront();
+    await phoneLogin(t.b).click();
+    await phoneField(t.b).fill("01012345678");
+    await requestCode(t.b).click();
+    const followed = t.a.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/auth/me" && r.ok(),
+    );
+    await otpField(t.b).fill("123456");
+    await (await followed).finished();
+    await t.a.bringToFront();
     return 0;
   },
-  late_session_check: async (t) => {
-    t.world.become(B);
+  late_session_check: async (t, who) => {
+    t.world.become(who);
     const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
     await leaveButton(t.a).click();
     await check.arrived;
@@ -101,6 +133,9 @@ const WAYS: Record<string, (t: Tabs) => Promise<0 | 1>> = {
     return 0;
   },
 };
+const NEW_TEXT = "새 글";
+// 지금 계정은 닉네임을 아직 짓지 않은 계정이다. 닉네임이 있는 계정이면 프로필을 받지 못한 앱이 닉네임을 지으라고 해서(#833)
+// 답이 나가는 데까지 볼 수 없다. 이 계정에게는 닉네임 짓기가 맞는 순서라 #833이 어떻게 되든 답까지 본다
 for (const [way, learn] of Object.entries(WAYS)) {
   for (const how of ["fails", "late"] as const) {
     test(`text_of_the_previous_account_never_becomes_an_answer_of_the_current_account_when_the_profile_${how}__${way}`, async ({
@@ -108,30 +143,52 @@ for (const [way, learn] of Object.entries(WAYS)) {
       seen,
     }) => {
       const t = await openTabs(context, season);
+      const who = newcomer(t);
+      const leaves = () => seen.writes.filter((w) => w.key === LEAVE_YARD);
       await openYard(t);
       await skipKeepsake(t.a);
       await write(t.a, 1, BODY);
       await expect.poll(() => deviceText(t.a)).toContain(BODY);
-      await profileOfThisTab(t.a, how);
-      const toast = await learn(t);
+      const profileIsBack = await profileOfThisTab(t.a, how);
+      const toasts = await learn(t, who);
       await expect(paper(t.a)).toHaveCount(0);
       await expect(tree(t.a)).toBeVisible();
       expect(pathname(t.a)).toBe(YARD);
-      if (toast === 1) await expect(changedToast(t.a)).toBeVisible();
+      if (toasts === 1) await expect(changedToast(t.a)).toBeVisible();
       await expect.poll(() => deviceText(t.a)).not.toContain(BODY);
-      await expectNothingOfThePrevious(t.a, seen, { toast, gone: [BODY] });
-      // 같은 질문을 다시 열어도 빈 칸이고, 새로 써서 눌러도 앞 계정의 글은 어디에도 가지 않는다
+      await expectNothingOfThePrevious(t.a, seen, {
+        toast: toasts,
+        gone: [BODY],
+      });
+      // 앞 계정의 글을 실은 요청이 있었다면 앞 계정의 것이고, 서버에 남은 답은 없다
+      expect(leaves().filter((w) => w.account !== A.id)).toEqual([]);
+      expect(bodies(t)).not.toContain(BODY);
+      const before = leaves().length;
+
+      // 같은 질문에 지금 계정이 새로 쓴 글만 지금 계정의 답이 된다
+      profileIsBack();
+      await settle(t.a, t.tracker);
       await skipKeepsake(t.a);
-      await write(t.a, 1, "");
-      await paper(t.a).pressSequentially("새 글");
-      await expect(paper(t.a)).toHaveValue("새 글");
-      const from = seen.writes.length;
+      await openWriter(t.a, 1);
+      await expect(paper(t.a)).toHaveValue("");
+      await paper(t.a).fill(NEW_TEXT);
       await leaveButton(t.a).click();
-      await expect
-        .poll(() => seen.writes.slice(from).map((w) => w.account))
-        .toEqual([B.id]);
-      expect(bodies(t).filter((b) => b.includes(BODY))).toEqual([]);
-      expect(seen.times(CHANGED)).toBe(toast);
+      await nicknameField(t.a).fill("첫이름");
+      await nicknameConfirm(t.a).click();
+      await expect(toast(t.a, LEFT)).toBeVisible();
+      await expect(paper(t.a)).toHaveCount(0);
+      await settle(t.a, t.tracker);
+      expect(
+        leaves()
+          .slice(before)
+          .map((w) => w.account),
+        "남기기 요청 하나, 지금 계정",
+      ).toEqual([who.id]);
+      expect(
+        t.world.rows.filter((r) => r.by.id === who.id).map((r) => r.body),
+      ).toEqual([NEW_TEXT]);
+      expect(bodies(t)).not.toContain(BODY);
+      expect(seen.times(CHANGED)).toBe(toasts);
     });
   }
 }

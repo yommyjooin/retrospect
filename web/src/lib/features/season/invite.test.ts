@@ -16,7 +16,10 @@ const client: ApiClient = {
 	}
 };
 
-vi.mock('#lib/features/auth/index.js', () => ({ startSession: () => Promise.resolve(client) }));
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	...(await orig<object>()),
+	startSession: () => Promise.resolve(client)
+}));
 
 const { loadViewer, markRevealSeen } = await import('./invite');
 

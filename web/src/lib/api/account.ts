@@ -9,7 +9,6 @@
  */
 export class AccountBinding {
 	#id: string | null;
-	#ended = false;
 
 	constructor(id: string | null = null) {
 		this.#id = id;
@@ -18,19 +17,6 @@ export class AccountBinding {
 	/** 묶인 계정 id. 비어 있으면 null */
 	get id(): string | null {
 		return this.#id;
-	}
-
-	/** 이 묶음이 보낸 쓰기가 서버의 401을 받았다: 이 계정의 로그인은 끝났다 */
-	get ended(): boolean {
-		return this.#ended;
-	}
-
-	/**
-	 * 서버의 401을 받았다(#755). 어느 화면이 보냈든 이 묶음으로는 더 보내지 않는다(로컬 401): 로그아웃을 안 뒤 쿠키가 다른 계정의 것이 되어도 앞 계정으로 보내지 않는다.
-	 * 다시 로그인하면 화면이 새 묶음을 만든다(`followAccount`)
-	 */
-	end(): void {
-		this.#ended = true;
 	}
 
 	/** 비어 있을 때만 채운다. 이미 있으면 바꾸지 않는다 */
@@ -66,9 +52,40 @@ export function setAccountChangedHandler(fn: (sent: string, quiet: boolean) => P
 
 export const accountChangedHandler = (): ((sent: string, quiet: boolean) => Promise<AccountRefusal>) | null => onRefused;
 
+let onUnauthorized: ((left: boolean) => boolean) | null = null;
+
+/** `X-Account`를 실은 요청이 401을 받았을 때 `send()`가 부른다. `left`: 요청을 보낸 화면이 이미 떠났다. 로그인 상태를 이번에 껐으면 true */
+export function setUnauthorizedHandler(fn: ((left: boolean) => boolean) | null): void {
+	onUnauthorized = fn;
+}
+
+export const unauthorizedHandler = (): ((left: boolean) => boolean) | null => onUnauthorized;
+
+/** 지금 화면을 적어 두고, 나중에 아직 그 화면인지 묻는 함수를 돌려준다 */
+type ScreenMark = () => () => boolean;
+let markScreen: ScreenMark = () => () => true;
+export function setScreenMark(fn: ScreenMark): void {
+	markScreen = fn;
+}
+export const screenMark = (): (() => boolean) => markScreen();
+
+const confirming = new Set<{ stayed: () => boolean }>();
+/** 사람이 누른 쓰기가 계정 확인(`/auth/me`)을 기다리는 중이고 그 화면이 아직 떠 있다. 그 확인이 로그인을 끄면 그 쓰기가 401로 끝나 화면을 옮긴다(#755) */
+export const writeConfirming = (): boolean => [...confirming].some((c) => c.stayed());
+export async function whileConfirming<T>(run: () => Promise<T>, stayed: () => boolean = () => true): Promise<T> {
+	const mine = { stayed };
+	confirming.add(mine);
+	try {
+		return await run();
+	} finally {
+		confirming.delete(mine);
+	}
+}
+
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** 이 요청이 `X-Account`를 싣는가: 로그인이 필요한 쓰기. `/auth/*`와 `GET`은 아니다(계약 "대상") */
+/** 이 요청이 `X-Account`를 싣는가: 로그인이 필요한 쓰기. `/auth/*`, `/client-reports`, `GET`은 아니다(계약 "대상") */
 export function carriesAccount(method: string, path: string): boolean {
-	return WRITES.has(method) && !path.replace(/^\//, '').startsWith('auth/');
+	const bare = path.replace(/^\//, '');
+	return WRITES.has(method) && !bare.startsWith('auth/') && bare !== 'client-reports';
 }

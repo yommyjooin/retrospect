@@ -13,7 +13,7 @@
 ## 범위
 
 - 다루는 것: 답에 한마디 쓰기(남의 답과 내 답, 12-17 대표), 한 답의 한마디 보기, 내가 쓴 한마디 지우기, 내 답에 달린 남의 한마디 숨기기·다시 보이기, 한마디 쓰기 요청 수 제한, 답·계정이 지워질 때 한마디가 함께 지워지는 것.
-- 다루지 않는 것: 신고, 알림(새 한마디 점, 문자, 푸시), 고치기(계획 없음), 반응·반응 수, 아지트 한마디 모음, 다이어리의 한마디 표시(#480 뒤), 시즌 주인이 남의 한마디를 지우기, 행동 이벤트·로그 이름(`events-and-logs.md`에 아직 없다).
+- 다루지 않는 것: 신고, 알림(새 한마디 점과 본 시각은 `contracts/notifications.md`, 문자·푸시는 없다), 고치기(계획 없음), 반응·반응 수, 아지트 한마디 모음, 다이어리의 한마디 표시(#480 뒤), 시즌 주인이 남의 한마디를 지우기, 행동 이벤트·로그 이름(`events-and-logs.md`에 아직 없다).
 
 ## 실행 환경
 
@@ -155,7 +155,7 @@
 - `app.features.comments.service`: `list_comments`, `create_comment`, `delete_comment`, `set_comment_hidden`. 라우터 `comments_router`. 모델 `app.db.models.Comment`.
 - `app.features.answers`가 새로 내보내는 것: `locked_season_of_answer(session, answer_id, viewer_id)` — 그 답의 시즌 행을 answers `PATCH`와 같은 잠금(`FOR KEY SHARE`)으로 읽고(시즌 열만), 잠근 **뒤 다음 문장에서** 보는 계정의 참여 여부를 읽는다. 같은 문장에서 읽으면 잠금을 기다린 동안 바뀐 참여 여부를 옛 값으로 본다(db-reviewer #481 재현: 질문 보관과 겹친 POST가 `403` 대신 `201`). `POST`는 이 함수 한 벌을 쓴다. `GET`은 시즌을 잠그지 않으므로 같은 뜻의 참여 판정 SQL을 따로 두고, 단위 테스트가 두 판정이 같은지 대조한다.
 - `app.core.locks.RETC`: 같은 계정의 한마디 쓰기 요청 수 판정을 직렬화하는 advisory 잠금 네임스페이스(키는 계정 id. 전에는 계정 id와 답 id).
-- import-linter 층: `accounts → comments → answers → seasons → auth`.
+- import-linter 층: `accounts → notices → comments → answers → seasons → auth`.
 - 그 밖의 이름은 `_`로 시작한다.
 
 ## 성능과 동시성

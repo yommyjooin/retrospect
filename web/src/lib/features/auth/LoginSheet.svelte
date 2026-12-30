@@ -44,7 +44,7 @@
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
 	import { AccountBinding } from '#lib/api/index.js';
 	import { bindAccount, fillAccount } from './account-changed';
-	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
+	import { auth, markLoggedIn, markProfile, refreshProfile } from './state.svelte';
 	import { forgetSent, recallSent, rememberSent } from './sentRecord';
 	import { SHORT_WAIT_MAX_SEC, waitLength } from './wait';
 
@@ -405,10 +405,7 @@
 				remove: () => platform.storage.remove('iconDraft')
 			},
 			onchange: (v) => (face = v),
-			onunauthorized: () => {
-				markLoggedOut();
-				void go('intro');
-			}
+			onunauthorized: () => void go('intro')
 		});
 		faces = picker;
 		await picker.start();
@@ -494,7 +491,6 @@
 			nicknameError = messages.errors['POST /me/profile invalid_nickname'];
 			suggestions = [];
 		} else if (res.kind === 'unauthorized') {
-			markLoggedOut();
 			await go('intro');
 		} else nicknameError = failLine(res.kind === 'offline');
 	}
