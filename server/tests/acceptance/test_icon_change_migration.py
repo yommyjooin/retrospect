@@ -13,7 +13,8 @@
   `SET LOCAL lock_timeout = '2s'`(`0014`와 같은 규칙).
 
 번호가 머지 순서로 정해지므로 리비전 id를 박지 않는다: head에서 한 단계씩 내려가며 `icon_holds`,
-두 변경권 열, `nickname_changed_at`이 함께 바뀌는 단계를 찾는다. 그 단계의 아래 리비전을 `before`라
+두 변경권 열, `nickname_changed_at`이 함께 바뀌는 단계를 찾는다. 단계 수에 상한을 두지 않고 이력의
+끝(base)까지 찾으므로, 뒤에 리비전이 더해져도 그대로 맞는다. 그 단계의 아래 리비전을 `before`라
 부른다. 다시 만든 `nickname_changed_at`의 CHECK는 계약이 정하지 않아 보지 않는다.
 UNIQUE는 기본 키로 구현될 수 있으므로 제약 이름은 보지 않고 동작(중복 거절)만 본다.
 """
@@ -38,7 +39,6 @@ from app.db.session import create_engine
 from tests.acceptance.support import UTC, alembic_command, run_alembic, truncate_public_tables
 
 BASE = datetime(2031, 1, 1, tzinfo=UTC)
-MAX_STEPS = 6
 
 
 async def _rows(url: str, sql: str, params: dict[str, Any] | None = None) -> list[tuple[Any, ...]]:
@@ -138,15 +138,14 @@ async def before(migrated: str, engine: Any) -> Any:
     try:
         assert await has_icon_change(url) == (True, True, True, True), "head가 #487 모양이 아니다"
         icon_rev: str | None = None
-        for _ in range(MAX_STEPS):
-            [current] = await version(url)
+        while current := await version(url):  # base까지 내려가면 빈 목록이다
             run_alembic(url, "downgrade", "-1")
             state = await has_icon_change(url)
             if state == (False, False, False, False):
-                icon_rev = current
+                [icon_rev] = current
                 break
             assert state == (True, True, True, True), f"서로 다른 리비전에서 바뀐다: {state}"
-        assert icon_rev is not None, f"{MAX_STEPS}단계 안에 #487 리비전을 찾지 못했다"
+        assert icon_rev is not None, "base까지 내려가도 #487 리비전을 찾지 못했다"
         [below] = await version(url)
         assert icon_rev in {"0018", "0019"}, icon_rev
         assert int(below) == int(icon_rev) - 1, (below, icon_rev)

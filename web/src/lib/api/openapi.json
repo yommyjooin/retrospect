@@ -298,6 +298,70 @@
         "title": "CommentList",
         "type": "object"
       },
+      "CommentNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_id": {
+            "format": "uuid",
+            "title": "Answer Id",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author_icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
+          "author_nickname": {
+            "title": "Author Nickname",
+            "type": "string"
+          },
+          "has_other_authors": {
+            "title": "Has Other Authors",
+            "type": "boolean"
+          },
+          "is_new": {
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "comment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "question_text": {
+            "title": "Question Text",
+            "type": "string"
+          },
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "season_title": {
+            "title": "Season Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "is_new",
+          "season_id",
+          "season_title",
+          "answer_id",
+          "question_text",
+          "author_nickname",
+          "author_icon",
+          "has_other_authors"
+        ],
+        "title": "CommentNotice",
+        "type": "object"
+      },
       "ContributedQuestion": {
         "additionalProperties": false,
         "properties": {
@@ -1267,6 +1331,50 @@
         "title": "NicknameSuggestions",
         "type": "object"
       },
+      "NoticeDot": {
+        "additionalProperties": false,
+        "properties": {
+          "has_new": {
+            "title": "Has New",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_new"
+        ],
+        "title": "NoticeDot",
+        "type": "object"
+      },
+      "NoticeList": {
+        "additionalProperties": false,
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RevealedNotice"
+                },
+                {
+                  "$ref": "#/components/schemas/CommentNotice"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "generated_at"
+        ],
+        "title": "NoticeList",
+        "type": "object"
+      },
       "OwnedSeasonItem": {
         "additionalProperties": false,
         "properties": {
@@ -1535,6 +1643,51 @@
           "reveal_seen_at"
         ],
         "title": "RevealSeenResult",
+        "type": "object"
+      },
+      "RevealedNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "invite_code": {
+            "description": "보여주는 형 `XXXX-XXXX`",
+            "title": "Invite Code",
+            "type": "string"
+          },
+          "is_new": {
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "revealed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "season_id": {
+            "format": "uuid",
+            "title": "Season Id",
+            "type": "string"
+          },
+          "season_title": {
+            "title": "Season Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "is_new",
+          "season_id",
+          "season_title",
+          "invite_code"
+        ],
+        "title": "RevealedNotice",
         "type": "object"
       },
       "SavedNickname": {
@@ -2429,6 +2582,118 @@
           }
         },
         "summary": "Create Comment"
+      }
+    },
+    "/answers/{answer_id}/comments/seen": {
+      "post": {
+        "description": "내 답의 한마디 목록이 화면에 보였다. 계정 행 `FOR KEY SHARE`.",
+        "operationId": "mark_comments_seen_answers__answer_id__comments_seen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "title": "Answer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "comment_id": {
+                    "title": "Comment Id",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "comment_id"
+                ],
+                "title": "CommentsSeen",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Mark Comments Seen"
       }
     },
     "/auth/kakao/login": {
@@ -5333,6 +5598,495 @@
           }
         },
         "summary": "Nickname Suggestions"
+      }
+    },
+    "/me/notices": {
+      "get": {
+        "description": "알림 줄 목록(많아야 100줄). 아무것도 바꾸지 않고 계정 행을 잠그지 않는다.",
+        "operationId": "list_notices_me_notices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "List Notices"
+      }
+    },
+    "/me/notices/clear": {
+      "post": {
+        "description": "모두 지우기.",
+        "operationId": "clear_notices_me_notices_clear_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "through": {
+                    "description": "화면에 보인 목록의 `generated_at`",
+                    "format": "date-time",
+                    "title": "Through",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "through"
+                ],
+                "title": "NoticesClear",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Clear Notices"
+      }
+    },
+    "/me/notices/dismiss": {
+      "post": {
+        "description": "줄 하나 지우기. 본문이 맞으면 대상이 무엇이든 `204`다. 계정 행 `FOR KEY SHARE`.",
+        "operationId": "dismiss_notice_me_notices_dismiss_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "at": {
+                    "description": "화면에 보인 그 줄의 `at`",
+                    "format": "date-time",
+                    "title": "At",
+                    "type": "string"
+                  },
+                  "id": {
+                    "description": "`season_id`(revealed) 또는 `answer_id`(comment)",
+                    "title": "Id",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "revealed",
+                      "comment"
+                    ],
+                    "title": "Kind",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "at"
+                ],
+                "title": "NoticeDismiss",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Dismiss Notice"
+      }
+    },
+    "/me/notices/dot": {
+      "get": {
+        "description": "\"알림\" 단추의 점.",
+        "operationId": "notices_dot_me_notices_dot_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticeDot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Notices Dot"
+      }
+    },
+    "/me/notices/opened": {
+      "post": {
+        "description": "모아보기를 연 시각을 남긴다.",
+        "operationId": "notices_opened_me_notices_opened_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "opened_at": {
+                    "format": "date-time",
+                    "title": "Opened At",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opened_at"
+                ],
+                "title": "NoticesOpened",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Notices Opened"
+      }
+    },
+    "/me/notices/restore": {
+      "post": {
+        "description": "한 줄 지우기 되돌리기. 계정 행 `FOR KEY SHARE`.",
+        "operationId": "restore_notice_me_notices_restore_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "id": {
+                    "title": "Id",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "revealed",
+                      "comment"
+                    ],
+                    "title": "Kind",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "title": "NoticeRestore",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`account_changed`(요청 헤더 `X-Account`가 세션 계정과 다름)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Restore Notice"
       }
     },
     "/me/profile": {

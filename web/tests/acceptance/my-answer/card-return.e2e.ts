@@ -2,6 +2,7 @@
 // 명세: docs/design/flows/07-after-reveal.md "[질문] 칸: 접힌 줄과 펼침" 표 아래 두 문장(연 답이 그사이 없어짐 / 되돌리기는 돌아온 때 한 번만),
 // "읽기 시트 [질문]의 구역 머리글" 접힘 기억, 03-answer.md "남긴 뒤 가는 곳"(공개 후 줄), 경계 표 404, "지운 뒤".
 // 답이 남아 있는 채 닫는 길은 card-opens-read.e2e.ts가 본다.
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import {
   BODY,
@@ -37,12 +38,15 @@ import {
 } from "../madang-delete/fixtures";
 import { hold } from "../past-season-yard-293/helpers";
 import {
+  answerWrites,
   appendText,
   browserBack,
   closeRead,
+  deviceHas,
   discardConfirm,
   discardSheet,
   expectChanged,
+  expectEditMode,
   expectReadMode,
   leaveIn,
   paper,
@@ -110,6 +114,14 @@ function goneElsewhere(api: FakeApi, body: string): void {
   const i = api.answers.findIndex((a) => a.by === ME && a.body === body);
   if (i < 0) throw new Error(`서버에 없는 답: ${body}`);
   api.answers.splice(i, 1);
+}
+
+/** 다른 기기에서 이 답을 지우고 같은 질문에 새 답을 남겼다(답 id가 다르다) */
+function replacedElsewhere(api: FakeApi, body: string, next: string): void {
+  const i = api.answers.findIndex((a) => a.by === ME && a.body === body);
+  const old = api.answers[i];
+  if (!old) throw new Error(`서버에 없는 답: ${body}`);
+  api.answers[i] = { ...old, id: randomUUID(), body: next };
 }
 
 const confirmDelete = async (page: Page): Promise<void> => {
@@ -335,6 +347,21 @@ test.describe("coming back touches only the row I left (07)", () => {
     for (const x of [q(0), q(1), q(2)]) await expectRow(page, x, false);
     await expect(myCards(page)).toHaveCount(0);
   });
+
+  test("jumping_back_two_entries_from_read_mode_to_the_yard_and_opening_the_sheet_anew_brings_no_row_back", async ({
+    page,
+  }) => {
+    await openSheet(page);
+    await openCard(page, q(0), BODY.meQ0);
+    await page.evaluate(() => history.go(-2));
+    await expect(writer(page)).toHaveCount(0);
+    await expect(readSheet(page)).toHaveCount(0);
+    await expect(readTree(page)).toBeVisible();
+    await openReadSheet(page);
+    await settled(readSheet(page));
+    for (const x of [q(0), q(1), q(2)]) await expectRow(page, x, false);
+    await expect(myCards(page)).toHaveCount(0);
+  });
 });
 
 test.describe("read mode brought back by the browser history (07 펼침 표, 03 되살리는 것은 새로고침과 뒤로·앞으로)", () => {
@@ -452,6 +479,70 @@ test.describe("read mode brought back by the browser history (07 펼침 표, 03 
       await expectReadMode(page, BODY.meQ0);
       await CLOSE[how](page);
       await expectOnCard(page, q(0), BODY.meQ0);
+    });
+  }
+});
+
+// QA 3차 F1. 새 답은 다른 답이다: 옛 답을 고치던 글로 채우지 않고(03 "남은 고치기 저장분", "두 기기") 서버 본문을 읽기로 연다
+test.describe("the answer I was on was deleted and left again on another device, then I reload", () => {
+  const AGAIN = "다른 기기에서 새로 남긴 답";
+  const ADDED = " 그리고 하나 더";
+  /** 화면이 멈추면 여기까지만 기다린다 */
+  const LIMIT = 5_000;
+
+  const CASES: { name: string; act: (page: Page) => Promise<void> }[] = [
+    { name: "reading", act: async () => {} },
+    {
+      name: "editing_with_the_text_put_back",
+      act: async (page) => {
+        await tapToEdit(page);
+        await appendText(page, ADDED);
+        await expect.poll(() => deviceHas(page, ADDED)).toBe(true);
+        await paper(page).fill(BODY.meQ0);
+        await expectEditMode(page, BODY.meQ0);
+        await expect.poll(() => deviceHas(page, ADDED)).toBe(false);
+      },
+    },
+    {
+      name: "editing_with_changed_text",
+      act: async (page) => {
+        await tapToEdit(page);
+        await appendText(page, ADDED);
+        await expectChanged(page, `${BODY.meQ0}${ADDED}`);
+        await expect.poll(() => deviceHas(page, ADDED)).toBe(true);
+      },
+    },
+  ];
+
+  for (const c of CASES) {
+    test(`${c.name}_opens_the_new_answer_in_read_mode_and_closing_returns_to_its_card`, async ({
+      page,
+    }) => {
+      test.setTimeout(25_000);
+      const api = await openSheet(page);
+      await openCard(page, q(0), BODY.meQ0);
+      await c.act(page);
+      replacedElsewhere(api, BODY.meQ0, AGAIN);
+      await page.reload({ waitUntil: "commit", timeout: LIMIT });
+      await expect(
+        writer(page).getByText(AGAIN).or(paper(page)).first(),
+        "화면이 멈추지 않고 글쓰기가 열린다",
+      ).toBeVisible({ timeout: LIMIT });
+      await expectReadMode(page, AGAIN);
+      // 고치기도 새 답의 글로 시작한다. 옛 답을 고치던 글이 들어오지 않는다
+      await tapToEdit(page);
+      await expectEditMode(page, AGAIN);
+      await closeRead(page).click();
+      await expect(writer(page)).toHaveCount(0);
+      await expect(readSheet(page)).toBeVisible();
+      await expectRow(page, q(0), true);
+      await expect(myCards(page)).toHaveCount(1);
+      await expect
+        .poll(() => focusIsIn(myCardWith(page, AGAIN)), {
+          message: "초점은 새 답의 카드",
+        })
+        .toBe(true);
+      expect(answerWrites(api), "아무것도 보내지 않는다").toHaveLength(0);
     });
   }
 });

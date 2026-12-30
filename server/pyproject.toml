@@ -107,11 +107,12 @@ source_modules = ["app.core", "app.features", "app.main"]
 forbidden_modules = ["app.api", "app.services"]
 
 [[tool.importlinter.contracts]]
-name = "기능 의존 방향: azits -> accounts -> comments -> answers -> seasons -> auth"
+name = "기능 의존 방향: azits -> accounts -> notices -> comments -> answers -> seasons -> auth"
 type = "layers"
 layers = [
     "app.features.azits",
     "app.features.accounts",
+    "app.features.notices",
     "app.features.comments",
     "app.features.answers",
     "app.features.seasons",
@@ -204,6 +205,12 @@ protected_modules = ["app.features.azits.api", "app.features.azits.service"]
 allowed_importers = ["app.features.azits"]
 
 [[tool.importlinter.contracts]]
+name = "notices 내부 모듈은 notices 안에서만"
+type = "protected"
+protected_modules = ["app.features.notices.api", "app.features.notices.service"]
+allowed_importers = ["app.features.notices"]
+
+[[tool.importlinter.contracts]]
 name = "client_reports 내부 모듈은 client_reports 안에서만"
 type = "protected"
 protected_modules = ["app.features.client_reports.api"]
@@ -220,6 +227,7 @@ forbidden_modules = [
     "app.features.seasons",
     "app.features.answers",
     "app.features.accounts",
+    "app.features.notices",
     "app.db",
     "app.security",
     "app.sms",
@@ -234,6 +242,7 @@ source_modules = [
     "app.features.seasons",
     "app.features.answers",
     "app.features.accounts",
+    "app.features.notices",
 ]
 forbidden_modules = ["app.features.client_reports"]
 

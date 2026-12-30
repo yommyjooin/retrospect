@@ -4,21 +4,29 @@ import { AccountBinding, type CommentItemWire } from '#lib/api/index.js';
 
 const m = vi.hoisted(() => ({
 	epoch: 1,
+	auth: { status: 'in' },
 	markLoggedOut: vi.fn(),
 	goto: vi.fn(),
+	page: { url: new URL('http://localhost/diary/s1') },
 	loadComments: vi.fn(),
 	postComment: vi.fn(),
 	deleteComment: vi.fn(),
 	setCommentHidden: vi.fn()
 }));
 
-vi.mock('#lib/features/auth/index.js', () => ({
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	// 401 뒤 어디로 갈지는 진짜 규칙이다
+	...(await orig<object>()),
+	auth: m.auth,
 	markLoggedOut: () => {
+		if (m.auth.status === 'out') return; // 실제 markLoggedOut처럼 이미 꺼져 있으면 아무것도 하지 않는다
+		m.auth.status = 'out';
 		m.markLoggedOut(); // 실제 markLoggedOut(setOut)은 세션 세대를 올리지 않는다
 	},
 	sessionEpoch: () => m.epoch
 }));
 vi.mock('$app/navigation', () => ({ goto: m.goto }));
+vi.mock('$app/state', () => ({ page: m.page }));
 vi.mock('$app/paths', () => ({ resolve: (p: string) => p }));
 vi.mock('./comments', async (orig) => ({
 	...(await orig<typeof import('./comments')>()),
@@ -33,6 +41,8 @@ import { CardComments } from './comments.svelte';
 import { messages } from './messages';
 
 const fail = (status: number, error = 'x') => ({ ok: false as const, status, error });
+/** 쓰기의 401: `send()`가 로그인을 껐다고 적는다 */
+const ended = () => ({ ...fail(401), endedSession: true as const });
 const item = (id: string): CommentItemWire =>
 	({ id, body: '글', author_nickname: '나', author_icon: null, is_mine: true, created_at: '2026-12-17T00:00:00Z' }) as unknown as CommentItemWire;
 
@@ -58,6 +68,7 @@ describe('401', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		m.epoch += 10;
+		m.auth.status = 'in';
 		m.goto.mockImplementation(() => new Promise<void>((r) => (release = r)));
 	});
 	const make = () => new CardComments('a1', false, vi.fn(), new AccountBinding('u-1'));
@@ -66,7 +77,7 @@ describe('401', () => {
 		const c = make();
 		c.items = [item('c1')];
 		c.setDraft('쓰던 글');
-		m.postComment.mockResolvedValue(fail(401));
+		m.postComment.mockResolvedValue(ended());
 		await c.send();
 		expect(m.goto).toHaveBeenCalledWith('/', { replaceState: true });
 		expect(c.draft).toBe('');
@@ -78,7 +89,7 @@ describe('401', () => {
 	it('401을 받으면 열린 지우기 시트를 닫는다', async () => {
 		const c = make();
 		c.askDelete(item('c1'));
-		m.deleteComment.mockResolvedValue(fail(401));
+		m.deleteComment.mockResolvedValue(ended());
 		await c.confirmDelete();
 		expect(c.deleting).toBeNull();
 		expect(m.goto).toHaveBeenCalledTimes(1);
@@ -89,7 +100,7 @@ describe('401', () => {
 		const [a, b] = [make(), make()];
 		a.askDelete(item('c1'));
 		m.loadComments.mockResolvedValue(fail(401));
-		m.deleteComment.mockResolvedValue(fail(401));
+		m.deleteComment.mockResolvedValue(ended());
 		await Promise.all([a.load(), b.load(), a.confirmDelete()]);
 		expect(m.goto).toHaveBeenCalledTimes(1);
 		expect(m.markLoggedOut).toHaveBeenCalledTimes(1);
@@ -104,21 +115,22 @@ describe('401', () => {
 		release();
 		await Promise.resolve();
 		await Promise.resolve();
+		m.auth.status = 'in';
 		await c.load();
 		expect(m.goto).toHaveBeenCalledTimes(2);
 		release();
 	});
 
-	it('다른 탭 로그아웃(세대 그대로) 뒤 온 401은 이동한다', async () => {
+	// 로그인을 끈 쪽이 화면을 맡는다(#755): 다른 탭 로그아웃은 마당의 로그아웃 모습과 layout이 옮긴다
+	it('다른 탭 로그아웃 뒤 온 401은 아무것도 하지 않는다', async () => {
 		const c = make();
 		let answer!: (v: unknown) => void;
 		m.loadComments.mockReturnValue(new Promise((r) => (answer = r)));
 		const loading = c.load();
-		m.markLoggedOut(); // 다른 탭 로그아웃: setOut만 돌았다, 세대는 그대로
+		m.auth.status = 'out'; // 다른 탭 로그아웃: setOut만 돌았다, 세대는 그대로
 		answer(fail(401));
 		await loading;
-		expect(m.goto).toHaveBeenCalledTimes(1);
-		release();
+		expect(m.goto).not.toHaveBeenCalled();
 	});
 
 	it('다른 탭에서 다른 계정으로 바뀐 뒤(세대가 오름) 늦게 온 401은 무시한다', async () => {

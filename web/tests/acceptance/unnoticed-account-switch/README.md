@@ -15,6 +15,7 @@
 - `../x-account.ts`: 거절 규칙 하나. 로그인이 필요한 쓰기를 받는 공용 가짜 API가 모두 이것을 부른다. 머리가 없으면 전과 같다. 규칙의 시험은 `../x-account.test.ts`다.
 - `helpers.ts`의 `test`: 모든 시험의 끝에 `X-Account` 없이 나간 쓰기가 0인지 본다. W-755a와 성공 문장이 뜬 횟수도 적는다.
 - `screens.ts`의 `ROWS`: 쓰기마다 누르기 직전까지 가는 길. 새 쓰기가 계약(`openapi.json`)에 생기면 `every_write_of_the_contract_that_needs_login_has_a_row`가 실패한다. 그때 줄을 더한다.
+- `every-write`의 `NOT_CALLED_YET`: 계약에는 있지만 웹이 아직 부르지 않는 쓰기(알림 #872의 다섯). 웹 코드에 그 경로가 생기거나, 계약에서 이름이 없어지거나, `ROWS`에 줄이 생기면 `a_write_without_a_row_is_in_the_contract_and_is_not_called_by_the_web_yet`가 실패한다. 웹이 부르기 시작하면 `ROWS`에 줄을 더하고 목록에서 뺀다. 경로를 조각내어 이어 붙인 코드는 찾지 못한다.
 
 ## 이 탭이 모르는 순서 (`helpers.ts` `Order`)
 
@@ -37,6 +38,7 @@
 | 닉네임 시트는 계정이 바뀌면 닫히고 칸의 값이 사라짐. 더보기는 머문다                                        | `opened-by` `naming_sheet_closes_when_another_account_logs_in_elsewhere__…`, `refused_naming_closes_the_sheet_and_never_names_the_current_account__{more,first_address}`                                           |
 | 시즌 관리를 여는 중 계정이 바뀜                                                                             | `opened-by` `season_management_that_is_still_loading_never_shows_the_season_to_another_account`                                                                                                                    |
 | 연출 본 기록은 어긋나면 알림 없이 버림                                                                      | `opened-by` `reveal_record_of_the_previous_account_is_dropped_without_a_word`                                                                                                                                      |
+| 연출 본 기록이 `401`을 받은 뒤: 같은 계정이면 남기기가 한 번 나가고, 다른 계정이면 앞 글은 나가지 않음      | `opened-by` `answer_is_left_once_by_the_same_account_…_after_the_reveal_record_met_401__written_{before_the_401,after_the_login}`, `answer_of_the_previous_account_is_not_sent_…_after_the_reveal_record_met_401`  |
 | 기기에 남은 앞 계정의 글은 보이지 않음, 주인이 없는 글은 이어짐                                             | `opened-by` `text_of_the_previous_account_left_on_the_device_is_not_shown_to_the_current_account__{new_answer,edit}`, `text_without_an_owner_goes_on_after_the_login_and_is_left_by_the_current_account`           |
 | 45 이 탭이 A로 아는데 쿠키와 기기의 글은 B의 것. 내 답은 다시 열면 서버의 글                                | `opened-by` `text_of_the_real_account_stays_on_the_device_when_a_stale_tab_opens_the_writer__{new_answer,edit}`                                                                                                    |
 | 46 확인이 A. 내 답은 읽기가 서버의 글로 열림                                                                | `opened-by` `text_of_another_account_is_dropped_only_after_the_check_confirms_this_account__{new_answer,edit}`                                                                                                     |

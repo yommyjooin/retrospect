@@ -586,6 +586,8 @@ async def logged_in[T](
     `account_lock="none"`이면 계정 행을 잠그지도 확인하지도 않는다(문장 하나가 준다). 세션 조회와
     `work`의 문장 사이에 계정이 지워질 수 있으므로 `work`가 그 경우를 다룬다. 읽기만 하는 단계와,
     한 문장 UPDATE가 스스로 행을 잠그는 단계(`PUT /me/azit/bubbles`)가 쓴다.
+
+    `work`가 `401` 응답을 돌려주면 세션 `401`과 같은 것(쿠키 지우기 포함)으로 바꾼다.
     """
     if deps is None:
         return unavailable()
@@ -619,4 +621,7 @@ async def logged_in[T](
         return gate.unauthorized()
     if isinstance(result, _AccountChanged):
         return error(409, "account_changed")
+    # `work`가 낸 `401`(계정 행이 없어짐)도 이 요청의 출처를 따른다. 쿠키면 쿠키 지우기가 붙는다.
+    if isinstance(result, Response) and result.status_code == 401:
+        return gate.unauthorized()
     return result

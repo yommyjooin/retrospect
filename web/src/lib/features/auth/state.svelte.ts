@@ -32,6 +32,8 @@ class AuthState {
 	tabLogins = $state(0);
 	/** 다른 탭의 로그아웃·계정 삭제를 따라가 로그인 전이 된 횟수(#598). 로그인이 필요한 화면이 웹 첫 주소로 가는 데 쓴다 */
 	tabLogouts = $state(0);
+	/** 로그인을 끈 것이 사람이 누른 일이다(그 쓰기의 401, 그 쓰기가 기다리는 계정 확인, 쓰기에 앞선 판정 읽기의 401)(#755). 참이면 화면은 그 일을 한 쪽이 옮긴다 */
+	outByAction = $state(false);
 	/**
 	 * 세션 확인 실패(#609, web-client-auth.md 2-2 12): 응답 없음·5xx·20초. 로그인했는지 모른다(`status`는 `unknown` 그대로).
 	 * 화면이 "확인 중"(`unknown` + false)과 "확인 실패"(`unknown` + true)를 가른다. 401·로그인으로 `status`가 정해지면 false로 돌아간다
@@ -76,8 +78,15 @@ export const authGeneration = (): number => identityGen;
 /** 로그인 기다림이 20초를 넘겨 알림 없이 끝난 계정. 그 확인이 늦게 끝나면 그때 알린다(계약 7) */
 let unannounced: string | null = null;
 
+let writeConfirming: () => boolean = () => false;
+/** `startSession()`이 `lib/api`의 것을 건다 */
+export function setWriteConfirmingReader(fn: () => boolean): void {
+	writeConfirming = fn;
+}
+
 function setOut(): void {
 	auth.status = 'out';
+	auth.outByAction = false;
 	auth.checkFailed = false;
 	auth.userId = null;
 	auth.nickname = null;
@@ -370,7 +379,7 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 }
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
-export function markLoggedOut(): void {
+export function markLoggedOut(byAction = false): void {
 	// 이미 로그인 전이다(#755): 다시 적지 않는다. 같은 일을 또 적으면 상태 세대가 올라 도는 확인(다른 탭 로그인을 따라가는 확인)의 응답이 늦은 것으로 버려진다
 	if (auth.status === 'out') return;
 	// 받아 둔 목록(시즌 탭·다이어리·내 아지트)은 앞 계정 것이다(list-cache.ts)
@@ -380,6 +389,7 @@ export function markLoggedOut(): void {
 	identityGen += 1;
 	unannounced = null;
 	setOut();
+	auth.outByAction = byAction || writeConfirming();
 	checking = Promise.resolve();
 }
 

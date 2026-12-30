@@ -189,6 +189,9 @@ class User(Base):
     azit_bubbles: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
     )
+    # 알림 모아보기(0024, #872, contracts/notifications.md): 마지막 연 시각과 모두 지운 시각.
+    notices_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notices_cleared_through: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Season(Base):
@@ -455,6 +458,53 @@ class Comment(Base):
         Boolean, nullable=False, default=False, server_default=false()
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+# ---------------------------------------------------------------- 알림 (contracts/notifications.md)
+
+
+class CommentSeen(Base):
+    """한마디를 본 시각(0025, #872): 계정 x 내 답. 계정·답이 지워지면 함께 지워진다."""
+
+    __tablename__ = "comment_seen"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    answer_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("answers.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NoticeAnswerDismissal(Base):
+    """한마디 줄을 지운 기록(0026, #872): `through`보다 늦은 한마디가 오면 줄이 다시 생긴다."""
+
+    __tablename__ = "notice_answer_dismissals"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    answer_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("answers.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    through: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NoticeSeasonDismissal(Base):
+    """시즌 줄(지금은 공개됨)을 지운 기록(0026, #872). 되돌리기 전에는 돌아오지 않는다."""
+
+    __tablename__ = "notice_season_dismissals"
+    __table_args__ = (CheckConstraint("kind IN ('revealed')", name="kind"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    season_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(Text, primary_key=True)
+    through: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 # ---------------------------------------------------------------- 인증 (contracts/auth.md)
