@@ -1,14 +1,18 @@
 // 남긴 뒤 내 얼굴 장식의 반짝임(#871 10-10 "편지지가 열린 뒤" 표 "새 답 × 남김 성공": 15명 이하면 바로 한 번 반짝인다).
-// 움직임 줄이기면 멈춘 별이 떴다 사라진다. 나만 보기, 16명 이상에는 없다. 길이(1.5초)는 단언하지 않는다.
+// 움직임 줄이기면 멈춘 별이 떴다 사라진다. 보이는 답을 고쳐 저장하거나 다시 남긴 뒤에도 같다(03-answer.md 35줄, 119줄).
+// 나만 보는 답의 저장, 나만 보기, 16명 이상에는 없다. 길이(1.5초)는 단언하지 않는다.
 import { expect, test, type Page } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
 import { ME_BALL, ME_RING } from "../feedback-714-scene/helpers";
 import { ME, fifteenSeeds } from "../flow-03/fake-api";
 import { crowdSeeds } from "../flow-03-reveal/helpers";
 import {
+  appendText,
+  leaveAgainIn,
   leaveIn,
   paper,
   privateConfirmSheet,
+  saveIn,
   tapToEdit,
   toPrivateIn,
   toastExactly,
@@ -123,6 +127,28 @@ async function leaveNew(page: Page): Promise<void> {
   await expectYardOnly(page);
 }
 
+async function expectOneSparkle(
+  page: Page,
+  y: Yard,
+  sparkle: Sparkle,
+): Promise<void> {
+  await expect
+    .poll(async () => (await sparkle.seen()).length, {
+      message: "내 장식 둘레에 반짝임이 뜬다",
+    })
+    .toBeGreaterThan(0);
+  await letNoticesPass(page, y);
+  await expect
+    .poll(sparkle.now, { message: "반짝임이 사라진다" })
+    .toEqual([]);
+}
+async function saveEdit(page: Page): Promise<void> {
+  await line(page).click();
+  await tapToEdit(page);
+  await appendText(page, " 그리고 더");
+  await saveIn(page).click();
+}
+
 for (const [motion, reducedMotion] of [
   ["with_motion", "no-preference"],
   ["with_reduced_motion", "reduce"],
@@ -138,17 +164,34 @@ for (const [motion, reducedMotion] of [
       const y = await quietYard(page, o);
       const sparkle = await watchSparkle(page);
       await leaveNew(page);
-      await expect
-        .poll(async () => (await sparkle.seen()).length, {
-          message: "내 장식 둘레에 반짝임이 뜬다",
-        })
-        .toBeGreaterThan(0);
-      await letNoticesPass(page, y);
-      await expect
-        .poll(sparkle.now, { message: "반짝임이 사라진다" })
-        .toEqual([]);
+      await expectOneSparkle(page, y, sparkle);
     });
   }
+
+  test(`saving_an_edit_of_a_visible_answer_sparkles_my_face_and_then_stops__${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    const y = await quietYard(page, { seeds: withMine() });
+    const sparkle = await watchSparkle(page);
+    await saveEdit(page);
+    await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
+    await expectYardOnly(page);
+    await expectOneSparkle(page, y, sparkle);
+  });
+
+  test(`leaving_a_private_answer_again_sparkles_my_face_and_then_stops__${motion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    const y = await quietYard(page, { seeds: withMine(true) });
+    const sparkle = await watchSparkle(page);
+    await line(page).click();
+    await leaveAgainIn(page).click();
+    await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
+    await expectYardOnly(page);
+    await expectOneSparkle(page, y, sparkle);
+  });
 }
 
 for (const [id, people] of [
@@ -175,6 +218,16 @@ test("changing_my_answer_to_private_does_not_sparkle", async ({ page }) => {
     .click();
   await expect(toastExactly(page, "이제 나만 봐요")).toBeVisible();
   await settle(page, y.tracker);
+  await letNoticesPass(page, y);
+  expect(await sparkle.seen()).toEqual([]);
+});
+
+test("saving_an_edit_of_a_private_answer_does_not_sparkle", async ({ page }) => {
+  const y = await quietYard(page, { seeds: withMine(true) });
+  const sparkle = await watchSparkle(page);
+  await saveEdit(page);
+  await expect(toastExactly(page, "나만 보기로 저장했어요")).toBeVisible();
+  await expectYardOnly(page);
   await letNoticesPass(page, y);
   expect(await sparkle.seen()).toEqual([]);
 });

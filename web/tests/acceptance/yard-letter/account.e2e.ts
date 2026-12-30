@@ -12,6 +12,7 @@ import {
   endSessionOnServer,
   leaveButton,
   loginElsewhere,
+  loginHere,
   logoutElsewhere,
   openTabs,
   openYard,
@@ -219,6 +220,69 @@ for (const reload of [false, true]) {
     // B가 스스로 누르면 B의 빈 새 답이다
     await line(t.a).click();
     await expect(paper(t.a)).toBeEditable();
+    await expect(paper(t.a)).toHaveValue("");
+  });
+}
+
+/** A가 줄에서 글을 적고 뒤로 갔다. 글은 기기에 있다 */
+async function writeAsAAndGoBack(t: Tabs): Promise<void> {
+  await openYard(t);
+  await skipKeepsake(t.a);
+  await line(t.a).click();
+  await paper(t.a).fill(DRAFT);
+  await expect.poll(() => deviceText(t.a)).toContain(DRAFT);
+  await t.a.goBack();
+  await expectNoWriter(t.a);
+}
+
+// 로그인 전에도 쓴다(PM 판단 12-30): 지금 계정이 있고 연 계정과 다를 때만 열지 않는다
+test("forward_after_logout_in_another_tab_opens_an_empty_new_answer", async ({
+  context,
+}) => {
+  const t = await openTabs(context, season());
+  await writeAsAAndGoBack(t);
+  await logoutElsewhere(t);
+  await expect(anyLine(t.a)).toHaveCount(0);
+  await t.a.bringToFront();
+  await settle(t.a, t.tracker);
+  await goForward(t.a, t.tracker);
+  await expect(paper(t.a)).toBeEditable();
+  await expect(paper(t.a)).toHaveValue("");
+  await expectNoSheet(t.a);
+  expect(await wholeText(t.a)).not.toContain(DRAFT);
+  expect(await deviceText(t.a)).not.toContain(DRAFT);
+});
+
+for (const way of ["in_another_tab", "from_the_leave_button"] as const) {
+  test(`forward_after_the_session_ended_shows_the_text_and_another_account_gets_none_of_it__${way}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, season());
+    await writeAsAAndGoBack(t);
+    endSessionOnServer(t);
+    await realReload(t.a);
+    await expect(tree(t.a)).toBeVisible();
+    await settle(t.a, t.tracker);
+    await expectNoWriter(t.a);
+    await goForward(t.a, t.tracker);
+    await expect(paper(t.a)).toBeEditable();
+    await expect(paper(t.a)).toHaveValue(DRAFT);
+    await expectNoSheet(t.a);
+    if (way === "in_another_tab") {
+      await loginElsewhere(t, B);
+      await t.a.bringToFront();
+    } else {
+      await leaveButton(t.a).click();
+      await loginHere(t, B);
+    }
+    await expect(paper(t.a)).toHaveCount(0);
+    await expect(line(t.a)).toBeVisible();
+    await settle(t.a, t.tracker);
+    await expectNoWriter(t.a);
+    expect(await wholeText(t.a)).not.toContain(DRAFT);
+    expect(await deviceText(t.a)).not.toContain(DRAFT);
+    expect(t.world.rows.filter((r) => r.body === DRAFT)).toEqual([]);
+    await line(t.a).click();
     await expect(paper(t.a)).toHaveValue("");
   });
 }

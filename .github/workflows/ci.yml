@@ -591,7 +591,7 @@ jobs:
             grep -q "acceptance/feedback-730/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 공개 후 마당 아래 공개일 질문 봉투 줄(#871)
-          for f in account open-close place presence results waiting; do
+          for f in account open-close place presence results sparkle waiting; do
             grep -q "acceptance/yard-letter/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # #714 1b 묶음(아지트 불러오기 점·공개일 질문 말풍선 없음·목록 캐시·도착 엽서)
