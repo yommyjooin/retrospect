@@ -363,3 +363,48 @@
 ### 새로고침 뒤 다시 열린 화면을 쓴다 (acceptance-change, 12-26 #744)
 
 `03-answer.md` "글쓰기·로그인 중 새로고침": 질문 시트와 새 답 글쓰기가 다시 열린다. 그래서 새로고침 뒤에 트리를 누르지 않고 다시 열린 것을 쓴다. 지키는 것은 그대로다: `already-answered`의 `phone_path_after_reload_…`, `preview`의 `property_preview_never_shows_…`, `read-mode`의 `read_mode_shows_the_body_another_device_left_…`(시트), `new-answer`의 `new_answer_draft_survives_a_reload_…`(글쓰기). `edit-mode`의 `after_stop_editing_reload_and_reopen_…`은 내 답 읽기가 다시 열리는 것을 조건 없이 기대한다(앞 판은 화면이 그려지기 전에 `isVisible()`로 갈래를 나눠 트리를 눌렀다).
+
+## 공개 뒤 내 답 카드는 내 답 읽기로 연다 (12-27 대표 #870)
+
+대표 원문: "그리고 공개일 이후에 질문 목록에서 내 글 눌렀을 때 수정하는 화면이 아니라 읽는 화면이 나와야 함". 새 파일 `card-opens-read.e2e.ts`.
+
+| 명세 문장 | 테스트 |
+| --- | --- |
+| 07 펼침 표 "내 답 있음 × 열린 시즌": 내 답 읽기, 서버 본문, 입력칸에 포커스 없음 | `pressing_my_card_opens_read_mode_with_the_server_body_and_no_focus_in_the_text`, `pressing_my_card_with_{enter,space}_opens_read_mode_too` |
+| 03 "글쓰기 모양 셋" 내 답 읽기는 하나다(공개 전 질문 시트와 같은 화면) | `read_mode_from_my_card_is_the_same_screen_as_read_mode_from_the_question_sheet_before_reveal` |
+| 나만 보는 답 | `my_private_card_opens_read_mode_with_the_leave_again_line_and_no_save` |
+| 공개일 질문 카드도 같은 표 | `my_card_on_a_reveal_question_opens_read_mode` |
+| 한 질문에 내 답이 둘 이상 | `each_of_my_two_cards_on_one_question_opens_its_own_answer_in_read_mode` |
+| 접근 이름 "내 답, 읽기", 나만 보는 답 "나만 보는 답, 읽기", 닫힌·지난 시즌도 같다(PM 12-27) | `my_card_is_named_read_my_answer_in_an_open_season`, `my_card_on_a_reveal_question_is_named_read_my_answer`, `my_private_card_is_named_read_only_me_answer`, `my_cards_in_a_closed_season_have_the_same_names`, `../past-season-yard-293/my-answer.e2e.ts` `my_cards_are_named_like_in_an_open_season` |
+| 글 칸을 누르면 고치기, 고쳐 남기면 읽기 시트·펼친 줄·카드에 초점 | `tapping_the_text_starts_editing_and_saving_returns_to_the_unfolded_row_with_focus_on_my_card` |
+| 03 3 나가기: 바뀐 글 있음은 확인 → 내 답 읽기 → 읽기 시트 | `leaving_a_changed_edit_goes_to_read_mode_first_and_then_to_the_read_sheet` |
+| 03 3 나가기: 바뀐 글 없음은 묻지 않고 읽기 시트, 줄은 펼친 채, 초점은 그 카드(PM 12-27), 기록 칸 없음 | `{close_button,esc,browser_back}_from_{read_mode,an_unchanged_edit}_returns_to_the_unfolded_row_with_focus_on_my_card_without_asking_and_leaves_no_history_entry`, `opening_and_closing_my_card_three_times_still_needs_one_back_to_close_the_sheet` |
+| 닫힌·지난 시즌도 닫으면 줄은 펼친 채, 초점은 그 카드(PM 12-27) | `{close_button,esc,browser_back}_in_a_closed_season_returns_to_the_unfolded_row_with_focus_on_my_card`, `../past-season-yard-293/my-answer.e2e.ts` `{close_button,esc,browser_back}_returns_to_the_unfolded_row_with_focus_on_my_card` |
+| 닫힌 시즌·지난 시즌은 읽기 전용 그대로다 | `../feedback-714-w2/read-sheet-rows` `pressing_my_card_in_a_closed_season_opens_my_answer_read_only`, `read-mode` `after_reveal_closed_season_…`, `../past-season-yard-293/my-answer.e2e.ts` |
+
+acceptance-change(카드가 곧바로 고치기를 연다는 단언 → 내 답 읽기, 그 뒤 글 칸을 눌러 고치기까지 본다): `read-mode` `after_reveal_my_card_opens_my_answer_in_edit_state_…` → `after_reveal_my_card_opens_editable_read_mode_in_an_open_season`, `edit-mode` 공개 후 둘, `../feedback-714-w2/read-sheet-rows` 다섯, `../feedback-737/stay-on-sheet-after-save` `saving_an_edit_from_my_card_…`, `../hanmadi/solo` `…_opens_my_answer_edit_not_a_flip` → `…_opens_my_answer_read_mode_not_a_flip`, `../past-season-yard-293/became-past-while-open` `a_summary_after_a_saved_answer_…`(여는 길만).
+
+### 모호한 점과 PM 판단 (#870, 12-27)
+
+1. 남기지 않고 닫은 뒤(×·Esc·뒤로): 줄은 펼친 채, 초점은 그 카드.
+2. 나만 보는 답 카드의 이름: "나만 보는 답, 읽기".
+3. 닫힌 시즌·지난 시즌 카드의 이름: 열린 시즌과 같다.
+
+### 읽기 시트로 돌아온 뒤 (#870 QA, PM 판단 12-28)
+
+새 파일 `card-return.e2e.ts`. 공개 후 링크 시즌이고, 목록을 다시 받는 응답은 붙잡았다가 놓는다(시간으로 기다리지 않는다).
+
+| 명세 문장(07 "[질문] 칸: 접힌 줄과 펼침") | 테스트 |
+| --- | --- |
+| 연 답이 없어짐: 줄은 펼친 채, 그 답의 카드 없음, 초점은 줄의 머리. 목록을 다시 받아도 그대로. 다른 내 답이 남아도 같다 | `{deleting_my_only_answer_on_the_question,deleting_the_first_of_my_two_answers,deleting_the_second_of_my_two_answers,saving_an_answer_that_is_gone_404,deleting_an_answer_that_is_gone_404}_returns_to_the_unfolded_row_with_focus_on_the_row_head_even_after_the_list_reloads` |
+| 돌아온 뒤 사람이 접거나 펼친 모습이 이긴다. "공개일 연출 다시 보기"에 다녀와도 떠날 때 그대로 | `after_the_reveal_replay_{the_row_i_folded_stays_folded,the_row_i_folded_stays_folded_and_the_other_row_i_unfolded_stays_unfolded,the_row_i_left_unfolded_and_the_other_row_i_unfolded_both_stay_unfolded}` |
+| 내 답 카드를 연 적이 없어도 펼침은 떠날 때 그대로(PM 12-28) | `after_the_reveal_replay_rows_i_unfolded_by_hand_stay_as_i_left_them_without_ever_opening_my_card` |
+| 연출에서 돌아온 초점은 "공개일 연출 다시 보기" 단추(PM 12-28) | `after_the_reveal_replay_the_focus_is_on_the_replay_button_{without_ever_opening_my_card,after_closing_my_card}` |
+| 구역 접힘 기억: 공개일 질문에서 돌아와도 접은 "오늘"은 접힌 채 | `closing_my_reveal_question_answer_keeps_the_today_group_folded` |
+| 03 "남긴 뒤 가는 곳": 초점은 새 내 답 카드(앞서 읽은 카드가 아님) | `a_new_answer_after_reading_my_other_answer_gets_the_focus_on_its_own_card` |
+| 되돌리기는 돌아온 때 한 번만: 시트를 닫았다 열면 되돌릴 줄이 없다 | `closing_and_reopening_the_sheet_brings_no_row_back` |
+| 앞으로 가기로 되살린 내 답 읽기도(03 "되살리는 것은 새로고침과 뒤로·앞으로") 남기지 않고 닫으면 줄은 펼친 채, 초점은 그 카드(QA 2차) | `read_mode_reopened_by_forward_and_closed_by_{close_button,browser_back}_…`, `read_mode_of_my_second_answer_reopened_by_forward_…`, `going_forward_and_closing_again_and_again_…` |
+| 고치는 중 기록 두 칸을 한 번에 뒤로 → 나가기 확인 시트 → 내 답 읽기 → 닫기도 같다(QA 2차) | `after_jumping_back_two_entries_while_editing_and_leaving_the_edit_closing_read_mode_by_{close_button,browser_back}_…` |
+| 읽기가 어떻게 열렸든(새로고침, 마당에서 앞으로 두 번) 닫으면 그 답의 줄은 펼친 채, 초점은 그 카드. 시트를 닫았다 열면 되돌릴 줄이 없는 것은 그대로(PM 12-30) | `read_mode_of_{my_answer,my_second_answer}_reloaded_and_closed_by_{close_button,browser_back}_…`, `read_mode_reopened_by_going_forward_twice_from_the_yard_and_closed_by_{close_button,browser_back}_…` |
+| 읽기에서 기록 두 칸을 한 번에 뒤로 가 마당에 닿은 뒤 시트를 새로 열어도 되돌릴 줄이 없다(QA 3차) | `jumping_back_two_entries_from_read_mode_to_the_yard_and_opening_the_sheet_anew_brings_no_row_back` |
+| 03 "새로고침과 저장분"·"남은 고치기 저장분": 읽거나 고치던 답이 다른 기기에서 지워지고 같은 질문에 새 답이 생긴 뒤 새로고침하면, 새 답(다른 답 id)을 읽기로 연다. 옛 답을 고치던 글로 채우지 않는다. 화면이 멈추지 않는다(QA 3차). 옛 고치던 글이 기기에 남는지는 보지 않는다(명세에 없음) | `{reading,editing_with_the_text_put_back,editing_with_changed_text}_opens_the_new_answer_in_read_mode_and_closing_returns_to_its_card` |
