@@ -115,6 +115,8 @@
 | 시트를 뒤로 벗어난 뒤 로그인함을 앎 → 시즌 탭 | `history` | `late_logged_in_check_after_{0,1,2}_…`, `login_in_another_tab_after_{0,1,2}_…`, `the_otp_answer_that_arrives_after_back_after_{0,1,2}_…` |
 | 그만둔 `start` 뒤 `kakaoReturn`이 없음 | `abandoned-start` | `closing_the_sheet`, `moving_to_another_screen`, `login_in_another_tab`, `no_answer_in_20s` |
 | "정한 제안" 1의 포커스(키보드로 누른 뒤) | `abandoned-start` | `{landing,sheet}_{Enter,Space}_{start_fails_then_result,result_then_start_fails}_{phone_only,both_off}_moves_focus_to_what_came` |
+| "정한 제안" 1 "다른 곳에 있었으면 옮기지 않는다"(떠나는 중에 옮긴 포커스) | `abandoned-start` | `{landing,sheet}_{start_fails_then_result,result_then_start_fails}_{phone_only,both_off,both_on}_keeps_the_moved_focus` |
+| "코드로 들어가기"를 누름 → 코드 화면에 머문다(확인 실패 뒤 번호 버튼의 다시 확인) | `check-pending` | `a_late_logged_in_recheck_keeps_the_code_and_back_goes_to_the_season_tab`, `a_late_{unauthorized,status_503,cut}_recheck_keeps_the_code_without_a_sheet` |
 | 사람·종이·우체통·달·달력·반짝임은 잘리지 않음 | `picture-edges` | `nothing_but_the_background_is_cut_at_{폭}x{높이}` 아홉 크기 |
 
 - `picture-edges`는 그림 버튼 안의 캔버스 하나를 2D로 읽는다. 캔버스의 한 픽셀이 그림의 한 칸이라고 본다. 양 끝 열에 나오는 색은 하늘과 땅이다. 다섯 칸보다 작은 덩어리는 작은 별과 풀이다.
@@ -143,7 +145,7 @@
 3. Playwright의 Chromium은 앞 화면 되살리기를 끈다. 14는 `pageshow` 사건으로만 본다. 실제 휴대폰에서 한 번 확인해야 한다.
 4. "떠나는 중 모양"의 생김새는 정해지지 않았다. 버튼이 하나 있고 다시 눌러도 요청이 하나인 것만 본다.
 5. 그림 버튼의 높이로 그림 자리를 본다. 그림이 보이는 가장 낮은 화면에서 버튼이 184px 이상 186px 미만이어야 한다. 버튼이 그림보다 크거나 작게 잡히는 구현이면 여기서 실패한다.
-6. 37의 "저장소를 막은 브라우저"에는 `window.localStorage`를 읽는 것부터 오류인 것이 있다. 지금 앱은 거기서 시작하지 못한다(세션 확인도 나가지 않는다). `storage_access_throws_…`가 본다.
+6. 37의 "저장소를 막은 브라우저"에는 `window.localStorage`를 읽는 것부터 오류인 것이 있다. 구현 전 앱은 거기서 시작하지 못했다. 지금은 `platform/web/safe-store.ts`가 막아 앱이 시작하고, `storage_access_throws_…`가 통과한다.
 
 7. 시트가 열린 채 새로고침한 뒤의 기록은 #908이 정한다(PM 12-30). 여기서 보지 않는다.
 8. 앞으로 가기로 시트가 다시 열리는 것은 778e6e48의 동작이고 명세에 없다. `history`는 다시 열린다고 본다. 앞으로 갈 칸을 없애는 구현이면 이 시험을 고쳐야 한다.

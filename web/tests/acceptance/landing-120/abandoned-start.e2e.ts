@@ -1,11 +1,12 @@
 // 카카오를 눌렀지만 떠나지 않은 뒤(#906 QA): 그만둔 start의 돌아갈 곳, 키보드 누름 뒤의 포커스.
 // 명세: docs/design/flows/landing-120.md "정한 제안" 1, "기다림 표", 수용 기준 5·9–12·15, docs/architecture/web-client.md 탭 저장 키 `kakaoReturn`.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BOTH_ON, METHODS, expectParts, ok, type Methods } from '../auth-methods/helpers';
 import { clickAppLink } from '../analytics/helpers';
 import { installApi, type FakeApi, type Gate } from '../flow-01c/fake-api';
 import {
 	YARD_PATH,
+	codeLink,
 	dialog,
 	expectSeasonTab,
 	phoneLoginFromLanding,
@@ -144,4 +145,39 @@ test.describe('focus after pressing kakao with the keyboard', () => {
 		await expectParts(LANDING.parts(page), BOTH_ON, '결과 뒤');
 		await expect(LANDING.parts(page).phone, '카카오가 남으면 번호로 옮기지 않는다').not.toBeFocused();
 	});
+});
+
+// 떠나는 중에 사람이 옮긴 포커스는 사람의 것이다. 카카오가 없어져도 데려가지 않는다("정한 제안" 1)
+test.describe('focus moved elsewhere while leaving stays there', () => {
+	const elsewhere = (page: Page, place: Place): Locator =>
+		place.id === 'landing' ? codeLink(page) : sheetClose(dialog(page));
+
+	for (const place of PLACES) {
+		for (const [id, m] of [['phone_only', PHONE_ONLY], ['both_off', BOTH_OFF], ['both_on', BOTH_ON]] as const) {
+			for (const order of ['start_fails_then_result', 'result_then_start_fails'] as const) {
+				test(`${place.id}_${order}_${id}_keeps_the_moved_focus`, async ({ page }) => {
+					const api = await installApi(page);
+					const methods = api.hold(METHODS);
+					const { start } = await leaving(page, place, api, 'Enter');
+					const other = elsewhere(page, place);
+					await other.focus();
+					await expect(other, '떠나는 중에 옮김').toBeFocused();
+					const fail = () => releaseAndDrain(page, '/auth/kakao/start', () => start.release(UNAVAILABLE));
+					const result = () => releaseAndDrain(page, '/auth/methods', () => methods.release(ok(m)));
+					if (order === 'start_fails_then_result') {
+						await fail();
+						await expect(place.failed(page)).toBeVisible();
+						await expect(other, '실패 뒤').toBeFocused();
+						await result();
+					} else {
+						await result();
+						await expect(other, '결과 뒤').toBeFocused();
+						await fail();
+					}
+					await expectFailedWith(page, place, m, '끝');
+					await expect(other, '끝').toBeFocused();
+				});
+			}
+		}
+	}
 });

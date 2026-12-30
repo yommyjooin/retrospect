@@ -220,6 +220,52 @@ test.describe('a check that ends logged in', () => {
 	});
 });
 
+// 앞 확인이 실패해 번호 버튼이 세션을 다시 확인하는 동안 코드 화면을 열었다. 늦은 끝이 코드 화면을 빼앗지 않는다
+test.describe('code screen opened while the phone button checks the session again', () => {
+	async function openCodeDuringRecheck(page: Page): Promise<Gate> {
+		const api = await installApi(page, { loggedIn: true });
+		api.on(METHODS, () => ok(BOTH_ON));
+		api.on(ME, () => UNAVAILABLE);
+		await page.goto('/');
+		await expect.poll(() => api.callsTo(ME).length).toBe(1);
+		await expectFirstScreen(page);
+		await expectParts(LANDING.parts(page), BOTH_ON, '확인 실패 뒤');
+		await drain(page);
+		const recheck = api.hold(ME);
+		await phoneLogin(page).click();
+		await expect.poll(() => recheck.held, '세션을 다시 확인한다').toBe(1);
+		await codeLink(page).click();
+		await codeField(page).pressSequentially('7K3M');
+		return recheck;
+	}
+
+	async function expectCodeKept(page: Page): Promise<void> {
+		await expect(codeField(page)).toBeVisible();
+		await expect(codeField(page)).toHaveValue('7K3M');
+		await expect(dialog(page)).toHaveCount(0);
+		expect(pathOf(page)).toBe('/');
+	}
+
+	test('a_late_logged_in_recheck_keeps_the_code_and_back_goes_to_the_season_tab', async ({ page }) => {
+		const recheck = await openCodeDuringRecheck(page);
+		await releaseAndDrain(page, '/me/profile', () => recheck.release());
+		await expectCodeKept(page);
+		await expect(anyStatusText(page)).toHaveCount(0);
+		await backButton(page).click();
+		await expectSeasonTab(page);
+	});
+
+	for (const { id, reply } of ENDS) {
+		test(`a_late_${id}_recheck_keeps_the_code_without_a_sheet`, async ({ page }) => {
+			const recheck = await openCodeDuringRecheck(page);
+			await releaseAndDrain(page, '/auth/me', () => recheck.release(reply));
+			await expectCodeKept(page);
+			await backButton(page).click();
+			await expectFirstScreen(page);
+		});
+	}
+});
+
 test('a_late_401_after_phone_login_in_the_sheet_is_dropped_with_one_toast', async ({ page }) => {
 	const { api, me } = await openWhileChecking(page, { isNewUser: false });
 	await phoneLoginFromLanding(page, api);
