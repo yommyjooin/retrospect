@@ -285,15 +285,50 @@ body.wide{padding:0;display:block}body.wide .panel{display:none}body.wide .phone
 .edit{flex:none;width:48px;height:48px;margin-right:-10px;display:grid;place-items:center;color:var(--sub)}
 .pick{height:78%}.pick .sc{padding-bottom:16px}.pq.pp{display:flex;align-items:center;gap:12px}.pq.pp[aria-current]{display:flex}.qpick>span.face{flex:none;display:grid;-webkit-line-clamp:none;overflow:visible}
 .nm span{flex-wrap:wrap}
+/* ── 1230-2: 모아 읽기 밀도, 얼굴 줄, 공개일 질문 ── */
+.g .hd{min-height:48px}.ql{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 8px;font:700 var(--fs-2)/var(--lh-ui) var(--f-body);flex:none}.ql svg{flex:none}.sp2{flex:1}
+.g .hd{flex-wrap:wrap}
+.g .sc{border-top:1px solid var(--hair)}
+.qh{font:700 var(--fs-4)/1.45 var(--f-body);padding:10px 0 4px}
+.fsw{position:sticky;top:0;z-index:3;display:flex;background:var(--paper);margin:0 -20px;padding:0 8px 0 14px;border-bottom:1px solid var(--hair)}
+.fs{flex:1;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none}
+.fb{position:relative;flex:none;width:48px;height:52px;display:grid;place-items:center}
+.fb .face{width:36px;height:36px;font-size:14px;border-width:1px}.fb .face.me{box-shadow:0 0 0 2px var(--gold)}
+.fb[aria-pressed=true] .face{outline:2px solid var(--ink);outline-offset:2px;border-width:2px}
+.fb .ck{display:none;position:absolute;right:2px;bottom:3px;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--paper);place-items:center}
+.fb[aria-pressed=true] .ck{display:grid}
+.fn{flex:none;min-width:48px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:var(--t-meta);border-left:1px solid var(--hair);padding-left:4px}
+.fl{display:flex;align-items:center;gap:8px;min-height:48px}.fl span{flex:1;min-width:0;font:var(--t-note)}.fl button{min-height:48px;min-width:48px;font:700 var(--fs-2)/var(--lh-ui) var(--f-body);text-decoration:underline;text-underline-offset:3px;flex:none}
+.g .ans{padding:2px 0 8px}
+.g .ans .who{gap:10px;min-height:48px}.g .ans .face{width:32px;height:32px;font-size:13px;border-width:1px}.g .ans .face.me{box-shadow:0 0 0 2px var(--gold)}
+.g .ans .nm{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px}.g .ans .nm b{font:700 var(--fs-2)/var(--lh-ui) var(--f-body)}
+.g .ans .chv{width:14px;height:14px}
+.g .ans .txt{font:400 var(--fs-3)/var(--lh-body) var(--f-body);margin-top:0}
+.g .slot{min-height:52px;margin:8px 0 2px;padding:2px 14px 2px 10px}.g .slot .face{width:32px;height:32px;font-size:13px}
+.g .empty .link{padding:0}
+.nr.p.only{border-top:0}
+.fq h2{font:700 var(--fs-3)/1.45 var(--f-body)}
+.hd .zone:empty{display:block}
+.shf{display:flex;gap:12px;padding:8px var(--pad) 20px;border-top:1px solid var(--hair)}.shf .btn{flex:1;text-align:center;height:52px}
+.pq.pp span:not(.face){flex:1}.box{width:24px;height:24px;border:1px solid var(--ink);border-radius:6px;display:grid;place-items:center;flex:none}
+.pq[aria-checked=true] .box{background:var(--ink);color:var(--paper)}
+.envs{flex:none;padding:0 var(--pad) 16px;display:flex;flex-direction:column;gap:8px}
+.env{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;background:var(--paper);color:var(--ink);--focus:var(--link);border:1px solid var(--ink);border-radius:12px}
+.env svg{flex:none}.env span{flex:1;min-width:0}.env small{display:block;font:var(--t-meta);color:var(--meta)}.env b{display:block;font:700 var(--fs-2)/var(--lh-ui) var(--f-body)}
+.rv{padding:0 var(--pad)}.rcard{background:var(--paper);color:var(--ink);--focus:var(--link);border:1px solid var(--ink);border-radius:12px;padding:12px 16px 4px}
+.rcard small{font:var(--t-meta);color:var(--meta)}.rcard h2{font:700 var(--fs-3)/var(--lh-ui) var(--f-body);margin-top:4px}.rcard .link{padding:0}
+.shf .btn,.ctas .btn{height:auto;min-height:52px;padding:8px;line-height:var(--lh-ui)}
+.col:has(>.shead){overflow-y:auto}.col:has(>.shead)>*{flex-shrink:0}.col:has(>.shead)>.scene{flex:1 0 400px}
+
 </style></head><body>
-<aside class="panel"><details id="pn"><summary aria-label="다른 상황 골라 보기">골라 보기</summary><div class="in"><h1>다듬은 안</h1><p>언제나 질문의 모든 답을 먼저 보여 준다. "한 통씩"이나 답을 누르면 하나씩 읽는다.</p><h2>이럴 때는 어떻게 보일까</h2><a href="#">트리 마당에서 시작</a><a href="#start=reveal">크리스마스 날, 막 열렸을 때</a><a href="#start=sheet">트리를 눌렀을 때</a><a href="#start=q">질문 하나를 눌렀을 때</a><a href="#start=noti">"내 답에 한마디가 왔어요" 알림을 눌렀을 때</a><a href="#start=q&n=18">함께한 사람이 16명 넘을 때</a><a href="#start=q&n=1">답이 하나뿐일 때</a><a href="#start=q&q=r1">아무도 답하지 않은 질문</a><a href="#start=q&q=q4">내가 아직 안 쓴 질문</a><a href="#start=q&q=q3">내 답을 나만 보기로 둔 질문</a><a href="#start=sheet&closed=1">끝난 시즌(읽기와 한마디만)</a><a href="?wide=1&start=q">컴퓨터 큰 화면에서</a></div></details></aside>
+<aside class="panel"><details id="pn"><summary aria-label="다른 상황 골라 보기">골라 보기</summary><div class="in"><h1>다듬은 안</h1><p>언제나 질문의 모든 답을 먼저 보여 준다. "한 통씩"이나 답을 누르면 하나씩 읽는다.</p><h2>이럴 때는 어떻게 보일까</h2><a href="#">트리 마당에서 시작</a><a href="#start=reveal">크리스마스 날, 막 열렸을 때</a><a href="#start=sheet">트리를 눌렀을 때</a><a href="#start=q">질문 하나를 눌렀을 때</a><a href="#start=noti">"내 답에 한마디가 왔어요" 알림을 눌렀을 때</a><a href="#start=q&n=3">함께한 사람 3명</a><a href="#start=q&n=16">함께한 사람 16명</a><a href="#start=q&n=40">함께한 사람 40명</a><a href="#start=q&n=1">답이 하나뿐일 때</a><a href="#start=q&q=r1">아무도 답하지 않은 질문</a><a href="#start=q&q=q4">내가 아직 안 쓴 질문</a><a href="#start=q&q=q3">내 답을 나만 보기로 둔 질문</a><a href="#start=sheet&closed=1">끝난 시즌(읽기와 한마디만)</a><a href="?wide=1&start=q">컴퓨터 큰 화면에서</a></div></details></aside>
 <main class="phone theme-night"><div class="col" id="col"></div></main>
 <script>
 const V='a';
 const P=new URLSearchParams(location.hash.slice(1)), N=+(P.get('n')||7), CLOSED=P.get('closed')==='1';
 const COL=['#BDEFCE','#BDDAEF','#EFBDCE','#FAE89E','#D5BDEF','#EFCFBD','#BDEFE9','#E3D2BF'];
 const ME='털실';
-const ALL=['털실','눈오리','솔방울','귤껍질','모과','별사탕','호두','보리','단추','양초','리본','장갑','종이배','유자','썰매','도토리','겨울새','구슬'];
+const ALL=['털실','눈오리','솔방울','귤껍질','모과','별사탕','호두','보리','단추','양초','리본','장갑','종이배','유자','썰매','도토리','겨울새','구슬','노을','파도','조약돌','버섯','연필','우산','참새','고래','수첩','라디오','풍선','담요','호박','별똥','머그','책갈피','나침반','등불','사과','은행잎','자두','솜사탕'];
 const PEOPLE=ALL.slice(0,N===1?2:N);
 const QS=[
 {id:'q1',zone:'지난날',t:'올해 가장 기뻤던 순간은 무엇인가요?'},
@@ -331,7 +366,7 @@ const nameOf=p=>p+(p===ME?'(나)':'');
 const lock=a=>a.priv?'<span>나만 보기</span>':'';
 if(P.get('qs')==='1')QS.splice(1);
 const S=()=>history.state||{v:'yard'};
-let ptab='q', pos={}, open={}, draft={}, kb=false, after=null, dir=0, seg='q';
+let sel=new Set(), fsx=0, pos={}, open={}, draft={}, kb=false, after=null, dir=0, seg='q';
 const key=s=>s.v+(s.q||'')+(s.p||'')+(s.src||'');
 function keep(){const e=$('sc');if(e)pos[key(S())]=e.scrollTop}
 function push(s){keep();history.pushState({...s,d:(S().d||0)+1},'');kb=false;render()}
@@ -364,29 +399,27 @@ function card(a,mode,person){
  +(long?`<button class="more-t" data-a="more" data-id="${a.id}" aria-expanded="${!cl}">${cl?'이어 읽기':'접기'}</button>`:'')
  +(cm.length?`<button class="prev" ${me?`data-a="mine"`:`data-a="letter"`} data-id="${a.id}" data-cm="1" aria-label="${me?'내 답':a.p+'의 답'}에 달린 한마디 보기. ${cm[0].p}, ${esc(cm[0].t)}">${BUB}<span><b>${cm[0].p}</b>${esc(cm[0].t)}</span></button>`:'')+`</article>`;
 }
+function strip(){const ps=people();return `<div class="fsw"><div class="fs" id="fs" role="group" aria-label="사람 골라 보기">${ps.map(p=>`<button class="fb" data-a="f" data-p="${p}" aria-pressed="${sel.has(p)}" aria-label="${nameOf(p)}">${face(p)}<i class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M7 1h1v1H7zM6 2h2v1H6zM5 3h2v1H5zM0 4h2v1H0zM4 4h2v1H4zM1 5h4v1H1zM2 6h2v1H2z" fill="currentColor"/></svg></i></button>`).join('')}</div><button class="fn" data-a="who" aria-haspopup="dialog" aria-label="이름으로 고르기"><svg width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 0h2v3H1zM0 4h4v3H0zM5 1h2v2H5zM5 4h3v3H5z" fill="currentColor"/></svg><span>이름</span></button></div>`+(sel.size?`<div class="fl"><span role="status">${[...sel].map(nameOf).join(', ')}의 답만</span><button data-a="clear">모두 보기</button></div>`:'')}
 function gathered(s){
- const person=s.v==='person', list=person?pAns(s.p):qAns(s.q), i=person?people().indexOf(s.p):qi(s.q);
- const mine=!person&&list.some(a=>a.p===ME);
- let h=`<div class="paperv"><div class="hd">${hb(s.rit?'그만 읽기':'뒤로',s.rit?'quit':'back')}<span class="zone">${person?'':Q(s.q).zone}</span>`
- +((V!=='c'&&!s.rit&&list.some(a=>!a.priv))?`<button class="open-l" data-a="ones"><svg class="" width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 1h8v1H0zM0 2h1v4H0zM7 2h1v4H7zM1 2h1v1H1zM6 2h1v1H6zM2 3h1v1H2zM5 3h1v1H5zM3 4h2v1H3zM0 6h8v1H0z" fill="currentColor"/></svg>편지로 읽기</button>`:'')+`</div>`;
- h+=person?`<div class="qt"><button class="qpick" data-a="pick" aria-haspopup="dialog">${face(s.p)}<span>${nameOf(s.p)}의 답</span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor"/></svg><em class="sr">질문이나 사람 고르기</em></button></div>`:(QS.length>1||people().length>1?`<div class="qt"><button class="qpick" data-a="pick" aria-haspopup="dialog"><span>${esc(Q(s.q).t)}</span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor"/></svg><em class="sr">질문이나 사람 고르기</em></button></div>`:`<div class="qt"><h2 class="qone">${esc(Q(s.q).t)}</h2></div>`);
- const slot=!person&&!mine&&writable()?`<button class="slot" data-a="write">${face(ME)}<span>내 답 쓰기</span><svg class="" width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M6 0h2v1H6zM5 1h3v1H5zM4 2h3v1H4zM3 3h3v1H3zM2 4h3v1H2zM1 5h3v1H1zM1 6h2v1H1zM0 7h1v1H0z" fill="currentColor"/></svg></button>`:'';
- h+=`<div class="sc" id="sc" tabindex="0">`+slot+list.map(a=>card(a,'q',person)).join('');
- if(!list.length)h+=`<p class="empty">아직 남겨 둔 답이 없어요.</p>`;
+ const all=qAns(s.q), list=flt(all), i=qi(s.q);
+ const mine=all.some(a=>a.p===ME);
+ let h=`<div class="paperv g"><div class="hd">${hb(s.rit?'그만 읽기':'뒤로',s.rit?'quit':'back')}${QS.length>1&&!s.rit?`<button class="ql" data-a="pick" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 1h1v1H0zM2 1h6v1H2zM0 4h1v1H0zM2 4h6v1H2zM0 7h1v1H0zM2 7h6v1H2z" fill="currentColor"/></svg>질문 목록</button>`:''}<span class="sp2"></span>`
+ +((!s.rit&&list.some(a=>!a.priv))?`<button class="open-l" data-a="ones"><svg width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 1h8v1H0zM0 2h1v4H0zM7 2h1v4H7zM1 2h1v1H1zM6 2h1v1H6zM2 3h1v1H2zM5 3h1v1H5zM3 4h2v1H3zM0 6h8v1H0z" fill="currentColor"/></svg>편지로 읽기</button>`:'')+`</div>`;
+ const slot=!mine&&writable()&&(!sel.size||sel.has(ME))?`<button class="slot" data-a="write">${face(ME)}<span>내 답 쓰기</span><svg class="" width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M6 0h2v1H6zM5 1h3v1H5zM4 2h3v1H4zM3 3h3v1H3zM2 4h3v1H2zM1 5h3v1H1zM1 6h2v1H1zM0 7h1v1H0z" fill="currentColor"/></svg></button>`:'';
+ h+=`<div class="sc" id="sc" tabindex="0"><h2 class="qh">${esc(Q(s.q).t)}</h2>`+(people().length>1?strip():'')+slot+list.map(a=>card(a,'q')).join('');
+ if(!list.length)h+=sel.size?`<div class="empty">여기에는 보여 줄 답이 없어요.<br><button class="link" data-a="clear">모두 보기</button></div>`:`<p class="empty">아직 남겨 둔 답이 없어요.</p>`;
  if(writable())h+=`<div class="more"><button class="link" data-a="reload">새 답 불러오기</button></div>`;
  h+=`</div>`;
- const ppl=people();
  if(s.rit){h=h.replace(/<\/div>$/,'');h+=`</div><div class="ft"><button class="btn" data-a="rprev">‹ 앞 장</button><button class="btn" data-a="rnext">${qi(s.q)<QS.length-1?'다음 질문 ›':'트리로 가기'}</button></div></div>`;return h}
  const step=(act,attr,label,text,cls)=>`<button class="nx ${cls||''}" data-a="${act}" ${attr}><span>${text?`<small>${label}</small><b>${text}</b>`:cls==='back'?`<small>${label}</small>`:`<b>${label}</b>`}</span><i aria-hidden="true">›</i></button>`;
- let nav='';
- if(person){const pr=(cls,p,label)=>`<button class="nr ${cls}" data-a="pp" data-p="${p}"><span><small>${label}</small><b>${p}</b></span>${cls?'':'<svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg>'}</button>`;
-  nav+='<div class="pair">'+(i<ppl.length-1?pr('',ppl[i+1],'다음 사람'):`<button class="nr" data-a="yard"><span><b>트리로 가기</b></span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg></button>`)+(i>0?pr('p',ppl[i-1],'앞 사람'):'')+'</div>'}
- else{const row=(cls,q,label)=>`<button class="nr ${cls}" data-a="qq" data-q="${q.id}"><span><small>${label}</small><b>${esc(q.t)}</b></span>${cls?'':'<svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg>'}</button>`;
-  nav+='<div class="pair">'+(i<QS.length-1?row('',QS[i+1],'다음 질문'):`<button class="nr" data-a="yard"><span><b>트리로 가기</b></span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg></button>`)+(i>0?row('p',QS[i-1],'앞 질문'):'')+'</div>'}
- return h.replace(/<\/div>$/,`<nav class="nxs" aria-label="${person?'다른 사람':'다른 질문'}">${nav}</nav></div></div>`);
+ const row=(cls,q,label)=>`<button class="nr ${cls}" data-a="qq" data-q="${q.id}"><span><small>${label}</small><b>${esc(q.t)}</b></span>${cls?'':'<svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg>'}</button>`;
+ const nav=(i<QS.length-1?row('',QS[i+1],'다음 질문'):'')+(i>0?row(i<QS.length-1?'p':'p only',QS[i-1],'앞 질문'):'');
+ return nav?h.replace(/<\/div>$/,`<nav class="nxs" aria-label="다른 질문"><div class="pair">${nav}</div></nav></div></div>`):h;
 }
 /* 한 통 */
-const deck=s=>s.src==='mine'?[byId(s.id)]:(s.src==='p'?pAns(s.p):qAns(s.q)).filter(a=>!a.priv);
+const flt=l=>sel.size?l.filter(a=>sel.has(a.p)):l;
+const deck=s=>s.src==='mine'?[byId(s.id)]:flt(qAns(s.q)).filter(a=>!a.priv);
+const qs1=()=>QS.filter(q=>q.id!=='r1'), rq=()=>QS.filter(q=>q.id==='r1');
 function cmList(a){
  const l=C[a.id]||[], mineA=a.p===ME;
  let h=l.filter(c=>!c.hid).map(c=>{const i=l.indexOf(c);return `<div class="cm">${face(c.p,'sm')}<div><b>${nameOf(c.p)}</b><p>${esc(c.t)}</p><small>${c.d}</small></div>${c.p===ME?`<button class="link" data-a="del" data-id="${a.id}" data-i="${i}" aria-label="내 한마디 지우기">지우기</button>`:mineA?`<button class="link" data-a="hide" data-id="${a.id}" data-i="${i}" aria-label="${c.p}의 한마디 숨기기">숨기기</button>`:''}</div>`}).join('');
@@ -406,9 +439,9 @@ function letter(s){
  const arrow=(d,label,off)=>`<button class="rbtn" data-a="step" data-d="${d}" aria-label="${label}" ${off?'disabled':''}><svg width="22" height="22" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="${d<0?'M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z':'M1 4h7v1H1zM6 3h1v1H6zM5 2h1v1H5zM4 1h1v1H4zM6 5h1v1H6zM5 6h1v1H5zM4 7h1v1H4z'}" fill="currentColor"/></svg></button>`;
  const enter=dir?'enter':'';
  let leaf;
- if(s.end) leaf=`<article class="leaf endl ${enter}" style="--dx:${dir*40}px" aria-label="이 질문의 끝"><div class="in-sc" id="sc"><h3>이 질문의 답은 여기까지예요</h3>${k<QS.length-1?`<p class="nq">${esc(QS[k+1].t)}</p><button class="btn primary" data-a="endq" data-q="${QS[k+1].id}">다음 질문</button>`:'<button class="btn primary" data-a="yard">트리로 가기</button>'}</div></article>`;
+ if(s.end) leaf=`<article class="leaf endl ${enter}" style="--dx:${dir*40}px" aria-label="이 질문의 끝"><div class="in-sc" id="sc"><h3>이 질문의 답은 여기까지예요</h3>${k<QS.length-1?`<p class="nq">${esc(QS[k+1].t)}</p><button class="btn primary" data-a="endq" data-q="${QS[k+1].id}">다음 질문</button>`:`<p class="nq">${esc(QS[k-1]?QS[k-1].t:'')}</p><button class="btn paper" data-a="endq" data-q="${QS[k-1]?QS[k-1].id:a.q}">앞 질문</button>`}</div></article>`;
  else leaf=`<article class="leaf ${enter}" style="--dx:${dir*40}px" aria-label="${a.p}의 답"><div class="in-sc" id="sc" tabindex="0"><div class="who">${face(a.p)}<span class="nm"><b>${nameOf(a.p)}</b><span>${a.date} ${lock(a)}</span></span>${mine&&writable()?`<button class="edit" data-a="edit" data-id="${a.id}" aria-label="내 답 고치기"><svg class="" width="16" height="16" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M6 0h2v1H6zM5 1h3v1H5zM4 2h3v1H4zM3 3h3v1H3zM2 4h3v1H2zM1 5h3v1H1zM1 6h2v1H1zM0 7h1v1H0z" fill="currentColor"/></svg></button>`:''}</div>${mine&&writable()?`<button class="txt" style="width:100%;min-height:48px;display:block" data-a="edit" data-id="${a.id}" aria-label="내 답. 눌러서 고칠 수 있어요. ${esc(a.text)}">${esc(a.text)}</button>`:`<p class="txt">${esc(a.text)}</p>`}<div class="cmh">${a.priv?'<p class="hint">나만 보는 답이에요. 여기 적은 한마디도 나만 봐요.</p>':''}${cmList(a)}</div></div></article>`;
- return `<div class="flip"><div class="hd">${hb(s.rit?'그만 읽기':(s.src==='mine'?'뒤로':'모아 읽기로'),s.rit?'quit':'back')}<span class="zone">${Q(a.q).zone}</span><span class="sp"></span></div><div class="fq"><button data-a="qt" class="${open.qt?'open':''}" aria-expanded="${!!open.qt}">${esc(Q(a.q).t)}</button></div>
+ return `<div class="flip"><div class="hd">${hb(s.rit?'그만 읽기':(s.src==='mine'?'뒤로':'모아 읽기로'),s.rit?'quit':'back')}<span class="zone"></span><span class="sp"></span></div><div class="fq"><h2>${esc(Q(a.q).t)}</h2></div>
  <div class="stage" aria-live="polite">${leaf}</div>${s.end?'':composer(a,false)}${one?'':`<div class="fnav">${arrow(-1,'앞 답',!s.end&&i===0)}${arrow(1,i===list.length-1?'질문 끝':'다음 답',!!s.end)}</div>`}</div>`;
 }
 function cover(s){const q=Q(s.q),k=qi(s.q);
@@ -418,17 +451,16 @@ function yard(extra){
  const ps=people().slice(0,8);
  const at=[[50,20],[38,36],[61,42],[30,56],[52,60],[72,70],[22,80],[46,82]];
  return `<div class="shead"><h1>크리스마스 트리</h1><span class="chipx">공개 완료</span></div><div class="scene"><button class="treebtn" data-a="tree" aria-label="트리, 모두의 답 보기"><i></i></button><div class="treebtn" style="pointer-events:none">${ps.map((p,i)=>`<button class="orn" style="left:calc(${at[i][0]}% - 24px);top:calc(${at[i][1]}% - 24px);pointer-events:auto" data-a="orn" data-p="${p}" aria-label="${nameOf(p)}">${face(p)}</button>`).join('')}${open.tag?`<button class="tag" style="left:50%;top:-8px;pointer-events:auto" data-a="person" data-p="${open.tag}">${open.tag}의 답 읽기 ›</button>`:''}</div></div>
- <p class="say">트리를 누르면 모두의 답을 볼 수 있어요</p><div style="height:24px"></div>`;
+ <p class="say">트리를 누르면 모두의 답을 볼 수 있어요</p><div class="envs">${rcard()}</div>`;
 }
+const ENV='<svg width="24" height="24" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M0 1h8v1H0zM0 2h1v4H0zM7 2h1v4H7zM1 2h1v1H1zM6 2h1v1H6zM2 3h1v1H2zM5 3h1v1H5zM3 4h2v1H3zM0 6h8v1H0z" fill="currentColor"/></svg>';
+function rcard(){return rq().map(q=>`<button class="env" data-a="q" data-q="${q.id}">${ENV}<span><small>공개일 질문</small><b>${esc(q.t)}</b></span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg></button>`).join('')}
 function reveal(){
- const b={a:`<button class="btn primary" data-a="first">첫 질문부터 읽기</button>`,
-  b:`<button class="btn primary" data-a="ritual">한 통씩 넘겨 읽기</button>`,
-  c:`<button class="btn primary" data-a="first">질문별로 모아 읽기</button><button class="btn paper" data-a="byperson">사람별로 한 통씩 읽기</button>`}[V];
- return `<div class="shead" style="margin-top:48px"><h1>12월 25일, 공개됐어요</h1></div><div class="scene"><div class="treebtn" aria-hidden="true"><i></i></div></div><div class="ctas">${b}<button class="btn ghost" data-a="yard">나중에 트리에서 골라 읽을게요</button></div>`;
+ return `<div class="shead" style="margin-top:24px"><h1>12월 25일, 공개됐어요</h1></div><div class="scene"><div class="treebtn" aria-hidden="true"><i></i></div></div>${rq().length?`<div class="rv"><article class="rcard"><small>읽고 나서 적어 보는 질문이 하나 있어요</small><h2>${esc(rq()[0].t)}</h2>${writable()?'<button class="link" data-a="write1">지금 적기</button>':''}</article></div>`:''}<div class="ctas"><button class="btn primary" data-a="first">첫 질문부터 읽기</button><button class="btn ghost" data-a="yard">나중에 트리에서 골라 읽을게요</button></div>`;
 }
 function sheet(){
  let body='';
- if(seg==='q'){let z='';QS.forEach(q=>{if(q.zone!==z){z=q.zone;body+=`<h3 class="zh">${z}</h3>`}const ps=qAns(q.id);
+ if(seg==='q'){let z='';[...rq(),...qs1()].forEach(q=>{if(q.zone!==z){z=q.zone;body+=`<h3 class="zh">${z}</h3>`}const ps=qAns(q.id);
    body+=`<button class="qrow" data-a="q" data-q="${q.id}" aria-label="${q.t}${ps.some(a=>a.p===ME)?', 내 답 있음':''}"><span class="l"><b>${esc(q.t)}</b>${ps.length?`<span class="stack" aria-hidden="true">${ps.slice(0,ps.length>6?5:6).map(a=>face(a.p,'sm')).join('')}${ps.length>6?`<span class="face sm plus">+${ps.length-5}</span>`:''}</span>`:''}</span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg></button>`})}
  else body=people().map(p=>`<button class="qrow" data-a="person" data-p="${p}">${face(p)}<span class="l"><b>${nameOf(p)}</b></span><svg class="chv" width="18" height="18" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"><path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor"/></svg></button>`).join('');
  return `<div class="dim"><div class="bsheet read" role="dialog" aria-modal="true" aria-label="답 읽기"><div class="shh"><h2>${V==='c'?'무엇부터 읽을까요':'질문별로 읽기'}</h2><button class="ib" data-a="back" aria-label="닫기">×</button></div>
@@ -444,21 +476,22 @@ function writeView(s){
 }
 function render(){
  const s=S(), col=$('col'); let h='';shown=s;
- const under=s.cm||s.pick?{...s,cm:null,pick:null}:s;
+ const under=s.cm||s.pick||s.who?{...s,cm:null,pick:null,who:null}:s;
  if(under.v==='yard')h=yard();
  else if(under.v==='reveal')h=reveal();
  else if(under.v==='sheet')h=yard()+sheet();
- else if(under.v==='q'||under.v==='person')h=gathered(under);
+ else if(under.v==='q')h=gathered(under);
  else if(under.v==='letter')h=letter(under);
  else if(under.v==='cover')h=cover(under);
  else if(under.v==='write')h=writeView(under);
  if(s.cm)h+=cmSheet(s.cm)
  if(s.pick){let z='',b='';
-  if(ptab==='q')QS.forEach(q=>{if(q.zone!==z){z=q.zone;b+=`<h3 class="zh">${z}</h3>`}const on=s.v==='q'&&q.id===s.q;b+=`<button class="pq" data-a="goq" data-q="${q.id}" ${on?'aria-current="true"':''}><span>${esc(q.t)}</span>${on?'<small>지금 보는 질문</small>':''}</button>`});
-  else b=people().map(p=>{const on=s.v==='person'&&p===s.p;return `<button class="pq pp" data-a="gop" data-p="${p}" ${on?'aria-current="true"':''}>${face(p)}<span>${nameOf(p)}</span></button>`}).join('');
-  h+=`<div class="dim" data-a="dimback"><div class="bsheet pick" role="dialog" aria-modal="true" aria-label="골라 읽기"><div class="shh"><h2>골라 읽기</h2><button class="ib" data-a="back" aria-label="닫기">×</button></div><div class="seg" role="tablist"><button role="tab" aria-selected="${ptab==='q'}" data-a="ptab" data-s="q">질문</button><button role="tab" aria-selected="${ptab==='p'}" data-a="ptab" data-s="p">함께한 사람</button></div><div class="sc" id="psc">${b}</div></div></div>`}
+  [...rq(),...qs1()].forEach(q=>{if(q.zone!==z){z=q.zone;b+=`<h3 class="zh">${z}</h3>`}const on=q.id===s.q;b+=`<button class="pq" data-a="goq" data-q="${q.id}" ${on?'aria-current="true"':''}><span>${esc(q.t)}</span>${on?'<small>지금 보는 질문</small>':''}</button>`});
+  h+=`<div class="dim" data-a="dimback"><div class="bsheet pick" role="dialog" aria-modal="true" aria-label="질문 목록"><div class="shh"><h2>질문 목록</h2><button class="ib" data-a="back" aria-label="닫기">×</button></div><div class="sc" id="psc">${b}</div></div></div>`}
+ if(s.who)h+=`<div class="dim" data-a="dimback"><div class="bsheet pick" role="dialog" aria-modal="true" aria-label="이름으로 고르기"><div class="shh"><h2>사람 골라 보기</h2><button class="ib" data-a="back" aria-label="닫기">×</button></div><div class="sc" id="psc">${people().map(p=>`<button class="pq pp" role="checkbox" aria-checked="${sel.has(p)}" data-a="f" data-p="${p}">${face(p)}<span>${nameOf(p)}</span><i class="box" aria-hidden="true">${sel.has(p)?'<svg width="12" height="12" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges"><path d="M7 1h1v1H7zM6 2h2v1H6zM5 3h2v1H5zM0 4h2v1H0zM4 4h2v1H4zM1 5h4v1H1zM2 6h2v1H2z" fill="currentColor"/></svg>':''}</i></button>`).join('')}</div><div class="shf"><button class="btn paper" data-a="clear">모두 보기</button><button class="btn primary" data-a="back">닫기</button></div></div></div>`;
  if(open.confirm){const c=open.confirm;h+=`<div class="dim"><div class="bsheet" role="alertdialog" aria-modal="true" aria-label="${c.t}" style="padding:20px var(--pad) 24px;gap:12px"><h2 style="font:var(--t-title)">${c.t}</h2><p style="font:var(--t-body)">${c.s}</p><button class="btn paper" data-a="no">${c.n}</button><button class="btn primary" data-a="yes">${c.y}</button></div></div>`}
  col.classList.toggle('typing',kb);col.innerHTML=`<div class="status" aria-hidden="true"><b>9:41</b><svg width="62" height="12" viewBox="0 0 62 12" fill="currentColor"><path d="M0 8h3v4H0zM5 5h3v7H5zM10 2h3v10h-3zM15 0h3v12h-3z"/><path d="M24 4c4-4 10-4 14 0l-2 2c-3-3-7-3-10 0zM28 8c2-2 4-2 6 0l-3 3z"/><path d="M43 1h15v10H43z" fill="none" stroke="currentColor"/><path d="M45 3h11v6H45zM59 4h2v4h-2z"/></svg></div>`+h;
+ const f=$('fs'); if(f){f.scrollLeft=fsx;f.onscroll=()=>fsx=f.scrollLeft}
  const e=$('sc'); if(e&&pos[key(s)]!=null&&!dir)e.scrollTop=pos[key(s)];
  if(s.hl){const x=$('x-'+s.hl);if(x&&e){e.scrollTop=x.offsetTop-e.offsetTop;}}
  dir=0;
@@ -479,7 +512,7 @@ function step(d){const s=S(),l=deck(s),i=l.findIndex(a=>a.id===s.id),j=i+d;
  if(j>=l.length&&!s.rit&&s.src!=='mine')return rep({...s,end:1},d);
  if(j<0||j>=l.length){if(s.rit)ritualStep(d);return}
  open.hid=false;delete pos[key(s)];rep({...s,end:0,id:l[j].id,q:l[j].q},d);pos[key(S())]=0;const e=$('sc');if(e){e.scrollTop=0;e.focus({preventScroll:true})}}
-function toYard(){const d=S().d||0;open={};if(d>0){keep();after=()=>{if(S().v!=='yard')rep({v:'yard'})};history.go(-d)}else rep({v:'yard'})}
+function toYard(){const d=S().d||0;open={};sel.clear();if(d>0){keep();after=()=>{if(S().v!=='yard')rep({v:'yard'})};history.go(-d)}else rep({v:'yard'})}
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-a]'); if(!b)return; const a=b.dataset.a, d=b.dataset, s=S();
  if(a==='dimback'){if(ev.target===b)back();return}
@@ -489,10 +522,11 @@ document.addEventListener('click',ev=>{
  if(a==='orn'){if(open.tag===d.p)return act_person(d.p);open.tag=d.p;return render()}
  if(a==='person'){seg=s.v==='sheet'?'p':seg;return act_person(d.p)}
  if(a==='yard')return toYard();
- if(a==='pick'){ptab=s.v==='person'?'p':'q';push({...s,hl:null,pick:1});const c=document.querySelector('.pq[aria-current]');if(c)c.focus();return}
- if(a==='ptab'){ptab=d.s;return render()}
- if(a==='goq'){const n={v:'q',q:d.q};delete pos[key(n)];return back(()=>{if(S().v!=='q'||d.q!==S().q)rep(n)})}
- if(a==='gop'){const n={v:'person',p:d.p};delete pos[key(n)];return back(()=>{const c=S();if(c.v==='q')push(n);else if(c.p!==d.p)rep(n)})}
+ if(a==='pick'){push({...s,hl:null,pick:1});const c=document.querySelector('.pq[aria-current]');if(c)c.focus();return}
+ if(a==='goq'){const n={v:'q',q:d.q};delete pos[key(n)];return back(()=>{if(d.q!==S().q)rep(n)})}
+ if(a==='who')return push({...s,hl:null,who:1});
+ if(a==='f'||a==='clear'){a==='clear'?sel.clear():sel.has(d.p)?sel.delete(d.p):sel.add(d.p);keep();const y=$('psc')&&$('psc').scrollTop;render();if(y!=null&&$('psc'))$('psc').scrollTop=y;const x=a==='f'&&document.querySelector(`${s.who?'#psc':'#fs'} [data-p="${d.p}"]`);if(x)x.focus({preventScroll:true});return}
+ if(a==='write1'){seg='q';return push({v:'write',q:'r1'})}
  if(a==='seg'){seg=d.s;return render()}
  if(a==='q')return push({v:'q',q:d.q});
  if(a==='qq'){open.qt=false;const n={v:'q',q:d.q};delete pos[key(n)];return rep(n)}
@@ -527,7 +561,7 @@ document.addEventListener('click',ev=>{
 });
 function toCm(){const e=$('sc'),c=e&&e.querySelector('.cmh');if(c)e.scrollTop+=c.getBoundingClientRect().top-e.getBoundingClientRect().top-8}
 function act_person(p){open.tag=null;if(!pAns(p).length)return toast('아직 남겨 둔 답이 없어요');
- if(V==='c'){const x=deck({src:'p',p})[0];return push({v:'letter',src:'p',p,q:x.q,id:x.id})}push({v:'person',p})}
+ sel=new Set([p]);push({v:'q',q:pAns(p)[0].q})}
 const touch=matchMedia('(pointer:coarse)').matches;
 const setKb=v=>{kb=v;$('col').classList.toggle('typing',v)};
 document.addEventListener('focusin',e=>{if(e.target.id==='ta')setKb(true)});
