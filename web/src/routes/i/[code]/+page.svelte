@@ -1179,20 +1179,14 @@
 		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
 	}
 
-	/**
-	 * 읽기 시트 펼친 줄의 내 답 카드: 그 답의 내 답 읽기를 연다(#870).
-	 * 글쓰기를 닫으면 읽기 시트가 다시 그려지므로, 그 줄을 펼친 채 이 카드에 초점을 둘 자리를 적어 둔다
-	 */
+	/** 읽기 시트 펼친 줄의 내 답 카드: 그 답의 내 답 읽기를 연다(#870). 돌아올 자리는 열린 글쓰기에서 정한다(`writerOpen` 아래) */
 	async function openMine(a: ReadAnswer) {
-		restored();
 		const q = season?.questions.find((x) => x.id === a.questionId);
 		if (!q || !season) return;
 		const init = await prepareWriter(q.id, 'read', a.id);
 		if (!init) return;
 		applyWriter(init);
-		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
-		restoreQ = q.id;
-		restoreAnswer = a.id;
+		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
 	}
 
 	/**
@@ -1573,6 +1567,16 @@
 	const writerOpen = $derived(
 		page.state.writer !== undefined && writer !== null && writer.question.id === page.state.writer.questionId
 	);
+
+	// 읽는 사람의 읽기 시트 위에 내 답 글쓰기가 열려 있으면 그 답이 돌아올 자리다. 여는 길(카드, 브라우저 앞으로, 고치기로 되돌림, 새로고침)마다 적지 않고
+	// 열린 글쓰기 하나에서 정한다(#870). 글쓰기가 덮은 동안 적고, 다시 그려진 시트가 한 번 쓰고 비운다. 새 답 쓰기(내 답 없음)는 적지 않는다
+	$effect(() => {
+		if (!canRead || page.state.sheet === undefined || !writerOpen) return;
+		const own = writer?.mine;
+		if (!own) return;
+		restoreQ = own.questionId;
+		restoreAnswer = own.id;
+	});
 
 	// --- 남기기·고쳐 남기기·저장·다시 남기기·나만 보기 ---
 	let pending = $state.raw<AnswerAction | null>(null);
