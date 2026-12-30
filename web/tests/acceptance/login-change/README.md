@@ -61,11 +61,26 @@
 | "응답 규칙" 표: 고치기·나만 보기                                     | `late-replies` `a_late_{edit,only_me}_success_*__{other_account,same_account_again}`                                                                                                                                              |
 | "초대 조회 `404`" 표의 나머지 줄                                     | `invite-404` `table_*`                                                                                                                                                                                                            |
 | 링크 시즌 주인의 머리 초대 입구(QA 권고 12-25)                       | `leave-login` `link_owner_who_logs_in_again_*__{길 9개}`                                                                                                                                                                          |
+| 요청이 겹칠 때(#755, `web-client-auth.md` 2-2의 13·14·15와 2-4, "응답 규칙", `07-after-reveal.md` "한마디 요청 결과" `401` 줄). 마당에서 닉네임 저장이 `401`이면 로그인 시트가 처음 단계로 남는다(PM 12-29) | `overlapping-401` `naming_401_*__{leaving,read_sheet}` |
+| 한마디 쓰기가 도는 사이 다른 `GET`이 먼저 `401`. 한마디 `GET`이면 웹 첫 주소로 한 번, 세션 확인이면 같은 주소의 로그인 전 모습, 내 답 지우기의 한마디 판정이면 로그인 시트. 뒤에 온 쓰기 응답은 아무것도 하지 않는다. 한마디 지우기는 보내는 동안 확인 창이 화면을 덮어 여기에 없다 | `overlapping-401` `comment_get_401_*`, `session_check_401_*` `__{hide,post}__late_{401,success,cut}`, `delete_check_get_401_*` |
+| 사람이 누른 쓰기 둘 중 하나가 `401` | `overlapping-401` `one_of_two_comment_writes_*`, `one_comment_write_succeeds_*`, `leave_401_while_a_comment_hide_runs_*` |
+| 넘겨보기를 닫은 뒤 한마디 쓰기의 `401`이 처음으로 옴: 떠난 화면이다. 마당의 로그인 전 모습(PM 12-30) | `overlapping-401` `first_401_of_a_comment_write_*__{hide,post}__on_the_{read_sheet,yard}` |
+| 마당에서 한마디 요청을 내고 다른 화면으로 떠난 뒤 그 `401`이 처음으로 옴(2-2의 15): 지금 화면의 로그아웃 규칙대로 웹 첫 주소로 한 번. 앞 화면의 내 답·남의 답·한마디가 문서에 없다(QA 8차 12-30) | `overlapping-401` `comment_401_after_going_back_from_the_yard_to_the_diary_season_*__{post,delete,hide,get}`(기기 뒤로 가기), `comment_401_after_leaving_the_yard_by_its_back_arrow_and_a_tab_*__post__on_{seasons,azit,diary,more}`(마당 ←, 그다음 아래 탭) |
+| 마당에서 답 남기기·답 지우기·질문 추가를 누르고 떠난 뒤 온 `401`도 같다(PM 12-30). 남기던 글은 기기에 남는다 | `overlapping-401` `{leave,delete_answer}_401_after_going_back_from_the_yard_to_the_diary_season_*`, `question_add_401_after_leaving_the_yard_to_the_season_tab_*` |
+| 마당에서 내 답 지우기를 보내고 떠난 뒤 `409 account_changed`, 이어진 세션 확인이 `401`: 계정 확인을 기다린 쓰기도 떠난 화면의 것이다. 다이어리에 있으면 웹 첫 주소, 같은 마당을 다시 열었으면 마당의 로그인 전 모습만(QA 10차 12-30, 2-2 "적용(#755 QA 9차)") | `overlapping-401` `account_changed_then_check_401_after_leaving_*`, `account_changed_then_check_401_after_opening_the_same_yard_again_*__{read_sheet,flip}_open` |
+| 마당에서 한마디 목록 `GET`을 보내고 떠났다가 같은 마당을 다시 연 뒤 `401`: 돌아와도 떠난 것이다. 첫 주소로 가지 않는다 | `overlapping-401` `comment_get_401_after_opening_the_same_yard_again_*__{read_sheet,flip}_open` |
+| 다이어리 시즌 안에서 나만 보기·지우기를 보내고 앞으로 가기로 마당에 온 뒤 온 `401`: 연 읽기 시트·넘겨보기가 닫히고 로그인 전 모습만 남는다. 뒤로 한 번이면 마당을 떠난다(빈 기록 칸 없음). 글쓰기가 열려 있으면 글쓰기와 글은 그대로다(QA 9차 12-30, 2-2의 13·15) | `overlapping-401` `diary_{only_me,delete}_401_in_the_yard_closes_*__{read_sheet,flip}_open`, `diary_only_me_401_in_the_yard_keeps_the_open_writer_*` |
+| 기기 뒤로 가기로 넘겨보기만 닫은 뒤 그 `401`이 처음으로 옴: 마당의 로그인 전 모습이고 답과 한마디가 문서에 없다 | `overlapping-401` `comment_401_after_going_back_from_the_flip_*__{post,delete,hide,get}` |
+| 글쓰기가 열려 있거나 남기기가 도는 중이면 어느 요청의 `401`이든 글쓰기와 글이 그대로(PM 12-30) | `overlapping-401` `comment_401_while_the_writer_is_open_*`, `comment_401_while_leaving_runs_*`, `session_check_401_while_the_writer_is_open_*` |
+| 로그인 시트 아래 읽기 시트는 닫힌다. 로그인 시트를 닫으면 로그인 전 모습(PM 12-30) | `overlapping-401` `naming_401_from_the_read_sheet_*` |
+| 쓰기가 도는 사이 다른 탭의 로그아웃 알림이 먼저 옴("일어난 일" 7) | `overlapping-401` `logout_elsewhere_while_{a_comment_write,leaving,naming}_runs_*` |
+| "일어난 일" 6·15 × 내 답 지우기의 한마디 판정이 `401`(#755). 로그인 시트를 그냥 닫으면 내 답에 머문다 | `owner-of-text` `row15_delete_check_401_*`, `row6_delete_check_401_*` `__{login_sheet_open,login_sheet_closed}`, `delete_check_401_then_closing_*` |
 
 "일어난 일" 7·9의 모습과 쓰던 글은 `../auth-check-failure/yard-after-logout.e2e.ts`, `check-failure-followups.e2e.ts` `leave_401_in_yard_*`가 본다. 로그인 전용 화면은 `../auth-late-check`가 본다.
 
 ## 시험 없음 (PM 2026-12-25)
 
+- 로그인 시트 아래의 넘겨보기가 닫히는 것(PM 12-30). 넘겨보기 위에 로그인 시트가 뜨는 길이 없다: 넘겨보기에서 나가는 한마디 요청의 `401`은 웹 첫 주소로 간다
 - 닉네임 짓기 전 계정
 - 질문 보태기의 늦은 응답
 

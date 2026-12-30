@@ -49,6 +49,9 @@
 | 이중 누름은 요청 한 번 | participant-change | `{add,save,delete}_twice_by_{tap,mouse}_sends_one_request` |
 | 브라우저 뒤로 닫아도 쓴 글이 남는다(PM 12-24) | typed-text-kept | `browser_back_keeps_the_text_typed_in_the_{add_field,open_row}_…` |
 | QA ① 다른 계정·로그아웃 뒤에는 앞 글이 없다 | typed-text-kept | `another_account_logging_in_after_401_…`, `typed_text_is_gone_when_the_{same,other}_account_logs_in_…` |
+| 질문 보태기·고치기가 `401`이면 목록과 쓴 질문이 남고 "다시 로그인해 주세요."(PM 12-30 #755). 쓰던 글이 없으면 `web-client-auth.md` 2-2의 13 | typed-text-kept | `question_{add,edit}_meeting_401_…`, `question_delete_meeting_401_without_typed_text_…` |
+| 쓰던 글이 있는 채 다른 탭의 로그아웃을 알아도 같다. 다시 누르면 요청이 없고 글과 문장이 남는다(PM 12-30). 쓰던 글이 없으면 닫힌다 | typed-text-kept | `logout_in_another_tab_{with,without}_a_typed_question_…__{add,edit}` |
+| 질문 칸의 글이 남은 채 다른 탭에서 로그인함(PM 12-30 F). 같은 계정이면 글을 두고 문장만 지우며 다시 누르면 한 번 간다. 다른 계정이면 글을 지우고 목록을 닫는다 | typed-text-kept | `same_account_logging_in_elsewhere_…`, `another_account_logging_in_elsewhere_…` `__{add,edit}` |
 | QA ② 다른 시즌에는 없다 | typed-text-kept | `typed_text_of_one_season_…` |
 | QA ③ 다른 줄을 지워도 글이 남는다 | typed-text-kept | `deleting_another_row_keeps_…` |
 | QA ④ 늦은 응답, 보내는 중 다시 열기 | typed-text-kept | `a_late_response_does_not_erase_…`, `pressing_add_again_after_reopening_…`, `a_late_response_of_the_previous_account_…` |

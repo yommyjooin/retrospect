@@ -12,7 +12,8 @@ import {
 	type SeasonDetailWire,
 	type SeasonPageWire,
 	type SeasonResultWire,
-	type VisibilityBodyWire
+	type VisibilityBodyWire,
+	type AccountBinding
 } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
@@ -218,10 +219,11 @@ async function manage(
 	method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
 	path: ApiPath,
 	params: Record<string, string>,
-	body?: unknown
+	body: unknown,
+	account: AccountBinding
 ): Promise<ManageResult> {
 	const api = await startSession();
-	const res = await send<SeasonResultWire>(api, method, path, { params, body });
+	const res = await send<SeasonResultWire>(api, method, path, { params, body, account });
 	if (res.ok) return { kind: 'ok', season: toOwned(res.data.season) };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
@@ -231,39 +233,39 @@ async function manage(
 }
 
 /** 공개일 바꾸기, 계약 PUT /seasons/{season_id}/reveal-at(#172). 응답 {season}에서 전환일도 다시 계산돼 온다 */
-export const changeRevealAt = (id: string, body: RevealAtBodyWire) =>
-	manage('PUT', '/seasons/{season_id}/reveal-at', { season_id: id }, body);
+export const changeRevealAt = (id: string, body: RevealAtBodyWire, account: AccountBinding) =>
+	manage('PUT', '/seasons/{season_id}/reveal-at', { season_id: id }, body, account);
 
 /**
  * 질문 추가 마감 정하기, 계약 PUT /seasons/{season_id}/contribute-closes-at(#737). 본문 {"contribute_closes_at": ISO | null}, null은 공개될 때까지.
  */
-export const changeContributeCloses = (id: string, contributeClosesAt: string | null) =>
-	manage('PUT', '/seasons/{season_id}/contribute-closes-at', { season_id: id }, { contribute_closes_at: contributeClosesAt });
+export const changeContributeCloses = (id: string, contributeClosesAt: string | null, account: AccountBinding) =>
+	manage('PUT', '/seasons/{season_id}/contribute-closes-at', { season_id: id }, { contribute_closes_at: contributeClosesAt }, account);
 
 /** "누가" 바꾸기, 계약 PUT /seasons/{season_id}/visibility(#172) */
-export const changeVisibility = (id: string, body: VisibilityBodyWire) =>
-	manage('PUT', '/seasons/{season_id}/visibility', { season_id: id }, body);
+export const changeVisibility = (id: string, body: VisibilityBodyWire, account: AccountBinding) =>
+	manage('PUT', '/seasons/{season_id}/visibility', { season_id: id }, body, account);
 
 /** 시즌 이름 고치기, 계약 PATCH /seasons/{season_id} `{title}`(#280) */
-export const patchSeason = (id: string, body: RenameSeasonBodyWire) =>
-	manage('PATCH', '/seasons/{season_id}', { season_id: id }, body);
+export const patchSeason = (id: string, body: RenameSeasonBodyWire, account: AccountBinding) =>
+	manage('PATCH', '/seasons/{season_id}', { season_id: id }, body, account);
 
 /** 지난 시즌 전환일 바꾸기 (#330) */
-export const changePastSeasonAt = (id: string, body: PastSeasonAtBodyWire) =>
-	manage('PUT', '/seasons/{season_id}/past-season-at', { season_id: id }, body);
+export const changePastSeasonAt = (id: string, body: PastSeasonAtBodyWire, account: AccountBinding) =>
+	manage('PUT', '/seasons/{season_id}/past-season-at', { season_id: id }, body, account);
 
-export const addQuestion = (id: string, body: AddQuestionBodyApiWire) =>
-	manage('POST', '/seasons/{season_id}/questions', { season_id: id }, body);
+export const addQuestion = (id: string, body: AddQuestionBodyApiWire, account: AccountBinding) =>
+	manage('POST', '/seasons/{season_id}/questions', { season_id: id }, body, account);
 
-export const patchQuestion = (id: string, questionId: string, body: PatchQuestionBodyWire) =>
-	manage('PATCH', '/seasons/{season_id}/questions/{question_id}', { season_id: id, question_id: questionId }, body);
+export const patchQuestion = (id: string, questionId: string, body: PatchQuestionBodyWire, account: AccountBinding) =>
+	manage('PATCH', '/seasons/{season_id}/questions/{question_id}', { season_id: id, question_id: questionId }, body, account);
 
-export const deleteQuestion = (id: string, questionId: string) =>
-	manage('DELETE', '/seasons/{season_id}/questions/{question_id}', { season_id: id, question_id: questionId });
+export const deleteQuestion = (id: string, questionId: string, account: AccountBinding) =>
+	manage('DELETE', '/seasons/{season_id}/questions/{question_id}', { season_id: id, question_id: questionId }, undefined, account);
 
-export const closeSeason = (id: string) => manage('POST', '/seasons/{season_id}/close', { season_id: id });
+export const closeSeason = (id: string, account: AccountBinding) => manage('POST', '/seasons/{season_id}/close', { season_id: id }, undefined, account);
 
-export const reopenSeason = (id: string) => manage('POST', '/seasons/{season_id}/reopen', { season_id: id });
+export const reopenSeason = (id: string, account: AccountBinding) => manage('POST', '/seasons/{season_id}/reopen', { season_id: id }, undefined, account);
 
 export type DeleteSeasonResult =
 	| { kind: 'deleted' }
@@ -274,9 +276,9 @@ export type DeleteSeasonResult =
 	| { kind: 'failed' };
 
 /** DELETE /seasons/{season_id}(계약 #280). 204 */
-export async function deleteSeason(id: string): Promise<DeleteSeasonResult> {
+export async function deleteSeason(id: string, account: AccountBinding): Promise<DeleteSeasonResult> {
 	const api = await startSession();
-	const res = await send(api, 'DELETE', '/seasons/{season_id}', { params: { season_id: id } });
+	const res = await send(api, 'DELETE', '/seasons/{season_id}', { params: { season_id: id }, account });
 	if (res.ok) return { kind: 'deleted' };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };

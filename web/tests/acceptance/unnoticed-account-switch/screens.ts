@@ -57,6 +57,7 @@ import {
   FRIEND,
   HOST,
   Q,
+  endSessionOnServer,
   loginHere,
   newcomer,
   openSheet,
@@ -97,6 +98,8 @@ export interface Ready {
   press: () => Promise<void>;
   /** 쿠키가 다른 계정의 것이 된다. 이 탭은 모른다 */
   switchAccount: () => void;
+  /** 서버에서 이 브라우저의 세션이 끝난다. 이 탭은 모른다 */
+  endSession: () => void;
 }
 
 export interface Row {
@@ -131,7 +134,11 @@ function ready(
     page,
     session: s,
     press,
+    endSession: () => {
+      s.loggedIn = false;
+    },
     switchAccount: () => {
+      s.loggedIn = true;
       for (const x of new Set([api, session]))
         Object.defineProperty(x, "userId", { value: OTHER_ID });
       if ("nickname" in api) Object.assign(api, { nickname: B.nickname });
@@ -164,6 +171,7 @@ export const inYard = (t: Tabs, press: () => Promise<void>): Ready => ({
   session: t.world.api,
   press,
   switchAccount: () => t.world.become(B),
+  endSession: () => endSessionOnServer(t),
 });
 
 async function myAnswer(

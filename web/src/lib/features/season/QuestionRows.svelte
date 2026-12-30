@@ -8,7 +8,7 @@
   - 밀기는 `SwipeRow`(포인터 이벤트, 터치·펜만). 열린 줄 안에 같은 일을 하는 단추가 늘 있다(키보드·마우스·스크린리더).
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { clampQuestionText, type ContributeFail, type ContributeResult } from './contribute';
@@ -48,9 +48,11 @@
 		onfail?: (text: string) => void;
 		/** 부르는 쪽의 요청이 가는 중이다(보관 되돌리기 등): 이 부품의 단추도 누를 수 없다("요청 중") */
 		busyOutside?: boolean;
+		/** 로그인이 풀린 것을 안다. 쓰던 칸에 "다시 로그인해 주세요."를 보이고, 더하기·저장은 보내지 않는다(PM 12-30) */
+		signedOut?: boolean;
 	};
 
-	let { rows: sourceRows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast, onfail, busyOutside = false }: Props = $props();
+	let { rows: sourceRows, open, canAdd, draft, onadd, onsave, ondelete, labels, onremove, onarchive, onmove, guardLast, onlast, onfail, busyOutside = false, signedOut = false }: Props = $props();
 	const L = $derived({ addRow: labels?.addRow ?? m.addRow, addRowName: labels?.addRowName ?? m.addRowName, add: labels?.add ?? m.add, full: labels?.full ?? m.thirty });
 	const adding = $derived(canAdd ?? open);
 
@@ -209,11 +211,31 @@
 		fieldError = { key, text: m.fail(kind) };
 	}
 
+	/** 같은 문장을 다시 눌러도 화면 읽기가 다시 알리게, 뺐다가 넣는다 */
+	async function sayLogIn(key: string) {
+		fieldError = null;
+		await tick();
+		fail(key, 'unauthorized');
+	}
+	$effect(() => {
+		const out = signedOut;
+		untrack(() => {
+			if (!out) {
+				// 같은 계정이 다시 확인됐다: 그 문장만 지운다(글은 둔다, PM 12-30)
+				if (fieldError?.text === m.fail('unauthorized')) fieldError = null;
+				return;
+			}
+			if (d.addZone !== null && hasText(d.addText)) fail(`add:${d.addZone}`, 'unauthorized');
+			else if (openRow !== null && (d.draftText.trim() !== openRow.text || d.draftZone !== openRow.zone)) fail(openRow.id, 'unauthorized');
+		});
+	});
+
 	async function submitAdd() {
 		const zone = d.addZone;
 		if (busy || zone === null) return;
 		const text = d.addText.trim();
 		if (text === '') return fail(`add:${zone}`, 'invalid_text');
+		if (signedOut) return void sayLogIn(`add:${zone}`);
 		const ticket = nextTicket();
 		d.sending = ticket;
 		fieldError = null;
@@ -244,6 +266,7 @@
 			void focusRow(r.id);
 			return;
 		}
+		if (signedOut) return void sayLogIn(r.id);
 		const sentZone = ab.zone ? d.draftZone : r.zone;
 		const ticket = nextTicket();
 		d.sending = ticket;

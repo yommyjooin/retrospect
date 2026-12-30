@@ -3,7 +3,7 @@
 // 다른 계정이면 그 확인이 이미 "일어난 일 14"를 시작했다(`runCheck`의 `emitLogin(…, {replaced:true})`): 마당은 글·시트를 닫고 지금 계정의 마당으로,
 // 마당 밖 화면은 `SessionGate`가 시즌 탭으로 보낸다. 여기서 더하는 것은 토스트 한 번뿐이다. 거절된 요청을 다시 보내지 않는다.
 import { tick } from 'svelte';
-import type { AccountRefusal } from '#lib/api/index.js';
+import { AccountBinding, type AccountRefusal, type AccountSettled } from '#lib/api/index.js';
 import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 import { messages } from './messages';
 import { onLogin } from './events';
@@ -32,6 +32,47 @@ export function releaseDeferredToast(): void {
 
 /** 지금 이 탭이 아는 계정(로그인이 확인된 때만) */
 export const knownAccount = (): string | null => (auth.status === 'in' ? auth.userId : null);
+
+/** 화면·시트를 열 때 부른다(#755): 그때 아는 계정에 묶는다. 모르면 비어 있다가 로그인이 확인된 때 한 번 채워진다 */
+export const bindAccount = (): AccountBinding => new AccountBinding(knownAccount());
+
+/**
+ * 머무는 화면(마당)이 로그인 알림을 받았을 때 쓴다(#755): 묶음이 비어 있으면 그 계정으로 채우고, 다른 계정이면 새로 묶는다.
+ * 계정이 바뀌면 그 위의 시트는 닫히므로 앞 묶음으로 보낼 쓰기는 남지 않는다
+ */
+export function followAccount(binding: AccountBinding, id: string): AccountBinding {
+	if (binding.id === null) {
+		binding.fill(id);
+		return binding;
+	}
+	return binding.id === id ? binding : new AccountBinding(id);
+}
+
+/** 묶음이 비어 있고 지금 계정이 확인됐으면 채운다(불러오기를 시작할 때, #755) */
+export function fillAccount(binding: AccountBinding): void {
+	const now = knownAccount();
+	if (now !== null) binding.fill(now);
+}
+
+/**
+ * 묶은 계정이 아닌 다른 계정이 확인됐다(#755). 불러오는 사이 계정이 바뀌었으면 받은 자료는 앞 계정의 것이라 그리지 않는다.
+ * 로그아웃·확인 중(계정을 모름)은 "다른 계정"이 아니다: 그때는 쓰기가 막고, 화면은 로그인 전 흐름이 다룬다
+ */
+export function accountMoved(binding: AccountBinding): boolean {
+	const now = knownAccount();
+	return now !== null && binding.id !== null && binding.id !== now;
+}
+
+/**
+ * 지금 계정을 모를 때 정한다(`setAccountSource`의 둘째 함수, #755). 로그아웃이 확인됐으면 `out`, 아니면 도는 확인을 기다린다:
+ * 계정을 알면 `id`, 확인이 실패하면 `failed`(로그인했는지 모른다. 로그아웃으로 읽지 않는다)
+ */
+export async function settleKnownAccount(): Promise<AccountSettled> {
+	if (auth.status === 'out') return { kind: 'out' };
+	const verdict = await awaitRunningCheck();
+	if (verdict === 'in' && auth.userId !== null) return { kind: 'id', id: auth.userId };
+	return verdict === 'out' ? { kind: 'out' } : { kind: 'failed' };
+}
 
 /**
  * 토스트를 띄운 세션 세대(`sessionEpoch`). 같은 세대의 거절은 같은 일이라 토스트가 한 번이다(확인이 끝난 뒤 늦게 도착한 거절도 포함).

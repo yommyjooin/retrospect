@@ -1,6 +1,6 @@
 // 남의 아지트 요청(계약 azits.md GET /azits/{nickname}, answers.md GET /invites/{code}/answers의 author_nickname, GET /invites/{code}/summary).
 // 새 엔드포인트는 없다. 응답은 던지지 않고 결과 모양으로 돌려준다.
-import { keepList, listTicket, readList, send, type AnswerPageWire, type AzitWire, type BubblesWire, type MyAzitWire, type SummaryResultWire } from '#lib/api/index.js';
+import { type AccountBinding, keepList, listTicket, readList, send, type AnswerPageWire, type AzitWire, type BubblesWire, type MyAzitWire, type SummaryResultWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 
@@ -87,9 +87,9 @@ export type SaveBubblesResult =
 	| { kind: 'failed' };
 
 /** 내 아지트 말풍선 목록 통째로 바꾸기(계약 azits.md `PUT /me/azit/bubbles`). 요청에 닉네임·계정을 넣지 않는다 */
-export async function saveBubbles(bubbles: string[]): Promise<SaveBubblesResult> {
+export async function saveBubbles(bubbles: string[], account: AccountBinding): Promise<SaveBubblesResult> {
 	const api = await startSession();
-	const res = await send<BubblesWire>(api, 'PUT', '/me/azit/bubbles', { body: { bubbles } });
+	const res = await send<BubblesWire>(api, 'PUT', '/me/azit/bubbles', { body: { bubbles }, account });
 	if (res.ok) return { kind: 'ok', bubbles: res.data.bubbles };
 	if (res.status === 401) return { kind: 'login' };
 	if (res.status === 409 && res.error === 'nickname_required') return { kind: 'nickname_required' };

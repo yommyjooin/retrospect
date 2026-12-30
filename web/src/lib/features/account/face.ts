@@ -1,6 +1,6 @@
 // 얼굴 바꾸기 요청(계약 answers.md: PUT /me/icon, 검사 순서 1–6). 프로필 읽기는 profile.ts.
 // 화면이 고르기 쉬운 결과로 바꾼다. 후보 요청(POST /me/icon-candidates)은 처음 짓기와 같은 `FacePicker`가 부른다.
-import { send, type ApiResult, type IconChangedWire, type IconWire } from '#lib/api/index.js';
+import { type AccountBinding, send, type ApiResult, type IconChangedWire, type IconWire } from '#lib/api/index.js';
 import { authGeneration, startSession } from '#lib/features/auth/index.js';
 
 export type IconChangeResult =
@@ -18,7 +18,7 @@ export type IconChangeResult =
 	| { kind: 'failed' };
 
 /** PUT /me/icon. 보인 얼굴의 9개 값을 그대로 보낸다. 20초 안에 답이 없으면 끊김과 같다 */
-export async function changeIcon(icon: IconWire): Promise<IconChangeResult> {
+export async function changeIcon(icon: IconWire, account: AccountBinding): Promise<IconChangeResult> {
 	const api = await startSession();
 	const sentAt = authGeneration();
 	const controller = new AbortController();
@@ -38,7 +38,8 @@ export async function changeIcon(icon: IconWire): Promise<IconChangeResult> {
 					scarf_color: icon.scarf_color
 				}
 			},
-			signal: controller.signal
+			signal: controller.signal,
+			account
 		});
 		return toResult(res, sentAt);
 	} catch (error) {

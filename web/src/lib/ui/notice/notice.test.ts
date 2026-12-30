@@ -73,3 +73,15 @@ describe('토스트 담기(ui/notice)', () => {
 		expect(takeNotice()).toBeNull();
 	});
 });
+
+describe('옮겨 갈 화면의 글(#755)', () => {
+	it('next가 없는 글은 지금 화면이 먼저 띄운다(앞의 next 표시를 이어받지 않는다)', () => {
+		vi.stubGlobal('location', { pathname: '/more' });
+		showNotice('로그아웃했어요', { next: true });
+		showNotice('처리하지 못했어요');
+		expect(takeNotice()).toBe('처리하지 못했어요');
+		expect(takeNotice()).toBeNull();
+		vi.stubGlobal('location', { pathname: '/' });
+		expect(takeNotice()).toBe('로그아웃했어요');
+	});
+});

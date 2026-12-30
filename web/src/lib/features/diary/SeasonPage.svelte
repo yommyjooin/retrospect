@@ -22,7 +22,7 @@
 	import { AnswerList, PaperWriter, answerKey, answerMessages, answerSends, discardSent, drafts, type ListAnswer, type Send } from '#lib/features/answer/index.js';
 	import { loginTicket, markLoggedOut } from '#lib/features/auth/index.js';
 	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
-	import { auth } from '#lib/features/auth/index.js';
+	import { bindAccount } from '#lib/features/auth/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import ScreenDots from '#lib/ui/ScreenDots.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
@@ -52,6 +52,8 @@
 
 	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
 	let { seasonId, onunauthorized }: { seasonId: string; onunauthorized: () => void } = $props();
+	// 이 화면을 연 계정(#755). 답 고치기·지우기는 이 계정으로만 보낸다
+	const account = bindAccount();
 
 	/** 쓰던 글 저장 자리(drafts의 code 칸). 마당의 초대 코드와 겹치지 않는 이름 */
 	const DRAFT_CODE = 'diary';
@@ -423,7 +425,7 @@
 		const h = ledger.begin(keyOf(id)!, kind, me);
 		h.leave();
 		try {
-			const res = await patchDiaryAnswer(id, p, before, undefined, () => h.arrived());
+			const res = await patchDiaryAnswer(id, p, before, account, () => h.arrived());
 			return { res, h, sentWriter };
 		} finally {
 			h.end(); // 예외가 나도 항목을 끝낸다
@@ -494,8 +496,8 @@
 		sheetFailure = null;
 		const sentWriter = writer;
 		const h = ledger.begin(keyOf(t.answer.id)!, 'delete', me);
-		// 누른 순간 화면이 아는 계정(#755 X-Account). 한마디 판정을 기다린 뒤가 아니다
-		const pressedAccount = auth.status === 'in' ? auth.userId : null;
+		// 누른 때 묶인 계정(#755). 한마디 판정을 기다린 뒤에 바뀐 묶음이 아니다
+		const pressedAccount = account;
 		let res: Awaited<ReturnType<typeof deleteDiaryAnswer>>;
 		try {
 			// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다

@@ -9,48 +9,55 @@ import {
 	endSession,
 	holdNext,
 	installSharedApi,
-	kakaoConfirm,
+	loginByPhone,
 	logoutFromMore,
 	OWNER_NICKNAME,
 	pathname,
 	phoneLogin,
 	releaseAndSettle,
+	settle,
 	tab,
 	trackApi,
 	wholeText
 } from './helpers';
-import { API_ORIGIN } from '../flow-04/fake-api';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-const PREVIEW = { answer_count: 1, seasons_to_delete: [], seasons_to_keep: [] };
-
 /**
- * 카카오 계정의 계정 삭제(flows 12 "카카오 계정의 다시 확인"): 미리 보기 → "카카오로 확인하기" → 돌아온 주소 `/auth/kakao`(새 문서).
- * 돌아온 주소의 앱 시작 확인 GET /auth/me가 서버에 닿아 200으로 정해진 바로 뒤 세션이 끝난다(30일, 다른 기기에서 계정 삭제).
- * 그 뒤 닿는 삭제 요청은 401이다. 확인 응답은 붙잡아 둔다.
+ * 로그인한 탭 A의 세션 확인 GET /auth/me가 200으로 정해진 뒤 응답이 늦고, 그 사이 세션이 끝난다(30일, 다른 기기에서 계정 삭제).
+ * 확인은 다른 탭이 같은 계정으로 다시 로그인했다는 알림이 시작한다. A가 다이어리로 가면 목록 요청이 401을 받는다.
+ * 전에는 카카오 삭제의 401로 만들었다. #755부터 카카오 삭제는 확인이 끝난 뒤에만 나가 그 순서가 없다(login-change-754.md "보내기 직전에…").
  */
-async function kakaoDelete401WhileCheckIsLate(context: BrowserContext) {
-	const api = await installSharedApi(context, { loggedIn: true, kakao: true, deletePreview: PREVIEW });
+async function read401WhileCheckIsLate(context: BrowserContext) {
+	const api = await installSharedApi(context, { loggedIn: true, seasons: [{}] });
 	const page = await context.newPage();
-	await page.goto('/more/delete');
-	await expect(kakaoConfirm(page)).toBeVisible();
 	const tracker = trackApi(page);
-	const held = holdNext(api, 'GET /auth/me', { page, onArrive: () => endSession(api) });
-	const deleted = page.waitForResponse((r) => r.url() === `${API_ORIGIN}/me/delete/kakao`);
-	await kakaoConfirm(page).click();
-	const reply = await held.arrived;
-	expect(reply.status).toBe(200);
-	expect((await deleted).status()).toBe(401);
+	await page.goto('/more');
+	await settle(page, tracker);
+	endSession(api);
+	const b = await context.newPage();
+	const others = trackApi(b);
+	await b.goto('/');
+	const held = holdNext(api, 'GET /auth/me', { page });
+	await loginByPhone(b);
+	expect((await held.arrived).status).toBe(200);
+	await expect.poll(() => pathname(b)).toBe('/seasons');
+	await settle(b, others);
+	await b.close();
+	endSession(api);
+	await page.bringToFront();
+	const refused = page.waitForResponse((r) => new URL(r.url()).pathname === '/me/diary');
+	await tab(page, '다이어리').click();
+	expect((await refused).status()).toBe(401);
 	await expect.poll(() => pathname(page)).toBe('/');
 	await expect(phoneLogin(page)).toBeVisible();
 	const mark = tracker.navigations.length;
-	return { api, page, tracker, held, mark };
+	return { page, tracker, held, mark };
 }
 
 test.describe('late session check after logout (contract 3)', () => {
 	test('late_auth_me_200_after_401_keeps_web_first_address_and_login_button', async ({ context }) => {
-		const { page, tracker, held, mark } = await kakaoDelete401WhileCheckIsLate(context);
+		const { page, tracker, held, mark } = await read401WhileCheckIsLate(context);
 		await releaseAndSettle(page, held, '/auth/me', tracker);
 		expect(pathname(page)).toBe('/');
 		expect(tracker.navigations.slice(mark)).not.toContain('/seasons');
@@ -105,7 +112,7 @@ test.describe('late session check after logout (contract 3)', () => {
 
 	test('after_late_check_logout_moving_to_more_in_same_tab_shows_no_nickname', async ({ context }) => {
 		// 계약 3 "닉네임을 다시 채움"이 없다: 로그아웃된 탭에서 새로고침 없이 더보기로 가도 내 닉네임이 보이지 않는다.
-		const { page, tracker, held } = await kakaoDelete401WhileCheckIsLate(context);
+		const { page, tracker, held } = await read401WhileCheckIsLate(context);
 		await releaseAndSettle(page, held, '/auth/me', tracker);
 		await clientNavigate(page, '/more', tracker);
 		await expect(page.locator('body')).not.toBeEmpty();

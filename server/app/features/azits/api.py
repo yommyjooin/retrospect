@@ -208,18 +208,17 @@ async def put_azit_bubbles(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> dict[str, Any] | str:
+    ) -> dict[str, Any] | str | Response:
         try:
             return {"bubbles": await service.replace_bubbles(session, user_id, bubbles)}
         except service._Refused as refused:
-            return refused.code
+            # 계정 행이 없다. `logged_in`이 이 요청의 출처에 맞는 `401`로 바꾼다.
+            return unauthorized() if refused.code == "unauthorized" else refused.code
 
     result = await logged_in(request, _deps(request), work, _WHAT, account_lock="none")
     if isinstance(result, Response):
         return result
     if isinstance(result, str):
-        if result == "unauthorized":
-            return unauthorized()
         return error(_BUBBLE_STATUS[result], result)
     return JSONResponse(result)
 

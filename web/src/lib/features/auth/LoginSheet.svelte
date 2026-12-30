@@ -42,7 +42,9 @@
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
 	import { canAutoVerify, expiredLine, otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
-	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
+	import { AccountBinding } from '#lib/api/index.js';
+	import { bindAccount, fillAccount } from './account-changed';
+	import { auth, markLoggedIn, markProfile, refreshProfile } from './state.svelte';
 	import { forgetSent, recallSent, rememberSent } from './sentRecord';
 	import { SHORT_WAIT_MAX_SEC, waitLength } from './wait';
 
@@ -275,6 +277,9 @@
 		againBtn?.focus();
 	}
 
+	// 로그인이 확인된 계정(#755). 처음 짓기·닉네임은 이 계정으로만 보낸다. 번호로 로그인하면 확인된 계정으로, 카카오로 돌아오면 처음 보낼 때 채워진다
+	let account = bindAccount();
+
 	async function verify(code: string, again = false) {
 		busy = true;
 		const res = await verifyCode(sentDigits, code);
@@ -297,6 +302,7 @@
 		if (res.kind === 'ok') {
 			stopTimers();
 			forgetSent();
+			account = new AccountBinding(res.user.id);
 			await markLoggedIn(res.user);
 			if (auth.status !== 'in') {
 				otpError = commonMessages.serverLine;
@@ -396,10 +402,11 @@
 
 	async function startFaces() {
 		if (facesStarted || auth.userId === null) return;
+		fillAccount(account);
 		facesStarted = true;
 		const platform = await getPlatform();
 		const picker = new FacePicker({
-			fetchCandidates: fetchIconCandidates,
+			fetchCandidates: () => fetchIconCandidates(account),
 			userId: auth.userId,
 			store: {
 				get: () => platform.storage.get('iconDraft'),
@@ -407,10 +414,7 @@
 				remove: () => platform.storage.remove('iconDraft')
 			},
 			onchange: (v) => (face = v),
-			onunauthorized: () => {
-				markLoggedOut();
-				void go('intro');
-			}
+			onunauthorized: () => void go('intro')
 		});
 		faces = picker;
 		await picker.start();
@@ -454,7 +458,7 @@
 		const icon = faces?.icon ?? null;
 		if (!faces || icon === null) return;
 		busy = true;
-		const res = await saveProfile(value, icon);
+		const res = await saveProfile(value, icon, account);
 		busy = false;
 		if (res.kind === 'ok') {
 			markProfile(res.nickname, res.icon, res.sentAt);
@@ -496,7 +500,6 @@
 			nicknameError = messages.errors['POST /me/profile invalid_nickname'];
 			suggestions = [];
 		} else if (res.kind === 'unauthorized') {
-			markLoggedOut();
 			await go('intro');
 		} else nicknameError = failLine(res.kind === 'offline');
 	}

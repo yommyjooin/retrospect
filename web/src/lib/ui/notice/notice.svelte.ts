@@ -55,7 +55,11 @@ function advance(): void {
 export function showNotice(text: string, opts?: { next?: boolean }): void {
 	const item: Item = { text, ticket: ticketNow(), from: opts?.next ? here() : undefined };
 	if (notice.text === null) setCurrent(item);
-	else notice.rest.push(item);
+	else if (!opts?.next && waitsForNext(notice)) {
+		// 앞 글은 옮겨 갈 화면의 것이라 이 화면에서는 보이지 않는다: 이 화면의 글을 막지 않게 먼저 올린다(#755)
+		notice.rest.unshift({ text: notice.text, ticket: notice.ticket, from: notice.from });
+		setCurrent(item);
+	} else notice.rest.push(item);
 }
 
 /** 앞 문서가 이어 준 글을 담는다(`showNotice`와 같되 로그인이 확인돼도 버리지 않는다) */

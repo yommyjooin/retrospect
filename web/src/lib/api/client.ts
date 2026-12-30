@@ -35,8 +35,8 @@ export interface RequestOptions {
 	readonly body?: unknown;
 	readonly signal?: AbortSignal;
 	/**
-	 * `X-Account`에 실을 계정 id(#755). `send()`가 부른 때의 값을 채워 넘긴다. 로그인이 필요한 쓰기에만 싣는다(`carriesAccount`).
-	 * null·없음이면 싣지 않는다. 이 파일은 값을 읽지 않는다: 요청이 나가는 때가 아니라 누른 때의 값이어야 해서다
+	 * `X-Account`에 실을 계정 id(#755). `send()`가 화면·시트를 연 계정(`AccountBinding`)을 지금 계정과 견준 뒤 채워 넘긴다. 로그인이 필요한 쓰기에만 싣는다(`carriesAccount`).
+	 * 없으면 싣지 않는다. 이 파일은 값을 읽지 않는다
 	 */
 	readonly account?: string | null;
 }

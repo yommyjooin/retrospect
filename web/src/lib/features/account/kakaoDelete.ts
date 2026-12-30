@@ -2,7 +2,7 @@
 // 떠나기: features/auth goKakao({kind:'account_delete'}) → POST /auth/kakao/start {"purpose":"account_delete"} → 카카오.
 // 돌아오기: 돌아온 주소(features/auth KAKAO_RETURN_PATH)에서 finishKakaoDelete가 POST /me/delete/kakao를 한 번 보낸다.
 // 웹은 state를 저장하거나 비교하지 않는다. 카카오 토큰은 웹에 오지 않는다.
-import { send, type CurrentUserWire, type KakaoDeleteRequestWire } from '#lib/api/index.js';
+import { AccountBinding, send, type CurrentUserWire, type KakaoDeleteRequestWire } from '#lib/api/index.js';
 import {
 	clearKakaoReturn,
 	kakaoParamsVerdict,
@@ -21,17 +21,20 @@ export type KakaoDeleteResult =
 	| { kind: 'unauthorized' }
 	/** 거절(409 account_changed)돼 로그인한 계정이 바뀐 것을 알았다(#755). 지워진 것이 없다. 화면은 이미 시즌 탭으로 가는 중이다 */
 	| { kind: 'switched' }
+	/** 응답을 못 받았다(끊김, 새로고침이 요청을 끊음): 지워졌는지 모른다 */
+	| { kind: 'lost' }
 	| { kind: 'failed' };
 
 /** POST /me/delete/kakao. 응답이 10초쯤 걸릴 수 있다(카카오 확인 + 삭제 + 연결 끊기). 화면은 기다림을 보인다 */
-export async function deleteWithKakao(body: KakaoDeleteRequestWire, account: string | null): Promise<KakaoDeleteResult> {
+export async function deleteWithKakao(body: KakaoDeleteRequestWire, account: string, beforeSend: () => Promise<void>): Promise<KakaoDeleteResult> {
 	const api = await startSession();
-	// 카카오로 떠나기 전 누른 순간의 계정(#755). 돌아온 페이지가 읽는 계정이 아니다
-	const res = await send(api, 'POST', '/me/delete/kakao', { body, account });
+	// 카카오로 떠나기 전 계정에 묶는다(#755). 돌아온 페이지가 읽는 계정이 아니다
+	const res = await send(api, 'POST', '/me/delete/kakao', { body, account: new AccountBinding(account), beforeSend });
 	if (res.ok) return { kind: 'deleted' };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.error === 'stale_session') return { kind: 'switched' };
 	if (res.error === 'kakao_mismatch') return { kind: 'mismatch' };
+	if (res.error === 'network') return { kind: 'lost' };
 	return { kind: 'failed' };
 }
 
@@ -78,21 +81,21 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 		await clearKakaoReturn();
 		return { kind: 'back', to: from, line: verdict === 'cancel' ? null : 'failed' };
 	}
-	// 떠나기 전 누른 순간의 계정이 없으면 보내지 않는다(#755): 돌아온 페이지가 읽는 계정을 실으면 다른 계정이 지워질 수 있다
+	// 떠나기 전 화면을 연 계정이 없으면 보내지 않는다(#755): 돌아온 페이지가 읽는 계정을 실으면 다른 계정이 지워질 수 있다
 	if (info.account === null) {
 		await clearKakaoReturn();
 		return { kind: 'back', to: from, line: 'failed' };
 	}
-	await markKakaoSent();
-	const res = await deleteWithKakao({ code: params.code, state: params.state }, info.account);
-	await clearKakaoReturn();
+	// "보냄"은 로그인 확인이 끝나 보내기로 정해진 뒤, 요청이 나가기 바로 앞에서만 적는다(#755)
+	const res = await deleteWithKakao({ code: params.code, state: params.state }, info.account, markKakaoSent);
+	// 응답을 못 받았으면 "보냄" 기록을 남긴다: 새로고침이 요청을 끊어도 새 문서가 `/auth/me`로 결과를 가린다(flows 12 "보낸 뒤 끊겨 결과를 못 받음")
+	if (res.kind !== 'lost') await clearKakaoReturn();
 	if (res.kind === 'switched') return { kind: 'switched', to: '/seasons' };
 	if (res.kind === 'deleted') {
 		await markSessionEnded();
 		return { kind: 'deleted', to: '/' };
 	}
 	if (res.kind === 'unauthorized') {
-		markLoggedOut();
 		return { kind: 'gone', to: '/', afterSent: false };
 	}
 	return { kind: 'back', to: from, line: res.kind === 'mismatch' ? 'mismatch' : 'failed' };

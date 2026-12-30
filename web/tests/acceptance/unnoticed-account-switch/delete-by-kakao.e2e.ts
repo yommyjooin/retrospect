@@ -1,4 +1,4 @@
-// 카카오 계정 삭제: 카카오로 떠나기 전에 누른 계정을 싣는다(login-change-754.md Q1-755b A, 대표 승인 12-26).
+// 카카오 계정 삭제: 카카오로 떠나기 전 계정 삭제 화면을 연 계정을 싣는다(login-change-754.md Q1-755b A, 대표 승인 12-26).
 // authorize_url은 같은 출처의 돌아온 주소다(../../e2e/kakao-delete.e2e.ts와 같은 방법).
 import type { Page } from "@playwright/test";
 import {
@@ -76,7 +76,7 @@ async function install(
   return api;
 }
 
-test("kakao_delete_carries_the_account_that_pressed_and_keeps_only_its_id_until_it_is_sent", async ({
+test("kakao_delete_carries_the_account_that_opened_the_screen_and_keeps_only_its_id_until_it_is_sent", async ({
   page,
   seen,
 }) => {
@@ -127,7 +127,11 @@ test("kakao_delete_deletes_no_account_when_the_account_changed_while_away", asyn
   await expect(changedToast(page)).toBeVisible();
   await settle(page, tracker);
   await expectNothingOfThePrevious(page, seen, { toast: 1, gone: [id] });
-  expect(seen.writes).toEqual([{ key: DELETE, account: id }]);
+  // 돌아온 탭이 먼저 새 계정을 알면 보내지 않고, 모르면 떠난 계정으로 보내 거절된다
+  expect(seen.writes.length).toBeLessThanOrEqual(1);
+  expect(
+    seen.writes.filter((w) => w.key !== DELETE || w.account !== id),
+  ).toEqual([]);
   expect(deleted).toBe(0);
   expect(api.loggedIn).toBe(true);
   expect(await kakaoReturn(page)).toBeNull();

@@ -159,10 +159,22 @@ describe('새로고침 뒤 이어 쓴 글의 주인(#757)', () => {
 		expect(await store.droppedByLogin(at)).toBe(true);
 	});
 
-	it('로그인한 계정이 쓰면 그 계정이 주인이다', async () => {
+	it('기기에서 불러온 글의 주인은 다른 계정이 이어 써도 그대로다(#755)', async () => {
 		const { store } = await stored('A');
 		await store.load(at);
 		store.edit({ ...at, body: '이어 씀', ownerUserId: 'B', baseAnswerId: null });
+		expect((await store.load(at))?.ownerUserId).toBe('A');
+	});
+
+	it('주인 없는 글은 이어 쓴 계정의 것이고, 비운 뒤 새로 쓰면 새로 쓴 계정의 것이다', async () => {
+		const none = await stored(null);
+		await none.store.load(at);
+		none.store.edit({ ...at, body: '이어 씀', ownerUserId: 'B', baseAnswerId: null });
+		expect((await none.store.load(at))?.ownerUserId).toBe('B');
+		const { store } = await stored('A');
+		await store.load(at);
+		store.edit({ ...at, body: '', ownerUserId: 'B', baseAnswerId: null });
+		store.edit({ ...at, body: '새 글', ownerUserId: 'B', baseAnswerId: null });
 		expect((await store.load(at))?.ownerUserId).toBe('B');
 	});
 

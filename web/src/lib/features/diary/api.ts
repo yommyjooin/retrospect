@@ -1,5 +1,5 @@
 // 다이어리 요청(계약 diary.md GET /me/diary, answers.md PATCH·DELETE /answers/{id}). 새 엔드포인트는 없다.
-import { send, withTimeLimit, type DiaryPageWire, type AnswerResultWire, type AnswerPatchWire } from '#lib/api/index.js';
+import { type AccountBinding, send, withTimeLimit, type DiaryPageWire, type AnswerResultWire, type AnswerPatchWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 import { REFUSALS, toDiarySeason, type DiarySeason, type Refusal } from './model';
@@ -37,7 +37,7 @@ export async function patchDiaryAnswer(
 	answerId: string,
 	patch: AnswerPatchWire,
 	previousBody: string,
-	account?: string | null,
+	account: AccountBinding,
 	onRefusal?: () => void
 ): Promise<ActionResult> {
 	const api = await startSession();
@@ -54,19 +54,19 @@ export async function patchDiaryAnswer(
 		const a = res.data.answer;
 		return { kind: 'done', body: a.body ?? previousBody, isPrivate: a.is_private === true };
 	}
-	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
 	return code ? { kind: 'refused', code } : { kind: 'failed', unsure: res.status === 0 };
 }
 
 /** 답 지우기(DELETE, 완전히 지운다) */
-export async function deleteDiaryAnswer(answerId: string, account?: string | null, onRefusal?: () => void): Promise<ActionResult> {
+export async function deleteDiaryAnswer(answerId: string, account: AccountBinding, onRefusal?: () => void): Promise<ActionResult> {
 	const api = await startSession();
 	const res = await withTimeLimit((signal) =>
 		send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, signal, account, onRefusal })
 	);
 	if (res.ok) return { kind: 'done', body: '', isPrivate: false };
-	if (res.status === 401) return res.error === 'account_changed' ? { kind: 'login', checked: true } : { kind: 'login' };
+	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
 	return code ? { kind: 'refused', code } : { kind: 'failed', unsure: res.status === 0 };
 }

@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const send = vi.fn<(...a: unknown[]) => unknown>();
 vi.mock('#lib/api/index.js', () => ({ send: (...a: unknown[]): unknown => send(...a) }));
-vi.mock('#lib/features/auth/index.js', () => ({ startSession: () => Promise.resolve({}) }));
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	...(await orig<object>()),
+	startSession: () => Promise.resolve({})
+}));
 
 const { findMySeason, findOwnedSeason, toOwned } = await import('./owner');
 

@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendMock = vi.hoisted(() => vi.fn());
-vi.mock('#lib/api/index.js', () => ({ send: sendMock, clearLists: vi.fn() }));
+vi.mock('#lib/api/index.js', () => ({ send: sendMock, clearLists: vi.fn(), AccountBinding: class {} }));
 vi.mock('../auth/session', () => ({ startSession: () => Promise.resolve({}) }));
 vi.mock('#lib/platform/index.js', () => ({ getPlatform: () => Promise.resolve({ session: { notify: vi.fn() } }) }));
 vi.mock('../auth/events', () => ({ emitLogin: vi.fn(), emitLogout: vi.fn(), onLogin: vi.fn(), onLogout: vi.fn() }));
@@ -47,6 +47,9 @@ let auth: typeof import('#lib/features/auth/index.js');
 let profile: typeof import('./profile');
 let nickname: typeof import('./nickname');
 let face: typeof import('./face');
+
+/** 쓰기 요청이 받는 계정 묶음(`send`는 이 시험에서 가짜라 값은 쓰이지 않는다) */
+const binding = {} as import('#lib/api/index.js').AccountBinding;
 
 beforeEach(async () => {
 	pending = [];
@@ -116,7 +119,7 @@ describe('프로필 수정 화면의 늦은 응답(계약 9·10)', () => {
 
 	it('late_put_nickname_from_previous_account_applied_with_its_sent_at_does_not_reach_the_next_account', async () => {
 		await loginU1();
-		const sent = nickname.changeNickname('새이름');
+		const sent = nickname.changeNickname('새이름', binding);
 		const held = await take('/me/nickname');
 		await logoutThenU2();
 		held.resolve(ok({ nickname: '새이름', nickname_changeable: true }));
@@ -128,7 +131,7 @@ describe('프로필 수정 화면의 늦은 응답(계약 9·10)', () => {
 
 	it('late_put_icon_from_previous_account_applied_with_its_sent_at_does_not_reach_the_next_account', async () => {
 		await loginU1();
-		const sent = face.changeIcon(ICON);
+		const sent = face.changeIcon(ICON, binding);
 		const held = await take('/me/icon');
 		await logoutThenU2();
 		held.resolve(ok({ icon: ICON, icon_changeable: true }));

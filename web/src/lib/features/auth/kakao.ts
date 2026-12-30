@@ -31,7 +31,7 @@ export function readKakaoParams(url: { readonly searchParams: { get(name: string
 
 function toRecord(action: KakaoAction, from: string): KakaoReturn {
 	if (action.kind === 'hang') return { v: 1, action: 'hang', from, code: action.code, questionId: action.questionId };
-	// 계정 삭제는 떠나기 전 누른 순간의 계정을 함께 둔다(#755): 돌아와 새로 열린 페이지는 앞 계정을 모른다
+	// 계정 삭제는 떠나기 전 화면을 연 계정을 함께 둔다(#755): 돌아와 새로 열린 페이지는 앞 계정을 모른다
 	if (action.kind === 'account_delete' && auth.status === 'in' && auth.userId !== null)
 		return { v: 1, action: 'account_delete', from, account: auth.userId };
 	return { v: 1, action: action.kind, from };

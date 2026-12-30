@@ -1,9 +1,7 @@
 // 카드 하나의 한마디 상태(#481). 넘겨보기 카드마다 하나 만들고, 목록(카드 안)과 입력 줄(카드 밖)이 같이 쓴다.
 // 서버 응답이 정한다: 목록은 서버가 준 것만, 숨김은 서버가 준 is_hidden(답 주인에게만 값)으로 가른다.
-import type { CommentItemWire } from '#lib/api/index.js';
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
-import { markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
+import type { AccountBinding, CommentItemWire } from '#lib/api/index.js';
+import { auth, followLeftLogout, followRequestLogout, markLoggedOut, markScreen, sessionEpoch } from '#lib/features/auth/index.js';
 import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure, type WriteNote } from './comments';
 import { messages } from './messages';
 
@@ -14,22 +12,9 @@ export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[]
 	return [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 
-/**
- * 세션이 끝났다(어느 한마디 요청이든 401): 웹 첫 주소로 한 번만 간다(앱의 다른 화면과 같은 길: markLoggedOut + goto('/')).
- * 토스트·문장 없음. 여러 요청이 함께 401을 받아도, 여러 카드가 있어도 이동은 한 번이다.
- */
-let leaving = false;
-/** 한마디 401로 웹 첫 주소로 가는 중이다. 마당은 그 이동을 기록 되돌리기로 덮지 않는다(계약 13) */
-export const leavingForFirstAddress = (): boolean => leaving;
-function leaveForFirstAddress(): void {
-	if (leaving) return;
-	leaving = true;
-	markLoggedOut();
-	void goto(resolve('/'), { replaceState: true }).finally(() => {
-		leaving = false;
-	});
-}
-
+/** 쓰기의 401이 로그인을 끈 것인가: `send()`가 껐거나, 그 쓰기가 기다린 계정 확인이 껐다 */
+const endedBy = (res: { readonly error: string; readonly endedSession?: true }): boolean =>
+	res.endedSession === true || res.error === 'account_changed';
 export class CardComments {
 	items = $state<CommentItemWire[]>([]);
 	status = $state<CommentsStatus>('loading');
@@ -54,7 +39,9 @@ export class CardComments {
 		readonly answerId: string,
 		/** 내 답 카드인가(12-17): 남이 쓴 한마디에 숨기기·다시 보이기가 있다. 입력 줄은 어느 카드든 있다 */
 		readonly isMine: boolean,
-		private readonly notify: (text: string) => void
+		private readonly notify: (text: string) => void,
+		/** 이 화면을 연 계정(#755). 쓰기·지우기·숨기기는 이 계정으로 보낸다 */
+		private readonly account: AccountBinding
 	) {}
 
 	/** 보이는 목록: 답 주인에게는 숨기지 않은 것만, 그 밖에는 서버가 준 그대로 */
@@ -75,10 +62,12 @@ export class CardComments {
 	private async fetch(): Promise<void> {
 		if (this.items.length === 0) this.status = 'loading';
 		const epoch = sessionEpoch();
+		const stayed = markScreen();
 		const res = await loadComments(this.answerId);
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
-			if (res.status === 401) return this.expire(epoch);
+			// 읽기의 401: 이 요청이 로그인을 끄는 때만 옮긴다. 이미 꺼져 있으면 끈 쪽이 화면을 맡았다
+			if (res.status === 401) return this.expire(epoch, auth.status !== 'out', stayed);
 			// 볼 수 없게 된 답(403·404): 받은 목록이 있었어도 지우고 한 줄만. 다시 시도 없음
 			if (res.status === 403 || res.status === 404) {
 				this.items = [];
@@ -103,11 +92,12 @@ export class CardComments {
 		this.sending = true;
 		this.sendNote = null;
 		const epoch = sessionEpoch();
-		const res = await postComment(this.answerId, text);
+		const stayed = markScreen();
+		const res = await postComment(this.answerId, text, this.account);
 		this.sending = false;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
-			if (res.status === 401) return this.expire(epoch);
+			if (res.status === 401) return this.expire(epoch, endedBy(res), stayed);
 			this.sendNote = writeFailure(res);
 			return;
 		}
@@ -121,15 +111,21 @@ export class CardComments {
 
 	/**
 	 * 401: 요청을 보낸 뒤 세션이 바뀌었으면(다시 로그인했거나 이미 로그아웃 처리됨) 옛 세션의 늦은 401이라 무시한다.
-	 * 아니면 열린 지우기 시트를 닫고, 이 부품의 쓴 글·받은 한마디를 비운 뒤(방어용) 첫 주소로 간다.
+	 * `ended`: 이 요청이 로그인을 끈 것인가. 다른 요청·다른 탭이 먼저 껐으면 끈 쪽이 화면을 맡으므로 아무것도 하지 않는다(#755).
+	 * 아니면 열린 지우기 시트·쓴 글·받은 한마디를 비우고, 먼저 로그인을 끈 뒤 지금 떠 있는 화면의 규칙을 따른다.
+	 * 이 카드가 이미 닫혔어도 같다: 어디로 갈지 카드가 정하지 않는다.
+	 * `stayed`: 보낸 화면이 아직 떠 있다. 떠났으면 한마디의 규칙(넘겨보기가 열려 있으면 첫 주소)은 지금 마당의 것이 아니다.
 	 */
-	private expire(epoch: number): void {
-		if (epoch !== sessionEpoch()) return;
+	private expire(epoch: number, ended: boolean, stayed: () => boolean): void {
+		if (epoch !== sessionEpoch() || !ended) return;
 		this.deleting = null;
 		this.deleteError = null;
 		this.draft = '';
 		this.items = [];
-		leaveForFirstAddress();
+		// 누른 동작처럼 끈다(`byAction`): 마당의 로그아웃 효과가 아니라 아래 한 곳이 화면을 옮긴다
+		markLoggedOut(stayed());
+		if (stayed()) followRequestLogout();
+		else followLeftLogout();
 	}
 
 	askDelete(item: CommentItemWire): void {
@@ -149,13 +145,14 @@ export class CardComments {
 		this.deleteBusy = true;
 		this.deleteError = null;
 		const epoch = sessionEpoch();
-		const res = await deleteComment(target.id);
+		const stayed = markScreen();
+		const res = await deleteComment(target.id, this.account);
 		this.deleteBusy = false;
 		if (!res.ok && res.error === 'stale_session') {
 			// 옛 세션의 늦은 401: 아무것도 하지 않는다(#485 "무시"). 지우기 시트는 그대로
 			return;
 		}
-		if (!res.ok && res.status === 401) return this.expire(epoch);
+		if (!res.ok && res.status === 401) return this.expire(epoch, endedBy(res), stayed);
 		// 이미 지워진 한마디(404)도 목록에서 뺀다
 		if (!res.ok && res.status !== 404) {
 			this.deleteError = messages.deleteCommentFailed;
@@ -169,11 +166,12 @@ export class CardComments {
 		if (this.busyId !== null) return;
 		this.busyId = item.id;
 		const epoch = sessionEpoch();
-		const res = await setCommentHidden(item.id, hidden);
+		const stayed = markScreen();
+		const res = await setCommentHidden(item.id, hidden, this.account);
 		this.busyId = null;
 		if (!res.ok) {
 			if (res.error === 'stale_session') return;
-			if (res.status === 401) return this.expire(epoch);
+			if (res.status === 401) return this.expire(epoch, endedBy(res), stayed);
 			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
 			return;
 		}

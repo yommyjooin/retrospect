@@ -142,6 +142,21 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     },
     ("/comments/{comment_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
     ("/comments/{comment_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
+    ("/me/notices", "get"): {"200", "401", "503"},
+    ("/me/notices/dot", "get"): {"200", "401", "503"},
+    ("/me/notices/opened", "post"): {"204", "400", "401", "403", "409", "503"},
+    ("/me/notices/clear", "post"): {"204", "400", "401", "403", "409", "503"},
+    ("/me/notices/dismiss", "post"): {"204", "400", "401", "403", "409", "503"},
+    ("/me/notices/restore", "post"): {"204", "400", "401", "403", "409", "503"},
+    ("/answers/{answer_id}/comments/seen", "post"): {
+        "204",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "503",
+    },
     ("/client-reports", "post"): {"204"},
 }
 
@@ -185,6 +200,11 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/answers/{answer_id}", "patch"): {"body", "is_private"},
     ("/answers/{answer_id}/comments", "post"): {"body"},
     ("/comments/{comment_id}", "patch"): {"is_hidden"},
+    ("/me/notices/opened", "post"): {"opened_at"},
+    ("/me/notices/clear", "post"): {"through"},
+    ("/me/notices/dismiss", "post"): {"kind", "id", "at"},
+    ("/me/notices/restore", "post"): {"kind", "id"},
+    ("/answers/{answer_id}/comments/seen", "post"): {"comment_id"},
     ("/client-reports", "post"): {"platform", "build", "signed_in", "items"},
 }
 

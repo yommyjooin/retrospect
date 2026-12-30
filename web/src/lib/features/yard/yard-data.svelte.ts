@@ -71,6 +71,12 @@ export class YardData {
 		return loginTicket();
 	}
 
+	/** 마당이 사라졌다. 그 뒤에 온 응답은 화면을 옮기지 않는다 */
+	#disposed = false;
+	dispose(): void {
+		this.#disposed = true;
+	}
+
 	/** 다른 마당으로 옮겼거나 처음부터 다시 연다: 앞서 나간 요청의 응답은 모두 버리고 값을 비운다 */
 	reset(): void {
 		this.#seq += 1;
@@ -239,6 +245,8 @@ export class YardData {
 		const ticket = loginTicket();
 		const value = await run();
 		const now = loginTicket();
+		// 떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있다: 결과는 버린다. 어디로 갈지는 `send()`가 이미 지금 화면에 맡겼다(계약 15)
+		if (this.#disposed && ticket !== now && now === 'anon') return { kind: 'stale', sameAccount: false };
 		// 계정 거절 뒤 세션 확인이 401로 끝나 이 탭이 로그인 전이 됐다(#755): 보낸 계정의 응답을 그대로 받는다. 9(로그인 시트)로 가는 줄이다
 		if (ticket !== now && now === 'anon' && opts.checkedOut?.(value) === true) return { kind: 'done', value };
 		if (ticket !== now) {

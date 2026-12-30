@@ -9,7 +9,8 @@
 -->
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
-	import { leavingForAccount } from '#lib/features/auth/index.js';
+	import { accountMoved, leavingForAccount } from '#lib/features/auth/index.js';
+	import type { AccountBinding } from '#lib/api/index.js';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { azitPathOf } from '#lib/features/azit/index.js';
@@ -60,6 +61,8 @@
 	type Props = {
 		season: OwnedSeason;
 		people: readonly SeasonParticipant[];
+		/** 이 화면을 연 계정(#755). 쓰기는 모두 이 계정으로 보낸다 */
+		account: AccountBinding;
 		/** ← 마당으로 */
 		onback: () => void;
 		/** 닫았다 → 마당 + 토스트(10-C 화면 순서 3) */
@@ -69,7 +72,7 @@
 		onunauthorized: () => void;
 	};
 
-	let { season, people, onback, onclosed, ondeleted, onunauthorized }: Props = $props();
+	let { season, people, account, onback, onclosed, ondeleted, onunauthorized }: Props = $props();
 
 	// 처음 값만 props에서 받는다. 그 뒤는 서버 응답으로 바뀐다
 	let s = $state<OwnedSeason>((() => season)());
@@ -181,6 +184,7 @@
 	async function reload() {
 		const previous = s;
 		const res = await findOwnedSeason(s.code);
+		if (accountMoved(account)) return;
 		if (res.kind === 'ok' && s === previous) s = res.season;
 		else if (res.kind === 'unauthorized') onunauthorized();
 		nowMs = Date.now();
@@ -220,7 +224,7 @@
 		}
 		if (
 			await run(
-				() => patchSeason(s.id, { title: titleValue.trim() }),
+				() => patchSeason(s.id, { title: titleValue.trim() }, account),
 				(code) => (code === 'invalid_title' ? m.invalidTitle : m.refused)
 			)
 		) {
@@ -245,7 +249,7 @@
 			return;
 		}
 		const ok = await run(
-			() => changeRevealAt(s.id, { reveal_at: toIso(whenValue) }),
+			() => changeRevealAt(s.id, { reveal_at: toIso(whenValue) }, account),
 			(code) => (code === 'invalid_reveal_at' ? m.withinHour : m.refused)
 		);
 		if (ok) {
@@ -266,7 +270,7 @@
 			return;
 		}
 		const ok = await run(
-			() => changePastSeasonAt(s.id, { past_season_at: toIso(whenValue) }),
+			() => changePastSeasonAt(s.id, { past_season_at: toIso(whenValue) }, account),
 			(code) => (code === 'invalid_past_season_at' ? m.transitionRange : m.refused)
 		);
 		if (ok) {
@@ -280,7 +284,7 @@
 	async function saveContribute(value: number | null) {
 		const revealMs = Date.parse(s.revealAt);
 		const ok = await run(
-			() => changeContributeCloses(s.id, deadlineRequestValue(value, revealMs)),
+			() => changeContributeCloses(s.id, deadlineRequestValue(value, revealMs), account),
 			(code) => (code === 'invalid_contribute_closes_at' ? dm.range : m.refused)
 		);
 		if (ok) {
@@ -298,7 +302,7 @@
 		}
 		const to = whoValue;
 		const ok = await run(
-			() => changeVisibility(s.id, { visibility: to }),
+			() => changeVisibility(s.id, { visibility: to }, account),
 			(code) => (code === 'others_answered' ? m.whoRefused : m.refused)
 		);
 		if (!ok) return;
@@ -315,7 +319,7 @@
 
 	// --- 질문 ---
 	async function saveRevealQuestion(q: OwnedQuestion, text: string) {
-		if (await run(() => patchQuestion(s.id, q.id, { text }), questionRefusal)) {
+		if (await run(() => patchQuestion(s.id, q.id, { text }, account), questionRefusal)) {
 			close();
 			showNotice(m.savedRevealQuestion);
 		}
@@ -382,7 +386,7 @@
 
 	async function listAdd(zone: ZoneWire, text: string): Promise<ContributeResult> {
 		const before = new Set(s.questions.map((q) => q.id));
-		const res = await call(() => addQuestion(s.id, { text, zone }), 'add');
+		const res = await call(() => addQuestion(s.id, { text, zone }, account), 'add');
 		if (!res.ok) return res;
 		return { ok: true, questionId: s.questions.find((q) => !before.has(q.id))?.id };
 	}
@@ -390,19 +394,19 @@
 	/** 바뀐 키만 보낸다: `{text}`, `{zone}`, `{text, zone}` 가운데 하나 */
 	function listSave(id: string, patch: { text?: string; zone?: ZoneWire }): Promise<ContributeResult> {
 		const { text, zone } = patch;
-		if (text !== undefined && zone !== undefined) return call(() => patchQuestion(s.id, id, { text, zone }), 'edit');
-		if (text !== undefined) return call(() => patchQuestion(s.id, id, { text }), 'edit');
-		if (zone !== undefined) return call(() => patchQuestion(s.id, id, { zone }), 'edit');
+		if (text !== undefined && zone !== undefined) return call(() => patchQuestion(s.id, id, { text, zone }, account), 'edit');
+		if (text !== undefined) return call(() => patchQuestion(s.id, id, { text }, account), 'edit');
+		if (zone !== undefined) return call(() => patchQuestion(s.id, id, { zone }, account), 'edit');
 		return Promise.resolve({ ok: true });
 	}
 
 	/** 구역 안 toIndex번(0부터)으로. 서버는 그 구역의 보이는 질문 가운데 1부터 센다. 글·구역은 보내지 않는다 */
 	const listMove = (id: string, toIndex: number): Promise<ContributeResult> =>
-		call(() => patchQuestion(s.id, id, { zone_index: toIndex + 1 }), 'edit');
+		call(() => patchQuestion(s.id, id, { zone_index: toIndex + 1 }, account), 'edit');
 
 	/** 보관: 열린 시즌이면 "되돌리기" 토스트, 닫힌·지난 시즌이면 글만 */
 	async function listArchive(id: string): Promise<ContributeResult> {
-		const res = await call(() => patchQuestion(s.id, id, { archived: true }));
+		const res = await call(() => patchQuestion(s.id, id, { archived: true }, account));
 		if (!res.ok) return res;
 		archivedId = canUnarchive ? id : null;
 		undoKey += 1;
@@ -411,14 +415,14 @@
 	}
 
 	async function listDelete(id: string): Promise<ContributeResult> {
-		const res = await call(() => deleteQuestion(s.id, id));
+		const res = await call(() => deleteQuestion(s.id, id, account));
 		if (res.ok) showNotice(m.deletedQuestion);
 		return res;
 	}
 
 	/** "보관한 질문" 묶음의 "다시 보이기"(열린 시즌만) */
 	async function unarchive(q: OwnedQuestion) {
-		const res = await call(() => patchQuestion(s.id, q.id, { archived: false }));
+		const res = await call(() => patchQuestion(s.id, q.id, { archived: false }, account));
 		showNotice(res.ok ? m.unarchived : res.kind === 'too_many' ? m.archiveThirty : res.kind === 'failed' ? commonMessages.serverLine : m.refused);
 	}
 
@@ -426,7 +430,7 @@
 		const id = archivedId;
 		if (!id || busy) return;
 		dropUndo();
-		const res = await call(() => patchQuestion(s.id, id, { archived: false }));
+		const res = await call(() => patchQuestion(s.id, id, { archived: false }, account));
 		if (res.ok) list?.focusRowById(id);
 		else showNotice(res.kind === 'too_many' ? m.archiveThirty : res.kind === 'failed' ? commonMessages.serverLine : m.refused);
 	}
@@ -467,7 +471,7 @@
 	async function confirmClose() {
 		if (busy) return;
 		busy = true;
-		const res = await closeSeason(s.id);
+		const res = await closeSeason(s.id, account);
 		busy = false;
 		if (res.kind === 'ok') {
 			sheet = null;
@@ -480,7 +484,7 @@
 	async function reopen() {
 		if (busy) return;
 		busy = true;
-		const res = await reopenSeason(s.id);
+		const res = await reopenSeason(s.id, account);
 		busy = false;
 		nowMs = Date.now();
 		if (res.kind === 'ok') {
@@ -498,7 +502,7 @@
 	async function confirmDelete() {
 		if (busy) return;
 		busy = true;
-		const res = await deleteSeason(s.id);
+		const res = await deleteSeason(s.id, account);
 		busy = false;
 		if (res.kind === 'deleted') {
 			sheet = null;
