@@ -70,15 +70,13 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 .grip{height:48px;margin-bottom:-20px}
 .sh{display:flex;align-items:center;gap:8px;padding:0 var(--pad);flex:none}
 .sh h2{flex:1;font:700 var(--fs4)/1.4 var(--f)}
-.all{min-height:48px;display:flex;align-items:center;gap:6px;font:700 var(--fs2)/1.4 var(--f);color:var(--sub)}
-.box{width:22px;height:22px;border:1px solid var(--ink);border-radius:6px;display:grid;place-items:center;flex:none;background:var(--paper)}
-.box svg{visibility:hidden}
-[aria-checked=true] .box{background:var(--ink);color:var(--paper)}
-[aria-checked=true] .box svg{visibility:visible}
+.hint{padding:0 var(--pad) 4px;font:400 var(--fs2)/1.6 var(--f);color:var(--sub);flex:none}
+.face.none{border-color:transparent}
 .plist{overflow-y:auto;padding:4px var(--pad) 24px}
 .plist button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px}
 .plist button span.n{flex:1;font:400 var(--fs3)/1.4 var(--f)}
 .plist button[aria-checked=true] span.n{font-weight:700}
+.plist button svg{visibility:hidden}.plist button[aria-checked=true] svg{visibility:visible}
 /* 봉투: 도착한 편지, 마당 줄, 목록 맨 위가 같은 물건 */
 .air{display:block;height:6px;flex:none;background:repeating-linear-gradient(90deg,var(--red) 0 12px,transparent 12px 18px,var(--link) 18px 30px,transparent 30px 36px)}
 .env{display:block;width:100%;background:var(--paper);color:var(--ink);border-radius:4px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
@@ -205,8 +203,9 @@ function read(){
 function psheet(){
  return `<div class="scrim" data-do="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="누구의 답을 볼지 고르기">
  <button class="grip" data-do="close" aria-label="닫기"><i></i></button>
- <div class="sh"><h2>누구의 답</h2><button class="all" role="checkbox" aria-checked="${!sel.size}" data-do="all"><span class="box">${ic('ok',14)}</span>모두</button></div>
- <div class="plist" id="pl">${people().map(n=>`<button role="checkbox" aria-checked="${sel.has(n)}" data-do="pick" data-a="${n}">${face(n)}<span class="n">${nm(n)}</span><span class="box">${ic('ok',14)}</span></button>`).join('')}</div></section>`}
+ <div class="sh"><h2>누구의 답</h2></div>
+ <p class="hint">여러 명을 고를 수 있어요</p>
+ <div class="plist" id="pl"><button role="checkbox" aria-checked="${!sel.size}" data-do="all" class="all"><span class="face none" aria-hidden="true"></span><span class="n">모두</span>${ic('ok',16)}</button>${people().map(n=>`<button role="checkbox" aria-checked="${sel.has(n)}" data-do="pick" data-a="${n}">${face(n)}<span class="n">${nm(n)}</span>${ic('ok',16)}</button>`).join('')}</div></section>`}
 const envelope=(kick,q,extra='')=>`<button class="env ${extra}" data-do="env" data-q="${q.id}" aria-label="${kick}. ${q.t}"><span class="air"></span><span class="in">${ENV}<span><small>${kick}</small><strong>${q.t}</strong></span></span><span class="air"></span></button>`;
 const tree=(lit)=>`<div class="tree ${lit?'lit':''}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges"><path fill="#2F6B4C" d="M50 2 66 28H60L76 54H68L88 88H12L32 54H24L40 28H34Z"/></svg>${[[48,16],[40,34],[58,42],[34,56],[52,60],[68,72],[26,78],[46,80]].slice(0,Math.min(N,8)).map(([x,y],i)=>`<i style="left:${x}%;top:${y}%;animation-delay:${i*.18}s;background:${COL[i]}" data-last="${i===Math.min(N,8)-1}"></i>`).join('')}<button data-do="list"><span class="sr">트리, 눌러서 답 읽기</span></button></div>`;
 const firstR=()=>Q.find(q=>q.r);
