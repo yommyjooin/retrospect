@@ -48,7 +48,8 @@
 | "기다리는 동안" 표의 나머지   | `waiting`, `account`                          | `reload_while_waiting_*`, `session_that_ends_*`, `logout_in_another_tab_*`, `another_account_*`, `text_of_another_account_*`(누름, 앞으로 가기)                        |
 | "편지지가 열린 뒤" 표의 나머지 | `results`, `open-close`                       | `edit_refused_*`, `failed_leave_*`, `answer_already_left_*`, `text_refused_because_*`, `my answer opened from the line`, `forward_after_*`(남긴 뒤, 남기지 않고 뒤로 간 뒤) |
 | 남김 성공의 반짝임(새 답, 고치기, 다시 남기기. `03-answer.md` 35줄, 119줄) | `sparkle` | `leaving_a_new_answer_*`(움직임 있음·줄이기 × 8명·15명, 없음 × 16명·40명), `saving_an_edit_of_a_visible_answer_*`, `leaving_a_private_answer_again_*`, `saving_an_edit_of_a_private_answer_does_not_sparkle`, `changing_my_answer_to_private_does_not_sparkle` |
-| 앞으로 가기 × 계정이 바뀜 | `account` | `forward_after_the_account_changed_*` |
+| 앞으로 가기 × 계정이 바뀜 | `account` | `forward_after_the_account_changed_*`(지금 계정이 있고 다르면 열지 않음), `forward_after_logout_in_another_tab_*`, `forward_after_the_session_ended_*`(로그인 전에는 엶. PM 판단 12-30) |
+| 앞으로 가기 × 내 답 있음 × 빈 글만 남음 | `open-close` | `forward_with_only_an_emptied_text_*` |
 
 ## 방식
 

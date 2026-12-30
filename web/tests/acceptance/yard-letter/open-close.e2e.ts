@@ -2,6 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
+import { ME } from "../flow-03/fake-api";
 import { YARD_PATH } from "../flow-03/helpers";
 import { historyLength } from "../feedback-737/helpers";
 import {
@@ -23,6 +24,7 @@ import {
   CLOSES,
   DRAFT,
   LEFT,
+  LETTER,
   MINE,
   MY_ANSWERS,
   closeBy,
@@ -287,6 +289,41 @@ test.describe("reload and forward", () => {
       expect(y.api.answers.map((x) => x.body)).not.toContain(DRAFT);
     });
   }
+
+  test("forward_with_only_an_emptied_text_and_an_answer_left_elsewhere_opens_nothing", async ({
+    page,
+  }) => {
+    const y = await openYard(page);
+    await line(page).click();
+    await paper(page).fill(DRAFT);
+    await saved(page, DRAFT);
+    await paper(page).fill("");
+    await expect.poll(() => deviceHas(page, DRAFT)).toBe(false);
+    await goBack(page, y.tracker);
+    await expectYardOnly(page);
+    // 빈 글이 기기에 남는다. 남지 않으면 이 시험은 아무것도 보지 않는다
+    expect(await deviceHas(page, '"body":""')).toBe(true);
+    // 다른 기기에서 먼저 남겼다. 새로고침해서 안다
+    y.api.answers.push({
+      id: "00000000-0000-4000-8000-0000000008c1",
+      question_id: y.api.questions.find((x) => x.text === LETTER)?.id ?? "",
+      by: ME,
+      created_at: "2026-12-26T02:00:00.000Z",
+      body: MINE,
+      is_private: false,
+    });
+    await realReload(page);
+    await settle(page, y.tracker);
+    await expectYardOnly(page);
+    const seen = await watchWriter(page);
+    for (let i = 0; i < 2; i += 1) {
+      await goForward(page, y.tracker);
+      await expectYardOnly(page);
+    }
+    expect(seen(), "글쓰기가 잠깐도 열리지 않는다").toBe(0);
+    await line(page).click();
+    await expectReadMode(page, MINE);
+  });
 
   /** 글쓰기까지 간 길. 모두 남기기 바로 앞에서 끝난다 */
   const WAYS: readonly [string, (page: Page, y: Yard) => Promise<void>][] = [
