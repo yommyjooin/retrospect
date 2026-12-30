@@ -1,8 +1,13 @@
 // 늦은 결과의 빈틈(#454 QA 4차). 앞 파일(late-results)이 보지 않는 길만 본다.
 // 명세: 03-answer.md "보내는 중의 뒤로"(PM 12-26·12-28 줄), "겹친 요청", 분기표 "질문이 그 사이 보관·지워짐",
 //       web-client-auth.md 2-2 13(로그아웃된 초대 마당)·15(떠난 화면의 늦은 401).
-import { expect, test, type Page } from "@playwright/test";
-import { expectReadOnlyWriter } from "../closed-season/helpers";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { settle, trackApi } from "../auth-late-check/helpers";
+import { holdChecks } from "../check-pending-actions/helpers";
+import {
+  expectReadOnlyWriter,
+  focusIsInsideWriter,
+} from "../closed-season/helpers";
 import {
   B1,
   B2,
@@ -11,6 +16,7 @@ import {
   ROW_DELETE,
   ROW_EDIT,
   TOAST_QUESTION_GONE,
+  TRY_AGAIN,
   T_YEAR_END,
   chooseAction,
   cover,
@@ -33,6 +39,7 @@ import {
   openReadSheet,
   openWriteLine,
   openYard as openRevealedYard,
+  outsiderTree,
   peopleTab,
   personAnswerLines,
   readSheet,
@@ -40,6 +47,7 @@ import {
   replaceText,
   unfold,
   unfoldPerson,
+  writeChip,
   writeLines,
 } from "../flow-03/helpers";
 import { flipBack } from "../flow-03-flip/helpers";
@@ -47,6 +55,7 @@ import { watch } from "../login-change/helpers";
 import {
   answerElsewhere,
   browserBack,
+  closeNew,
   discardKeep,
   discardSheet,
   mineRow,
@@ -63,7 +72,17 @@ import {
   installYard,
   mine,
 } from "../past-season-yard-293/helpers";
+import {
+  loginLink,
+  loginSheet,
+  openGuestReadSheet,
+  openLoginFromLink,
+  phoneLogin,
+  phoneLoginInSheet,
+  sheetCloseIn,
+} from "../read-sheet-login/helpers";
 import { markTourSeen } from "../tour-seen";
+import { isInertForBrowser } from "../writer-inert/a11y";
 import {
   AGAIN,
   E401,
@@ -594,34 +613,42 @@ for (const f of [
     ownRefusal: (page: Page) => expect(paper(page)).toHaveCount(0),
   },
 ])
-  test(`diary_late_${f.id}_leaves_the_changed_text_of_the_same_answer_opened_again_until_its_own_save_is_refused`, async ({
-    page,
-  }) => {
-    const api = await openDiary(page, { seasons: [yearEnd()] });
-    await chooseAction(page, Q1, ROW_EDIT);
-    await paper(page).fill(EDITED);
-    const held = await wireEach(page);
-    await idleButton(page, EDIT).click();
-    await sent(held, 1);
-    await goInApp(page, "/more");
-    await goInApp(page, seasonPathOf(api, T_YEAR_END));
-    await chooseAction(page, Q1, ROW_EDIT);
-    await expectBusy(page, EDIT);
-    const at = await now(page);
-    f.before(api);
-    held[0]?.release();
-    await expect(toastExactly(page, f.said)).toBeVisible();
-    await expectWriterKept(page, at, EDITED);
-    await expectIdle(page, EDIT);
-    // 앞 토스트가 사라진 뒤에 누른다
-    await page.mouse.move(1, 1);
-    await expect(toastExactly(page, f.said)).toHaveCount(0);
-    await idleButton(page, EDIT).click();
-    await sent(held, 2);
-    held[1]?.release();
-    await expect(toastExactly(page, f.said)).toBeVisible();
-    await f.ownRefusal(page);
-  });
+  for (const way of ["", "_on_the_same_screen"] as const)
+    test(`diary_late_${f.id}_leaves_the_changed_text_of_the_same_answer_opened_again${way}_until_its_own_save_is_refused`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [yearEnd()] });
+      await chooseAction(page, Q1, ROW_EDIT);
+      await paper(page).fill(EDITED);
+      const held = await wireEach(page);
+      await idleButton(page, EDIT).click();
+      await sent(held, 1);
+      if (way === "") {
+        await goInApp(page, "/more");
+        await goInApp(page, seasonPathOf(api, T_YEAR_END));
+      } else {
+        // 뒤로는 글쓰기만 닫는다. 시즌 안 화면을 떠나지 않는다
+        await browserBack(page);
+        await expect(paper(page)).toHaveCount(0);
+        await expect(diaryAnswer(page, Q1)).toBeVisible();
+      }
+      await chooseAction(page, Q1, ROW_EDIT);
+      await expectBusy(page, EDIT);
+      const at = await now(page);
+      f.before(api);
+      held[0]?.release();
+      await expect(toastExactly(page, f.said)).toBeVisible();
+      await expectWriterKept(page, at, EDITED);
+      await expectIdle(page, EDIT);
+      // 앞 토스트가 사라진 뒤에 누른다
+      await page.mouse.move(1, 1);
+      await expect(toastExactly(page, f.said)).toHaveCount(0);
+      await idleButton(page, EDIT).click();
+      await sent(held, 2);
+      held[1]?.release();
+      await expect(toastExactly(page, f.said)).toBeVisible();
+      await f.ownRefusal(page);
+    });
 
 test("late_season_closed_makes_the_same_answer_opened_again_without_a_change_read_only", async ({
   page,
@@ -768,6 +795,77 @@ test("late_not_found_after_the_reveal_closes_the_same_answer_opened_again_and_go
 // ----- 6. 같은 질문의 답이 다른 기기에서 지워지고 새로 생김 -----
 
 const AGAIN_BODY = "다른 기기에서 새로 남긴 목도리 이야기";
+
+/** 앞 답의 고치기를 붙잡는다. 놓으면 지워지기 전에 서버가 받아 준 고치기의 응답이 온다. 응답의 답은 앞 답이다 */
+async function holdAcceptedEdit(
+  page: Page,
+  first: { id: string },
+): Promise<{ waiting: () => number; release: () => void }> {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((done) => (release = done));
+  let waiting = 0;
+  await page.route(`${API_ORIGIN}/answers/${first.id}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    waiting += 1;
+    await gate;
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "access-control-allow-origin":
+          route.request().headers()["origin"] ?? "*",
+        "access-control-allow-credentials": "true",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ answer: { ...first, body: EDITED } }),
+    });
+  });
+  return { waiting: () => waiting, release };
+}
+
+// 기기의 글은 같은 답이고 같은 글일 때만 지운다. 글쓰기가 닫혀 있어 다시 저장할 화면이 없다
+for (const c of [
+  { id: "edit_success", send: EDIT, said: EDIT.done },
+  { id: "edit_not_found", send: EDIT, said: GONE },
+  { id: "delete_success", send: REMOVE, said: REMOVE.done },
+  { id: "delete_not_found", send: REMOVE, said: GONE },
+])
+  for (const open of [false, true])
+    test(`late_${c.id}_of_an_answer_deleted_elsewhere_keeps_the_same_words_on_the_device_for_the_new_answer${open ? "_while_it_is_open" : "_after_leaving_the_yard"}`, async ({
+      page,
+    }) => {
+      const api = await c.send.arrive(page);
+      const first = api.mineFor(q(0));
+      if (!first) throw new Error("첫 질문의 내 답이 없다");
+      const held = await wireEach(page);
+      const edit =
+        c.id === "edit_success"
+          ? await holdAcceptedEdit(page, first)
+          : undefined;
+      await idleButton(page, c.send).click();
+      await expect
+        .poll(() => (edit?.waiting() ?? 0) + held.length, "나간 답 요청")
+        .toBe(1);
+      api.mine.splice(api.mine.indexOf(first), 1);
+      answerElsewhere(api, q(0), AGAIN_BODY);
+      await throughSeasonTab(page);
+      await mineRow(page, q(0)).click();
+      await expect.poll(() => textOf(page)).toBe(AGAIN_BODY);
+      await tapToEdit(page);
+      await paper(page).fill(EDITED);
+      await expect.poll(() => deviceHas(page, EDITED)).toBe(true);
+      if (!open) await goInApp(page, "/seasons");
+      const got = answerEnds(page, "server");
+      if (edit) edit.release();
+      else held[0]?.release(c.id === "delete_success" ? "processed" : E404);
+      await got;
+      await expect(toastExactly(page, c.said)).toBeVisible();
+      await letFramesPass(page);
+      if (open) await expect(paper(page)).toHaveValue(EDITED);
+      expect(await deviceHas(page, EDITED), "새 답의 글이 기기에 있다").toBe(
+        true,
+      );
+    });
+
 for (const same of [false, true])
   for (const end of ["success", "not_found"] as const)
     test(`late_${end}_of_an_answer_deleted_elsewhere_leaves_${same ? "the_same_words" : "the_text"}_written_in_the_new_answer_of_that_question`, async ({
@@ -777,29 +875,10 @@ for (const same of [false, true])
       const first = api.mineFor(q(0));
       if (!first) throw new Error("첫 질문의 내 답이 없다");
       const held = await wireEach(page);
-      // 성공은 지워지기 전에 서버가 받아 준 고치기의 응답이다. 응답의 답은 앞 답이다
-      const firstPath = `/answers/${first.id}`;
-      let answered: () => void = () => undefined;
-      const gate = new Promise<void>((done) => (answered = done));
-      let waiting = 0;
-      if (end === "success")
-        await page.route(`${API_ORIGIN}${firstPath}`, async (route) => {
-          if (route.request().method() !== "PATCH") return route.fallback();
-          waiting += 1;
-          await gate;
-          await route.fulfill({
-            status: 200,
-            headers: {
-              "access-control-allow-origin":
-                route.request().headers()["origin"] ?? "*",
-              "access-control-allow-credentials": "true",
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({ answer: { ...first, body: EDITED } }),
-          });
-        });
+      const edit =
+        end === "success" ? await holdAcceptedEdit(page, first) : undefined;
       await idleButton(page, EDIT).click();
-      await expect.poll(() => waiting + held.length).toBe(1);
+      await expect.poll(() => (edit?.waiting() ?? 0) + held.length).toBe(1);
 
       api.mine.splice(api.mine.indexOf(first), 1);
       answerElsewhere(api, q(0), AGAIN_BODY);
@@ -813,7 +892,7 @@ for (const same of [false, true])
       const at = await now(page);
 
       const got = answerEnds(page, "server");
-      if (end === "success") answered();
+      if (edit) edit.release();
       else held[0]?.release(E404);
       await got;
       await expect(
@@ -824,4 +903,177 @@ for (const same of [false, true])
       expect(await deviceHas(page, text), "적던 글이 기기에 있다").toBe(true);
       await browserBack(page);
       await expect(discardSheet(page), "뒤로는 묻는다").toBeVisible();
+    });
+
+// ----- 7. 세션 확인(`GET /auth/me`)의 401과 읽기 시트 -----
+// 명세: web-client-auth.md 2-2 13(글쓰기가 열려 있으면 그 아래 시트를 둔다, 없으면 닫는다),
+//       01-entry.md 1-C "세션 확인 중 × 로그인이 필요한 동작"(401 → 로그인 시트. 기다리는 동안 확인의 401은 열린 시트를 닫지 않는다).
+// 다시 확인은 다른 탭의 로그인 알림이 보낸다. 가짜 서버는 탭마다 따로다
+
+/** 공개 후 마당에서 읽기 시트와 open이 여는 것을 연 채, 다른 탭의 로그인으로 다시 확인이 도는 중이다 */
+async function checkingOverReadSheet(
+  context: BrowserContext,
+  loggedIn: boolean,
+  open: (a: Page) => Promise<void> = () => Promise.resolve(),
+) {
+  const a = await context.newPage();
+  const tracker = trackApi(a);
+  const api = await installYard(a, { stage: "revealed", loggedIn });
+  await openRevealedYard(a, loggedIn ? undefined : outsiderTree);
+  await openReadSheet(a, loggedIn ? undefined : outsiderTree);
+  await open(a);
+  const checks = await holdChecks(a);
+  const b = await context.newPage();
+  await installYard(b, { stage: "revealed", loggedIn: false });
+  await openGuestReadSheet(b);
+  await openLoginFromLink(b);
+  await phoneLoginInSheet(b);
+  await a.bringToFront();
+  await expect.poll(checks.count, "다른 탭 로그인의 다시 확인").toBe(1);
+  /** 확인에 401이 오고, 그 뒤의 요청도 모두 401이다 */
+  const refuseCheck = async () => {
+    api.loggedIn = false;
+    await checks.answer(0, 401);
+    checks.stop();
+    await settle(a, tracker);
+  };
+  return { a, refuseCheck };
+}
+
+for (const w of [
+  {
+    id: "edit",
+    open: (a: Page) => openMyCardEditor(a, afterQ(0), BODY.meQ0),
+  },
+  { id: "new_answer", open: (a: Page) => openWriteLine(a, afterQ(2)) },
+])
+  test(`check_unauthorized_keeps_the_${w.id}_writer_its_text_and_the_read_sheet_under_it`, async ({
+    context,
+  }) => {
+    const { a, refuseCheck } = await checkingOverReadSheet(
+      context,
+      true,
+      async (page) => {
+        await w.open(page);
+        await replaceText(page, OTHER);
+        await expect.poll(() => deviceHas(page, OTHER)).toBe(true);
+      },
+    );
+    const at = await now(a);
+    await refuseCheck();
+    await expectWriterKept(a, at, OTHER);
+    await expect(readSheet(a), "글쓰기를 연 시트").toHaveCount(1);
+    expect(await deviceHas(a, OTHER), "적던 글이 기기에 있다").toBe(true);
+  });
+
+test("check_unauthorized_closes_the_read_sheet_when_no_writer_is_open", async ({
+  context,
+}) => {
+  const { a, refuseCheck } = await checkingOverReadSheet(context, true);
+  await refuseCheck();
+  await expect(a.getByRole("dialog"), "열린 시트가 닫힌다").toHaveCount(0);
+  await expect(outsiderTree(a), "로그인 전 모습").toBeVisible();
+  expect(decodeURI(pathname(a)), "주소는 그대로").toBe(YARD_PATH);
+});
+
+test("check_unauthorized_after_pressing_login_in_the_read_sheet_opens_the_login_sheet_and_keeps_the_read_sheet", async ({
+  context,
+}) => {
+  const { a, refuseCheck } = await checkingOverReadSheet(context, false);
+  await loginLink(readSheet(a)).click();
+  await refuseCheck();
+  await expect(phoneLogin(loginSheet(a))).toBeVisible();
+  await sheetCloseIn(loginSheet(a)).click();
+  await expect(phoneLogin(loginSheet(a))).toHaveCount(0);
+  await expect(readSheet(a), "읽기 시트로 돌아온다").toBeVisible();
+  await expect(loginLink(readSheet(a))).toBeVisible();
+});
+
+test("check_unauthorized_after_pressing_leave_opens_the_login_sheet_and_keeps_the_writer_and_the_read_sheet", async ({
+  context,
+}) => {
+  const { a, refuseCheck } = await checkingOverReadSheet(
+    context,
+    false,
+    async (page) => {
+      await writeChip(page, afterQ(2)).click();
+      await replaceText(page, OTHER);
+    },
+  );
+  await leaveButton(a).click();
+  await expectBusy(a, NEW);
+  await refuseCheck();
+  await expect(phoneLogin(loginSheet(a))).toBeVisible();
+  await sheetCloseIn(loginSheet(a)).click();
+  await expect(phoneLogin(loginSheet(a))).toHaveCount(0);
+  await expect(paper(a)).toHaveValue(OTHER);
+  await closeNew(a).click();
+  await expect(paper(a)).toHaveCount(0);
+  await expect(readSheet(a), "글쓰기를 연 시트로 돌아온다").toBeVisible();
+  expect(await deviceHas(a, OTHER), "적던 글이 기기에 있다").toBe(true);
+});
+
+// ----- 8. 다이어리에서 다른 답을 고치는 동안 다시 부르기가 실패 -----
+// 명세: 11-azit-diary.md "다시 부름"(거절 뒤 바로 다시 부른다), web-client-ui.md `PaperWriter`(뒤 화면은 inert, Tab은 글쓰기 안에서만 돈다)
+
+for (const f of [
+  { id: "not_found", said: GONE, outcome: E404 },
+  {
+    id: "season_closed",
+    said: SEASON_CLOSED,
+    outcome: refusal("season_closed"),
+  },
+])
+  for (const cut of [false, true])
+    test(`diary_received_again_with_${cut ? "no_response" : "a_server_error"}_after_a_late_${f.id}_leaves_nothing_to_reach_behind_the_writer_of_another_answer`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [yearEnd()] });
+      await chooseAction(page, Q1, ROW_EDIT);
+      await paper(page).fill(EDITED);
+      const held = await wireEach(page);
+      await idleButton(page, EDIT).click();
+      await sent(held, 1);
+      await browserBack(page);
+      await expect(paper(page)).toHaveCount(0);
+      await chooseAction(page, Q2, ROW_EDIT);
+      await paper(page).fill(OTHER);
+      await expect.poll(() => deviceHas(page, OTHER)).toBe(true);
+      const at = await now(page);
+
+      const isDiary = (url: string) => new URL(url).pathname === "/me/diary";
+      if (cut)
+        await page.route(`${API_ORIGIN}/me/diary*`, (route) =>
+          route.abort("internetdisconnected"),
+        );
+      else
+        api.on("GET /me/diary", () => ({
+          status: 500,
+          body: { error: "internal" },
+        }));
+      const failed = cut
+        ? page.waitForEvent("requestfailed", (r) => isDiary(r.url()))
+        : page.waitForResponse((r) => isDiary(r.url()) && r.status() === 500);
+      held[0]?.release(f.outcome);
+      await failed;
+      await expect(toastExactly(page, f.said)).toBeVisible();
+      await expectWriterKept(page, at, OTHER);
+
+      // 뒤에 "다시 시도하기"가 그려졌어도 포커스도 누름도 닿지 않는다
+      const behind = page.getByRole("button", {
+        name: TRY_AGAIN,
+        includeHidden: true,
+      });
+      for (const b of await behind.all())
+        expect(await isInertForBrowser(b), `"${TRY_AGAIN}"가 inert다`).toBe(
+          true,
+        );
+      await paper(page).focus();
+      for (let i = 0; i < 8; i += 1) {
+        await page.keyboard.press("Tab");
+        expect(await focusIsInsideWriter(page), "포커스는 글쓰기 안").toBe(
+          true,
+        );
+      }
+      await expect(paper(page)).toHaveValue(OTHER);
     });
