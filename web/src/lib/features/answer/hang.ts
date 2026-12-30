@@ -138,7 +138,7 @@ export async function sendAnswer(action: AnswerAction, account: AccountBinding):
 }
 
 /** 이 시즌의 내 답(볼 수 있는 계정일 때). 남의 행은 받자마자 버린다. 못 받으면 null */
-export async function loadMyAnswers(code: string): Promise<OwnAnswer[] | null> {
+export async function loadMyAnswers(code: string, onUnauthorized?: () => void): Promise<OwnAnswer[] | null> {
 	const api = await startSession();
 	const out: OwnAnswer[] = [];
 	let cursor: string | undefined;
@@ -147,7 +147,10 @@ export async function loadMyAnswers(code: string): Promise<OwnAnswer[] | null> {
 			params: { code },
 			query: { limit: 100, cursor }
 		});
-		if (!res.ok) return null;
+		if (!res.ok) {
+			if (res.status === 401) onUnauthorized?.();
+			return null;
+		}
 		for (const item of res.data.answers) {
 			const a = own(item);
 			if (a) out.push(a);

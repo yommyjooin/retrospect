@@ -18,3 +18,5 @@ export { default as RevealStage } from './RevealStage.svelte';
 
 export { YardData } from './yard-data.svelte';
 export type { AnswersState, WriteResult, YardLoaders } from './yard-data.svelte';
+export { default as LetterLine } from './LetterLine.svelte';
+export { LetterWait, type LetterDoors } from './letter.svelte';

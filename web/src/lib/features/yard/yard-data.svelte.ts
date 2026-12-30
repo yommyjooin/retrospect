@@ -12,8 +12,9 @@ export type AnswersState = 'ready' | 'loading' | 'failed';
 
 export interface YardLoaders {
 	loadViewer(code: string): Promise<ViewerResult>;
-	loadMyAnswers(code: string): Promise<OwnAnswer[] | null>;
-	loadSeasonAnswers(code: string): Promise<SeasonAnswers | null>;
+	/** `onUnauthorized`: 받지 못한 까닭이 401이면 부른다 */
+	loadMyAnswers(code: string, onUnauthorized?: () => void): Promise<OwnAnswer[] | null>;
+	loadSeasonAnswers(code: string, onUnauthorized?: () => void): Promise<SeasonAnswers | null>;
 }
 
 interface Box {
@@ -22,9 +23,11 @@ interface Box {
 	readonly myAnswers: OwnAnswer[];
 	readonly readable: ReadAnswer[];
 	readonly answersState: AnswersState;
+	/** 이 표로 내 답 목록을 한 번이라도 받았다. `answersState`는 첫 목록이 오기 전에도 'ready'라 이것을 따로 둔다(#871) */
+	readonly listed: boolean;
 }
 
-const empty = (ticket: string): Box => ({ ticket, viewer: null, myAnswers: [], readable: [], answersState: 'ready' });
+const empty = (ticket: string): Box => ({ ticket, viewer: null, myAnswers: [], readable: [], answersState: 'ready', listed: false });
 /** 로그인 표가 다를 때 읽는 쪽이 보는 값: 로그인 전 모습 */
 const NONE = empty('anon');
 
@@ -70,6 +73,19 @@ export class YardData {
 	}
 	get answersState(): AnswersState {
 		return this.#now().answersState;
+	}
+
+	/** 내 답 목록을 지금 계정으로 받아 두었다. 참일 때만 "내 답이 없다"를 믿는다 */
+	get listed(): boolean {
+		return this.#now().listed && this.#now().answersState === 'ready';
+	}
+
+	/** 마지막 답 목록 받기가 401이었던 로그인 표 */
+	#refusedTicket: string | null = null;
+
+	/** 지금 계정의 마지막 답 목록 받기가 401이었다 */
+	get listRefused(): boolean {
+		return this.#refusedTicket === loginTicket();
 	}
 
 	/** 지금 로그인 표 */
@@ -181,19 +197,21 @@ export class YardData {
 		const viewer = v.value;
 		this.#commit(ticket, () => ({ viewer }));
 		const reads = opts.revealed && (viewer.isParticipant || viewer.isOwner);
+		this.#refusedTicket = null;
+		const refused = () => (this.#refusedTicket = ticket);
 		if (reads) {
 			// 공개 후 읽는 사람: 내 답과 남의 공개된 답을 한 번에(#201). 실패하면 읽기 시트에 Q7-19
-			const all = await this.#loaders.loadSeasonAnswers(code);
+			const all = await this.#loaders.loadSeasonAnswers(code, refused);
 			if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
-			if (all !== null) this.#commit(ticket, () => ({ myAnswers: all.mine, readable: all.all, answersState: 'ready' }));
+			if (all !== null) this.#commit(ticket, () => ({ myAnswers: all.mine, readable: all.all, answersState: 'ready', listed: true }));
 			else if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
 			return true;
 		}
 		// 함께한 사람이 아니어도(나만 보는 답만 있어도) 로그인했으면 내 답을 받는다(answer_list_scope "mine", #420 P7)
 		if (!viewer.isParticipant) this.#commit(ticket, () => ({ readable: [] }));
-		const list = await this.#loaders.loadMyAnswers(code);
+		const list = await this.#loaders.loadMyAnswers(code, refused);
 		if (!this.#live(ticket, seq)) return this.#joinLatest(ticket, seq);
-		if (list !== null) this.#commit(ticket, () => ({ myAnswers: list, answersState: 'ready' }));
+		if (list !== null) this.#commit(ticket, () => ({ myAnswers: list, answersState: 'ready', listed: true }));
 		else if (!keep) this.#commit(ticket, () => ({ answersState: 'failed' }));
 		return true;
 	}
@@ -225,9 +243,10 @@ export class YardData {
 			revealSeen: sv.revealSeen
 		};
 		this.#commit(ticket, () => ({ viewer }));
-		const mineList = await this.#loaders.loadMyAnswers(code);
+		this.#refusedTicket = null;
+		const mineList = await this.#loaders.loadMyAnswers(code, () => (this.#refusedTicket = ticket));
 		if (!this.#live(ticket, seq)) return;
-		this.#commit(ticket, () => ({ myAnswers: mineList ?? [], answersState: mineList === null ? 'failed' : 'ready' }));
+		this.#commit(ticket, () => ({ myAnswers: mineList ?? [], answersState: mineList === null ? 'failed' : 'ready', listed: mineList !== null }));
 		// 공개 뒤: 읽기 시트·넘겨보기가 쓰는 답 목록(주인은 내 답뿐이다)
 		if (revealed && mineList !== null) {
 			const all = await this.#loaders.loadSeasonAnswers(code);

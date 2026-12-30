@@ -13,7 +13,7 @@
     장면 배율 4(작은 화면)에서 20명 이상은 stand로 그린다. 숫자는 팻말 글만(공개 후라 개수 원칙에 걸리지 않는다, 대표 12-11).
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import {
 		crowdMode,
 		cssX,
@@ -29,7 +29,7 @@
 		waitingSeatCell,
 		waitingSeatCenterX
 	} from '#lib/scene/layout/index.js';
-	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import { PersonIcon, Scene, SKY, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
 	import InviteBubbleText from './InviteBubbleText.svelte';
@@ -39,6 +39,7 @@
 	import { messages } from './messages';
 	import FootRing from './FootRing.svelte';
 	import MeRing from './MeRing.svelte';
+	import MeSparkle from './MeSparkle.svelte';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { RING_TOP, ringShape } from './me-ring';
 	import Tour from './Tour.svelte';
@@ -77,6 +78,12 @@
 		/** 시트(읽기 시트·넘겨보기·글쓰기·초대 등)가 마당을 덮고 있다. 덮는 동안 움직이는 것은 서고 풀리면 이어진다(#714) */
 		covered?: boolean;
 		head?: Snippet;
+		/** 장면 아래의 칸(#871 봉투 줄). 있으면 장면이 그만큼 낮아진다 */
+		foot?: Snippet;
+		/** 얼굴을 눌렀다(이름표·말풍선) */
+		onface?: () => void;
+		/** 남긴 뒤 내 장식 반짝(15명 이하). 값이 바뀔 때마다 한 번(#871) */
+		meSparkle?: number;
 	};
 
 	let {
@@ -98,11 +105,16 @@
 		tour = false,
 		ontourend = () => {},
 		covered = false,
-		head
+		head,
+		foot,
+		onface,
+		meSparkle = 0
 	}: Props = $props();
 
 	const BTN = 48;
 	const HALF = BTN / 2;
+	/** 이 마당이 뜬 때의 값: 그 뒤에 바뀐 값만 반짝인다 */
+	const sparkleAtStart = untrack(() => meSparkle);
 	/** 이름표와 장식 사이(시안 "위 16px") */
 	const TAG_GAP = 16;
 	const EDGE = 12;
@@ -224,6 +236,7 @@
 	});
 
 	function press(item: Item) {
+		onface?.();
 		if (sel === item.key) {
 			// 같은 장식을 한 번 더: 읽는 사람은 그 사람의 답으로, 함께하지 않은 사람은 말풍선을 닫는다
 			sel = null;
@@ -338,7 +351,8 @@
 	}
 </script>
 
-<div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
+<div class="yard theme-night surface-theme" style:background={SKY}>
+	<div class="stage" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 	<Scene {input} paused={held} snow={motion.snow} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
@@ -394,7 +408,10 @@
 							onclick={() => press(item)}
 						>
 							<span class="ball" data-me-ball={item.isMe ? '' : undefined}><PersonIcon icon={item.icon} size="face" cell={3} /></span>
-							{#if item.isMe}<MeRing ball={48} paused={held} />{/if}
+							{#if item.isMe}
+								<MeRing ball={48} paused={held} />
+								{#if meSparkle !== sparkleAtStart}{#key meSparkle}<MeSparkle />{/key}{/if}
+							{/if}
 						</button>
 					{/if}
 				{/each}
@@ -461,6 +478,8 @@
 	</Scene>
 	<YardMotion {motion} />
 	<YardTop title={season.title} {loggedIn} {chip} {head} {onback} {backLabel} {oninvite} {canInvite} />
+	</div>
+	{@render foot?.()}
 </div>
 
 <style>
@@ -470,6 +489,15 @@
 		left: var(--col-x);
 		width: var(--col-w);
 		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+		/* 글씨가 커서 자리가 모자라면 세로로 내려 본다 */
+		overflow: hidden auto;
+	}
+	.stage {
+		position: relative;
+		flex: 1 0 320px;
+		min-height: 0;
 		overflow: hidden;
 	}
 	/* 얼굴 장식: 그림 42px(칸 3) + 동그라미 48px(12-06). 버튼도 48px(가운데가 자리) */
