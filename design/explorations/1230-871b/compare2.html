@@ -159,7 +159,7 @@ h1{font:700 18px/1.4 var(--f);margin:4px 0 8px}h2{font:700 16px/1.4 var(--f);mar
 /* 연출 끝: 나란히 두 단추 */
 .pair{display:flex;flex-wrap:wrap;gap:10px}.pair>button{flex:1 1 130px}
 .btn.line{background:var(--paper);color:var(--ink)}
-.rhd{display:flex;justify-content:flex-end;padding:4px 8px 0;flex:none}.rhd+.title{padding-top:0}
+.rhd{display:flex;justify-content:flex-start;padding:4px 8px 0;flex:none}.rhd+.title{padding-top:0}
 .tx{display:block;text-align:center;min-height:48px;font:700 14px/1.4 var(--f);text-decoration:underline;text-underline-offset:3px;width:100%}
 /* 보탠 사람 */
 .by{display:flex;align-items:center;gap:6px;min-width:0;font:400 13px/1.4 var(--f);color:var(--meta);margin-bottom:2px;white-space:nowrap}
@@ -214,7 +214,7 @@ const tree=`<div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="no
 const env=`<button class="env" aria-label="공개일 질문이 도착했어요. 지금 이 답들을 읽는 기분은?"><span class="air"></span><span class="in">${ENV}<span><small>공개일 질문이 도착했어요</small><strong>지금 이 답들을 읽는 기분은?</strong></span></span><span class="air"></span></button>`;
 const x=`<div class="rhd"><button class="ib" aria-label="닫고 마당으로">${ic('x',18)}</button></div>`;
 const end=(head,foot,top)=>`<div class="phone full bg theme-night">${head}<h4 class="title">12월 25일, 공개됐어요</h4>${tree}<div class="foot">${foot}</div></div>`;
-const R=[['나란히 두 단추 (추천)','아래는 편지 하나와 한 줄. 높이 48 한 줄이라 무겁지 않다. 왼쪽이 먼저 읽히는 "한 통씩 읽기"다. "나중에" 글은 없다. 오른쪽 위 ×(건너뛰기가 있던 자리)와 기기 뒤로 가기가 마당으로 간다.',end(x,env+`<div class="pair"><button class="btn">한 통씩 읽기</button><button class="btn line">모아 보기</button></div>`)],
+const R=[['나란히 두 단추 (추천)','아래는 편지 하나와 한 줄. 높이 48 한 줄이라 무겁지 않다. 왼쪽이 먼저 읽히는 "한 통씩 읽기"다. "나중에" 글은 없다. 마당으로는 왼쪽 위 ×로 간다. 오른쪽 위는 건너뛰기 자리라 두 번 누르면 바로 닫힐 수 있어 피했다. 기기 뒤로 가기는 마당 앞 화면으로 간다.',end(x,env+`<div class="pair"><button class="btn">한 통씩 읽기</button><button class="btn line">모아 보기</button></div>`)],
  ['단추 하나와 글 하나','가장 가볍다. 하지만 "모아 보기"가 곁가지로 보인다. 두 읽기를 같이 권하기 어렵다.',end(x,env+`<button class="btn">한 통씩 읽기</button><button class="tx">모아 보기</button>`)],
  ['위아래 두 단추','편지, 주황, 흰 면 셋이 쌓여 아래 절반이 무겁다. 트리가 작아진다.',end(x,env+`<button class="btn">한 통씩 읽기</button><button class="btn line">모아 보기</button>`)]];
 document.getElementById('c2').innerHTML=R.map(([h,d,s])=>`<div class="col"><h3 class="c">${h}</h3><p>${d}</p>${s}</div>`).join('');
