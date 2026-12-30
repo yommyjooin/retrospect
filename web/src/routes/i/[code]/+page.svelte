@@ -1012,9 +1012,10 @@
 	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
 	const solo = $derived(owner?.visibility === 'private');
 
-	const writerState = (questionId: string, view: WriterView) => ({
+	/** 글쓰기 기록. 내 답 읽기·고치기는 어느 답인지도 싣는다: 새로고침·앞으로 가기가 같은 답을 연다(한 질문에 내 답이 둘 이상일 때, #870) */
+	const writerState = (questionId: string, view: WriterView, answerId: string | undefined) => ({
 		questionId,
-		...(view === 'new' ? {} : { view })
+		...(view === 'new' ? {} : { view, answerId })
 	});
 
 	/**
@@ -1176,7 +1177,7 @@
 		const init = await prepareWriter(q.id, forceNew || !own ? 'new' : 'read');
 		if (!init) return;
 		applyWriter(init);
-		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
+		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view, init.mine?.id) }));
 	}
 
 	/** 읽기 시트 펼친 줄의 내 답 카드: 그 답의 내 답 읽기를 연다(#870). 돌아올 자리는 열린 글쓰기에서 정한다(`writerOpen` 아래) */
@@ -1186,7 +1187,7 @@
 		const init = await prepareWriter(q.id, 'read', a.id);
 		if (!init) return;
 		applyWriter(init);
-		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view) }));
+		void pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view, init.mine?.id) }));
 	}
 
 	/**
@@ -1205,7 +1206,7 @@
 		recording = true;
 		pendingNav = true; // page.state는 기록이 쌓인 뒤 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
 		const editQid = writer.question.id;
-		pushing = pushLayer('edit', (s) => ({ ...s, writer: writerState(editQid, 'edit') })).finally(() => {
+		pushing = pushLayer('edit', (s) => ({ ...s, writer: writerState(editQid, 'edit', own.id) })).finally(() => {
 			recording = false;
 			pendingNav = false;
 		});
@@ -1248,7 +1249,7 @@
 		editText = t.body;
 		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
 		void store.flush();
-		if (!stacked) void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit') }));
+		if (!stacked) void pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit', own.id) }));
 	}
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
@@ -1478,9 +1479,10 @@
 		// 기록을 다시 쌓는 동안 글쓰기 부품이 다시 만들어진다: 처음 글이 아니라 지금까지 쓴 글로 채운다(#737 QA 1)
 		writer = { ...writer, body: editText };
 		const qid = writer.question.id;
+		const answerId = writer.mine?.id;
 		// 기록을 하나씩 쌓는다(`pushLayer`가 앞 기록이 들어온 뒤에 잇는다)
-		if (!page.state.writer) await pushLayer('writer', (s) => ({ ...s, writer: writerState(qid, 'read') }));
-		await pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit') }));
+		if (!page.state.writer) await pushLayer('writer', (s) => ({ ...s, writer: writerState(qid, 'read', answerId) }));
+		await pushLayer('edit', (s) => ({ ...s, writer: writerState(qid, 'edit', answerId) }));
 		await pushLayer('confirm', (s) => ({ ...s, confirm: 'discard' }));
 	}
 
@@ -1492,7 +1494,7 @@
 		const init = await prepareWriter(qid, 'read');
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
-		void replaceLayer((s) => ({ ...s, writer: writerState(qid, 'read') }));
+		void replaceLayer((s) => ({ ...s, writer: writerState(qid, 'read', init.mine?.id) }));
 		applyWriter(init);
 	}
 
@@ -1515,13 +1517,14 @@
 		}
 		// 고치다가 기준 글로 되돌린 글쓰기: 기록은 고치기 그대로이고 모양만 읽기다(기록을 돌아가지 않는다, #737 F6)
 		const undone = stateView === 'edit' && writer?.view === 'read';
-		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
+		const sameAnswer = w.answerId === undefined || writer?.mine?.id === w.answerId;
+		if (writer?.question.id === w.questionId && sameAnswer && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
 			return;
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		void prepareWriter(qid, stateView).then((init) => {
+		void prepareWriter(qid, stateView, w.answerId).then((init) => {
 			const cur = page.state.writer;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
@@ -1530,7 +1533,9 @@
 				applyWriter({ ...init, view: 'read' });
 				return;
 			}
-			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view) }));
+			// 그 답이 없어져 다른 답으로 열렸어도 기록을 맞춘다
+			if (init.view !== (cur.view ?? 'new') || (cur.answerId !== undefined && init.mine?.id !== cur.answerId))
+				void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
 			applyWriter(init);
 		});
 	});
