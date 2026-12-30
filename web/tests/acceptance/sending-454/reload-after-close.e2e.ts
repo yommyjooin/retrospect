@@ -6,6 +6,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   deviceDraftHas,
+  expectReadOnlyBody,
   expectReadOnlyWriter,
   installBefore,
   setSeasonClosed,
@@ -25,6 +26,7 @@ import {
   openWriteLine,
   openYard,
   outsiderTree,
+  readSheet,
   replaceText,
   writeChip,
 } from "../flow-03/helpers";
@@ -47,13 +49,14 @@ import {
   endedTitle,
   expectOnlyCard,
   installYard,
+  openMine,
   mine,
   runTimers,
   setSeason,
   travel,
 } from "../past-season-yard-293/helpers";
 import { loginSheet, phoneLogin } from "../read-sheet-login/helpers";
-import { MY_Q0, goInApp, paper, writer } from "./helpers";
+import { MY_Q0, goInApp, letFramesPass, paper, writer } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -274,3 +277,41 @@ for (const [id, who] of [
     expect(mine(api, q(2)), "답은 남지 않았다").toBeUndefined();
     expect(await draftBodies(page), "기기의 글").toEqual([TYPED]);
   });
+
+// ----- 읽기 전용 글쓰기의 닫기에서 Backspace -----
+// WebKit은 편집할 칸이 없는 곳의 Backspace를 뒤로 가기로 보낸다(../closed-season/open-season-backspace 머리글).
+// 글 칸에서 누르는 것은 expectReadOnlyWriter가 본다
+
+for (const e of ENDS)
+  for (const what of ["my_answer", "new_answer_opened_again"] as const)
+    test(`backspace_on_the_close_button_keeps_the_read_only_writer_of_${what}_open_in_a_${e.id}_season`, async ({
+      page,
+    }) => {
+      if (what === "my_answer") {
+        await installYard(page, { stage: "revealed", ...e.next });
+        await openMine(page, q(0), BODY.meQ0);
+      } else {
+        const api = await installYard(page, { stage: "revealed" });
+        await openYard(page);
+        await openReadSheet(page);
+        await openWriteLine(page, q(2));
+        await replaceText(page, TYPED);
+        await saved(page);
+        setSeason(api, e.next);
+        await page.reload();
+      }
+      const shown = what === "my_answer" ? BODY.meQ0 : TYPED;
+      await expectReadOnlyBody(page, shown);
+      const url = page.url();
+      await closeRead(page).focus();
+      await expect(closeRead(page)).toBeFocused();
+      await page.keyboard.press("Backspace");
+      await page.keyboard.press("Backspace");
+      await letFramesPass(page);
+      await expectReadOnlyBody(page, shown);
+      expect(page.url()).toBe(url);
+      // 늦은 뒤로 가기도 없었다: 닫으면 글쓰기 하나만 닫히고 읽기 시트가 남는다
+      await closeRead(page).click();
+      await expect(writer(page)).toHaveCount(0);
+      await expect(readSheet(page)).toBeVisible();
+    });
