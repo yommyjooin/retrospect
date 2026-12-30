@@ -67,6 +67,7 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 <p>앞 비교 페이지(compare.html, compare2.html)는 그대로 둡니다. 2) 두 읽기의 전환, 3) 연출 끝 두 단추는 다음에 이 페이지에 보탭니다.</p>
 
 <h2>1) 사람 고르기 칩</h2>
+<p>대표가 상자 없는 글(가2)을 골랐습니다(12-30). 아래 C가 그 상세 값입니다. A와 B는 견줌으로 남깁니다.</p>
 <div class="row" id="chips"></div>
 <table id="spec"></table>
 
@@ -103,10 +104,11 @@ function chip(k,state){
  if(k==='b') return `<div class="chips b"><div class="box ${on?'on':''} ${press?'press':''}"><button aria-label="${al}">${label}${DOWN}</button>${on?`<button class="x" ${x}>${X}</button>`:''}</div></div>`;
  return `<div class="chips ${k}"><button class="hit ${on?'on':''} ${press?'press':''}" aria-label="${al}"><span class="v">${label}${DOWN}</span></button>${on?`<button class="hit x" ${x}><span class="v">${X}</span></button>`:''}</div>`;
 }
-const V=[
+let V=[
  ['a','A 알약 (앞 시안 가1을 다듬음)','회색 채움, 테두리 없음. 고르면 먹색. × 는 떨어진 동그라미.'],
- ['b','B 우표 단추 <span class="rec">추천</span>','마당의 "공개 완료", 안내 말풍선과 같은 먹선 2px와 아래 그림자. 고르면 금빛, × 는 같은 상자 안의 칸.'],
- ['c','C 글자 (앞 시안 가2를 다듬음)','상자 없음. 고르면 글자 아래 금빛 형광펜.']];
+ ['b','B 우표 단추 (고르지 않음)','마당의 "공개 완료", 안내 말풍선과 같은 먹선 2px와 아래 그림자. 고르면 금빛, × 는 같은 상자 안의 칸.'],
+ ['c','C 글자 (가2) <span class="rec">대표가 고름, 이 값으로</span>','상자 없음. 고르면 글자 아래 금빛 형광펜. ⌄가 늘 있어 누르는 글임을 알립니다.']];
+V=[V[2],V[0],V[1]];
 document.getElementById('chips').innerHTML=V.map(([k,t,d])=>`<section class="card col"><h3>${t}</h3><p>${d}</p>
  <p class="st">실제 크기: 안 고름</p><p class="q">요즘 나를 버티게 하는 것은 무엇인가요?</p>${chip(k,'none')}<div class="ans"><small>눈오리 · 12월 7일</small>점심 산책이요. 십 분이면 돼요.</div>
  <p class="st">누르는 중</p>${chip(k,'press')}
@@ -115,7 +117,7 @@ document.getElementById('chips').innerHTML=V.map(([k,t,d])=>`<section class="car
  <p class="st">2배: 안 고름, 고름</p><div class="zoom">${chip(k,'none')}</div><div class="zoom">${chip(k,'on')}</div></section>`).join('');
 
 const tr=(a,h)=>'<tr>'+a.map(c=>h?`<th scope="col">${c}</th>`:`<td>${c}</td>`).join('')+'</tr>';
-document.getElementById('spec').innerHTML=tr(['값','A 알약','B 우표 단추 (추천)','C 글자'],1)+[
+document.getElementById('spec').innerHTML=tr(['값','A 알약','B 우표 단추','C 글자 (고름)'],1)+[
  ['보이는 높이 / 누르는 높이','36 / 48','36 + 그림자 2 / 48','글자 24 / 48'],
  ['모서리','999','10','없음'],
  ['테두리','없음','2px --ink, 아래 그림자 0 2px 0 --ink','없음'],
