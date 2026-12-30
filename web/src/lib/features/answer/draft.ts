@@ -81,8 +81,18 @@ export function createDraftStore(deps: {
 	 */
 	function ownerOf(key: DraftKey, e: { ownerUserId: string | null; body: string }): string | null {
 		if (e.ownerUserId !== null) {
+			// 주인이 있는 비지 않은 글(메모리든 기기에서 불러온 글이든)의 주인은 다른 계정으로 다시 적지 않는다(#755, PM 12-26): 쓰는 중에 계정이 바뀐 글쓰기는 보낼 수 없다.
+			// 글을 비우면 새로 쓴 사람의 글이다(#757)
+			const held = memory.get(key);
+			const keep = isBlank(e.body)
+				? null
+				: held !== undefined
+					? isBlank(held.body)
+						? null
+						: held.ownerUserId
+					: (storedOwners.get(key) ?? null);
 			storedOwners.delete(key);
-			return e.ownerUserId;
+			return keep ?? e.ownerUserId;
 		}
 		// 이어 갈 글(앞 값)이 비었거나 지금 글이 비었으면 주인을 잇지 않는다: 새로 쓰는 글이다
 		const prev = memory.get(key);

@@ -16,6 +16,7 @@
 	import AnswerListCard from './AnswerListCard.svelte';
 	import AnswerPage from './AnswerPage.svelte';
 	import type { CommentItemWire } from '#lib/api/index.js';
+	import { bindAccount } from '#lib/features/auth/index.js';
 	import type { ListAnswer } from './list-item';
 	import { messages } from './messages';
 	import { SeasonThreads } from './season-threads.svelte';
@@ -43,7 +44,9 @@
 	const hideToast = () => (toast = null);
 
 	// --- 답마다 한마디 상태 ---
-	const threads = new SeasonThreads(notify, untrack(() => initialComments));
+	// 이 화면을 연 계정(#755). 한마디 쓰기·지우기·숨기기는 이 계정으로 보낸다
+	const account = bindAccount();
+	const threads = new SeasonThreads(notify, account, untrack(() => initialComments));
 
 	/** 받아 둔 한마디(마당 길을 누를 때 남긴다, #544) */
 	export function comments(): Map<string, CommentItemWire[]> {

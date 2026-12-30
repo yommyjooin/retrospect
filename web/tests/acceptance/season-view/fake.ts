@@ -23,6 +23,7 @@ import {
   type FakeApi as DiaryApi,
   type QuestionState,
 } from "../diary/fake-api";
+import { refuseOtherAccount } from "../x-account";
 
 export const GET_COMMENTS = "GET /answers/{answer_id}/comments";
 export const POST_COMMENT = "POST /answers/{answer_id}/comments";
@@ -82,6 +83,8 @@ export interface AnswerWorld {
   gate(answerId: string): Reply | null;
   iconOf(nickname: string): Icon;
   loggedIn(): boolean;
+  /** 지금 세션의 계정 id */
+  userId(): string;
   now(): number;
 }
 
@@ -333,7 +336,11 @@ async function routeComments(
       at: Date.now(),
     };
     fake.calls.push(call);
-    const reply = await fake.reply(call);
+    const reply =
+      refuseOtherAccount(
+        { method: call.method, path: call.path, headers: req.headers() },
+        { loggedIn: fake.world.loggedIn(), userId: fake.world.userId() },
+      ) ?? (await fake.reply(call));
     if (reply.abort) {
       await route.abort("internetdisconnected").catch(() => undefined);
       return;
@@ -460,6 +467,7 @@ export async function openAzit(page: Page, o: OpenOptions): Promise<Opened> {
     iconOf: (n) =>
       n === AZIT_ME ? MY_ICON : iconFor(names.indexOf(n) + 2 + n.length),
     loggedIn: () => azit.loggedIn,
+    userId: () => azit.userId,
     now: () => Date.now() - startedAt + Date.parse("2026-12-26T12:00:00+09:00"),
   };
   const comments = new FakeComments(world, ids, o.comments ?? []);
@@ -543,6 +551,7 @@ export async function openDiary(page: Page, o: OpenOptions): Promise<Opened> {
     },
     iconOf: (n) => (n === MY_NICKNAME ? MY_ICON : iconFor(n.length + 3)),
     loggedIn: () => diary.loggedIn,
+    userId: () => diary.userId,
     now: () => diary.now(),
   };
   const comments = new FakeComments(world, ids, o.comments ?? []);

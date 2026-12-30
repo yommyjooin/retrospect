@@ -2,7 +2,7 @@
 // 목록 카드와 한 장 화면이 같은 상태를 쓴다(flows 11 "시즌 안 화면 공통" "부르는 때" 5·7). 쓰던 글은 상태(`CardComments.draft`)에 답마다 화면 메모리로만 있다.
 // 이 묶음은 화면(컴포넌트)이 만들고 화면이 사라지면 같이 사라진다. 기기 저장소에는 아무것도 쓰지 않는다.
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import type { CommentItemWire } from '#lib/api/index.js';
+import type { AccountBinding, CommentItemWire } from '#lib/api/index.js';
 import { CardComments } from './comments.svelte';
 
 export type ThreadTarget = {
@@ -22,6 +22,8 @@ export class SeasonThreads {
 
 	constructor(
 		private readonly notify: (text: string) => void,
+		/** 이 화면을 연 계정(#755) */
+		private readonly account: AccountBinding,
 		/** 돌아온 화면이 남겨 둔 한마디(#544). 먼저 보이고, 화면 근처에 오면 한 번 다시 받는다 */
 		private readonly initial?: ReadonlyMap<string, readonly CommentItemWire[]>
 	) {}
@@ -33,7 +35,7 @@ export class SeasonThreads {
 			if (!t.commentable) continue;
 			keep.add(t.id);
 			if (!this.map.has(t.id)) {
-				const c = new CardComments(t.id, t.isMine, this.notify);
+				const c = new CardComments(t.id, t.isMine, this.notify, this.account);
 				const kept = this.initial?.get(t.id);
 				if (kept) {
 					c.items = [...kept];

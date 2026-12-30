@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let ticket = 'anon';
 const markLoggedOut = vi.fn();
-vi.mock('#lib/features/auth/index.js', () => ({
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	...(await orig<object>()),
 	loginTicket: (): string => ticket,
 	markLoggedOut: (): void => void markLoggedOut()
 }));
@@ -127,5 +128,23 @@ describe('YardData', () => {
 		read.resolve({ kind: 'ok', value: viewerOf(false, ['old']) });
 		await r;
 		expect(data.viewer).toBeNull();
+	});
+
+	it('떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있으면 결과를 버린다', async () => {
+		ticket = '1|A';
+		const data = new YardData(loaders([]));
+		const out = deferred<string>();
+		const w = data.write(() => out.promise, { checkedOut: () => true });
+		data.dispose();
+		ticket = 'anon';
+		out.resolve('x');
+		expect(await w).toEqual({ kind: 'stale', sameAccount: false });
+	});
+
+	it('떠난 마당의 쓰기라도 로그인이 그대로면 결과를 받는다', async () => {
+		ticket = '1|A';
+		const data = new YardData(loaders([]));
+		data.dispose();
+		expect(await data.write(() => Promise.resolve('y'))).toEqual({ kind: 'done', value: 'y' });
 	});
 });

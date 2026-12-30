@@ -16,6 +16,7 @@
 	import CommentBar from './CommentBar.svelte';
 	import CommentDeleteSheet from './CommentDeleteSheet.svelte';
 	import CommentThread from './CommentThread.svelte';
+	import { bindAccount } from '#lib/features/auth/index.js';
 	import { CardComments } from './comments.svelte';
 	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
@@ -112,10 +113,12 @@
 		toast = text;
 		toastKey += 1;
 	};
+	// 이 읽기 시트를 연 계정(#755)
+	const account = bindAccount();
 	const threads: Record<string, CardComments> = {};
 	const thread = $derived.by(() => {
 		if (!card) return null;
-		return (threads[card.id] ??= new CardComments(card.id, card.isMine, notify));
+		return (threads[card.id] ??= new CardComments(card.id, card.isMine, notify, account));
 	});
 	$effect(() => {
 		const t = thread;

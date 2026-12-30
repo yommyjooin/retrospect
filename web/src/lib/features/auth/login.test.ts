@@ -1,6 +1,6 @@
 // 처음 짓기 요청(login.ts saveProfile·fetchIconCandidates): 본문 모양과 오류 매핑(계약 answers #76 2a).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApiClient, ApiResponse, IconWire } from '#lib/api/index.js';
+import { AccountBinding, setAccountSource, type ApiClient, type ApiResponse, type IconWire } from '#lib/api/index.js';
 
 const calls: { method: string; path: string; body: unknown }[] = [];
 let reply: () => ApiResponse | Promise<ApiResponse> = () => res(201, {});
@@ -33,6 +33,7 @@ const ICON: IconWire = {
 };
 
 beforeEach(() => {
+	setAccountSource(() => 'u-1', () => Promise.resolve({ kind: 'id', id: 'u-1' }));
 	calls.length = 0;
 });
 
@@ -85,7 +86,7 @@ describe('saveProfile', () => {
 	it('POST /me/profile 한 요청에 닉네임과 아이콘 9개 키만 보낸다', async () => {
 		reply = () => res(201, { nickname: '지니', icon: ICON });
 		const extra = { ...ICON, icon_key: '1.1.1.3.2.0.-.1' } as IconWire;
-		expect(await saveProfile('지니', extra)).toEqual({ kind: 'ok', nickname: '지니', icon: ICON, sentAt: 0 });
+		expect(await saveProfile('지니', extra, new AccountBinding('u-1'))).toEqual({ kind: 'ok', nickname: '지니', icon: ICON, sentAt: 0 });
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.method).toBe('POST');
 		expect(calls[0]?.path).toBe('/me/profile');
@@ -97,7 +98,7 @@ describe('saveProfile', () => {
 
 	it('200(같은 값으로 이미 지음)도 성공이다', async () => {
 		reply = () => res(200, { nickname: '지니', icon: ICON });
-		expect(await saveProfile('지니', ICON)).toMatchObject({ kind: 'ok' });
+		expect(await saveProfile('지니', ICON, new AccountBinding('u-1'))).toMatchObject({ kind: 'ok' });
 	});
 
 	const cases: [number, string, string][] = [
@@ -114,34 +115,34 @@ describe('saveProfile', () => {
 	for (const [status, error, kind] of cases) {
 		it(`${status} ${error} → ${kind}`, async () => {
 			reply = () => res(status, { error });
-			expect(await saveProfile('지니', ICON)).toEqual({ kind });
+			expect(await saveProfile('지니', ICON, new AccountBinding('u-1'))).toEqual({ kind });
 		});
 	}
 
 	it('끊김 → offline', async () => {
 		reply = () => Promise.reject(new TypeError('Failed to fetch'));
-		expect(await saveProfile('지니', ICON)).toEqual({ kind: 'offline' });
+		expect(await saveProfile('지니', ICON, new AccountBinding('u-1'))).toEqual({ kind: 'offline' });
 	});
 });
 
 describe('fetchIconCandidates', () => {
 	it('POST /me/icon-candidates의 후보를 그대로 준다', async () => {
 		reply = () => res(200, { candidates: [ICON] });
-		expect(await fetchIconCandidates()).toEqual({ kind: 'ok', candidates: [ICON] });
+		expect(await fetchIconCandidates(new AccountBinding('u-1'))).toEqual({ kind: 'ok', candidates: [ICON] });
 		expect(calls[0]).toMatchObject({ method: 'POST', path: '/me/icon-candidates' });
 	});
 
 	it('429는 Retry-After 초, 없으면 기본값', async () => {
 		reply = () => res(429, { error: 'too_many_requests' }, { 'Retry-After': '37' });
-		expect(await fetchIconCandidates()).toEqual({ kind: 'wait', seconds: 37 });
+		expect(await fetchIconCandidates(new AccountBinding('u-1'))).toEqual({ kind: 'wait', seconds: 37 });
 		reply = () => res(429, { error: 'too_many_requests' });
-		expect(await fetchIconCandidates()).toEqual({ kind: 'wait', seconds: 60 });
+		expect(await fetchIconCandidates(new AccountBinding('u-1'))).toEqual({ kind: 'wait', seconds: 60 });
 	});
 
 	it('401 → unauthorized, 503 → failed', async () => {
 		reply = () => res(401, { error: 'unauthorized' });
-		expect(await fetchIconCandidates()).toEqual({ kind: 'unauthorized' });
+		expect(await fetchIconCandidates(new AccountBinding('u-1'))).toEqual({ kind: 'unauthorized' });
 		reply = () => res(503, { error: 'unavailable' });
-		expect(await fetchIconCandidates()).toEqual({ kind: 'failed' });
+		expect(await fetchIconCandidates(new AccountBinding('u-1'))).toEqual({ kind: 'failed' });
 	});
 });

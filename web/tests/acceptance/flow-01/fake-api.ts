@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
 import { markTourSeen } from '../tour-seen';
+import { refuseOtherAccount } from '../x-account';
 
 /** 웹이 부르는 API 주소. 구현은 빌드 환경변수 VITE_API_BASE_URL, 없으면 운영 주소를 쓴다(README "API 주소"). */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -714,7 +715,8 @@ export async function installApi(page: Page, options: FakeApiOptions = {}): Prom
 		};
 		api.calls.push(call);
 		const override = api.overrides.get(routeKey(call.method, call.path));
-		const reply = (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
+		const reply =
+			refuseOtherAccount(call, api) ?? (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
 		if (reply.hang) {
 			// 앱이 끊을 때까지 답하지 않는다. 끊기면(또는 2분이 지나면) 아무것도 하지 않고 끝낸다.
 			await page

@@ -5,7 +5,8 @@ import {
 	send,
 	type CurrentUserWire,
 	type DeleteCodeSentWire,
-	type DeletePreviewWire
+	type DeletePreviewWire,
+	type AccountBinding
 } from '#lib/api/index.js';
 import { formatMaskedPhone } from './maskedPhone';
 import { FALLBACK_WAIT_SEC, startSession, waitKind, type WaitKind } from '#lib/features/auth/index.js';
@@ -59,9 +60,9 @@ export type CodeResult =
 /** 503일 때 화면이 세는 길이(계약 auth와 같은 180초). 다시 받기 간격 60초는 화면이 쓰지 않는다(12-11 #290) */
 export const CODE_EXPIRES_SEC = 180;
 
-export async function requestDeleteCode(): Promise<CodeResult> {
+export async function requestDeleteCode(account: AccountBinding): Promise<CodeResult> {
 	const api = await startSession();
-	const res = await send<DeleteCodeSentWire>(api, 'POST', '/me/delete/otp');
+	const res = await send<DeleteCodeSentWire>(api, 'POST', '/me/delete/otp', { account });
 	if (res.ok) return { kind: 'sent', expiresIn: res.data.expires_in, resendAfter: res.data.resend_after };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
@@ -78,6 +79,8 @@ export async function requestDeleteCode(): Promise<CodeResult> {
 export type ConfirmResult =
 	/** 204, 또는 이미 지워져 401(다시 확인 때, flows 12 분기표) */
 	| { kind: 'deleted' }
+	/** 거절(409 account_changed) 뒤 세션 확인이 401이다(#755). 지워진 것이 아니다: 웹 첫 주소, 토스트 없음 */
+	| { kind: 'unauthorized' }
 	| { kind: 'invalid_code' }
 	| { kind: 'wait'; wait: Wait }
 	/** 503: 아무것도 지워지지 않았다. "다시 확인"(12-07) */
@@ -85,9 +88,10 @@ export type ConfirmResult =
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
-export async function confirmDelete(code: string): Promise<ConfirmResult> {
+export async function confirmDelete(code: string, account: AccountBinding): Promise<ConfirmResult> {
 	const api = await startSession();
-	const res = await send(api, 'POST', '/me/delete', { body: { code } });
+	const res = await send(api, 'POST', '/me/delete', { body: { code }, account });
+	if (!res.ok && res.status === 401 && res.error === 'account_changed') return { kind: 'unauthorized' };
 	if (res.ok || res.status === 401) return { kind: 'deleted' };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 429) {

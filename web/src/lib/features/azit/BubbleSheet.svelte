@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { bindAccount } from '#lib/features/auth/index.js';
 	import { saveBubbles } from './api';
 	import { BUBBLE_LEN, BUBBLE_MAX, bubbleLength, cleanBubble, acceptBubbleInput } from './bubble-text';
 	import { bubbleNth, messages as m } from './messages';
@@ -27,6 +28,8 @@
 		onunauthorized: () => void;
 	};
 	let { initial, onclose, onsaved, onnickname, onunauthorized }: Props = $props();
+	// 이 화면·시트를 연 계정(#755). 쓰기는 이 계정으로만 보낸다
+	const account = bindAccount();
 
 	type Row = { id: number; text: string };
 	let nextId = 0;
@@ -249,7 +252,7 @@
 		if (unchanged) return onclose();
 		busy = true;
 		error = null;
-		const res = await saveBubbles(cleaned);
+		const res = await saveBubbles(cleaned, account);
 		if (res.kind === 'ok') return onsaved(res.bubbles);
 		busy = false;
 		if (res.kind === 'login') return onunauthorized();

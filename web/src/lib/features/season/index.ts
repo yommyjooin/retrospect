@@ -50,7 +50,7 @@ export {
 export type { ContributeResult, ContributeFail, QuestionMeta, ContributeViewer } from './contribute';
 export type { ZoneWire } from './manage-wire';
 export { contributeMessages } from './contribute-messages';
-export { createListDraft, participantRows, resetListDraft } from './question-list';
+export { createListDraft, hasTypedText, participantRows, resetListDraft } from './question-list';
 export type { ListDraft } from './question-list';
 export type { ListRow } from './question-list';
 export { default as QuestionList } from './QuestionList.svelte';

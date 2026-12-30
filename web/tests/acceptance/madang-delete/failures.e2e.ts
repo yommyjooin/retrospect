@@ -1,16 +1,20 @@
 // 마당 내 답 지우기(#525): 실패와 경계 — 404(다른 기기에서 이미 지움), 503·끊김(창에 머묾 + 실패 문장), 401(로그인 시트, 이어 보내지 않음).
 // 명세: docs/design/flows/03-answer.md "내 답 읽기의 [지우기]" "실패와 경계" 표, "`401` 뒤 이어 보내지 않음"(B), "절대 일어나지 않는다" 11·12.
 // 문구 my-answer-read-edit-copy.md "#525" W7(실패 한 문장)·W8(404 문장).
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { settle, trackApi } from "../auth-late-check/helpers";
 import { q } from "../flow-02/fake-api";
 import { questionSheet } from "../flow-02/helpers";
 import { mineRow, textOf, writer } from "../my-answer/helpers";
 import {
   addAccounts,
+  closeLoginSheet,
   expectLoginSheet,
+  loginDialog,
   phoneLoginInSheet,
 } from "../my-answer/session";
 import {
+  chooseDelete,
   DELETED,
   deleteWindow,
   FAILED,
@@ -179,5 +183,69 @@ test.describe("401 does not continue the delete (03 '`401` 뒤 이어 보내지 
     await expect(toast(page, DELETED)).toBeVisible();
     expect(d.deletes()).toHaveLength(2);
     expect(d.windowShownAtDelete).toEqual([true, true]);
+  });
+});
+
+// login-change-754.md #755 "보내기 직전에 견준다": 로그아웃이 확인됨 → 보내지 않는다. 로그인 뒤 이어 보내지 않는 것은 위와 같다(03 B, 절대 11)
+test.describe("delete pressed again after its 401 and the login sheet was closed (#755)", () => {
+  /** 지우기가 401을 받아 뜬 로그인 시트를 닫고 다시 지운다. 확인 창을 거치는지는 정하지 않는다. 로그인 시트가 열릴 때까지 */
+  async function deleteAgainAfter401(page: Page, who: "same" | "other") {
+    const tracker = trackApi(page);
+    const { api, d } = await installLinkBefore(page, { mine: TWO_VISIBLE });
+    const accounts = addAccounts(api);
+    accounts.nextLogin = who;
+    await openMineBefore(page, q(0));
+    await openDeleteWindow(page);
+    accounts.cut();
+    await windowConfirm(page).click();
+    await closeLoginSheet(page, "close_button");
+    await expect(writer(page), "내 답 읽기에 머문다").toBeVisible();
+    await expect.poll(() => textOf(page)).toBe(MY_Q0);
+    expect(d.deletes(), "401을 받은 한 번").toHaveLength(1);
+
+    await chooseDelete(page);
+    await expect(deleteWindow(page).or(loginDialog(page))).toBeVisible();
+    if ((await deleteWindow(page).count()) > 0)
+      await windowConfirm(page).click();
+    await expectLoginSheet(page);
+    await expect(deleteWindow(page)).toHaveCount(0);
+    expect(d.deletes(), "로그아웃이 확인된 뒤에는 보내지 않는다").toHaveLength(
+      1,
+    );
+    return { api, d, accounts, tracker };
+  }
+
+  test("delete_again_after_the_401_opens_login_without_sending_and_the_same_account_deletes_once_by_pressing_again", async ({
+    page,
+  }) => {
+    const { api, d, accounts, tracker } = await deleteAgainAfter401(
+      page,
+      "same",
+    );
+    await phoneLoginInSheet(page);
+    await expect.poll(() => accounts.logins()).toBe(1);
+    await expect(loginDialog(page)).toHaveCount(0);
+    await settle(page, tracker);
+    expect(d.deletes(), "저절로 이어 보내지 않는다").toHaveLength(1);
+    await expect.poll(() => textOf(page)).toBe(MY_Q0);
+    await openDeleteWindow(page);
+    await windowConfirm(page).click();
+    await expect(toast(page, DELETED)).toBeVisible();
+    await settle(page, tracker);
+    expect(d.deletes(), "사람이 다시 누른 한 번").toHaveLength(2);
+    expect(api.mine.map((a) => a.body)).toEqual([MY_Q1]);
+  });
+
+  test("delete_again_after_the_401_then_another_account_login_sends_nothing_and_keeps_the_answer", async ({
+    page,
+  }) => {
+    const { d, accounts, tracker } = await deleteAgainAfter401(page, "other");
+    await phoneLoginInSheet(page);
+    await expect.poll(() => accounts.logins()).toBe(1);
+    await expect(writer(page), "앞 계정의 답을 닫는다").toHaveCount(0);
+    await settle(page, tracker);
+    expect(d.deletes()).toHaveLength(1);
+    await expect(toast(page, DELETED)).toHaveCount(0);
+    expect(accounts.previousMine.map((a) => a.body)).toEqual([MY_Q0, MY_Q1]);
   });
 });

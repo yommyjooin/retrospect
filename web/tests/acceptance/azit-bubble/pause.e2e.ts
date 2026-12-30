@@ -15,6 +15,7 @@ import {
 	Ticker,
 	addButton,
 	anyBadge,
+	boxesOf,
 	closeButton,
 	descriptionOf,
 	deviceState,
@@ -175,11 +176,11 @@ test.describe('my azit pause badge', () => {
 		// 12-21 #644: 멈춤 단추는 말풍선에서 떨어져 말풍선 편집 단추 왼쪽(같은 줄). 12-22 #677: 그 줄은 방 그림 바로 아래 방 밖
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
-		const box = await pauseBadge(page).boundingBox();
-		const edit = await editButton(page).boundingBox();
-		const room = await myRoom(page).boundingBox();
-		expect(box && edit && room, '멈춤 단추·편집 단추·방 상자').toBeTruthy();
-		if (!box || !edit || !room) return;
+		const { box, edit, room } = await boxesOf(page, {
+			box: pauseBadge(page),
+			edit: editButton(page),
+			room: myRoom(page)
+		});
 		expect(box.width, '누르는 영역 너비 48').toBeGreaterThanOrEqual(47.5);
 		expect(box.height, '누르는 영역 높이 48').toBeGreaterThanOrEqual(47.5);
 		expect(
@@ -510,16 +511,14 @@ test.describe('my azit short pause by hover and focus', () => {
 		await page.keyboard.press('Tab');
 		await expect(editButton(page), '멈춤 단추 다음은 말풍선 편집 단추').toBeFocused();
 		await page.keyboard.press('Tab');
-		const at = await page.evaluate(() => {
+		// 초점을 가진 요소의 위쪽과 방의 아래쪽을 한 번에 잰다
+		const below = await myRoom(page).evaluate((room) => {
 			const el = document.activeElement;
 			if (!el || el === document.body) return null;
-			return el.getBoundingClientRect().top + window.scrollY;
+			return el.getBoundingClientRect().top - room.getBoundingClientRect().bottom;
 		});
-		const room = await myRoom(page).boundingBox();
-		const scrollY = await page.evaluate(() => window.scrollY);
-		expect(at !== null && room !== null, '편집 단추 다음 초점').toBe(true);
-		if (at === null || !room) return;
-		expect(at, '편집 단추 다음은 방 아래').toBeGreaterThanOrEqual(room.y + scrollY + room.height - 1);
+		expect(below, '편집 단추 다음 초점').not.toBeNull();
+		expect(below, '편집 단추 다음은 방 아래').toBeGreaterThanOrEqual(-1);
 	});
 
 	test('my_bubble_takes_no_keyboard_focus_and_focus_on_the_two_buttons_does_not_hold_the_text', async ({

@@ -12,6 +12,7 @@ import { COPY, STEP_MS } from './copy';
 import { useHiddenBubbleEdition, useNormalBubbleEdition } from './hidden-edition';
 import {
 	anyBadge,
+	boxesOf,
 	bubbleCenter,
 	boxMotion,
 	clickBubble,
@@ -21,6 +22,7 @@ import {
 	field,
 	fieldValues,
 	fields,
+	fontsReady,
 	freezeClock,
 	myRoom,
 	oldBubbleButton,
@@ -35,7 +37,8 @@ import {
 	shownTexts,
 	spokenText,
 	occurrences,
-	tabTo
+	tabTo,
+	type Box
 } from './world';
 import { LOADING_SPOKEN, spokenHas } from '../feedback-714/helpers';
 
@@ -51,8 +54,6 @@ const ALL = [...THREE, ...GUIDES];
 const WEBKIT_TAB =
 	'WebKit은 기본 설정에서 Tab이 단추를 건너뛴다(Safari "Tab으로 각 항목 강조" 꺼짐). 키보드 Tab 순서는 Chromium에서 본다';
 
-type Box = { x: number; y: number; width: number; height: number };
-
 async function boxOf(l: Locator, what: string): Promise<Box> {
 	const b = await l.boundingBox();
 	if (!b) throw new Error(`${what} 상자가 없다`);
@@ -65,7 +66,7 @@ async function boxOf(l: Locator, what: string): Promise<Box> {
  * 실제로 자리가 옮겨진 경우는 멈춘 값끼리 비교하므로 그대로 잡힌다.
  */
 async function settledBoxOf(l: Locator, what: string): Promise<Box> {
-	await l.page().evaluate(() => document.fonts.ready.then(() => undefined));
+	await fontsReady(l.page());
 	let prev = await boxOf(l, what);
 	for (let i = 0; i < 20; i++) {
 		await l.page().waitForTimeout(150);
@@ -178,18 +179,22 @@ test.describe('bubble edit button and pause button (12-21 #644)', () => {
 		// 12-22 대표 #677 "멈추기와 말풍선 편집 버튼을 아지트 섹션의 아래로": 방 그림 밖 바로 아래 한 줄
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
-		const room = await boxOf(myRoom(page), '방');
-		const edit = await boxOf(editButton(page), '편집 단추');
-		const pause = await boxOf(pauseBadge(page), '멈춤 단추');
+		const { room, edit, pause } = await boxesOf(page, {
+			room: myRoom(page),
+			edit: editButton(page),
+			pause: pauseBadge(page)
+		});
 		expect(rowProblems(room, edit, pause)).toEqual([]);
 	});
 
 	test('the_button_row_is_between_the_room_and_the_start_cards', async ({ page }) => {
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
-		const edit = await boxOf(editButton(page), '편집 단추');
-		const pause = await boxOf(pauseBadge(page), '멈춤 단추');
-		const card = await boxOf(page.getByRole('link', { name: '새 시즌 만들기', exact: true }), '첫 시작하기 카드');
+		const { edit, pause, card } = await boxesOf(page, {
+			edit: editButton(page),
+			pause: pauseBadge(page),
+			card: page.getByRole('link', { name: '새 시즌 만들기', exact: true })
+		});
 		for (const [b, what] of [
 			[edit, '편집 단추'],
 			[pause, '멈춤 단추']
@@ -202,8 +207,7 @@ test.describe('bubble edit button and pause button (12-21 #644)', () => {
 		await openMine(page, { bubbles: [B1], keepsakes: [] });
 		await expectShown(page, ALL, B1);
 		await expect(anyBadge(page)).toHaveCount(0);
-		const room = await boxOf(myRoom(page), '방');
-		const edit = await boxOf(editButton(page), '편집 단추');
+		const { room, edit } = await boxesOf(page, { room: myRoom(page), edit: editButton(page) });
 		expect(rowProblems(room, edit, null)).toEqual([]);
 	});
 
@@ -212,6 +216,7 @@ test.describe('bubble edit button and pause button (12-21 #644)', () => {
 		await openMine(page, { bubbles: THREE, keepsakes: [] });
 		await expectShown(page, ALL, B1);
 		await expect(oldBubbleButton(page)).toHaveCount(0);
+		await fontsReady(page);
 		const [shown] = await shownTexts(page, [B1]);
 		if (!shown) throw new Error('말풍선이 보이지 않는다');
 		for (const [b, what] of [
@@ -552,13 +557,15 @@ for (const [id, viewport] of [
 			await openMine(page, { bubbles: THREE, keepsakes: [received(2025)] });
 			await expectShown(page, ALL, B1);
 			await expect(keepsakeImg(page, 2025)).toBeVisible();
-			const room = await boxOf(myRoom(page), '방');
-			const edit = await boxOf(editButton(page), '편집 단추');
-			const pause = await boxOf(pauseBadge(page), '멈춤 단추');
+			const { room, edit, pause, item } = await boxesOf(page, {
+				room: myRoom(page),
+				edit: editButton(page),
+				pause: pauseBadge(page),
+				item: keepsakeItems(page).first()
+			});
 			expect(rowProblems(room, edit, pause)).toEqual([]);
 			expect(overlaps(edit, pause), '두 단추가 서로 겹치지 않는다').toBe(false);
 			expect(edit.x + edit.width, '화면 안').toBeLessThanOrEqual(viewport.width + 0.5);
-			const item = await boxOf(keepsakeItems(page).first(), '첫 기념품 항목');
 			for (const [b, what] of [
 				[edit, '편집 단추'],
 				[pause, '멈춤 단추']

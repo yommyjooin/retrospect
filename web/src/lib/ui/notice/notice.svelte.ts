@@ -5,18 +5,32 @@
 class NoticeState {
 	text = $state<string | null>(null);
 	key = $state(0);
+	/** 옮겨 갈 화면에서 보일 글이면 떠나는 화면의 주소 */
+	from: string | undefined = undefined;
 }
 
 export const notice = new NoticeState();
 
-/** 다음 화면에서도 보이는 토스트를 띄운다 */
-export function showNotice(text: string): void {
+const here = (): string => globalThis.location?.pathname ?? '';
+
+/**
+ * 다음 화면에서도 보이는 토스트를 띄운다.
+ * `next`: 곧 옮겨 갈 화면에서 보일 글이다(로그아웃·계정 삭제·시즌 닫기와 지우기): 떠나는 화면은 띄우지 않는다(화면을 옮긴 뒤 한 번만 보이게)
+ */
+export function showNotice(text: string, opts?: { next?: boolean }): void {
+	notice.from = opts?.next ? here() : undefined;
 	notice.text = text;
 	notice.key += 1;
 }
 
+/** 지금 글은 옮겨 갈 화면에서 보일 글이라 이 화면은 띄우지 않는다 */
+export function heldForNext(): boolean {
+	return notice.text !== null && notice.from !== undefined && notice.from === here();
+}
+
 /** 기다리는 글을 꺼낸다(꺼내면 비운다). 제 토스트가 있는 화면이 쓴다 */
 export function takeNotice(): string | null {
+	if (heldForNext()) return null;
 	const t = notice.text;
 	notice.text = null;
 	return t;

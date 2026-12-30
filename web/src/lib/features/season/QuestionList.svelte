@@ -25,9 +25,11 @@
 		onadd: (zone: ZoneWire, text: string) => Promise<ContributeResult>;
 		onsave: (id: string, patch: { text?: string; zone?: ZoneWire }) => Promise<ContributeResult>;
 		ondelete: (id: string) => Promise<ContributeResult>;
+		/** 로그인이 풀린 것을 안다(`QuestionRows`) */
+		signedOut?: boolean;
 	};
 
-	let { rows, open, topLine, draft, onback, onadd, onsave, ondelete }: Props = $props();
+	let { rows, open, topLine, draft, onback, onadd, onsave, ondelete, signedOut = false }: Props = $props();
 
 	/** `QuestionRows`가 밖에 내놓는 것 */
 	let list = $state<{ leave: (then: () => void) => void; isBusy: () => boolean }>();
@@ -41,7 +43,7 @@
 			{#if topLine}<p class="top">{topLine}</p>{/if}
 			<p class="hint">{m.hint}</p>
 		{/if}
-		<QuestionRows bind:this={list} {rows} {open} {draft} {onadd} {onsave} {ondelete} />
+		<QuestionRows bind:this={list} {rows} {open} {draft} {onadd} {onsave} {ondelete} {signedOut} />
 	</div>
 </div>
 
