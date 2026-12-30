@@ -32,24 +32,34 @@ import {
   browserBack,
   closeRead,
   closeNew,
+  kakaoLogin,
   newRow,
   saveIn,
 } from "../my-answer/helpers";
 import {
   LEAVE,
+  MEMBER,
   OUTSIDER,
   PATCH,
+  countNotices,
   endedTitle,
   expectOnlyCard,
   installYard,
+  mine,
+  runTimers,
   setSeason,
   travel,
 } from "../past-season-yard-293/helpers";
+import { loginSheet, phoneLogin } from "../read-sheet-login/helpers";
 import { MY_Q0, goInApp, paper, writer } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const TYPED = "쓰던 털실 이야기";
+/** 닫힌 시즌에서 다시 열린 새 답 글쓰기의 아래 줄(PM 판단 12-30). 내 답의 줄은 "고칠 수 없어요" 그대로다 */
+const CLOSED_NEW = /^\s*답 받기를 멈춘 시즌이라 남길 수 없어요\s*$/;
+/** 남기기가 `409 season_closed`일 때의 토스트(10 "화면 이름" 26) */
+const CLOSED_TOAST = "이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.";
 
 /** 기기의 쓰던 글 본문 모두 */
 const draftBodies = (page: Page) =>
@@ -82,7 +92,7 @@ async function expectLocked(page: Page, shown: string): Promise<void> {
 
 /**
  * 새 답 글쓰기가 글을 받지 않는다: 쓰던 글이 읽히고, "남기기"가 없고, 까닭 한 줄이 있다.
- * 까닭의 문장은 아직 정해지지 않았다(PM 12-30). 후보 문장에 모두 있는 말만 본다
+ * 닫힌 시즌의 문장은 PM 판단 12-30. 지난 시즌은 새 답의 문장이 정해지지 않아 까닭만 본다
  */
 async function expectLockedNew(
   page: Page,
@@ -92,7 +102,7 @@ async function expectLockedNew(
   await expect(leaveButton(page), '"남기기"가 없다').toHaveCount(0);
   await expect(
     writer(page)
-      .getByText(season === "closed" ? /답 받기를 멈/ : /지난 시즌/)
+      .getByText(season === "closed" ? CLOSED_NEW : /지난 시즌/)
       .filter({ visible: true }),
     "까닭 한 줄",
   ).toHaveCount(1);
@@ -213,3 +223,43 @@ for (const who of ["logged_in", "logged_out"] as const) {
     await expectOnlyCard(page, who);
   });
 }
+
+// ----- 카카오 로그인에서 돌아오니 닫힌 시즌 -----
+// 지난 시즌은 ../past-season-yard-293/card-only가 본다. 여기는 남기기를 보내고 거절을 따른다(분기표 "글쓰기를 연 사이 시즌이 닫힘 × 내 답 없음")
+
+for (const [id, who] of [
+  ["member", MEMBER],
+  ["person_who_did_not_join", OUTSIDER],
+] as const)
+  test(`${id}_who_comes_back_from_kakao_while_leaving_in_a_closed_season_is_refused_once_and_the_text_stays_on_the_device`, async ({
+    page,
+  }) => {
+    const said = await countNotices(page, CLOSED_TOAST);
+    const api = await installYard(page, {
+      ...who,
+      loggedIn: false,
+      stage: "revealed",
+    });
+    await openYard(page, outsiderTree);
+    await openReadSheet(page, outsiderTree);
+    await writeChip(page, q(2)).click();
+    await replaceText(page, TYPED);
+    await saved(page);
+    await leaveButton(page).click();
+    await expect(phoneLogin(loginSheet(page))).toBeVisible();
+    setSeason(api, { closed: true });
+    const back = page.waitForEvent("framenavigated", {
+      predicate: (f) => new URL(f.url()).pathname === "/auth/kakao",
+    });
+    await kakaoLogin(loginSheet(page)).click();
+    await back;
+    await expect.poll(said, { message: "거절을 한 번 말한다" }).toBe(1);
+    await expect(writer(page), "글쓰기가 닫힌다").toHaveCount(0);
+    await expect(loginSheet(page)).toHaveCount(0);
+    await runTimers(page);
+    expect(said()).toBe(1);
+    await expect(writer(page)).toHaveCount(0);
+    expect(api.callsTo(LEAVE), "한 번만 보낸다").toHaveLength(1);
+    expect(mine(api, q(2)), "답은 남지 않았다").toBeUndefined();
+    expect(await draftBodies(page), "기기의 글").toEqual([TYPED]);
+  });
