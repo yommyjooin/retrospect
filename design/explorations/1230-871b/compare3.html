@@ -20,25 +20,16 @@ button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 .q{font-weight:700;font-size:1.25rem;line-height:1.45;margin-bottom:6px}
 .ans{margin-top:10px;font-size:1rem}.ans small{display:block;font-size:.8125rem;color:var(--meta)}
-/* 칩: 누르는 자리는 늘 48px, 보이는 높이는 36px */
-.chips{display:flex;align-items:center;min-height:48px;gap:4px}
-.hit{min-height:48px;min-width:48px;display:inline-flex;align-items:center;justify-content:center}
-.v{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.875rem;line-height:1;white-space:nowrap}
-.a .v{height:36px;border-radius:999px;background:var(--paper2);padding:0 12px 0 14px}
-.a .press .v{background:var(--hair)}
-.a .on .v{background:var(--ink);color:var(--paper)}
-.a .x .v{width:36px;padding:0;justify-content:center}
-.b .box{display:inline-flex;align-items:stretch;height:36px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);box-shadow:0 2px 0 var(--ink);margin-bottom:2px}
-.b .box button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px 0 12px;font-weight:700;font-size:.875rem;white-space:nowrap}
-.b .box button::after{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}
-.b .box.on{background:var(--gold)}
-.b .box .x{width:44px;padding:0;border-left:2px solid var(--ink)}
-.b .box.press{transform:translateY(2px);box-shadow:none;background:var(--paper2)}
-.b .box.on.press{background:#E0B52F}
-.c .v{font-size:1rem;padding:4px 2px}
-.c .press .v{background:var(--paper2)}
-.c .on .v{box-shadow:inset 0 -8px 0 var(--gold)}
-.c .x .v{width:28px;height:28px;border-radius:50%;background:var(--paper2);padding:0;justify-content:center}
+/* 칩 (가2): 상자 없는 글. 누르는 자리 48 */
+.chips{display:flex;align-items:center;min-height:48px;min-width:0}
+.hit{min-height:48px;min-width:48px;display:inline-flex;align-items:center;max-width:100%}
+.v{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:1rem;line-height:1;white-space:nowrap;min-width:0;max-width:100%;padding:4px 2px}
+.v b{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.press .v{background:var(--paper2)}
+.on .v{box-shadow:inset 0 -8px 0 var(--gold)}
+.chips .on{flex:0 1 auto;min-width:0}
+.x{flex:none;width:48px;justify-content:flex-start;padding-left:6px}
+.clr{flex:none;padding-left:10px;font-size:.8125rem;color:var(--meta);text-decoration:underline;text-underline-offset:3px}
 .zoom{zoom:2;width:fit-content;max-width:100%;padding:2px 4px}
 /* 마당 */
 .ph{position:relative;overflow:hidden;border-radius:14px;border:1px solid var(--ink);background:#EDEFFB;flex:none}
@@ -66,37 +57,40 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 .scr .top{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:.875rem;font-weight:700;color:var(--meta)}
 .scr .top i{width:48px;text-align:center;font-style:normal;color:var(--ink)}
 .scr .bd{padding:0 20px;flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
-.by{font-size:.8125rem;color:var(--meta)}
-.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;margin-top:2px}
-.tools .chips{min-width:0;flex:0 1 auto}
-.tools .c .hit{min-width:0;justify-content:flex-start}
-.tools .c .v.nm{display:flex;min-width:0}.nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tools .c button.on{min-width:48px;flex:0 1 auto;overflow:hidden}
-.seg{display:inline-flex;flex:none;background:var(--paper2);border-radius:12px;padding:0 3px;height:40px;align-items:center;margin:4px 0}
-.seg button{position:relative;height:34px;padding:0 10px;border-radius:9px;font-size:.875rem;font-weight:700;color:var(--meta);min-width:64px;border:2px solid transparent}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0}
+.tools .chips{flex:0 1 auto}
+.sw{flex:none;min-height:48px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:.875rem;white-space:nowrap;margin-left:auto}
+.seg{display:flex;background:var(--paper2);border-radius:12px;padding:0 3px;height:40px;align-items:center;margin:4px 0}
+.seg button{position:relative;flex:1;height:34px;border-radius:9px;font-size:.875rem;font-weight:700;color:var(--meta);text-align:center;border:2px solid transparent}
 .seg button::after{content:"";position:absolute;inset:-9px 0}
 .seg button[aria-pressed=true]{background:var(--paper);border-color:var(--ink);color:var(--ink)}
-.seg.wide{display:flex;width:100%}.seg.wide button{flex:1}
 .leaf{flex:1;border:1px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);padding:14px 18px;margin:6px 0 4px;font-size:1rem}
 .arr{display:flex;justify-content:space-between;padding:4px 12px 10px}.arr button{width:48px;height:48px;font-size:1.25rem}
 /* 3) 연출 끝 */
 .end{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--ink);flex:none;background:#0F1430}
 .end img{display:block}
 .end .xx{position:absolute;left:8px;top:8px;width:48px;height:48px;display:grid;place-items:center;color:#fff}
-.end .btns{position:absolute;left:20px;right:20px;bottom:40px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.end .btns{position:absolute;left:20px;right:20px;bottom:32px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.end .btns.v2{grid-template-columns:1fr}
 .end .btns button{min-height:48px;border-radius:12px;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);font-weight:700;font-size:1rem;text-align:center;padding:8px 4px}
 .end .p{background:#FF8A1F;color:var(--ink)}.end .s{background:var(--paper);color:var(--ink)}
+/* 5) 누구의 질문 */
+.byl{display:flex;font-size:.8125rem;color:var(--meta);line-height:1.5;min-width:0}
+.byl b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.byl span{flex:none;white-space:pre}
+.li{display:flex;align-items:center;gap:8px;min-height:64px;padding:10px 0;border-bottom:1px solid var(--hair);width:100%;text-align:left}
+.li>span{flex:1;min-width:0}.li strong{display:block;font-size:1rem;line-height:1.45}
+.li em{font-style:normal;color:var(--meta);flex:none;width:24px;text-align:center}
 .src{font-size:.8125rem;color:var(--meta)}.src a{color:var(--link)}
 @media (max-width:430px){.ph{zoom:.9}.end,.scr.w390{zoom:.9}}
 </style></head><body><main>
-<h1>#871 칩 디테일과 마당의 봉투</h1>
-<p>앞 비교 페이지(compare.html, compare2.html)는 그대로 둡니다. 차례는 1) 칩, 4) 봉투, 2) 전환, 3) 연출 끝입니다.</p>
+<h1>#871 칩, 봉투, 두 읽기, 연출 끝</h1>
+<p>대표 답(12-30)에 맞춘 그림입니다. 앞 비교 페이지는 그대로 둡니다.</p>
 
-<h2>1) 사람 고르기 칩</h2>
-<p>대표가 상자 없는 글(가2)을 골랐습니다(12-30). 아래 C가 그 상세 값입니다. A와 B는 견줌으로 남깁니다.</p>
+<h2>1) 칩 (가2): 고른 뒤의 표시 셋</h2>
+<p>상자 없는 글은 그대로입니다. 동그라미 바탕은 뺐습니다. 고르지 않았을 때와 누르는 중은 셋이 같습니다.</p>
 <div class="row" id="chips"></div>
 <table id="spec"></table>
-
 <h2>4) 마당의 봉투</h2>
 <p>바탕 그림은 실제 앱(main)을 가짜 API로 띄워 찍은 공개 후 마당입니다. 봉투 줄만 그려 얹었습니다. 봉투는 창이 아닙니다. 마당이 줄의 높이만큼 위에서 자리를 잡고, 줄은 그 아래에 있습니다.</p>
 <h3 style="margin-top:12px">읽기에서 나온 순간 (15명 이하, 390×844)</h3>
@@ -111,30 +105,35 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 <div class="row" id="over"></div>
 <table id="yardspec"></table>
 
-<h2>2) 두 읽기의 전환 (질문 아래)</h2>
-<p>대표가 "질문 아래"를 골랐습니다(12-30). 남은 것은 모양, 칩과의 배치, 이름입니다. 이름 "모아 보기"는 모호해서 뺍니다. 후보를 "한눈에 / 한 통씩"으로 적었습니다(content-writer와 대표가 고름).</p>
+<h2>2) 두 읽기의 전환: 질문 아래, 칩과 같은 줄</h2>
+<p>문구는 "한 통씩 읽기 / 질문별로 읽기"입니다. 두 화면에서 왼쪽은 칩, 오른쪽은 전환입니다. 자리와 모양이 같고 글과 그림만 바뀝니다.</p>
 <div class="row" id="sw"></div>
-<p style="margin-top:8px"><span class="rec">추천</span> 가. 한 줄에 "누구(왼쪽)"와 "보는 법(오른쪽)"이 놓여 첫 답이 한 줄 위에 있습니다. 전환은 칩(글)과 모양이 달라야 거르기와 헷갈리지 않아서 두 칸 상자로 했습니다. 당근 SEED는 "같은 자료를 보는 방법을 바꿀 때" 두 칸 상자를 씁니다. 가장 센 반대는 320 폭에서 긴 이름이 잘리는 것입니다.</p>
-<h2>3) 연출 끝: 두 단추</h2>
-<p>바탕은 실제 앱의 연출 끝 장면입니다. 지금 단추만 감췄습니다. 봉투는 없습니다. ×는 왼쪽 위입니다(건너뛰기와 다른 자리).</p>
+<p style="margin-top:8px"><span class="rec">추천</span> 가. 단추 하나가 "갈 곳"을 말합니다. 두 칸 상자에 7글자 둘을 넣으면 칩과 한 줄에 320 폭에서 들어가지 않습니다. 가장 센 반대: 지금 어느 쪽인지는 단추가 아니라 화면(목록 또는 편지지)으로 압니다.</p>
+<p><b>편지가 낮아지는 것:</b> 줄의 누르는 자리(48)를 위아래 빈 곳에 2px씩 겹쳐 44px을 씁니다. 더 줄이려면 편지 화면의 질문 글을 18px로 낮춥니다(두 줄 질문이 한 줄이 되면 한 줄 약 26px을 돌려받음). 전환은 고정하지 않으므로 긴 편지는 화면을 내려 봅니다.</p>
+<h2>3) 연출 끝: 두 단추 넷</h2>
+<p>실제 앱의 연출 끝 장면에서 지금 단추만 감췄습니다. ×는 왼쪽 위입니다.</p>
 <div class="row" id="end"></div>
-<h3 style="margin-top:16px">"왜 두 단추를 다르게 하는가"에 대한 답</h3>
-<ul>
-<li>애플 지침: 크기는 같게 하고, 더 고를 것 같은 하나만 모양(색)으로 띄웁니다. "Use style, not size, to visually distinguish the preferred choice." 강한 단추는 한 화면에 한둘입니다.</li>
-<li>당근 SEED: 색을 꽉 채운 단추는 한 화면에 하나를 권합니다. 중요도가 비슷하면 약한 단추 둘을 나란히 둡니다.</li>
-<li>따라서 규칙은 "늘 다르게"가 아닙니다. 하나를 먼저 권할 까닭이 있으면 다르게, 없으면 같게 합니다.</li>
+<h3 style="margin-top:16px">"나란히 두 단추도 일반적인가"</h3>
+<p>네. 흔합니다. 실제 앱의 소개 그림에서 본 것입니다.</p>
+<table><tr><th scope="col">앱</th><th scope="col">본 것</th><th scope="col">모양</th></tr>
+<tr><td><a href="https://apps.apple.com/kr/app/id1258016944">카카오뱅크</a> 소개 5번</td><td>"계속하기 | 이체 취소" 확인 시트</td><td>나란히, 하나 강조</td></tr>
+<tr><td>카카오뱅크 소개 4번, 7번</td><td>"이체하기 | 채우기", "카드 | 이체"</td><td>나란히, 같은 모양</td></tr>
+<tr><td><a href="https://apps.apple.com/kr/app/id1464496236">카카오페이</a> 소개 5번</td><td>"판매 | 구매"</td><td>나란히, 같은 크기, 색만 다름</td></tr>
+<tr><td><a href="https://apps.apple.com/kr/app/id1018769995">당근</a> 소개 8번(당근페이)</td><td>"충전 | 송금"</td><td>나란히, 같은 모양</td></tr>
+<tr><td><a href="https://tossmini-docs.toss.im/tds-mobile/components/BottomCTA/fixed-bottom-cta/">토스 TDS 문서</a></td><td>아래 고정 단추 둘 예: "취소 | 확인"</td><td>나란히, 왼쪽 약하게</td></tr>
+<tr><td><a href="https://seed-design.io/docs/components/alert-dialog">당근 SEED 문서</a></td><td>확인 창 단추는 가로가 기본, 글이 길면 세로</td><td>규칙</td></tr></table>
+<ul style="margin-top:8px">
+<li><b>나란히</b>: 단추가 둘이고 글이 짧고 둘의 무게가 비슷할 때. 320 폭에서 한 줄에 들어갈 때.</li>
+<li><b>위아래</b>: 글이 길거나, 큰 글씨·번역에서 넘칠 때, 주 단추 하나와 약한 곁 길이 있을 때.</li>
+<li>강조: 애플 지침은 크기는 같게 하고 먼저 권할 하나만 색으로 띄웁니다. SEED는 비슷하면 약한 단추 둘을 나란히 둡니다.</li>
 </ul>
-<p><span class="rec">추천 (나) 같은 모양</span> 앞 시안에서 "한 통씩 읽기"를 띄운 것은 제 판단이었습니다. 이제 읽는 중에 언제든 바꿀 수 있어, 처음 고르는 것이 덜 중요합니다. 두 방법을 같게 보입니다. 가장 센 반대: 처음 보는 사람이 둘의 차이를 몰라 잠깐 멈춥니다. 편지 느낌을 먼저 보이고 싶으면 (가)입니다.</p>
-<p class="src">출처: <a href="https://developer.apple.com/design/human-interface-guidelines/buttons">Apple HIG Buttons</a>, <a href="https://seed-design.io/docs/components/action-button">SEED Action Button</a>, <a href="https://seed-design.io/docs/components/segmented-control">SEED Segmented Control</a></p>
+<p><span class="rec">추천 나란히, 같은 모양</span> 7글자 둘이 320 폭에도 들어갑니다. 읽는 중에 언제든 바꿀 수 있어 처음 고르는 것은 덜 중요합니다. 글씨 200%에서는 위아래로 바꿉니다. 가장 센 반대: 처음 보는 사람이 잠깐 멈춥니다. 하나를 권하려면 나란히, 하나 강조입니다.</p>
+<h2>5) "{닉네임}의 질문"</h2>
+<p>질문 글 위 작은 글 한 줄입니다. 13px, --meta, 아이콘 없음. 20자 닉네임은 닉네임만 줄이고 "의 질문"은 남깁니다. 화면 읽기는 전체를 읽습니다. 질문 목록, 시즌 관리, 편지가 같습니다.</p>
+<div class="row" id="by"></div>
 <h2>참고한 것과 못 본 것</h2>
-<table><tr><th scope="col">대상</th><th scope="col">본 것</th><th scope="col">가져온 것 / 피한 것</th></tr>
-<tr><td><a href="https://seed-design.io/docs/components/chip">당근 SEED Chip</a></td><td>값: 높이 32/36/40, 글 14/500, 둥글기 끝까지, 고름은 진한 채움</td><td>누르는 자리를 따로 크게. 견줌 A의 바탕</td></tr>
-<tr><td>오늘의집 앱 소개 화면(App Store)</td><td>"정렬 ⌄"처럼 ⌄가 붙은 거르기, 고른 것은 먹색</td><td>⌄로 누름을 알림. 값은 못 잼</td></tr>
-<tr><td>무신사 앱 소개 화면(App Store)</td><td>테두리 칩, 상자 없는 "성별 ⌄"</td><td>상자 없는 거르기가 흔함. 칩 여러 줄은 피함</td></tr>
-<tr><td><a href="https://tossmini-docs.toss.im/tds-mobile/components/segmented-control/">토스 TDS Segmented Control</a></td><td>크기 둘, 고정 또는 글 길이 맞춤</td><td>두 칸 전환</td></tr>
-<tr><td><a href="https://developers-apps-in-toss.toss.im/design/consumer-ux-guide.html">앱인토스 UX 가이드</a></td><td>뒤로 갈 때 앞을 막는 시트는 다크패턴</td><td>봉투는 막지 않고 닫을 것이 없음</td></tr>
-<tr><td>썸원 앱 소개 화면(App Store)</td><td>홈 그림 안에 작은 "!" 말풍선으로 새 질문을 알림</td><td>마당 안의 물건으로 알림. "!"와 점은 피함</td></tr></table>
-<p class="src">못 본 것: 원티드와 쏘카 디자인 시스템의 칩 값, 앱 안에서 눌러 본 화면(소개 그림만 봄), 읽고 나온 뒤 작은 카드를 권하는 한국 앱의 실제 흐름.</p>
+<p class="src"><a href="https://developer.apple.com/design/human-interface-guidelines/buttons">Apple HIG Buttons</a>, <a href="https://seed-design.io/docs/components/action-button">SEED Action Button</a>, <a href="https://seed-design.io/docs/components/chip">SEED Chip</a>, <a href="https://developers-apps-in-toss.toss.im/design/consumer-ux-guide.html">앱인토스 UX 가이드</a>(뒤로 갈 때 앞을 막는 시트는 다크패턴), 오늘의집·무신사 소개 화면(⌄ 거르기), 썸원 소개 화면(홈 안의 새 질문 알림).</p>
+<p class="src">못 본 것: 앱을 깔아 눌러 본 화면(소개 그림과 문서만 봄), 카카오뱅크 4·7번과 당근페이의 큰 화면, 원티드·쏘카의 칩 값.</p>
 </main>
 <script src="compare3-shots.js"></script>
 <script>
@@ -147,99 +146,57 @@ const env=(w)=>`<svg class="g" width="${w}" height="${w*.75}" viewBox="0 0 16 12
 
 /* 1) 칩 */
 const name='눈오리, 모과';
-function chip(k,state){
+function who(k,state,names){
  const on=state==='on'||state==='onpress', press=state==='press'||state==='onpress';
- const label=on?name:'모두의 답';
- const al=on?`${name}의 답. 사람 바꾸기`:'사람 골라 보기. 지금 모두의 답';
- const x=`aria-label="고른 것 풀고 모두 보기"`;
- if(k==='b') return `<div class="chips b"><div class="box ${on?'on':''} ${press?'press':''}"><button aria-label="${al}">${label}${DOWN}</button>${on?`<button class="x" ${x}>${X}</button>`:''}</div></div>`;
- return `<div class="chips ${k}"><button class="hit ${on?'on':''} ${press?'press':''}" aria-label="${al}"><span class="v">${label}${DOWN}</span></button>${on?`<button class="hit x" ${x}><span class="v">${X}</span></button>`:''}</div>`;
+ const n=on?(names||name):'모두의 답';
+ const al=on?`${n}의 답. 사람 바꾸기`:'사람 골라 보기. 지금 모두의 답';
+ const clear=!on?'':k===0?`<button class="hit x" aria-label="고른 것 풀고 모두 보기"><span class="v">${X}</span></button>`:k===2?`<button class="hit clr">모두 보기</button>`:'';
+ return `<div class="chips"><button class="hit ${on?'on':''} ${press?'press':''}" aria-label="${al}"><span class="v"><b>${n}</b>${DOWN}</span></button>${clear}</div>`;
 }
-let V=[
- ['a','A 알약 (앞 시안 가1을 다듬음)','회색 채움, 테두리 없음. 고르면 먹색. × 는 떨어진 동그라미.'],
- ['b','B 우표 단추 (고르지 않음)','마당의 "공개 완료", 안내 말풍선과 같은 먹선 2px와 아래 그림자. 고르면 금빛, × 는 같은 상자 안의 칸.'],
- ['c','C 글자 (가2) <span class="rec">대표가 고름, 이 값으로</span>','상자 없음. 고르면 글자 아래 금빛 형광펜. ⌄가 늘 있어 누르는 글임을 알립니다.']];
-V=[V[2],V[0],V[1]];
-document.getElementById('chips').innerHTML=V.map(([k,t,d])=>`<section class="card col"><h3>${t}</h3><p>${d}</p>
- <p class="st">실제 크기: 안 고름</p><p class="q">요즘 나를 버티게 하는 것은 무엇인가요?</p>${chip(k,'none')}<div class="ans"><small>눈오리 · 12월 7일</small>점심 산책이요. 십 분이면 돼요.</div>
- <p class="st">누르는 중</p>${chip(k,'press')}
- <p class="st">고름</p>${chip(k,'on')}
- <p class="st">고른 것을 누르는 중</p>${chip(k,'onpress')}
- <p class="st">2배: 안 고름, 고름</p><div class="zoom">${chip(k,'none')}</div><div class="zoom">${chip(k,'on')}</div></section>`).join('');
-
+const V=[['가. 작은 × <span class="rec">추천</span>','⌄와 같은 12px 픽셀, 같은 굵기. 바탕 없음. 한 번에 풀립니다.'],
+ ['나. × 없음','⌄는 그대로. 창을 열어 "모두"를 누르면 풀립니다. 가장 조용하지만 두 번 눌러야 합니다.'],
+ ['다. 작은 글 "모두 보기"','×의 뜻을 몰라도 됩니다. 글이 늘어 좁은 화면에서 이름이 더 잘립니다.']];
+document.getElementById('chips').innerHTML=V.map(([t,d],k)=>`<section class="card col"><h3>${t}</h3><p>${d}</p>
+ <p class="st">안 고름</p><p class="q">요즘 나를 버티게 하는 것은 무엇인가요?</p>${who(k,'none')}
+ <p class="st">누르는 중</p>${who(k,'press')}
+ <p class="st">고름</p>${who(k,'on')}
+ <p class="st">2배</p><div class="zoom">${who(k,'on')}</div></section>`).join('');
 const tr=(a,h)=>'<tr>'+a.map(c=>h?`<th scope="col">${c}</th>`:`<td>${c}</td>`).join('')+'</tr>';
-document.getElementById('spec').innerHTML=tr(['값','A 알약','B 우표 단추','C 글자 (고름)'],1)+[
- ['보이는 높이 / 누르는 높이','36 / 48','36 + 그림자 2 / 48','글자 24 / 48'],
- ['모서리','999','10','없음'],
- ['테두리','없음','2px --ink, 아래 그림자 0 2px 0 --ink','없음'],
- ['안쪽 여백','왼 14, 오른 12','왼 12, 오른 10. × 칸 44','좌우 2'],
- ['글','14 / 700','14 / 700','16 / 700'],
- ['⌄, ×','12px 픽셀, 글자와 6. × 동그라미 36, 칩과 4','12px 픽셀, 글자와 6. × 칸은 2px 선으로 나눔','12px 픽셀, 글자와 6. × 동그라미 28'],
- ['안 고름 (바탕 / 글)','--paper2 / --ink','--paper / --ink','없음 / --ink'],
- ['누르는 중','--hair','2px 내려앉고 그림자 없음, --paper2','--paper2'],
- ['고름','--ink / --paper','--gold / --ink (누르는 중 #E0B52F)','--gold 8px 밑줄 / --ink'],
- ['질문 → 칩 → 첫 답','6 → 칩 → 10 (보이는 끝 기준 12 → 16)','같음','같음'],
- ['글 대비','안 고름 15.9, 고름 18.1','안 고름 18.1, 고름 11.6','18.1, 금빛 위 11.6'],
- ['상자가 바탕과 갈리는 대비','안 고름 1.14, 고름 18.1','먹선 18.1 (안 고름, 고름 모두)','상자 없음'],
- ['누르는 것으로 보이나','약함. ⌄에 기댐','뚜렷함. 앱의 다른 단추와 같은 모양','약함. 작은 제목처럼 보임'],
- ['고른 것이 눈에 띄나','뚜렷함. 다만 흔한 검은 알약','뚜렷함. 색과 × 칸 두 가지로 앎','보통']
+document.getElementById('spec').innerHTML=tr(['값','가2 공통'],1)+[
+ ['글 / ⌄','16/700 --ink, ⌄ 12px 픽셀, 사이 6. 누르는 높이 48'],
+ ['누르는 중 / 고름','--paper2 바탕 / 글과 ⌄ 아래 8px --gold 밑줄(색만이 아니라 이름이 바뀜)'],
+ ['가의 ×','12px 픽셀(그려지는 크기 9px, ⌄와 같은 칸 굵기). 누르는 자리 48×48, 왼쪽 6에 그림. ⌄와 보이는 틈 8'],
+ ['대비','글 18.1, 금빛 위 11.6, "모두 보기" --meta 6.6'],
+ ['규칙과 다른 곳','나는 flows 9-1의 "× 를 누르면 모두 풀린다"를 바꿔야 합니다']
 ].map(r=>tr(r)).join('');
-
-/* 4) 마당 */
-const S=window.SHOTS||{};
-if(!window.SHOTS)document.getElementById('arrive').insertAdjacentHTML('beforebegin','<p><b>마당 그림이 없습니다.</b> 찍은 화면은 레포에 넣지 않습니다. 같은 폴더의 compare3-shots.js가 있어야 보입니다.</p>');
-const envLine=(q)=>`<button class="env" aria-label="공개일 질문. ${q}"><span class="air"></span><span class="in">${env(32)}<span><small>공개일 질문</small><strong>${q}</strong></span></span><span class="air"></span></button>`;
-const Q='지금 이 답들을 읽는 기분은?';
-const LQ='올해의 마지막 날에 이 답들을 다 읽고 나니, 가장 오래 마음에 남는 문장은 무엇인가요?';
-/* 폭 w, 전체 높이 h. 마당은 h-r 높이로 찍었고, 남은 자리는 눈 바닥을 뒤집어 잇는다 */
-function yard({n,w,h,tour='seen',line=true,over=false,extra='',q=Q,cls=''}){
- const full=over||false;
- const r=w===390?90:78, sh=full?h:h-r;
- const src=S[`${n}-${w}x${sh}-${tour}`]||'';
- return `<div class="ph ${h<=600?'low':''} ${cls}" style="width:${w}px;height:${h}px"><img src="${src}" width="${w}" height="${sh}" alt="공개 후 마당 (${n===8?'8명':'40명'})">${line?`<div class="slot">${envLine(q)}</div>`:''}${extra}</div>`;
-}
-const fig=(y,c)=>`<figure>${y}<figcaption class="cap">${c}</figcaption></figure>`;
-const fly=(l,t,rot,w=56)=>`<span class="fly" style="left:${l}px;top:${t}px;transform:rotate(${rot}deg)">${env(w)}</span>`;
-const dots=a=>a.map(([x,y])=>`<span class="dot" style="left:${x}px;top:${y}px"></span>`).join('');
-document.getElementById('arrive').innerHTML=
- fig(yard({n:8,w:390,h:844,line:false,extra:fly(300,120,-14,48)}),'장면 1 (0초). 마당이 보입니다. 아래 자리는 처음부터 비어 있어 트리가 밀리지 않습니다. 봉투가 달 옆에서 옵니다.')+
- fig(yard({n:8,w:390,h:844,line:false,extra:dots([[262,500],[238,540],[212,575],[186,610]])+fly(100,620,8,64)}),'장면 2 (0.5초). 눈길을 따라 내려옵니다. 지나온 자리에 작은 종이 점이 남았다가 사라집니다.')+
- fig(yard({n:8,w:390,h:844}),'장면 3 (1초). 빈자리에 내려앉아 편지 줄이 됩니다. 더 움직이지 않습니다.');
-document.getElementById('live').innerHTML=`<figure><div id="stage">${yard({n:8,w:390,h:844,cls:'play',extra:fly(0,0,0,56)})}</div><button class="replay" id="replay">도착 다시 보기</button></figure>`;
-document.getElementById('replay').onclick=()=>{const s=document.getElementById('stage');s.innerHTML=s.innerHTML};
-document.getElementById('rest').innerHTML=
- fig(yard({n:8,w:390,h:844}),'15명 이하, 390×844')+fig(yard({n:40,w:390,h:844}),'31명 이상, 390×844. 사람들, 팻말, 나 표시를 가리지 않습니다.')+
- fig(yard({n:8,w:360,h:600}),'15명 이하, 360×600. 질문은 한 줄.')+fig(yard({n:40,w:360,h:600}),'31명 이상, 360×600')+
- fig(yard({n:40,w:360,h:600,q:LQ}),'긴 질문. 낮은 화면은 한 줄에서 자르고, 화면 읽기는 전체를 읽습니다.');
-document.getElementById('tour').innerHTML=
- fig(yard({n:8,w:390,h:844,tour:'first'}),'말풍선은 봉투가 놓인 뒤에 뜹니다(flows 10-3). 위 왼쪽이라 줄과 겹치지 않습니다.')+
- fig(yard({n:40,w:360,h:600,tour:'first'}),'31명 이상, 360×600, 말풍선');
-document.getElementById('over').innerHTML=
- fig(yard({n:40,w:360,h:600,over:true}),'31명 이상, 360×600에 그냥 얹으면 내 자리 표시와 동물 자리를 가립니다.');
-document.getElementById('yardspec').innerHTML=tr(['항목','값'],1)+[
- ['줄','좌우 12, 아래 8 + 안전 영역. --paper, 먹선 2px, 모서리 12, 아래 그림자 2px. 위아래 항공 우편 줄무늬 6px'],
- ['속','봉투 픽셀 32×24, "공개일 질문" 13 --meta, 질문 16/700. 2줄까지, 높이 600 이하 1줄'],
- ['마당','줄은 마당 위에 겹치지 않고 아래에 둔다. 마당 높이 = 화면 − 줄 자리(1줄 줄 높이 73px + 아래 8px. 2줄이면 약 96px). 바닥 색과 눈 그림이 줄 뒤까지 이어진다'],
- ['도착','약 1초 한 번. 봉투 56–64px가 오른쪽 위에서 줄 자리로. 끝나면 안내 말풍선. 누르면 바로 놓임'],
- ['움직임 줄이기','움직임 없이 놓여 있음'],
- ['답한 뒤, 다시 옴','같은 줄, 같은 자리. "새", 점, 숫자 없음'],
- ['화면 읽기','도착 때 한 번 "공개일 질문이 도착했어요". 초점은 트리']
-].map(r=>tr(r)).join('');
-
 /* 2) 전환 */
-const seg=(on,wide)=>`<div class="seg ${wide?'wide':''}" role="group" aria-label="보는 방법"><button aria-pressed="${on===0}">한눈에</button><button aria-pressed="${on===1}">한 통씩</button></div>`;
-const who=(names)=>`<div class="chips c"><button class="hit ${names?'on':''}" aria-label="${names?names+'의 답. 사람 바꾸기':'사람 골라 보기. 지금 모두의 답'}"><span class="v nm"><b>${names||'모두의 답'}</b>${DOWN}</span></button>${names?`<button class="hit x" aria-label="고른 것 풀고 모두 보기"><span class="v">${X}</span></button>`:''}</div>`;
+const LIST=ic('M0 1h1v1H0zM2 1h6v1H2zM0 4h1v1H0zM2 4h6v1H2zM0 7h1v1H0zM2 7h6v1H2z',14);
+const fig2=(y,c)=>`<figure>${y}<figcaption class="cap">${c}</figcaption></figure>`;
 const card=(n,d,t)=>`<div class="ans"><small>${n} · ${d}</small>${t}</div>`;
+const by=n=>`<p class="byl"><b>${n}</b><span>의 질문</span></p>`;
+const sw=view=>view===0?`<button class="sw">${env(18)}한 통씩 읽기</button>`:`<button class="sw">${LIST}질문별로 읽기</button>`;
+const seg=view=>`<div class="seg" role="group" aria-label="보는 방법"><button aria-pressed="${view===0}">질문별로 읽기</button><button aria-pressed="${view===1}">한 통씩 읽기</button></div>`;
 function scr(kind,view,w,names,label){
- const tools=kind==='a'?`<div class="tools">${who(names)}${seg(view)}</div>`:`${seg(view,true)}<div class="tools">${who(names)}</div>`;
+ const chip=who(0,names?'on':'none',names);
+ const tools=kind==='a'?`<div class="tools">${chip}${sw(view)}</div>`:`${seg(view)}<div class="tools">${chip}</div>`;
  const body=view===0?card('눈오리','12월 7일','점심 산책이요. 십 분이면 돼요.')+card('모과','12월 9일','자기 전에 읽는 소설 두 쪽.')+card('귤껍질','12월 11일','금요일 저녁의 통화 한 번.'):`<div class="leaf"><div class="ans" style="margin:0"><small>눈오리 · 12월 7일</small>점심 산책이요. 십 분이면 돼요.</div></div><div class="arr"><button aria-label="앞 답">&#8592;</button><button aria-label="다음 답">&#8594;</button></div>`;
- return fig(`<div class="scr ${w===390?'w390':''}" style="width:${w}px"><div class="top"><i>&#8592;</i>눈 오는 밤의 트리<i></i></div><div class="bd"><p class="by">귤껍질의 질문</p><p class="q">요즘 나를 버티게 하는 것은 무엇인가요?</p>${tools}${body}</div></div>`,label);
+ return fig2(`<div class="scr ${w===390?'w390':''}" style="width:${w}px"><div class="top"><i>&#8592;</i>눈 오는 밤의 트리<i></i></div><div class="bd">${by('귤껍질')}<p class="q">요즘 나를 버티게 하는 것은 무엇인가요?</p>${tools}${body}</div></div>`,label);
 }
 document.getElementById('sw').innerHTML=
- scr('a',0,390,'','가. 한 줄: 모아 읽기')+scr('a',1,390,'','가. 한 줄: 편지. 전환이 같은 자리')+scr('a',0,320,'눈오리, 모과, 귤껍질','가. 320 폭, 세 사람 고름. 이름만 줄임')+scr('b',0,390,'','나. 두 줄: 전환이 넓고, 첫 답이 한 줄 아래로');
+ scr('a',0,390,'','가. 질문별로 읽기 화면')+scr('a',1,390,'','가. 한 통씩 읽기 화면. 같은 줄, 같은 자리')+scr('a',0,320,'눈오리, 모과, 귤껍질','가. 320 폭, 세 사람 고름. 이름만 줄임')+scr('a',1,320,'눈오리, 모과, 귤껍질','가. 320 폭, 편지')+scr('b',0,390,'','나. 두 칸 상자를 따로 한 줄. 편지가 48px 더 낮아짐');
 
 /* 3) 연출 끝 */
 const E=window.ENDS||{};
-const end=(w,h,k,label)=>{const two=k==='a';return fig(`<div class="end" style="width:${w}px;height:${h}px"><img src="${E[w]||''}" width="${w}" height="${h}" alt="연출 끝 장면. 12월 25일, 공개됐어요"><button class="xx" aria-label="닫고 마당으로">${ic('M1 1h1v1H1zM2 2h1v1H2zM3 3h2v2H3zM5 2h1v1H5zM6 1h1v1H6zM2 5h1v1H2zM1 6h1v1H1zM5 5h1v1H5zM6 6h1v1H6z',20)}</button><div class="btns"><button class="${two?'p':'s'}">한 통씩 읽기</button><button class="s">한눈에 읽기</button></div></div>`,label)};
-document.getElementById('end').innerHTML=end(390,844,'a','(가) 하나를 띄움')+end(390,844,'b','(나) 같은 모양 (추천)')+end(320,568,'a','(가) 320×568')+end(320,568,'b','(나) 320×568');
+const XB=ic('M1 1h1v1H1zM2 2h1v1H2zM3 3h2v2H3zM5 2h1v1H5zM6 1h1v1H6zM2 5h1v1H2zM1 6h1v1H1zM5 5h1v1H5zM6 6h1v1H6z',20);
+const end=(w,h,stack,emph,label)=>fig2(`<div class="end" style="width:${w}px;height:${h}px"><img src="${E[w]||''}" width="${w}" height="${h}" alt="연출 끝 장면. 12월 25일, 공개됐어요"><button class="xx" aria-label="닫고 마당으로">${XB}</button><div class="btns ${stack?'v2':''}"><button class="${emph?'p':'s'}">한 통씩 읽기</button><button class="s">질문별로 읽기</button></div></div>`,label);
+document.getElementById('end').innerHTML=end(390,844,0,0,'나란히, 같은 모양 (추천)')+end(390,844,0,1,'나란히, 하나 강조')+end(390,844,1,0,'위아래, 같은 모양')+end(390,844,1,1,'위아래, 하나 강조')+end(320,568,0,0,'320×568 나란히')+end(320,568,1,0,'320×568 위아래');
+
+/* 5) 누구의 질문 */
+const LONGN='겨울밤에뜨개질하며노래부르는다람쥐';
+const li=(n,t,mark)=>`<button class="li"><span>${n?by(n):''}<strong>${t}</strong></span><em aria-hidden="true">${mark}</em></button>`;
+const panel=(title,rows,label)=>fig2(`<div class="card" style="width:358px;max-width:100%;border:1px solid var(--ink)"><h3>${title}</h3>${rows}</div>`,label);
+document.getElementById('by').innerHTML=
+ panel('질문 목록',li('','올해 가장 기뻤던 순간은 무엇인가요?','›')+li('귤껍질','요즘 나를 버티게 하는 것은 무엇인가요?','›')+li(LONGN,'올해 새로 좋아하게 된 것은 무엇인가요?','›'),'질문 목록')+
+ panel('시즌 관리',li('','올해 가장 기뻤던 순간은 무엇인가요?','≡')+li('귤껍질','요즘 나를 버티게 하는 것은 무엇인가요?','≡')+li(LONGN,'올해 새로 좋아하게 된 것은 무엇인가요?','≡'),'시즌 관리. 같은 줄')+
+ fig2(`<div class="card" style="width:280px;border:1px solid var(--ink)">${li(LONGN,'올해 새로 좋아하게 된 것은 무엇인가요?','›')}</div>`,'320 폭. 닉네임만 줄이고 "의 질문"은 남습니다');
 </script></body></html>
