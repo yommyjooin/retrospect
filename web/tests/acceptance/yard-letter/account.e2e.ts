@@ -1,5 +1,6 @@
 // 줄과 계정(#871 10-10 문장 17, "기다리는 사이 로그인이 풀림·다른 계정이 됨", #755 X-Account, web-client-auth.md 세션 세대).
-import { holdNext, settle } from "../auth-late-check/helpers";
+import { holdNext, settle, wholeText } from "../auth-late-check/helpers";
+import { realReload } from "../clock";
 import { letFramesPass } from "../invite-card/card-device";
 import {
   A,
@@ -38,7 +39,9 @@ import {
   expectNoLine,
   expectNoSheet,
   expectNoWriter,
+  goForward,
   line,
+  watchWriter,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -176,6 +179,49 @@ test("another_account_that_did_not_join_has_no_line", async ({ context }) => {
   await expectNoWriter(t.a);
   await expectNoLine(t.a);
 });
+
+for (const reload of [false, true]) {
+  test(`forward_after_the_account_changed_never_opens_the_letter_of_the_previous_account__${reload ? "after_a_reload" : "same_document"}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(context, season());
+    await openYard(t);
+    await skipKeepsake(t.a);
+    await line(t.a).click();
+    await paper(t.a).fill(DRAFT);
+    await expect.poll(() => deviceText(t.a)).toContain(DRAFT);
+    await t.a.goBack();
+    await expectNoWriter(t.a);
+    await logoutElsewhere(t);
+    await expect(anyLine(t.a)).toHaveCount(0);
+    await loginElsewhere(t, B);
+    await t.a.bringToFront();
+    await expect(line(t.a)).toBeVisible();
+    await settle(t.a, t.tracker);
+    const seen = await watchWriter(t.a);
+    // 새로고침 앞에서 세 번, 뒤에서 세 번. 앞의 것을 건너뛰는 경우도 본다
+    for (const fresh of reload ? [true] : [false, true]) {
+      if (fresh) {
+        await realReload(t.a);
+        await settle(t.a, t.tracker);
+        await skipKeepsake(t.a);
+      }
+      for (let i = 0; i < 3; i += 1) {
+        await goForward(t.a, t.tracker);
+        await expect(tree(t.a)).toBeVisible();
+        await expectNoWriter(t.a);
+        await expectNoSheet(t.a);
+        expect(new URL(t.a.url()).pathname).toBe(YARD);
+        expect(await wholeText(t.a)).not.toContain(DRAFT);
+      }
+    }
+    expect(seen(), "글쓰기가 잠깐도 열리지 않는다").toBe(0);
+    // B가 스스로 누르면 B의 빈 새 답이다
+    await line(t.a).click();
+    await expect(paper(t.a)).toBeEditable();
+    await expect(paper(t.a)).toHaveValue("");
+  });
+}
 
 /** 기기에 남은 B의 쓰던 글. 이 탭은 A로 안다 */
 const TEXT_OF_B = "다른 계정이 이 질문에 쓰던 글";

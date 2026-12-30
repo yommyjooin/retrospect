@@ -74,21 +74,22 @@ async function openWhileListIsHeld(
 async function openWhileFirstListIsHeld(
   page: Page,
   o: YardOptions = {},
-): Promise<Held> {
+): Promise<Held & { asked: () => number }> {
   const y = await install(page, { ...o, loggedIn: false });
   const gate = gateList(y.api);
   await openGuestReadSheet(page);
   await settle(page, y.tracker);
   gate.hold();
+  const before = gate.count();
   await openLoginFromLink(page);
   await phoneLoginInSheet(page);
-  await expect.poll(gate.count).toBeGreaterThan(0);
+  await expect.poll(gate.count).toBeGreaterThan(before);
   await expect(loginSheet(page)).toHaveCount(0);
   // 지금 앱은 로그인이 끝나면 읽기 시트를 닫고 마당을 보인다
   await expect(readSheet(page)).toHaveCount(0);
   await expect(line(page)).toBeVisible();
   await letNoticesPassWhileHeld(page);
-  return { ...y, gate };
+  return { ...y, gate, asked: () => gate.count() - before };
 }
 const HELD = [
   ["asking_again_after_a_failure", openWhileListIsHeld],
@@ -190,6 +191,26 @@ for (const c of MY_ANSWERS) {
     await expectBackOnLine(page);
     await settle(page, y.tracker);
     await expectYardOnly(page);
+  });
+}
+
+for (const c of MY_ANSWERS) {
+  test(`s12_presses_while_the_first_list_is_on_its_way_make_no_other_request__${c.id}`, async ({
+    page,
+  }) => {
+    const y = await openWhileFirstListIsHeld(page, { seeds: c.seeds() });
+    expect(y.asked(), "처음 목록 요청 하나").toBe(1);
+    await pressAndWait(page, y.gate);
+    for (let i = 0; i < 3; i += 1) await line(page).click({ force: true });
+    await letFramesPass(page);
+    expect(y.asked(), "눌러도 더 보내지 않는다").toBe(1);
+    await expectNoWriter(page);
+    y.gate.release();
+    if (c.mine) await expectReadMode(page, MINE);
+    else await expectNewWriter(page);
+    await settle(page, y.tracker);
+    await expect(writer(page)).toHaveCount(1);
+    expect(y.asked(), "열린 뒤에도 하나다").toBe(1);
   });
 }
 

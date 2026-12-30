@@ -1,6 +1,7 @@
 // 줄에서 연 글쓰기에서 남기기·고치기·지우기의 결과(#871 10-10 "편지지가 열린 뒤" 표, 문장 15, 16, 18).
 import { expect, test, type Page } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
+import { realReload } from "../clock";
 import { deviceDraftHas, expectReadOnlyWriter } from "../closed-season/helpers";
 import { LEAVE_FAILED, privateSheet } from "../flow-03/helpers";
 import { watchStatusText } from "../history-entries/helpers";
@@ -45,6 +46,8 @@ import {
   expectNoSheet,
   expectYardOnly,
   gateList,
+  goBack,
+  goForward,
   install,
   letNoticesPass,
   line,
@@ -199,6 +202,42 @@ test("answer_already_left_on_another_device_keeps_the_writer_with_the_band", asy
   await expectReadMode(page, MINE);
   expect(bodies(y, DRAFT)).toHaveLength(0);
 });
+
+/** 남기지 못한 글이 이 기기에 있으면 다시 볼 수 있다(PM 판단 12-30, 10-10 "새로고침 × 새 답 쓰기") */
+for (const way of ["reload", "back_and_forward"] as const) {
+  test(`text_refused_because_an_answer_is_already_left_is_shown_again__${way}`, async ({
+    page,
+  }) => {
+    const y = await openYard(page);
+    await write(page);
+    y.api.answers.push({
+      id: "00000000-0000-4000-8000-0000000008b2",
+      question_id: y.api.questions.find((x) => x.text === LETTER)?.id ?? "",
+      by: "털실",
+      created_at: "2026-12-26T02:00:00.000Z",
+      body: MINE,
+      is_private: false,
+    });
+    await leaveIn(page).click();
+    await expect(alreadyBand(page)).toBeVisible();
+    await expect(paper(page)).toHaveValue(DRAFT);
+    await expect.poll(() => deviceDraftHas(page, DRAFT)).toBe(true);
+    if (way === "reload") {
+      await realReload(page);
+      await settle(page, y.tracker);
+    } else {
+      await goBack(page, y.tracker);
+      await expectYardOnly(page);
+      await goForward(page, y.tracker);
+    }
+    await expect(paper(page)).toHaveValue(DRAFT);
+    await expect(paper(page)).toBeEditable();
+    await expectNoSheet(page);
+    expect(await deviceDraftHas(page, DRAFT)).toBe(true);
+    expect(bodies(y, DRAFT)).toHaveLength(0);
+    expect(bodies(y, MINE)).toHaveLength(1);
+  });
+}
 
 test.describe("my answer opened from the line", () => {
   for (const c of [

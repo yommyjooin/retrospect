@@ -14,6 +14,7 @@ import {
   expectReadMode,
   leaveIn,
   paper,
+  saveIn,
   tapToEdit,
   toastExactly,
   writer,
@@ -28,13 +29,16 @@ import {
   expectBackOnLine,
   expectNewWriter,
   expectNoSheet,
-  expectNoWriter,
   expectYardOnly,
+  goBack,
+  goForward,
   letNoticesPass,
   line,
   notices,
   openYard,
+  watchWriter,
   withMine,
+  type Yard,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -149,10 +153,9 @@ test.describe("reload and forward", () => {
       await expectNewWriter(page, { text: DRAFT, focused: false });
       if (how === "esc") await paper(page).focus();
       await closeBy(page, how);
-      await expectYardOnly(page);
+      await expectBackOnLine(page);
       await settle(page, y.tracker);
-      await expectYardOnly(page);
-      await expect(line(page)).toBeVisible();
+      await expectBackOnLine(page);
     });
   }
 
@@ -169,8 +172,7 @@ test.describe("reload and forward", () => {
       await expectReadMode(page, MINE);
       await expectNoSheet(page);
       await closeBy(page, "close_button");
-      await expectYardOnly(page);
-      await expect(line(page)).toBeVisible();
+      await expectBackOnLine(page);
     });
   }
 
@@ -193,8 +195,7 @@ test.describe("reload and forward", () => {
     await expect(discardSheet(page)).toHaveCount(0);
     await expectReadMode(page, MINE);
     await closeBy(page, "close_button");
-    await expectYardOnly(page);
-    await expect(line(page)).toBeVisible();
+    await expectBackOnLine(page);
   });
 
   test("forward_after_back_opens_the_writer_again", async ({ page }) => {
@@ -225,15 +226,136 @@ test.describe("reload and forward", () => {
     await expectNewWriter(page, { text: DRAFT, focused: false });
   });
 
-  test("forward_after_leaving_does_not_open_a_writer", async ({ page }) => {
+  for (const isPrivate of [false, true]) {
+    test(`s14_saving_an_edit_after_a_reload_returns_to_the_line__${isPrivate ? "private" : "visible"}`, async ({
+      page,
+    }) => {
+      const y = await openYard(page, { seeds: withMine(isPrivate) });
+      await line(page).click();
+      await tapToEdit(page);
+      await appendText(page, " 그리고 더");
+      const edited = `${MINE} 그리고 더`;
+      await saved(page, edited);
+      await realReload(page);
+      await expectChanged(page, edited, { focused: false });
+      await settle(page, y.tracker);
+      await saveIn(page).click();
+      await expectBackOnLine(page);
+      await settle(page, y.tracker);
+      await expectBackOnLine(page);
+      expect(y.api.answers.map((x) => x.body)).toContain(edited);
+    });
+  }
+
+  test("s14_leaving_a_new_answer_after_a_reload_returns_to_the_line", async ({
+    page,
+  }) => {
     const y = await openYard(page);
     await line(page).click();
     await paper(page).fill(DRAFT);
+    await saved(page, DRAFT);
+    await realReload(page);
+    await expectNewWriter(page, { text: DRAFT, focused: false });
+    await settle(page, y.tracker);
     await leaveIn(page).click();
     await expect(toastExactly(page, LEFT)).toBeVisible();
-    await expectNoWriter(page);
-    await forward(page);
+    await expectBackOnLine(page);
     await settle(page, y.tracker);
-    await expectYardOnly(page);
+    await expectBackOnLine(page);
   });
+
+  // 남기지 않은 사람의 길: 뒤로 갔다 앞으로 가면 몇 번이든 적던 글이 있다
+  for (const reload of [false, true]) {
+    test(`forward_after_back_opens_the_kept_text_every_time__${reload ? "after_a_reload" : "same_document"}`, async ({
+      page,
+    }) => {
+      const y = await openYard(page);
+      await line(page).click();
+      await paper(page).fill(DRAFT);
+      await saved(page, DRAFT);
+      for (let i = 0; i < 2; i += 1) {
+        await goBack(page, y.tracker);
+        await expectYardOnly(page);
+        if (reload) {
+          await realReload(page);
+          await settle(page, y.tracker);
+          await expectYardOnly(page);
+        }
+        await goForward(page, y.tracker);
+        await expectNewWriter(page, { text: DRAFT, focused: false });
+      }
+      expect(y.api.answers.map((x) => x.body)).not.toContain(DRAFT);
+    });
+  }
+
+  /** 글쓰기까지 간 길. 모두 남기기 바로 앞에서 끝난다 */
+  const WAYS: readonly [string, (page: Page, y: Yard) => Promise<void>][] = [
+    ["pressed", async () => {}],
+    [
+      "opened_by_forward",
+      async (page, y) => {
+        await goBack(page, y.tracker);
+        await expectYardOnly(page);
+        await goForward(page, y.tracker);
+        await expectNewWriter(page, { text: DRAFT, focused: false });
+      },
+    ],
+    [
+      "reloaded_while_writing",
+      async (page, y) => {
+        await realReload(page);
+        await expectNewWriter(page, { text: DRAFT, focused: false });
+        await settle(page, y.tracker);
+      },
+    ],
+  ];
+  /** 남긴 뒤 마당에서 하는 일 */
+  const THEN: readonly [string, (page: Page, y: Yard) => Promise<void>][] = [
+    ["forward_three_times", async () => {}],
+    [
+      "reload_then_forward",
+      async (page, y) => {
+        await realReload(page);
+        await settle(page, y.tracker);
+      },
+    ],
+    [
+      "forward_back_forward",
+      async (page, y) => {
+        await goForward(page, y.tracker);
+        await expectYardOnly(page);
+        // 앞 기록이 이 마당이 아닐 수도 있다(구현이 정한다). 여기서는 보지 않는다
+        await goBack(page, y.tracker);
+      },
+    ],
+  ];
+  for (const [way, write] of WAYS) {
+    for (const [id, then] of THEN) {
+      test(`forward_after_leaving_never_opens_a_writer__${way}__${id}`, async ({
+        page,
+      }) => {
+        const y = await openYard(page);
+        await line(page).click();
+        await paper(page).fill(DRAFT);
+        await saved(page, DRAFT);
+        await write(page, y);
+        await leaveIn(page).click();
+        await expect(toastExactly(page, LEFT)).toBeVisible();
+        await expectYardOnly(page);
+        await settle(page, y.tracker);
+        const seen = await watchWriter(page);
+        await then(page, y);
+        for (let i = 0; i < 3; i += 1) {
+          await goForward(page, y.tracker);
+          await expectYardOnly(page);
+        }
+        expect(seen(), "글쓰기가 잠깐도 열리지 않는다").toBe(0);
+        // 줄은 그대로 된다: 누르면 남긴 답이고, 닫으면 마당이다
+        await line(page).click();
+        await expectReadMode(page, DRAFT);
+        await closeBy(page, "back");
+        await expectBackOnLine(page);
+      });
+    }
+  }
 });
