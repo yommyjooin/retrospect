@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let ticket = 'anon';
 const markLoggedOut = vi.fn();
-vi.mock('#lib/features/auth/index.js', () => ({
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
+	...(await orig<object>()),
 	loginTicket: (): string => ticket,
 	markLoggedOut: (): void => void markLoggedOut()
 }));

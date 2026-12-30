@@ -14,9 +14,9 @@ const m = vi.hoisted(() => ({
 	setCommentHidden: vi.fn()
 }));
 
-vi.mock('#lib/features/auth/index.js', async () => ({
+vi.mock('#lib/features/auth/index.js', async (orig) => ({
 	// 401 뒤 어디로 갈지는 진짜 규칙이다
-	...(await vi.importActual<object>('../auth/after-logout')),
+	...(await orig<object>()),
 	auth: m.auth,
 	markLoggedOut: () => {
 		if (m.auth.status === 'out') return; // 실제 markLoggedOut처럼 이미 꺼져 있으면 아무것도 하지 않는다
