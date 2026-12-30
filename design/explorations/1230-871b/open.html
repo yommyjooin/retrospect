@@ -84,7 +84,7 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 .env{display:block;width:100%;background:var(--paper);color:var(--ink);border-radius:4px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
 .env .in{display:flex;gap:14px;align-items:center;padding:12px 14px}
 .env small{display:block;font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
-.env strong{display:block;font:700 var(--fs3)/1.5 var(--f)}
+.env strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 var(--fs3)/1.5 var(--f)}
 .env .in>span{flex:1;min-width:0}
 /* 마당과 연출 끝 */
 .title{font:400 var(--fs6)/1.25 var(--ft);text-align:center;padding:28px 16px 0;text-shadow:2px 2px 0 var(--ink);flex:none}
@@ -95,11 +95,13 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 .lit i{animation:lit .5s both}
 @keyframes lit{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
 .foot{flex:none;padding:0 var(--pad) 16px;display:flex;flex-direction:column;gap:10px}
-.btn{min-height:52px;border-radius:12px;background:var(--cta);color:var(--ctaink);border:1px solid var(--ink);font:700 var(--fs4)/1.4 var(--f);text-align:center;box-shadow:0 2px 0 var(--ink);padding:8px}
-.tl{min-height:48px;text-align:center;text-decoration:underline;text-underline-offset:3px;font:700 var(--fs3)/1.4 var(--f)}
+.btn{min-height:48px;border-radius:12px;background:var(--cta);color:var(--ctaink);border:1px solid var(--ink);font:700 var(--fs3)/1.4 var(--f);text-align:center;box-shadow:0 2px 0 var(--ink);padding:8px}
+.tl{min-height:48px;text-align:center;text-decoration:underline;text-underline-offset:3px;font:700 var(--fs2)/1.4 var(--f)}
 .bubble{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;padding:10px 14px;font:400 var(--fs2)/1.6 var(--f);box-shadow:0 2px 0 var(--ink)}
-.slot{visibility:hidden}
-.slot.here{visibility:visible;animation:arrive .5s cubic-bezier(.2,.8,.3,1.2)}
+.slot{visibility:hidden;order:-1}
+@media (max-height:600px){.env strong{-webkit-line-clamp:1}.env .in{padding:8px 14px}}
+.wr textarea[readonly]{outline:0}.wr .paperw{flex:1;display:flex;flex-direction:column;position:relative;min-height:96px}.paperw .pen{position:absolute;right:24px;bottom:8px;pointer-events:none;color:var(--sub)}
+.slot.here{visibility:visible;animation:arrive .5s cubic-bezier(.2,.8,.3,1.2)}.slot.here.still{animation:none}
 @keyframes arrive{from{opacity:0;transform:translateY(-48px) rotate(-4deg)}to{opacity:1;transform:none}}
 /* 낮은 화면·큰 글자: 화면 전체를 내려 본다. 아무것도 잘리지 않는다 */
 .phone.scroll{overflow-y:auto}.scroll>.stage{flex:1 0 auto;min-height:200px}.scroll>.foot,.scroll>.hd{flex:none}
@@ -115,7 +117,7 @@ svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
 .wr .hd{border-bottom:1px solid var(--hair);grid-template-columns:48px 1fr auto}
 .wr .hd .season{color:var(--ink);font-size:var(--fs4)}
 .pill{min-height:48px;padding:0 12px;display:flex;align-items:center}
-.pill span{display:flex;align-items:center;min-height:36px;padding:0 16px;border:1px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--ctaink);font:700 var(--fs3)/1.4 var(--f)}
+.pill span{display:flex;align-items:center;min-height:36px;padding:0 16px;border:1px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--ctaink);font:700 var(--fs2)/1.4 var(--f)}
 .wr .q{font-size:var(--fs4);padding:4px var(--pad) 8px}.wr .qmark{padding:16px var(--pad) 0}
 .wr textarea{flex:1;min-height:96px;margin:0 var(--pad);border:0;resize:none;background:repeating-linear-gradient(transparent 0 calc(1.7em - 1px),var(--hair) calc(1.7em - 1px) 1.7em);font:400 var(--fs4)/1.7 var(--f);color:var(--ink)}
 .tb{min-height:48px;padding:12px var(--pad);color:var(--sub);font:400 var(--fs2)/1.6 var(--f)}
@@ -162,7 +164,7 @@ const Q=[
  {id:'q2',z:'오늘',t:'요즘 나를 버티게 하는 것은 무엇인가요?'},
  {id:'q3',z:'다가올 날',t:'내년의 나에게 기대하는 것은 무엇인가요?'},
  {id:'q4',z:'다가올 날',t:'작년의 나라면 하지 않았을 일 가운데, 올해 해 보니 생각보다 괜찮았던 것은 무엇이고 그때 무엇을 느꼈나요?'},
- ...['지금 이 답들을 읽는 기분은?','다시 만나고 싶은 문장은 무엇인가요?','읽고 나서 누구에게 말을 걸고 싶나요?'].slice(0,RN).map((t,i)=>({id:'r'+(i+1),z:'공개일 질문',t,r:true}))];
+ ...[(P.get('long')==='1'?'올해의 마지막 날에 이 답들을 처음부터 끝까지 다 읽고 나니, 가장 오래 마음에 남는 문장은 무엇이고 그 문장을 쓴 사람에게 지금 어떤 말을 건네고 싶은지, 그리고 내년 이맘때의 나는 무엇을 기억하면 좋을지 천천히 적어 볼까요?':'지금 이 답들을 읽는 기분은?'),'다시 만나고 싶은 문장은 무엇인가요?','읽고 나서 누구에게 말을 걸고 싶나요?'].slice(0,RN).map((t,i)=>({id:'r'+(i+1),z:'공개일 질문',t,r:true}))];
 const SHORT=['금요일 저녁의 통화 한 번.','점심 산책이요. 십 분이면 돼요.','집 앞 고양이가 이제 도망가지 않는 것.','아침에 내리는 커피 냄새.','자기 전에 읽는 소설 두 쪽.','퇴근길에 듣는 노래 한 곡.','주말 아침의 빨래 냄새.','엄마가 보내 준 귤 한 상자.'];
 const LONG='요즘은 퇴근하고 동네를 한 바퀴 도는 것이 제일 힘이 돼요. 처음에는 살을 빼려고 시작했는데, 걷다 보면 오늘 있었던 일이 저절로 정리되더라고요. 누구에게 말하지 않아도 마음이 조금 가벼워지고, 집에 들어오면 밥을 천천히 먹게 돼요. 비가 오면 우산을 쓰고 나가요. 빗소리를 들으면서 걷는 것도 생각보다 좋았어요. 내년에도 이 길을 계속 걷고 싶어요.';
 const MINE=P.get('mine')!=='0';
@@ -174,7 +176,7 @@ const V=P.get('v')==='na'?'na':'ga';
 const open=new Set();
 let st={s:P.get('s')||'read',q:P.get('q')||'q2',a:P.get('a')||'귤껍질'};
 if(!Q.some(q=>q.id===st.q))st.q='q2';
-let stack=[],sheet=P.get('sheet')==='1',arrived=false,toast='';
+let stack=[],sheet=P.get('sheet')==='1',arrived=false,arriving=false,toast='';
 const $=id=>document.getElementById(id);
 const face=(n,cls='')=>`<span class="face ${n==='털실'?'me':''} ${cls}" style="background:${color(n)}" aria-hidden="true">${n[0]}</span>`;
 const nm=n=>n==='털실'?n+' (나)':n;
@@ -199,21 +201,22 @@ function read(){
  if(!list.length&&sel.size&&Object.keys(A[q.id]).length)body=`<p class="empty">여기에는 보여 줄 답이 없어요.</p>`;
  const write=!mine&&!CLOSED?`<button class="slip" data-do="write"><span>내 답 쓰기</span>${ic('pen',16)}</button>`:'';
  const nav=(j,label,icon)=>Q[j]?`<button data-do="q" data-q="${Q[j].id}"><span><small>${label}</small>${Q[j].t}</span>${ic(icon,18)}</button>`:'';
- return hd('질문 목록으로')+`<div class="sc" id="sc">${q.r?'<p class="qmark">공개일 질문</p>':''}<h1 class="q">${q.t}</h1>${V==='ga'?`<div class="tools">${chip()}</div>`:'<div style="height:8px"></div>'}${write}${body}<nav class="nav" aria-label="질문 넘기기">${nav(i+1,'다음 질문','fwd')}${nav(i-1,'앞 질문','back')}</nav></div>${V==='na'&&people().length>1?`<div class="float">${chip()}</div>`:''}`}
+ return hd('질문 목록으로')+`<div class="sc" id="sc">${q.r?'<p class="qmark">공개일 질문'+(CLOSED?'':' · 공개된 뒤에 답하는 질문이에요')+'</p>':''}<h1 class="q">${q.t}</h1>${V==='ga'?`<div class="tools">${chip()}</div>`:'<div style="height:8px"></div>'}${write}${body}<nav class="nav" aria-label="질문 넘기기">${nav(i+1,'다음 질문','fwd')}${nav(i-1,'앞 질문','back')}</nav></div>${V==='na'&&people().length>1?`<div class="float">${chip()}</div>`:''}`}
 function psheet(){
  return `<div class="scrim" data-do="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="누구의 답을 볼지 고르기">
  <button class="grip" data-do="close" aria-label="닫기"><i></i></button>
  <div class="sh"><h2>누구의 답</h2><button class="all" role="checkbox" aria-checked="${!sel.size}" data-do="all"><span class="box">${ic('ok',14)}</span>모두</button></div>
  <div class="plist" id="pl">${people().map(n=>`<button role="checkbox" aria-checked="${sel.has(n)}" data-do="pick" data-a="${n}">${face(n)}<span class="n">${nm(n)}</span><span class="box">${ic('ok',14)}</span></button>`).join('')}</div></section>`}
-const envelope=(kick,q,extra='')=>`<button class="env ${extra}" data-do="env" data-q="${q.id}"><span class="air"></span><span class="in">${ENV}<span><small>${kick}</small><strong>${q.t}</strong></span></span><span class="air"></span></button>`;
+const envelope=(kick,q,extra='')=>`<button class="env ${extra}" data-do="env" data-q="${q.id}" aria-label="${kick}. ${q.t}"><span class="air"></span><span class="in">${ENV}<span><small>${kick}</small><strong>${q.t}</strong></span></span><span class="air"></span></button>`;
 const tree=(lit)=>`<div class="tree ${lit?'lit':''}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges"><path fill="#2F6B4C" d="M50 2 66 28H60L76 54H68L88 88H12L32 54H24L40 28H34Z"/></svg>${[[48,16],[40,34],[58,42],[34,56],[52,60],[68,72],[26,78],[46,80]].slice(0,Math.min(N,8)).map(([x,y],i)=>`<i style="left:${x}%;top:${y}%;animation-delay:${i*.18}s;background:${COL[i]}" data-last="${i===Math.min(N,8)-1}"></i>`).join('')}<button data-do="list"><span class="sr">트리, 눌러서 답 읽기</span></button></div>`;
-const pendingR=()=>Q.find(q=>q.r&&!A[q.id]['털실']);
+const firstR=()=>Q.find(q=>q.r);
 function yard(){
  const r=Q.find(q=>q.r);
  return `<h1 class="title">크리스마스 트리</h1>${tree(false)}<div class="foot"><p class="bubble">트리를 누르면 모두의 답을 볼 수 있어요</p>${r&&!CLOSED?envelope('공개일 질문',r):''}</div>`}
 function reveal(){
- const r=!CLOSED&&pendingR();
- return `<h1 class="title">12월 25일, 공개됐어요</h1>${tree(!arrived)}<div class="foot">${r?`<div class="slot ${arrived?'here':''}" id="slot">${envelope('공개일 질문이 도착했어요',r)}</div>`:''}<button class="btn" data-do="first">첫 질문부터 읽기</button><button class="tl" data-do="yard">나중에 트리에서 골라 읽을게요</button></div>`}
+ const r=!CLOSED&&firstR();
+ /* 화면은 편지가 위, 문서 차례(키보드, 화면 읽기)는 버튼 다음 */
+ return `<h1 class="title">12월 25일, 공개됐어요</h1>${tree(!arrived)}<div class="foot"><button class="btn" data-do="first">첫 질문부터 읽기</button><button class="tl" data-do="yard">나중에 트리에서 골라 읽을게요</button>${r?`<div class="slot ${arrived?'here':''} ${arrived?'still':''}" id="slot">${envelope('공개일 질문이 도착했어요',r)}</div>`:''}</div><p class="sr" role="status" id="say"></p>`}
 function list(){
  let z='',out='';
  const row=q=>{const who=Object.keys(A[q.id]);return `<button class="row" data-do="q" data-q="${q.id}"><span>${q.t}${who.length?`<span class="stack" aria-hidden="true">${who.slice(0,6).map(n=>face(n)).join('')}</span>`:''}</span>${ic('fwd',14)}</button>`};
@@ -225,8 +228,9 @@ function letter(){
  const q=qOf(st.q),l=vis(q.id),i=Math.max(0,l.indexOf(st.a)),n=l[i],a=A[q.id][n];
  return hd('모아 읽기로')+`<h1 class="lq">${q.t}</h1><div class="stage"><article class="leaf" id="sc"><div class="who">${face(n)}<b>${nm(n)}</b><span class="date">${a.d}</span>${n==='털실'&&!CLOSED?`<button class="pen" data-do="write" aria-label="내 답 고치기">${ic('pen',16)}</button>`:''}</div><p>${a.t}</p></article></div><div class="arrows">${i>0?`<button class="ib" data-do="step" data-a="${l[i-1]}" aria-label="앞 답">${ic('back',22)}</button>`:'<span></span>'}${i<l.length-1?`<button class="ib" data-do="step" data-a="${l[i+1]}" aria-label="다음 답">${ic('fwd',22)}</button>`:'<span></span>'}</div><input class="cin" aria-label="${n}님에게 한마디" placeholder="한마디">`}
 function write(){
- const q=qOf(st.q),a=A[q.id]['털실'];
- return `<header class="hd"><button class="ib" data-do="back" aria-label="닫기">${ic('x',18)}</button><span class="season">크리스마스 트리</span><button class="pill" data-do="leave"><span>${a?'저장':'남기기'}</span></button></header>${q.r?'<p class="qmark">공개일 질문</p>':''}<h1 class="q">${q.t}</h1><textarea id="ta" aria-label="${q.t}">${a?a.t:''}</textarea><p class="tb">털실로 남겨요</p>`}
+ const q=qOf(st.q),a=A[q.id]['털실'],reading=a&&!st.edit;
+ const right=reading?`<button class="ib" aria-label="더보기">⋯</button>`:`<button class="pill" data-do="leave"><span>${a?'저장':'남기기'}</span></button>`;
+ return `<header class="hd"><button class="ib" data-do="back" aria-label="닫기">${ic('x',18)}</button><span class="season">크리스마스 트리</span>${right}</header>${q.r?'<p class="qmark">공개일 질문</p>':''}<h1 class="q">${q.t}</h1><div class="paperw"><textarea id="ta" aria-label="${q.t}" ${reading?'readonly data-do="edit"':''}>${a?a.t:''}</textarea>${reading?`<span class="pen" aria-hidden="true">${ic('pen',16)}</span>`:''}</div><p class="tb">${reading?'털실 이름으로 남긴 답이에요':'털실로 남겨요'}</p>`}
 function render(){
  const p=$('p'),bg=['yard','reveal','letter','list'].includes(st.s);
  const keep=$('sc')?.scrollTop||0,pk=$('pl')?.scrollTop||0;
@@ -235,16 +239,19 @@ function render(){
  if(st.same){if($('sc'))$('sc').scrollTop=keep;if($('pl'))$('pl').scrollTop=pk}
  st.same=false;
  if(st.s==='reveal'&&!arrived){
-  const land=()=>{arrived=true;$('slot')?.classList.add('here')};
-  if(matchMedia('(prefers-reduced-motion:reduce)').matches)land();
+  const land=()=>{arrived=true;const e=$('slot');if(!e)return;arriving=true;e.classList.add('here');e.addEventListener('animationend',()=>arriving=false,{once:true});$('say').textContent='공개일 질문이 도착했어요'};
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){arrived=true;$('slot')?.classList.add('here','still')}
   else p.querySelector('.tree i[data-last=true]')?.addEventListener('animationend',land,{once:true})}
  if(toast){const t=toast;setTimeout(()=>{if(toast===t){toast='';p.querySelector('.toast')?.remove()}},2000)}
 }
 const go=n=>{stack.push({...st});st={...st,...n};sheet=false;render()};
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-do]');if(!b)return;
+ const b=e.target.closest('[data-do]');
+ /* 도착하는 중 편지나 빈 곳: 제자리에 놓기만 한다. 다른 단추는 바로 듣는다 */
+ if(st.s==='reveal'&&arriving&&(!b||b.classList.contains('env'))){arriving=false;$('slot').classList.add('still');return}
+ if(!b)return;
  const d=b.dataset.do,a=b.dataset.a,q=b.dataset.q;
- if(d==='back'){st=stack.pop()||(st.s==='letter'||st.s==='write'?{...st,s:'read'}:{...st,s:'list'});sheet=false;if(st.s!=='reveal')toast='';render()}
+ if(d==='back'){st=stack.pop()||(st.s==='letter'||st.s==='write'?{...st,s:'read'}:{...st,s:'list'});sheet=false;if(st.s!=='reveal')toast='';render();if(st.s==='reveal'||st.s==='yard')document.querySelector('.env')?.focus()}
  else if(d==='sheet'){sheet=true;st.same=true;render();document.querySelector('.sheet .all').focus()}
  else if(d==='close'){sheet=false;st.same=true;render();document.querySelector('.chip')?.focus()}
  else if(d==='pick'){sel.has(a)?sel.delete(a):sel.add(a);st.same=true;render();document.querySelector(`.plist [data-a="${a}"]`).focus()}
@@ -256,10 +263,11 @@ document.addEventListener('click',e=>{
  else if(d==='first'){sel.clear();stack=[];st={...st,s:'list'};go({s:'read',q:'q1'})}
  else if(d==='list'){go({s:'list'})}
  else if(d==='yard'){sel.clear();go({s:'yard'})}
- else if(d==='env'){go(A[q]['털실']||CLOSED?{s:'read',q}:{s:'write',q});document.querySelector('#ta')?.focus()}
- else if(d==='write'){go({s:'write'});document.querySelector('#ta').focus()}
+ else if(d==='env'){go({s:'write',q,edit:false});if(!A[q]['털실'])$('ta').focus()}
+ else if(d==='edit'){if(!st.edit){st.edit=true;render();$('ta').focus()}}
+ else if(d==='write'){go({s:'write',edit:true});$('ta').focus()}
  else if(d==='leave'){const t=$('ta').value.trim();if(!t){toast='아직 쓴 글이 없어요';const v=$('ta').value;render();$('ta').value=v;return}
-  const had=A[st.q]['털실'];A[st.q]['털실']={t:t.replace(/</g,'&lt;'),d:'12월 25일'};if(sel.size)sel.add('털실');toast=had?'고쳐 남겼어요':'남겼어요';st=stack.pop()||{...st,s:'read'};render()}
+  const had=A[st.q]['털실'];A[st.q]['털실']={t:t.replace(/</g,'&lt;'),d:'12월 25일'};if(sel.size)sel.add('털실');toast=had?'고쳐 남겼어요':'남겼어요';st=stack.pop()||{...st,s:'read'};render();if(st.s==='reveal'||st.s==='yard')document.querySelector('.env')?.focus()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sheet){sheet=false;st.same=true;render();document.querySelector('.chip')?.focus()}else document.querySelector('[data-do=back]')?.click()}});
 addEventListener('hashchange',()=>location.reload());
