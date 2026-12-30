@@ -208,6 +208,9 @@
 		if (view !== 'yard' || season === null || !past) return view;
 		// 적던 글이 있는 글쓰기가 열려 있으면 카드는 그 글쓰기가 닫힌 뒤에 보인다(flows 09, #454)
 		if (writerOpen && holdsWork && writerTicket === data.ticket()) return view;
+		// 다시 열린 새 답 글쓰기에 남은 쓰던 글이 있으면 읽기 전용으로 먼저 보이고, 닫은 뒤에 카드다. 글이 없으면 바로 카드(flows 09, #454)
+		if (writerOpen && writer?.view === 'new' && writer.body.trim() !== '' && writerTicket === data.ticket()) return view;
+		if (page.state.writer !== undefined && page.state.writer.view === undefined && !writerOpen && !noKeptText) return 'loading';
 		if (data.ticket() === 'anon') return 'ended';
 		if (viewer === null) {
 			if (data.stale || data.loading) return 'loading';
@@ -985,6 +988,8 @@
 	const writerPast = $derived(past && !holdsWork);
 	/** 글쓰기를 올린 때의 로그인 표. 로그인이 바뀌면 적던 글이 있어도 카드를 미루지 않는다(web-client-auth 계약 14) */
 	let writerTicket = $state('');
+	/** 다시 여는 새 답 글쓰기에 남은 글이 없다: 카드를 기다리게 하지 않는다 */
+	let noKeptText = $state(false);
 	const writerLocked = $derived(bodyLocked({ closed: writerClosed, past: writerPast }));
 	let failedBand = $state(false);
 	/** 실패 띠의 글(응답을 받지 못했거나 나만 보기·다시 남기기 같은 누른 일의 문장). `null`이면 글쓰기 모양별 지금 문장(#454) */
@@ -1182,6 +1187,7 @@
 		openSerial += 1;
 		writerTicket = data.ticket();
 		openedLocked = bodyIsLocked;
+		noKeptText = init.view === 'new' && init.body.trim() === '';
 		if (init.view === 'edit') {
 			editBase = init.base;
 			editText = init.body;
@@ -1551,6 +1557,8 @@
 		applyWriter(init);
 	}
 
+	let hadWriterLayer = false;
+	let leftWriter: WriterInit | null = null;
 	// 글쓰기 기록과 준비한 글이 어긋나면(새로고침·앞으로 가기·뒤로 가기) 다시 준비한다. 답을 다 받은 뒤(view yard)에만.
 	$effect(() => {
 		if (view !== 'yard') return;
@@ -1561,6 +1569,10 @@
 			return;
 		}
 		if (!w) {
+			// 글쓰기 기록에서 벗어났다: 앞으로 가기로 다시 오면 새로고침처럼 처음부터 준비한다(남은 객체의 옛 글이 저장분을 덮지 않게, #454)
+			if (hadWriterLayer) leftWriter = untrack(() => writer);
+			hadWriterLayer = false;
+			noKeptText = false;
 			if (pendingNav) return;
 			untrack(() => {
 				editBase = null;
@@ -1570,6 +1582,11 @@
 		}
 		// 고치다가 기준 글로 되돌린 글쓰기: 기록은 고치기 그대로이고 모양만 읽기다(기록을 돌아가지 않는다, #737 F6)
 		const undone = stateView === 'edit' && writer?.view === 'read';
+		hadWriterLayer = true;
+		if (leftWriter !== null && untrack(() => writer) === leftWriter) {
+			leftWriter = null;
+			writer = null;
+		}
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
 			return;
@@ -1578,6 +1595,7 @@
 		const qid = w.questionId;
 		void prepareWriter(qid, stateView).then((init) => {
 			const cur = page.state.writer;
+			if (!init) noKeptText = true;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
 			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
