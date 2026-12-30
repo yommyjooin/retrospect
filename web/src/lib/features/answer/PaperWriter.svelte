@@ -275,11 +275,11 @@
 	/**
 	 * Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면은 inert지만 inert만으로는 Tab이 문서 밖(브라우저 UI)으로 나가 돌아오지 않는다.
 	 * 브라우저 기본 Tab 순서에 기대지 않고 목록에서 다음·앞 요소로 직접 옮긴다(WebKit 기본 설정은 Tab이 버튼을 건너뛴다).
-	 * 닫힌 시즌의 읽기 전용 입력칸: WebKit은 편집이 없는 Backspace를 브라우저 뒤로 가기로 보내 글쓰기가 닫히므로 막는다
+	 * 읽기 전용 글쓰기: WebKit은 편집이 없는 Backspace를 브라우저 뒤로 가기로 보내 글쓰기가 닫히므로, 글쓰기 안 어디에 포커스가 있어도 막는다
 	 */
 	function onkeydown(e: KeyboardEvent) {
 		pointerFocus = false;
-		if (readOnly && e.key === 'Backspace' && e.target instanceof HTMLTextAreaElement) {
+		if (readOnly && e.key === 'Backspace') {
 			e.preventDefault();
 			return;
 		}
