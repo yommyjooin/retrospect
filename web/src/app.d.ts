@@ -23,7 +23,8 @@ declare global {
 			sheet?: { id: string; size: 'base' | 'full' };
 			/** depth: 옛 기록 읽기용(#744, 한 릴리스 뒤 지움). 새로 쓰지 않는다. 칸 수는 stack이 안다 */
 			writer?: { questionId: string; view?: 'read' | 'edit'; answerId?: string; depth?: 1 | 2 };
-			login?: { start: 'intro' | 'phone' | 'nickname'; purpose?: 'create' | 'login' };
+			/** pushed: 이 시트가 `pushState`로 쌓은 칸이다(웹 첫 주소). 닫을 때 뒤로 가고, 아니면 상태만 지운다 */
+			login?: { start: 'intro' | 'phone' | 'nickname'; purpose?: 'create' | 'login'; pushed?: true };
 			code?: true | 'link-error';
 			confirm?: 'private' | 'discard' | 'replace' | 'deleteTemp' | 'deleteAnswer';
 			reveal?: true;

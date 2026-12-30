@@ -33,10 +33,7 @@
 
 	const buttons = new LoginButtons(() => true, untrack(() => kakaoFailed));
 	let area = $state<HTMLElement>();
-	keepFocusWhenKakaoLeaves(
-		() => area,
-		() => buttons.kakao
-	);
+	keepFocusWhenKakaoLeaves(() => area, buttons);
 </script>
 
 <svelte:window onpageshow={buttons.restored} />
@@ -73,7 +70,7 @@
 					{/if}
 				</section>
 				<div class="after">
-					<button type="button" class="tlink" onclick={() => buttons.leaving || oncode()}>{messages.landingCode}</button>
+					<button type="button" class="tlink" onclick={oncode}>{messages.landingCode}</button>
 				</div>
 			{/snippet}
 		</LandingScene>

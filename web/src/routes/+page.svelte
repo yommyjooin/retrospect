@@ -43,7 +43,8 @@
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { notice } from '#lib/ui/notice/notice.svelte.js';
 
-	let pushed = false;
+	/** 시트를 `pushState`로 여는 중이다(`page.state`는 조금 뒤에 바뀐다). 그사이에는 시즌 탭으로 가지 않는다 */
+	let opening = $state(false);
 	/** 로그인을 마쳐 시트를 닫는 중(history.back 처리 전) */
 	let closing = $state(false);
 
@@ -143,16 +144,6 @@
 		if (closing && !login) closing = false;
 	});
 
-	// 시트 기록을 브라우저 뒤로로 벗어난 때에도 `pushed`를 푼다. 남으면 뒤에 로그인함을 알아도 시즌 탭으로 가지 않는다
-	let sheetSeen = false;
-	$effect(() => {
-		if (login) sheetSeen = true;
-		else if (sheetSeen) {
-			sheetSeen = false;
-			pushed = false;
-		}
-	});
-
 	$effect(() => {
 		const o = handoff;
 		if (!o || o.kind === 'already') return;
@@ -171,7 +162,7 @@
 
 	// 위 두 effect(handoff)보다 뒤에 둔다: 시즌 만들기 쪽 이동이 먼저 정해져야 한다
 	$effect(() => {
-		if (auth.status === 'in' && !login && !closing && !pushed && !(codeOpen && codeStays)) toSeasonTab();
+		if (auth.status === 'in' && !login && !closing && !opening && !(codeOpen && codeStays)) toSeasonTab();
 	});
 
 	// 로그인 시트가 열린 사이(번호 확인 뒤 닉네임·얼굴 짓기) 이 탭이 모르게 다른 계정으로 바뀐 것을 알았다(#755, 처음 짓기가 거절됨):
@@ -189,7 +180,7 @@
 		else if (id !== sheetAccount) {
 			sheetAccount = null;
 			// 시트를 닫는 길은 하나다: 다른 탭 알림의 `closeSheet()`가 이미 닫는 중이면 그쪽이 맡는다(뒤로 두 번 가지 않는다, #755 QA 2)
-			if (!sheetClosing) accountExit.start(pushed);
+			if (!sheetClosing) accountExit.start(page.state.login.pushed === true);
 		}
 	});
 
@@ -227,9 +218,10 @@
 		})
 	);
 
+	/** 칸을 쌓아 시트를 연다. 쌓은 칸인지는 그 칸의 값에 둔다: 뒤로·앞으로 다시 열려도 같게 닫는다 */
 	function openSheet(state: NonNullable<App.PageState['login']>) {
-		pushed = true;
-		void pushState('', { login: state });
+		opening = true;
+		void pushState('', { login: { ...state, pushed: true } }).finally(() => (opening = false));
 	}
 
 	/**
@@ -240,7 +232,8 @@
 		if (!(auth.status === 'unknown' && auth.checkFailed)) return true;
 		await recheckSession();
 		if ((auth.status as AuthStatus) === 'in') {
-			toSeasonTab();
+			// 그사이 코드 화면을 열었으면 그 화면에 머문다
+			if (page.state.code === undefined) toSeasonTab();
 			return false;
 		}
 		return true;
@@ -270,8 +263,7 @@
 	function closeSheet() {
 		createKakaoFailed = false;
 		if (sheetClosing) return;
-		if (pushed) {
-			pushed = false;
+		if (page.state.login?.pushed) {
 			sheetClosing = true;
 			history.back();
 		} else void replaceState('', {});
@@ -279,7 +271,6 @@
 
 	function done() {
 		if (login?.purpose === 'create') {
-			pushed = false;
 			leaving = true;
 			replaceTo('/seasons/new');
 			return;
@@ -289,8 +280,7 @@
 		else showLoginNotice();
 		// 다른 탭 로그인 알림이 시트를 이미 닫는 중이거나 닫았다: 또 닫지 않는다
 		if (sheetClosing || !page.state.login) return;
-		if (pushed) {
-			pushed = false;
+		if (page.state.login.pushed) {
 			closing = true;
 			sheetClosing = true;
 			history.back();

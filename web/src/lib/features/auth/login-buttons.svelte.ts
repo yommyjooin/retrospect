@@ -21,6 +21,8 @@ export class LoginButtons {
 	failed = $state(false);
 	#held = $state.raw<Methods | null>(null);
 	#request: AbortController | null = null;
+	/** 누를 때 초점이 카카오에 있었다. 누르면 버튼이 꺼져 초점이 body로 가므로 적어 둔다 */
+	pressedWithFocus = false;
 	#hasKakao: () => boolean;
 
 	/** hasKakao: 카카오를 주지 않은 시트에는 카카오 버튼이 없다 */
@@ -44,6 +46,7 @@ export class LoginButtons {
 	async startKakao(action: KakaoAction, from: string, before?: () => Promise<boolean>): Promise<void> {
 		if (this.leaving) return;
 		this.failed = false;
+		this.pressedWithFocus = !!document.activeElement?.closest('[data-kakao]');
 		this.#held = untrack(now);
 		this.leaving = true;
 		const request = (this.#request = new AbortController());
@@ -71,13 +74,15 @@ export class LoginButtons {
 
 /**
  * 카카오에 둔 포커스는 결과가 카카오를 없애면 새로 온 번호 버튼이나 꺼짐 문장으로 옮긴다. 컴포넌트를 만들 때 부른다.
- * 두 자리는 `data-kakao-next`로 표시한다
+ * 누른 뒤에 없어지면(start 실패) 누를 때의 초점을 보고, 그사이 다른 곳으로 옮겼으면 두지 않는다. 두 자리는 `data-kakao-next`로 표시한다
  */
-export function keepFocusWhenKakaoLeaves(root: () => HTMLElement | undefined, shown: () => boolean): void {
+export function keepFocusWhenKakaoLeaves(root: () => HTMLElement | undefined, buttons: LoginButtons): void {
 	$effect.pre(() => {
-		if (shown()) return;
-		const focused = untrack(root)?.querySelector('[data-kakao]')?.contains(document.activeElement);
-		if (!focused) return;
+		if (buttons.kakao) return;
+		const kakao = untrack(root)?.querySelector('[data-kakao]');
+		const at = document.activeElement;
+		if (!kakao?.contains(at) && !(kakao && buttons.pressedWithFocus && at === document.body)) return;
+		buttons.pressedWithFocus = false;
 		void tick().then(() => root()?.querySelector<HTMLElement>('[data-kakao-next]')?.focus());
 	});
 }

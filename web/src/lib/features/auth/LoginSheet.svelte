@@ -124,10 +124,7 @@
 		() => !!kakao,
 		untrack(() => kakaoFailed)
 	);
-	keepFocusWhenKakaoLeaves(
-		() => body,
-		() => buttons.kakao
-	);
+	keepFocusWhenKakaoLeaves(() => body, buttons);
 
 	function startKakao() {
 		if (kakao && !busy) void buttons.startKakao(kakao.action, kakao.from);
