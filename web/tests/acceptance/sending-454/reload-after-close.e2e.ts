@@ -29,6 +29,7 @@ import {
   writeChip,
 } from "../flow-03/helpers";
 import {
+  CLOSED_LINE,
   browserBack,
   closeRead,
   closeNew,
@@ -40,6 +41,7 @@ import {
   LEAVE,
   MEMBER,
   OUTSIDER,
+  PAST_READ_ONLY,
   PATCH,
   countNotices,
   endedTitle,
@@ -56,8 +58,13 @@ import { MY_Q0, goInApp, paper, writer } from "./helpers";
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const TYPED = "쓰던 털실 이야기";
-/** 닫힌 시즌에서 다시 열린 새 답 글쓰기의 아래 줄(PM 판단 12-30). 내 답의 줄은 "고칠 수 없어요" 그대로다 */
-const CLOSED_NEW = /^\s*답 받기를 멈춘 시즌이라 남길 수 없어요\s*$/;
+/** 다시 열린 새 답 글쓰기의 아래 줄(PM 판단 12-30) */
+const NEW_LINE = {
+  closed: "답 받기를 멈춘 시즌이라 남길 수 없어요",
+  past: "지난 시즌이라 남길 수 없어요",
+} as const;
+/** 내 답의 아래 줄은 그대로다 */
+const MINE_LINE = { closed: CLOSED_LINE, past: PAST_READ_ONLY } as const;
 /** 남기기가 `409 season_closed`일 때의 토스트(10 "화면 이름" 26) */
 const CLOSED_TOAST = "이 시즌은 답 받기를 멈췄어요. 이제 고칠 수 없어요.";
 
@@ -92,7 +99,6 @@ async function expectLocked(page: Page, shown: string): Promise<void> {
 
 /**
  * 새 답 글쓰기가 글을 받지 않는다: 쓰던 글이 읽히고, "남기기"가 없고, 까닭 한 줄이 있다.
- * 닫힌 시즌의 문장은 PM 판단 12-30. 지난 시즌은 새 답의 문장이 정해지지 않아 까닭만 본다
  */
 async function expectLockedNew(
   page: Page,
@@ -102,7 +108,7 @@ async function expectLockedNew(
   await expect(leaveButton(page), '"남기기"가 없다').toHaveCount(0);
   await expect(
     writer(page)
-      .getByText(season === "closed" ? CLOSED_NEW : /지난 시즌/)
+      .getByText(NEW_LINE[season], { exact: true })
       .filter({ visible: true }),
     "까닭 한 줄",
   ).toHaveCount(1);
@@ -138,10 +144,12 @@ for (const e of ENDS) {
       page,
     }) => {
       const api = await installYard(page, { stage: "revealed" });
+      await openYard(page);
       if (way === "browser_forward") {
-        await page.goto("/seasons");
+        // 앞으로 갈 기록을 만든다: 시즌 탭 → 마당 → 읽기 시트 → 글쓰기
+        await goInApp(page, "/seasons");
         await goInApp(page, YARD_PATH);
-      } else await openYard(page);
+      }
       await openReadSheet(page);
       await openWriteLine(page, q(2));
       await replaceText(page, TYPED);
@@ -176,6 +184,9 @@ for (const e of ENDS) {
       else await browserBack(page);
       await expectLocked(page, BODY.meQ0);
       await expect(saveIn(page)).toHaveCount(0);
+      await expect(
+        writer(page).getByText(MINE_LINE[e.id], { exact: true }),
+      ).toBeVisible();
       expect(api.callsTo(PATCH)).toHaveLength(0);
     });
 }
