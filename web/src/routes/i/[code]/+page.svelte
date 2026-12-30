@@ -208,6 +208,9 @@
 		if (view !== 'yard' || season === null || !past) return view;
 		// 적던 글이 있는 글쓰기가 열려 있으면 카드는 그 글쓰기가 닫힌 뒤에 보인다(flows 09, #454)
 		if (writerOpen && holdsWork && writerTicket === data.ticket()) return view;
+		// 다시 열린 새 답 글쓰기에 남은 쓰던 글이 있으면 읽기 전용으로 먼저 보이고, 닫은 뒤에 카드다. 글이 없으면 바로 카드(flows 09, #454)
+		if (writerOpen && writer?.view === 'new' && writer.body.trim() !== '' && writerTicket === data.ticket()) return view;
+		if (page.state.writer !== undefined && page.state.writer.view === undefined && !writerOpen && !noKeptText) return 'loading';
 		if (data.ticket() === 'anon') return 'ended';
 		if (viewer === null) {
 			if (data.stale || data.loading) return 'loading';
@@ -978,11 +981,15 @@
 	 * 열린 글쓰기에 적던 글이 있다(바뀐 글 있는 고치기 · 새 답 쓰기). 다른 답의 거절·새 요약으로는 이 글쓰기를 읽기 전용으로 바꾸거나 카드로 덮지 않는다(flows 03, #454).
 	 * 자기 저장의 거절은 모양을 읽기로 바꾸거나 닫으므로 여기서 빠진다
 	 */
-	const holdsWork = $derived(writer !== null && writer.view !== 'read');
+	/** 글쓰기를 올릴 때 이미 답을 받지 않는 시즌이었다(닫힌 뒤의 새로고침·앞으로 가기·카카오에서 돌아옴): 지킬 '적던 글'이 아니라 읽기 전용이다 */
+	let openedLocked = $state(false);
+	const holdsWork = $derived(writer !== null && writer.view !== 'read' && !openedLocked);
 	const writerClosed = $derived(season?.closed === true && !holdsWork);
 	const writerPast = $derived(past && !holdsWork);
 	/** 글쓰기를 올린 때의 로그인 표. 로그인이 바뀌면 적던 글이 있어도 카드를 미루지 않는다(web-client-auth 계약 14) */
 	let writerTicket = $state('');
+	/** 다시 여는 새 답 글쓰기에 남은 글이 없다: 카드를 기다리게 하지 않는다 */
+	let noKeptText = $state(false);
 	const writerLocked = $derived(bodyLocked({ closed: writerClosed, past: writerPast }));
 	let failedBand = $state(false);
 	/** 실패 띠의 글(응답을 받지 못했거나 나만 보기·다시 남기기 같은 누른 일의 문장). `null`이면 글쓰기 모양별 지금 문장(#454) */
@@ -1147,8 +1154,8 @@
 			}
 		}
 		if (own === null || view === 'new') {
-			// 새 답의 쓰던 글은 닫힌 시즌만 건드리지 않는다. 지난 시즌에서 남기기로 돌아온 길(카카오)은 쓰던 글을 보내 서버 거절(season_past)을 받는다(#293)
-			const draft = season.closed ? null : await store.load({ code, questionId });
+			// 닫힌·지난 시즌에서도 남은 쓰던 글을 보인다(글쓰기는 읽기 전용, 저장분은 바뀌지 않는다). 남기기로 돌아온 길(카카오)은 그 글을 보내 서버 거절을 받는다(#293, #454)
+			const draft = await store.load({ code, questionId });
 			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '', temp: false, loaded: false };
 		}
 		// 임시 저장된 글(#458): 새 답 쓰던 글 칸의 글. 30일이 지났으면 지운다(마지막으로 고친 때부터, 03 "지워지는 때")
@@ -1179,6 +1186,8 @@
 		writer = init;
 		openSerial += 1;
 		writerTicket = data.ticket();
+		openedLocked = bodyIsLocked;
+		noKeptText = init.view === 'new' && init.body.trim() === '';
 		if (init.view === 'edit') {
 			editBase = init.base;
 			editText = init.body;
@@ -1548,6 +1557,8 @@
 		applyWriter(init);
 	}
 
+	let hadWriterLayer = false;
+	let leftWriter: WriterInit | null = null;
 	// 글쓰기 기록과 준비한 글이 어긋나면(새로고침·앞으로 가기·뒤로 가기) 다시 준비한다. 답을 다 받은 뒤(view yard)에만.
 	$effect(() => {
 		if (view !== 'yard') return;
@@ -1558,6 +1569,10 @@
 			return;
 		}
 		if (!w) {
+			// 글쓰기 기록에서 벗어났다: 앞으로 가기로 다시 오면 새로고침처럼 처음부터 준비한다(남은 객체의 옛 글이 저장분을 덮지 않게, #454)
+			if (hadWriterLayer) leftWriter = untrack(() => writer);
+			hadWriterLayer = false;
+			noKeptText = false;
 			if (pendingNav) return;
 			untrack(() => {
 				editBase = null;
@@ -1567,6 +1582,11 @@
 		}
 		// 고치다가 기준 글로 되돌린 글쓰기: 기록은 고치기 그대로이고 모양만 읽기다(기록을 돌아가지 않는다, #737 F6)
 		const undone = stateView === 'edit' && writer?.view === 'read';
+		hadWriterLayer = true;
+		if (leftWriter !== null && untrack(() => writer) === leftWriter) {
+			leftWriter = null;
+			writer = null;
+		}
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
 			return;
@@ -1575,6 +1595,7 @@
 		const qid = w.questionId;
 		void prepareWriter(qid, stateView).then((init) => {
 			const cur = page.state.writer;
+			if (!init) noKeptText = true;
 			if (!init || cur?.questionId !== qid || pendingNav) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
 			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다

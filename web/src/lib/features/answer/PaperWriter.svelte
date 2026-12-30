@@ -308,7 +308,11 @@
 
 	const line = $derived(
 		lockNote({ closed, past }) !== null
-			? lockNote({ closed, past })
+			? mode === 'new'
+				? past
+					? messages.pastNoteNew
+					: messages.closedNoteNew
+				: lockNote({ closed, past })
 			: reading && auth.nickname !== null
 				? messages.readByline(auth.nickname)
 				: auth.status !== 'in'
