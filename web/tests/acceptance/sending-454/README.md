@@ -107,6 +107,8 @@
 | 공개일 질문의 새 답, 바꿈  | `new_answer_to_the_reveal_question_left_by_one_back_…` | 같은 이름의 `go_minus_…`, `back_twice`                                                                                                                     | `new_answer_to_the_reveal_question_shows_…`                          | `new_answer_to_the_reveal_question_reloaded_…`                                                                          |
 | 공개일 질문, 안 바꿈       | 잃을 글 없음                                           | 잃을 글 없음                                                                                                                                               | 잃을 글 없음                                                         | 잃을 글 없음                                                                                                            |
 
+새로고침으로 되살아난 고치던 글: 같은 탭에서 마당 밖에 다녀와 다시 열면 기기에 남는다 `edit_revived_by_a_reload_keeps_…`, 주소로 다시 들어오면 지운다 `edit_revived_by_a_reload_is_erased_…`(새 탭은 `../my-answer/edit-mode` `closing_the_tab_while_editing_…`).
+
 시즌이 끝난 뒤의 새로고침·뒤로·앞으로는 `reload-after-close`가 본다. 마당 밖(시즌 탭)까지 한 번에 뒤로 가는 것을 막는지는 명세가 말하지 않는다. `changed_edit_keeps_its_text_after_one_jump_out_of_the_yard_…`는 글이 남는 것만 본다.
 
 ### 늦은 결과 × 고치던 다른 답

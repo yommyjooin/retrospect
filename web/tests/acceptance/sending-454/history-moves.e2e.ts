@@ -175,6 +175,57 @@ test("changed_edit_keeps_its_text_after_one_jump_out_of_the_yard_and_back_again"
   await saved(page);
 });
 
+// ----- 새로고침으로 되살아난 고치던 글을 다시 엶(03 "쓰던 글 저장" 구현이 정한 것) -----
+
+/** 글을 바꾸고 새로고침해 고치던 글이 되살아난 때까지 */
+async function reviveEdit(page: Page) {
+  const opened = await openEdit(page, EDITS[0]);
+  await replaceText(page, TYPED);
+  await saved(page);
+  await page.reload();
+  await expectEditing(page);
+  return opened;
+}
+
+// 같은 탭에서 앱을 떠나지 않고 다시 연 것은 새 방문이 아니다
+test("edit_revived_by_a_reload_keeps_its_text_on_the_device_when_the_answer_is_opened_again_after_one_jump_out_of_the_yard", async ({
+  page,
+}) => {
+  const { api, seasons } = await reviveEdit(page);
+  const steps = (await page.evaluate(() => history.length)) - seasons;
+  await go(page, -steps);
+  await expect(page, "마당 밖").toHaveURL(/\/seasons$/);
+  await letFramesPass(page);
+  await saved(page);
+  await go(page, 1);
+  await expect
+    .poll(() => decodeURI(new URL(page.url()).pathname))
+    .toBe(YARD_PATH);
+  await expect(writer(page)).toHaveCount(0);
+  await openReadSheet(page);
+  await openMyCardEditor(page, q(0), BODY.meQ0);
+  await letFramesPass(page);
+  // 기기의 글만 본다. 다시 연 글쓰기에서 그 글을 볼 길은 명세에 없다(PM에게 물음)
+  await saved(page);
+  expect(api.callsTo(PATCH)).toHaveLength(0);
+});
+
+// 주소로 들어온 것은 새 방문이다(Q3-479c). 탭을 닫고 새 탭에서 여는 것은 ../my-answer/edit-mode closing_the_tab_…이 본다
+test("edit_revived_by_a_reload_is_erased_and_the_server_text_shows_when_the_yard_is_visited_again_by_its_address", async ({
+  page,
+}) => {
+  const { api } = await reviveEdit(page);
+  await page.goto("about:blank");
+  await openYard(page);
+  await openReadSheet(page);
+  await openMyCardEditor(page, q(0), BODY.meQ0);
+  await expect(paper(page), "서버 본문").toHaveValue(BODY.meQ0);
+  await expect
+    .poll(() => deviceDraftHas(page, TYPED), { message: "남은 글은 지운다" })
+    .toBe(false);
+  expect(api.callsTo(PATCH)).toHaveLength(0);
+});
+
 // "나가기"로 버린 글은 앞으로 가도 돌아오지 않는다("쓰던 글 저장" 구현이 정한 것)
 test("unchanged_answer_opened_again_by_forward_shows_the_server_text_and_not_the_text_that_was_thrown_away", async ({
   page,
