@@ -5,7 +5,7 @@
 // PM 판단 12-30: "남기기가 도는 중"은 아직 응답을 받지 못한 답 요청만 뜻한다. 401을 받은 요청 자신은 세지 않는다.
 //       다른 답 요청이 돌면 화면을 두고, 그것이 끝났을 때 글쓰기가 없으면 닫는다.
 // 마당을 떠났다 돌아온 때는 late-gaps가 본다.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { q } from "../flow-02/fake-api";
 import { openSheet } from "../flow-02/helpers";
 import { BODY, REVEAL_QUESTION, q as afterQ } from "../flow-03/fake-api";
@@ -24,7 +24,14 @@ import {
   unfoldPerson,
 } from "../flow-03/helpers";
 import { flipBack, flipToAnswerOf } from "../flow-03-flip/helpers";
-import { commentItem, hideIn, installHanmadi } from "../hanmadi/helpers";
+import { installComments } from "../hanmadi/fake-comments";
+import {
+  commentItem,
+  hideIn,
+  installHanmadi,
+  myCommentInput,
+  sendButton,
+} from "../hanmadi/helpers";
 import { endSession, watchArrivals } from "../hanmadi/request-results";
 import { C, withMineOnMyAnswer } from "../hanmadi/scenarios";
 import { loginByPhone } from "../auth-late-check/helpers";
@@ -197,6 +204,30 @@ for (const s of BACKS.keys()) {
   });
 }
 
+/** 공개 후 마당. installYard의 가짜 서버는 한마디를 몰라 404를 준다. 한마디가 없는 답의 평소 응답(200, 빈 목록)을 얹는다 */
+async function installRevealed(
+  page: Page,
+  o: Parameters<typeof installYard>[1],
+) {
+  const api = await installYard(page, o);
+  await installComments(page, api);
+  return api;
+}
+
+/** 넘겨보기를 열고 그 답의 한마디를 받을 때까지. 이 GET이 뒤의 401과 겹치지 않는다 */
+async function openFlipBy(page: Page, card: Locator): Promise<void> {
+  const got = page.waitForResponse(
+    (r) =>
+      r.request().method() === "GET" && pathOf(r.url()).endsWith("/comments"),
+  );
+  await card.click();
+  await expect(flipBack(page)).toBeVisible();
+  const reply = await got;
+  expect(reply.status(), "연 답의 한마디").toBe(200);
+  await reply.finished();
+  await letFramesPass(page);
+}
+
 /** 공개 후: 누르기 바로 앞까지 */
 const ARRIVE_AFTER = new Map<
   Send,
@@ -205,7 +236,7 @@ const ARRIVE_AFTER = new Map<
   [
     NEW,
     async (page) => {
-      const api = await installYard(page, { stage: "revealed" });
+      const api = await installRevealed(page, { stage: "revealed" });
       await openYard(page);
       await openReadSheet(page);
       await openWriteLine(page, afterQ(2));
@@ -216,7 +247,7 @@ const ARRIVE_AFTER = new Map<
   [
     AGAIN,
     async (page) => {
-      const api = await installYard(page, {
+      const api = await installRevealed(page, {
         ...MEMBER_WITH_PRIVATE,
         stage: "revealed",
       });
@@ -227,7 +258,7 @@ const ARRIVE_AFTER = new Map<
   [
     TO_PRIVATE,
     async (page) => {
-      const api = await installYard(page, { stage: "revealed" });
+      const api = await installRevealed(page, { stage: "revealed" });
       await openMine(page, afterQ(0), BODY.meQ0);
       await toPrivateIn(page).click();
       return api;
@@ -236,7 +267,7 @@ const ARRIVE_AFTER = new Map<
   [
     REMOVE,
     async (page) => {
-      const api = await installYard(page, { stage: "revealed" });
+      const api = await installRevealed(page, { stage: "revealed" });
       await openMine(page, afterQ(0), BODY.meQ0);
       await openDeleteWindow(page);
       return api;
@@ -264,15 +295,14 @@ const OPEN: Record<string, (page: Page) => Promise<void>> = {
   question_flip: async (page) => {
     await unfold(page, afterQ(0));
     // 앞에서 펼친 줄에도 이 사람의 답이 있을 수 있다. 첫 질문의 것을 연다
-    await answerCard(page, "가람").first().click();
-    await expect(flipBack(page)).toBeVisible();
+    await openFlipBy(page, answerCard(page, "가람").first());
   },
   person_flip: async (page) => {
     await peopleTab(page).click();
-    await personAnswerLines(await unfoldPerson(page, "가람"))
-      .first()
-      .click();
-    await expect(flipBack(page)).toBeVisible();
+    await openFlipBy(
+      page,
+      personAnswerLines(await unfoldPerson(page, "가람")).first(),
+    );
   },
 };
 
@@ -326,6 +356,18 @@ const SECOND_ENDS: { id: string; outcome: Outcome }[] = [
   { id: "cut", outcome: "cut" },
 ];
 
+/** 공개 후: 새 답 둘을 차례로 보내고 둘 다 뒤로 닫았다. 읽기 시트가 열려 있다 */
+async function twoSentAfterReveal(page: Page) {
+  const { api, held } = await sentAfterReveal(page, NEW);
+  await openWriteLine(page, REVEAL_QUESTION);
+  await replaceText(page, OTHER);
+  await idleButton(page, NEW).click();
+  await sent(held, 2);
+  await backOut(page, NEW);
+  await expect(readSheet(page)).toBeVisible();
+  return { api, held };
+}
+
 /** 새 답 둘을 차례로 보내고 둘 다 뒤로 닫았다 */
 const TWO_SENT = {
   question_sheet: async (page: Page) => {
@@ -339,14 +381,9 @@ const TWO_SENT = {
     return { api, held };
   },
   question_flip: async (page: Page) => {
-    const { api, held } = await sentAfterReveal(page, NEW);
-    await openWriteLine(page, REVEAL_QUESTION);
-    await replaceText(page, OTHER);
-    await idleButton(page, NEW).click();
-    await sent(held, 2);
-    await backOut(page, NEW);
+    const two = await twoSentAfterReveal(page);
     await OPEN["question_flip"]?.(page);
-    return { api, held };
+    return two;
   },
 };
 
@@ -388,8 +425,7 @@ for (const [id, twoSent] of Object.entries(TWO_SENT)) {
       });
 }
 
-// 다른 답 요청이 아직 도는 동안 넘겨보기가 사라졌다. 넘겨보기의 기록이 빈 칸으로 남지 않는다
-for (const [how, close] of [
+const CLOSES = [
   [
     "close_button",
     (page: Page) =>
@@ -398,7 +434,10 @@ for (const [how, close] of [
         .click(),
   ],
   ["back", browserBack],
-] as const)
+] as const;
+
+// 다른 답 요청이 아직 도는 동안 넘겨보기가 사라졌다. 넘겨보기의 기록이 빈 칸으로 남지 않는다
+for (const [how, close] of CLOSES)
   test(`one_${how}_closes_the_read_sheet_left_after_the_flip_is_gone_while_another_answer_is_still_sending`, async ({
     page,
   }) => {
@@ -417,6 +456,107 @@ for (const [how, close] of [
     await expectOnlyYard(page, url);
     await expectOneBackLeaves(page);
   });
+
+// 두 결과가 함께 온다. 화면이 첫 결과를 다 다루기 전에 둘째가 와도 마당에 남고, 기록을 한 번만 걷는다
+
+/**
+ * 답 요청의 응답을 페이지 안에서 붙잡는다. 둘 다 닿은 뒤 한 작업 안에서 정한 차례로 넘긴다.
+ * 그래서 차례와 사이가 네트워크에 달리지 않는다. 화면을 열기 전에 부른다
+ */
+async function gateReplies(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __replies: (() => void)[] };
+    w.__replies = [];
+    const real = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const req = new Request(input, init);
+      const path = new URL(req.url).pathname;
+      const isAnswer =
+        req.method === "POST" && /^\/invites\/[^/]+\/answers$/.test(path);
+      if (!isAnswer) return real(input, init);
+      const at = w.__replies.length;
+      w.__replies.push(() => undefined);
+      return new Promise<Response>((done, fail) => {
+        const ready = (hand: () => void) => {
+          w.__replies[at] = hand;
+          document.documentElement.dataset["replies"] = String(
+            Number(document.documentElement.dataset["replies"] ?? 0) + 1,
+          );
+        };
+        real(input, init).then(
+          async (res) => {
+            // 본문까지 받아 둔다
+            await res.clone().arrayBuffer();
+            ready(() => {
+              done(res);
+            });
+          },
+          (why: unknown) => {
+            ready(() => {
+              fail(why instanceof Error ? why : new TypeError(String(why)));
+            });
+          },
+        );
+      });
+    };
+  });
+  return {
+    /** 둘 다 닿았으면 이 차례로 한꺼번에 넘긴다 */
+    handOver: async (order: readonly number[]) => {
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-replies",
+        String(order.length),
+      );
+      await page.evaluate((all) => {
+        const w = window as unknown as { __replies: (() => void)[] };
+        for (const i of all) w.__replies[i]?.();
+      }, order);
+    },
+  };
+}
+
+const TOGETHER = {
+  question_sheet: TWO_SENT.question_sheet,
+  read_sheet: twoSentAfterReveal,
+  question_flip: TWO_SENT.question_flip,
+};
+/** 401을 받는 요청, 넘기는 차례 */
+const ORDERS = [
+  { id: "first_answer_then_the_other", refused: 0, order: [0, 1] },
+  { id: "second_answer_then_the_other", refused: 1, order: [1, 0] },
+  { id: "second_answer_right_after_the_other", refused: 1, order: [0, 1] },
+] as const;
+
+for (const [id, twoSent] of Object.entries(TOGETHER))
+  for (const o of ORDERS)
+    for (const e of SECOND_ENDS) {
+      // 둘 다 401이면 앞의 첫 줄과 같은 차례다
+      if (o.id.includes("right_after") && e.outcome === E401) continue;
+      test(`unauthorized_of_the_${o.id}_arriving_together_closes_the_${id}_and_only_one_back_leaves_the_yard__${e.id}`, async ({
+        page,
+      }) => {
+        const gate = await gateReplies(page);
+        const { api, held } = await twoSent(page);
+        const url = page.url();
+        const told = await willTell(page, NEW.failed);
+        api.loggedIn = false;
+        held[o.refused]?.release(E401);
+        held[1 - o.refused]?.release(e.outcome);
+        await gate.handOver(o.order);
+        await expect
+          .poll(async () => (await told.seen()).flat(), "로그인을 끈 요청의 글")
+          .toContain(NEW.failed);
+        await expectOnlyYard(page, url);
+        await expectNoAnswers(page);
+        // 401보다 먼저 온 결과는 로그인이 같은 때의 것이라 따로 알릴 수 있다
+        if (o.order[0] === o.refused)
+          expect(await told.seen(), "알림은 이 문장 하나, 한 번").toEqual([
+            [NEW.failed],
+          ]);
+        expect(held, "다시 보내지 않는다").toHaveLength(2);
+        await expectOneBackLeaves(page);
+      });
+    }
 
 // 둘째의 글쓰기가 열린 채 보내는 중이면, 그것이 실패로 끝나도 글쓰기가 있으니 그대로다
 for (const e of SECOND_ENDS.slice(1))
@@ -550,6 +690,51 @@ async function sentInTabs(t: world.Tabs, n: 1 | 2): Promise<HeldAnswer[]> {
   return held;
 }
 
+const COMMENT_401 = ["get", "hide", "post"] as const;
+/** 답 요청이 도는 동안 한마디 요청이 401이다. 넘겨보기는 사라지고 읽기 시트가 남았다 */
+async function commentRefused(page: Page, by: (typeof COMMENT_401)[number]) {
+  const { api } = await installHanmadi(page, withMineOnMyAnswer());
+  const arrivals = await watchArrivals(page);
+  await openYard(page);
+  await openReadSheet(page);
+  await openWriteLine(page, afterQ(2));
+  await replaceText(page, NEW_BODY);
+  const held = await wireEach(page);
+  await idleButton(page, NEW).click();
+  await sent(held, 1);
+  await backOut(page, NEW);
+  await unfold(page, afterQ(0));
+  const url = page.url();
+  const told = await willTell(page, NEW.failed);
+  const refused = page.waitForResponse(
+    (r) => pathOf(r.url()).includes("comments") && r.status() === 401,
+  );
+  const card = answerCard(page, "가람").first();
+  if (by === "get") {
+    endSession(api);
+    await card.click();
+  } else {
+    await openFlipBy(page, card);
+    if (by === "hide") {
+      await flipToAnswerOf(page, afterQ(0), "털실");
+      await expect(hideIn(commentItem(page, C.skyOnMe))).toBeVisible();
+      endSession(api);
+      await hideIn(commentItem(page, C.skyOnMe)).click();
+    } else {
+      await myCommentInput(page).fill("기다리는 동안 쓴 한마디");
+      endSession(api);
+      await sendButton(page).click();
+    }
+  }
+  await (await refused).finished();
+  await expect(flipBack(page), "로그인이 풀린 넘겨보기").toHaveCount(0);
+  await letFramesPass(page);
+  await expect(readSheet(page), "답 요청이 도는 동안은 그대로").toBeVisible();
+  expect(page.url(), "화면을 옮기지 않는다").toBe(url);
+  await expectNoAnswers(page);
+  return { arrivals, held, url, told };
+}
+
 for (const e of SECOND_ENDS) {
   test(`unauthorized_of_a_session_check_leaves_the_question_sheet_open_until_the_answer_ends_with_${e.id}`, async ({
     context,
@@ -571,46 +756,11 @@ for (const e of SECOND_ENDS) {
     await expectOneBackLeaves(t.a);
   });
 
-  for (const by of ["get", "hide"] as const)
+  for (const by of COMMENT_401)
     test(`unauthorized_of_a_comment_${by}_leaves_the_read_sheet_open_in_the_yard_until_the_answer_ends_with_${e.id}`, async ({
       page,
     }) => {
-      const { api } = await installHanmadi(page, withMineOnMyAnswer());
-      const arrivals = await watchArrivals(page);
-      await openYard(page);
-      await openReadSheet(page);
-      await openWriteLine(page, afterQ(2));
-      await replaceText(page, NEW_BODY);
-      const held = await wireEach(page);
-      await idleButton(page, NEW).click();
-      await sent(held, 1);
-      await backOut(page, NEW);
-      await unfold(page, afterQ(0));
-      const url = page.url();
-      const told = await willTell(page, NEW.failed);
-      const refused = page.waitForResponse(
-        (r) => pathOf(r.url()).includes("comments") && r.status() === 401,
-      );
-      if (by === "get") {
-        endSession(api);
-        await answerCard(page, "가람").first().click();
-      } else {
-        await answerCard(page, "가람").first().click();
-        await expect(flipBack(page)).toBeVisible();
-        await flipToAnswerOf(page, afterQ(0), "털실");
-        await expect(hideIn(commentItem(page, C.skyOnMe))).toBeVisible();
-        endSession(api);
-        await hideIn(commentItem(page, C.skyOnMe)).click();
-      }
-      await (await refused).finished();
-      await expect(flipBack(page), "로그인이 풀린 넘겨보기").toHaveCount(0);
-      await letFramesPass(page);
-      await expect(
-        readSheet(page),
-        "답 요청이 도는 동안은 그대로",
-      ).toBeVisible();
-      expect(page.url(), "화면을 옮기지 않는다").toBe(url);
-      await expectNoAnswers(page);
+      const { arrivals, held, url, told } = await commentRefused(page, by);
       await end(page, held[0], e.outcome);
       await expectOnlyYard(page, url);
       await expectNoAnswers(page);
@@ -620,6 +770,21 @@ for (const e of SECOND_ENDS) {
       await expectOneBackLeaves(page);
     });
 }
+
+for (const by of COMMENT_401)
+  for (const [how, close] of CLOSES)
+    test(`one_${how}_closes_the_read_sheet_left_after_a_comment_${by}_unauthorized_while_the_answer_is_still_sending`, async ({
+      page,
+    }) => {
+      const { arrivals, held, url } = await commentRefused(page, by);
+      await close(page);
+      await expectOnlyYard(page, url);
+      // 요청이 끝나도 마당을 떠나거나 무엇이 열리지 않는다
+      await end(page, held[0], "cut");
+      await expectOnlyYard(page, url);
+      expect(arrivals(), "첫 주소로 간 횟수").toBe(0);
+      await expectOneBackLeaves(page);
+    });
 
 // ----- 6. 나머지 답 요청을 기다리는 동안 사람이 한 일 -----
 
