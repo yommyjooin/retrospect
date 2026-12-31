@@ -1170,12 +1170,16 @@
 			return keepState({ ...resolveState(make, cur), stack: pushed(stackOf(cur), layer) });
 		});
 	/** 맨 위 기록을 바꿔 끼운다. `layer`를 적으면 맨 위 층의 이름도 바뀐다(층 수는 그대로) */
-	const replaceLayer = (make: StateMaker, layer?: Layer) =>
-		queued(() => {
+	const replaceLayer = (make: StateMaker, layer?: Layer) => {
+		const at = stackDepth(page.state);
+		return queued(() => {
 			const cur = page.state;
 			const now = stackOf(cur);
+			// 기다리는 사이 바꾸려던 층이 걷혔다: 남은 아래 칸(마당)에 그 층의 모습을 덮어쓰지 않는다(#454)
+			if (now.length < at) return Promise.resolve();
 			return keepState({ ...resolveState(make, cur), stack: layer === undefined ? now : swapTop(now, layer) }, true);
 		});
+	};
 	type StateMaker = App.PageState | ((cur: App.PageState) => App.PageState);
 	const resolveState = (make: StateMaker, cur: App.PageState): App.PageState => (typeof make === 'function' ? make(cur) : make);
 	/**
@@ -1742,7 +1746,8 @@
 		void prepareWriter(qid, stateView, w.answerId).then((init) => {
 			const cur = page.state.writer;
 			if (!init) noKeptText = true;
-			if (!init || cur?.questionId !== qid || pendingNav) return;
+			// 준비하는 사이 되돌리기가 시작됐으면 이 글쓰기는 떠날 칸의 것이다. 글쓰기 층이 남는 이동이면 도착 뒤 효과가 다시 준비한다
+			if (!init || cur?.questionId !== qid || pendingNav || unwind.pending) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
 			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
 			if (init.view === 'edit' && !init.loaded && init.body === init.base) {
