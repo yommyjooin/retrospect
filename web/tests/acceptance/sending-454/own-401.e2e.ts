@@ -5,7 +5,7 @@
 // PM 판단 12-30: "남기기가 도는 중"은 아직 응답을 받지 못한 답 요청만 뜻한다. 401을 받은 요청 자신은 세지 않는다.
 //       다른 답 요청이 돌면 화면을 두고, 그것이 끝났을 때 글쓰기가 없으면 닫는다.
 // 마당을 떠났다 돌아온 때는 late-gaps가 본다.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { q } from "../flow-02/fake-api";
 import { openSheet } from "../flow-02/helpers";
 import { BODY, REVEAL_QUESTION, q as afterQ } from "../flow-03/fake-api";
@@ -24,6 +24,7 @@ import {
   unfoldPerson,
 } from "../flow-03/helpers";
 import { flipBack, flipToAnswerOf } from "../flow-03-flip/helpers";
+import { installComments } from "../hanmadi/fake-comments";
 import { commentItem, hideIn, installHanmadi } from "../hanmadi/helpers";
 import { endSession, watchArrivals } from "../hanmadi/request-results";
 import { C, withMineOnMyAnswer } from "../hanmadi/scenarios";
@@ -197,6 +198,30 @@ for (const s of BACKS.keys()) {
   });
 }
 
+/** 공개 후 마당. installYard의 가짜 서버는 한마디를 몰라 404를 준다. 한마디가 없는 답의 평소 응답(200, 빈 목록)을 얹는다 */
+async function installRevealed(
+  page: Page,
+  o: Parameters<typeof installYard>[1],
+) {
+  const api = await installYard(page, o);
+  await installComments(page, api);
+  return api;
+}
+
+/** 넘겨보기를 열고 그 답의 한마디를 받을 때까지. 이 GET이 뒤의 401과 겹치지 않는다 */
+async function openFlipBy(page: Page, card: Locator): Promise<void> {
+  const got = page.waitForResponse(
+    (r) =>
+      r.request().method() === "GET" && pathOf(r.url()).endsWith("/comments"),
+  );
+  await card.click();
+  await expect(flipBack(page)).toBeVisible();
+  const reply = await got;
+  expect(reply.status(), "연 답의 한마디").toBe(200);
+  await reply.finished();
+  await letFramesPass(page);
+}
+
 /** 공개 후: 누르기 바로 앞까지 */
 const ARRIVE_AFTER = new Map<
   Send,
@@ -205,7 +230,7 @@ const ARRIVE_AFTER = new Map<
   [
     NEW,
     async (page) => {
-      const api = await installYard(page, { stage: "revealed" });
+      const api = await installRevealed(page, { stage: "revealed" });
       await openYard(page);
       await openReadSheet(page);
       await openWriteLine(page, afterQ(2));
@@ -216,7 +241,7 @@ const ARRIVE_AFTER = new Map<
   [
     AGAIN,
     async (page) => {
-      const api = await installYard(page, {
+      const api = await installRevealed(page, {
         ...MEMBER_WITH_PRIVATE,
         stage: "revealed",
       });
@@ -227,7 +252,7 @@ const ARRIVE_AFTER = new Map<
   [
     TO_PRIVATE,
     async (page) => {
-      const api = await installYard(page, { stage: "revealed" });
+      const api = await installRevealed(page, { stage: "revealed" });
       await openMine(page, afterQ(0), BODY.meQ0);
       await toPrivateIn(page).click();
       return api;
@@ -236,7 +261,7 @@ const ARRIVE_AFTER = new Map<
   [
     REMOVE,
     async (page) => {
-      const api = await installYard(page, { stage: "revealed" });
+      const api = await installRevealed(page, { stage: "revealed" });
       await openMine(page, afterQ(0), BODY.meQ0);
       await openDeleteWindow(page);
       return api;
@@ -264,15 +289,14 @@ const OPEN: Record<string, (page: Page) => Promise<void>> = {
   question_flip: async (page) => {
     await unfold(page, afterQ(0));
     // 앞에서 펼친 줄에도 이 사람의 답이 있을 수 있다. 첫 질문의 것을 연다
-    await answerCard(page, "가람").first().click();
-    await expect(flipBack(page)).toBeVisible();
+    await openFlipBy(page, answerCard(page, "가람").first());
   },
   person_flip: async (page) => {
     await peopleTab(page).click();
-    await personAnswerLines(await unfoldPerson(page, "가람"))
-      .first()
-      .click();
-    await expect(flipBack(page)).toBeVisible();
+    await openFlipBy(
+      page,
+      personAnswerLines(await unfoldPerson(page, "가람")).first(),
+    );
   },
 };
 
