@@ -671,3 +671,14 @@
 - URL: https://medium.com/kitfox-games/designing-for-coziness-d33d2519a59e · https://www.gamesradar.com/video-game-animals-stray-ghost-of-tsushima
 - 가져올 점: 배경 동물은 "있는 것만으로" 세계가 살아 있게 한다. 안전·부드러움·풍성함이 아늑함이다. 우리는 눌러야 하는 것이 아니라 보는 것만으로 되는 배경으로 둔다.
 - 피할 점: 동물 행동을 많이 관리하는 큰 시스템(우리는 규칙표 하나). 소리로 알리기(소리 없음). 배경에 목표·수집을 붙이는 것.
+
+## S. 31명 이상 마당의 "나"와 인원, 연출 끝의 제목과 버튼 (#871, 2026-12-31)
+
+시안: `design/explorations/1231-871d/crowd-end.html`. 앱 가게 소개 화면과 설계 문서만 봤다. 앱을 눌러 보지 않았다. 토스 앱의 "여러 사람 속의 나" 화면은 확인하지 못했다.
+
+| 이름 | URL | 가져올 점 | 피할 점 |
+|---|---|---|---|
+| 토스 TDS Result | https://tossmini-docs.toss.im/tds-mobile/components/result/ | 그림, 제목, 단추를 한 기둥으로 | 단추 하나만 큰 색으로 강조 |
+| Among Us 소개 화면 | https://apps.apple.com/kr/app/id1351168404 | 나는 앞에 크게, 다른 사람은 뒤에 옅게. 인원은 문장 속에 | 역할을 가르는 긴장감 |
+| Sky: 빛의 아이들 소개 화면 | https://apps.apple.com/kr/app/id1462117269 | 든 물건으로 사람을 구별. 인원 숫자 없음 | 어느 것이 나인지 그림만으로 모름 |
+| Partiful 소개 화면 | https://apps.apple.com/kr/app/id1662982304 | 겹친 얼굴이 목록의 문 | 참석 수와 반응 수를 앞세움 |
