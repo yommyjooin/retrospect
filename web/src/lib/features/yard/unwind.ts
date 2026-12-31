@@ -20,6 +20,11 @@ export class Unwind {
 		this.#go = go;
 	}
 
+	/** 도는 이동이 있다. 이동이 끝나기 전의 기록 상태는 곧 떠날 칸의 것이다: 그것에 맞춰 일하지 않는다 */
+	get pending(): boolean {
+		return this.#issued !== null;
+	}
+
 	/** 마당까지 되돌리는 중이다 */
 	get toYard(): boolean {
 		return this.#issued !== null && Math.min(this.#plain, this.#logout) === 0;

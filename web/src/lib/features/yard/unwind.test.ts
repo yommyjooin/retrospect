@@ -22,6 +22,7 @@ describe('Unwind', () => {
 		const s = {};
 		u.request(s, 3, 2);
 		u.request(s, 3, 0);
+		expect(u.pending).toBe(true);
 		expect(u.toYard).toBe(true);
 		u.arrived({}, 2, true);
 		expect(go.mock.calls).toEqual([[1], [2]]);

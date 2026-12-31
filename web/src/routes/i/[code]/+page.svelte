@@ -1705,6 +1705,9 @@
 	$effect(() => {
 		if (view !== 'yard') return;
 		const w = page.state.writer;
+		// 되돌리는 중의 글쓰기 기록은 떠날 칸이다. 맞추려 들면 기록 바꾸기가 이동 뒤로 밀린 채 준비만 끝없이 되풀이해 popstate가 오지 못한다(#454).
+		// 도착하면 기록 상태가 바뀌어 다시 돈다
+		if (unwind.pending) return;
 		const stateView: WriterView = w?.view ?? 'new';
 		if (!pendingNav && untrack(() => writer?.view === 'edit' && editDirty()) && stateView !== 'edit') {
 			void untrack(reenterEdit);
