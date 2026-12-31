@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.19.0](https://github.com/yommyjooin/retrospect/compare/v0.18.0...v0.19.0) (2026-12-30)
+
+
+### Features
+
+* **server:** [#755](https://github.com/yommyjooin/retrospect/issues/755) 화면의 계정과 로그인한 계정이 다르면 저장을 거절 ([#812](https://github.com/yommyjooin/retrospect/issues/812)) ([9cb543f](https://github.com/yommyjooin/retrospect/commit/9cb543f5e30077bafc74da9407663210ca06180e))
+* **server:** [#872](https://github.com/yommyjooin/retrospect/issues/872) 알림 모아보기 서버 — 목록, 점, 지우기 ([#891](https://github.com/yommyjooin/retrospect/issues/891)) ([fb4ff53](https://github.com/yommyjooin/retrospect/commit/fb4ff537c95eceb9c943d60e56f653b773042845))
+* **web:** [#755](https://github.com/yommyjooin/retrospect/issues/755) 계정이 바뀐 탭의 저장이 다른 사람의 것이 되지 않게 함 ([#834](https://github.com/yommyjooin/retrospect/issues/834)) ([06455fa](https://github.com/yommyjooin/retrospect/commit/06455fa7601cc3867d9534dbb7f0c757611f34ff))
+
+
+### Bug Fixes
+
+* **ci:** [#889](https://github.com/yommyjooin/retrospect/issues/889) 골라 돌리기가 경로가 길어도 시작하고 전체를 받음 ([#890](https://github.com/yommyjooin/retrospect/issues/890)) ([510f620](https://github.com/yommyjooin/retrospect/commit/510f620249acbb261b1f9c5d0af4fcd2de8be01b))
+* **web:** [#870](https://github.com/yommyjooin/retrospect/issues/870) 공개 뒤 내 답을 누르면 읽기로 연다 ([#902](https://github.com/yommyjooin/retrospect/issues/902)) ([c5c9eba](https://github.com/yommyjooin/retrospect/commit/c5c9eba35cf1ce760690ffdbcd703f9c8d6c7ddb))
+
 ## [0.18.0](https://github.com/yommyjooin/retrospect/compare/v0.17.0...v0.18.0) (2026-12-26)
 
 
