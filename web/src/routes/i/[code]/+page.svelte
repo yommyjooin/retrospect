@@ -159,7 +159,8 @@
 		pushed,
 		redrawnLength,
 		stackOf,
-		swapTop
+		swapTop,
+		Unwind
 	} from '#lib/features/yard/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
@@ -593,9 +594,18 @@
 	/** 마당 위에 쌓인 기록(시트·질문 목록·넘겨보기·글쓰기·로그인·확인·연출)의 수. 0이면 마당만 보인다. 층 목록(`stack`)이 원본이다(#744) */
 	const stackDepth = (s: App.PageState): number => popsToYard(stackOf(s));
 	/** 기록을 `n`칸 돌아간다. 없거나 0이면 아무것도 하지 않는다(`history.go(0)`은 문서를 다시 부른다) */
-	function goBack(n: number | null) {
-		if (alive && n !== null && n > 0) history.go(-n);
+	function goBack(n: number | null, forLogout = false) {
+		if (!alive || n === null || n <= 0) return;
+		const depth = stackDepth(page.state);
+		unwind.request(page.state, depth, depth - n, forLogout);
 	}
+	/** 마당 위 기록을 되돌리는 이 화면의 한 곳. 버튼의 `history.back()`은 지나지 않는다 */
+	const unwind = new Unwind((n) => history.go(-n));
+	$effect(() => {
+		const state = page.state;
+		untrack(() => unwind.arrived(state, stackDepth(state), auth.status === 'in'));
+	});
+	$effect(() => () => unwind.finish());
 	/** 글쓰기 층과 그 위에 쌓인 층(고치기·로그인·확인)을 모두 닫는다: 글쓰기를 연 곳으로 */
 	const leaveWriterLayers = () => goBack(popsBelow(stackOf(page.state), 'writer'));
 
@@ -605,8 +615,6 @@
 	 * 이 화면이 닫혀도 거짓으로 끝난다
 	 */
 	let idleWaiters: { low: number; done: (idle: boolean) => void }[] = [];
-	/** 이 화면이 마당까지 되돌리는 중이다(`backToYard`가 켜고, 기록이 비면 끈다). 사람이 연 기록은 되돌리는 중이 아니다 */
-	let unwinding = false;
 	/** 마당 위에 기록이 새로 쌓인 횟수(비어 있다가 열림). 사람이 다른 것을 열었는지 본다 */
 	let yardOpens = 0;
 	let lastDepth = 0;
@@ -614,13 +622,12 @@
 		const depth = stackDepth(page.state);
 		if (depth === 0) return Promise.resolve(true);
 		// 우리가 되돌리는 기록이 아니라 사람이 마당 위에 연 기록이다: 그 사람이 닫을 때 연출을 얹지 않는다(다음 진입에 연다)
-		if (!unwinding) return Promise.resolve(false);
+		if (!unwind.toYard) return Promise.resolve(false);
 		return new Promise((done) => idleWaiters.push({ low: depth, done }));
 	}
 	$effect(() => {
 		const depth = stackDepth(page.state);
 		untrack(() => {
-			if (depth === 0) unwinding = false;
 			if (depth > 0 && lastDepth === 0) yardOpens += 1;
 			lastDepth = depth;
 			idleWaiters = idleWaiters.filter((w) => {
@@ -1178,7 +1185,8 @@
 	let layerQueue: Promise<unknown> = Promise.resolve();
 	function queued<T>(job: () => Promise<T>): Promise<T> {
 		// 떠난 화면은 기록을 바꾸지 않는다: 늦은 응답이 지금 화면에서 사람을 옮기지 않는다(#454)
-		const run = layerQueue.then(() => (alive ? job() : (undefined as T)));
+		// 되돌리는 중에 쌓으면 그 이동이 새 층을 걷는다: 끝난 뒤에 쌓는다
+		const run = layerQueue.then(() => unwind.settled()).then(() => (alive ? job() : (undefined as T)));
 		layerQueue = run.catch(() => undefined);
 		return run;
 	}
@@ -2042,18 +2050,14 @@
 		if (st.login !== undefined) return;
 		if (stackDepth(st) === 0) return;
 		untrack(() => {
-			if (!unwinding) backToYard();
+			backToYard();
 		});
 	});
 
 	/** 쌓은 기록(시트·넘겨보기·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
-	function backToYard() {
-		const depth = stackDepth(page.state);
-		// 이미 되돌리는 중이면(카드가 된 효과와 로그아웃이 함께 부른 때) 두 번 되돌려 마당 앞 화면으로 나가지 않는다
-		if (alive && depth > 0 && !unwinding) {
-			unwinding = true;
-			history.go(-depth);
-		}
+	/** 이미 되돌리는 중이면(카드가 된 효과와 로그아웃이 함께 부른 때) 두 번 되돌려 마당 앞 화면으로 나가지 않는다(`Unwind`) */
+	function backToYard(forLogout = false) {
+		goBack(stackDepth(page.state), forLogout);
 	}
 
 	/** 남긴 뒤(#737 F4): 글쓰기·로그인·확인 기록만 돌아가 연 시트가 그대로 보이게 한다. 시트 기록은 둔다 */
@@ -2237,7 +2241,7 @@
 		if (!alive || auth.status !== 'out' || writerOpen) return;
 		if (page.state.login !== undefined || (contributeOpen && listTyped())) return;
 		if (inFlight > 0) {
-			if (page.state.flip !== undefined) goBack(1);
+			goBack(popsBelow(stackOf(page.state), 'flip'), true);
 		} else if (page.state.sheet !== undefined || page.state.flip !== undefined) closeForLogout();
 	}
 
@@ -2877,7 +2881,11 @@
 	 */
 	function takeCommentLogout(): boolean {
 		// 질문 글: 넘겨보기를 닫고 질문 칸에 쓰는 사이 늦은 401이 올 수 있다. 그 글은 남긴다
-		if (holdsAnswer() || (contributeOpen && listTyped())) return true;
+		if (holdsAnswer() || (contributeOpen && listTyped())) {
+			// 글쓰기 없이 답 요청만 돌면 그릴 수 없게 된 넘겨보기의 기록을 걷는다
+			closeAfterAnswer();
+			return true;
+		}
 		if (page.state.flip !== undefined) return false;
 		closeForLogout();
 		return true;
@@ -2892,7 +2900,7 @@
 		editBase = null;
 		writer = null;
 		// 같은 로그아웃을 따라 웹 첫 주소로 가는 이동(한마디 401 등)이 시작됐으면 기록 되돌리기로 덮지 않는다
-		if (!leavingForFirstAddress()) backToYard();
+		if (!leavingForFirstAddress()) backToYard(true);
 	}
 
 	let seenTabLogouts = auth.tabLogouts;
