@@ -49,7 +49,7 @@
 |---|---|
 | 계정 정보는 계정이 있는 동안, 삭제 때 지움 | `server/app/features/accounts/service.py:1280-1282`, 사실표 7절 |
 | 세션 30일, 정리 작업이 만료 1일 뒤 지움, 로그아웃·삭제 때 바로 | `server/app/jobs/cleanup.py:39,106`, 사실표 1절 세션 토큰 |
-| 정리 작업은 하루 한 번 | PM 12-26(12-22 확인), `docs/ops/deploy.md:361-362,639` |
+| 정리 작업은 하루 한 번 | PM 12-26(12-22 확인), 대표 12-31 확인(매일 04:30 서울, 켜짐), `docs/ops/deploy.md:361-362,639` |
 | 답: 지우면 지움. 다른 사람에게 보이는 내 답이 그 시즌에 하나뿐이면 못 지움, 다른 답을 하나 더 남기면 지울 수 있음, 혼자 시즌·지운 시즌은 규칙 없음. 닫힌 시즌은 답을 더 남길 수 없어(`season_closed`) 시즌을 다시 열거나 계정을 삭제해야 지울 수 있음. 닫힌·지운 시즌·질문의 답은 고칠 수 없고 지울 수 있음 | `server/app/features/answers/rules.py:96-115`(`hide_problem`), `server/app/features/answers/service.py:929-931,1082-1093` |
 | 보탠 사람이 지우면 지움 | `server/app/features/seasons/service.py:1740-1764` |
 | 잡아 둔 기록은 30일 뒤 남이 그 이름·얼굴을 쓰면 지워질 수 있음 | `server/app/features/accounts/service.py:411-422`(`_HOLD_SQL`) |
@@ -85,7 +85,7 @@
 | 카카오 연결 끊기, 실패해도 삭제 유지, 재시도 없음 | `server/app/features/accounts/api.py:668-675`, `docs/architecture/contracts/accounts-delete.md:128-132,173` |
 | 이용 기록은 안 지우고 기간이 지나면 사라짐 | `docs/decisions/0010-ops-logs-seoul-buckets.md:12,29-30` |
 | 삭제 이벤트 한 줄, 계정 번호 없음 | `server/app/features/accounts/api.py:580,675` |
-| 백업에 사본이 남을 수 있고 정해 둔 기간 뒤 사라짐 | PM 12-26(백업 설정 만듦, 실제 값은 확인 대기). 숫자는 쓰지 않음 |
+| 백업에 사본이 남을 수 있음. 자동 백업 하루 한 번, 최근 7개 보관(날짜가 아니라 개수), 넘으면 오래된 것부터 지움. 시점 복구용 거래 기록 7일 | 대표 12-31 gcloud 확인(자동 백업 켜짐, `retainedBackups` 7·`COUNT`, 시점 복구 켜짐, 거래 기록 7일). 백업 위치는 확인 전(`backupConfiguration.location` 없음). 수동 백업 유무는 확인하지 않음 |
 | 기기 저장소 지우기 | 사실표 6절 |
 | 계정을 삭제한 기기에서 로그인한 적이 있다는 표시를 지움 | 결정(12-30, 대표 승인 "네"), 규칙 `docs/design/flows/landing-120.md` "처리방침에 넣을 글" |
 
@@ -107,7 +107,7 @@
 
 | 본문 사실 | 근거 |
 |---|---|
-| Google Cloud: 서버·DB·키·로그, 서울 `asia-northeast3` | PM 12-26, `docs/decisions/0004-hosting.md:19-21` |
+| Google Cloud: 서버·DB·키·로그, 서울 `asia-northeast3` | PM 12-26, 대표 12-31 확인(DB `asia-northeast3`), `docs/decisions/0004-hosting.md:19-21` |
 | Cloudflare: 웹 화면·API 요청 전달, IP 등 통신 정보를 다룸 | 사실표 5절 API 앞단·웹 호스팅, 조사 3-2(한국 부속서) |
 | Cloudflare 보관은 정해진 날 수 없음 | 조사 3-2 보관 기간(Cloudflare 정책 문장) |
 | Worker 요청 기록·추적 끔, 실패 때만 `{event, reason}` 한 줄 | PM 12-26(Worker 요청 기록 끔), `infra/worker/wrangler.toml`, 결정(12-21), `docs/ops/logging.md` "Worker 로그 (#647)" |
