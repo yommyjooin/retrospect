@@ -26,10 +26,10 @@ import {
 import { flipBack, flipToAnswerOf } from "../flow-03-flip/helpers";
 import { installComments } from "../hanmadi/fake-comments";
 import {
+  commentInput,
   commentItem,
   hideIn,
   installHanmadi,
-  myCommentInput,
   sendButton,
 } from "../hanmadi/helpers";
 import { endSession, watchArrivals } from "../hanmadi/request-results";
@@ -485,8 +485,13 @@ async function gateReplies(page: Page) {
         };
         real(input, init).then(
           async (res) => {
-            // 본문까지 받아 둔다
-            await res.clone().arrayBuffer();
+            // 본문까지 받아 두고 바로 준다. 본문을 읽는 사이가 있으면 넘긴 순간과 화면이 다루는 순간이 어긋난다
+            const text = await res.clone().text();
+            res.text = () => Promise.resolve(text);
+            res.json = () =>
+              new Promise((ok) => {
+                ok(JSON.parse(text) as unknown);
+              });
             ready(() => {
               done(res);
             });
@@ -500,13 +505,56 @@ async function gateReplies(page: Page) {
       });
     };
   });
+  const arrivedAll = (n: number) =>
+    expect(page.locator("html")).toHaveAttribute("data-replies", String(n));
   return {
+    /**
+     * 첫째를 넘기고, 화면이 그것 때문에 기록을 되돌리는 도중에 둘째를 넘긴다.
+     * back_called: 되돌리기를 부른 바로 뒤(아직 옮겨지지 않았다), back_landed: 옮겨진 것을 화면이 듣기 바로 앞
+     */
+    handOverMidway: async (
+      [first, last]: readonly [number, number],
+      at: "back_called" | "back_landed",
+    ) => {
+      await arrivedAll(2);
+      await page.evaluate(
+        ([a, b, moment]) => {
+          const w = window as unknown as { __replies: (() => void)[] };
+          let given = false;
+          const give = () => {
+            if (given) return;
+            given = true;
+            document.documentElement.dataset["midway"] = "given";
+            w.__replies[b]?.();
+          };
+          if (moment === "back_landed")
+            window.addEventListener("popstate", give, {
+              capture: true,
+              once: true,
+            });
+          else {
+            const go = history.go.bind(history);
+            history.go = (n) => {
+              go(n);
+              give();
+            };
+            history.back = () => {
+              go(-1);
+              give();
+            };
+          }
+          w.__replies[a]?.();
+        },
+        [first, last, at] as const,
+      );
+      await expect(
+        page.locator("html"),
+        "기록을 되돌리는 도중에 둘째가 왔다",
+      ).toHaveAttribute("data-midway", "given");
+    },
     /** 둘 다 닿았으면 이 차례로 한꺼번에 넘긴다 */
     handOver: async (order: readonly number[]) => {
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-replies",
-        String(order.length),
-      );
+      await arrivedAll(order.length);
       await page.evaluate((all) => {
         const w = window as unknown as { __replies: (() => void)[] };
         for (const i of all) w.__replies[i]?.();
@@ -548,8 +596,9 @@ for (const [id, twoSent] of Object.entries(TOGETHER))
           .toContain(NEW.failed);
         await expectOnlyYard(page, url);
         await expectNoAnswers(page);
-        // 401보다 먼저 온 결과는 로그인이 같은 때의 것이라 따로 알릴 수 있다
-        if (o.order[0] === o.refused)
+        // 401보다 먼저 다뤄진 결과는 로그인이 같은 때의 것이라 따로 알릴 수 있다. 끊김은 본문이 없어
+        // 401 바로 뒤에 넘겨도 먼저 다뤄질 수 있다. 끊김의 알림은 위 묶음과 아래 "도중에"가 본다
+        if (o.order[0] === o.refused && e.outcome !== "cut")
           expect(await told.seen(), "알림은 이 문장 하나, 한 번").toEqual([
             [NEW.failed],
           ]);
@@ -557,6 +606,34 @@ for (const [id, twoSent] of Object.entries(TOGETHER))
         await expectOneBackLeaves(page);
       });
     }
+
+// 넘겨보기는 첫 401에 사라진다. 그 기록을 되돌리는 도중에 둘째의 결과가 온다(QA 9차)
+for (const at of ["back_called", "back_landed"] as const)
+  for (const [first, last] of [
+    [0, 1],
+    [1, 0],
+  ] as const)
+    for (const e of SECOND_ENDS)
+      test(`other_answer_ending_midway_through_the_flip_going_away_closes_the_read_sheet_and_only_one_back_leaves_the_yard__${first === 0 ? "first" : "second"}_unauthorized__${at}__${e.id}`, async ({
+        page,
+      }) => {
+        const gate = await gateReplies(page);
+        const { api, held } = await TWO_SENT.question_flip(page);
+        const url = page.url();
+        const told = await willTell(page, NEW.failed);
+        api.loggedIn = false;
+        held[first]?.release(E401);
+        held[last]?.release(e.outcome);
+        await gate.handOverMidway([first, last], at);
+        await expectOnlyYard(page, url);
+        await expect.poll(told.seen).toContainEqual([NEW.failed]);
+        await expectNoAnswers(page);
+        expect(await told.seen(), "알림은 이 문장 하나, 한 번").toEqual([
+          [NEW.failed],
+        ]);
+        expect(held, "다시 보내지 않는다").toHaveLength(2);
+        await expectOneBackLeaves(page);
+      });
 
 // 둘째의 글쓰기가 열린 채 보내는 중이면, 그것이 실패로 끝나도 글쓰기가 있으니 그대로다
 for (const e of SECOND_ENDS.slice(1))
@@ -721,7 +798,7 @@ async function commentRefused(page: Page, by: (typeof COMMENT_401)[number]) {
       endSession(api);
       await hideIn(commentItem(page, C.skyOnMe)).click();
     } else {
-      await myCommentInput(page).fill("기다리는 동안 쓴 한마디");
+      await commentInput(page, "가람").fill("기다리는 동안 쓴 한마디");
       endSession(api);
       await sendButton(page).click();
     }
