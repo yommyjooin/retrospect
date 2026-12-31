@@ -485,8 +485,13 @@ async function gateReplies(page: Page) {
         };
         real(input, init).then(
           async (res) => {
-            // 본문까지 받아 둔다
-            await res.clone().arrayBuffer();
+            // 본문까지 받아 두고 바로 준다. 본문을 읽는 사이가 있으면 넘긴 순간과 화면이 다루는 순간이 어긋난다
+            const text = await res.clone().text();
+            res.text = () => Promise.resolve(text);
+            res.json = () =>
+              new Promise((ok) => {
+                ok(JSON.parse(text) as unknown);
+              });
             ready(() => {
               done(res);
             });
@@ -620,8 +625,8 @@ for (const at of ["back_called", "back_landed"] as const)
         held[first]?.release(E401);
         held[last]?.release(e.outcome);
         await gate.handOverMidway([first, last], at);
-        await expect.poll(told.seen).toContainEqual([NEW.failed]);
         await expectOnlyYard(page, url);
+        await expect.poll(told.seen).toContainEqual([NEW.failed]);
         await expectNoAnswers(page);
         expect(await told.seen(), "알림은 이 문장 하나, 한 번").toEqual([
           [NEW.failed],
