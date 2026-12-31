@@ -280,11 +280,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드 2개로 나눈다(#595).
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^ {4}runs-on: macos-latest$/m);
-		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/3\)$/m);
+		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/4\)$/m);
 		expect(wk).toMatch(/^ {6}fail-fast: false$/m);
-		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3\]$/m);
+		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3, 4\]$/m);
 		expect(wk).toMatch(
-			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/3 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/4 --reporter=github,json$/m
 		);
 		expect(wk).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
