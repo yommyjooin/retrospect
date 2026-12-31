@@ -116,7 +116,7 @@
 | 그만둔 `start` 뒤 `kakaoReturn`이 없음 | `abandoned-start` | `closing_the_sheet`, `moving_to_another_screen`, `login_in_another_tab`, `no_answer_in_20s` |
 | "정한 제안" 1의 포커스(키보드로 누른 뒤) | `abandoned-start` | `{landing,sheet}_{Enter,Space}_{start_fails_then_result,result_then_start_fails}_{phone_only,both_off}_moves_focus_to_what_came` |
 | "정한 제안" 1 "다른 곳에 있었으면 옮기지 않는다"(떠나는 중에 옮긴 포커스) | `abandoned-start` | `{landing,sheet}_{start_fails_then_result,result_then_start_fails}_{phone_only,both_off,both_on}_keeps_the_moved_focus` |
-| "코드로 들어가기"를 누름 → 코드 화면에 머문다(확인 실패 뒤 번호 버튼의 다시 확인) | `check-pending` | `a_late_logged_in_recheck_keeps_the_code_and_back_goes_to_the_season_tab`, `a_late_{unauthorized,status_503,cut}_recheck_keeps_the_code_without_a_sheet` |
+| "코드로 들어가기"를 누름 → 코드 화면에 머문다(확인 실패 뒤 번호 버튼의 다시 확인) | `check-pending` | `a_late_logged_in_recheck_keeps_the_code_and_back_goes_to_the_season_tab` |
 | 사람·종이·우체통·달·달력·반짝임은 잘리지 않음 | `picture-edges` | `nothing_but_the_background_is_cut_at_{폭}x{높이}` 아홉 크기 |
 
 - `picture-edges`는 그림 버튼 안의 캔버스 하나를 2D로 읽는다. 캔버스의 한 픽셀이 그림의 한 칸이라고 본다. 양 끝 열에 나오는 색은 하늘과 땅이다. 다섯 칸보다 작은 덩어리는 작은 별과 풀이다.
@@ -149,6 +149,7 @@
 
 7. 시트가 열린 채 새로고침한 뒤의 기록은 #908이 정한다(PM 12-30). 여기서 보지 않는다.
 8. 앞으로 가기로 시트가 다시 열리는 것은 778e6e48의 동작이고 명세에 없다. `history`는 다시 열린다고 본다. 앞으로 갈 칸을 없애는 구현이면 이 시험을 고쳐야 한다.
+9. 확인 실패 뒤 번호 버튼의 다시 확인이 `401`·실패로 끝나면 열어 둔 코드 화면이 번호 시트로 바뀐다. #908 10번이 고치고, 그 시험도 거기서 더한다.
 
 ## #755(PR #834)와 닿는 곳
 

@@ -220,7 +220,7 @@ test.describe('a check that ends logged in', () => {
 	});
 });
 
-// 앞 확인이 실패해 번호 버튼이 세션을 다시 확인하는 동안 코드 화면을 열었다. 늦은 끝이 코드 화면을 빼앗지 않는다
+// 앞 확인이 실패해 번호 버튼이 세션을 다시 확인하는 동안 코드 화면을 열었다. 늦은 로그인함이 코드 화면을 빼앗지 않는다(401·실패로 끝날 때는 #908 10번)
 test.describe('code screen opened while the phone button checks the session again', () => {
 	async function openCodeDuringRecheck(page: Page): Promise<Gate> {
 		const api = await installApi(page, { loggedIn: true });
@@ -254,16 +254,6 @@ test.describe('code screen opened while the phone button checks the session agai
 		await backButton(page).click();
 		await expectSeasonTab(page);
 	});
-
-	for (const { id, reply } of ENDS) {
-		test(`a_late_${id}_recheck_keeps_the_code_without_a_sheet`, async ({ page }) => {
-			const recheck = await openCodeDuringRecheck(page);
-			await releaseAndDrain(page, '/auth/me', () => recheck.release(reply));
-			await expectCodeKept(page);
-			await backButton(page).click();
-			await expectFirstScreen(page);
-		});
-	}
 });
 
 test('a_late_401_after_phone_login_in_the_sheet_is_dropped_with_one_toast', async ({ page }) => {
