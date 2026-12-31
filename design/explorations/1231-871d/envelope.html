@@ -23,10 +23,12 @@ button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .ph>img,.ph>canvas{position:absolute;left:0;top:0;display:block}
 .ph>canvas{image-rendering:pixelated;pointer-events:none}
 .hit{position:absolute;min-width:48px;min-height:48px}
-.tag{position:absolute;min-height:48px;display:flex;align-items:center;justify-content:flex-end;white-space:nowrap}
-.tag>span{position:relative;display:block;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);padding:6px 12px;font-size:.875rem;font-weight:700;line-height:1.5}
-.tag>span::after{content:"";position:absolute;width:10px;height:10px;background:var(--paper);border-top:2px solid var(--ink);border-right:2px solid var(--ink);right:-6px;top:50%;margin-top:-5px;transform:rotate(45deg)}
-.tag.up{justify-content:center}.tag.up>span::after{right:auto;left:50%;margin-left:-5px;top:auto;bottom:-6px;transform:rotate(135deg)}
+ .tag{position:absolute;display:flex;align-items:center;justify-content:flex-end}
+.tag>.bx{position:relative;display:flex;align-items:center;min-height:52px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);text-align:left}
+.tag .tx{display:block;padding:6px 12px;white-space:nowrap;line-height:1.45}.tag .tx b{display:block;font-size:.875rem}.tag .tx i{display:block;font-size:.8125rem;font-style:normal;color:var(--meta);text-decoration:underline;text-underline-offset:3px}
+.tag.q .tx{white-space:normal;width:168px}.tag.q .tx i{text-decoration:none}.tag.q .tx b{font-size:.875rem}.tag.q .tx i{font-size:.8125rem}
+.tag .no{width:48px;height:48px;display:grid;place-items:center;border-left:1px solid var(--hair);font-size:1.125rem;color:var(--meta)}
+.tag>.bx::after{content:"";position:absolute;width:10px;height:10px;background:var(--paper);border-top:2px solid var(--ink);border-right:2px solid var(--ink);right:-6px;top:50%;margin-top:-5px;transform:rotate(45deg)}
 .sheet{position:absolute;inset:0;background:rgb(15 20 48/.6);display:flex;align-items:flex-end;padding:12px}
 .paper{width:100%;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);overflow:hidden}
 .air{height:6px;background:repeating-linear-gradient(90deg,var(--red) 0 12px,transparent 12px 18px,var(--link) 18px 30px,transparent 30px 36px)}
@@ -48,43 +50,59 @@ figure{margin:0}figcaption{font-size:.8125rem;margin-top:4px;max-width:234px}
 .tbub .go,.tbub .skip{min-height:48px;display:flex;align-items:center;justify-content:center;min-width:48px;white-space:nowrap;font-size:.875rem}
 .tbub .go span{display:flex;align-items:center;justify-content:center;height:36px;padding:0 20px;border-radius:12px;background:var(--ink);color:var(--paper);font-weight:700}
 .tbub .skip span{color:var(--meta);text-decoration:underline;text-underline-offset:3px}
-.ta{width:256px}.ta p{font-size:.875rem;line-height:1.6}
-.tb{width:256px}.tb p{font-size:1rem;line-height:1.6}.tb .foot{flex-direction:column}.tb .go{align-self:stretch}.tb .go span{width:100%}.tb .skip{margin-top:-4px}
+.ta{width:244px}.ta p{font-size:.875rem;line-height:1.6}
+.tb{width:244px}.tb p{font-size:1rem;line-height:1.6}.tb .foot{flex-direction:column}.tb .go{align-self:stretch}.tb .go span{width:100%}.tb .skip{margin-top:-4px}
 @media(max-width:430px){.ph{margin-left:-16px}.mini .ph{margin-left:0}}
 </style></head><body><main>
 <h1>#871 쪽지가 오고, 열어서 답하는 마당</h1>
-<p>대표 답(12-31)에 맞춰 다시 그렸습니다. 늘 떠 있는 줄은 없앱니다. 마당 그림은 실제 앱(main)을 가짜 API로 찍은 것입니다. 픽셀 물건과 말풍선만 얹었습니다. 편지지는 앱에 있는 화면을 간단히 그린 것입니다.</p>
+<p>대표 답(12-31)과 규칙 뼈대(planner 추천, 대표 확정 전)에 맞춰 그렸습니다. 쪽지는 첫 공개일 질문에 내 답이 없을 때만 있고, 남기면 없어집니다. 마당 그림은 실제 앱(main)을 가짜 API로 찍은 것에 픽셀 물건과 말풍선만 얹었습니다. 편지지는 앱 화면을 간단히 그린 것입니다.</p>
 
 <h2>1) 눌러 보기: 도착, 열기, 남기기, 닫기</h2>
-<p>움직임은 칸 단위(4px)로 그립니다. 도착 중에 우체통이나 봉투를 누르면 바로 열립니다. 움직임 줄이기에서는 새와 떨어짐 없이 바로 깃발과 말풍선이 나오고, 누르면 바로 편지지입니다.</p>
-<div class="ctl"><label><input type="checkbox" id="rm">움직임 줄이기로 보기</label></div>
+<p>움직임은 칸 단위(4px)입니다. 도착 중에 눌러도 바로 열립니다. 움직임 줄이기에서는 새와 떨어짐 없이 바로 놓인 모습과 말이 나옵니다.</p>
+<div class="ctl" role="radiogroup" aria-label="문구"><label><input type="radio" name="copy" value="owner" checked>대표 안</label><label><input type="radio" name="copy" value="one">한 문장</label><label><input type="radio" name="copy" value="two">둘로 나눔</label><label><input type="checkbox" id="rm">움직임 줄이기</label></div>
 <div class="row" id="live"></div>
 
-<h2>2) 안 A: 마당 우체통 <span class="rec">추천</span></h2>
-<div id="sa"></div>
-<h2>3) 안 B: 눈 위의 봉투 (답하면 날아가 사라짐)</h2>
+<h2>2) 봉투안: 눈 위의 봉투 <span class="rec">추천</span></h2>
 <div id="sb"></div>
+<h2>3) 우체통안: 답한 뒤에도 남음</h2>
+<div id="sa"></div>
 
-<h2>4) 도착 움직임의 차례</h2>
+<h2>4) 사람이 많을 때: 15명 이하, 16–30명, 31명 이상</h2>
+<p>쪽지는 장면 위에 겹칩니다(장면을 낮추지 않음). 31명 이상은 지금 앱 모습이고, 다른 시안(crowd-end)에서 다시 그리는 중입니다. 토끼는 걸어 다니므로 잠깐 겹칠 수 있고, 누름은 쪽지가 받습니다.</p>
+<div id="crowd"></div>
+
+<h2>5) 문구 세 가지</h2>
+<p>왼쪽은 도착한 순간, 오른쪽은 다시 온 날입니다.</p>
+<div id="copy"></div>
+
+<h2>6) 치우는 단추가 있을 때와 없을 때</h2>
+<p>대표에게 물을 것입니다. 있으면 답하지 않을 사람이 치울 수 있지만, 치운 것을 기기나 서버에 저장해야 하고 다시 부를 길이 필요합니다. 없으면 답할 때까지 놓여 있습니다. 권함은 없는 쪽입니다.</p>
+<div class="row" id="dis"></div>
+
+<h2>7) 첫 배포(1/8 19:00 전): 움직임 없이 놓인 봉투</h2>
+<p>늘 "다시 온 날" 말을 씁니다. 새로 저장할 것이 없습니다. 눈 그림자를 깔아 떠 있는 단추처럼 보이지 않게 했습니다.</p>
+<div class="row" id="still"></div>
+
+<h2>8) 도착 움직임의 차례 (봉투안)</h2>
 <table id="time"></table>
 
-<h2>5) 처음 안내 말풍선</h2>
-<p>지금 말풍선은 좁아서 단추 둘이 붙고, 360×600에서는 얼굴 하나를 가립니다. 새 안은 둘 다 트리 아래 눈 위로 옮기고 폭을 256으로 늘렸습니다. 별과 우체통을 가리지 않고, 첫 안내 동안만 선물을 가립니다. 가는 얼굴을 가리지 않습니다. 나는 360×600에서 꼬리가 맨 아래 얼굴에 닿습니다. 안내가 떠 있는 동안 "쪽지가 왔어요"는 숨기고 깃발만 둡니다. 누르는 자리 48, 단추 높이 36, 단추 글 14입니다(#880).</p>
+<h2>9) 처음 안내 말풍선</h2>
+<p>지금 말풍선은 좁아서 단추 둘이 붙고, 360×600에서는 얼굴 하나를 가립니다. 새 안은 둘 다 트리 아래 눈 위에 폭 244로 둡니다. 첫 안내 동안만 선물을 가립니다. 나는 360×600에서 꼬리가 맨 아래 얼굴에 닿습니다. 안내가 떠 있는 동안 쪽지의 말은 숨깁니다. 누르는 자리 48, 단추 높이 36, 단추 글 14(#880).</p>
 <div class="row g" id="bub"></div>
 
-<h2>6) 추천과 바뀌는 규칙</h2>
-<p><span class="rec">추천 A 우체통 + 말풍선 가</span></p>
+<h2>10) 추천과 바뀌는 규칙</h2>
+<p><span class="rec">추천 봉투안 + 말풍선 가</span></p>
 <ul>
-<li>우체통은 마당의 물건입니다. 늘 있어도 "할 일"처럼 보이지 않습니다. 답했든 안 했든 같은 모양입니다.</li>
-<li>처음 열기 전에만 깃발이 서고 "쪽지가 왔어요"가 뜹니다. 한 번 열면(답하든 닫든) 깃발이 내려갑니다. "아직 안 씀" 표시가 남지 않습니다.</li>
-<li>안 답한 사람은 나중에 우체통을 누르면 같은 편지지가 열립니다. 답한 사람은 누르면 내 답 읽기입니다.</li>
-<li>가장 센 반대: 닫고 나면 우체통이 장식처럼 보여 답할 길을 모를 수 있습니다. 모아 읽기의 마지막 "공개일 질문"이 두 번째 길입니다.</li>
+<li>답하면 없어집니다. 대표 말 "답하면 닫히거나"와 그대로 맞습니다.</li>
+<li>우체통안은 답한 뒤에도 물건이 남아 늘 떠 있는 것처럼 보일 수 있습니다.</li>
+<li>첫 배포에 봉투만 놓고, 새가 물어다 주는 움직임은 뒤에 그대로 얹으면 됩니다.</li>
+<li>가장 센 반대: 눈 위에 봉투만 있으면 우체통보다 뜻이 덜 분명합니다. 그래서 말풍선을 늘 함께 둡니다.</li>
 </ul>
 <table id="rules"></table>
 
-<h2>7) 조사: 무엇이 재미를 만드나</h2>
+<h2>11) 조사: 무엇이 재미를 만드나</h2>
 <table id="ref"></table>
-<p>가져온 것: 예고(작은 반짝임, 새가 화면 밖에서 옴), 멈춤(우체통 위에서 0.3초), 무게(떨어짐이 빨라지고 우체통이 눌림, 눈가루), 반응(깃발이 튀어 오름, 말풍선). 피한 것: 점, 숫자, 반짝이며 계속 부르는 표시, 뒤로 갈 때 앞을 막는 창.</p>
+<p>가져온 것: 예고(작은 반짝임, 새가 화면 밖에서 옴), 멈춤(자리 위에서 0.3초), 무게(떨어짐이 빨라지고 눌림, 눈가루), 반응(튀어 오름, 말풍선). 피한 것: 점, 숫자, 계속 반짝이며 부르는 표시, 앞을 막는 창.</p>
 <p>못 본 것: 토스의 선물·편지 도착 화면(글과 문서만 읽음), 게임의 움직임 영상(소개 그림만 봄), 동물의 숲 화면(글로만 읽음), 실제 휴대폰에서의 속도.</p>
 </main>
 <script src="envelope-shots.js"></script>
@@ -119,181 +137,200 @@ const spark=(g,x,y,k)=>{const n=k%3;px(g,x,y,'W');if(n){px(g,x-C*n,y,'Y');px(g,x
 const lerp=(a,b,k)=>a+(b-a)*k, cl=k=>Math.max(0,Math.min(1,k)), seg=(t,a,b)=>cl((t-a)/(b-a));
 const out=k=>1-(1-k)*(1-k);
 
-/* 자리: 왼쪽 위 좌표 */
-function place(w,h){return h>700?{box:{x:w-96,y:628},env:{x:w-104,y:668},star:{x:w/2,y:190}}:{box:{x:w-80,y:h-98},env:{x:w-92,y:h-66},star:{x:w/2,y:110}}}
-const DUR={A:{arrive:3200,press:1400,send:1500},B:{arrive:2600,press:1300,send:1600}};
+/* 자리: 왼쪽 위 좌표. 31명 이상 844에서는 사람 줄 아래로 */
+function place(w,h,n){const many=n>30;
+ if(h>700) return {box:{x:many?w-80:w-96,y:many?h-96:628},env:{x:many?w-88:w-104,y:many?h-80:636},star:{x:w/2,y:190}};
+ return {box:{x:w-80,y:h-98},env:{x:w-92,y:h-66},star:{x:w/2,y:110}}}
+const DUR={A:{arrive:3200,press:1400,send:1500},B:{arrive:3200,press:1300,send:1600}};
+const COPY={owner:[['쪽지가 왔어요','열어 보세요'],['쪽지가 있어요','열어 보기']],
+ one:[['새 질문이 있어요','열어 보기'],['새 질문이 있어요','열어 보기']],
+ two:[['새 질문이 도착했어요','열어 보세요'],['질문이 하나 있어요','열어 보기']]};
+
+/* 새가 봉투를 물고 와 (tx,ty)에 떨어뜨림 */
+function bird(g,w,t,tx,ty,env){
+ const ax=tx, ay=ty-70;
+ if(t<500) spark(g,w-28,ty-200,Math.floor(t/90));
+ if(t>=350&&t<2100){
+  const k=out(seg(t,350,1500));
+  const bx=lerp(w+20,ax,k), by=lerp(ay-170,ay,k)+(t<1500?Math.sin(k*Math.PI*3)*26*(1-k*.5):Math.floor(t/140)%2*C);
+  spr(g,BIRD[Math.floor(t/120)%2],bx-12,by-22,1.5);
+  if(t<1800) spr(g,ENV,bx,by+32,env);
+  for(let i=1;i<4&&t<1500;i++) px(g,bx+68+i*14,by+4+(i%2)*8,'W');
+ }
+ if(t>=1800&&t<2100){const k=seg(t,1800,2100);spr(g,ENV,ax,lerp(ay+32,ty,k*k),env)}
+ if(t>=2100&&t<=3100){const k=seg(t,2100,3100);spr(g,BIRD[Math.floor(t/100)%2],lerp(ax-12,w+30,k*k),lerp(ay-22,ay-170,k),1.5)}
+}
+const shadow=(g,e)=>{g.fillStyle=col.S;g.fillRect(e.x+C,e.y+44,56,C);g.fillRect(e.x+C*3,e.y+48,40,C)};
 
 /* 캔버스 한 장면 */
-function paint(g,o,w,h,phase,t){
+function paint(g,o,w,h,phase,t,n){
  g.clearRect(0,0,w,h);
- const P=place(w,h);
+ const P=place(w,h,n);
  if(o==='A'){
-  const b=P.box; let dy=0,sq=0,f=0,open=false;
+  const b=P.box; let dy=0,sq=0,f=0,open=false,peek=false;
   if(phase==='arrive'){
-   const ax=b.x-4, ay=b.y-64;                          // 우체통 위에서 멈추는 자리
-   if(t<500) spark(g,w-28,b.y-190,Math.floor(t/90));
-   if(t>=350&&t<2050){                                   // 새가 날아와 멈춘다
-    const k=out(seg(t,350,1500));
-    const bx=lerp(w+20,ax,k), by=lerp(b.y-230,ay,k)+(t<1500?Math.sin(k*Math.PI*3)*26*(1-k*.5):Math.floor(t/140)%2*C);
-    spr(g,BIRD[Math.floor(t/120)%2],bx-12,by-22,1.5);
-    if(t<1800) spr(g,ENV,bx+4,by+32,.75);
-    for(let i=1;i<4&&t<1500;i++) px(g,bx+52+i*14,by+24+(i%2)*8,'W');
-   }
-   if(t>=1800&&t<2100){const k=seg(t,1800,2100);spr(g,ENV,ax+4,lerp(ay+32,b.y-6,k*k),.75)}   // 떨어짐(빨라진다)
-   if(t>=2100&&t<2240) sq=1;                             // 눌림
-   if(t>=2240&&t<2500) dy=-Math.round(Math.sin(seg(t,2240,2500)*Math.PI)*3)*C;  // 튐
-   f=t<2450?0:t<2540?1:t<2660?3:2;
-   if(t>=2080&&t<=3200){                                 // 새가 떠난다
-    const k=seg(t,2080,3100); if(t>=2050) spr(g,BIRD[Math.floor(t/100)%2],lerp(ax-12,w+30,k*k),lerp(ay-22,ay-170,k),1.5);
-   }
-  } else if(phase==='new'){f=2}
+   bird(g,w,t,b.x,b.y-6,.75);
+   if(t>=2100&&t<2240) sq=1;
+   if(t>=2240&&t<2500) dy=-Math.round(Math.sin(seg(t,2240,2500)*Math.PI)*3)*C;
+   f=t<2450?0:t<2540?1:t<2660?3:2; peek=t>=2500;
+  } else if(phase==='new'||phase==='closed'){f=2;peek=true}
   else if(phase==='press'){open=t>=200; sq=t<120?1:0; f=t<200?2:0}
   else if(phase==='paper'){open=true}
   else if(phase==='send'){open=t<1100; sq=t>=1100&&t<1240?1:0}
   const rows=open?BOXOPEN:BOX;
   const art=sq?rows.filter((_,i)=>i!==3&&i!==15):rows;
+  if(peek) spr(g,ENV,b.x+4,b.y-14,.75);                    // 쪽지 윗부분이 지붕 위로 보임
   spr(g,art,b.x,b.y+dy+sq*C*2);
   flag(g,b.x,b.y+dy+sq*C*2,f);
   if(phase==='arrive') puff(g,b.x+28,b.y+8,seg(t,2100,2600));
-  if(phase==='press'&&t>=250){                            // 문에서 봉투가 튀어나와 가운데로
-   const k=out(seg(t,250,750)), s=k<.33?1:k<.7?2:3;
-   const ex=lerp(b.x+2,w/2-32*s,k), ey=lerp(b.y+24,h*.42,k)-Math.sin(k*Math.PI)*60;
-   if(t<900) spr(g,ENV,ex,ey,s);
-   else{const up=seg(t,1000,1350);
-    if(up>0) spr(g,NOTE,w/2-60,lerp(h*.42+12,h*.42-90,out(up)),3);
-    spr(g,ENVOPEN,w/2-96,h*.42-12,3);
-    if(t<1100) spark(g,w/2+108,h*.42-16,Math.floor(t/60));}
-  }
-  if(phase==='send'){                                     // 접어 넣고 소인, 우체통으로
-   if(t<350) spr(g,ENVOPEN,w/2-96,h*.42-12,3), spr(g,NOTE,w/2-60,lerp(h*.42-90,h*.42+12,seg(t,0,300)),3);
-   else if(t<650){spr(g,ENV,w/2-96,h*.42,3); if(t>=450){g.strokeStyle=col.R;g.lineWidth=C;g.beginPath();g.arc(w/2+56,h*.42+24,t<520?26:18,0,7);g.stroke()}}
-   else if(t<1100){const k=seg(t,650,1100), s=k<.3?3:k<.65?2:1;spr(g,ENV,lerp(w/2-96,b.x-2,k),lerp(h*.42,b.y+28,k)-Math.sin(k*Math.PI)*80,s)}
-   if(t>=1240) puff(g,b.x+28,b.y+8,seg(t,1240,1500));
-  }
+  if(phase==='press'&&t>=250) rise(g,w,h,t,250,b.x+2,b.y+24);
+  if(phase==='send') away(g,w,h,t,b.x-2,b.y+28,true);
+  if(phase==='send'&&t>=1240) puff(g,b.x+28,b.y+8,seg(t,1240,1500));
  } else {
   const e=P.env;
   if(phase==='arrive'){
-   if(t<400) spark(g,w*.72,70,Math.floor(t/80));
-   if(t>=250&&t<1700){const k=seg(t,250,1700), sway=Math.sin(k*Math.PI*4)*70*(1-k);
-    const tilt=Math.floor(t/180)%2;
-    spr(g,tilt?ENV:ENV.map((r,i)=>i<5?'.'+r.slice(0,15):r),lerp(w*.66,e.x,k)+sway,lerp(40,e.y,k*k*.55+k*.45));
-    for(let i=1;i<3;i++) px(g,lerp(w*.66,e.x,k)+sway+70,lerp(40,e.y,k)-i*18,'W');}
-   else if(t>=1700){const sq=t<1840, hop=t>=1900&&t<2200?-Math.round(Math.sin(seg(t,1900,2200)*Math.PI)*4)*C:0;
-    spr(g,sq?ENV.filter((_,i)=>i!==2&&i!==9):ENV,e.x,e.y+hop+(sq?C*2:0)); if(t<2400) puff(g,e.x+32,e.y+36,seg(t,1700,2300));
-    if(t>2200&&t<2600) spark(g,e.x+60,e.y-4,Math.floor(t/90));}
-  } else if(phase==='new'||phase==='closed'){spr(g,ENV,e.x,e.y);px(g,e.x-C,e.y+44,'W',2);px(g,e.x+60,e.y+44,'W',2)}
+   bird(g,w,t,e.x,e.y,1);
+   if(t>=2100){const sq=t<2240, hop=t>=2300&&t<2600?-Math.round(Math.sin(seg(t,2300,2600)*Math.PI)*4)*C:0;
+    shadow(g,e); spr(g,sq?ENV.filter((_,i)=>i!==2&&i!==9):ENV,e.x,e.y+hop+(sq?C*2:0)); puff(g,e.x+32,e.y+36,seg(t,2100,2700));
+    if(t>2600&&t<3000) spark(g,e.x+60,e.y-4,Math.floor(t/90));}
+  } else if(phase==='new'||phase==='closed'){shadow(g,e);spr(g,ENV,e.x,e.y)}
   else if(phase==='press'){
-   if(t<160) spr(g,ENV.filter((_,i)=>i!==2&&i!==9),e.x,e.y+C*2);
-   else{const k=out(seg(t,160,700)), s=k<.4?1:k<.75?2:3;
-    const ex=lerp(e.x,w/2-96,k), ey=lerp(e.y,h*.42,k)-Math.sin(k*Math.PI)*90;
-    if(t<850) spr(g,ENV,ex,ey,s);
-    else{const up=seg(t,950,1250); if(up>0) spr(g,NOTE,w/2-60,lerp(h*.42+12,h*.42-90,out(up)),3); spr(g,ENVOPEN,w/2-96,h*.42-12,3);}}
-  } else if(phase==='send'){
-   if(t<350) spr(g,ENVOPEN,w/2-96,h*.42-12,3), spr(g,NOTE,w/2-60,lerp(h*.42-90,h*.42+12,seg(t,0,300)),3);
-   else if(t<700){spr(g,ENV,w/2-96,h*.42,3); if(t>=480){g.strokeStyle=col.R;g.lineWidth=C;g.beginPath();g.arc(w/2+56,h*.42+24,t<550?26:18,0,7);g.stroke()}}
-   else if(t<1350){const k=seg(t,700,1350), s=k<.3?3:k<.65?2:1;
-    const x=lerp(w/2-96,P.star.x-32,k), y=lerp(h*.42,P.star.y-22,k*k);spr(g,ENV,x,y,s);for(let i=1;i<4;i++)px(g,x+32,y+44+i*16,i%2?'Y':'W')}
-   else{spark(g,P.star.x,P.star.y,Math.floor(t/80));spark(g,P.star.x-28,P.star.y+16,Math.floor(t/80)+1);spark(g,P.star.x+28,P.star.y+12,Math.floor(t/80)+2)}
-  }
+   if(t<160){shadow(g,e);spr(g,ENV.filter((_,i)=>i!==2&&i!==9),e.x,e.y+C*2)} else rise(g,w,h,t,160,e.x,e.y);
+  } else if(phase==='send') away(g,w,h,t,P.star.x-32,P.star.y-22,false);
  }
+}
+function rise(g,w,h,t,t0,x0,y0){
+ const k=out(seg(t,t0,t0+540)), s=k<.33?1:k<.7?2:3;
+ const ex=lerp(x0,w/2-32*s,k), ey=lerp(y0,h*.42,k)-Math.sin(k*Math.PI)*80;
+ if(t<t0+690) spr(g,ENV,ex,ey,s);
+ else{const up=seg(t,t0+750,t0+1100);
+  if(up>0) spr(g,NOTE,w/2-60,lerp(h*.42+12,h*.42-90,out(up)),3);
+  spr(g,ENVOPEN,w/2-96,h*.42-12,3);}
+}
+/* 접어 넣고 소인, 우체통으로 들어가거나 별이 됨 */
+function away(g,w,h,t,tx,ty,box){
+ if(t<350){spr(g,ENVOPEN,w/2-96,h*.42-12,3);spr(g,NOTE,w/2-60,lerp(h*.42-90,h*.42+12,seg(t,0,300)),3)}
+ else if(t<700){spr(g,ENV,w/2-96,h*.42,3); if(t>=480){g.strokeStyle=col.R;g.lineWidth=C;g.beginPath();g.arc(w/2+56,h*.42+24,t<550?26:18,0,7);g.stroke()}}
+ else if(t<(box?1100:1350)){const k=seg(t,700,box?1100:1350), s=k<.3?3:k<.65?2:1;
+  const x=lerp(w/2-96,tx,k), y=lerp(h*.42,ty,k)-(box?Math.sin(k*Math.PI)*80:0);spr(g,ENV,x,y,s);
+  if(!box) for(let i=1;i<4;i++) px(g,x+32,y+44+i*16,i%2?'Y':'W')}
+ else if(!box){const d=Math.floor(t/80);spark(g,tx+32,ty+22,d);spark(g,tx+4,ty+38,d+1);spark(g,tx+60,ty+34,d+2)}
 }
 
 const Q='지금 이 답들을 읽는 기분은?';
-function sheet(live,answer){
+function sheet(live){
  const T=live?'button':'div';
- return `<div class="sheet" ${live?'role="dialog" aria-label="공개일 질문 편지지"':''}><div class="paper"><div class="air"></div><div class="in"><div class="top"><small>공개일 질문</small><${T} class="x" data-do="close" aria-label="닫기">&#215;</${T}></div><strong>${Q}</strong><div class="lines">${answer||'여기에 적어요'}</div><${T} class="send" data-do="send">남기기</${T}></div><div class="air"></div></div></div>`;
+ return `<div class="sheet" ${live?'role="dialog" aria-label="공개일 질문 편지지"':''}><div class="paper"><div class="air"></div><div class="in"><div class="top"><small>공개일 질문</small><${T} class="x" data-do="close" aria-label="닫기">&#215;</${T}></div><strong>${Q}</strong><div class="lines">여기에 적어요</div><${T} class="send" data-do="send">남기기</${T}></div><div class="air"></div></div></div>`;
 }
-/* 말풍선 자리와 누르는 자리 */
-function dom(o,w,h,phase,t,live){
- const P=place(w,h), T=live?'button':'div'; let s='';
+let LIVECOPY='owner';
+/* 말풍선과 누르는 자리 */
+function dom(o,w,h,phase,t,live,opt){
+ const n=opt.n, P=place(w,h,n), T=live?'button':'div'; let s='';
  const obj=o==='A'?{x:P.box.x,y:P.box.y,w:64,h:88}:{x:P.env.x,y:P.env.y-4,w:64,h:52};
- const isNew=phase==='new'||(phase==='arrive'&&t>=(o==='A'?2750:2250));
- const tappable=o==='A'?phase!=='paper'&&phase!=='press'&&phase!=='send':['arrive','new','closed'].includes(phase);
- if(live&&tappable) s+=`<button class="hit" data-do="open" style="left:${obj.x}px;top:${obj.y}px;width:${obj.w}px;height:${obj.h}px" aria-label="${o==='A'?'우체통':'봉투'}. ${isNew?'쪽지가 왔어요. ':''}공개일 질문 열기"></button>`;
- if(isNew){
-  const txt=o==='A'?'쪽지가 왔어요':'열어보세요';
-  const pop=phase==='arrive'&&t<(o==='A'?2900:2400)?'transform:scale(.6)':'';
-  s+=`<${T} class="tag" data-do="open" ${live?'tabindex="-1" aria-hidden="true"':''} style="right:${w-obj.x+10}px;top:${obj.y+(o==='A'?6:0)}px;${pop}"><span>${txt}</span></${T}>`;
+ const landed=phase==='arrive'&&t>=2750;
+ const has=['new','closed'].includes(phase)||landed;
+ const tappable=has||phase==='arrive'||(o==='A'&&phase==='answered');
+ const c=COPY[opt.copy||LIVECOPY][phase==='closed'?1:0];
+ if(live&&tappable) s+=`<button class="hit" data-do="open" style="left:${obj.x}px;top:${obj.y}px;width:${obj.w}px;height:${obj.h}px" aria-label="${phase==='answered'?'공개일 질문, 내 답 보기':c[0]+'. 공개일 질문 열기'}"></button>`;
+ const top=o==='A'?obj.y:obj.y;
+ if(has){
+  const pop=landed&&t<2900?'transform:scale(.6);':'';
+  s+=`<div class="tag" style="right:${w-obj.x+10}px;top:${top}px;${pop}"><span class="bx"><${T} class="tx" data-do="open" ${live?'tabindex="-1" aria-hidden="true"':''}><b>${c[0]}</b><i>${c[1]}</i></${T}>${opt.x?'<span class="no" role="img" aria-label="치우기">&#215;</span>':''}</span></div>`;
  }
+ if(o==='A'&&phase==='answered') s+=`<div class="tag q" style="right:${w-obj.x+10}px;top:${top}px"><span class="bx"><${T} class="tx" data-do="open"><i>공개일 질문</i><b>${Q}</b></${T}></span></div>`;
  if(phase==='paper') s+=sheet(live);
  if(phase==='answered') s+=`<div class="toast" ${live?'role="status"':''}>남겼어요</div>`;
  return s;
 }
-function phone(w,h,n,tour){
- const src=SH[`${n}-${w}x${h}-${tour||'seen'}`]||'';
- return `<div class="ph" style="width:${w}px;height:${h}px"><img src="${src}" width="${w}" height="${h}" alt="공개 후 마당, ${n}명"><canvas width="${w*2}" height="${h*2}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas><div class="d"></div></div>`;
+function phone(w,h,n,extra){
+ const src=SH[`${n}-${w}x${h}-seen`]||'';
+ return `<div class="ph" data-n="${n}" style="width:${w}px;height:${h}px"><img src="${src}" width="${w}" height="${h}" alt="공개 후 마당, ${n}명"><canvas width="${w*2}" height="${h*2}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas><div class="d"></div></div>`;
 }
-function set(el,o,phase,t,live){
- const w=el.offsetWidth||parseInt(el.style.width), h=parseInt(el.style.height);
+function set(el,o,phase,t,live,opt={}){
+ const w=parseInt(el.style.width), h=parseInt(el.style.height); opt={...opt,n:+el.dataset.n};
  const g=el.querySelector('canvas').getContext('2d'); g.setTransform(2,0,0,2,0,0); g.imageSmoothingEnabled=false;
- paint(g,o,parseInt(el.style.width),h,phase,t);
- const d=el.querySelector('.d'), html=dom(o,parseInt(el.style.width),h,phase,t,live);
+ paint(g,o,w,h,phase,t,opt.n);
+ const d=el.querySelector('.d'), html=dom(o,w,h,phase,t,live,opt);
  if(d._h!==html){d.innerHTML=html;d._h=html}
+}
+function fig(root,o,w,h,n,phase,t,cap,opt){
+ root.insertAdjacentHTML('beforeend',`<figure><div class="mini">${phone(w,h,n)}</div><figcaption>${cap}</figcaption></figure>`);
+ set(root.lastElementChild.querySelector('.ph'),o,phase,t,false,opt);
 }
 
 /* 눌러 보기 */
 const reduced=()=>document.getElementById('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
 function demo(o,title){
  const wrap=document.createElement('section');
- wrap.innerHTML=`<h3>${title}</h3><div class="ctl"><button data-b="arrive">도착 다시 보기</button><button data-b="answered">답한 마당</button><button data-b="closed">닫고 다시 온 마당</button></div>${phone(390,844,8)}`;
- const el=wrap.querySelector('.ph'); let phase='closed',start=0,raf=0;
+ wrap.innerHTML=`<h3>${title}</h3><div class="ctl"><button data-b="arrive">도착 다시 보기</button><button data-b="closed">다시 온 마당</button></div>${phone(390,844,8)}`;
+ const el=wrap.querySelector('.ph'); let phase='closed',start=0,raf=0,back='closed';
  const next={arrive:'new',press:'paper',send:'answered'};
+ const show=()=>{set(el,o,phase,0,true);if(phase==='paper')el.querySelector('.x')?.focus()};
  function go(p){
   cancelAnimationFrame(raf); phase=p;
   if(DUR[o][p]&&!reduced()){start=performance.now();tick()}
-  else{if(DUR[o][p])phase=next[p];set(el,o,phase,0,true);if(phase==='paper')el.querySelector('.x')?.focus()}
+  else{if(DUR[o][p])phase=next[p];show()}
  }
  function tick(){
   const t=Math.floor((performance.now()-start)/62)*62;          // 초당 16장: 칸 움직임
-  if(t>=DUR[o][phase]){phase=next[phase];set(el,o,phase,0,true);if(phase==='paper')el.querySelector('.x')?.focus();return}
+  if(t>=DUR[o][phase]){phase=next[phase];show();return}
   set(el,o,phase,t,true); raf=requestAnimationFrame(tick);
  }
  wrap.addEventListener('click',e=>{
   const b=e.target.closest('[data-b]'); if(b){go(b.dataset.b);return}
   const a=e.target.closest('[data-do]'); if(!a)return;
-  if(a.dataset.do==='open') go('press');
+  if(a.dataset.do==='open'){ if(phase==='answered') return; go('press') }
   if(a.dataset.do==='close') go('closed');
   if(a.dataset.do==='send') go('send');
  });
  document.getElementById('live').append(wrap);
  go('closed');
- return {arrive:()=>go('arrive')};
+ return {arrive:()=>go('arrive'),redraw:()=>{el.querySelector('.d')._h='';if(!DUR[o][phase])show()}};
 }
-const demos=[demo('A','안 A: 우체통'),demo('B','안 B: 눈 위의 봉투')];
+const demos=[demo('B','봉투안'),demo('A','우체통안')];
+document.querySelectorAll('[name=copy]').forEach(r=>r.addEventListener('change',()=>{LIVECOPY=r.value;demos.forEach(d=>d.redraw())}));
 new IntersectionObserver((es,ob)=>{if(es[0].isIntersecting){demos.forEach(d=>d.arrive());ob.disconnect()}},{threshold:.3}).observe(document.getElementById('live'));
 
-/* 상태 일곱 */
-const STATES={A:[
- ['closed',0,'1. 도착 전. 깃발 내림, 말풍선 없음'],['new',0,'2. 도착함. 깃발 올림, "쪽지가 왔어요"'],['press',620,'3. 누름. 문이 열리고 봉투가 튀어나옴'],['paper',0,'4. 편지지로 이어짐'],['answered',0,'5. 답한 뒤. 깃발 내림, 토스트 한 번'],['closed',0,'6. 답하지 않고 닫음. 5와 같은 모양'],['closed',0,'7. 다음에 온 마당. 우체통을 누르면 편지지(답했으면 내 답)']],
-B:[
- ['before',0,'1. 도착 전. 아무것도 없음'],['new',0,'2. 도착함. "열어보세요"'],['press',600,'3. 누름. 봉투가 뛰어올라 열림'],['paper',0,'4. 편지지로 이어짐'],['answered',0,'5. 답한 뒤. 별로 날아가 사라짐'],['closed',0,'6. 답하지 않고 닫음. 글 없이 봉투만 남음'],['closed',0,'7. 다음에 온 마당. 답 안 했으면 봉투, 답했으면 없음']]};
-for(const o of ['A','B']){
+/* 상태 */
+const STATES={
+B:[['before',0,'1. 도착 전. 답 목록을 아직 모르거나 못 받았을 때도 이 모습'],['new',0,'2. 도착한 순간'],['press',700,'3. 누름. 봉투가 뛰어올라 열림'],['paper',0,'4. 편지지로 이어짐'],['answered',0,'5. 남긴 뒤. 별이 되어 없어짐. 초점은 트리'],['closed',0,'6. 답하지 않고 닫음. 봉투가 남음'],['closed',0,'7. 다시 온 마당. 날아오지 않고 놓여 있음. 답을 지운 뒤에도 이 모습']],
+A:[['before',0,'1. 도착 전(답 목록을 모를 때도). 깃발 내림'],['new',0,'2. 도착한 순간. 깃발 올림'],['press',700,'3. 누름'],['paper',0,'4. 편지지'],['answered',0,'5. 남긴 뒤. 우체통은 남고 "공개일 질문"과 질문 글'],['closed',0,'6. 답하지 않고 닫음'],['closed',0,'7. 다시 온 마당. 답을 지운 뒤에도 이 모습']]};
+for(const o of ['B','A']){
  const root=document.getElementById('s'+o.toLowerCase());
- const row=(title,w,h,n,list)=>{root.insertAdjacentHTML('beforeend',`<h3>${title}</h3><div class="row"></div>`);const r=root.lastElementChild;
-  list.forEach(([p,t,c])=>{r.insertAdjacentHTML('beforeend',`<figure><div class="mini">${phone(w,h,n)}</div><figcaption>${c}</figcaption></figure>`);set(r.lastElementChild.querySelector('.ph'),o,p,t,false)})};
- row('390×844, 8명',390,844,8,STATES[o]);
- row('360×600, 8명',360,600,8,[STATES[o][1],STATES[o][5]]);
- row('360×600, 40명 (31명 이상 마당은 다른 시안에서 다시 그리는 중)',360,600,40,[STATES[o][1],STATES[o][5]]);
+ root.innerHTML='<div class="row"></div>';
+ STATES[o].forEach(([p,t,c])=>fig(root.firstChild,o,390,844,8,p,t,c));
 }
+for(const [n,label] of [[8,'15명 이하 (8명)'],[22,'16–30명 (22명)'],[40,'31명 이상 (40명)']]){
+ const root=document.getElementById('crowd');root.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);const r=root.lastElementChild;
+ for(const [w,h] of [[390,844],[360,600]]){
+  fig(r,'B',w,h,n,'closed',0,`봉투안 ${w}×${h}`);fig(r,'A',w,h,n,'closed',0,`우체통안 ${w}×${h}`);
+ }
+}
+for(const [k,label] of [['owner','대표 안'],['one','한 문장'],['two','둘로 나눔']]){
+ const root=document.getElementById('copy');root.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);const r=root.lastElementChild;
+ fig(r,'B',360,600,8,'new',0,'도착한 순간',{copy:k});fig(r,'B',360,600,8,'closed',0,'다시 온 날',{copy:k});
+}
+const dis=document.getElementById('dis');
+fig(dis,'B',360,600,8,'closed',0,'치우는 단추 없음(권함)');fig(dis,'B',360,600,8,'closed',0,'치우는 단추 있음. × 누르는 자리 48',{x:true});
+const still=document.getElementById('still');
+fig(still,'B',390,844,8,'closed',0,'390×844, 8명');fig(still,'B',360,600,22,'closed',0,'360×600, 22명');fig(still,'B',390,844,40,'closed',0,'390×844, 40명');
 
 const tr=(a,h)=>'<tr>'+a.map(c=>h?`<th scope="col">${c}</th>`:`<td>${c}</td>`).join('')+'</tr>';
-document.getElementById('time').innerHTML=tr(['때(초)','A 우체통','재미를 만드는 것'],1)+[
- ['0.0–0.5','오른쪽 하늘에 작은 반짝임','예고'],['0.35–1.5','파랑새가 봉투를 물고 물결치며 날아옴. 날갯짓 두 장','기다림'],['1.5–1.8','우체통 위에 떠서 멈춤','멈춤'],['1.8–2.1','봉투가 빨라지며 떨어짐','무게'],['2.1–2.5','우체통이 눌렸다 튐, 눈가루. 새는 날아감','무게, 반응'],['2.45–2.7','깃발이 튀어 올랐다 제자리','반응'],['2.75','"쪽지가 왔어요"가 톡 나옴. 끝. 더 움직이지 않음','말은 마지막에']].map(r=>tr(r)).join('')
- +tr(['누름 1.4','눌림, 문 열림, 봉투가 호를 그리며 커짐, 입이 열리고 종이가 올라와 편지지가 됨',''])
- +tr(['남기기 1.5','종이가 들어가고 입이 닫힘, 빨간 소인, 우체통으로 들어가 문이 닫힘, 눈가루',''])
- +tr(['B 도착 2.6','위에서 낙엽처럼 흔들리며 내려와 눈에 푹, 눈가루, 한 번 튀고 "열어보세요"','']);
+document.getElementById('time').innerHTML=tr(['때(초)','움직임','재미를 만드는 것'],1)+[
+ ['0.0–0.5','오른쪽 하늘에 작은 반짝임','예고'],['0.35–1.5','파랑새가 봉투를 물고 물결치며 날아옴. 날갯짓 두 장','기다림'],['1.5–1.8','자리 위에 떠서 멈춤','멈춤'],['1.8–2.1','봉투가 빨라지며 떨어짐','무게'],['2.1–2.7','눈에 눌렸다 한 번 튐, 눈가루. 새는 날아감','무게, 반응'],['2.75','말풍선이 톡 나옴. 끝. 더 움직이지 않음','말은 마지막에'],['누름 1.3','눌림, 호를 그리며 커짐, 입이 열리고 종이가 올라와 편지지가 됨',''],['남기기 성공 1.6','종이가 들어가고 입이 닫힘, 빨간 소인, 별이 되어 하늘로. 실패하면 움직이지 않음','']].map(r=>tr(r)).join('');
 
 document.getElementById('bub').innerHTML=[[390,844],[360,600]].map(([w,h])=>['ta','tb'].map(k=>`<figure>${phone(w,h,8)}<figcaption>${k==='ta'?'가. 글 14. 건너뛰기는 왼쪽 끝, 다음은 오른쪽 끝':'나. 글 16 그대로. 다음을 한 줄 가득, 건너뛰기는 그 아래'} (${w}×${h})</figcaption></figure>`).join('')).join('');
-[...document.querySelectorAll('#bub .ph')].forEach((el,i)=>{const k=i%2?'tb':'ta';set(el,'A','new',0,false);el.querySelector('.d').innerHTML=`<div class="tbub ${k}"><p>트리를 누르면<br>모두의 답을 볼 수 있어요</p><div class="foot">${k==='ta'?'<button class="skip"><span>건너뛰기</span></button><button class="go"><span>다음</span></button>':'<button class="go"><span>다음</span></button><button class="skip"><span>건너뛰기</span></button>'}</div></div>`});
+[...document.querySelectorAll('#bub .ph')].forEach((el,i)=>{const k=i%2?'tb':'ta';set(el,'B','closed',0,false);el.querySelector('.d')._h='';el.querySelector('.d').innerHTML=`<div class="tbub ${k}"><p>트리를 누르면<br>모두의 답을 볼 수 있어요</p><div class="foot">${k==='ta'?'<button class="skip"><span>건너뛰기</span></button><button class="go"><span>다음</span></button>':'<button class="go"><span>다음</span></button><button class="skip"><span>건너뛰기</span></button>'}</div></div>`});
 
-document.getElementById('rules').innerHTML=tr(['지금 규칙','A로 바꾸면'],1)+[
- ['10-9 늘 있는 줄. 마당 아래 칸. 장면이 그만큼 낮아짐','줄과 칸을 없앰. 마당 위의 우체통. 장면 높이는 지금 그대로. #904의 낮추는 코드와 시험 되돌림'],
- ['10-9 닫기 없음, "새" 없음, 답해도 같은 모양','우체통은 늘 같음. 깃발과 말풍선은 처음 열기 전까지만. 답 여부로 모양이 갈리지 않음'],
- ['10-9 누르면 편지지(내 답이 있으면 내 답 읽기)','그대로'],
- ['10-9 있는 때(공개 후, 함께한 사람이나 주인, 질문 있음, 답 받는 시즌)','그대로. 아니면 우체통도 없음'],
- ['10-9 저장하지 않음','"한 번 열었음"을 기기에 저장해야 함(새 저장). 다른 기기에서는 한 번 더 뜸'],
- ['10-3 도착은 첫 연출 뒤 마당에서만, 한 번','권함: 처음 열기 전이면 다시 왔을 때 새 없이 깃발과 말풍선만. 새가 오는 것은 첫 방문 한 번'],
- ['10-10 1/8 전에 줄만 먼저, 도착 없음','우체통, 깃발, 말풍선, 편지지만 먼저. 새와 봉투 움직임은 뒤. 다만 움직임 코드가 작으면 함께']].map(r=>tr(r)).join('');
+document.getElementById('rules').innerHTML=tr(['지금 규칙','봉투안으로 바꾸면'],1)+[
+ ['10-9 늘 있는 줄, 마당 아래 칸, 장면이 그만큼 낮아짐','줄과 칸을 없앰. 눈 위 봉투가 장면에 겹침. 장면 높이는 지금 그대로. #904의 낮추는 코드와 시험 되돌림'],
+ ['10-9 답해도 같은 모양','내 답이 없을 때만 있음. 남기기 성공 뒤 없어짐. 내 답 다시 보기는 트리 → 질문 목록'],
+ ['10-9 누르면 편지지','그대로'],
+ ['10-9 있는 때','그대로에 "첫 질문의 내 답이 없음", "답 목록을 받음"을 더함'],
+ ['10-9 남긴 뒤 초점이 줄로','초점은 트리로. 토스트 "남겼어요"는 그대로'],
+ ['10-9 저장하지 않음','그대로(치우는 단추를 안 두면). 도착 순간인지는 이미 있는 "첫 공개 방문"으로 가름'],
+ ['10-3 도착은 첫 연출 뒤 마당에서 한 번','그대로. 둘째 방문부터는 놓인 모습과 "있어요" 말'],
+ ['10-10 1/8 전에 줄만 먼저','놓인 봉투와 편지지만 먼저. 새와 열기·남기기 움직임은 뒤']].map(r=>tr(r)).join('');
 
 document.getElementById('ref').innerHTML=tr(['본 것','실제로 본 것','가져온 것'],1)+[
  ['<a href="https://toss.tech/article/interaction">토스 기술 블로그: 인터랙션</a> (글)','누르면 눌려 반응함. 움직임은 값이 있을 때만','누름에 눌림으로 답함. 도착은 한 번'],
