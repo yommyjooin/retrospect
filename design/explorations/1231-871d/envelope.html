@@ -49,7 +49,7 @@ button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 <div class="row" id="states"></div>
 
 <h2>3) 튕기는 모양</h2>
-<p>답하기 전에는 두 번 크게(눌림, 3칸, 눌림, 1칸) 4초마다, 남긴 뒤에는 1칸 한 번만 15초마다 뜁니다. 말풍선은 가만히 있습니다. 정지 단추를 누르거나 움직임 줄이기를 켜면 쉼 모양으로 섭니다. 그래도 깃발과 말풍선은 보입니다.</p>
+<p>답하기 전에는 두 번 크게(눌림, 3칸, 눌림, 1칸) 12초마다, 남긴 뒤에는 1칸 한 번만 24초마다 뜁니다. 말풍선은 가만히 있습니다. 정지 단추를 누르거나 움직임 줄이기를 켜면 쉼 모양으로 섭니다. 그래도 깃발과 말풍선은 보입니다.</p>
 <div id="frames"></div>
 
 <h2>4) 사람이 많을 때</h2>
@@ -106,7 +106,7 @@ function box(g,P,state,pose=0,flag){
  const f=flag||(state==='new'?FLAG_UP:FLAG_DOWN); put(g,f.a,x+f.x*c,y+(f.y+off)*c,c);
 }
 /* 튕김: mailbox-values.md 7절 */
-const HOP={new:{first:800,every:4000,steps:[['s',120],[-2,80],[-3,120],[-2,80],['s',120],[0,80],[-1,100]]},answered:{first:6000,every:15000,steps:[[-1,120]]}};
+const HOP={new:{first:1000,every:12000,steps:[['s',120],[-2,80],[-3,120],[-2,80],['s',120],[0,80],[-1,100]]},answered:{first:12000,every:24000,steps:[[-1,120]]}};
 function poseAt(state,t){
  const h=HOP[state]; if(!h||t<h.first) return 0;
  let r=(t-h.first)%h.every; for(const [p,d] of h.steps){if(r<d) return p; r-=d} return 0;
@@ -191,15 +191,15 @@ demo(false,'추천: 깃발과 튕김'); demo(true,'비교: "열어보기" 글');
 document.getElementById('stop').addEventListener('click',e=>{stopped=!stopped;e.target.setAttribute('aria-pressed',stopped);e.target.textContent=stopped?'마당 재생':'마당 정지'});
 
 const st=document.getElementById('states');
-fig(st,{state:'none',cap:'1. 도착 전(답 목록을 아직 못 받았을 때도). 우체통 없음'});
+fig(st,{state:'none',cap:'1. 도착 전. 만들 때는 깃발 없는 빈 우체통이 먼저 섬'});
 fig(st,{cap:'2. 답하기 전. 깃발 올림, "새 질문이 있어요"'});
 fig(st,{pose:'s',cap:'3. 누르는 동안 눌림 모양. 떼면 바로 편지지'});
 st.insertAdjacentHTML('beforeend','<figure><div class="mini"><div class="ph" style="width:390px;height:844px"><img src="'+(SH['writer-390x844']||'')+'" width="390" height="844" alt="전체 화면 편지지"></div></div><figcaption>4. 전체 화면 편지지(종이 글쓰기)</figcaption></figure>');
 fig(st,{state:'answered',cap:'5. 남긴 뒤. 깃발 내림, 편지가 입구에, 글 없음'});
-fig(st,{state:'answered',cap:'6. 다시 온 마당. 5와 같음. 누르면 내 답 읽기(planner 확정 대기). 답을 지우면 2로 돌아감'});
+fig(st,{state:'answered',cap:'6. 다시 온 마당. 5와 같음. 누르면 내 답 읽기. 답을 지우면 2로 돌아감'});
 
 const fr=document.getElementById('frames');
-for(const [state,label] of [['new','답하기 전 (4초마다)'],['answered','남긴 뒤 (15초마다)']]){
+for(const [state,label] of [['new','답하기 전 (12초마다)'],['answered','남긴 뒤 (24초마다)']]){
  const steps=[[0,'쉼'],...HOP[state].steps.map(([p,d])=>[p,(p==='s'?'눌림':p===0?'바닥':'위로 '+-p+'칸')+' '+d+'ms'])];
  fr.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);
  for(const [p,cap] of steps){
