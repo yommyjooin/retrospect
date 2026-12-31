@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>#871 쪽지 도착, 우체통, 안내 말풍선</title>
+<title>#871 마당 우체통</title>
 <style>
 :root{--paper:#FFFDF6;--paper2:#F1EEE4;--ink:#141414;--meta:#565C66;--hair:#D9D4C7;--gold:#F5C842;--red:#D7263D;--link:#1F5FA8;--cta:#FF8A1F;
 --f:"Gothic A1","Noto Sans KR",system-ui,sans-serif}
@@ -23,315 +23,207 @@ button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .ph>img,.ph>canvas{position:absolute;left:0;top:0;display:block}
 .ph>canvas{image-rendering:pixelated;pointer-events:none}
 .hit{position:absolute;min-width:48px;min-height:48px}
- .tag{position:absolute;display:flex;align-items:center;justify-content:flex-end}
-.tag>.bx{position:relative;display:flex;align-items:center;min-height:52px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);text-align:left}
-.tag .tx{display:block;padding:6px 12px;white-space:nowrap;line-height:1.45}.tag .tx b{display:block;font-size:.875rem}.tag .tx i{display:block;font-size:.8125rem;font-style:normal;color:var(--meta);text-decoration:underline;text-underline-offset:3px}
-.tag.q .tx{white-space:normal;width:168px}.tag.q .tx i{text-decoration:none}.tag.q .tx b{font-size:.875rem}.tag.q .tx i{font-size:.8125rem}
-.tag .no{width:48px;height:48px;display:grid;place-items:center;border-left:1px solid var(--hair);font-size:1.125rem;color:var(--meta)}
+ .tag{position:absolute;min-height:48px;display:flex;align-items:center;justify-content:flex-end;white-space:nowrap}
+.tag>.bx{position:relative;display:block;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);padding:6px 12px;font-size:.875rem;font-weight:700;line-height:1.4;text-align:left}
+.tag i{display:block;font-size:.8125rem;font-style:normal;font-weight:400;color:var(--meta);text-decoration:underline;text-underline-offset:3px}
 .tag>.bx::after{content:"";position:absolute;width:10px;height:10px;background:var(--paper);border-top:2px solid var(--ink);border-right:2px solid var(--ink);right:-6px;top:50%;margin-top:-5px;transform:rotate(45deg)}
-.sheet{position:absolute;inset:0;background:rgb(15 20 48/.6);display:flex;align-items:flex-end;padding:12px}
-.paper{width:100%;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);overflow:hidden}
-.air{height:6px;background:repeating-linear-gradient(90deg,var(--red) 0 12px,transparent 12px 18px,var(--link) 18px 30px,transparent 30px 36px)}
-.paper .in{padding:4px 16px 14px}
-.paper .top{display:flex;align-items:center;justify-content:space-between}
-.paper small{font-size:.8125rem;color:var(--meta)}
-.paper .x{width:48px;height:48px;margin-right:-12px;display:grid;place-items:center;font-size:1.25rem}
-.paper strong{display:block;font-size:1.125rem;line-height:1.45}
-.lines{height:140px;margin:8px 0 12px;background:repeating-linear-gradient(var(--paper) 0 27px,var(--hair) 27px 28px);font-size:1rem;line-height:28px;color:var(--meta)}
-.send{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:12px;background:var(--cta);border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink);font-weight:700;font-size:1rem}
-.toast{position:absolute;left:50%;top:104px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:999px;padding:6px 16px;font-size:.875rem;white-space:nowrap}
-figure{margin:0}figcaption{font-size:.8125rem;margin-top:4px;max-width:234px}
-.mini{zoom:.6}
-.g figcaption{max-width:390px}
-/* 안내 말풍선: 트리 아래 눈 위, 우체통 옆 */
-.tbub{position:absolute;left:12px;bottom:12px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);padding:10px 14px 6px}
+.writer{position:absolute;inset:0}.writer img{display:block}.writer button{position:absolute;min-width:48px;min-height:48px;border-radius:999px}
+.mini{zoom:.6}figure{margin:0}figcaption{font-size:.8125rem;margin-top:4px;max-width:234px}.g figcaption{max-width:390px}
+.tbub{position:absolute;left:12px;bottom:12px;width:244px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink);padding:10px 14px 6px}
 .tbub::after{content:"";position:absolute;width:12px;height:12px;background:var(--paper);border-top:2px solid var(--ink);border-left:2px solid var(--ink);left:50%;top:-8px;margin-left:-6px;transform:rotate(45deg)}
-.tbub .foot{display:flex;justify-content:space-between;align-items:center}
-.tbub .go,.tbub .skip{min-height:48px;display:flex;align-items:center;justify-content:center;min-width:48px;white-space:nowrap;font-size:.875rem}
-.tbub .go span{display:flex;align-items:center;justify-content:center;height:36px;padding:0 20px;border-radius:12px;background:var(--ink);color:var(--paper);font-weight:700}
+.tbub p{font-size:.875rem;line-height:1.6}.tbub .foot{display:flex;justify-content:space-between;align-items:center}
+.tbub button{min-height:48px;min-width:48px;display:flex;align-items:center;justify-content:center;font-size:.875rem;white-space:nowrap}
+.tbub .go span{display:flex;align-items:center;height:36px;padding:0 20px;border-radius:12px;background:var(--ink);color:var(--paper);font-weight:700}
 .tbub .skip span{color:var(--meta);text-decoration:underline;text-underline-offset:3px}
-.ta{width:244px}.ta p{font-size:.875rem;line-height:1.6}
-.tb{width:244px}.tb p{font-size:1rem;line-height:1.6}.tb .foot{flex-direction:column}.tb .go{align-self:stretch}.tb .go span{width:100%}.tb .skip{margin-top:-4px}
 @media(max-width:430px){.ph{margin-left:-16px}.mini .ph{margin-left:0}}
 </style></head><body><main>
-<h1>#871 쪽지가 오고, 열어서 답하는 마당</h1>
-<p>대표 답(12-31)과 규칙 뼈대(planner 추천, 대표 확정 전)에 맞춰 그렸습니다. 쪽지는 첫 공개일 질문에 내 답이 없을 때만 있고, 남기면 없어집니다. 마당 그림은 실제 앱(main)을 가짜 API로 찍은 것에 픽셀 물건과 말풍선만 얹었습니다. 편지지는 앱 화면을 간단히 그린 것입니다.</p>
+<h1>#871 마당 우체통</h1>
+<p>대표 결정(12-31)대로 우체통 하나로 정리했습니다. 문구는 "새 질문이 있어요", 남긴 뒤에는 글 없이 편지만 보입니다. 치우는 단추는 없습니다. 마당과 편지지는 실제 앱을 가짜 API로 찍은 그림입니다. 구현 값은 같은 폴더의 mailbox-values.md에 있습니다.</p>
 
-<h2>1) 눌러 보기: 도착, 열기, 남기기, 닫기</h2>
-<p>움직임은 칸 단위(4px)입니다. 도착 중에 눌러도 바로 열립니다. 움직임 줄이기에서는 새와 떨어짐 없이 바로 놓인 모습과 말이 나옵니다.</p>
-<div class="ctl" role="radiogroup" aria-label="문구"><label><input type="radio" name="copy" value="owner" checked>대표 안</label><label><input type="radio" name="copy" value="one">한 문장</label><label><input type="radio" name="copy" value="two">둘로 나눔</label><label><input type="checkbox" id="rm">움직임 줄이기</label></div>
+<h2>1) 눌러 보기 <span class="rec">왼쪽 추천: "열어보기" 글 없음</span></h2>
+<p>우체통이나 말풍선을 누르면 전체 화면 편지지가 열립니다. 남기기를 누르면 깃발이 내려가고 편지가 입구에 남습니다. 오른쪽은 "열어보기" 글이 있는 비교안입니다.</p>
+<div class="ctl"><button id="stop" aria-pressed="false">마당 정지</button><label><input type="checkbox" id="rm">움직임 줄이기</label></div>
 <div class="row" id="live"></div>
 
-<h2>2) 봉투안: 눈 위의 봉투 <span class="rec">추천</span></h2>
-<div id="sb"></div>
-<h2>3) 우체통안: 답한 뒤에도 남음</h2>
-<div id="sa"></div>
+<h2>2) 상태</h2>
+<div class="row" id="states"></div>
 
-<h2>4) 사람이 많을 때: 15명 이하, 16–30명, 31명 이상</h2>
-<p>쪽지는 장면 위에 겹칩니다(장면을 낮추지 않음). 31명 이상은 지금 앱 모습이고, 다른 시안(crowd-end)에서 다시 그리는 중입니다. 토끼는 걸어 다니므로 잠깐 겹칠 수 있고, 누름은 쪽지가 받습니다.</p>
+<h2>3) 튕기는 모양</h2>
+<p>답하기 전에는 두 번 크게(눌림, 3칸, 눌림, 1칸) 4초마다, 남긴 뒤에는 1칸 한 번만 15초마다 뜁니다. 말풍선은 가만히 있습니다. 정지 단추를 누르거나 움직임 줄이기를 켜면 쉼 모양으로 섭니다. 그래도 깃발과 말풍선은 보입니다.</p>
+<div id="frames"></div>
+
+<h2>4) 사람이 많을 때</h2>
+<p>31명 이상(눈길에 사람이 서는 모양)만 우체통이 8칸 아래로 갑니다. 팻말, 내 발밑 고리, 얼굴을 가리지 않습니다.</p>
 <div id="crowd"></div>
 
-<h2>5) 문구 세 가지</h2>
-<p>왼쪽은 도착한 순간, 오른쪽은 다시 온 날입니다.</p>
-<div id="copy"></div>
+<h2>5) 편지지 (앱의 종이 글쓰기 그대로)</h2>
+<div class="row" id="writer"></div>
 
-<h2>6) 치우는 단추가 있을 때와 없을 때</h2>
-<p>대표에게 물을 것입니다. 있으면 답하지 않을 사람이 치울 수 있지만, 치운 것을 기기나 서버에 저장해야 하고 다시 부를 길이 필요합니다. 없으면 답할 때까지 놓여 있습니다. 권함은 없는 쪽입니다.</p>
-<div class="row" id="dis"></div>
+<h2>6) 공개 전 마당에 설 때 (#910, 자리만)</h2>
+<p>공개 전에는 눈길 앞줄에 사람이 서 있어서 늘 아래 자리(96줄)를 씁니다. 말과 규칙은 #910에서 정합니다.</p>
+<div class="row" id="pre"></div>
 
-<h2>7) 첫 배포(1/8 19:00 전): 움직임 없이 놓인 봉투</h2>
-<p>늘 "다시 온 날" 말을 씁니다. 새로 저장할 것이 없습니다. 눈 그림자를 깔아 떠 있는 단추처럼 보이지 않게 했습니다.</p>
-<div class="row" id="still"></div>
-
-<h2>8) 도착 움직임의 차례 (봉투안)</h2>
-<table id="time"></table>
-
-<h2>9) 처음 안내 말풍선</h2>
-<p>지금 말풍선은 좁아서 단추 둘이 붙고, 360×600에서는 얼굴 하나를 가립니다. 새 안은 둘 다 트리 아래 눈 위에 폭 244로 둡니다. 첫 안내 동안만 선물을 가립니다. 나는 360×600에서 꼬리가 맨 아래 얼굴에 닿습니다. 안내가 떠 있는 동안 쪽지의 말은 숨깁니다. 누르는 자리 48, 단추 높이 36, 단추 글 14(#880).</p>
+<h2>7) 첫 안내 말풍선과 함께 (대표 결정: 가)</h2>
+<p>둘러보기가 떠 있는 동안 우체통의 말풍선은 숨기고 깃발만 둡니다.</p>
 <div class="row g" id="bub"></div>
 
-<h2>10) 추천과 바뀌는 규칙</h2>
-<p><span class="rec">추천 봉투안 + 말풍선 가</span></p>
-<ul>
-<li>답하면 없어집니다. 대표 말 "답하면 닫히거나"와 그대로 맞습니다.</li>
-<li>우체통안은 답한 뒤에도 물건이 남아 늘 떠 있는 것처럼 보일 수 있습니다.</li>
-<li>첫 배포에 봉투만 놓고, 새가 물어다 주는 움직임은 뒤에 그대로 얹으면 됩니다.</li>
-<li>가장 센 반대: 눈 위에 봉투만 있으면 우체통보다 뜻이 덜 분명합니다. 그래서 말풍선을 늘 함께 둡니다.</li>
-</ul>
-<table id="rules"></table>
+<h2>8) 도착 움직임 (뒤 조각)</h2>
+<p>파랑새가 편지를 물고 와 입구에 넣습니다. 첫 배포에는 없습니다. 눌러 보기의 "도착 다시 보기"로 봅니다.</p>
+<table id="time"></table>
 
-<h2>11) 조사: 무엇이 재미를 만드나</h2>
+<h2>9) 조사</h2>
 <table id="ref"></table>
-<p>가져온 것: 예고(작은 반짝임, 새가 화면 밖에서 옴), 멈춤(자리 위에서 0.3초), 무게(떨어짐이 빨라지고 눌림, 눈가루), 반응(튀어 오름, 말풍선). 피한 것: 점, 숫자, 계속 반짝이며 부르는 표시, 앞을 막는 창.</p>
-<p>못 본 것: 토스의 선물·편지 도착 화면(글과 문서만 읽음), 게임의 움직임 영상(소개 그림만 봄), 동물의 숲 화면(글로만 읽음), 실제 휴대폰에서의 속도.</p>
+<p>못 본 것: 토스의 선물·편지 도착 화면(글과 문서만 읽음), 게임의 움직임 영상(소개 그림만 봄), 실제 휴대폰에서의 속도.</p>
 </main>
 <script src="envelope-shots.js"></script>
 <script>
 const SH=window.SHOTS||{};
-const C=4;                         // 칸 한 변(CSS px)
-const col={K:'#141414',R:'#D7263D',D:'#8E1A2A',W:'#FFFFFF',S:'#C0C4E8',Y:'#F5C842',P:'#6B4126',p:'#FFFDF6',B:'#3E6FB5',b:'#8FB8EC',O:'#FF8A1F',G:'#D9D4C7'};
-const BOX=[
-'....WWWWWW....','..WWWWWWWWWW..','.KWWWWWWWWWWK.','.KRRRRRRRRRRK.','KRRRRRRRRRRRRK','KRRKKKKKKKKRRK','KRRRRRRRRRRRRK',
-'KRRRppppppRRRK','KRRRpKppKpRRRK','KRRRppKKppRRRK','KRRRppppppRRRK','KRRRRRRRRRRRRK','KDDDDDDDDDDDDK','.KKKKKKKKKKKK.',
-'.....KPPK.....','.....KPPK.....','.....KPPK.....','.....KPPK.....','.....KPPK.....','...WWKPPKWW...','.WWWWWWWWWWWW.','..SSSSSSSSSS..'];
-const BOXOPEN=BOX.map((r,i)=>i>=6&&i<=11?(i===6?'KRKKKKKKKKKKRK':'KRKDDDDDDDDKRK'):i===12?'KRRRRRRRRRRRRK':r);
-const ENV=['KKKKKKKKKKKKKKKK','KKppppppppppppKK','KpKppppppppppKpK','KppKppppppppKppK','KpppKppppppKpppK','KppppKKppKKppppK','KpppppppKKpppppK','KppppppRRppppppK','KppppppRRppppppK','KppppppppppppppK','KKKKKKKKKKKKKKKK'];
-const ENVOPEN=['.......KK.......','.....KKppKK.....','...KKppppppKK...','.KKppppppppppKK.','KKKKKKKKKKKKKKKK','KpKppppppppppKpK','KppKKppppppKKppK','KppppKKppKKppppK','KppppppKKppppppK','KppppppppppppppK','KppppppppppppppK','KKKKKKKKKKKKKKKK'];
-const NOTE=['KKKKKKKKKK','KppppppppK','KpGGGGGGpK','KppppppppK','KpGGGGGGpK','KppppppppK','KpGGGGpppK','KppppppppK','KKKKKKKKKK'];
-const BIRD=[
-['....KK........','...KBBK.......','...KBBBK......','....KBBBKKKK..','..KKKBBBBBBBK.','KKBBBBBBBBKBKO','.KKBbbbbbBBBKK','...KbbbbbbbK..','....KKKKKKK...','..............'],
-['..............','..............','..............','.......KKKKK..','..KKKKBBBBBBK.','KKBBBBBBBBKBKO','.KKBBBBBbbBBKK','...KBBBbbbbK..','...KBBBKKKK...','....KBBK......']];
-function spr(g,a,x,y,s=1){const c=C*s;x=Math.round(x/2)*2;y=Math.round(y/2)*2;a.forEach((r,j)=>{for(let i=0;i<r.length;i++){const k=r[i];if(k!=='.'){g.fillStyle=col[k];g.fillRect(x+i*c,y+j*c,c+.3,c+.3)}}})}
-const px=(g,x,y,k,n=1)=>{g.fillStyle=col[k];g.fillRect(Math.round(x/C)*C,Math.round(y/C)*C,C*n,C*n)};
-function flag(g,bx,by,f){ // f 0 내림, 1 중간, 2 올림, 3 넘침
- const x=bx+14*C,y=by+9*C;
- g.fillStyle=col.K;g.fillRect(x-C,y,C*2,C*2);
- if(f===0){g.fillStyle=col.K;g.fillRect(x,y,C,C*6);g.fillStyle=col.Y;g.fillRect(x,y+C*3,C*2,C*3)}
- else if(f===1){for(let i=0;i<5;i++)px(g,x+i*C*.7,y-i*C*.7,'K');g.fillStyle=col.Y;g.fillRect(x+C*2,y-C*4,C*3,C*2)}
- else{const h=f===3?8:7;g.fillStyle=col.K;g.fillRect(x,y-h*C,C,h*C);g.fillStyle=col.K;g.fillRect(x+C,y-h*C,C*4,C*4);g.fillStyle=col.Y;g.fillRect(x+C,y-h*C+C,C*3,C*2)}
+const PAL={K:'#141414',R:'#D7263D',D:'#8E1A2A',W:'#FFFFFF',Y:'#F5C842',P:'#6B4126',p:'#FFFDF6',S:'#C0C4E8',B:'#3E6FB5',b:'#8FB8EC',O:'#FF8A1F'};
+const BOX=['...WWWWW...','.WWWWWWWWW.','.KWWWWWWWK.','KRRRRRRRRRK','KRRRRRRRRRK','KRKKKKKKKRK','KRRRRRRRRRK','KRRRRRRRRRK','KRRRRRRRRRK','KDDDDDDDDDK','.KKKKKKKKK.','....KPK....','....KPK....','....KPK....','..WWKPKWW..','.SSSSSSSSS.'];
+const FLAG_UP={x:11,y:1,a:['KKKK','KYYK','KYYK','KKKK','K...','K...','K...']};
+const FLAG_MID={x:11,y:5,a:['..KK','.KYY','K.KK','K...']};
+const FLAG_DOWN={x:11,y:7,a:['K..','K..','YY.','YY.','KK.']};
+const LETTER={x:2,y:1,a:['KKKKKKK','KpppppK','KppRppK','KpppppK']};
+const BIRD=[['....KK........','...KBBK.......','...KBBBK......','....KBBBKKKK..','..KKKBBBBBBBK.','KKBBBBBBBBKBKO','.KKBbbbbbBBBKK','...KbbbbbbbK..','....KKKKKKK...'],['..............','..............','..............','.......KKKKK..','..KKKKBBBBBBK.','KKBBBBBBBBKBKO','.KKBBBBBbbBBKK','...KBBBbbbbK..','...KBBBKKKK...']];
+const put=(g,a,x,y,c)=>a.forEach((r,j)=>{for(let i=0;i<r.length;i++){const k=r[i];if(k!=='.'){g.fillStyle=PAL[k];g.fillRect(x+i*c,y+j*c,c,c)}}});
+
+/* 자리: mailbox-values.md 3절 */
+function geom(w,h){
+ const c=[7,6,5].find(s=>62*s<=w&&56+88*s+84<=h)||4;
+ const T=Math.round(Math.max(56-8*c,Math.min(.45*h-47*c,h-84-96*c))*2)/2, L=w/2-65*c;
+ return {c,T,L};
 }
-function puff(g,x,y,k){ // 눈가루: k 0..1
- if(k<=0||k>=1)return;
- [[-1,-.3],[-.8,-.9],[-.35,-1.1],[.35,-1.1],[.8,-.9],[1,-.3],[-1.2,.1],[1.2,.1]].forEach(([dx,dy],i)=>{px(g,x+dx*k*44,y+dy*k*30+k*k*22,i%2?'S':'W',k<.6?2:1)})}
-const spark=(g,x,y,k)=>{const n=k%3;px(g,x,y,'W');if(n){px(g,x-C*n,y,'Y');px(g,x+C*n,y,'Y');px(g,x,y-C*n,'Y');px(g,x,y+C*n,'Y')}};
-const lerp=(a,b,k)=>a+(b-a)*k, cl=k=>Math.max(0,Math.min(1,k)), seg=(t,a,b)=>cl((t-a)/(b-a));
-const out=k=>1-(1-k)*(1-k);
+function place(w,h,low){const {c,T,L}=geom(w,h);const col=Math.floor((w-L)/c)-16;return {c,x:L+col*c,y:Math.min(T+(low?96:88)*c,h-16*c-4)}}
 
-/* 자리: 왼쪽 위 좌표. 31명 이상 844에서는 사람 줄 아래로 */
-function place(w,h,n){const many=n>30;
- if(h>700) return {box:{x:many?w-80:w-96,y:many?h-96:628},env:{x:many?w-88:w-104,y:many?h-80:636},star:{x:w/2,y:190}};
- return {box:{x:w-80,y:h-98},env:{x:w-92,y:h-66},star:{x:w/2,y:110}}}
-const DUR={A:{arrive:3200,press:1400,send:1500},B:{arrive:3200,press:1300,send:1600}};
-const COPY={owner:[['쪽지가 왔어요','열어 보세요'],['쪽지가 있어요','열어 보기']],
- one:[['새 질문이 있어요','열어 보기'],['새 질문이 있어요','열어 보기']],
- two:[['새 질문이 도착했어요','열어 보세요'],['질문이 하나 있어요','열어 보기']]};
-
-/* 새가 봉투를 물고 와 (tx,ty)에 떨어뜨림 */
-function bird(g,w,t,tx,ty,env){
- const ax=tx, ay=ty-70;
- if(t<500) spark(g,w-28,ty-200,Math.floor(t/90));
- if(t>=350&&t<2100){
-  const k=out(seg(t,350,1500));
-  const bx=lerp(w+20,ax,k), by=lerp(ay-170,ay,k)+(t<1500?Math.sin(k*Math.PI*3)*26*(1-k*.5):Math.floor(t/140)%2*C);
-  spr(g,BIRD[Math.floor(t/120)%2],bx-12,by-22,1.5);
-  if(t<1800) spr(g,ENV,bx,by+32,env);
-  for(let i=1;i<4&&t<1500;i++) px(g,bx+68+i*14,by+4+(i%2)*8,'W');
+/* 우체통 한 장. pose: 0 쉼, 's' 눌림, 음수는 뛴 칸 */
+function box(g,P,state,pose=0,flag){
+ const {x,y,c}=P;
+ put(g,[BOX[15]],x,y+15*c,c);
+ let body=BOX.slice(0,15), off=typeof pose==='number'?pose:0;
+ if(pose==='s'){body=body.filter((_,i)=>i!==7&&i!==12);off=2}
+ put(g,body,x,y+off*c,c);
+ if(state==='answered') put(g,LETTER.a,x+LETTER.x*c,y+(LETTER.y+off)*c,c);
+ const f=flag||(state==='new'?FLAG_UP:FLAG_DOWN); put(g,f.a,x+f.x*c,y+(f.y+off)*c,c);
+}
+/* 튕김: mailbox-values.md 7절 */
+const HOP={new:{first:800,every:4000,steps:[['s',120],[-2,80],[-3,120],[-2,80],['s',120],[0,80],[-1,100]]},answered:{first:6000,every:15000,steps:[[-1,120]]}};
+function poseAt(state,t){
+ const h=HOP[state]; if(!h||t<h.first) return 0;
+ let r=(t-h.first)%h.every; for(const [p,d] of h.steps){if(r<d) return p; r-=d} return 0;
+}
+/* 도착(뒤 조각) */
+const ARRIVE=2900;
+const seg=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a))), lerp=(a,b,k)=>a+(b-a)*k;
+function arrive(g,P,w,t){
+ const {x,y,c}=P, snap=v=>Math.round(v/2)*2;
+ const pose=t>=2100&&t<2220?'s':t>=2220&&t<2420?-2:0;
+ box(g,P,t>=2100?'answered':'none',pose,t<2250?FLAG_DOWN:t<2380?FLAG_MID:FLAG_UP);
+ if(t>=2380) { /* 놓인 뒤에는 편지가 안으로 들어간 new 모양 */ g.save(); g.globalAlpha=1; g.restore(); box(g,P,'new',0) }
+ const hx=x-2*c, hy=y-12*c;
+ if(t<500){const s=snap(w-30), v=snap(y-28*c);g.fillStyle='#fff';g.fillRect(s,v,c,c);if(Math.floor(t/100)%2){g.fillStyle='#F5C842';g.fillRect(s-c,v,c,c);g.fillRect(s+c,v,c,c);g.fillRect(s,v-c,c,c);g.fillRect(s,v+c,c,c)}}
+ if(t>=350&&t<2150){
+  const k=1-(1-seg(t,350,1500))**2;
+  const bx=snap(lerp(w+10,hx,k)), by=snap(lerp(hy-26*c,hy,k)+(t<1500?Math.sin(k*Math.PI*3)*4*c*(1-k*.5):Math.floor(t/140)%2*c));
+  put(g,BIRD[Math.floor(t/120)%2],bx,by,c);
+  if(t<1800) put(g,LETTER.a,bx+4*c,by+9*c,c);
  }
- if(t>=1800&&t<2100){const k=seg(t,1800,2100);spr(g,ENV,ax,lerp(ay+32,ty,k*k),env)}
- if(t>=2100&&t<=3100){const k=seg(t,2100,3100);spr(g,BIRD[Math.floor(t/100)%2],lerp(ax-12,w+30,k*k),lerp(ay-22,ay-170,k),1.5)}
-}
-const shadow=(g,e)=>{g.fillStyle=col.S;g.fillRect(e.x+C,e.y+44,56,C);g.fillRect(e.x+C*3,e.y+48,40,C)};
-
-/* 캔버스 한 장면 */
-function paint(g,o,w,h,phase,t,n){
- g.clearRect(0,0,w,h);
- const P=place(w,h,n);
- if(o==='A'){
-  const b=P.box; let dy=0,sq=0,f=0,open=false,peek=false;
-  if(phase==='arrive'){
-   bird(g,w,t,b.x,b.y-6,.75);
-   if(t>=2100&&t<2240) sq=1;
-   if(t>=2240&&t<2500) dy=-Math.round(Math.sin(seg(t,2240,2500)*Math.PI)*3)*C;
-   f=t<2450?0:t<2540?1:t<2660?3:2; peek=t>=2500;
-  } else if(phase==='new'||phase==='closed'){f=2;peek=true}
-  else if(phase==='press'){open=t>=200; sq=t<120?1:0; f=t<200?2:0}
-  else if(phase==='paper'){open=true}
-  else if(phase==='send'){open=t<1100; sq=t>=1100&&t<1240?1:0}
-  const rows=open?BOXOPEN:BOX;
-  const art=sq?rows.filter((_,i)=>i!==3&&i!==15):rows;
-  if(peek) spr(g,ENV,b.x+4,b.y-14,.75);                    // 쪽지 윗부분이 지붕 위로 보임
-  spr(g,art,b.x,b.y+dy+sq*C*2);
-  flag(g,b.x,b.y+dy+sq*C*2,f);
-  if(phase==='arrive') puff(g,b.x+28,b.y+8,seg(t,2100,2600));
-  if(phase==='press'&&t>=250) rise(g,w,h,t,250,b.x+2,b.y+24);
-  if(phase==='send') away(g,w,h,t,b.x-2,b.y+28,true);
-  if(phase==='send'&&t>=1240) puff(g,b.x+28,b.y+8,seg(t,1240,1500));
- } else {
-  const e=P.env;
-  if(phase==='arrive'){
-   bird(g,w,t,e.x,e.y,1);
-   if(t>=2100){const sq=t<2240, hop=t>=2300&&t<2600?-Math.round(Math.sin(seg(t,2300,2600)*Math.PI)*4)*C:0;
-    shadow(g,e); spr(g,sq?ENV.filter((_,i)=>i!==2&&i!==9):ENV,e.x,e.y+hop+(sq?C*2:0)); puff(g,e.x+32,e.y+36,seg(t,2100,2700));
-    if(t>2600&&t<3000) spark(g,e.x+60,e.y-4,Math.floor(t/90));}
-  } else if(phase==='new'||phase==='closed'){shadow(g,e);spr(g,ENV,e.x,e.y)}
-  else if(phase==='press'){
-   if(t<160){shadow(g,e);spr(g,ENV.filter((_,i)=>i!==2&&i!==9),e.x,e.y+C*2)} else rise(g,w,h,t,160,e.x,e.y);
-  } else if(phase==='send') away(g,w,h,t,P.star.x-32,P.star.y-22,false);
- }
-}
-function rise(g,w,h,t,t0,x0,y0){
- const k=out(seg(t,t0,t0+540)), s=k<.33?1:k<.7?2:3;
- const ex=lerp(x0,w/2-32*s,k), ey=lerp(y0,h*.42,k)-Math.sin(k*Math.PI)*80;
- if(t<t0+690) spr(g,ENV,ex,ey,s);
- else{const up=seg(t,t0+750,t0+1100);
-  if(up>0) spr(g,NOTE,w/2-60,lerp(h*.42+12,h*.42-90,out(up)),3);
-  spr(g,ENVOPEN,w/2-96,h*.42-12,3);}
-}
-/* 접어 넣고 소인, 우체통으로 들어가거나 별이 됨 */
-function away(g,w,h,t,tx,ty,box){
- if(t<350){spr(g,ENVOPEN,w/2-96,h*.42-12,3);spr(g,NOTE,w/2-60,lerp(h*.42-90,h*.42+12,seg(t,0,300)),3)}
- else if(t<700){spr(g,ENV,w/2-96,h*.42,3); if(t>=480){g.strokeStyle=col.R;g.lineWidth=C;g.beginPath();g.arc(w/2+56,h*.42+24,t<550?26:18,0,7);g.stroke()}}
- else if(t<(box?1100:1350)){const k=seg(t,700,box?1100:1350), s=k<.3?3:k<.65?2:1;
-  const x=lerp(w/2-96,tx,k), y=lerp(h*.42,ty,k)-(box?Math.sin(k*Math.PI)*80:0);spr(g,ENV,x,y,s);
-  if(!box) for(let i=1;i<4;i++) px(g,x+32,y+44+i*16,i%2?'Y':'W')}
- else if(!box){const d=Math.floor(t/80);spark(g,tx+32,ty+22,d);spark(g,tx+4,ty+38,d+1);spark(g,tx+60,ty+34,d+2)}
+ if(t>=1800&&t<2100){const k=seg(t,1800,2100)**2;put(g,LETTER.a,x+2*c,snap(lerp(hy+9*c,y+2*c,k)),c)}
+ if(t>=2150&&t<2800){const k=seg(t,2150,2800);put(g,BIRD[Math.floor(t/100)%2],snap(lerp(hx,w+20,k*k)),snap(lerp(hy,hy-20*c,k)),c)}
 }
 
-const Q='지금 이 답들을 읽는 기분은?';
-function sheet(live){
+const phone=(w,h,key,alt)=>`<div class="ph" style="width:${w}px;height:${h}px"><img src="${SH[key]||''}" width="${w}" height="${h}" alt="${alt}"><canvas width="${w*2}" height="${h*2}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas><div class="d"></div></div>`;
+function ctx(el){const cv=el.querySelector('canvas'),g=cv.getContext('2d');g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,cv.width,cv.height);return g}
+function tag(w,P,open,live){
  const T=live?'button':'div';
- return `<div class="sheet" ${live?'role="dialog" aria-label="공개일 질문 편지지"':''}><div class="paper"><div class="air"></div><div class="in"><div class="top"><small>공개일 질문</small><${T} class="x" data-do="close" aria-label="닫기">&#215;</${T}></div><strong>${Q}</strong><div class="lines">여기에 적어요</div><${T} class="send" data-do="send">남기기</${T}></div><div class="air"></div></div></div>`;
+ return `<${T} class="tag" ${live?'data-do="open" tabindex="-1" aria-hidden="true"':''} style="right:${w-P.x+8}px;top:${P.y+7*P.c-5}px"><span class="bx">새 질문이 있어요${open?'<i>열어보기</i>':''}</span></${T}>`;
 }
-let LIVECOPY='owner';
-/* 말풍선과 누르는 자리 */
-function dom(o,w,h,phase,t,live,opt){
- const n=opt.n, P=place(w,h,n), T=live?'button':'div'; let s='';
- const obj=o==='A'?{x:P.box.x,y:P.box.y,w:64,h:88}:{x:P.env.x,y:P.env.y-4,w:64,h:52};
- const landed=phase==='arrive'&&t>=2750;
- const has=['new','closed'].includes(phase)||landed;
- const tappable=has||phase==='arrive'||(o==='A'&&phase==='answered');
- const c=COPY[opt.copy||LIVECOPY][phase==='closed'?1:0];
- if(live&&tappable) s+=`<button class="hit" data-do="open" style="left:${obj.x}px;top:${obj.y}px;width:${obj.w}px;height:${obj.h}px" aria-label="${phase==='answered'?'공개일 질문, 내 답 보기':c[0]+'. 공개일 질문 열기'}"></button>`;
- const top=o==='A'?obj.y:obj.y;
- if(has){
-  const pop=landed&&t<2900?'transform:scale(.6);':'';
-  s+=`<div class="tag" style="right:${w-obj.x+10}px;top:${top}px;${pop}"><span class="bx"><${T} class="tx" data-do="open" ${live?'tabindex="-1" aria-hidden="true"':''}><b>${c[0]}</b><i>${c[1]}</i></${T}>${opt.x?'<span class="no" role="img" aria-label="치우기">&#215;</span>':''}</span></div>`;
- }
- if(o==='A'&&phase==='answered') s+=`<div class="tag q" style="right:${w-obj.x+10}px;top:${top}px"><span class="bx"><${T} class="tx" data-do="open"><i>공개일 질문</i><b>${Q}</b></${T}></span></div>`;
- if(phase==='paper') s+=sheet(live);
- if(phase==='answered') s+=`<div class="toast" ${live?'role="status"':''}>남겼어요</div>`;
- return s;
-}
-function phone(w,h,n,extra){
- const src=SH[`${n}-${w}x${h}-seen`]||'';
- return `<div class="ph" data-n="${n}" style="width:${w}px;height:${h}px"><img src="${src}" width="${w}" height="${h}" alt="공개 후 마당, ${n}명"><canvas width="${w*2}" height="${h*2}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas><div class="d"></div></div>`;
-}
-function set(el,o,phase,t,live,opt={}){
- const w=parseInt(el.style.width), h=parseInt(el.style.height); opt={...opt,n:+el.dataset.n};
- const g=el.querySelector('canvas').getContext('2d'); g.setTransform(2,0,0,2,0,0); g.imageSmoothingEnabled=false;
- paint(g,o,w,h,phase,t,opt.n);
- const d=el.querySelector('.d'), html=dom(o,w,h,phase,t,live,opt);
- if(d._h!==html){d.innerHTML=html;d._h=html}
-}
-function fig(root,o,w,h,n,phase,t,cap,opt){
- root.insertAdjacentHTML('beforeend',`<figure><div class="mini">${phone(w,h,n)}</div><figcaption>${cap}</figcaption></figure>`);
- set(root.lastElementChild.querySelector('.ph'),o,phase,t,false,opt);
+/* 고정 그림 */
+function fig(root,{n=8,w=390,h=844,key,state='new',pose=0,low,open,cap,hideTag,flag}){
+ key=key||`${n}-${w}x${h}-seen`;
+ root.insertAdjacentHTML('beforeend',`<figure><div class="mini">${phone(w,h,key,'마당')}</div><figcaption>${cap}</figcaption></figure>`);
+ const el=root.lastElementChild.querySelector('.ph'), P=place(w,h,low??n>30);
+ if(state!=='none'){box(ctx(el),P,state,pose,flag);if(state==='new'&&!hideTag)el.querySelector('.d').innerHTML=tag(w,P,open)}
+ return el;
 }
 
 /* 눌러 보기 */
+let stopped=false; const demos=[];
 const reduced=()=>document.getElementById('rm').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
-function demo(o,title){
+function demo(open,title){
+ const w=390,h=844,P=place(w,h,false);
  const wrap=document.createElement('section');
- wrap.innerHTML=`<h3>${title}</h3><div class="ctl"><button data-b="arrive">도착 다시 보기</button><button data-b="closed">다시 온 마당</button></div>${phone(390,844,8)}`;
- const el=wrap.querySelector('.ph'); let phase='closed',start=0,raf=0,back='closed';
- const next={arrive:'new',press:'paper',send:'answered'};
- const show=()=>{set(el,o,phase,0,true);if(phase==='paper')el.querySelector('.x')?.focus()};
- function go(p){
-  cancelAnimationFrame(raf); phase=p;
-  if(DUR[o][p]&&!reduced()){start=performance.now();tick()}
-  else{if(DUR[o][p])phase=next[p];show()}
+ wrap.innerHTML=`<h3>${title}</h3><div class="ctl"><button data-s="none">도착 전</button><button data-s="new">답하기 전</button><button data-s="answered">남긴 뒤</button><button data-s="arrive">도착 다시 보기</button></div>${phone(w,h,'8-390x844-seen','공개 후 마당, 8명')}`;
+ document.getElementById('live').append(wrap);
+ const el=wrap.querySelector('.ph'), d=el.querySelector('.d');
+ let state='new', t0=performance.now(), writing=false;
+ function dom(){
+  if(writing){d.innerHTML=`<div class="writer" role="dialog" aria-label="지금 이 답들을 읽는 기분은?"><img src="${SH['writer-390x844']||''}" width="${w}" height="${h}" alt="편지지"><button data-do="close" style="left:6px;top:4px;width:52px" aria-label="쓰지 않고 닫기"></button><button data-do="send" style="left:280px;top:4px;width:100px" aria-label="남기기"></button></div>`;return}
+  let s='';
+  if(state==='new'||state==='answered') s+=`<button class="hit" data-do="open" style="left:${P.x}px;top:${P.y}px;width:${15*P.c}px;height:${16*P.c}px" aria-label="${state==='new'?'새 질문이 있어요. 공개일 질문 열어보기':'우체통. 내 공개일 답 보기'}"></button>`;
+  if(state==='new') s+=tag(w,P,open,true);
+  d.innerHTML=s;
  }
- function tick(){
-  const t=Math.floor((performance.now()-start)/62)*62;          // 초당 16장: 칸 움직임
-  if(t>=DUR[o][phase]){phase=next[phase];show();return}
-  set(el,o,phase,t,true); raf=requestAnimationFrame(tick);
+ function go(s){state=s;writing=false;t0=performance.now();dom();if(s==='arrive'&&reduced()){state='new';dom()}}
+ let last='';
+ function frame(now){
+  let t=now-t0;
+  if(state==='arrive'&&t>=ARRIVE){state='new';t0=now;t=0;dom()}
+  const hold=stopped||reduced()||writing;
+  if(hold&&state!=='arrive') t0=now;
+  const pose=hold?0:poseAt(state,t);
+  const k=state==='arrive'?'a'+Math.floor(t/62):state+pose;
+  if(k!==last){last=k;const g=ctx(el); if(state==='arrive') arrive(g,P,w,Math.floor(t/62)*62); else if(state!=='none') box(g,P,state,pose)}
+  requestAnimationFrame(frame);
  }
  wrap.addEventListener('click',e=>{
-  const b=e.target.closest('[data-b]'); if(b){go(b.dataset.b);return}
-  const a=e.target.closest('[data-do]'); if(!a)return;
-  if(a.dataset.do==='open'){ if(phase==='answered') return; go('press') }
-  if(a.dataset.do==='close') go('closed');
-  if(a.dataset.do==='send') go('send');
+  const b=e.target.closest('[data-s]'); if(b){last='';go(b.dataset.s);return}
+  const a=e.target.closest('[data-do]'); if(!a) return;
+  if(a.dataset.do==='open'&&state!=='answered'){if(state==='arrive')go('new');writing=true;dom();d.querySelector('[data-do=close]').focus()}
+  else if(a.dataset.do==='close'){writing=false;t0=performance.now();dom()}
+  else if(a.dataset.do==='send') {last='';go('answered')}
  });
- document.getElementById('live').append(wrap);
- go('closed');
- return {arrive:()=>go('arrive'),redraw:()=>{el.querySelector('.d')._h='';if(!DUR[o][phase])show()}};
+ el.addEventListener('pointerdown',e=>{if(e.target.closest('[data-do=open]')&&(state==='new'||state==='answered')){box(ctx(el),P,state,'s');last=''+Math.random()}});
+ el.addEventListener('pointerup',()=>{last=''});
+ dom(); requestAnimationFrame(frame);
+ demos.push(()=>{last='';go('arrive')});
 }
-const demos=[demo('B','봉투안'),demo('A','우체통안')];
-document.querySelectorAll('[name=copy]').forEach(r=>r.addEventListener('change',()=>{LIVECOPY=r.value;demos.forEach(d=>d.redraw())}));
-new IntersectionObserver((es,ob)=>{if(es[0].isIntersecting){demos.forEach(d=>d.arrive());ob.disconnect()}},{threshold:.3}).observe(document.getElementById('live'));
+demo(false,'추천: 깃발과 튕김'); demo(true,'비교: "열어보기" 글');
+document.getElementById('stop').addEventListener('click',e=>{stopped=!stopped;e.target.setAttribute('aria-pressed',stopped);e.target.textContent=stopped?'마당 재생':'마당 정지'});
 
-/* 상태 */
-const STATES={
-B:[['before',0,'1. 도착 전. 답 목록을 아직 모르거나 못 받았을 때도 이 모습'],['new',0,'2. 도착한 순간'],['press',700,'3. 누름. 봉투가 뛰어올라 열림'],['paper',0,'4. 편지지로 이어짐'],['answered',0,'5. 남긴 뒤. 별이 되어 없어짐. 초점은 트리'],['closed',0,'6. 답하지 않고 닫음. 봉투가 남음'],['closed',0,'7. 다시 온 마당. 날아오지 않고 놓여 있음. 답을 지운 뒤에도 이 모습']],
-A:[['before',0,'1. 도착 전(답 목록을 모를 때도). 깃발 내림'],['new',0,'2. 도착한 순간. 깃발 올림'],['press',700,'3. 누름'],['paper',0,'4. 편지지'],['answered',0,'5. 남긴 뒤. 우체통은 남고 "공개일 질문"과 질문 글'],['closed',0,'6. 답하지 않고 닫음'],['closed',0,'7. 다시 온 마당. 답을 지운 뒤에도 이 모습']]};
-for(const o of ['B','A']){
- const root=document.getElementById('s'+o.toLowerCase());
- root.innerHTML='<div class="row"></div>';
- STATES[o].forEach(([p,t,c])=>fig(root.firstChild,o,390,844,8,p,t,c));
-}
-for(const [n,label] of [[8,'15명 이하 (8명)'],[22,'16–30명 (22명)'],[40,'31명 이상 (40명)']]){
- const root=document.getElementById('crowd');root.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);const r=root.lastElementChild;
- for(const [w,h] of [[390,844],[360,600]]){
-  fig(r,'B',w,h,n,'closed',0,`봉투안 ${w}×${h}`);fig(r,'A',w,h,n,'closed',0,`우체통안 ${w}×${h}`);
+const st=document.getElementById('states');
+fig(st,{state:'none',cap:'1. 도착 전(답 목록을 아직 못 받았을 때도). 우체통 없음'});
+fig(st,{cap:'2. 답하기 전. 깃발 올림, "새 질문이 있어요"'});
+fig(st,{pose:'s',cap:'3. 누르는 동안 눌림 모양. 떼면 바로 편지지'});
+st.insertAdjacentHTML('beforeend','<figure><div class="mini"><div class="ph" style="width:390px;height:844px"><img src="'+(SH['writer-390x844']||'')+'" width="390" height="844" alt="전체 화면 편지지"></div></div><figcaption>4. 전체 화면 편지지(종이 글쓰기)</figcaption></figure>');
+fig(st,{state:'answered',cap:'5. 남긴 뒤. 깃발 내림, 편지가 입구에, 글 없음'});
+fig(st,{state:'answered',cap:'6. 다시 온 마당. 5와 같음. 누르면 내 답 읽기(planner 확정 대기). 답을 지우면 2로 돌아감'});
+
+const fr=document.getElementById('frames');
+for(const [state,label] of [['new','답하기 전 (4초마다)'],['answered','남긴 뒤 (15초마다)']]){
+ const steps=[[0,'쉼'],...HOP[state].steps.map(([p,d])=>[p,(p==='s'?'눌림':p===0?'바닥':'위로 '+-p+'칸')+' '+d+'ms'])];
+ fr.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);
+ for(const [p,cap] of steps){
+  fr.lastElementChild.insertAdjacentHTML('beforeend',`<figure><canvas width="180" height="240" style="width:90px;height:120px;background:#E6E9FA;border-radius:8px" role="img" aria-label="${cap}"></canvas><figcaption>${cap}</figcaption></figure>`);
+  const g=fr.lastElementChild.lastElementChild.querySelector('canvas').getContext('2d');g.setTransform(2,0,0,2,0,0);box(g,{x:0,y:20,c:6},state,p);
  }
 }
-for(const [k,label] of [['owner','대표 안'],['one','한 문장'],['two','둘로 나눔']]){
- const root=document.getElementById('copy');root.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);const r=root.lastElementChild;
- fig(r,'B',360,600,8,'new',0,'도착한 순간',{copy:k});fig(r,'B',360,600,8,'closed',0,'다시 온 날',{copy:k});
+const cr=document.getElementById('crowd');
+for(const [n,label] of [[8,'15명 이하 (8명)'],[22,'16–30명 (22명)'],[40,'31명 이상 (40명)']]){
+ cr.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);const r=cr.lastElementChild;
+ for(const [w,h] of [[390,844],[360,600]]){fig(r,{n,w,h,cap:`답하기 전 ${w}×${h}`});fig(r,{n,w,h,state:'answered',cap:`남긴 뒤 ${w}×${h}`})}
 }
-const dis=document.getElementById('dis');
-fig(dis,'B',360,600,8,'closed',0,'치우는 단추 없음(권함)');fig(dis,'B',360,600,8,'closed',0,'치우는 단추 있음. × 누르는 자리 48',{x:true});
-const still=document.getElementById('still');
-fig(still,'B',390,844,8,'closed',0,'390×844, 8명');fig(still,'B',360,600,22,'closed',0,'360×600, 22명');fig(still,'B',390,844,40,'closed',0,'390×844, 40명');
+for(const [w,h] of [[390,844],[360,600]]) document.getElementById('writer').insertAdjacentHTML('beforeend',`<figure><div class="mini"><div class="ph" style="width:${w}px;height:${h}px"><img src="${SH['writer-'+w+'x'+h]||''}" width="${w}" height="${h}" alt="전체 화면 편지지 ${w}×${h}"></div></div><figcaption>${w}×${h}</figcaption></figure>`);
+for(const [w,h] of [[390,844],[360,600]]) fig(document.getElementById('pre'),{w,h,key:`pre-${w}x${h}`,low:true,hideTag:true,cap:`공개 전 ${w}×${h}`});
+for(const [w,h] of [[390,844],[360,600]]){
+ const el=fig(document.getElementById('bub'),{w,h,hideTag:true,cap:`${w}×${h}`});
+ el.closest('.mini').classList.remove('mini');
+ el.querySelector('.d').innerHTML='<div class="tbub"><p>트리를 누르면<br>모두의 답을 볼 수 있어요</p><div class="foot"><button class="skip"><span>건너뛰기</span></button><button class="go"><span>다음</span></button></div></div>';
+}
+new IntersectionObserver((es,ob)=>{if(es[0].isIntersecting){demos.forEach(f=>f());ob.disconnect()}},{threshold:.3}).observe(document.getElementById('live'));
 
 const tr=(a,h)=>'<tr>'+a.map(c=>h?`<th scope="col">${c}</th>`:`<td>${c}</td>`).join('')+'</tr>';
 document.getElementById('time').innerHTML=tr(['때(초)','움직임','재미를 만드는 것'],1)+[
- ['0.0–0.5','오른쪽 하늘에 작은 반짝임','예고'],['0.35–1.5','파랑새가 봉투를 물고 물결치며 날아옴. 날갯짓 두 장','기다림'],['1.5–1.8','자리 위에 떠서 멈춤','멈춤'],['1.8–2.1','봉투가 빨라지며 떨어짐','무게'],['2.1–2.7','눈에 눌렸다 한 번 튐, 눈가루. 새는 날아감','무게, 반응'],['2.75','말풍선이 톡 나옴. 끝. 더 움직이지 않음','말은 마지막에'],['누름 1.3','눌림, 호를 그리며 커짐, 입이 열리고 종이가 올라와 편지지가 됨',''],['남기기 성공 1.6','종이가 들어가고 입이 닫힘, 빨간 소인, 별이 되어 하늘로. 실패하면 움직이지 않음','']].map(r=>tr(r)).join('');
-
-document.getElementById('bub').innerHTML=[[390,844],[360,600]].map(([w,h])=>['ta','tb'].map(k=>`<figure>${phone(w,h,8)}<figcaption>${k==='ta'?'가. 글 14. 건너뛰기는 왼쪽 끝, 다음은 오른쪽 끝':'나. 글 16 그대로. 다음을 한 줄 가득, 건너뛰기는 그 아래'} (${w}×${h})</figcaption></figure>`).join('')).join('');
-[...document.querySelectorAll('#bub .ph')].forEach((el,i)=>{const k=i%2?'tb':'ta';set(el,'B','closed',0,false);el.querySelector('.d')._h='';el.querySelector('.d').innerHTML=`<div class="tbub ${k}"><p>트리를 누르면<br>모두의 답을 볼 수 있어요</p><div class="foot">${k==='ta'?'<button class="skip"><span>건너뛰기</span></button><button class="go"><span>다음</span></button>':'<button class="go"><span>다음</span></button><button class="skip"><span>건너뛰기</span></button>'}</div></div>`});
-
-document.getElementById('rules').innerHTML=tr(['지금 규칙','봉투안으로 바꾸면'],1)+[
- ['10-9 늘 있는 줄, 마당 아래 칸, 장면이 그만큼 낮아짐','줄과 칸을 없앰. 눈 위 봉투가 장면에 겹침. 장면 높이는 지금 그대로. #904의 낮추는 코드와 시험 되돌림'],
- ['10-9 답해도 같은 모양','내 답이 없을 때만 있음. 남기기 성공 뒤 없어짐. 내 답 다시 보기는 트리 → 질문 목록'],
- ['10-9 누르면 편지지','그대로'],
- ['10-9 있는 때','그대로에 "첫 질문의 내 답이 없음", "답 목록을 받음"을 더함'],
- ['10-9 남긴 뒤 초점이 줄로','초점은 트리로. 토스트 "남겼어요"는 그대로'],
- ['10-9 저장하지 않음','그대로(치우는 단추를 안 두면). 도착 순간인지는 이미 있는 "첫 공개 방문"으로 가름'],
- ['10-3 도착은 첫 연출 뒤 마당에서 한 번','그대로. 둘째 방문부터는 놓인 모습과 "있어요" 말'],
- ['10-10 1/8 전에 줄만 먼저','놓인 봉투와 편지지만 먼저. 새와 열기·남기기 움직임은 뒤']].map(r=>tr(r)).join('');
-
+ ['0.0–0.5','오른쪽 하늘에 작은 반짝임','예고'],['0.35–1.5','파랑새가 편지를 물고 물결치며 날아옴','기다림'],['1.5–1.8','우체통 위에 떠서 멈춤','멈춤'],['1.8–2.1','편지가 빨라지며 입구로 떨어짐','무게'],['2.1–2.4','우체통이 눌렸다 뜀. 새는 날아감','반응'],['2.25–2.4','깃발이 올라감','반응'],['2.9','"새 질문이 있어요". 그 뒤는 놓인 모습','말은 마지막에']].map(r=>tr(r)).join('');
 document.getElementById('ref').innerHTML=tr(['본 것','실제로 본 것','가져온 것'],1)+[
  ['<a href="https://toss.tech/article/interaction">토스 기술 블로그: 인터랙션</a> (글)','누르면 눌려 반응함. 움직임은 값이 있을 때만','누름에 눌림으로 답함. 도착은 한 번'],
  ['<a href="https://apps.apple.com/kr/app/id1255032913">여행개구리(旅かえる)</a> 소개 2번','마당의 빨간 우체통 위에 봉투 말풍선','마당 속 물건이 알림. 창을 띄우지 않음'],
