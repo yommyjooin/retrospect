@@ -12,7 +12,8 @@ import {
 	allowedKinds,
 	codeLink,
 	expectLandingFor,
-	expectNoParts,
+	expectOnlyKakaoPart,
+	expectSeenFor,
 	installHeldMethodsApi,
 	installMethodsApi,
 	landingParts,
@@ -31,8 +32,8 @@ test.describe('first address shows only the enabled login methods (2-7 2)', () =
 			await installMethodsApi(page, m);
 			await page.goto('/');
 			await expectLandingFor(page, m);
-			// 꺼진 방법의 버튼·맞지 않는 안내는 한 번도 그려지지 않았다(2-7 8)
-			expect(await seenAt(page, 'page')).toEqual(allowedKinds(m));
+			// 결과 전의 카카오 버튼 말고, 꺼진 방법의 버튼·맞지 않는 안내는 한 번도 그려지지 않았다(2-7 3, 8, #120)
+			await expectSeenFor(page, 'page', m);
 		});
 	}
 
@@ -60,9 +61,9 @@ test.describe('extra keys are ignored (2-7 4 body shape, 5f2c944)', () => {
 	});
 });
 
-test.describe('before the result no login button is drawn (2-7 3, 8)', () => {
+test.describe('before the result only the kakao button is drawn (2-7 3, 8, #120)', () => {
 	for (const { id, m } of COMBOS) {
-		test(`first_address_draws_no_login_button_until_the_result_then_${id}`, async ({ page }) => {
+		test(`first_address_draws_only_kakao_until_the_result_then_${id}`, async ({ page }) => {
 			await watchMethods(page);
 			const { gate } = await installHeldMethodsApi(page);
 			await page.goto('/');
@@ -71,11 +72,11 @@ test.describe('before the result no login button is drawn (2-7 3, 8)', () => {
 			await expect(page.getByRole('heading', { name: LANDING_TITLE, exact: true })).toBeVisible();
 			await expect(codeLink(page)).toBeVisible();
 			await page.waitForTimeout(1_000);
-			await expectNoParts(landingParts(page), 'pending');
-			expect(await seenAt(page, 'page'), '결과 전에 그려진 것').toEqual([]);
+			await expectOnlyKakaoPart(landingParts(page), 'pending');
+			expect(await seenAt(page, 'page'), '결과 전에 그려진 것').toEqual(['kakao']);
 			gate.release(ok(m));
 			await expectLandingFor(page, m);
-			expect(await seenAt(page, 'page')).toEqual(allowedKinds(m));
+			await expectSeenFor(page, 'page', m);
 		});
 	}
 
@@ -121,7 +122,7 @@ test.describe('without a result both are shown (2-7 4)', () => {
 		await expect.poll(() => gate.held).toBe(1);
 		await expect(codeLink(page)).toBeVisible();
 		await page.clock.runFor(19_000);
-		await expectNoParts(landingParts(page), '19s');
+		await expectOnlyKakaoPart(landingParts(page), '19s');
 		await page.clock.runFor(1_000);
 		await expectLandingFor(page, BOTH_ON);
 		// 늦게 온 결과는 이미 그린 자리를 바꾸지 않는다(2-7 5)

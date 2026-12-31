@@ -34,7 +34,7 @@
 | | `{seasons,diary,more,seasons_new}_try_again_after_check_failure_goes_to_web_first_address_on_401`(4) | 같음 | 실패 |
 | | `seasons_try_again_failing_again_shows_the_same_error_state` | 같음 | 실패 |
 | | `first_address_check_{cut,server_error}_shows_login_buttons_without_waiting_20s` | 12, 1-C 분기표 277행 | 통과 |
-| | `first_address_check_not_ended_in_20s_shows_login_buttons_at_20s` | 같음 | 통과 |
+| | `first_address_check_not_ended_in_20s_shows_login_buttons_at_20s`(이 시험과 윗줄은 로그인 표시를 넣고 연다, #120) | 같음 | 통과 |
 | | `check_401_on_{seasons,diary,more,azit}_goes_to_web_first_address`, `check_profile_401_on_seasons_goes_to_web_first_address` | 12 401, 8 | 통과 |
 | `check-abort.e2e.ts` | `leaving_{diary,more,seasons,azit}_while_{auth_me,profile}_check_is_held_then_back_returns_to_…`(8), `leaving_diary_while_check_is_held_back_twice_reaches_the_page_before_diary`, `leaving_first_address_while_check_is_held_then_back_shows_first_address_screen` | 12 중단 | 통과(아래 "Chromium과 중단") |
 | | `browser_stopping_the_held_check_on_{diary,more,seasons,azit}_does_not_go_to_web_first_address`(4) | 12 중단, 절대 문장 | 실패 |

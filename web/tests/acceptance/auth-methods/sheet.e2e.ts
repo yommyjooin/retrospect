@@ -11,7 +11,8 @@ import {
 	allowedKinds,
 	dialog,
 	expectLandingFor,
-	expectNoParts,
+	expectOnlyKakaoPart,
+	expectSeenFor,
 	expectSheetFor,
 	installHeldMethodsApi,
 	installMethodsApi,
@@ -32,7 +33,7 @@ test.describe('login sheet first step shows only the enabled methods (2-7 2)', (
 			await installMethodsApi(page, m);
 			await page.goto('/seasons/new');
 			await expectSheetFor(page, m);
-			expect(await seenAt(page, 'dialog')).toEqual(allowedKinds(m));
+			await expectSeenFor(page, 'dialog', m);
 			// 시트를 닫으면 같은 결과의 웹 첫 주소 화면(2-7 2 "웹 첫 주소와 시트 처음 단계가 같다")
 			await sheetClose(dialog(page)).click();
 			await expect(dialog(page)).toHaveCount(0);
@@ -60,7 +61,7 @@ test.describe('extra keys are ignored in the sheet (2-7 4, 5f2c944)', () => {
 
 test.describe('an open sheet waits for the result without closing (2-7 3, 5, 8)', () => {
 	for (const { id, m } of COMBOS) {
-		test(`open_login_sheet_draws_no_method_until_the_result_then_${id}_and_stays_open`, async ({ page }) => {
+		test(`open_login_sheet_draws_only_kakao_until_the_result_then_${id}_and_stays_open`, async ({ page }) => {
 			await watchMethods(page);
 			const { gate } = await installHeldMethodsApi(page);
 			await page.goto('/seasons/new');
@@ -68,13 +69,13 @@ test.describe('an open sheet waits for the result without closing (2-7 3, 5, 8)'
 			// 시트의 다른 부분(한 줄, 닫기)은 그대로 그린다
 			await expect(dialog(page).getByText(LOGIN_LINE_FOR_CREATE, { exact: true })).toBeVisible();
 			await page.waitForTimeout(1_000);
-			await expectNoParts(sheetParts(page), 'pending sheet');
-			expect(await seenAt(page, 'dialog'), '결과 전에 시트에 그려진 것').toEqual([]);
+			await expectOnlyKakaoPart(sheetParts(page), 'pending sheet');
+			expect(await seenAt(page, 'dialog'), '결과 전에 시트에 그려진 것').toEqual(['kakao']);
 			gate.release(ok(m));
 			// 늦은 결과는 시트를 닫지 않는다
 			await expectSheetFor(page, m);
 			expect(pathOf(page)).toBe('/');
-			expect(await seenAt(page, 'dialog')).toEqual(allowedKinds(m));
+			await expectSeenFor(page, 'dialog', m);
 		});
 	}
 
@@ -86,7 +87,7 @@ test.describe('an open sheet waits for the result without closing (2-7 3, 5, 8)'
 		await expect.poll(() => gate.held).toBe(1);
 		await expect(dialog(page).getByText(LOGIN_LINE_FOR_CREATE, { exact: true })).toBeVisible();
 		await page.clock.runFor(19_000);
-		await expectNoParts(sheetParts(page), '19s');
+		await expectOnlyKakaoPart(sheetParts(page), '19s');
 		await page.clock.runFor(1_000);
 		await expectSheetFor(page, BOTH_ON);
 		gate.release(ok({ phone: false, kakao: false }));

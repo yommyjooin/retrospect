@@ -32,7 +32,7 @@
 | 파일 | 보는 것 |
 |---|---|
 | `titles.e2e.ts` | 위 규칙 1–6 (#219) |
-| `root-title.e2e.ts` | #277: 세션 확인 중 `/` 탭 제목 "Retrospect"(로그인함·처음 온 사람). 로그인한 사람의 `/`는 `/seasons` "시즌 · Retrospect"로 끝나고 탭 제목이 한 번도 "로그인 · Retrospect"·"코드로 들어가기 · Retrospect"가 아님(#261)(`TITLE_WATCH`가 `document.title` 설정자와 `<title>` 바뀜을 모두 적음) |
+| `root-title.e2e.ts` | #277: 로그인 표시가 있는 브라우저에서(#120, `../login-mark.ts`) 세션 확인 중 `/` 탭 제목 "Retrospect"(로그인함·처음 온 사람). 로그인한 사람의 `/`는 `/seasons` "시즌 · Retrospect"로 끝나고 탭 제목이 한 번도 "로그인 · Retrospect"·"코드로 들어가기 · Retrospect"가 아님(#261)(`TITLE_WATCH`가 `document.title` 설정자와 `<title>` 바뀜을 모두 적음) |
 
 ## 정한 약속 (명세에 없어 test-designer가 정함, content-writer 확인 전)
 

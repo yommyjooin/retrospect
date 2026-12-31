@@ -33,6 +33,7 @@ import {
 	startWithName,
 	statusWith
 } from './helpers';
+import { seedLoginMark } from '../login-mark';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -183,8 +184,10 @@ test.describe('phone login from the first address', () => {
 // #261 PM 정리 1: 로그인한 사람의 `/` → `/seasons`(replace). 세션 확인 중에는 밤하늘 바탕만이고,
 // 웹 첫 주소 화면과 코드 화면을 한 프레임도 그리지 않는다.
 test.describe('logged-in visitor opens root', () => {
-	test('logged_in_root_goes_to_the_season_tab_and_never_draws_the_landing_or_code_screen', async ({ page }) => {
+	test('logged_in_root_with_the_login_mark_goes_to_the_season_tab_and_never_draws_the_landing_or_code_screen', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
+		// 로그인 표시가 있는 브라우저다(#120). 없으면 첫 화면이 먼저 보인다
+		await seedLoginMark(page);
 		// 세션 확인을 늦춰 깜빡일 틈을 넓힌다
 		api.on('GET /auth/me', () => ({ status: 200, body: { user: api.user() }, delayMs: 600 }));
 		await page.addInitScript(LANDING_WATCH);
@@ -196,8 +199,10 @@ test.describe('logged-in visitor opens root', () => {
 		expect(await codeScreenSeen(page)).toEqual([]);
 	});
 
-	test('logged_in_root_without_nickname_goes_to_the_season_tab_and_never_draws_the_landing', async ({ page }) => {
+	test('logged_in_root_with_the_login_mark_without_nickname_goes_to_the_season_tab_and_never_draws_the_landing', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: null });
+		// 로그인 표시가 있는 브라우저다(#120). 없으면 첫 화면이 먼저 보인다
+		await seedLoginMark(page);
 		api.on('GET /auth/me', () => ({ status: 200, body: { user: api.user() }, delayMs: 600 }));
 		await page.addInitScript(LANDING_WATCH);
 		await page.addInitScript(CODE_SCREEN_WATCH);

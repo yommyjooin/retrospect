@@ -372,6 +372,10 @@ jobs:
           for f in landing login kakao arrivals guest-back announce; do
             grep -q "acceptance/flow-01c/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 웹 첫 주소의 우체통 장면·로그인 버튼·로그인 표시(#120)
+          for f in buttons leaving scene mark check-pending waiting-dots history abandoned-start picture-edges; do
+            grep -q "acceptance/landing-120/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/analytics/invite-leak.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/analytics/allowlist.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
@@ -672,6 +676,10 @@ jobs:
           tests/acceptance/past-season-yard-293/summary-missing.e2e.ts
           tests/acceptance/past-season-yard-293/turned-past.e2e.ts
           tests/acceptance/analytics
+          tests/acceptance/landing-120/buttons.e2e.ts
+          tests/acceptance/landing-120/check-pending.e2e.ts
+          tests/acceptance/landing-120/history.e2e.ts
+          tests/acceptance/landing-120/abandoned-start.e2e.ts
           tests/acceptance/login-change/leave-login.e2e.ts
           tests/acceptance/login-change/other-tab.e2e.ts
           tests/acceptance/login-change/overlapping-401.e2e.ts

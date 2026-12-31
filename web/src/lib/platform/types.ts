@@ -59,7 +59,9 @@ export interface SeenFlag {
 export type DraftKey = `draft:${string}:${string}`;
 export type SeenKey = `seen:${string}`;
 export type IconDraftKey = 'iconDraft';
-export type StorageKey = DraftKey | SeenKey | IconDraftKey;
+/** 이 브라우저에서 로그인한 적이 있다는 표시(#120, flows landing-120.md "로그인 표시"). 값은 참뿐이다. 로그인의 증거로 쓰지 않는다 */
+export type LoginMarkKey = 'hasLoggedIn';
+export type StorageKey = DraftKey | SeenKey | IconDraftKey | LoginMarkKey;
 
 /** 키 모양이 값 타입을 정한다. 다른 키·값은 타입 검사에서 막힌다. */
 export type StorageValue<K extends StorageKey> = K extends DraftKey
@@ -68,7 +70,9 @@ export type StorageValue<K extends StorageKey> = K extends DraftKey
 		? SeenFlag
 		: K extends IconDraftKey
 			? IconDraft
-			: never;
+			: K extends LoginMarkKey
+				? true
+				: never;
 
 export interface StorageAdapter {
 	get<K extends StorageKey>(key: K): Promise<StorageValue<K> | null>;

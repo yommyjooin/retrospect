@@ -22,7 +22,11 @@ export const messages = {
 	kakaoLoginFailed: '카카오 로그인이 실패했어요. 다시 시도해 주세요.',
 	/** 웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 문구). 제목·한 줄·안내·실패 문장은 content-writer 확정(12-10) */
 	landingTitle: '잠시 멈춰서 돌아보면, 무엇이 떠오르나요?',
-	landingLine: '질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.',
+	/** 그림이 있으면 읽기 프로그램만 읽고, 그림을 접으면 화면에 보인다(#120) */
+	landingStory: '같은 질문을 받고 저마다 답을 적어서 우체통에 넣어 두면, 정해진 날 같이 열어봐요.',
+	/** 그림 아래 문장, 장면 차례(landing2.md 8절). 읽기 프로그램에는 숨긴다 */
+	landingCaptions: ['같은 질문을 받고', '저마다 답을 적어서', '우체통에 넣어 두면', '정해진 날 같이 열어봐요'],
+	landingReplay: '장면 다시 보기',
 	landingKakao: '카카오로 로그인',
 	/** 엽서 카드의 영역 이름(시안 aria-label "로그인") */
 	landingRegion: '로그인',

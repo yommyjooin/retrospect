@@ -1,10 +1,11 @@
-// 로그인 상태(web-client-auth.md 2-2). 메모리에만 둔다. 기기 저장소에 쓰지 않는다.
+// 로그인 상태(web-client-auth.md 2-2). 메모리에만 둔다. 기기에는 "로그인한 적 있음" 표시만 남긴다(login-mark.ts, #120).
 // 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전, 끊김·5xx·20초는 세션 확인 실패(모름 그대로, `auth.checkFailed`, #609). 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
 // (둘 다 null이면 닉네임 짓기 전, 계약 answers #76 2a).
 // 웹은 토큰을 읽지도 저장하지도 않는다(세션은 API 쿠키). 로그인 응답 본문의 token도 읽지 않는다.
 import { clearLists, send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
 import { emitLogin, emitLogout, type LoginFrom } from './events';
+import { removeLoginMark, writeLoginMark } from './login-mark';
 import { startSession } from './session';
 
 /** 세션 확인이 이 시간 안에 끝나지 않으면 웹 첫 주소가 처음 온 사람으로 본다(flows 1-C, Q1-10과 같은 20초) */
@@ -189,6 +190,8 @@ async function runCheck(sent: number, mark: CheckMark): Promise<void> {
 			else if (!leavingPage) failCheck(mark);
 			return;
 		}
+		// 프로필을 받지 못해도 로그인한 적은 있다(#120)
+		writeLoginMark();
 		const before = auth.userId;
 		const wasIn = auth.status === 'in';
 		// 이 탭이 로그인한 줄 알던 계정과 다른 계정이다: "계정이 바뀌었다"는 `GET /auth/me`만으로 정해진다(#755 QA 1).
@@ -334,6 +337,7 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	stateGen += 1;
 	identityGen += 1;
 	unannounced = null;
+	writeLoginMark();
 	setUser(user);
 	auth.nickname = null;
 	auth.icon = null;
@@ -382,6 +386,7 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 export function markLoggedOut(byAction = false): void {
 	// 이미 로그인 전이다(#755): 다시 적지 않는다. 같은 일을 또 적으면 상태 세대가 올라 도는 확인(다른 탭 로그인을 따라가는 확인)의 응답이 늦은 것으로 버려진다
 	if (auth.status === 'out') return;
+	removeLoginMark();
 	// 받아 둔 목록(시즌 탭·다이어리·내 아지트)은 앞 계정 것이다(list-cache.ts)
 	clearLists();
 	stateGen += 1;

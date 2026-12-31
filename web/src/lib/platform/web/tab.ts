@@ -1,4 +1,5 @@
 import type { KakaoReturn, TabStorageAdapter } from '../types';
+import { browserStore } from './safe-store';
 
 const ACTIONS = new Set(['hang', 'login', 'create', 'account_delete']);
 const FIELDS = new Set(['v', 'action', 'from', 'code', 'questionId', 'sent', 'account']);
@@ -27,7 +28,7 @@ export function isKakaoReturn(v: unknown): v is KakaoReturn {
  * 웹 탭 저장: sessionStorage(이 탭만, 탭을 닫으면 사라진다). 키는 kakaoReturn 하나다(web-client.md 3-3 카카오).
  * 실행 중에도 다른 키와 모양이 다른 값을 거절한다(토큰·번호·글 본문이 들어오지 않게).
  */
-export function createWebTab(store: Storage = sessionStorage): TabStorageAdapter {
+export function createWebTab(store: Storage = browserStore(() => sessionStorage)): TabStorageAdapter {
 	const check = (key: string) => {
 		if (key !== 'kakaoReturn') throw new Error('tab: key not allowed');
 	};

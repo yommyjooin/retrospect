@@ -1,13 +1,13 @@
 // 로그인 방법 켜짐(#649, web-client-auth.md 2-7). 서버 `GET /auth/methods`의 결과를 문서가 살아 있는 동안 메모리에 둔다(기기에 저장하지 않는다).
 // - 앱이 시작할 때 세션 확인과 함께 한 번 보낸다(`loadAuthMethods`, routes/+layout.ts). 같은 문서에서 다시 묻지 않는다.
-// - 결과 전(`known` false)에는 화면이 로그인 방법 버튼·두 계정 안내·꺼짐 문장을 그리지 않는다.
+// - 결과 전(`known` false)에는 화면이 카카오 버튼만 그린다(#120, login-buttons.svelte.ts). 번호 버튼·두 계정 안내·꺼짐 문장은 결과 뒤다.
 // - 200이 아닌 응답·끊김·모양 다름·20초 시간 초과는 둘 다 켜짐으로 정한다. 20초 뒤 온 결과는 쓰지 않는다.
 import { send, type AuthMethodsWire } from '#lib/api/index.js';
 import { startSession } from './session';
 import { SESSION_CHECK_TIMEOUT_MS } from './state.svelte';
 
 class AuthMethodsState {
-	/** 결과가 정해졌나(응답·실패·20초). false인 동안 화면은 로그인 방법 부분을 그리지 않는다 */
+	/** 결과가 정해졌나(응답·실패·20초). false인 동안 화면은 카카오 버튼만 그린다 */
 	known = $state(false);
 	phone = $state(true);
 	kakao = $state(true);
