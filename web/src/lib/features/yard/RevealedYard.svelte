@@ -29,7 +29,7 @@
 		waitingSeatCell,
 		waitingSeatCenterX
 	} from '#lib/scene/layout/index.js';
-	import { PersonIcon, Scene, SceneGround, SKY, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
 	import InviteBubbleText from './InviteBubbleText.svelte';
@@ -40,6 +40,8 @@
 	import FootRing from './FootRing.svelte';
 	import MeRing from './MeRing.svelte';
 	import MeSparkle from './MeSparkle.svelte';
+	import Mailbox from './Mailbox.svelte';
+	import { MAILBOX_COLS, type MailboxView } from './mailbox';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { RING_TOP, ringShape } from './me-ring';
 	import Tour from './Tour.svelte';
@@ -78,8 +80,8 @@
 		/** 시트(읽기 시트·넘겨보기·글쓰기·초대 등)가 마당을 덮고 있다. 덮는 동안 움직이는 것은 서고 풀리면 이어진다(#714) */
 		covered?: boolean;
 		head?: Snippet;
-		/** 장면 아래의 칸(#871 봉투 줄). 있으면 장면이 그만큼 낮아진다 */
-		foot?: Snippet;
+		/** 장면 위의 우체통(#871 10-9). 없으면 우체통도 빈 자리도 없다 */
+		mailbox?: MailboxView | null;
 		/** 얼굴을 눌렀다(이름표·말풍선) */
 		onface?: () => void;
 		/** 남긴 뒤 내 장식 반짝(15명 이하). 값이 바뀔 때마다 한 번(#871) */
@@ -106,7 +108,7 @@
 		ontourend = () => {},
 		covered = false,
 		head,
-		foot,
+		mailbox = null,
 		onface,
 		meSparkle = 0
 	}: Props = $props();
@@ -337,6 +339,12 @@
 		return afterSteps({ tree: treeBox, face: face ? { cx: face.cx, top: face.top } : null, reader: canRead });
 	}
 
+	/** 우체통 상자의 왼쪽 위(값 표 3절): 오른쪽 끝에서 16칸, 31명 이상(stand)은 여덟 칸 아래 */
+	function mailboxAt(g: SceneGeom): { x: number; y: number } {
+		const col = Math.floor((g.width - g.left) / g.cell) - (MAILBOX_COLS + 1);
+		return { x: cssX(g, col), y: cssY(g, mode === 'stand' ? 96 : 88) };
+	}
+
 	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
 		const c = centerOf(g, item);
 		if (!c) return null;
@@ -351,8 +359,7 @@
 	}
 </script>
 
-<div class="yard theme-night surface-theme" style:background={SKY}>
-	<div class="stage" bind:clientWidth={boxW} bind:clientHeight={boxH}>
+<div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 	<Scene {input} paused={held} snow={motion.snow} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
@@ -416,6 +423,13 @@
 					{/if}
 				{/each}
 			</div>
+			{#if mailbox}
+				{@const at = mailboxAt(g)}
+				<!-- 첫 안내·둘러보기 말풍선이 떠 있으면 말만 숨긴다: 한 번에 말 하나 -->
+				<div class="post" style:--words-max="{Math.max(96, at.x - 16)}px">
+					<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} x={at.x} y={at.y} cell={g.cell} paused={held} />
+				</div>
+			{/if}
 			{#if picked}
 				{@const at = tagPlace(g, picked, tagWidth, tagHeight)}
 				{#if at}
@@ -478,13 +492,6 @@
 	</Scene>
 	<YardMotion {motion} />
 	<YardTop title={season.title} {loggedIn} {chip} {head} {onback} {backLabel} {oninvite} {canInvite} />
-	</div>
-	{#if foot}
-		<div class="below">
-			<SceneGround {input} sceneWidth={boxW} sceneHeight={boxH} />
-			{@render foot()}
-		</div>
-	{/if}
 </div>
 
 <style>
@@ -494,21 +501,11 @@
 		left: var(--col-x);
 		width: var(--col-w);
 		height: 100dvh;
-		display: flex;
-		flex-direction: column;
-		/* 글씨가 커서 자리가 모자라면 세로로 내려 본다 */
-		overflow: hidden auto;
-	}
-	/* 장면 아래 칸: 바탕은 장면의 바닥이 이어진다 */
-	.below {
-		position: relative;
-		flex: none;
-	}
-	.stage {
-		position: relative;
-		flex: 1 0 320px;
-		min-height: 0;
 		overflow: hidden;
+	}
+	/* 우체통의 top은 장면 상자 높이를 기준으로 안전 영역을 뺀다 */
+	.post {
+		display: contents;
 	}
 	/* 얼굴 장식: 그림 42px(칸 3) + 동그라미 48px(12-06). 버튼도 48px(가운데가 자리) */
 	.orn {

@@ -1,7 +1,6 @@
 // 장면 엔진(web-client-scene.md). routes는 이 파일이 내보낸 것만 쓴다(web-client.md 2-2).
 export { default as Scene } from './Scene.svelte';
 export { default as LivingYard } from './LivingYard.svelte';
-export { default as SceneGround } from './SceneGround.svelte';
 export type {
 	SceneInput,
 	ScenePerson,

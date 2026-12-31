@@ -590,7 +590,7 @@ jobs:
           for f in bubble-sheet-height create-double-press create-name-error create-theme manage-table-rows note-text-size pencil-beside-text question-row-gap read-sheet-me-ring read-sheet-me-ring-3b1 start-cards-shape write-pill-2a; do
             grep -q "acceptance/feedback-730/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 공개 후 마당 아래 공개일 질문 봉투 줄(#871)
+          # 공개 후 마당의 공개일 질문 우체통(#871)
           for f in account open-close place presence results sparkle waiting; do
             grep -q "acceptance/yard-letter/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done

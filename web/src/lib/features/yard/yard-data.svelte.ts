@@ -75,9 +75,9 @@ export class YardData {
 		return this.#now().answersState;
 	}
 
-	/** 내 답 목록을 지금 계정으로 받아 두었다. 참일 때만 "내 답이 없다"를 믿는다 */
+	/** 내 답 목록을 지금 계정으로 한 번이라도 받았다. 참일 때만 "내 답이 없다"를 믿는다. 다시 받는 중이거나 다시 받기가 실패해도 그대로다(#871) */
 	get listed(): boolean {
-		return this.#now().listed && this.#now().answersState === 'ready';
+		return this.#now().listed;
 	}
 
 	/** 마지막 답 목록 받기가 401이었던 로그인 표 */
@@ -230,7 +230,7 @@ export class YardData {
 		if (ticket !== loginTicket()) return;
 		const seq = ++this.#seq;
 		if (summary.kind !== 'ok') {
-			this.#commit(ticket, () => ({ viewer: base, myAnswers: [], answersState: 'failed' }));
+			this.#commit(ticket, (b) => ({ viewer: base, myAnswers: b.listed ? b.myAnswers : [], answersState: 'failed' }));
 			return;
 		}
 		const sv = summary.value;
@@ -246,7 +246,12 @@ export class YardData {
 		this.#refusedTicket = null;
 		const mineList = await this.#loaders.loadMyAnswers(code, () => (this.#refusedTicket = ticket));
 		if (!this.#live(ticket, seq)) return;
-		this.#commit(ticket, () => ({ myAnswers: mineList ?? [], answersState: mineList === null ? 'failed' : 'ready', listed: mineList !== null }));
+		// 받지 못했으면 앞서 받아 안 내 답은 그대로 둔다
+		this.#commit(ticket, (b) => ({
+			myAnswers: mineList ?? (b.listed ? b.myAnswers : []),
+			answersState: mineList === null ? 'failed' : 'ready',
+			listed: b.listed || mineList !== null
+		}));
 		// 공개 뒤: 읽기 시트·넘겨보기가 쓰는 답 목록(주인은 내 답뿐이다)
 		if (revealed && mineList !== null) {
 			const all = await this.#loaders.loadSeasonAnswers(code);

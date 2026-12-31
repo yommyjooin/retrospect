@@ -144,8 +144,10 @@
 		sparklesMe,
 		Yard,
 		YardData,
-		LetterLine,
 		LetterWait,
+		type MailboxLook,
+		type MailboxView,
+		yardMessages,
 		type EntryBubble,
 		type EntryChoice,
 		type Layer,
@@ -269,14 +271,38 @@
 	const soloYard = $derived(source === 'mine-private');
 	const owner = $derived(viewer?.isOwner ? { visibility: source === 'mine-private' ? ('private' as const) : ('link' as const) } : null);
 
-	// --- 마당 아래 "공개일 질문" 봉투 줄(#871, flows reading-together-871 10-9·10-10) ---
+	// --- 마당의 우체통(#871, flows reading-together-871 10-9·10-10) ---
 	const letter = new LetterWait();
-	/** 줄에 보일 질문: 공개 후 × 함께한 사람·시즌 주인 × 답을 받는 시즌 × 첫 공개일 질문의 글이 있다. 아니면 줄이 없다 */
+	/** 우체통이 여는 질문: 공개 후 × 함께한 사람·시즌 주인 × 첫 공개일 질문의 글이 있다 */
 	const letterQuestion = $derived.by(() => {
-		if (!canRead || past || season === null || season.closed) return null;
+		if (!canRead || season === null) return null;
 		const first = season.questions.filter((q) => q.phase === 'after_reveal').sort((a, b) => a.position - b.position)[0];
 		return first?.text ? first : null;
 	});
+	/** 어느 모습인가(10-9 표, 위에서부터). "내 답"은 이 계정으로 받은 답 목록이나 남기기의 성공 응답으로만 안다. null이면 우체통이 없다 */
+	const mailboxLook: MailboxLook | null = $derived.by(() => {
+		const q = letterQuestion;
+		if (!q || season === null) return null;
+		if (myAnswers.some((a) => a.questionId === q.id)) return 'letter';
+		if (season.closed || past) return null;
+		return data.listed ? 'flag' : 'empty';
+	});
+	const mailbox: MailboxView | null = $derived(
+		mailboxLook === null
+			? null
+			: {
+					look: mailboxLook,
+					words: mailboxLook === 'flag' ? yardMessages.mailboxWords : null,
+					label:
+						mailboxLook === 'flag'
+							? yardMessages.mailboxFlag
+							: mailboxLook === 'letter'
+								? yardMessages.mailboxLetter
+								: yardMessages.mailboxEmpty,
+					busy: letter.busy,
+					onpress: pressLetter
+				}
+	);
 
 	function pressLetter() {
 		const q = letterQuestion;
@@ -290,7 +316,11 @@
 			refused: () => data.listRefused,
 			logout: () => markLoggedOut(),
 			failed: () => (retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'letter' }),
-			open: (alive) => openLetter(q, () => alive() && view === 'yard' && !revealOpen && stackDepth(page.state) === 0)
+			open: async (alive) => {
+				// 기다려 받았더니 닫힌·지난 시즌이고 내 답이 없다: 열지 않는다. 우체통이 없어졌으니 초점은 마당의 첫 단추다
+				if (alive() && mailboxLook === null) return focusAfterLetter();
+				await openLetter(q, () => alive() && view === 'yard' && !revealOpen && stackDepth(page.state) === 0);
+			}
 		});
 	}
 
@@ -317,7 +347,7 @@
 	beforeNavigate(endLetterWait);
 	onDestroy(endLetterWait);
 
-	/** 봉투 줄에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
+	/** 우체통에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
 	let letterSeen = false;
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -914,7 +944,7 @@
 		void receiveAnswers();
 	}
 
-	/** 요약과 답 목록을 다시 받는다(혼자 시즌은 그 길로). join: 이미 받는 중이면 새로 보내지 않고 그 끝을 기다린다(#871 봉투 줄) */
+	/** 요약과 답 목록을 다시 받는다(혼자 시즌은 그 길로). join: 이미 받는 중이면 새로 보내지 않고 그 끝을 기다린다(#871 우체통) */
 	async function receiveAnswers(join = false): Promise<void> {
 		if (!season) return;
 		if (join && data.loading) {
@@ -1082,7 +1112,7 @@
 		temp: boolean;
 		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
 		loaded: boolean;
-		/** 마당 아래 봉투 줄에서 열었다(#871): 연 계정. 이 글쓰기의 모든 기록이 이어받는다(`writerState`) */
+		/** 마당 아래 우체통에서 열었다(#871): 연 계정. 이 글쓰기의 모든 기록이 이어받는다(`writerState`) */
 		letter?: string;
 	};
 	let writer = $state<WriterInit | null>(null);
@@ -1651,7 +1681,7 @@
 			untrack(() => {
 				editBase = null;
 				pendingNav = false;
-				// 봉투 줄에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
+				// 우체통에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
 				if (restacking === 0 && !recording && letterSeen) {
 					letterSeen = false;
 					if (writer?.letter !== undefined) writer = null;
@@ -1669,7 +1699,7 @@
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		// 봉투 줄의 기록을 열지 않고 마당으로 돌아가는 때(#871). 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다
+		// 우체통의 기록을 열지 않고 마당으로 돌아가는 때(#871). 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다
 		if (w.letter !== undefined) {
 			// 연 계정과 지금 계정이 다르다
 			if (untrack(() => auth.userId !== null && w.letter !== '' && w.letter !== auth.userId)) {
@@ -1715,7 +1745,7 @@
 		});
 	}
 
-	/** 봉투 줄에서 연 글쓰기가 닫혔다: 초점은 줄, 줄이 없어졌으면 마당의 첫 단추. 닫은 쪽이 다른 곳에 두었으면 건드리지 않는다 */
+	/** 우체통에서 연 글쓰기가 닫혔다: 초점은 줄, 줄이 없어졌으면 마당의 첫 단추. 닫은 쪽이 다른 곳에 두었으면 건드리지 않는다 */
 	async function focusAfterLetter() {
 		await tick();
 		const a = document.activeElement;
@@ -2832,12 +2862,6 @@
 
 <svelte:window onpopstate={endLetterWait} />
 
-{#snippet letterLine()}
-	{#if letterQuestion}
-		<LetterLine question={letterQuestion.text} busy={letter.busy} onpress={pressLetter} />
-	{/if}
-{/snippet}
-
 {#snippet ownerHead()}
 	<OwnerHead
 		title={season?.title ?? ''}
@@ -2894,7 +2918,7 @@
 			covered={yardCovered}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
-			foot={letterQuestion ? letterLine : undefined}
+			{mailbox}
 			onface={endLetterWait}
 			{meSparkle}
 		/>
