@@ -52,7 +52,7 @@
 			</g>
 		{/key}
 	</svg>
-	{#if words}<span class="words" style:top="{7 * cell}px" aria-hidden="true">{words}</span>{/if}
+	{#if words}<span class="words" data-living-block style:top="{7 * cell}px" aria-hidden="true">{words}</span>{/if}
 </button>
 
 <style>
@@ -117,6 +117,16 @@
 	}
 	[aria-busy='true'] .squash {
 		visibility: visible;
+	}
+	/* 누르는 동안도 눌린 모양이다(튕기는 중이어도). 여는 것은 click이다 */
+	.mailbox:active .hop {
+		transform: none !important;
+	}
+	.mailbox:active .rest {
+		visibility: hidden !important;
+	}
+	.mailbox:active .squash {
+		visibility: visible !important;
 	}
 
 	/* 깃발: 1초 뒤 처음, 12초마다 큰 튕김(700ms). 편지: 12초 뒤 처음, 24초마다 작은 튕김(120ms) */
