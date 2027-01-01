@@ -11,12 +11,14 @@
 		/** 기념품이 빠지는 지우기의 덧붙임 줄(#513). 없으면 그리지 않는다 */
 		extra?: string | null;
 		busy: boolean;
+		/** 답 요청이 나가 응답을 기다리는 중(#454): 닫는 길이 모두 막힌다 */
+		sending?: boolean;
 		failure: string | null;
 		onconfirm: () => void;
 		onclose: () => void;
 		opener?: () => HTMLElement | null;
 	};
-	let { line, extra = null, busy, failure, onconfirm, onclose, opener }: Props = $props();
+	let { line, extra = null, busy, sending = false, failure, onconfirm, onclose, opener }: Props = $props();
 </script>
 
 <ConfirmWindow
@@ -27,6 +29,8 @@
 	tone="danger"
 	{extra}
 	{busy}
+	{sending}
+	busyLabel={messages.deleting}
 	{failure}
 	{onconfirm}
 	{onclose}

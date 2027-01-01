@@ -82,6 +82,8 @@ export const personRow = (p: Page, nickname: string) =>
 
 /** 글쓰기 띠 "남기지 못했어요. 다시 남겨 주세요."(3-4) */
 export const LEAVE_FAILED = /남기지 못했어요\.\s*다시 남겨 주세요\./;
+/** 새 답의 응답을 받지 못함(끊김, 20초). #454 W-454f */
+export const UNSURE_LEAVE = /남겨졌는지 확인하지 못했어요\.\s*한 번 더 눌러도 괜찮아요\./;
 
 export { pinDeviceClock } from '../flow-01/helpers';
 

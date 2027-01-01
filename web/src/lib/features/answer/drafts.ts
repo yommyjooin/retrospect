@@ -34,3 +34,8 @@ export function drafts(): Promise<DraftStore> {
 	});
 	return store;
 }
+
+/** 남긴 글의 기기 저장분을 지운다(#454): 지우는 순간 기기의 글이 보낸 글과 같을 때만(`DraftStore.discardSent`) */
+export async function discardSent(at: Parameters<DraftStore['discard']>[0], sent: string | string[], answerId?: string): Promise<void> {
+	await (await drafts()).discardSent(at, [sent].flat(), answerId);
+}

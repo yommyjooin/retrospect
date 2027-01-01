@@ -4,6 +4,7 @@
   조립만 한다: 세션 확인 → 방 화면(features/azit `AzitRoom`) + 아래 탭(지금 탭 없음: 남의 방은 내 탭이 아니다).
 -->
 <script lang="ts">
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -70,3 +71,4 @@
 {:else}
 	<Loading dots={400} background="var(--bg)" />
 {/if}
+<NoticeToast />

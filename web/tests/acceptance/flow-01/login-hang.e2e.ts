@@ -307,7 +307,8 @@ test.describe('draft survives the login detour', () => {
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
 		await leaveButton(page).click();
-		await expect(page.getByText(/남기지 못했어요/).first()).toBeVisible();
+		// 12-26 #454 acceptance-change: 끊김은 W-454f 문장. 앞 판은 "남기지 못했어요"
+		await expect(page.getByText('남겨졌는지 확인하지 못했어요. 한 번 더 눌러도 괜찮아요.', { exact: true })).toBeVisible();
 		await expect(paper(page)).toHaveValue(BODY);
 		expect(await draftKeys(page)).toHaveLength(1);
 		await expect(statusWith(page, LEFT)).toHaveCount(0);

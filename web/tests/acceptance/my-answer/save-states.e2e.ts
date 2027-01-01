@@ -72,18 +72,9 @@ function holdPatch(api: FakeApi): () => void {
   return release;
 }
 
-/** 머리 알약이 "저장 중"인가: 보이는 글자 또는 이름에 "저장 중", 아니면 aria-busy(문구 20 "저장 중(aria-busy)") */
-async function pillShowsSaving(page: Page): Promise<boolean> {
-  const head = writer(page).getByRole("button", { name: /저장/ });
-  const n = await head.count();
-  for (let i = 0; i < n; i += 1) {
-    const b = head.nth(i);
-    const text = `${(await b.innerText()).trim()} ${(await b.getAttribute("aria-label")) ?? ""}`;
-    if (text.includes(SAVING)) return true;
-    if ((await b.getAttribute("aria-busy")) === "true") return true;
-  }
-  return (await writer(page).getByText(SAVING).count()) > 0;
-}
+/** 보내는 중 알약: 이름이 "저장 중…"이고 aria-busy(12-26 #454 acceptance-change: 앞 판은 둘 가운데 하나면 됐다) */
+const savingPill = (page: Page) =>
+  writer(page).getByRole("button", { name: SAVING, exact: true });
 
 test.describe("saving an edit (03 #691 6 보내는 중)", () => {
   test("while_saving_the_pill_says_saving_and_a_double_press_sends_once", async ({
@@ -94,14 +85,9 @@ test.describe("saving an edit (03 #691 6 보내는 중)", () => {
     const pill = saveIn(page);
     await pill.click();
     await expect.poll(() => patches(api).length).toBe(1);
-    await expect
-      .poll(() => pillShowsSaving(page), { message: '알약 "저장 중"(문구 20)' })
-      .toBe(true);
+    await expect(savingPill(page)).toHaveAttribute("aria-busy", "true");
     // 두 번째 누름(같은 자리의 알약)
-    await writer(page)
-      .getByRole("button", { name: /저장/ })
-      .first()
-      .click({ force: true });
+    await savingPill(page).click({ force: true });
     await twoFrames(page);
     expect(patches(api), "두 번 눌러도 한 번만 보낸다").toHaveLength(1);
     await expect(moreIn(page), "보내는 중에 ⋯로 바뀌지 않는다").toHaveCount(0);
@@ -133,12 +119,22 @@ test.describe("saving an edit (03 #691 6 보내는 중)", () => {
 
 test.describe("save failure of an edit (03 #691 6, 문구 22)", () => {
   for (const f of [
-    { id: "server_500", reply: { status: 500, body: { error: "internal" } } },
+    {
+      id: "server_500",
+      reply: { status: 500, body: { error: "internal" } },
+      words: SAVE_FAILED,
+    },
     {
       id: "server_503",
       reply: { status: 503, body: { error: "unavailable" } },
+      words: SAVE_FAILED,
     },
-    { id: "disconnected", reply: { status: 0, abort: true } },
+    // 12-26 #454 acceptance-change: 끊김은 W-454f 문장. 앞 판은 SAVE_FAILED
+    {
+      id: "disconnected",
+      reply: { status: 0, abort: true },
+      words: "저장됐는지 확인하지 못했어요. 한 번 더 눌러도 괜찮아요.",
+    },
   ] as const) {
     test(`${f.id}_shows_the_save_failed_band_keeps_the_text_and_the_pill_and_a_second_press_saves`, async ({
       page,
@@ -146,7 +142,7 @@ test.describe("save failure of an edit (03 #691 6, 문구 22)", () => {
       const api = await openChanged(page);
       api.on("PATCH /answers/{answer_id}", () => ({ ...f.reply }));
       await saveIn(page).click();
-      await expect(page.getByText(SAVE_FAILED, { exact: true })).toBeVisible();
+      await expect(page.getByText(f.words, { exact: true })).toBeVisible();
       await expect(
         page.getByText(LEAVE_FAILED_LINE, { exact: true }),
         '고칠 때는 "남기지 못했어요" 띠가 아니다',

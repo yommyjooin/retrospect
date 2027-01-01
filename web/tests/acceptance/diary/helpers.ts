@@ -74,8 +74,12 @@ export const OLD_LAST_VISIBLE = /공개 뒤에는/;
 export const PRIVATE_FAILED =
   /^\s*나만 보기로 바꾸지 못했어요\.\s*다시 해 주세요\.?\s*$/;
 export const DELETE_FAILED = /^\s*지우지 못했어요\.\s*다시 해 주세요\.?\s*$/;
+/** 끊김·20초(03 W-454f, #454). 5xx는 DELETE_FAILED */
+export const DELETE_UNSURE =
+  /^\s*지워졌는지 확인하지 못했어요\.\s*한 번 더 눌러도 괜찮아요\.?\s*$/;
+// 12-26 #454 C-454e acceptance-change: 마당 띠와 같은 문장. 앞 판 "다시 남기지 못했어요. 다시 해 주세요."
 export const LEAVE_AGAIN_FAILED =
-  /^\s*다시 남기지 못했어요\.\s*다시 해 주세요\.?\s*$/;
+  /^\s*저장하지 못했어요\.\s*다시 해 주세요\.?\s*$/;
 
 // --- 준비 데이터(시안 예시를 따름: 나 = 털실, 오늘 12월 11일) ---
 export const T_YEAR_END = "2026 연말 회고"; // 링크, 공개 전

@@ -155,9 +155,9 @@ export function willOpenNewDocument(path: string): boolean {
 }
 
 /** 앱 코드가 정한 이동도 비콘 문서에서는 문서를 새로 연다. replace면 기록을 바꿔 넣는다. 열었으면 true(그때는 goto를 부르지 않는다). */
-export function leaveToNewDocument(path: string, replace: boolean, carryNotice: string | null = null): boolean {
+export function leaveToNewDocument(path: string, replace: boolean, carryNotices: readonly string[] = []): boolean {
 	if (!willOpenNewDocument(path)) return false;
-	carryNoticeToNewDocument(carryNotice, path);
+	carryNoticeToNewDocument(carryNotices, path);
 	if (replace) location.replace(path);
 	else location.assign(path);
 	return true;
@@ -176,27 +176,28 @@ export function openedAsNewDocument(): boolean {
 const CARRY_KEY = 'analytics:carried-notice';
 
 /** 맡긴다. 맡기는 곳은 문서를 열 주소(`path`)다. 앞에 맡긴 것이 남아 있으면 덮어쓴다. */
-export function carryNoticeToNewDocument(text: string | null, path: string): void {
+export function carryNoticeToNewDocument(texts: readonly string[], path: string): void {
 	try {
 		sessionStorage.removeItem(CARRY_KEY);
-		if (text) sessionStorage.setItem(CARRY_KEY, JSON.stringify({ text, path: new URL(path, location.href).pathname }));
+		if (texts.length > 0) sessionStorage.setItem(CARRY_KEY, JSON.stringify({ texts, path: new URL(path, location.href).pathname }));
 	} catch {
 		// 탭 저장소를 못 쓰면(차단) 토스트만 못 이어 간다
 	}
 }
 
 /** 바로 다음 문서가 꺼낸다. 쓰든 안 쓰든 지운다. 맡길 때 정한 주소를 새로 연 문서일 때만 글을 돌려준다(열기가 실패해 남은 값이 나중 문서에 뜨지 않게). */
-export function takeCarriedNotice(): string | null {
+export function takeCarriedNotice(): string[] {
 	try {
 		const raw = sessionStorage.getItem(CARRY_KEY);
-		if (raw === null) return null;
+		if (raw === null) return [];
 		sessionStorage.removeItem(CARRY_KEY);
-		const v = JSON.parse(raw) as { text?: unknown; path?: unknown };
-		if (typeof v.text === 'string' && v.path === location.pathname && openedAsNewDocument()) return v.text;
+		const v = JSON.parse(raw) as { texts?: unknown; path?: unknown };
+		if (Array.isArray(v.texts) && v.path === location.pathname && openedAsNewDocument())
+			return v.texts.filter((t): t is string => typeof t === 'string');
 	} catch {
 		// 저장소 차단·깨진 값은 버린다
 	}
-	return null;
+	return [];
 }
 
 function insertBeacon(t: string): void {

@@ -10,6 +10,7 @@ export { messages as yardMessages } from './messages';
 export { leaveToOrigin, noteYardNavigation, resetYardEntry, yardBackLabel, yardLinkClick, yardOrigin } from './entry';
 export type { YardFrom } from './entry';
 export { popsAbove, popsBelow, popsToYard, pushed, redrawnLength, stackOf, swapTop } from './layers';
+export { Unwind } from './unwind';
 export type { Layer } from './layers';
 export { default as Yard } from './Yard.svelte';
 export { default as RevealedYard } from './RevealedYard.svelte';

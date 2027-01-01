@@ -25,12 +25,21 @@ export function draftExpired(d: Draft, now = Date.now()): boolean {
 export interface DraftStore {
 	/** 글이 바뀔 때마다 부른다. 0.5초 뒤 저장한다. */
 	edit(e: DraftEdit): void;
+	/** 이 문서에서 그 칸의 글을 적었거나 입력칸에 채운 적이 있다(지운 뒤에는 아니다). 같은 탭에서 다시 여는 것은 새 방문이 아니다 */
+	writtenHere(at: DraftAt): boolean;
+	/** 저장된 글을 입력칸에 채웠다(새로고침으로 되살아난 고치던 글): 이 문서의 글이 된다 */
+	markHere(at: DraftAt): void;
 	/** 기다리는 저장을 바로 한다(남기기를 눌러 로그인 시트를 열기 직전). 실패해도 던지지 않는다. */
 	flush(): Promise<void>;
 	/** 메모리(저장 전 글 포함) → 기기 저장 순으로 찾는다. */
 	load(at: DraftAt): Promise<Draft | null>;
 	/** 남기기 성공(201) 뒤 그 글만 지운다. */
 	discard(at: DraftAt): Promise<void>;
+	/**
+	 * 남긴 글의 저장분을 지운다(#454): 지우는 순간 기기에 있는 글이 `sent` 중 하나일 때만. 다른 탭이 그사이 쓴 글은 남기고, 이 탭의 옛 메모리는 잊는다.
+	 * 이 탭에서 아직 기기에 적지 못한 새 글이 있으면 아무것도 지우지 않는다. `answerId`를 주면 다른 답에 이어 쓴 글은 남긴다. 앞뒤 공백은 떼고 견준다(서버가 다듬어 돌려주므로)
+	 */
+	discardSent(at: DraftAt, sent: string[], answerId?: string): Promise<void>;
 	/** 로그아웃·계정 삭제: draft:*와 iconDraft를 모두 지운다. seen:*는 남긴다. */
 	clearAll(): Promise<void>;
 	/**
@@ -67,6 +76,8 @@ export function createDraftStore(deps: {
 	/** 이 탭에서 쓴 글. 저장에 실패해도 여기 남는다. */
 	const memory = new Map<DraftKey, Draft>();
 	const timers = new Map<DraftKey, ReturnType<typeof setTimeout>>();
+	/** 메모리의 글을 아직 기기에 적지 못한 자리(저장 대기 또는 저장 실패) */
+	const unsaved = new Set<DraftKey>();
 	/** 마지막 로그인 때 다른 계정의 글이라 지운 자리(#757). 메모리에만 둔다 */
 	let dropped = new Set<DraftKey>();
 	/** 마지막 로그인 때 기기 저장을 읽어 다른 계정의 글을 찾는 일. 던지지 않는다(카카오로 돌아온 길만 기다린다) */
@@ -74,6 +85,7 @@ export function createDraftStore(deps: {
 	/** 기기 저장에서 불러온 글의 주인(#757). 이어 쓸 때 계정이 없어도(401 뒤) 그 글의 주인을 잇는다. 글을 지우면 잊는다 */
 	const storedOwners = new Map<DraftKey, string>();
 
+	const written = new Set<DraftKey>();
 	const isBlank = (body: string): boolean => body.trim() === '';
 
 	/**
@@ -111,6 +123,7 @@ export function createDraftStore(deps: {
 		if (!draft) return;
 		try {
 			await storage.set(key, draft);
+			if (memory.get(key) === draft) unsaved.delete(key);
 		} catch {
 			// 저장 공간 없음 등. 메모리의 글로 계속한다.
 		}
@@ -121,11 +134,13 @@ export function createDraftStore(deps: {
 	}
 
 	function forget(key: DraftKey): void {
+		written.delete(key);
 		storedOwners.delete(key);
 		const t = timers.get(key);
 		if (t !== undefined) clearTimeout(t);
 		timers.delete(key);
 		memory.delete(key);
+		unsaved.delete(key);
 	}
 
 	async function removeQuietly(key: DraftKey | 'iconDraft'): Promise<void> {
@@ -146,8 +161,11 @@ export function createDraftStore(deps: {
 	const stopHide = lifecycle.onHide(() => void flush());
 
 	return {
+		writtenHere: (at) => written.has(keyOf(at)),
+		markHere: (at) => void written.add(keyOf(at)),
 		edit(e) {
 			const key = keyOf(e);
+			written.add(key);
 			dropped.delete(key);
 			memory.set(key, {
 				v: 1,
@@ -158,6 +176,7 @@ export function createDraftStore(deps: {
 				baseAnswerId: e.baseAnswerId,
 				...(e.loaded ? { loaded: true } : {})
 			});
+			unsaved.add(key);
 			const t = timers.get(key);
 			if (t !== undefined) clearTimeout(t);
 			timers.set(
@@ -185,9 +204,32 @@ export function createDraftStore(deps: {
 			forget(key);
 			await removeQuietly(key);
 		},
+		async discardSent(at, sent, answerId) {
+			const key = keyOf(at);
+			// 그사이 다른 답(지워지고 새로 생긴 답)의 글이 된 칸은 글이 같아도 남긴다
+			const sameAnswer = (d: Draft) => answerId === undefined || d.baseAnswerId === null || d.baseAnswerId === answerId;
+			const isSent = (d: Draft) => sameAnswer(d) && sent.some((b) => d.body.trim() === b.trim());
+			let device: Draft | null;
+			try {
+				device = await storage.get(key);
+			} catch {
+				device = memory.get(key) ?? null; // 읽지 못하면 이 탭이 아는 글로 견준다
+			}
+			// 읽은 뒤에 본다: 읽는 사이 이 탭에서 쓴 글도 남긴다
+			const mem = memory.get(key);
+			if (mem && unsaved.has(key) && !isSent(mem)) return;
+			if (device !== null && !isSent(device)) {
+				forget(key); // 다른 탭의 글이다. 이 탭의 옛 글이 덮거나 대신 읽히지 않게 한다
+				return;
+			}
+			dropped.delete(key);
+			forget(key);
+			await removeQuietly(key);
+		},
 		async clearAll() {
 			dropped = new Set();
 			storedOwners.clear();
+			written.clear();
 			for (const k of [...memory.keys()]) forget(k);
 			const keys = (await storage.keys('draft:')) as DraftKey[];
 			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);

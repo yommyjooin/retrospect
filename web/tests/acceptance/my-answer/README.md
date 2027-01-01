@@ -275,7 +275,7 @@
 | 4 알약이 생겨도 포커스 그대로, aria-live 없음 | `the_save_pill_appearing_keeps_focus_in_the_text_box_and_is_not_announced` |
 | 5 낱말: 고칠 때 "저장", 새 답 "남기기" | `new-answer` `expectNewAnswerWriter`, `already-answered` 띠 글쓰기, `save-states` `counterexample_*`, 바꾼 기존 테스트들(아래) |
 | 5 다이어리 고치기 처음부터 "저장"(Q3-691c A) | `diary/actions` `edit_opens_the_paper_writer_with_the_body_and_the_save_pill_from_the_start_and_save_sends_patch_body_then_returns_to_diary`, `writer-inert` `diary_writer_open_takes_the_diary_and_the_tab_bar_out_of_the_accessibility_tree` |
-| 6 보내는 중 "저장 중", 두 번 눌러도 한 번 | `save-states` `while_saving_the_pill_says_saving_and_a_double_press_sends_once` |
+| 6 보내는 중 "저장 중…"(12-26 #454), 두 번 눌러도 한 번 | `save-states` `while_saving_the_pill_says_saving_and_a_double_press_sends_once` |
 | 6 보내는 중 입력칸 막음, 포커스 그대로 | `while_saving_the_text_box_does_not_take_input_and_keeps_focus` |
 | 6 500·503·끊김 → "저장하지 못했어요. 다시 해 주세요.", 글·알약 그대로 | `server_500_/server_503_/disconnected_shows_the_save_failed_band_…`, `save_failure_of_a_private_answer_shows_the_same_save_failed_band`, `flow-02/write` `editing_my_answer_fails_with_the_save_failed_banner_and_keeps_the_edit` |
 | 6 새 답 쓰기 실패 띠는 그대로 | `counterexample_new_answer_failure_keeps_the_leave_failed_band` |
@@ -305,7 +305,7 @@
 | 요소 | 셀렉터 | 근거 |
 | --- | --- | --- |
 | 머리 ⋯ | 글쓰기 안 버튼 "이 답에 할 수 있는 것" | 문구 26 |
-| 머리 알약(고칠 때) | 글쓰기 안 버튼 "저장". 보내는 중은 글자·이름에 "저장 중" 또는 `aria-busy="true"` | 문구 16–20 |
+| 머리 알약(고칠 때) | 글쓰기 안 버튼 "저장". 보내는 중은 이름이 정확히 "저장 중…"이고 `aria-busy="true"`(12-26 #454 acceptance-change) | 문구 16–20 |
 | 글 칸 접근 설명 | `aria-describedby`(또는 `aria-description`)에 "눌러서 고칠 수 있어요" | 문구 27 |
 | 메뉴 | `role="menu"`, 항목 `role="menuitem"` "지우기" 하나 | #525, 6-0 |
 | 실패 띠 | "저장하지 못했어요. 다시 해 주세요." | 문구 22 |
@@ -341,7 +341,7 @@
 1. 연필은 공개 이름이 없다(장식, `aria-hidden`). `tap-to-edit` `pencilBox`는 글쓰기 안의 보이는 `aria-hidden` 요소 가운데 8–64px이고 가운데가 글 칸(바깥 24px까지) 오른쪽 아래 사분면에 있는 것을 연필로 본다. 다른 장식이 그 자리에 있으면 틀릴 수 있다. 구현이 연필에 `data-` 이름을 붙이지 않는 한 이 방법을 쓴다.
 2. "다시 남기기" 길(나만 보는 답을 고친 뒤 "다시 남기기")의 바꿔 남기기 시트 제목·버튼: 문구 파일 14a는 보이는 답 머리 "저장" 길만 고쳤다. 테스트는 앞 판 "…남길까요?"·"남기기"를 그대로 기대한다(`REPLACE_TITLE_LEAVE_AGAIN`). content-writer 확인이 필요하다.
 3. ~~나가기 확인 시트 제목이 "저장하지 않고"로 바뀌는지 열려 있다.~~ 풀림(12-22 PM 판단, 대표 "둘 다 저장으로 바꿈"): "고친 글을 저장하지 않고 나갈까요?"를 기대한다(`DISCARD_TITLE`). 문구 문서는 PM이 맞춘다. 2·6도 PM 답: 쓴 대로("다시 남기기" 길은 "남기기", 혼자 시즌도 "저장").
-4. "저장 중"(문구 20 "알약 안 글자 또는 상태", `aria-busy`): 글자로 보이는지 `aria-busy`만인지 정하지 않았다. 둘 다 받는다(`pillShowsSaving`).
+4. 풀림(12-26 #454, `system.md` 5-3): 보내는 중 알약은 글자 "저장 중…"과 `aria-busy`를 둘 다 가진다. 끊김의 띠는 "저장됐는지 확인하지 못했어요. 한 번 더 눌러도 괜찮아요."다(`save-states` `disconnected`).
 5. 시트 판(바탕이 있는 상자)은 공개 이름이 없다. `sheet-height` `sheetBox`는 제목에서 위로 올라가 바탕이 투명하지 않은 첫 요소를 판으로, 그 안 잎 요소·단추의 위·아래 끝을 내용으로 본다. "내용 높이"는 판 빈 곳 합 ≤ 120px로 잰다(고정 620이면 실패). 숫자 120은 명세 값이 아니라 손잡이 위 8·아래 여백을 넉넉히 본 test-designer 값이다.
 6. 혼자 시즌의 남은 나만 보는 답(Q0-169g (b), 머리 "남기기")과 Q3-691a B("고칠 때는 모두 저장")가 부딪친다. 테스트는 "저장"으로 읽었다(`solo-note`). planner 확인이 필요하다.
 7. 초점 고리가 요소 자신에 있는지 조상(`:focus-within`)에 있는지 정하지 않았다. `focus-color`는 요소 또는 글쓰기 안 가장 가까운 조상의 `outline`을 본다. 고리를 `box-shadow`로 그리면 실패한다(8-1 "3px 실선 outline").

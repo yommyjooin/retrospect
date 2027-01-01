@@ -379,7 +379,7 @@
 	{/if}
 {/snippet}
 
-<Sheet title={messages.readTitle} sizable tall bind:size {onclose} foot={onlogin ? loginFoot : undefined}>
+<Sheet title={messages.readTitle} sizable tall bind:size {onclose} content={`${past}:${closed}`} foot={onlogin ? loginFoot : undefined}>
 	<div class="tabs" role="tablist">
 		{#each TABS as t (t.id)}
 			<button

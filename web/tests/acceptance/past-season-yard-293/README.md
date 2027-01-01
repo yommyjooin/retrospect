@@ -72,7 +72,7 @@
 
 | 거절로 카드가 되면 초점이 카드 제목 | `card-only` `focus_is_on_the_card_title*` 둘, `refused_edit_shows_the_card_…` |
 | 내 답이 나만 보는 답뿐인 사람의 고치기 거절: 카드 + 토스트 한 번 | `card-only` `refused_edit_shows_the_card_with_one_sentence_…` |
-| 다른 질문으로 옮긴 뒤 앞 요청의 거절이 옴: 토스트 한 번, 지난 시즌 모양, 두 글 모두 기기에 | `card-only` "the refusal of an answer arrives after moving …" 둘 |
+| 다른 질문으로 옮긴 뒤 앞 요청의 거절이 옴: 토스트 한 번, 쓰던 글쓰기는 그대로, 닫거나 자기 거절 뒤 지난 시즌 마당·카드, 두 글 모두 기기에 | `card-only` "the refusal of an answer arrives after moving …" 넷 |
 | 거절된 나만 보는 답을 이어서 다시 보이기: `{is_private:false}`만 | `turned-past`, `other-screens` `a_private_answer_whose_edit_was_refused_…` |
 
 ### 전환을 아는 때 × 열려 있는 것
@@ -85,7 +85,7 @@
 | 로그인: 번호·인증번호 단계 | 뺌 2 | 뺌 3 | `login_of_a_member_closes_the_code_step_…` |
 | 로그인: 닉네임 단계 | `a_new_account_goes_from_phone_to_nickname_…` 셋, `the_nickname_field_keeps_the_focus_…` 둘 | `turned-past` `a_new_account_keeps_its_name_…` | 뺌 4 |
 | 확인 창 | `making_my_answer_private_…`(창을 누른 뒤) | 뺌 6 | `logout_closes_the_open_confirm_window_…` |
-| 글쓰기 | `a_summary_after_a_saved_answer_that_says_past_…` | `turned-past` `refused_*`, `card-only` "arrives after moving …" 둘 | `login_of_a_person_who_did_not_join_closes_the_open_writer_…` |
+| 글쓰기 | `a_summary_after_a_saved_answer_that_says_past_…` | `turned-past` `refused_*`, `card-only` "arrives after moving …" 넷 | `login_of_a_person_who_did_not_join_closes_the_open_writer_…` |
 | 읽기 시트 | `summary-missing` "the read sheet login finds a live session …" 둘 | `with_the_read_sheet_open_…` | `card-only` `read_sheet_is_gone_…` |
 | 넘겨보기 | 뺌 5 | `with_the_flip_open_…` | `card-only` `flip_is_gone_…` |
 
@@ -121,3 +121,7 @@
 - 시즌 탭을 연 채 전환됨: `../past-season-tab-293`.
 - 카드와 칩의 그림(색, 여백).
 - 지난 시즌에서 "함께한 사람에게도 보이기" 뒤의 토스트 글(명세에 없다).
+
+## acceptance-change: 옛 시험에서 바꾼 것
+
+- 12-30 #454 `card-only` "the refusal of an answer arrives after moving …": 앞 답의 거절 뒤 새 답 글쓰기가 바로 닫히기를 기대했다. 이제 글쓰기가 남고, 닫거나 자기 "남기기"가 거절된 뒤에 지난 시즌 마당이나 카드가 보인다. 둘을 넷으로 나눴다. 까닭: 쓴 글이 말없이 사라지지 않게 한다. 규칙: `03-answer.md` "글쓰기를 연 채 시즌이 지난 시즌·닫힌 시즌인 것을 앎"(C-454g), `09-past-season.md` 카드 줄의 예외.
