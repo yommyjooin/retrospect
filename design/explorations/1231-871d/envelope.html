@@ -56,6 +56,10 @@ button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 <p>31명 이상(눈길에 사람이 서는 모양)만 우체통이 8칸 아래로 갑니다. 팻말, 내 발밑 고리, 얼굴을 가리지 않습니다.</p>
 <div id="crowd"></div>
 
+<h2>낮은 화면 (390×667, 320×568)</h2>
+<p>얼굴, 사람, 팻말, 트리, 내 발밑 고리를 가리지 않습니다. 320×568은 22명부터 눈길에 사람이 섭니다.</p>
+<div id="small"></div>
+
 <h2>5) 편지지 (앱의 종이 글쓰기 그대로)</h2>
 <div class="row" id="writer"></div>
 
@@ -93,7 +97,7 @@ function geom(w,h){
  const T=Math.round(Math.max(56-8*c,Math.min(.45*h-47*c,h-84-96*c))*2)/2, L=w/2-65*c;
  return {c,T,L};
 }
-function place(w,h,low){const {c,T,L}=geom(w,h);const col=Math.floor((w-L)/c)-16;return {c,x:L+col*c,y:Math.min(T+(low?96:88)*c,h-16*c-4)}}
+function place(w,h,low){const {c,T,L}=geom(w,h);const col=Math.floor((w-L)/c)-16;return {c,x:L+col*c,y:Math.max(T+(low?95:84)*c,Math.min(T+(low?96:88)*c,h-16*c-4))}}
 
 /* 우체통 한 장. pose: 0 쉼, 's' 눌림, 음수는 뛴 칸 */
 function box(g,P,state,pose=0,flag){
@@ -152,14 +156,14 @@ const reduced=()=>document.getElementById('rm').checked||matchMedia('(prefers-re
 function demo(open,title){
  const w=390,h=844,P=place(w,h,false);
  const wrap=document.createElement('section');
- wrap.innerHTML=`<h3>${title}</h3><div class="ctl"><button data-s="none">도착 전</button><button data-s="new">답하기 전</button><button data-s="answered">남긴 뒤</button><button data-s="arrive">도착 다시 보기</button></div>${phone(w,h,'8-390x844-seen','공개 후 마당, 8명')}`;
+ wrap.innerHTML=`<h3>${title}</h3><div class="ctl"><button data-s="unknown">빈 우체통</button><button data-s="new">답하기 전</button><button data-s="answered">남긴 뒤</button><button data-s="arrive">도착 다시 보기</button></div>${phone(w,h,'8-390x844-seen','공개 후 마당, 8명')}`;
  document.getElementById('live').append(wrap);
  const el=wrap.querySelector('.ph'), d=el.querySelector('.d');
  let state='new', t0=performance.now(), writing=false;
  function dom(){
   if(writing){d.innerHTML=`<div class="writer" role="dialog" aria-label="지금 이 답들을 읽는 기분은?"><img src="${SH['writer-390x844']||''}" width="${w}" height="${h}" alt="편지지"><button data-do="close" style="left:6px;top:4px;width:52px" aria-label="쓰지 않고 닫기"></button><button data-do="send" style="left:280px;top:4px;width:100px" aria-label="남기기"></button></div>`;return}
   let s='';
-  if(state==='new'||state==='answered') s+=`<button class="hit" data-do="open" style="left:${P.x}px;top:${P.y}px;width:${15*P.c}px;height:${16*P.c}px" aria-label="${state==='new'?'새 질문이 있어요. 공개일 질문 열어보기':'우체통. 내 공개일 답 보기'}"></button>`;
+  if(state!=='arrive') s+=`<button class="hit" data-do="open" style="left:${P.x}px;top:${P.y}px;width:${15*P.c}px;height:${16*P.c}px" aria-label="${state==='new'?'새 질문이 있어요. 공개일 질문 열어보기':state==='answered'?'공개일 질문. 내 답 보기':'공개일 질문'}"></button>`;
   if(state==='new') s+=tag(w,P,open,true);
   d.innerHTML=s;
  }
@@ -172,7 +176,7 @@ function demo(open,title){
   if(hold&&state!=='arrive') t0=now;
   const pose=hold?0:poseAt(state,t);
   const k=state==='arrive'?'a'+Math.floor(t/62):state+pose;
-  if(k!==last){last=k;const g=ctx(el); if(state==='arrive') arrive(g,P,w,Math.floor(t/62)*62); else if(state!=='none') box(g,P,state,pose)}
+  if(k!==last){last=k;const g=ctx(el); if(state==='arrive') arrive(g,P,w,Math.floor(t/62)*62); else box(g,P,state,pose)}
   requestAnimationFrame(frame);
  }
  wrap.addEventListener('click',e=>{
@@ -182,7 +186,7 @@ function demo(open,title){
   else if(a.dataset.do==='close'){writing=false;t0=performance.now();dom()}
   else if(a.dataset.do==='send') {last='';go('answered')}
  });
- el.addEventListener('pointerdown',e=>{if(e.target.closest('[data-do=open]')&&(state==='new'||state==='answered')){box(ctx(el),P,state,'s');last=''+Math.random()}});
+ el.addEventListener('pointerdown',e=>{if(e.target.closest('[data-do=open]')&&state!=='arrive'){box(ctx(el),P,state,'s');last=''+Math.random()}});
  el.addEventListener('pointerup',()=>{last=''});
  dom(); requestAnimationFrame(frame);
  demos.push(()=>{last='';go('arrive')});
@@ -191,7 +195,7 @@ demo(false,'추천: 깃발과 튕김'); demo(true,'비교: "열어보기" 글');
 document.getElementById('stop').addEventListener('click',e=>{stopped=!stopped;e.target.setAttribute('aria-pressed',stopped);e.target.textContent=stopped?'마당 재생':'마당 정지'});
 
 const st=document.getElementById('states');
-fig(st,{state:'none',cap:'1. 도착 전. 만들 때는 깃발 없는 빈 우체통이 먼저 섬'});
+fig(st,{state:'unknown',cap:'1. 답 목록을 아직 모름. 빈 우체통(깃발 내림, 편지 없음, 말 없음, 튕기지 않음). 누르면 목록을 받은 뒤 편지지'});
 fig(st,{cap:'2. 답하기 전. 깃발 올림, "새 질문이 있어요"'});
 fig(st,{pose:'s',cap:'3. 누르는 동안 눌림 모양. 떼면 바로 편지지'});
 st.insertAdjacentHTML('beforeend','<figure><div class="mini"><div class="ph" style="width:390px;height:844px"><img src="'+(SH['writer-390x844']||'')+'" width="390" height="844" alt="전체 화면 편지지"></div></div><figcaption>4. 전체 화면 편지지(종이 글쓰기)</figcaption></figure>');
@@ -212,6 +216,9 @@ for(const [n,label] of [[8,'15명 이하 (8명)'],[22,'16–30명 (22명)'],[40,
  cr.insertAdjacentHTML('beforeend',`<h3>${label}</h3><div class="row"></div>`);const r=cr.lastElementChild;
  for(const [w,h] of [[390,844],[360,600]]){fig(r,{n,w,h,cap:`답하기 전 ${w}×${h}`});fig(r,{n,w,h,state:'answered',cap:`남긴 뒤 ${w}×${h}`})}
 }
+const sm=document.getElementById('small');
+for(const [w,h] of [[390,667],[320,568]]){sm.insertAdjacentHTML('beforeend',`<h3>${w}×${h}</h3><div class="row"></div>`);
+ for(const n of [8,22,40]) fig(sm.lastElementChild,{n,w,h,low:n===40||(n===22&&w===320),cap:`${n}명`});}
 for(const [w,h] of [[390,844],[360,600]]) document.getElementById('writer').insertAdjacentHTML('beforeend',`<figure><div class="mini"><div class="ph" style="width:${w}px;height:${h}px"><img src="${SH['writer-'+w+'x'+h]||''}" width="${w}" height="${h}" alt="전체 화면 편지지 ${w}×${h}"></div></div><figcaption>${w}×${h}</figcaption></figure>`);
 for(const [w,h] of [[390,844],[360,600]]) fig(document.getElementById('pre'),{w,h,key:`pre-${w}x${h}`,low:true,hideTag:true,cap:`공개 전 ${w}×${h}`});
 for(const [w,h] of [[390,844],[360,600]]){
