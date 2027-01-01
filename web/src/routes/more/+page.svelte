@@ -3,6 +3,7 @@
   조립만 한다: 세션 확인 → 더보기 화면(features/account) + 아래 탭(지금 탭은 더보기). 탭 목록은 ../app-tabs.ts 한 곳.
 -->
 <script lang="ts">
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -14,7 +15,6 @@
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Loading from '#lib/ui/Loading.svelte';
-	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../app-tabs';
 

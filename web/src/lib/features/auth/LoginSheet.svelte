@@ -57,6 +57,8 @@
 		purpose?: 'hang' | 'create' | 'login';
 		/** 닫기(로그인 시트 ×, Esc, 가림막). 여는 쪽이 history.back() */
 		onclose: () => void;
+		/** 로그인 뒤 이어 보내는 답 요청이 나가 응답을 기다리는 중(#454): ×·←·가림막·Esc가 아무 일도 하지 않는다 */
+		sending?: boolean;
 		/** 로그인했고 닉네임이 있다. 여는 쪽이 하던 동작(남기기)을 마저 한다 */
 		ondone: () => void;
 		/** 카카오 버튼: 돌아온 뒤 이을 동작과 시작한 곳 경로. 없으면 카카오 버튼을 그리지 않는다 */
@@ -65,7 +67,13 @@
 		kakaoFailed?: boolean;
 	};
 
-	let { start = 'intro', purpose = 'hang', onclose, ondone, kakao = null, kakaoFailed = false }: Props = $props();
+	let { start = 'intro', purpose = 'hang', onclose: closeSheet, sending = false, ondone, kakao = null, kakaoFailed = false }: Props = $props();
+
+	/** 닫는 길(×·가림막·Esc)은 이 하나다. 보내는 중에는 아무 일도 없다 */
+	function onclose() {
+		if (sending) return;
+		closeSheet();
+	}
 
 	// 처음 단계만 props에서 받는다. 그 뒤 단계는 이 시트 안에서 바뀐다.
 	let step = $state<Step>(untrack(() => start));
@@ -350,6 +358,7 @@
 
 	/** 머리 ←(#290): 같은 시트의 번호 단계로. 번호 칸은 비우고(12-15 대표 결정, 포커스는 번호 칸), 인증번호 칸·오류·"다시 확인"·상황 문구는 버린다. 받은 기록은 남긴다 */
 	async function backToPhone() {
+		if (sending) return;
 		stopTimers();
 		expires = null;
 		resendShown = false;
@@ -502,7 +511,7 @@
 	<BackButton label={messages.otpBackAria} onclick={backToPhone} />
 {/snippet}
 
-<Sheet title={titles[step]} size={step === 'intro' ? 'fit' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
+<Sheet title={titles[step]} size={step === 'intro' ? 'fit' : 'full'} {onclose} closeDisabled={sending} lead={step === 'otp' ? otpBack : undefined}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>

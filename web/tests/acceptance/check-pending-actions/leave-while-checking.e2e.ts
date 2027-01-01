@@ -46,6 +46,10 @@ async function pressLeave(y: PendingYard): Promise<void> {
   await expectDraftHolds(y.a, BODY);
 }
 
+/** 누른 "남기기"의 기다리는 모양(03 #454 W-454a) */
+const busyLeave = (p: Page) =>
+  p.getByRole("button", { name: "남기는 중…", exact: true });
+
 /** 기다리는 동안의 모습: 시트·닉네임 짓기·남기기 요청 없음, 새 확인 없음, 글 그대로 */
 async function expectWaiting(y: PendingYard, checks: number): Promise<void> {
   await expect(phoneLogin(y.a), "로그인 시트 없음").toHaveCount(0);
@@ -66,10 +70,8 @@ test.describe("leave while the session check is running (flows 1-C #626)", () =>
     await writeAnswer(y.a, BODY);
     await pressLeave(y);
     await expectWaiting(y, 2);
-    await expect(
-      leaveButton(y.a),
-      '"남기기"는 그대로 있다(남기는 중 모양)',
-    ).toBeVisible();
+    // 12-26 #454 acceptance-change: 기다리는 동안에도 보내는 중과 같은 글이다. 앞 판은 "남기기" 그대로
+    await expect(busyLeave(y.a)).toBeVisible();
   });
 
   test("leave_while_checking_leaves_exactly_once_without_login_sheet_when_the_check_is_logged_in", async ({
@@ -178,10 +180,7 @@ test.describe("leave while the session check is running (flows 1-C #626)", () =>
     const tracker = trackApi(y.a);
     await writeAnswer(y.a, BODY);
     await pressLeave(y);
-    for (let i = 0; i < 4; i += 1)
-      await leaveButton(y.a)
-        .click({ force: true })
-        .catch(() => undefined);
+    for (let i = 0; i < 4; i += 1) await busyLeave(y.a).click({ force: true });
     await expectWaiting(y, 2);
     await y.checks.answer(1, "server");
     await expect.poll(() => answerPosts(y.api).length).toBe(1);

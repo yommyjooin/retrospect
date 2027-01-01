@@ -118,6 +118,11 @@ export async function openQuestionFlip(page: Page, x: Question, nickname: string
   }
   await others.first().click();
   await expect(flipBack(page)).toBeVisible();
+  await flipToAnswerOf(page, x, nickname);
+}
+
+/** 열린 넘겨보기에서 이 사람의 답까지 앞으로 넘긴다. 내 카드는 넘겨보기 입구가 아니라서 내 답은 이렇게 간다 */
+export async function flipToAnswerOf(page: Page, x: Question, nickname: string): Promise<void> {
   await expect(flipLive(page)).toHaveText(/님의 답\. /);
   for (let i = 0; i < 10; i += 1) {
     const at = (await flipLive(page).innerText().catch(() => "")).trim();

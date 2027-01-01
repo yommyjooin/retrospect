@@ -130,21 +130,23 @@ describe('YardData', () => {
 		expect(data.viewer).toBeNull();
 	});
 
-	it('떠난 마당의 쓰기가 끝났는데 로그인이 꺼져 있으면 결과를 버린다', async () => {
+	it('쓰기가 자기 401로 로그인을 껐으면 결과를 받는다(떠난 화면은 옮기지 않고 실패 문장만 알린다)', async () => {
 		ticket = '1|A';
 		const data = new YardData(loaders([]));
 		const out = deferred<string>();
 		const w = data.write(() => out.promise, { checkedOut: () => true });
-		data.dispose();
+		ticket = 'anon';
+		out.resolve('x');
+		expect(await w).toEqual({ kind: 'done', value: 'x' });
+	});
+
+	it('쓰기가 끝났는데 다른 까닭으로 로그인이 꺼져 있으면 결과를 버린다', async () => {
+		ticket = '1|A';
+		const data = new YardData(loaders([]));
+		const out = deferred<string>();
+		const w = data.write(() => out.promise, { checkedOut: () => false });
 		ticket = 'anon';
 		out.resolve('x');
 		expect(await w).toEqual({ kind: 'stale', sameAccount: false });
-	});
-
-	it('떠난 마당의 쓰기라도 로그인이 그대로면 결과를 받는다', async () => {
-		ticket = '1|A';
-		const data = new YardData(loaders([]));
-		data.dispose();
-		expect(await data.write(() => Promise.resolve('y'))).toEqual({ kind: 'done', value: 'y' });
 	});
 });

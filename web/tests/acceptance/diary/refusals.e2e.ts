@@ -24,6 +24,7 @@ import {
   DELETED_TAG,
   DELETE_CONFIRM,
   DELETE_FAILED,
+  DELETE_UNSURE,
   LAST_VISIBLE,
   LEAVE_AGAIN_FAILED,
   PRIVATE_CONFIRM,
@@ -500,7 +501,8 @@ test.describe("plain failures stay in the sheet", () => {
     await sheet
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
       .click();
-    await expect(sheet.getByText(DELETE_FAILED)).toBeVisible();
+    // 12-26 #454 W-454f acceptance-change: 응답을 받지 못했다. 앞 판은 5xx와 같은 문장
+    await expect(sheet.getByText(DELETE_UNSURE)).toBeVisible();
     await expect(sheet).toBeVisible();
     await expect(diaryAnswer(page, Q2)).toBeVisible();
     await sheet

@@ -3,6 +3,7 @@
   그만두기와 머리 ←는 직전 화면으로(#338 대표 결정 12-15): 더보기에서 앱 안 이동으로 들어왔으면 기록을 되돌려 `/more`에 서고, 주소로 바로 열었거나 카카오에서 돌아왔으면(앞 기록이 카카오 화면) `/more`로 바꿔 넣는다(replace). 끝나면 로그아웃 상태로 웹 첫 주소 + 토스트(12-06 6차).
 -->
 <script lang="ts">
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -57,3 +58,4 @@
 {:else}
 	<Loading label={seasonMessages.loading} background={SKY} />
 {/if}
+<NoticeToast />

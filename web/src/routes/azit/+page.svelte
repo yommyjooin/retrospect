@@ -7,6 +7,7 @@
   - 아래 탭 목록은 ../app-tabs.ts 한 곳.
 -->
 <script lang="ts">
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -86,3 +87,4 @@
 {:else}
 	<Loading dots={400} background="var(--bg)" />
 {/if}
+<NoticeToast />

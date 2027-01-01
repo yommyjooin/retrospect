@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import PixelDots from '#lib/ui/PixelDots.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { messages } from './messages';
 
@@ -16,13 +17,21 @@
 		/** 어느 길인가(제목·버튼 글자만 다르다): 보이는 답 고치기 / 나만 보는 답 고치기 / 나만 보는 답의 "다시 남기기" */
 		variant: 'save' | 'private' | 'leave_again';
 		busy: boolean;
+		/** 답 요청이 나가 응답을 기다리는 중(#454): "이어서 하기"·닫기 ×·가림막·Esc가 아무 일도 하지 않는다 */
+		sending?: boolean;
 		/** "남기기"·"저장" */
 		onconfirm: () => void;
 		/** "이어서 하기"·닫기 ×·가림막·Esc·뒤로 */
 		onkeep: () => void;
 	};
 
-	let { variant, busy, onconfirm, onkeep }: Props = $props();
+	let { variant, busy, sending = false, onconfirm, onkeep: keepSheet }: Props = $props();
+
+	/** 머무는 길(이어서 하기·×·가림막·Esc)은 이 하나다. 보내는 중에는 아무 일도 없다 */
+	function onkeep() {
+		if (sending) return;
+		keepSheet();
+	}
 
 	let keepBtn = $state<HTMLButtonElement>();
 	// Sheet는 열면 닫기 ×에 포커스를 둔다. 주 버튼이 그 뒤에 받는다
@@ -46,12 +55,13 @@
 			: messages.replaceTitle}
 	size="fit"
 	onclose={onkeep}
+	closeDisabled={sending}
 >
 	<div class="fit">
 		<p class="lead">{messages.replaceSub}</p>
-		<button type="button" class="btn primary" bind:this={keepBtn} onclick={onkeep}>{messages.discardKeep}</button>
-		<button type="button" class="btn line" class:pressed={busy} aria-disabled={busy} onclick={confirm}
-			>{variant === 'leave_again' ? messages.replaceLeave : messages.replaceSave}</button
+		<button type="button" class="btn primary" bind:this={keepBtn} aria-disabled={sending || undefined} onclick={onkeep}>{messages.discardKeep}</button>
+		<button type="button" class="btn line" class:pressed={busy} aria-busy={busy || undefined} aria-disabled={busy} onclick={confirm}
+			>{#if busy}{variant === 'leave_again' ? messages.leaving : messages.saving}<PixelDots small />{:else}{variant === 'leave_again' ? messages.replaceLeave : messages.replaceSave}{/if}</button
 		>
 	</div>
 </Sheet>

@@ -74,6 +74,8 @@ export interface SendOptions extends Omit<RequestOptions, 'account'> {
 	readonly quietRefusal?: boolean;
 	/** 보내기로 정해진 뒤, 요청이 나가기 바로 앞에 한 번 부른다. 보내지 않기로 정해지면 부르지 않는다 */
 	readonly beforeSend?: () => Promise<void>;
+	/** 계정이 어긋난 것을 안 순간 한 번 부른다. 그 뒤 세션 확인을 기다리는 동안에는 "보내는 중"이 아니다(#454): 서버가 답을 이미 줬거나 보내지 않았다 */
+	readonly onRefusal?: () => void;
 }
 
 /** 쓰기는 연 때의 계정(`AccountBinding`)을 꼭 싣는다(#755). 빠뜨리면 컴파일이 안 된다 */
@@ -89,9 +91,15 @@ export type AccountlessPath = Extract<ApiPath, `/auth/${string}`>;
  * - 묶음이 비어 있으면 지금 계정으로 채운다(로그인이 확인된 때 한 번)
  * - 다르면 거절 처리(토스트·이동)를 부르고 `stale_session`(다른 계정) 또는 그 확인 결과로 끝낸다
  */
-async function bound(binding: AccountBinding, quiet: boolean, stayed: () => boolean): Promise<string | ApiResult<never>> {
+async function bound(
+	binding: AccountBinding,
+	quiet: boolean,
+	stayed: () => boolean,
+	onRefusal?: () => void
+): Promise<string | ApiResult<never>> {
 	let now = currentAccount();
 	if (now === null) {
+		onRefusal?.();
 		const settled = await (quiet ? settleAccount() : whileConfirming(settleAccount, stayed));
 		if (settled.kind === 'out') return refusedPress('out', quiet, stayed);
 		if (settled.kind === 'failed') return refused('failed');
@@ -102,6 +110,7 @@ async function bound(binding: AccountBinding, quiet: boolean, stayed: () => bool
 	if (sent === null || sent === now) return now;
 	const handle = accountChangedHandler();
 	if (handle === null) return refused('other');
+	onRefusal?.();
 	const confirm = () => handle(sent, quiet);
 	return refusedPress(await (quiet ? confirm() : whileConfirming(confirm, stayed)), quiet, stayed);
 }
@@ -120,13 +129,13 @@ export async function send<T>(
 	path: ApiPath,
 	sendOptions: SendOptions & { readonly account?: AccountBinding } = {}
 ): Promise<ApiResult<T>> {
-	const { quietRefusal = false, beforeSend, account: binding, ...rest } = sendOptions;
+	const { quietRefusal = false, beforeSend, onRefusal, account: binding, ...rest } = sendOptions;
 	let options: RequestOptions = rest;
 	let account: string | null = null;
 	// 누른 때의 화면. 응답이 올 때 이 화면을 떠났으면 보낸 쪽은 화면을 옮길 수 없다(계약 15)
 	const stayed = screenMark();
 	if (binding !== undefined && carriesAccount(method, path)) {
-		const verdict = await bound(binding, quietRefusal, stayed);
+		const verdict = await bound(binding, quietRefusal, stayed, onRefusal);
 		if (typeof verdict !== 'string') return verdict;
 		account = verdict;
 		options = { ...options, account };
@@ -143,9 +152,12 @@ export async function send<T>(
 		// 계정이 바뀐 줄 모르고 보낸 쓰기가 거절됐다(#755): 한 곳에서 확인하고 결과를 부르는 쪽이 이미 아는 모양으로 바꿔 돌려준다. 다시 보내지 않는다
 		if (res.status === 409 && errorCode(res.data) === 'account_changed' && typeof account === 'string') {
 			const handle = accountChangedHandler();
-			const sent = account;
-			const confirm = handle === null ? null : () => handle(sent, quietRefusal);
-			if (confirm !== null) return refusedPress(await (quietRefusal ? confirm() : whileConfirming(confirm, stayed)), quietRefusal, stayed);
+			if (handle !== null) {
+				onRefusal?.();
+				const sent = account;
+				const confirm = () => handle(sent, quietRefusal);
+				return refusedPress(await (quietRefusal ? confirm() : whileConfirming(confirm, stayed)), quietRefusal, stayed);
+			}
 		}
 		// 세션이 끝났다: 받아 둔 목록을 비운다
 		if (res.status === 401) clearLists();

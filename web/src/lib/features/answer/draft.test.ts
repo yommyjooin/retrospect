@@ -48,6 +48,29 @@ describe('고치던 글 저장(#479)', () => {
 	});
 });
 
+describe('이 문서에서 쓴 글 표시(#454)', () => {
+	const at = { code: 'ABCD-EFGH', questionId: 'q1', edit: true };
+	const write = (store: ReturnType<typeof createDraftStore>) =>
+		store.edit({ ...at, body: '고치던 글', ownerUserId: 'u', baseAnswerId: 'a1' });
+
+	it('적거나 채우면 있고, 지우거나 모두 지우면 없다', async () => {
+		const { storage } = fakeStorage();
+		const store = createDraftStore({ storage, lifecycle });
+		expect(store.writtenHere(at)).toBe(false);
+		write(store);
+		expect(store.writtenHere(at)).toBe(true);
+		await store.discardSent(at, ['고치던 글'], 'a1');
+		expect(store.writtenHere(at)).toBe(false);
+		store.markHere(at);
+		await store.discard(at);
+		expect(store.writtenHere(at)).toBe(false);
+		store.markHere(at);
+		await store.clearAll();
+		expect(store.writtenHere(at)).toBe(false);
+		store.dispose();
+	});
+});
+
 describe('임시 저장된 글(#458)', () => {
 	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
 

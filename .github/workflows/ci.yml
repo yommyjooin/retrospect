@@ -542,6 +542,10 @@ jobs:
           for f in invite-404 late-replies leave-login other-tab overlapping-401 owner-of-text solo; do
             grep -q "acceptance/login-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 답을 보내는 중의 닫기·뒤로·20초(#454), 다른 탭·이어 보내기(#744 2·3, #800)
+          for f in while-sending before-sending back-while-sending time-limit other-tab login-resume diary login-800 two-requests after-leaving return-while-sending handed-toasts late-results late-gaps season-ended-while-writing reload-after-close history-moves own-401; do
+            grep -q "acceptance/sending-454/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 계정이 바뀐 것을 모르는 탭의 저장(#755)
           for f in delete-by-kakao every-write leave leaving-screens opened-by other-results other-ways refused-screens; do
             grep -q "acceptance/unnoticed-account-switch/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -628,11 +632,12 @@ jobs:
   # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
   # 샤드 2개(#595 #588): 939개가 보통 11.6–14.6분인데, 느린 러너에서는 19.3분이 걸려 20분 제한에 닿아 취소됐다(main run 50338887552).
   # 샤드 3개(PR #778): 2개일 때 보통 15–17분, 느린 때 20분 제한에 걸려 둘 다 취소됐다(run 51782376923).
-  # 샤드 하나가 약 3분의 1이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
+  # 샤드 4개(PR #911): 3,234개가 되어 3개일 때 14–17분, 하나는 20분 제한에 걸려 취소됐다(run 53017199567).
+  # 샤드 하나가 약 4분의 1이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
   # 남은 위험: 샤드마다 macOS 러너를 받아야 한다. 12-17에 GitHub이 macOS 러너를 약 15분 주지 못해 job이 취소됐다
   # ("capacity constraints", main run 50028741714, 50062122890). 그때는 한 시간대 전체가 부족했다. 다시 나오면 새 이슈(run 번호와 시간대)로 남긴다.
   web-e2e-webkit:
-    name: web e2e (WebKit 390 ${{ matrix.shard }}/3)
+    name: web e2e (WebKit 390 ${{ matrix.shard }}/4)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: macos-latest
@@ -640,7 +645,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: web
@@ -659,7 +664,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: >-
-          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/3 --reporter=github,json
+          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/4 --reporter=github,json
           tests/acceptance/ui/sheet.e2e.ts
           tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts
           tests/acceptance/visible.e2e.ts
@@ -688,6 +693,7 @@ jobs:
           tests/acceptance/hanmadi
           tests/acceptance/azit-hanmadi
           tests/acceptance/writer-esc/writer-esc.e2e.ts
+          tests/acceptance/sending-454
           tests/acceptance/my-answer/read-mode.e2e.ts
           tests/acceptance/my-answer/tap-to-edit.e2e.ts
           tests/acceptance/azit-tab/tabs.e2e.ts

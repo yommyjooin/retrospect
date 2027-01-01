@@ -11,6 +11,7 @@ export type {
 	SessionTransport
 } from './client';
 export { send } from './result';
+export { REQUEST_TIME_LIMIT_MS, TIME_LIMIT_ERROR, withTimeLimit } from './time-limit';
 export type { SendOptions, WriteOptions } from './result';
 export { clearLists, keepList, listTicket, listTicketValid, readList } from './list-cache';
 export type { ListKey, ListTicket } from './list-cache';

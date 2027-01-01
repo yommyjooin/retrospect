@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { markShown } from './toast-shown.svelte';
 
 	type Props = {
 		/** 보일 글. null이면 비어 있다. 같은 글을 다시 띄우려면 key를 바꾼다 */
@@ -19,6 +20,11 @@
 	};
 
 	let { text, key = 0, action, onhide, duration = 2000 }: Props = $props();
+
+	$effect(() => {
+		if (text === null) return;
+		return untrack(markShown);
+	});
 
 	let remaining = 0;
 	let startedAt = 0;

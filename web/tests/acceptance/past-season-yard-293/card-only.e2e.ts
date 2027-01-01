@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { REVEAL_QUESTION, ME, SEEN_AT, q, standardSeeds } from '../flow-03/fake-api';
 import {
 	answerCard,
+	closeWriter,
 	foldRow,
 	leaveButton,
 	openWriteLine,
@@ -20,7 +21,6 @@ import {
 	writeChip
 } from '../flow-03/helpers';
 import { flipBack } from '../flow-03-flip/helpers';
-import { closeWriter } from '../flow-01/helpers';
 import { deviceDraftHas, patchBodies } from '../closed-season/helpers';
 import {
 	KAKAO_FAILED,
@@ -366,7 +366,8 @@ test.describe('the refusal of an answer arrives after moving to another question
 		const held = hold(api, LEAVE);
 		await leaveButton(page).click();
 		await expect.poll(held.count).toBe(1);
-		await closeWriter(page).click();
+		// 12-26 #454 acceptance-change: 보내는 중의 ×는 닫지 않는다. 뒤로 나간다
+		await page.evaluate(() => history.back());
 		await expect(paper(page)).toHaveCount(0);
 		if (member) await expect(foldRow(page, q(2)), '글쓰기를 닫아도 펼쳤던 줄은 펼친 채다(#870)').toHaveAttribute('aria-expanded', 'true');
 		await write(member ? REVEAL_QUESTION : q(1), SECOND);
@@ -376,20 +377,53 @@ test.describe('the refusal of an answer arrives after moving to another question
 		await runTimers(page);
 		expect(said(), '한 번만 말한다').toBe(1);
 		expect(api.callsTo(LEAVE)).toHaveLength(1);
-		await keeps(page, DRAFT);
-		await keeps(page, SECOND);
+		// 12-30 #454 acceptance-change: 쓰던 글쓰기는 앞 답의 거절로 닫히지 않는다(03 "글쓰기를 연 채 … 앎", 09 카드의 예외)
+		await expect(paper(page)).toHaveValue(SECOND);
+		await expect(paper(page)).toBeEditable();
+		await expect(endedTitle(page), '카드는 글쓰기가 닫힌 뒤').toHaveCount(0);
+		await bothKept(page);
 		return api;
 	}
-
-	test('a_member_gets_the_past_yard_and_both_texts_stay_on_the_device', async ({ page }) => {
-		await moveOn(page, MEMBER);
-		await expect(pastChip(page)).toHaveCount(1);
-		await expect(revealedChip(page)).toHaveCount(0);
+	async function bothKept(page: Page): Promise<void> {
+		await keeps(page, DRAFT);
+		await keeps(page, SECOND);
+	}
+	/** 끝: 참여자는 지난 시즌 마당, 참여하지 않은 사람은 카드만. 남길 수 있는 글쓰기가 없고 두 글이 기기에 있다 */
+	async function expectEnd(page: Page, o: typeof OUTSIDER | typeof MEMBER): Promise<void> {
+		await expect(paper(page)).toHaveCount(0);
 		await expect(leaveButton(page), '남길 수 있는 글쓰기가 남지 않는다').toHaveCount(0);
-	});
+		if (o === MEMBER) {
+			await expect(pastChip(page)).toHaveCount(1);
+			await expect(revealedChip(page)).toHaveCount(0);
+			await expect(endedTitle(page)).toHaveCount(0);
+		} else await expectOnlyCard(page, 'logged_in');
+		await bothKept(page);
+	}
 
-	test('a_person_who_did_not_join_gets_only_the_card_and_both_texts_stay_on_the_device', async ({ page }) => {
-		await moveOn(page, OUTSIDER);
-		await expectOnlyCard(page, 'logged_in');
-	});
+	for (const [id, o, shows] of [
+		['a_member', MEMBER, 'the_past_yard'],
+		['a_person_who_did_not_join', OUTSIDER, 'only_the_card']
+	] as const) {
+		test(`${id}_gets_${shows}_after_closing_the_writer_and_both_texts_stay_on_the_device`, async ({ page }) => {
+			const api = await moveOn(page, o);
+			await closeWriter(page).click();
+			await expectEnd(page, o);
+			await runTimers(page);
+			await expectEnd(page, o);
+			expect(api.callsTo(LEAVE), '닫을 때 보내지 않는다').toHaveLength(1);
+		});
+
+		test(`${id}_gets_${shows}_after_the_refusal_of_the_second_answer_and_both_texts_stay_on_the_device`, async ({
+			page
+		}) => {
+			const api = await moveOn(page, o);
+			await expect(toast(page, PAST_ON_LEAVE)).toHaveCount(0);
+			await leaveButton(page).click();
+			await expect(toast(page, PAST_ON_LEAVE), '자기 거절도 알린다').toBeVisible();
+			await expectEnd(page, o);
+			await runTimers(page);
+			await expectEnd(page, o);
+			expect(api.callsTo(LEAVE), '자기 요청 한 번').toHaveLength(2);
+		});
+	}
 });

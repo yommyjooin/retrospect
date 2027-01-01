@@ -40,7 +40,7 @@
 	import Loading from '#lib/ui/Loading.svelte';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
-	import { notice } from '#lib/ui/notice/notice.svelte.js';
+	import { pendingNotices } from '#lib/ui/notice/notice.svelte.js';
 
 	let pushed = false;
 	/** 로그인을 마쳐 시트를 닫는 중(history.back 처리 전) */
@@ -96,7 +96,8 @@
 
 	function replaceTo(path: '/seasons' | '/seasons/new') {
 		const to = resolve(path);
-		const carried = pendingNotice ?? notice.text;
+		// 이 화면이 맡은 로그인 토스트를 먼저, 그 뒤에 기다리는 글 모두(차례대로, #454)
+		const carried = [...(pendingNotice === null ? [] : [pendingNotice]), ...pendingNotices()];
 		pendingNotice = null;
 		if (leaveToNewDocument(to, true, carried)) return;
 		void goto(to, { replaceState: true });

@@ -1,5 +1,5 @@
 // 다이어리 요청(계약 diary.md GET /me/diary, answers.md PATCH·DELETE /answers/{id}). 새 엔드포인트는 없다.
-import { type AccountBinding, send, type DiaryPageWire, type AnswerResultWire, type AnswerPatchWire } from '#lib/api/index.js';
+import { type AccountBinding, send, withTimeLimit, type DiaryPageWire, type AnswerResultWire, type AnswerPatchWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 import { REFUSALS, toDiarySeason, type DiarySeason, type Refusal } from './model';
@@ -25,7 +25,7 @@ export type ActionResult =
 	/** 서버가 받지 않는 요청(다른 기기·시즌 상태 변화): 토스트 + 다시 불러오기 */
 	| { kind: 'refused'; code: Refusal }
 	/** 하지 못했다(끊김, 서버 오류, 그 밖): 그 자리에 머문다 */
-	| { kind: 'failed' };
+	| { kind: 'failed'; unsure: boolean };
 
 function refusalOf(status: number, error: string): Refusal | null {
 	if (status !== 404 && status !== 409) return null;
@@ -37,29 +37,36 @@ export async function patchDiaryAnswer(
 	answerId: string,
 	patch: AnswerPatchWire,
 	previousBody: string,
-	account: AccountBinding
+	account: AccountBinding,
+	onRefusal?: () => void
 ): Promise<ActionResult> {
 	const api = await startSession();
-	const res = await send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
-		params: { answer_id: answerId },
-		body: patch,
-		account
-	});
+	const res = await withTimeLimit((signal) =>
+		send<AnswerResultWire>(api, 'PATCH', '/answers/{answer_id}', {
+			params: { answer_id: answerId },
+			body: patch,
+			signal,
+			account,
+			onRefusal
+		})
+	);
 	if (res.ok) {
 		const a = res.data.answer;
 		return { kind: 'done', body: a.body ?? previousBody, isPrivate: a.is_private === true };
 	}
 	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
-	return code ? { kind: 'refused', code } : { kind: 'failed' };
+	return code ? { kind: 'refused', code } : { kind: 'failed', unsure: res.status === 0 };
 }
 
 /** 답 지우기(DELETE, 완전히 지운다) */
-export async function deleteDiaryAnswer(answerId: string, account: AccountBinding): Promise<ActionResult> {
+export async function deleteDiaryAnswer(answerId: string, account: AccountBinding, onRefusal?: () => void): Promise<ActionResult> {
 	const api = await startSession();
-	const res = await send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, account });
+	const res = await withTimeLimit((signal) =>
+		send<unknown>(api, 'DELETE', '/answers/{answer_id}', { params: { answer_id: answerId }, signal, account, onRefusal })
+	);
 	if (res.ok) return { kind: 'done', body: '', isPrivate: false };
 	if (res.status === 401) return res.error === 'account_changed' || res.endedSession ? { kind: 'login', checked: true } : { kind: 'login' };
 	const code = refusalOf(res.status, res.error);
-	return code ? { kind: 'refused', code } : { kind: 'failed' };
+	return code ? { kind: 'refused', code } : { kind: 'failed', unsure: res.status === 0 };
 }
