@@ -134,7 +134,7 @@ jobs:
         run: |
           read -ra list <<< "$PATHS"
           npx playwright test "${list[@]}" --project="$PROJECT" --repeat-each="$REPEAT" --shard="$SHARD" --workers="$WORKERS" --fully-parallel
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: e2e-pick-${{ matrix.shard }}
