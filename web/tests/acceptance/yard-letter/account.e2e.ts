@@ -1,4 +1,4 @@
-// 줄과 계정(#871 10-10 문장 17, "기다리는 사이 로그인이 풀림·다른 계정이 됨", #755 X-Account, web-client-auth.md 세션 세대).
+// 우체통과 계정(#871 10-10 문장 17, "기다리는 사이 로그인이 풀림·다른 계정이 됨", #755 X-Account, web-client-auth.md 세션 세대).
 import { holdNext, settle, wholeText } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
 import { letFramesPass } from "../invite-card/card-device";
@@ -36,12 +36,14 @@ import {
 } from "../unnoticed-account-switch/helpers";
 import {
   DRAFT,
-  anyLine,
-  expectNoLine,
+  anyMailbox,
+  expectMailbox,
+  expectNoMailbox,
   expectNoSheet,
   expectNoWriter,
   goForward,
-  line,
+  mailbox,
+  watchLooks,
   watchWriter,
 } from "./helpers";
 
@@ -73,7 +75,7 @@ for (const order of ORDERS) {
     const t = await openTabs(context, season());
     await openYard(t);
     await skipKeepsake(t.a);
-    await line(t.a).click();
+    await mailbox(t.a).click();
     await paper(t.a).fill(DRAFT);
     await expect.poll(() => deviceText(t.a)).toContain(DRAFT);
     const finish = await switchUnnoticed(t, B, order);
@@ -90,27 +92,28 @@ for (const order of ORDERS) {
     expect(leaves(seen)).toEqual([A.id]);
     expect(t.world.rows.filter((r) => r.body === DRAFT)).toEqual([]);
     expect(t.world.rows).toHaveLength(3);
-    // B의 마당이다. B도 함께한 사람이라 줄이 있고, 누르면 빈 새 답이다
-    await line(t.a).click();
+    await expectMailbox(t.a, "flag");
+    // B의 마당이다. B도 함께한 사람이라 우체통이 있고, 누르면 빈 새 답이다
+    await mailbox(t.a).click();
     await expect(paper(t.a)).toHaveValue("");
   });
 }
 
-/** 로그인 전 마당에서 다른 탭이 A로 로그인했다. A의 답 목록을 붙잡은 채 줄을 눌러 기다린다 */
+/** 로그인 전 마당에서 다른 탭이 A로 로그인했다. A의 답 목록을 붙잡은 채 우체통을 눌러 기다린다 */
 async function waitAsA(t: Tabs) {
   await openYard(t);
   await skipKeepsake(t.a);
   const old = t.world.hold(ANSWERS, () => t.world.account?.id === A.id);
   await loginElsewhere(t, A);
-  await expect(line(t.a)).toBeVisible();
-  await line(t.a).click();
-  await expect(line(t.a)).toHaveAttribute("aria-busy", "true");
+  await expect(mailbox(t.a)).toBeVisible();
+  await mailbox(t.a).click();
+  await expect(mailbox(t.a)).toHaveAttribute("aria-busy", "true");
   await expect.poll(old.count).toBeGreaterThan(0);
   await expectNoWriter(t.a);
   return old;
 }
 
-test("logout_in_another_tab_while_waiting_opens_nothing_and_removes_the_line", async ({
+test("logout_in_another_tab_while_waiting_opens_nothing_and_removes_the_mailbox", async ({
   context,
 }) => {
   const t = await openTabs(context, {
@@ -120,18 +123,18 @@ test("logout_in_another_tab_while_waiting_opens_nothing_and_removes_the_line", a
   const old = await waitAsA(t);
   const shown = await watch(t.a, { "앞 계정의 답": OF_A });
   await logoutElsewhere(t);
-  await expect(anyLine(t.a)).toHaveCount(0);
+  await expect(anyMailbox(t.a)).toHaveCount(0);
   old.release();
   await settle(t.a, t.tracker);
   await letFramesPass(t.a);
   await expect(tree(t.a)).toBeVisible();
   await expectNoWriter(t.a);
-  await expectNoLine(t.a);
+  await expectNoMailbox(t.a);
   expect(shown()).toEqual([]);
 });
 
 for (const way of ["after_logout", "after_the_session_ended"] as const) {
-  test(`another_account_while_waiting_opens_nothing_and_the_line_is_of_the_new_account__${way}`, async ({
+  test(`another_account_while_waiting_opens_nothing_and_the_mailbox_is_of_the_new_account__${way}`, async ({
     context,
   }) => {
     const t = await openTabs(context, {
@@ -150,20 +153,21 @@ for (const way of ["after_logout", "after_the_session_ended"] as const) {
     if (way === "after_logout") await logoutElsewhere(t);
     else endSessionOnServer(t);
     await loginElsewhere(t, B);
-    await expect(line(t.a)).toBeVisible();
+    await expect(mailbox(t.a)).toBeVisible();
     old.release();
     await settle(t.a, t.tracker);
     await letFramesPass(t.a);
     await expectNoWriter(t.a);
     expect(shown()).toEqual([]);
-    await expect(line(t.a)).not.toHaveAttribute("aria-busy", "true");
-    await line(t.a).click();
+    await expectMailbox(t.a, "letter");
+    await expect(mailbox(t.a)).not.toHaveAttribute("aria-busy", "true");
+    await mailbox(t.a).click();
     await expectReadMode(t.a, OF_B);
     await expect(writer(t.a).getByText(OF_A)).toHaveCount(0);
   });
 }
 
-test("another_account_that_did_not_join_has_no_line", async ({ context }) => {
+test("another_account_that_did_not_join_has_no_mailbox", async ({ context }) => {
   const o = season([{ q: 3, by: A, body: OF_A }]);
   const t = await openTabs(context, {
     ...o,
@@ -173,12 +177,12 @@ test("another_account_that_did_not_join_has_no_line", async ({ context }) => {
   const old = await waitAsA(t);
   await logoutElsewhere(t);
   await loginElsewhere(t, B);
-  await expect(anyLine(t.a)).toHaveCount(0);
+  await expect(anyMailbox(t.a)).toHaveCount(0);
   old.release();
   await settle(t.a, t.tracker);
   await expect(tree(t.a)).toBeVisible();
   await expectNoWriter(t.a);
-  await expectNoLine(t.a);
+  await expectNoMailbox(t.a);
 });
 
 for (const reload of [false, true]) {
@@ -188,16 +192,16 @@ for (const reload of [false, true]) {
     const t = await openTabs(context, season());
     await openYard(t);
     await skipKeepsake(t.a);
-    await line(t.a).click();
+    await mailbox(t.a).click();
     await paper(t.a).fill(DRAFT);
     await expect.poll(() => deviceText(t.a)).toContain(DRAFT);
     await t.a.goBack();
     await expectNoWriter(t.a);
     await logoutElsewhere(t);
-    await expect(anyLine(t.a)).toHaveCount(0);
+    await expect(anyMailbox(t.a)).toHaveCount(0);
     await loginElsewhere(t, B);
     await t.a.bringToFront();
-    await expect(line(t.a)).toBeVisible();
+    await expect(mailbox(t.a)).toBeVisible();
     await settle(t.a, t.tracker);
     const seen = await watchWriter(t.a);
     // 새로고침 앞에서 세 번, 뒤에서 세 번. 앞의 것을 건너뛰는 경우도 본다
@@ -218,17 +222,44 @@ for (const reload of [false, true]) {
     }
     expect(seen(), "글쓰기가 잠깐도 열리지 않는다").toBe(0);
     // B가 스스로 누르면 B의 빈 새 답이다
-    await line(t.a).click();
+    await mailbox(t.a).click();
     await expect(paper(t.a)).toBeEditable();
     await expect(paper(t.a)).toHaveValue("");
   });
 }
 
-/** A가 줄에서 글을 적고 뒤로 갔다. 글은 기기에 있다 */
+for (const c of [
+  { id: "a_answered_b_not", by: A, before: "letter", after: "flag" },
+  { id: "b_answered_a_not", by: B, before: "flag", after: "letter" },
+] as const) {
+  test(`mailbox_follows_the_account_that_is_logged_in__${c.id}`, async ({
+    context,
+  }) => {
+    const t = await openTabs(
+      context,
+      season([{ q: 3, by: c.by, body: OF_A }]),
+    );
+    await openYard(t);
+    await skipKeepsake(t.a);
+    await expectMailbox(t.a, c.before);
+    await logoutElsewhere(t);
+    await expect(anyMailbox(t.a)).toHaveCount(0);
+    const looks = await watchLooks(t.a);
+    await loginElsewhere(t, B);
+    await t.a.bringToFront();
+    await expectMailbox(t.a, c.after);
+    await settle(t.a, t.tracker);
+    await expectMailbox(t.a, c.after);
+    // 앞 계정의 모습이 잠깐도 보이지 않는다. 빈 우체통은 거칠 수 있다
+    expect(await looks()).not.toContain(c.before);
+  });
+}
+
+/** A가 우체통에서 글을 적고 뒤로 갔다. 글은 기기에 있다 */
 async function writeAsAAndGoBack(t: Tabs): Promise<void> {
   await openYard(t);
   await skipKeepsake(t.a);
-  await line(t.a).click();
+  await mailbox(t.a).click();
   await paper(t.a).fill(DRAFT);
   await expect.poll(() => deviceText(t.a)).toContain(DRAFT);
   await t.a.goBack();
@@ -242,7 +273,7 @@ test("forward_after_logout_in_another_tab_opens_an_empty_new_answer", async ({
   const t = await openTabs(context, season());
   await writeAsAAndGoBack(t);
   await logoutElsewhere(t);
-  await expect(anyLine(t.a)).toHaveCount(0);
+  await expect(anyMailbox(t.a)).toHaveCount(0);
   await t.a.bringToFront();
   await settle(t.a, t.tracker);
   await goForward(t.a, t.tracker);
@@ -276,13 +307,13 @@ for (const way of ["in_another_tab", "from_the_leave_button"] as const) {
       await loginHere(t, B);
     }
     await expect(paper(t.a)).toHaveCount(0);
-    await expect(line(t.a)).toBeVisible();
+    await expect(mailbox(t.a)).toBeVisible();
     await settle(t.a, t.tracker);
     await expectNoWriter(t.a);
     expect(await wholeText(t.a)).not.toContain(DRAFT);
     expect(await deviceText(t.a)).not.toContain(DRAFT);
     expect(t.world.rows.filter((r) => r.body === DRAFT)).toEqual([]);
-    await line(t.a).click();
+    await mailbox(t.a).click();
     await expect(paper(t.a)).toHaveValue("");
   });
 }
@@ -299,7 +330,7 @@ for (const way of ["press", "forward"] as const) {
       await openYard(t);
       await skipKeepsake(t.a);
       if (way === "forward") {
-        await line(t.a).click();
+        await mailbox(t.a).click();
         await expect(paper(t.a)).toBeEditable();
         await t.a.evaluate(() => history.back());
         await expectNoWriter(t.a);
@@ -308,14 +339,14 @@ for (const way of ["press", "forward"] as const) {
       await t.b.goto(YARD);
       await expect(tree(t.b)).toBeVisible();
       await skipKeepsake(t.b);
-      await line(t.b).click();
+      await mailbox(t.b).click();
       await paper(t.b).fill(TEXT_OF_B);
       await expect.poll(() => deviceText(t.b)).toContain(TEXT_OF_B);
       await t.b.goto("about:blank");
       await t.a.bringToFront();
       if (real === "this_account") t.world.become(A);
       const check = holdNext(t.world.api, "GET /auth/me", { page: t.a });
-      if (way === "press") await line(t.a).click();
+      if (way === "press") await mailbox(t.a).click();
       else await t.a.evaluate(() => history.forward());
       await check.arrived;
       await letFramesPass(t.a);

@@ -1,4 +1,4 @@
-// 답 목록을 받는 중이거나 받지 못했을 때 줄을 누름(#871 10-10 "줄이 뜨는 때"·"기다리는 동안" 표, 문장 9, 10, 11, 12).
+// 답 목록을 받는 중이거나 받지 못했을 때 줄을 누름(#871 10-10 "우체통이 뜨는 때"·"기다리는 동안" 표, 문장 9, 10, 11, 12).
 import { expect, test, type Page } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
@@ -25,23 +25,25 @@ import {
   LIST_FAILURES,
   MINE,
   MY_ANSWERS,
+  boxOf,
   closeBy,
   enter,
-  expectBackOnLine,
+  expectBackOnMailbox,
+  expectMailbox,
   expectNewWriter,
-  expectNoLine,
+  expectNoMailbox,
   expectNoSheet,
   expectNoWriter,
-  expectSameLook,
+  expectSameBox,
   expectYardOnly,
   gateList,
   install,
   letNoticesPass,
-  line,
-  lookOf,
+  mailbox,
   notices,
   pressAndWait,
   retryToast,
+  watchLooks,
   watchRetryToast,
   withMine,
   type ListGate,
@@ -59,7 +61,7 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 type Held = Yard & { gate: ListGate };
 
-/** 처음 답 목록은 받지 못했고, 다음 요청은 붙잡힌다. 줄을 누르면 다시 받으며 기다린다 */
+/** 처음 답 목록은 받지 못했고, 다음 요청은 붙잡힌다. 우체통을 누르면 다시 받으며 기다린다 */
 async function openWhileListIsHeld(
   page: Page,
   o: YardOptions = {},
@@ -87,7 +89,7 @@ async function openWhileFirstListIsHeld(
   await expect(loginSheet(page)).toHaveCount(0);
   // 지금 앱은 로그인이 끝나면 읽기 시트를 닫고 마당을 보인다
   await expect(readSheet(page)).toHaveCount(0);
-  await expect(line(page)).toBeVisible();
+  await expect(mailbox(page)).toBeVisible();
   await letNoticesPassWhileHeld(page);
   return { ...y, gate, asked: () => gate.count() - before };
 }
@@ -106,7 +108,7 @@ async function openWhileListFails(
   const gate = gateList(y.api);
   gate.fail(f);
   await enter(page, y);
-  await expect(line(page)).toBeVisible();
+  await expectMailbox(page, "empty");
   await letNoticesPass(page, y);
   return { ...y, gate };
 }
@@ -119,21 +121,20 @@ for (const [id, open, c] of NINE) {
     page,
   }) => {
     const y = await open(page, { seeds: c.seeds() });
-    const before = await line(page).boundingBox();
-    const text = await line(page).innerText();
+    await expectMailbox(page, "empty");
+    const before = await boxOf(page);
     await pressAndWait(page, y.gate);
-    expect(await line(page).innerText()).toBe(text);
-    const now = await line(page).boundingBox();
-    expect(now?.y).toBeCloseTo(before?.y ?? -1, 0);
-    expect(now?.x).toBeCloseTo(before?.x ?? -1, 0);
+    await expectMailbox(page, "empty");
+    expectSameBox(await boxOf(page), before);
     y.gate.release();
     if (c.mine) {
       await expectReadMode(page, MINE);
       await expectNoSheet(page);
     } else await expectNewWriter(page);
     await closeBy(page, "back");
-    await expectBackOnLine(page);
-    await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+    await expectBackOnMailbox(page);
+    await expect(mailbox(page)).not.toHaveAttribute("aria-busy", "true");
+    await expectMailbox(page, c.mine ? "letter" : "flag");
   });
 }
 
@@ -143,11 +144,11 @@ test("s09_text_kept_on_this_device_is_shown_only_after_the_list_comes", async ({
   const y = await install(page);
   const gate = gateList(y.api);
   await enter(page, y);
-  await line(page).click();
+  await mailbox(page).click();
   await paper(page).fill(DRAFT);
   await expect.poll(() => deviceHas(page, DRAFT)).toBe(true);
   await closeBy(page, "back");
-  await expectBackOnLine(page);
+  await expectBackOnMailbox(page);
   gate.fail("unavailable");
   await enter(page, y);
   gate.fail(null);
@@ -158,16 +159,25 @@ test("s09_text_kept_on_this_device_is_shown_only_after_the_list_comes", async ({
   await expectNewWriter(page, { text: DRAFT });
 });
 
-test("s09_line_looks_the_same_before_and_after_the_list_comes", async ({
-  page,
-}) => {
-  const y = await openWhileFirstListIsHeld(page);
-  const held = await lookOf(page);
-  y.gate.release();
-  await settle(page, y.tracker);
-  await letNoticesPass(page, y);
-  expectSameLook(await lookOf(page), held);
-});
+for (const c of MY_ANSWERS) {
+  test(`s09_empty_mailbox_changes_once_when_the_first_list_comes__${c.id}`, async ({
+    page,
+  }) => {
+    const y = await openWhileFirstListIsHeld(page, { seeds: c.seeds() });
+    await expectMailbox(page, "empty");
+    const before = await boxOf(page);
+    await mailbox(page).focus();
+    const looks = await watchLooks(page);
+    y.gate.release();
+    await settle(page, y.tracker);
+    const look = c.mine ? "letter" : "flag";
+    await expectMailbox(page, look);
+    expect(await looks(), "다른 모습을 거치지 않는다").toEqual(["empty", look]);
+    expectSameBox(await boxOf(page), before);
+    await expect(mailbox(page), "초점이 그대로다").toBeFocused();
+    await expectNoWriter(page);
+  });
+}
 
 for (const c of MY_ANSWERS) {
   test(`s12_two_presses_while_waiting_make_one_request_and_one_writer__${c.id}`, async ({
@@ -177,8 +187,8 @@ for (const c of MY_ANSWERS) {
     await pressAndWait(page, y.gate);
     const asked = y.gate.count();
     const entries = await historyLength(page);
-    await line(page).click({ force: true });
-    await line(page).click({ force: true });
+    await mailbox(page).click({ force: true });
+    await mailbox(page).click({ force: true });
     await letFramesPass(page);
     expect(y.gate.count(), "요청을 더 보내지 않는다").toBe(asked);
     await expectNoWriter(page);
@@ -188,7 +198,7 @@ for (const c of MY_ANSWERS) {
     await expect(writer(page)).toHaveCount(1);
     expect(await historyLength(page)).toBe(entries + 1);
     await closeBy(page, "back");
-    await expectBackOnLine(page);
+    await expectBackOnMailbox(page);
     await settle(page, y.tracker);
     await expectYardOnly(page);
   });
@@ -201,7 +211,7 @@ for (const c of MY_ANSWERS) {
     const y = await openWhileFirstListIsHeld(page, { seeds: c.seeds() });
     expect(y.asked(), "처음 목록 요청 하나").toBe(1);
     await pressAndWait(page, y.gate);
-    for (let i = 0; i < 3; i += 1) await line(page).click({ force: true });
+    for (let i = 0; i < 3; i += 1) await mailbox(page).click({ force: true });
     await letFramesPass(page);
     expect(y.asked(), "눌러도 더 보내지 않는다").toBe(1);
     await expectNoWriter(page);
@@ -223,7 +233,7 @@ test.describe("the list failed", () => {
         const y = await openWhileListFails(page, f, { seeds: c.seeds() });
         const asked = y.gate.count();
         y.gate.fail(null);
-        await line(page).click();
+        await mailbox(page).click();
         if (c.mine) await expectReadMode(page, MINE);
         else await expectNewWriter(page);
         await settle(page, y.tracker);
@@ -248,8 +258,8 @@ test.describe("the list failed", () => {
       await settle(page, y.tracker);
       expect(y.gate.count(), "한 번만 다시 받는다").toBe(asked + 1);
       await expectNoWriter(page);
-      await expect(line(page)).toBeVisible();
-      await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+      await expectMailbox(page, "empty");
+      await expect(mailbox(page)).not.toHaveAttribute("aria-busy", "true");
       // 다시 시도도 실패하면 다시 나온다
       await retryToast(page).click();
       await expect.poll(y.gate.count).toBe(asked + 2);
@@ -262,7 +272,7 @@ test.describe("the list failed", () => {
       await expect(retryToast(page)).toHaveCount(0);
     });
 
-    test(`s10_failing_while_waiting_shows_the_same_toast_and_the_line_can_be_pressed_again__${f}`, async ({
+    test(`s10_failing_while_waiting_shows_the_same_toast_and_the_mailbox_can_be_pressed_again__${f}`, async ({
       page,
     }) => {
       const y = await openWhileFirstListIsHeld(page);
@@ -272,9 +282,9 @@ test.describe("the list failed", () => {
       await expect(retryToast(page)).toBeVisible();
       await settle(page, y.tracker);
       await expectNoWriter(page);
-      await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+      await expect(mailbox(page)).not.toHaveAttribute("aria-busy", "true");
       y.gate.fail(null);
-      await line(page).click();
+      await mailbox(page).click();
       await expectNewWriter(page);
     });
   }
@@ -286,7 +296,7 @@ const letNoticesPassWhileHeld = (page: Page) => page.clock.runFor(8_000);
 interface Away {
   id: string;
   go: (page: Page) => Promise<void>;
-  /** 목록이 온 뒤 다시 줄을 누를 수 있는 마당으로 */
+  /** 목록이 온 뒤 다시 우체통을 누를 수 있는 마당으로 */
   back: (page: Page, y: Yard) => Promise<void>;
 }
 const AWAY: readonly Away[] = [
@@ -358,8 +368,8 @@ for (const away of AWAY) {
       await expectNoWriter(page);
       await expect(retryToast(page), "토스트도 없다").toHaveCount(0);
       // 다음에 누르면 연다
-      await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
-      await line(page).click();
+      await expect(mailbox(page)).not.toHaveAttribute("aria-busy", "true");
+      await mailbox(page).click();
       await expectNewWriter(page);
     });
   }
@@ -375,16 +385,16 @@ test("reload_while_waiting_shows_the_yard_and_opens_nothing", async ({
   // 답 목록을 받기 전에 마당이 보이는지는 정하지 않는다
   await letNoticesPassWhileHeld(page);
   y.gate.release();
-  await expect(line(page)).toBeVisible();
+  await expect(mailbox(page)).toBeVisible();
   await letNoticesPass(page, y);
   await letFramesPass(page);
   await expectYardOnly(page);
-  await expect(line(page)).not.toHaveAttribute("aria-busy", "true");
+  await expect(mailbox(page)).not.toHaveAttribute("aria-busy", "true");
   await expect(notices(page)).toHaveCount(0);
   expect(await retries()).toBe(0);
 });
 
-test("session_that_ends_while_waiting_opens_nothing_and_removes_the_line", async ({
+test("session_that_ends_while_waiting_opens_nothing_and_removes_the_mailbox", async ({
   page,
 }) => {
   const y = await openWhileListIsHeld(page, { seeds: withMine() });
@@ -394,6 +404,6 @@ test("session_that_ends_while_waiting_opens_nothing_and_removes_the_line", async
   await expect(outsiderTree(page)).toBeVisible();
   await settle(page, y.tracker);
   await expectYardOnly(page);
-  await expectNoLine(page);
+  await expectNoMailbox(page);
   await expect(page.getByText(MINE)).toHaveCount(0);
 });
