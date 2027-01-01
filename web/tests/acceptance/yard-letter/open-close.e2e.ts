@@ -1,4 +1,4 @@
-// 줄을 눌러 여는 것과 닫고 돌아오는 곳(#871 10-3 "누르면"·"돌아가는 곳"의 마당 칸, 10-10 문장 4, 5, 12, 14, 19).
+// 우체통을 눌러 여는 것과 닫고 돌아오는 곳(#871 10-3 "누르면"·"돌아가는 곳"의 마당 칸, 10-10 문장 4, 5, 12, 14, 19).
 import { expect, test, type Page } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
@@ -28,16 +28,18 @@ import {
   MINE,
   MY_ANSWERS,
   closeBy,
-  expectBackOnLine,
+  expectBackOnMailbox,
+  expectMailbox,
   expectNewWriter,
   expectNoSheet,
   expectYardOnly,
   goBack,
   goForward,
   letNoticesPass,
-  line,
+  mailbox,
   notices,
   openYard,
+  said,
   watchWriter,
   withMine,
   type Yard,
@@ -52,63 +54,79 @@ const forward = (page: Page) => page.evaluate(() => history.forward());
 for (const c of MY_ANSWERS) {
   for (const how of CLOSES) {
     const names = c.mine ? "s04_s19" : "s04_s05";
-    test(`${names}_press_opens_the_right_writer_and_${how}_returns_to_the_line__${c.id}`, async ({
+    test(`${names}_press_opens_the_right_writer_and_${how}_returns_to_the_mailbox__${c.id}`, async ({
       page,
     }) => {
       const y = await openYard(page, { seeds: c.seeds() });
       await letNoticesPass(page, y);
-      await line(page).click();
+      await mailbox(page).click();
       if (c.mine) {
         await expectReadMode(page, MINE);
         await expectNoSheet(page);
       } else await expectNewWriter(page);
       await closeBy(page, how);
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
       await settle(page, y.tracker);
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
       await expect(notices(page), "말풍선과 토스트가 없다").toHaveCount(0);
+      await expectMailbox(page, c.mine ? "letter" : "flag");
+      // 닫은 것을 기억하지 않는다
+      await realReload(page);
+      await settle(page, y.tracker);
+      await expectMailbox(page, c.mine ? "letter" : "flag");
     });
   }
 }
 
 test("s04_text_kept_on_this_device_is_filled_in", async ({ page }) => {
   await openYard(page);
-  await line(page).click();
+  await mailbox(page).click();
   await paper(page).fill(DRAFT);
   await saved(page, DRAFT);
   await closeBy(page, "back");
-  await expectBackOnLine(page);
-  await line(page).click();
+  await expectBackOnMailbox(page);
+  await mailbox(page).click();
   await expectNewWriter(page, { text: DRAFT });
   await closeBy(page, "close_button");
   // 마당을 새로 열어도 채워진다
   await page.goto(YARD_PATH);
-  await line(page).click();
+  await mailbox(page).click();
   await expectNewWriter(page, { text: DRAFT });
 });
 
-test("s04_line_works_by_keyboard", async ({ page }) => {
+test("s04_pressing_the_words_opens_the_same_writer", async ({ page }) => {
+  const y = await openYard(page);
+  await letNoticesPass(page, y);
+  await said(page).click();
+  await expectNewWriter(page);
+  await closeBy(page, "back");
+  await expectBackOnMailbox(page);
+  await expectMailbox(page, "flag");
+});
+
+test("s04_mailbox_works_by_keyboard", async ({ page }) => {
   await openYard(page);
-  await line(page).focus();
+  await mailbox(page).focus();
   await page.keyboard.press("Enter");
   await expectNewWriter(page);
   await page.keyboard.press("Escape");
-  await expectBackOnLine(page);
+  await expectBackOnMailbox(page);
 });
 
 test("s05_after_leaving_the_yard_is_back_with_one_toast", async ({ page }) => {
   const y = await openYard(page);
   await letNoticesPass(page, y);
-  await line(page).click();
+  await mailbox(page).click();
   await paper(page).fill(DRAFT);
   await leaveIn(page).click();
   await expect(toastExactly(page, LEFT)).toBeVisible();
   await expect(notices(page), "토스트 하나").toHaveCount(1);
-  await expectBackOnLine(page);
+  await expectBackOnMailbox(page);
   await settle(page, y.tracker);
-  await expectBackOnLine(page);
+  await expectBackOnMailbox(page);
   expect(y.api.answers.filter((a) => a.body === DRAFT)).toHaveLength(1);
-  await line(page).click();
+  await expectMailbox(page, "letter");
+  await mailbox(page).click();
   await expectReadMode(page, DRAFT);
 });
 
@@ -120,9 +138,9 @@ test.describe("two quick presses", () => {
       }) => {
         const y = await openYard(page, { seeds: c.seeds() });
         const before = await historyLength(page);
-        if (way === "double_click") await line(page).dblclick();
+        if (way === "double_click") await mailbox(page).dblclick();
         else
-          await line(page).evaluate((el) => {
+          await mailbox(page).evaluate((el) => {
             (el as HTMLElement).click();
             (el as HTMLElement).click();
           });
@@ -134,7 +152,7 @@ test.describe("two quick presses", () => {
         await expectYardOnly(page);
         await settle(page, y.tracker);
         await expectYardOnly(page);
-        await expect(line(page)).toBeVisible();
+        await expect(mailbox(page)).toBeVisible();
       });
     }
   }
@@ -146,7 +164,7 @@ test.describe("reload and forward", () => {
       page,
     }) => {
       const y = await openYard(page);
-      await line(page).click();
+      await mailbox(page).click();
       await paper(page).fill(DRAFT);
       await saved(page, DRAFT);
       await realReload(page);
@@ -155,9 +173,9 @@ test.describe("reload and forward", () => {
       await expectNewWriter(page, { text: DRAFT, focused: false });
       if (how === "esc") await paper(page).focus();
       await closeBy(page, how);
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
       await settle(page, y.tracker);
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
     });
   }
 
@@ -166,7 +184,7 @@ test.describe("reload and forward", () => {
       page,
     }) => {
       const y = await openYard(page, { seeds: withMine(isPrivate) });
-      await line(page).click();
+      await mailbox(page).click();
       await expectReadMode(page, MINE);
       await realReload(page);
       await expectReadMode(page, MINE);
@@ -174,7 +192,7 @@ test.describe("reload and forward", () => {
       await expectReadMode(page, MINE);
       await expectNoSheet(page);
       await closeBy(page, "close_button");
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
     });
   }
 
@@ -182,7 +200,7 @@ test.describe("reload and forward", () => {
     page,
   }) => {
     const y = await openYard(page, { seeds: withMine() });
-    await line(page).click();
+    await mailbox(page).click();
     await tapToEdit(page);
     await appendText(page, " 그리고 더");
     const edited = `${MINE} 그리고 더`;
@@ -197,16 +215,16 @@ test.describe("reload and forward", () => {
     await expect(discardSheet(page)).toHaveCount(0);
     await expectReadMode(page, MINE);
     await closeBy(page, "close_button");
-    await expectBackOnLine(page);
+    await expectBackOnMailbox(page);
   });
 
   test("forward_after_back_opens_the_writer_again", async ({ page }) => {
     await openYard(page);
-    await line(page).click();
+    await mailbox(page).click();
     await paper(page).fill(DRAFT);
     await saved(page, DRAFT);
     await closeBy(page, "back");
-    await expectBackOnLine(page);
+    await expectBackOnMailbox(page);
     await forward(page);
     await expect(writer(page)).toHaveCount(1);
     await expect(paper(page)).toBeEditable();
@@ -219,21 +237,21 @@ test.describe("reload and forward", () => {
     page,
   }) => {
     await openYard(page);
-    await line(page).click();
+    await mailbox(page).click();
     await paper(page).fill(DRAFT);
     await saved(page, DRAFT);
     await closeBy(page, "back");
-    await expectBackOnLine(page);
+    await expectBackOnMailbox(page);
     await forward(page);
     await expectNewWriter(page, { text: DRAFT, focused: false });
   });
 
   for (const isPrivate of [false, true]) {
-    test(`s14_saving_an_edit_after_a_reload_returns_to_the_line__${isPrivate ? "private" : "visible"}`, async ({
+    test(`s14_saving_an_edit_after_a_reload_returns_to_the_mailbox__${isPrivate ? "private" : "visible"}`, async ({
       page,
     }) => {
       const y = await openYard(page, { seeds: withMine(isPrivate) });
-      await line(page).click();
+      await mailbox(page).click();
       await tapToEdit(page);
       await appendText(page, " 그리고 더");
       const edited = `${MINE} 그리고 더`;
@@ -242,18 +260,18 @@ test.describe("reload and forward", () => {
       await expectChanged(page, edited, { focused: false });
       await settle(page, y.tracker);
       await saveIn(page).click();
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
       await settle(page, y.tracker);
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
       expect(y.api.answers.map((x) => x.body)).toContain(edited);
     });
   }
 
-  test("s14_leaving_a_new_answer_after_a_reload_returns_to_the_line", async ({
+  test("s14_leaving_a_new_answer_after_a_reload_returns_to_the_mailbox", async ({
     page,
   }) => {
     const y = await openYard(page);
-    await line(page).click();
+    await mailbox(page).click();
     await paper(page).fill(DRAFT);
     await saved(page, DRAFT);
     await realReload(page);
@@ -261,9 +279,9 @@ test.describe("reload and forward", () => {
     await settle(page, y.tracker);
     await leaveIn(page).click();
     await expect(toastExactly(page, LEFT)).toBeVisible();
-    await expectBackOnLine(page);
+    await expectBackOnMailbox(page);
     await settle(page, y.tracker);
-    await expectBackOnLine(page);
+    await expectBackOnMailbox(page);
   });
 
   // 남기지 않은 사람의 길: 뒤로 갔다 앞으로 가면 몇 번이든 적던 글이 있다
@@ -272,7 +290,7 @@ test.describe("reload and forward", () => {
       page,
     }) => {
       const y = await openYard(page);
-      await line(page).click();
+      await mailbox(page).click();
       await paper(page).fill(DRAFT);
       await saved(page, DRAFT);
       for (let i = 0; i < 2; i += 1) {
@@ -294,7 +312,7 @@ test.describe("reload and forward", () => {
     page,
   }) => {
     const y = await openYard(page);
-    await line(page).click();
+    await mailbox(page).click();
     await paper(page).fill(DRAFT);
     await saved(page, DRAFT);
     await paper(page).fill("");
@@ -321,7 +339,7 @@ test.describe("reload and forward", () => {
       await expectYardOnly(page);
     }
     expect(seen(), "글쓰기가 잠깐도 열리지 않는다").toBe(0);
-    await line(page).click();
+    await mailbox(page).click();
     await expectReadMode(page, MINE);
   });
 
@@ -372,7 +390,7 @@ test.describe("reload and forward", () => {
         page,
       }) => {
         const y = await openYard(page);
-        await line(page).click();
+        await mailbox(page).click();
         await paper(page).fill(DRAFT);
         await saved(page, DRAFT);
         await write(page, y);
@@ -387,11 +405,11 @@ test.describe("reload and forward", () => {
           await expectYardOnly(page);
         }
         expect(seen(), "글쓰기가 잠깐도 열리지 않는다").toBe(0);
-        // 줄은 그대로 된다: 누르면 남긴 답이고, 닫으면 마당이다
-        await line(page).click();
+        // 우체통은 그대로 된다: 누르면 남긴 답이고, 닫으면 마당이다
+        await mailbox(page).click();
         await expectReadMode(page, DRAFT);
         await closeBy(page, "back");
-        await expectBackOnLine(page);
+        await expectBackOnMailbox(page);
       });
     }
   }

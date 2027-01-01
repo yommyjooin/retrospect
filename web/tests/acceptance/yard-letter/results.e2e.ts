@@ -1,4 +1,4 @@
-// 줄에서 연 글쓰기에서 남기기·고치기·지우기의 결과(#871 10-10 "편지지가 열린 뒤" 표, 문장 15, 16, 18).
+// 우체통에서 연 글쓰기에서 남기기·고치기·지우기의 결과(#871 10-10 "편지지가 열린 뒤" 표, 문장 15, 16, 18).
 import { expect, test, type Page } from "@playwright/test";
 import { settle } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
@@ -38,11 +38,14 @@ import {
   LETTER,
   LIST_FAILURES,
   MINE,
+  CLOSES,
+  anyMailbox,
   closeBy,
   enter,
-  expectBackOnLine,
+  expectBackOnMailbox,
+  expectMailbox,
   expectNewWriter,
-  expectNoLine,
+  expectNoMailbox,
   expectNoSheet,
   expectYardOnly,
   gateList,
@@ -50,9 +53,10 @@ import {
   goForward,
   install,
   letNoticesPass,
-  line,
+  mailbox,
   notices,
   openYard,
+  watchLooks,
   withMine,
   type Yard,
 } from "./helpers";
@@ -66,13 +70,13 @@ const bodies = (y: Yard, body: string) =>
   y.api.answers.filter((a) => a.body === body);
 
 async function write(page: Page): Promise<void> {
-  await line(page).click();
+  await mailbox(page).click();
   await paper(page).fill(DRAFT);
   await expect.poll(() => deviceDraftHas(page, DRAFT)).toBe(true);
 }
 
 for (const f of LIST_FAILURES) {
-  test(`s15_line_opens_my_new_answer_even_when_the_list_cannot_be_read_again__${f}`, async ({
+  test(`s15_mailbox_opens_my_new_answer_even_when_the_list_cannot_be_read_again__${f}`, async ({
     page,
   }) => {
     const y = await install(page);
@@ -80,18 +84,24 @@ for (const f of LIST_FAILURES) {
     await enter(page, y);
     await write(page);
     gate.fail(f);
+    const looks = await watchLooks(page);
     await leaveIn(page).click();
     await expect(toastExactly(page, LEFT)).toBeVisible();
     await settle(page, y.tracker);
     await expectYardOnly(page);
-    await line(page).click();
+    await expectMailbox(page, "letter");
+    expect(await looks(), "빈 우체통이나 깃발로 돌아가지 않는다").toEqual([
+      "flag",
+      "letter",
+    ]);
+    await mailbox(page).click();
     await expectReadMode(page, DRAFT);
     await expectNoSheet(page);
     expect(bodies(y, DRAFT)).toHaveLength(1);
   });
 }
 
-test("s16_login_after_401_leaves_the_answer_once_and_returns_to_the_line", async ({
+test("s16_login_after_401_leaves_the_answer_once_and_returns_to_the_mailbox", async ({
   page,
 }) => {
   const said = await watchStatusText(page, "__left871", LEFT);
@@ -105,7 +115,7 @@ test("s16_login_after_401_leaves_the_answer_once_and_returns_to_the_line", async
   await expect(toastExactly(page, LEFT)).toBeVisible();
   await settle(page, y.tracker);
   await expectYardOnly(page);
-  await expect(line(page)).toBeVisible();
+  await expectMailbox(page, "letter");
   await expectFocusSomewhere(page);
   expect(bodies(y, DRAFT)).toHaveLength(1);
   expect(y.api.callsTo(LEAVE), "401 하나, 성공 하나").toHaveLength(2);
@@ -116,21 +126,21 @@ for (const c of [
   { id: "closed", next: { closed: true }, said: CLOSED_WHILE_WRITING },
   { id: "past", next: { stage: "past" }, said: PAST_ON_LEAVE },
 ] as const) {
-  test(`s18_new_answer_refused_because_the_season_is_${c.id}_goes_to_the_yard_without_the_line`, async ({
+  test(`s18_new_answer_refused_because_the_season_is_${c.id}_goes_to_the_yard_without_the_mailbox`, async ({
     page,
   }) => {
     const said = await watchStatusText(page, "__refused871", c.said);
     const left = await watchStatusText(page, "__left871", LEFT);
     const y = await openYard(page);
-    // 줄은 새 단계를 받거나 거절될 때까지 있다. 누르면 열린다
+    // 우체통은 새 단계를 받거나 거절될 때까지 있다. 누르면 열린다
     setSeason(y.api, c.next);
     await write(page);
     await leaveIn(page).click();
     await expect(toastExactly(page, c.said)).toBeVisible();
     await expectYardOnly(page);
-    await expect(line(page)).toHaveCount(0);
+    await expect(mailbox(page)).toHaveCount(0);
     await letNoticesPass(page, y);
-    await expectNoLine(page);
+    await expectNoMailbox(page);
     await expectYardOnly(page);
     await expectFocusSomewhere(page);
     expect(said(), "한 번만 말한다").toBe(1);
@@ -145,11 +155,11 @@ for (const c of [
   { id: "closed", next: { closed: true }, said: CLOSED_WHILE_WRITING },
   { id: "past", next: { stage: "past" }, said: PAST_ON_EDIT },
 ] as const) {
-  test(`edit_refused_because_the_season_is_${c.id}_turns_read_only_and_closing_shows_the_yard_without_the_line`, async ({
+  test(`edit_refused_because_the_season_is_${c.id}_turns_read_only_and_closing_returns_to_the_letter`, async ({
     page,
   }) => {
     const y = await openYard(page, { seeds: withMine() });
-    await line(page).click();
+    await mailbox(page).click();
     await tapToEdit(page);
     await appendText(page, " 더");
     setSeason(y.api, c.next);
@@ -158,8 +168,8 @@ for (const c of [
     await expectReadOnlyWriter(page, MINE);
     await settle(page, y.tracker);
     await closeBy(page, "close_button");
-    await expectYardOnly(page);
-    await expectNoLine(page);
+    await expectBackOnMailbox(page);
+    await expectMailbox(page, "letter");
   });
 }
 
@@ -177,9 +187,24 @@ test("failed_leave_stays_in_the_writer_with_the_text_and_can_be_sent_again", asy
   if (usual) y.api.on(LEAVE, usual);
   await leaveIn(page).click();
   await expect(toastExactly(page, LEFT)).toBeVisible();
-  await expectBackOnLine(page);
+  await expectBackOnMailbox(page);
   expect(bodies(y, DRAFT)).toHaveLength(1);
 });
+
+for (const how of CLOSES) {
+  test(`s21_closing_after_a_failed_leave_shows_the_flag_again__${how}`, async ({
+    page,
+  }) => {
+    const y = await openYard(page);
+    await write(page);
+    y.api.on(LEAVE, () => ({ status: 503, body: { error: "unavailable" } }));
+    await leaveIn(page).click();
+    await expect(page.getByText(LEAVE_FAILED)).toBeVisible();
+    await closeBy(page, how);
+    await expectBackOnMailbox(page);
+    await expectMailbox(page, "flag");
+  });
+}
 
 test("answer_already_left_on_another_device_keeps_the_writer_with_the_band", async ({
   page,
@@ -285,43 +310,67 @@ test.describe("my answer opened from the line", () => {
       next: MINE,
     },
   ] as const) {
-    test(`${c.id}_returns_to_the_line_with_a_toast`, async ({ page }) => {
+    test(`${c.id}_returns_to_the_mailbox_with_a_toast`, async ({ page }) => {
       const y = await openYard(page, { seeds: withMine(c.isPrivate) });
       await letNoticesPass(page, y);
-      await line(page).click();
+      await mailbox(page).click();
       await expectReadMode(page, MINE);
       await c.act(page);
       await expect.poll(() => y.api.callsTo(PATCH).length).toBe(1);
       if (c.said === null) await expect(notices(page).first()).toBeVisible();
       else await expect(toastExactly(page, c.said)).toBeVisible();
-      await expectBackOnLine(page);
+      await expectBackOnMailbox(page);
       await settle(page, y.tracker);
-      await expectBackOnLine(page);
-      await line(page).click();
+      await expectBackOnMailbox(page);
+      await expectMailbox(page, "letter");
+      await mailbox(page).click();
       await expectReadMode(page, c.next);
     });
   }
 
-  test("deleting_it_returns_to_the_yard_and_the_line_opens_a_new_answer", async ({
+  test("deleting_it_returns_to_the_yard_and_the_mailbox_opens_a_new_answer", async ({
     page,
   }) => {
     const y = await openYard(page, { seeds: withMine() });
-    await line(page).click();
+    await mailbox(page).click();
     await openDeleteWindow(page);
     await windowConfirm(page).click();
     await expect(toastExactly(page, DELETED)).toBeVisible();
     await expectYardOnly(page);
     await settle(page, y.tracker);
     expect(bodies(y, MINE)).toHaveLength(0);
-    await line(page).click();
+    await expectBackOnMailbox(page);
+    await expectMailbox(page, "flag");
+    await mailbox(page).click();
     await expectNewWriter(page);
   });
 
-  test("saving_an_answer_deleted_elsewhere_returns_to_the_yard_and_the_line_opens_a_new_answer", async ({
+  for (const [id, o] of [
+    ["closed", { closed: true }],
+    ["past", { stage: "past" }],
+  ] as const) {
+    test(`s21_deleting_it_in_a_${id}_season_takes_the_mailbox_away`, async ({
+      page,
+    }) => {
+      const y = await openYard(page, { ...o, seeds: withMine() });
+      await mailbox(page).click();
+      await openDeleteWindow(page);
+      await windowConfirm(page).click();
+      await expect(toastExactly(page, DELETED)).toBeVisible();
+      await expectYardOnly(page);
+      await expect(anyMailbox(page)).toHaveCount(0);
+      await letNoticesPass(page, y);
+      await expectNoMailbox(page);
+      await expectFocusSomewhere(page);
+      expect(bodies(y, MINE)).toHaveLength(0);
+    });
+  }
+
+  test("saving_an_answer_deleted_elsewhere_returns_to_the_yard_and_the_mailbox_opens_a_new_answer", async ({
     page,
   }) => {
     const y = await openYard(page, { seeds: withMine() });
-    await line(page).click();
+    await mailbox(page).click();
     await tapToEdit(page);
     await appendText(page, " 더");
     y.api.answers.splice(
@@ -332,7 +381,8 @@ test.describe("my answer opened from the line", () => {
     await expect(page.getByText(GONE).first()).toBeVisible();
     await expectYardOnly(page);
     await settle(page, y.tracker);
-    await line(page).click();
+    await expectMailbox(page, "flag");
+    await mailbox(page).click();
     await expectNewWriter(page);
   });
 });

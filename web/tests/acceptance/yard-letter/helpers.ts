@@ -1,11 +1,10 @@
-// 마당 아래 "공개일 질문" 봉투 줄(#871 첫 조각)의 손잡이.
-// 명세: docs/design/flows/reading-together-871.md 10-3(마당 칸), 10-9, 10-10. 이름 약속은 README "구현이 맞춰야 할 공개 이름".
+// 마당 아래 "공개일 질문" 우체통(#871 첫 조각)의 손잡이.
+// 명세: docs/design/flows/reading-together-871.md 10-3(마당의 우체통), 10-9, 10-10. 이름 약속은 README "구현이 맞춰야 할 공개 이름".
 // 가짜 API는 ../past-season-yard-293(흐름 03 가짜 + 로그인 + 닫힘·지난 시즌)과 ../login-change(계정 여럿)의 것을 고치지 않고 쓴다.
 // 순서는 요청을 붙잡았다 푸는 것으로 만든다. 화면의 타이머는 page.clock으로 돌린다.
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { settle, trackApi } from "../auth-late-check/helpers";
-import { accessibleName } from "../flow-01/helpers";
 import {
   ME,
   QUESTIONS,
@@ -20,7 +19,6 @@ import { letFramesPass } from "../invite-card/card-device";
 import {
   closeNew,
   closeRead,
-  escapeRe,
   paper,
   settled,
   writer,
@@ -39,82 +37,107 @@ export const LEFT = "남겼어요";
 export const LIST = "GET /invites/{code}/answers";
 export const LEAVE = "POST /invites/{code}/answers";
 
-// ----- 줄 -----
+// ----- 우체통 -----
 
-/** 이 질문의 줄: 버튼, 접근 이름에 "공개일 질문"과 질문의 전체 글(차례와 사이 글자는 정하지 않는다) */
-export const line = (p: Page, question: string = LETTER): Locator =>
-  p.getByRole("button", {
-    name: new RegExp(
-      `${NAME}[\\s\\S]*${escapeRe(question)}|${escapeRe(question)}[\\s\\S]*${NAME}`,
-    ),
-  });
-/** 어느 질문이든 줄. 화면 읽기에서 가린 것도 센다 */
-export const anyLine = (p: Page): Locator =>
-  p.getByRole("button", { name: new RegExp(NAME), includeHidden: true });
+export const SAID = "새 질문이 있어요";
+export type MailboxLook = "empty" | "flag" | "letter";
+/** 접근 이름(10-9 "우체통의 모습 넷") */
+export const MAILBOX_NAMES: Record<MailboxLook, string> = {
+  empty: "공개일 질문",
+  flag: "새 질문이 있어요. 공개일 질문 열어보기",
+  letter: "공개일 질문. 내 답 보기",
+};
 
-/** 마당에 줄도, 줄의 글도 없다. 마당이 다 그려진 뒤에 부른다 */
-export async function expectNoLine(
+/** 우체통 단추. look을 주면 그 모습일 때만 찾는다 */
+export const mailbox = (p: Page, look?: MailboxLook): Locator =>
+  p.locator(
+    `[data-yard-letter]${look === undefined ? "" : `[data-mailbox="${look}"]`}`,
+  );
+export const anyMailbox = (p: Page): Locator => p.locator("[data-yard-letter]");
+/** 우체통의 말(보이는 글) */
+export const said = (p: Page): Locator =>
+  mailbox(p).getByText(SAID, { exact: true });
+
+/** 우체통이 하나이고 이 모습이다. hushed면 안내가 떠 있어 말만 숨은 때다 */
+export async function expectMailbox(
+  page: Page,
+  look: MailboxLook,
+  o: { hushed?: boolean } = {},
+): Promise<void> {
+  await expect(anyMailbox(page), "우체통은 하나다").toHaveCount(1);
+  await expect(mailbox(page)).toHaveAttribute("data-mailbox", look);
+  await expect(mailbox(page)).toBeVisible();
+  await expect(mailbox(page)).toHaveRole("button");
+  await expect(mailbox(page)).toHaveAccessibleName(MAILBOX_NAMES[look]);
+  if (look === "flag" && o.hushed !== true)
+    await expect(said(page), "말이 보인다").toBeVisible();
+  else
+    await expect(
+      page.getByText(SAID).filter({ visible: true }),
+      "말이 보이지 않는다",
+    ).toHaveCount(0);
+}
+
+/** 마당에 우체통도, 그 말도, 질문 글도 없다. 마당이 다 그려진 뒤에 부른다 */
+export async function expectNoMailbox(
   page: Page,
   questions: readonly string[] = [LETTER],
 ): Promise<void> {
-  await expect(anyLine(page)).toHaveCount(0);
-  await expect(page.getByText(NAME)).toHaveCount(0);
-  for (const text of questions)
+  await expect(anyMailbox(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: new RegExp(NAME), includeHidden: true }),
+  ).toHaveCount(0);
+  for (const text of [SAID, NAME, ...questions])
     await expect(page.getByText(text)).toHaveCount(0);
 }
 
-export interface Look {
-  text: string;
-  name: string;
-  box: { x: number; y: number; w: number; h: number };
-  /** 줄과 그 안의 것들의 칠과 글씨 */
-  paint: string[];
-}
-
-/** 줄의 글, 이름, 자리, 칠. 초점과 마우스가 만드는 모양은 뺀다 */
-export async function lookOf(page: Page, l: Locator = line(page)): Promise<Look> {
-  await expect(l).toBeVisible();
-  await l.evaluate((el) => {
-    (el as HTMLElement).blur();
-  });
-  await page.mouse.move(0, 0);
-  const name = await accessibleName(l);
-  const seen = await whenStill(l, (el) => {
-    const r = el.getBoundingClientRect();
-    return {
-      text: (el as HTMLElement).innerText.replace(/\s+/g, " ").trim(),
-      box: { x: r.x, y: r.y, w: r.width, h: r.height },
-      paint: [el, ...Array.from(el.querySelectorAll("*"))].map((n) => {
-        const s = getComputedStyle(n);
-        return [
-          n.tagName,
-          s.color,
-          s.backgroundColor,
-          s.backgroundImage,
-          s.borderTopColor,
-          s.borderTopWidth,
-          s.opacity,
-          s.filter,
-          s.transform,
-          s.fontSize,
-          s.fontWeight,
-          s.textDecorationLine,
-          s.visibility,
-        ].join(" ");
-      }),
+/**
+ * 지금부터 우체통이 거친 모습을 차례로 적는다(없으면 "none"). 잠깐 깜박인 것도 남는다.
+ * 문서를 새로 열면 다시 부른다
+ */
+export async function watchLooks(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __looks871: string[] }).__looks871 = seen;
+    const look = () => {
+      const now =
+        document
+          .querySelector("[data-yard-letter]")
+          ?.getAttribute("data-mailbox") ?? "none";
+      if (seen.at(-1) !== now) seen.push(now);
     };
+    look();
+    new MutationObserver(look).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-mailbox"],
+    });
   });
-  return { ...seen, name };
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { __looks871: string[] }).__looks871,
+    );
 }
 
-/** 두 때의 줄이 같다. 자리는 0.5px까지 같다고 본다 */
-export function expectSameLook(now: Look, before: Look): void {
-  expect({ ...now, box: null }).toEqual({ ...before, box: null });
-  expectSameBox(now.box, before.box);
+/** 우체통 단추의 자리 */
+export const boxOf = (page: Page): Promise<Box> =>
+  whenStill(mailbox(page), (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  });
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
-export function expectSameBox(now: Look["box"], before: Look["box"]): void {
+/** 두 때의 자리가 같다. 0.5px까지 같다고 본다 */
+export function expectSameBox(now: Box, before: Box): void {
   for (const k of ["x", "y", "w", "h"] as const)
-    expect(Math.abs(now[k] - before[k]), `줄의 ${k}`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(now[k] - before[k]), `우체통의 ${k}`).toBeLessThanOrEqual(
+      0.5,
+    );
 }
 
 // ----- 사람과 시즌 -----
@@ -234,13 +257,17 @@ export function gateList(api: FakeApi): ListGate {
   };
 }
 
-/** 답 목록을 받는 중인 마당에서 줄을 눌러 기다리게 한다 */
+/** 답 목록을 받는 중인 마당에서 우체통을 눌러 기다리게 한다 */
 export async function pressAndWait(
   page: Page,
   gate: ListGate,
-  l: Locator = line(page),
+  l: Locator = mailbox(page),
 ): Promise<void> {
   await expect(l).toBeVisible();
+  await expect(l, "모르는 동안은 빈 우체통").toHaveAttribute(
+    "data-mailbox",
+    "empty",
+  );
   await l.click();
   await expect(l, "기다리는 것을 화면 읽기에 알린다").toHaveAttribute(
     "aria-busy",
@@ -290,14 +317,14 @@ export async function expectYardOnly(page: Page): Promise<void> {
   expect(new URL(page.url()).pathname).toBe(YARD_PATH);
 }
 
-/** 마당이고 초점이 줄에 있다 */
-export async function expectBackOnLine(
+/** 마당이고 초점이 우체통에 있다 */
+export async function expectBackOnMailbox(
   page: Page,
-  l: Locator = line(page),
+  l: Locator = mailbox(page),
 ): Promise<void> {
   await expectYardOnly(page);
   await expect(l).toHaveCount(1);
-  await expect(l, "초점이 줄에 있다").toBeFocused();
+  await expect(l, "초점이 우체통에 있다").toBeFocused();
 }
 
 /** 글이 있는 상태 알림(말풍선, 토스트) */

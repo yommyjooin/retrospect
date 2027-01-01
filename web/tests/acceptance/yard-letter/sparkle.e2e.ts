@@ -23,7 +23,7 @@ import {
   LEFT,
   expectYardOnly,
   letNoticesPass,
-  line,
+  mailbox,
   openYard,
   withMine,
   type Yard,
@@ -120,7 +120,7 @@ async function quietYard(page: Page, o: YardOptions = {}): Promise<Yard> {
   return y;
 }
 async function leaveNew(page: Page): Promise<void> {
-  await line(page).click();
+  await mailbox(page).click();
   await paper(page).fill(DRAFT);
   await leaveIn(page).click();
   await expect(toastExactly(page, LEFT)).toBeVisible();
@@ -143,7 +143,7 @@ async function expectOneSparkle(
     .toEqual([]);
 }
 async function saveEdit(page: Page): Promise<void> {
-  await line(page).click();
+  await mailbox(page).click();
   await tapToEdit(page);
   await appendText(page, " 그리고 더");
   await saveIn(page).click();
@@ -186,7 +186,7 @@ for (const [motion, reducedMotion] of [
     await page.emulateMedia({ reducedMotion });
     const y = await quietYard(page, { seeds: withMine(true) });
     const sparkle = await watchSparkle(page);
-    await line(page).click();
+    await mailbox(page).click();
     await leaveAgainIn(page).click();
     await expect(toastExactly(page, "다시 남겼어요")).toBeVisible();
     await expectYardOnly(page);
@@ -210,7 +210,7 @@ for (const [id, people] of [
 test("changing_my_answer_to_private_does_not_sparkle", async ({ page }) => {
   const y = await quietYard(page, { seeds: withMine() });
   const sparkle = await watchSparkle(page);
-  await line(page).click();
+  await mailbox(page).click();
   await tapToEdit(page);
   await toPrivateIn(page).click();
   await privateConfirmSheet(page)
