@@ -110,7 +110,7 @@
 		max-width: 100%;
 		pointer-events: auto;
 		word-break: keep-all;
-		padding: 6px 12px;
+		padding: 6px 10px;
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
 		background: var(--paper);
