@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/yommyjooin/retrospect/compare/v0.19.0...v0.19.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** [#454](https://github.com/yommyjooin/retrospect/issues/454) 답을 보내는 중에 닫거나 떠나도 글과 결과를 지킴 ([#911](https://github.com/yommyjooin/retrospect/issues/911)) ([99735c2](https://github.com/yommyjooin/retrospect/commit/99735c2189527e1bce73335c9a28c8c36a5bf823))
+
 ## [0.19.0](https://github.com/yommyjooin/retrospect/compare/v0.18.0...v0.19.0) (2026-12-30)
 
 
