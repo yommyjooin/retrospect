@@ -10,12 +10,16 @@
 		/** 상자 왼쪽 위(CSS px, 장면 상자 기준) */
 		x: number;
 		y: number;
+		/** 낮은 화면에서 올라가는 한계 */
+		low: number;
+		/** 장면 상자 높이(CSS px) */
+		sceneHeight: number;
 		/** 그림 한 칸(CSS px) */
 		cell: number;
 		/** 움직임이 선 상태("정지", 시트가 덮음) */
 		paused: boolean;
 	};
-	let { look, words, label, busy, onpress, x, y, cell, paused }: Props = $props();
+	let { look, words, label, busy, onpress, x, y, low, sceneHeight, cell, paused }: Props = $props();
 
 	const art = $derived(mailboxArt(look));
 	const width = $derived(MAILBOX_COLS * cell);
@@ -37,7 +41,8 @@
 	aria-label={label}
 	aria-busy={busy}
 	style:left="{x}px"
-	style:top="min({y}px, calc(100% - {height + 4}px - env(safe-area-inset-bottom, 0px)))"
+	style:top="var(--y)"
+	style:--y="max({low}px, min({y}px, calc({sceneHeight - height - 4}px - env(safe-area-inset-bottom, 0px))))"
 	style:width="{width}px"
 	style:height="{height}px"
 	onclick={onpress}
@@ -52,7 +57,18 @@
 			</g>
 		{/key}
 	</svg>
-	{#if words}<span class="words" data-living-block style:top="{7 * cell}px" aria-hidden="true">{words}</span>{/if}
+	<!-- 말: 장면 높이의 칸에서 우체통의 7번째 줄에 놓고, 아래가 모자라면 올린다(CSS만, 재지 않는다) -->
+	{#if words}
+		<span
+			class="wrap"
+			style:width="{Math.max(96, x - 20)}px"
+			style:height="calc({sceneHeight - 6}px - env(safe-area-inset-bottom, 0px))"
+			style:--tag-top="calc(var(--y) + {7 * cell}px)"
+			aria-hidden="true"
+		>
+			<span class="words" data-living-block>{words}</span>
+		</span>
+	{/if}
 </button>
 
 <style>
@@ -74,12 +90,26 @@
 		display: block;
 		overflow: visible;
 	}
-	.words {
+	.wrap {
 		position: absolute;
+		top: calc(-1 * var(--y));
 		right: calc(100% + 8px);
-		width: max-content;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		pointer-events: none;
+	}
+	.wrap::before {
+		content: '';
+		flex: 0 1 var(--tag-top);
+	}
+	.words {
+		position: relative;
+		flex: none;
 		/* 왼쪽 끝을 넘지 않는다: 자리가 모자라면 줄을 바꾼다(빼거나 자르지 않는다) */
-		max-width: var(--words-max, 60vw);
+		max-width: 100%;
+		pointer-events: auto;
+		word-break: keep-all;
 		padding: 6px 12px;
 		border: 2px solid var(--ink);
 		border-radius: var(--r);

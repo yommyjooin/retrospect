@@ -339,10 +339,11 @@
 		return afterSteps({ tree: treeBox, face: face ? { cx: face.cx, top: face.top } : null, reader: canRead });
 	}
 
-	/** 우체통 상자의 왼쪽 위(값 표 3절): 오른쪽 끝에서 16칸, 31명 이상(stand)은 여덟 칸 아래 */
-	function mailboxAt(g: SceneGeom): { x: number; y: number } {
+	/** 우체통 상자의 왼쪽 위(값 표 3절): 오른쪽 끝에서 16칸. 눈길에 사람이 서는 모양(stand)은 여덟 칸 아래. `low`: 낮은 화면에서도 이보다 위로는 올리지 않는다(사람, 선물) */
+	function mailboxAt(g: SceneGeom): { x: number; y: number; low: number } {
 		const col = Math.floor((g.width - g.left) / g.cell) - (MAILBOX_COLS + 1);
-		return { x: cssX(g, col), y: cssY(g, mode === 'stand' ? 96 : 88) };
+		const stand = mode === 'stand';
+		return { x: cssX(g, col), y: cssY(g, stand ? 96 : 88), low: cssY(g, stand ? 95 : 84) };
 	}
 
 	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
@@ -426,9 +427,7 @@
 			{#if mailbox}
 				{@const at = mailboxAt(g)}
 				<!-- 첫 안내·둘러보기 말풍선이 떠 있으면 말만 숨긴다: 한 번에 말 하나 -->
-				<div class="post" style:--words-max="{Math.max(96, at.x - 16)}px">
-					<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} x={at.x} y={at.y} cell={g.cell} paused={held} />
-				</div>
+				<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} {...at} sceneHeight={g.height} cell={g.cell} paused={held} />
 			{/if}
 			{#if picked}
 				{@const at = tagPlace(g, picked, tagWidth, tagHeight)}
@@ -502,10 +501,6 @@
 		width: var(--col-w);
 		height: 100dvh;
 		overflow: hidden;
-	}
-	/* 우체통의 top은 장면 상자 높이를 기준으로 안전 영역을 뺀다 */
-	.post {
-		display: contents;
 	}
 	/* 얼굴 장식: 그림 42px(칸 3) + 동그라미 48px(12-06). 버튼도 48px(가운데가 자리) */
 	.orn {
