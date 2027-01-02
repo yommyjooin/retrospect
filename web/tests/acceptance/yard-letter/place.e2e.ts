@@ -1,6 +1,6 @@
 // 우체통의 자리와 크기(#871 10-9 "말과 자리" 표, 10-10 문장 6, 7, 20, 26).
 // 정한 값만 본다: 가리지 않음, 누르는 자리 48px, 말이 잘리지 않음, 장면의 높이. 좌표와 그림은 단언하지 않는다.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fixRandom } from "../before-reveal-motion/helpers";
 import {
   LIVING,
@@ -180,6 +180,43 @@ async function doubleText(page: Page): Promise<void> {
   });
 }
 
+/**
+ * 겹치면 이것이 우체통과 말보다 위에 보인다. 지금 자리에서는 겹치지 않는 때가 많다.
+ * 그래서 우체통을 이것의 가운데로 잠깐 옮겨 겹친 점의 맨 위 요소를 본다. 겹침 순서는 바꾸지 않는다
+ */
+async function expectAboveMailbox(
+  page: Page,
+  top: Locator,
+  what: string,
+): Promise<void> {
+  const over = await whenStill(
+    top,
+    (el, box) => {
+      const b = box as unknown as HTMLElement;
+      const a = el.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      const [x, y] = [a.x + a.width / 2, a.y + a.height / 2];
+      const old = b.getAttribute("style");
+      const at = getComputedStyle(b);
+      const dx = x - (r.x + r.width / 2);
+      const dy = y - (r.y + r.height / 2);
+      b.style.setProperty("left", `${parseFloat(at.left) + dx}px`, "important");
+      b.style.setProperty("top", `${parseFloat(at.top) + dy}px`, "important");
+      const n = b.getBoundingClientRect();
+      const moved = x > n.left && x < n.right && y > n.top && y < n.bottom;
+      const hit = document.elementFromPoint(x, y);
+      if (old === null) b.removeAttribute("style");
+      else b.setAttribute("style", old);
+      return { moved, above: hit !== null && el.contains(hit) };
+    },
+    (await mailbox(page).elementHandle()) as unknown as Element,
+  );
+  expect(over, `${what}이 우체통보다 위에 있다`).toEqual({
+    moved: true,
+    above: true,
+  });
+}
+
 for (const [width, height] of SIZES) {
   test.describe(`${width}x${height}`, () => {
     test.use({ viewport: { width, height } });
@@ -217,10 +254,12 @@ for (const [width, height] of SIZES) {
       await expectBubble(page, AFTER.treeReader);
       await expectMailbox(page, "flag", { hushed: true });
       const first = await boxOf(page);
+      await expectAboveMailbox(page, tour(page), "첫 둘러보기 말풍선");
       await nextButton(page).click();
       await expectBubble(page, AFTER.faceReader);
       await expectMailbox(page, "flag", { hushed: true });
       expectSameBox(await boxOf(page), first);
+      await expectAboveMailbox(page, tour(page), "둘째 둘러보기 말풍선");
       await gotItButton(page).click();
       await expect(tour(page)).toHaveCount(0);
       await letNoticesPass(page, y);
@@ -260,22 +299,7 @@ for (const [width, height] of SIZES) {
         const tag = nameTag(page, name);
         await expect(tag).toBeVisible();
         expectSameBox(await boxOf(page), before);
-        const under = await whenStill(
-          tag,
-          (el, box) => {
-            const a = el.getBoundingClientRect();
-            const b = (box).getBoundingClientRect();
-            const x1 = Math.max(a.left, b.left);
-            const x2 = Math.min(a.right, b.right);
-            const y1 = Math.max(a.top, b.top);
-            const y2 = Math.min(a.bottom, b.bottom);
-            if (x2 - x1 <= 1 || y2 - y1 <= 1) return false;
-            const top = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
-            return !(top !== null && el.contains(top));
-          },
-          (await said(page).elementHandle()) as unknown as Element,
-        );
-        expect(under, `${name}의 이름표가 말 아래에 있다`).toBe(false);
+        await expectAboveMailbox(page, tag, `${name}의 이름표`);
       }
     });
   });

@@ -56,6 +56,8 @@
 | 25 지난 시즌이 되는 시각 | `presence` | `s25_*` |
 | 26 토끼와 눈싸움 | `place` | `s26_*` |
 | 10-9 이름표가 말보다 위 | `place` | `name_tags_are_shown_above_*` |
+| 둘러보기 중 누름(`02-yard-before.md` "넘기기와 건너뛰기") | `open-close` | `press_on_the_mailbox_during_the_first_tour_bubble_*`, `press_on_the_mailbox_during_the_last_tour_bubble_*`(요소가 아니라 화면의 좌표를 누른다) |
+| 10-9 겹치면 안내가 위 | `place` | `s07_words_wait_for_the_tour_bubbles_*`. 네 화면에서는 둘러보기가 우체통과 겹치지 않는다. 우체통을 말풍선 자리로 잠깐 옮겨 본다 |
 | "기다리는 동안" 표의 나머지   | `waiting`, `account`                          | `reload_while_waiting_*`, `session_that_ends_*`, `logout_in_another_tab_*`, `another_account_*`, `text_of_another_account_*`(누름, 앞으로 가기)                        |
 | "편지지가 열린 뒤" 표의 나머지 | `results`, `open-close`                       | `edit_refused_*`, `failed_leave_*`, `answer_already_left_*`, `text_refused_because_*`, `my answer opened from the line`, `forward_after_*`(남긴 뒤, 남기지 않고 뒤로 간 뒤) |
 | 남김 성공의 반짝임(새 답, 고치기, 다시 남기기. `03-answer.md` 35줄, 119줄) | `sparkle` | `leaving_a_new_answer_*`(움직임 있음·줄이기 × 8명·15명, 없음 × 16명·40명), `saving_an_edit_of_a_visible_answer_*`, `leaving_a_private_answer_again_*`, `saving_an_edit_of_a_private_answer_does_not_sparkle`, `changing_my_answer_to_private_does_not_sparkle` |

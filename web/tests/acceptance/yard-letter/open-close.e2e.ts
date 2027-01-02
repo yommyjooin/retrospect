@@ -4,6 +4,7 @@ import { settle } from "../auth-late-check/helpers";
 import { realReload } from "../clock";
 import { ME } from "../flow-03/fake-api";
 import { YARD_PATH } from "../flow-03/helpers";
+import { AFTER, expectBubble, gotItButton, tour } from "../yard-tour/helpers";
 import { historyLength } from "../feedback-737/helpers";
 import {
   appendText,
@@ -27,14 +28,17 @@ import {
   LETTER,
   MINE,
   MY_ANSWERS,
+  boxOf,
   closeBy,
   expectBackOnMailbox,
   expectMailbox,
   expectNewWriter,
   expectNoSheet,
+  expectNoWriter,
   expectYardOnly,
   goBack,
   goForward,
+  install,
   letNoticesPass,
   mailbox,
   notices,
@@ -414,3 +418,53 @@ test.describe("reload and forward", () => {
     }
   }
 });
+
+/**
+ * 둘러보기 중의 누름(02-yard-before.md "넘기기와 건너뛰기"): 마지막이 아닌 말풍선에서는 어디를 눌러도 다음 말풍선이 뜨고
+ * 아래로 지나가지 않는다. 마지막 말풍선에서는 둘러보기가 끝나고 누름이 아래로 지나간다.
+ * 우체통이 화면을 덮은 것 위로 나와 있는지 보려고 요소가 아니라 화면의 좌표를 누른다
+ */
+async function pressThePlaceOfTheMailbox(page: Page): Promise<void> {
+  const m = await boxOf(page);
+  await page.mouse.click(m.x + m.w / 2, m.y + m.h / 2);
+}
+for (const c of MY_ANSWERS.filter((x) => x.id !== "my_private_answer")) {
+  const look = c.mine ? "letter" : "flag";
+  const opened = (page: Page) =>
+    c.mine ? expectReadMode(page, MINE) : expectNewWriter(page);
+  const start = async (page: Page) => {
+    const y = await install(page, { tourSeen: false, seeds: c.seeds() });
+    await page.goto(YARD_PATH);
+    await expectBubble(page, AFTER.treeReader);
+    await expectMailbox(page, look, { hushed: true });
+    await settle(page, y.tracker);
+    return watchWriter(page);
+  };
+
+  test(`press_on_the_mailbox_during_the_first_tour_bubble_only_shows_the_next_one__${c.id}`, async ({
+    page,
+  }) => {
+    const writers = await start(page);
+    await pressThePlaceOfTheMailbox(page);
+    await expectBubble(page, AFTER.faceReader);
+    await expectNoWriter(page);
+    expect(writers(), "잠깐이라도 편지지가 열리지 않는다").toBe(0);
+    await gotItButton(page).click();
+    await expect(tour(page)).toHaveCount(0);
+    await expectYardOnly(page);
+    // 둘러보기가 끝나면 한 번에 열린다
+    await pressThePlaceOfTheMailbox(page);
+    await opened(page);
+  });
+
+  test(`press_on_the_mailbox_during_the_last_tour_bubble_ends_the_tour_and_opens__${c.id}`, async ({
+    page,
+  }) => {
+    await start(page);
+    await pressThePlaceOfTheMailbox(page);
+    await expectBubble(page, AFTER.faceReader);
+    await pressThePlaceOfTheMailbox(page);
+    await expect(tour(page)).toHaveCount(0);
+    await opened(page);
+  });
+}
