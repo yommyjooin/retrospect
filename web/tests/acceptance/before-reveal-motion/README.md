@@ -18,7 +18,7 @@
 | 스크린리더에 숨김, 숫자를 싣지 않음 | `the_layers_are_hidden_from_screen_readers_and_say_nothing` | `who-and-stop.e2e.ts` |
 | 단추 48px, 칩·사람을 덮지 않음 | `the_stop_button_is_48px_and_covers_neither_the_chip_nor_a_person` | `who-and-stop.e2e.ts` |
 | 18 정지·재생 | `stars_twinkle_and_stop_holds_events_snow_and_stars_together_until_play`, `play_continues_the_event_from_where_it_stopped` | `who-and-stop.e2e.ts` |
-| 별 개수·반짝임이 공개 후와 같음 | `as_many_stars_twinkle_before_reveal_as_after_reveal__*` | `stars.e2e.ts` |
+| 별 개수·반짝임이 공개 후와 같음 | `as_many_stars_twinkle_before_reveal_as_after_reveal` | `stars.e2e.ts` |
 | 19 큰 시트가 덮으면 서고, 닫으면 이어짐 | `events_and_snow_hold_under_the_{question_sheet,writer,login_sheet,contribute_list,invite_sheet,invite_sheet_of_the_owner}_and_go_on_after_it_closes` | `sheets-and-bubbles.e2e.ts` |
 | 19 "정지"는 시트 뒤에도 남음 | `a_stopped_yard_stays_stopped_after_a_sheet_opens_and_closes` | `sheets-and-bubbles.e2e.ts` |
 | 20 둘러보기 말풍선 | `events_run_while_the_tour_is_up_and_never_cross_its_bubble_skip_or_the_people` | `sheets-and-bubbles.e2e.ts` |
@@ -45,7 +45,7 @@
 | 시트가 덮어도 서지 않음 | 19의 시트 시험 6개 |
 | 시트를 열면 "정지"가 풀림 | `a_stopped_yard_stays_stopped_after_a_sheet_opens_and_closes` |
 | 단추·말풍선을 금지 구역에서 뺌 | `small-screen.e2e.ts` 3개(씨앗에 따라 겹침) |
-| 별 값이 공개 전 옛 값 | `as_many_stars_twinkle_before_reveal_as_after_reveal__*` |
+| 별 값이 공개 전 옛 값 | `as_many_stars_twinkle_before_reveal_as_after_reveal` |
 | 멈춘 동안 사건 시계가 감 | `play_continues_the_event_from_where_it_stopped` |
 | 열두 번 뽑고 자리가 없으면 건너뜀(5181083e 앞) | `living-place.test.ts` 2개 |
 
