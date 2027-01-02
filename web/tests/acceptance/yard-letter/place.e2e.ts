@@ -197,6 +197,10 @@ async function expectAboveMailbox(
       const r = b.getBoundingClientRect();
       const [x, y] = [a.x + a.width / 2, a.y + a.height / 2];
       const old = b.getAttribute("style");
+      // 마지막 둘러보기 말풍선은 누름을 아래로 보낸다. 그려진 차례를 보려고 재는 동안만 누름을 받게 한다
+      const top = el as HTMLElement;
+      const oldTop = top.getAttribute("style");
+      top.style.setProperty("pointer-events", "auto", "important");
       const at = getComputedStyle(b);
       const dx = x - (r.x + r.width / 2);
       const dy = y - (r.y + r.height / 2);
@@ -207,6 +211,8 @@ async function expectAboveMailbox(
       const hit = document.elementFromPoint(x, y);
       if (old === null) b.removeAttribute("style");
       else b.setAttribute("style", old);
+      if (oldTop === null) top.removeAttribute("style");
+      else top.setAttribute("style", oldTop);
       return { moved, above: hit !== null && el.contains(hit) };
     },
     (await mailbox(page).elementHandle()) as unknown as Element,
