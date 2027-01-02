@@ -86,4 +86,5 @@
 - "마당의 첫 단추"가 어느 단추인가. 초점이 `body`가 아닌 것만 본다.
 - 기다리는 사이 "관리"를 엶. 마당을 떠나는 길은 시즌 탭으로 본다.
 - WebKit의 아래 안전 영역. Chromium에서만 `Emulation.setSafeAreaInsetsOverride`로 만든다. 아이폰 실기기에서 본다.
+- WebKit에서 남기기가 실패한 뒤 Esc로 닫기(#896). `s21_closing_after_a_failed_leave_*__esc`만 WebKit에서 건너뛴다. ×와 뒤로 가기는 돈다.
 - 진짜로 숨은 탭. `visibilityState`와 `visibilitychange`로 흉내 낸다.
