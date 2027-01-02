@@ -427,7 +427,7 @@
 			{#if mailbox}
 				{@const at = mailboxAt(g)}
 				<!-- 첫 안내·둘러보기 말풍선이 떠 있으면 말만 숨긴다: 한 번에 말 하나 -->
-				<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} {...at} sceneHeight={g.height} cell={g.cell} paused={held} />
+				<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} {...at} sceneHeight={g.height} cell={g.cell} paused={held} under={tour} />
 			{/if}
 			{#if picked}
 				{@const at = tagPlace(g, picked, tagWidth, tagHeight)}

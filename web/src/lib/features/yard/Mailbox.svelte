@@ -1,7 +1,9 @@
 <!--
   마당의 우체통(#871, flows reading-together-871 10-9·10-10). 우체통, 깃발, 말이 단추 하나다. 모습·말·접근 이름·누르면 할 일은 밖에서 받는다.
   튕김은 되풀이하는 CSS 움직임(칸 단위)이고 그림의 박자일 뿐이다. 이것으로 상태를 정하지 않는다. 단추의 누르는 자리와 초점 고리는 움직이지 않는다.
-  움직임 줄이기에서는 전역 규칙(global.css)이 모든 애니메이션을 끈다. 기다리는 동안(busy)은 눌린 모양이고 튕기지 않는다.
+  움직임 줄이기에서는 전역 규칙(global.css)이 모든 애니메이션을 끈다.
+  누르는 동안과 기다리는 동안(busy)은 눌린 모양이고 튕김 시계는 멈춘다. 눌린 모양은 튕김이 걸린 요소와 다른 요소(`.pressed`)로 그린다.
+  animation을 떼면 시계가 처음부터 다시 세므로 떼지 않는다.
 -->
 <script lang="ts">
 	import { MAILBOX_COLS, MAILBOX_ROWS, mailboxArt, type MailboxView } from './mailbox';
@@ -18,16 +20,18 @@
 		cell: number;
 		/** 움직임이 선 상태("정지", 시트가 덮음) */
 		paused: boolean;
+		/** 둘러보기가 떠 있다: 받이와 말풍선 아래에 둔다 */
+		under: boolean;
 	};
-	let { look, words, label, busy, onpress, x, y, low, sceneHeight, cell, paused }: Props = $props();
+	let { look, words, label, busy, onpress, x, y, low, sceneHeight, cell, paused, under }: Props = $props();
 
 	const art = $derived(mailboxArt(look));
 	const width = $derived(MAILBOX_COLS * cell);
 	const height = $derived(MAILBOX_ROWS * cell);
 	/** 탭이 숨으면 선다. 돌아오면 남은 시간을 이어 센다 */
 	let hidden = $state(typeof document !== 'undefined' && document.visibilityState === 'hidden');
-	/** 튕기지 않는 때: 기다리는 중, 깃발 우체통의 말이 숨은 동안(안내 말풍선). 말이 다시 보이면 그때부터 센다 */
-	const still = $derived(busy || (look === 'flag' && words === null));
+	/** 튕기지 않는 때: 깃발 우체통의 말이 숨은 동안(안내 말풍선). 말이 다시 보이면 그때부터 센다 */
+	const still = $derived(look === 'flag' && words === null);
 </script>
 
 <svelte:document onvisibilitychange={() => (hidden = document.visibilityState === 'hidden')} />
@@ -36,6 +40,7 @@
 	type="button"
 	class="mailbox"
 	class:paused={paused || hidden}
+	class:under
 	data-yard-letter
 	data-mailbox={look}
 	aria-label={label}
@@ -51,11 +56,14 @@
 		{#each art.shadow as c, i (i)}<rect x={c.x} y={c.y} width={c.w} height="1" style:fill={c.fill} />{/each}
 		<!-- 모습이 바뀌면 움직임을 처음부터 다시 센다 -->
 		{#key look}
-			<g class="hop" class:still>
-				<g class="rest">{#each art.rest as c, i (i)}<rect x={c.x} y={c.y} width={c.w} height="1" style:fill={c.fill} />{/each}</g>
-				<g class="squash">{#each art.squash as c, i (i)}<rect x={c.x} y={c.y} width={c.w} height="1" style:fill={c.fill} />{/each}</g>
+			<g class="live">
+				<g class="hop" class:still>
+					<g class="rest">{#each art.rest as c, i (i)}<rect x={c.x} y={c.y} width={c.w} height="1" style:fill={c.fill} />{/each}</g>
+					<g class="squash">{#each art.squash as c, i (i)}<rect x={c.x} y={c.y} width={c.w} height="1" style:fill={c.fill} />{/each}</g>
+				</g>
 			</g>
 		{/key}
+		<g class="pressed">{#each art.squash as c, i (i)}<rect x={c.x} y={c.y} width={c.w} height="1" style:fill={c.fill} />{/each}</g>
 	</svg>
 	<!-- 말: 장면 높이의 칸에서 우체통의 7번째 줄에 놓고, 아래가 모자라면 올린다(CSS만, 재지 않는다) -->
 	{#if words}
@@ -81,6 +89,9 @@
 		background: transparent;
 		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
+	}
+	.mailbox.under {
+		z-index: auto;
 	}
 	.mailbox:focus-visible {
 		outline: 3px solid var(--focus);
@@ -139,24 +150,17 @@
 		transform: translateY(-50%) rotate(45deg);
 	}
 
-	.squash {
+	.squash,
+	.pressed {
 		visibility: hidden;
 	}
-	[aria-busy='true'] .rest {
-		visibility: hidden;
+	.mailbox:active .live,
+	[aria-busy='true'] .live {
+		opacity: 0;
 	}
-	[aria-busy='true'] .squash {
+	.mailbox:active .pressed,
+	[aria-busy='true'] .pressed {
 		visibility: visible;
-	}
-	/* 누르는 동안도 눌린 모양이다(튕기는 중이어도). 여는 것은 click이다 */
-	.mailbox:active .hop {
-		transform: none !important;
-	}
-	.mailbox:active .rest {
-		visibility: hidden !important;
-	}
-	.mailbox:active .squash {
-		visibility: visible !important;
 	}
 
 	/* 깃발: 1초 뒤 처음, 12초마다 큰 튕김(700ms). 편지: 12초 뒤 처음, 24초마다 작은 튕김(120ms) */
@@ -173,7 +177,11 @@
 		animation: nudge 24s step-end 12s infinite;
 	}
 	.paused .hop,
-	.paused .hop g {
+	.paused .hop g,
+	.mailbox:active .hop,
+	.mailbox:active .hop g,
+	[aria-busy='true'] .hop,
+	[aria-busy='true'] .hop g {
 		animation-play-state: paused !important;
 	}
 	/* 0 눌림, 120 −2, 200 −3, 320 −2, 400 눌림, 520 0, 600 −1, 700 0 (ms / 12000) */
