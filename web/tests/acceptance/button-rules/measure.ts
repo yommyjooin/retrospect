@@ -43,6 +43,8 @@ export interface Control {
   inDialog: boolean;
   /** 가운데 점을 누르면 이 요소가 받는다(덮이지 않았다) */
   hitAtCenter: boolean;
+  /** 공개 후 마당의 우체통 단추(`data-yard-letter`, #871) */
+  mailbox: boolean;
 }
 
 interface Probe {
@@ -261,6 +263,7 @@ async function ensureProbe(page: Page): Promise<void> {
             surfaceBg,
             inDialog: el.closest("[role=dialog], [role=alertdialog]") !== null,
             hitAtCenter: hit !== null && (el === hit || el.contains(hit)),
+            mailbox: el.matches("[data-yard-letter]"),
           });
         });
         return out;
@@ -509,6 +512,18 @@ export async function expectFloatingShadow(
 }
 
 /**
+ * 공개 후 마당의 우체통(#871)이 가질 수 있는 접근 이름 셋. 우체통은 그림이고 그 말은 말풍선이라 버튼의 면이 아니다
+ * (PM 판단 2027-01-02, system.md 3절 그림자 표 (a)). 이름이 이 셋과 꼭 같고 우체통 표시가 있는 단추만 뺀다.
+ * 읽기 시트에도 "공개일 질문"인 누르는 것이 있어 이름만으로는 빼지 않는다.
+ * 말의 그림자는 floating.e2e.ts, 48px과 눌린 모양은 ../yard-letter가 본다
+ */
+const MAILBOX_LABELS: readonly string[] = [
+  "공개일 질문",
+  "새 질문이 있어요. 공개일 질문 열어보기",
+  "공개일 질문. 내 답 보기",
+];
+
+/**
  * 장면 안 그림(얼굴 장식 구슬 등)은 3절 규칙 밖이다(시안 `design/explorations/1222-buttons/rules.md` 3-1 "그림이라 규칙 밖").
  * 화면 표가 그 화면의 그림 단추 이름을 정규식으로 준다(README "장면 안 그림").
  */
@@ -516,5 +531,8 @@ export function withoutDrawings(
   cs: Control[],
   drawings: RegExp | undefined,
 ): Control[] {
-  return drawings ? cs.filter((c) => !drawings.test(c.label)) : cs;
+  const buttons = cs.filter(
+    (c) => !(c.mailbox && MAILBOX_LABELS.includes(c.label)),
+  );
+  return drawings ? buttons.filter((c) => !drawings.test(c.label)) : buttons;
 }
