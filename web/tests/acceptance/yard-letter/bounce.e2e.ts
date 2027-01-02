@@ -288,7 +288,13 @@ const HOLDS: readonly Hold[] = [
   },
   {
     id: "writer",
-    hold: (page) => mailbox(page).click(),
+    // 사람의 누름처럼 눌린 모양이 그려진 뒤에 뗀다. 바로 떼면 누르는 동안의 모양이 한 번도 그려지지 않을 수 있다
+    hold: async (page) => {
+      await mailbox(page).hover();
+      await page.mouse.down();
+      await letFramesPass(page);
+      await page.mouse.up();
+    },
     go: async (page) => {
       await closeBy(page, "back");
       await expectBackOnMailbox(page);
