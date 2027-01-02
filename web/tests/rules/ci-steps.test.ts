@@ -72,6 +72,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
+		// 마당의 공개일 질문 우체통(#871) 여덟 파일
+		const yardLetter = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-letter\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(yardLetter?.[1]?.split(' ').sort()).toEqual(['account', 'bounce', 'open-close', 'place', 'presence', 'results', 'sparkle', 'waiting']);
 		// 시즌 탭 지난 시즌 구역(#293) 두 파일
 		const pastSeasonTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/past-season-tab-293\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(pastSeasonTab?.[1]?.split(' ').sort()).toEqual(['card', 'sections']);
@@ -275,16 +278,16 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		}
 	});
 
-	it('web-e2e-webkit 작업이 macOS 러너 샤드 2개에서 워커 3개로 돌고 테스트별 시간 JSON을 올린다(#566, #595)', () => {
+	it('web-e2e-webkit 작업이 macOS 러너 샤드 5개에서 워커 3개로 돌고 테스트별 시간 JSON을 올린다(#566, #595)', () => {
 		// Playwright 기본 워커는 코어의 절반이다. macOS 러너(vCPU 3개)에서는 1개라 786개 테스트가 18분 걸렸다(#566).
-		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드 2개로 나눈다(#595).
+		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드로 나눈다(#595). 지금은 5개다(PR #904, run 53261159500).
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^ {4}runs-on: macos-latest$/m);
-		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/4\)$/m);
+		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/5\)$/m);
 		expect(wk).toMatch(/^ {6}fail-fast: false$/m);
-		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3, 4\]$/m);
+		expect(wk).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5\]$/m);
 		expect(wk).toMatch(
-			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/4 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=github,json$/m
 		);
 		expect(wk).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
@@ -521,7 +524,11 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/feedback-737',
 			'tests/acceptance/contribute-737',
 			'tests/acceptance/invite-card/card.e2e.ts',
-			'tests/acceptance/invite-card/share.e2e.ts'
+			'tests/acceptance/invite-card/share.e2e.ts',
+			'tests/acceptance/yard-letter/bounce.e2e.ts',
+			'tests/acceptance/yard-letter/open-close.e2e.ts',
+			'tests/acceptance/yard-letter/results.e2e.ts',
+			'tests/acceptance/yard-letter/waiting.e2e.ts'
 		];
 		const wk = job('web-e2e-webkit');
 		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n?)+)/.exec(wk);

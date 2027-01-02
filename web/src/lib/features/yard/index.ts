@@ -19,3 +19,5 @@ export { default as RevealStage } from './RevealStage.svelte';
 
 export { YardData } from './yard-data.svelte';
 export type { AnswersState, WriteResult, YardLoaders } from './yard-data.svelte';
+export type { MailboxLook, MailboxView } from './mailbox';
+export { LetterWait, type LetterDoors } from './letter.svelte';

@@ -13,7 +13,7 @@
     장면 배율 4(작은 화면)에서 20명 이상은 stand로 그린다. 숫자는 팻말 글만(공개 후라 개수 원칙에 걸리지 않는다, 대표 12-11).
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import {
 		crowdMode,
 		cssX,
@@ -39,6 +39,9 @@
 	import { messages } from './messages';
 	import FootRing from './FootRing.svelte';
 	import MeRing from './MeRing.svelte';
+	import MeSparkle from './MeSparkle.svelte';
+	import Mailbox from './Mailbox.svelte';
+	import { MAILBOX_COLS, type MailboxView } from './mailbox';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { RING_TOP, ringShape } from './me-ring';
 	import Tour from './Tour.svelte';
@@ -76,7 +79,15 @@
 		ontourend?: (focusTree: boolean) => void;
 		/** 시트(읽기 시트·넘겨보기·글쓰기·초대 등)가 마당을 덮고 있다. 덮는 동안 움직이는 것은 서고 풀리면 이어진다(#714) */
 		covered?: boolean;
+		/** 기념품 도착 장면이 마당을 덮었다: 우체통의 튕김만 선다(눈과 마당 사건은 지금처럼 둔다) */
+		arriving?: boolean;
 		head?: Snippet;
+		/** 장면 위의 우체통(#871 10-9). 없으면 우체통도 빈 자리도 없다 */
+		mailbox?: MailboxView | null;
+		/** 얼굴을 눌렀다(이름표·말풍선) */
+		onface?: () => void;
+		/** 남긴 뒤 내 장식 반짝(15명 이하). 값이 바뀔 때마다 한 번(#871) */
+		meSparkle?: number;
 	};
 
 	let {
@@ -98,11 +109,17 @@
 		tour = false,
 		ontourend = () => {},
 		covered = false,
-		head
+		arriving = false,
+		head,
+		mailbox = null,
+		onface,
+		meSparkle = 0
 	}: Props = $props();
 
 	const BTN = 48;
 	const HALF = BTN / 2;
+	/** 이 마당이 뜬 때의 값: 그 뒤에 바뀐 값만 반짝인다 */
+	const sparkleAtStart = untrack(() => meSparkle);
 	/** 이름표와 장식 사이(시안 "위 16px") */
 	const TAG_GAP = 16;
 	const EDGE = 12;
@@ -224,6 +241,7 @@
 	});
 
 	function press(item: Item) {
+		onface?.();
 		if (sel === item.key) {
 			// 같은 장식을 한 번 더: 읽는 사람은 그 사람의 답으로, 함께하지 않은 사람은 말풍선을 닫는다
 			sel = null;
@@ -324,6 +342,13 @@
 		return afterSteps({ tree: treeBox, face: face ? { cx: face.cx, top: face.top } : null, reader: canRead });
 	}
 
+	/** 우체통 상자의 왼쪽 위(값 표 3절): 오른쪽 끝에서 16칸. 눈길에 사람이 서는 모양(stand)은 여덟 칸 아래. `low`: 낮은 화면에서도 이보다 위로는 올리지 않는다(사람, 선물) */
+	function mailboxAt(g: SceneGeom): { x: number; y: number; low: number } {
+		const col = Math.floor((g.width - g.left) / g.cell) - (MAILBOX_COLS + 1);
+		const stand = mode === 'stand';
+		return { x: cssX(g, col), y: cssY(g, stand ? 96 : 88), low: cssY(g, stand ? 95 : 84) };
+	}
+
 	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
 		const c = centerOf(g, item);
 		if (!c) return null;
@@ -394,11 +419,19 @@
 							onclick={() => press(item)}
 						>
 							<span class="ball" data-me-ball={item.isMe ? '' : undefined}><PersonIcon icon={item.icon} size="face" cell={3} /></span>
-							{#if item.isMe}<MeRing ball={48} paused={held} />{/if}
+							{#if item.isMe}
+								<MeRing ball={48} paused={held} />
+								{#if meSparkle !== sparkleAtStart}{#key meSparkle}<MeSparkle />{/key}{/if}
+							{/if}
 						</button>
 					{/if}
 				{/each}
 			</div>
+			{#if mailbox}
+				{@const at = mailboxAt(g)}
+				<!-- 첫 안내·둘러보기 말풍선이 떠 있으면 말만 숨긴다: 한 번에 말 하나 -->
+				<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} {...at} sceneHeight={g.height} cell={g.cell} paused={held || arriving} under={tour} />
+			{/if}
 			{#if picked}
 				{@const at = tagPlace(g, picked, tagWidth, tagHeight)}
 				{#if at}

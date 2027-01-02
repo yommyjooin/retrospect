@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>#871 모아 읽기와 공개일 질문 (눌러 보기)</title>
+<style>
+:root{--paper:#FFFDF6;--paper2:#F1EEE4;--ink:#141414;--sub:#4A4F57;--meta:#565C66;--hair:#D9D4C7;--gold:#F5C842;--red:#D7263D;--link:#1F5FA8;
+--fs1:.8125rem;--fs2:.875rem;--fs3:1rem;--fs4:1.125rem;--fs6:1.625rem;
+--f:"Gothic A1","Noto Sans KR",system-ui,sans-serif;--ft:"Black Han Sans","Gothic A1",sans-serif;--pad:20px}
+.theme-night{--bg:#16224A;--on:#FFFFFF;--onsub:#C9D3EE;--cta:#FF8A1F;--ctaink:#141414}
+.theme-fir{--bg:#1E4D36;--on:#FFFFFF;--onsub:#CFE3D6;--cta:#F5C842;--ctaink:#141414}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9d6cc;font-family:var(--f);word-break:keep-all;overflow-wrap:break-word;display:flex;justify-content:center}
+button,a{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left;text-decoration:none}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--link);outline-offset:-3px}
+.phone{width:390px;max-width:100vw;height:100vh;height:100dvh;position:relative;overflow:hidden;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);font-size:var(--fs3);line-height:1.6}
+.phone.bg{background:var(--bg);color:var(--on)}
+svg.g{flex:none;shape-rendering:crispEdges;fill:currentColor}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 머리: 뒤로와 시즌 이름만. 글쓰기 화면과 같은 모양 */
+.hd{flex:none;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;min-height:56px;padding:0 8px}
+.ib{width:48px;height:48px;display:grid;place-items:center;text-align:center}
+.hd .season{text-align:center;font:700 var(--fs2)/1.4 var(--f);color:var(--meta);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bg .hd .season{color:var(--onsub)}
+.sc{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--pad) 40px}
+.q{font:700 1.25rem/1.45 var(--f);padding:8px 0 0}
+.qmark{font:700 var(--fs2)/1.4 var(--f);color:var(--meta);padding-top:8px}
+/* 사람 거르기: 접힌 칩 하나 */
+.tools{display:flex;align-items:center;min-height:48px;margin:4px 0 8px}
+.chip{min-height:48px;display:inline-flex;align-items:center;min-width:48px;max-width:100%}
+.chip>span{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:999px;background:var(--paper2);font:700 var(--fs2)/1.4 var(--f);min-width:0}
+.chip b{font-weight:700;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.chip.on>span{background:var(--ink);color:var(--paper)}
+.clear{width:48px;height:48px;display:grid;place-items:center;flex:none}
+/* 답: 상자도 줄도 없다. 여백으로 묶는다 */
+.ans{padding:14px 0}
+.who{display:flex;align-items:center;gap:8px;min-height:32px;flex-wrap:wrap}
+.face{width:32px;height:32px;border-radius:50%;border:1px solid var(--ink);display:grid;place-items:center;flex:none;font:700 13px/1 var(--f);color:var(--ink)}
+.face.me{box-shadow:0 0 0 2px var(--gold)}
+.who b{font:700 var(--fs2)/1.4 var(--f)}
+.date{font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
+.open{display:block;width:100%;min-height:48px}
+.txt{display:block;font:400 var(--fs3)/1.65 var(--f);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}
+.txt.cl{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.more{min-height:48px;font:700 var(--fs2)/1.4 var(--f);color:var(--link)}
+.cm{display:flex;gap:6px;align-items:flex-start;margin-top:6px;font:400 var(--fs2)/1.5 var(--f);color:var(--sub)}
+.cm svg{margin-top:2px}
+.empty{padding:20px 0;color:var(--sub)}
+/* 내 답 쓰기: 빈 편지지 두 줄. 남의 답과 모양이 다르다 */
+.slip{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:64px;padding:0 0 0;margin:4px 0 8px;font:700 var(--fs3)/32px var(--f);color:var(--ink);background:repeating-linear-gradient(transparent 0 31px,var(--hair) 31px 32px)}
+.slip span{flex:1}.slip svg{margin-top:8px;color:var(--ink)}
+/* 다음·앞 질문 */
+.nav{margin-top:28px;display:grid;gap:4px}
+.nav button{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 0}
+.nav span{flex:1;font:700 var(--fs3)/1.5 var(--f)}
+.nav small{display:block;font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
+/* 나안: 롤링 페이퍼 */
+.na .sc{padding-bottom:96px}
+.na .ans{padding:16px 0}
+.na .txt{margin-top:0}
+.na .sig{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:8px}
+.float{position:absolute;left:0;right:0;bottom:20px;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
+.float>*{pointer-events:auto}
+.float .chip>span{box-shadow:0 6px 20px rgb(20 20 20/.22);background:var(--paper);min-height:44px;padding:8px 18px}
+.float .chip.on>span{background:var(--ink)}
+.float .clear{background:var(--paper);border-radius:50%;margin-left:6px;box-shadow:0 6px 20px rgb(20 20 20/.22)}
+/* 사람 고르기 창 */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:5}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:78%;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;z-index:6}
+.grip{width:100%;height:24px;display:grid;place-items:center;flex:none}
+.grip i{width:40px;height:5px;border-radius:3px;background:#B9B3A4}
+.grip{height:48px;margin-bottom:-20px}
+.sh{display:flex;align-items:center;gap:8px;padding:0 var(--pad);flex:none}
+.sh h2{flex:1;font:700 var(--fs4)/1.4 var(--f)}
+.hint{padding:0 var(--pad) 4px;font:400 var(--fs2)/1.6 var(--f);color:var(--sub);flex:none}
+.face.none{border-color:transparent}
+.plist{overflow-y:auto;padding:4px var(--pad) 24px}
+.plist button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px}
+.plist button span.n{flex:1;font:400 var(--fs3)/1.4 var(--f)}
+.plist button[aria-checked=true] span.n{font-weight:700}
+.plist button svg{visibility:hidden}.plist button[aria-checked=true] svg{visibility:visible}
+/* 봉투: 도착한 편지, 마당 줄, 목록 맨 위가 같은 물건 */
+.air{display:block;height:6px;flex:none;background:repeating-linear-gradient(90deg,var(--red) 0 12px,transparent 12px 18px,var(--link) 18px 30px,transparent 30px 36px)}
+.env{display:block;width:100%;background:var(--paper);color:var(--ink);border-radius:4px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.env .in{display:flex;gap:14px;align-items:center;padding:12px 14px}
+.env small{display:block;font:400 var(--fs1)/1.4 var(--f);color:var(--meta)}
+.env strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:700 var(--fs3)/1.5 var(--f)}
+.env .in>span{flex:1;min-width:0}
+/* 마당과 연출 끝 */
+.title{font:400 var(--fs6)/1.25 var(--ft);text-align:center;padding:28px 16px 0;text-shadow:2px 2px 0 var(--ink);flex:none}
+.tree{flex:1 1 0;min-height:80px;position:relative;margin:12px 0}
+.tree svg{position:absolute;inset:0;width:100%;height:100%}
+.tree button{position:absolute;inset:0;width:100%;text-align:center}
+.tree i{position:absolute;width:12px;height:12px;background:var(--gold)}
+.lit i{animation:lit .5s both}
+@keyframes lit{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+.foot{flex:none;padding:0 var(--pad) 16px;display:flex;flex-direction:column;gap:10px}
+.btn{min-height:48px;border-radius:12px;background:var(--cta);color:var(--ctaink);border:1px solid var(--ink);font:700 var(--fs3)/1.4 var(--f);text-align:center;box-shadow:0 2px 0 var(--ink);padding:8px}
+.tl{min-height:48px;text-align:center;text-decoration:underline;text-underline-offset:3px;font:700 var(--fs2)/1.4 var(--f)}
+.bubble{background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:12px;padding:10px 14px;font:400 var(--fs2)/1.6 var(--f);box-shadow:0 2px 0 var(--ink)}
+.slot{visibility:hidden;order:-1}
+@media (max-height:600px){.env strong{-webkit-line-clamp:1}.env .in{padding:8px 14px}}
+.wr textarea[readonly]{outline:0}.wr .paperw{flex:1;display:flex;flex-direction:column;position:relative;min-height:96px}.paperw .pen{position:absolute;right:24px;bottom:8px;pointer-events:none;color:var(--sub)}
+.slot.here{visibility:visible;animation:arrive .5s cubic-bezier(.2,.8,.3,1.2)}.slot.here.still{animation:none}
+@keyframes arrive{from{opacity:0;transform:translateY(-48px) rotate(-4deg)}to{opacity:1;transform:none}}
+/* 낮은 화면·큰 글자: 화면 전체를 내려 본다. 아무것도 잘리지 않는다 */
+.phone.scroll{overflow-y:auto}.scroll>.stage{flex:1 0 auto;min-height:200px}.scroll>.foot,.scroll>.hd{flex:none}
+/* 편지(한 통) */
+.lq{padding:0 var(--pad) 12px;font:700 var(--fs4)/1.45 var(--f);flex:none}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 16px}
+.leaf{flex:1;min-height:0;overflow-y:auto;background:var(--paper);color:var(--ink);border-radius:12px;padding:16px 20px;border:1px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.leaf .who{gap:10px}.leaf .who .pen{margin-left:auto;width:48px;height:48px;display:grid;place-items:center;color:var(--ink)}
+.leaf p{font:400 var(--fs4)/1.7 var(--f);white-space:pre-wrap;margin-top:12px;overflow-wrap:anywhere}
+.arrows{display:flex;justify-content:space-between;flex:none;padding:4px 8px}
+.cin{flex:none;margin:0 16px 16px;min-height:52px;border-radius:12px;border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:0 14px;font:400 var(--fs3)/1.4 var(--f);width:calc(100% - 32px)}
+/* 글쓰기(PaperWriter 모양) */
+.wr .hd{border-bottom:1px solid var(--hair);grid-template-columns:48px 1fr auto}
+.wr .hd .season{color:var(--ink);font-size:var(--fs4)}
+.pill{min-height:48px;padding:0 12px;display:flex;align-items:center}
+.pill span{display:flex;align-items:center;min-height:36px;padding:0 16px;border:1px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--ctaink);font:700 var(--fs2)/1.4 var(--f)}
+.wr .q{font-size:var(--fs4);padding:4px var(--pad) 8px}.wr .qmark{padding:16px var(--pad) 0}
+.wr textarea{flex:1;min-height:96px;margin:0 var(--pad);border:0;resize:none;background:repeating-linear-gradient(transparent 0 calc(1.7em - 1px),var(--hair) calc(1.7em - 1px) 1.7em);font:400 var(--fs4)/1.7 var(--f);color:var(--ink)}
+.tb{min-height:48px;padding:12px var(--pad);color:var(--sub);font:400 var(--fs2)/1.6 var(--f)}
+/* 질문 목록(지금 읽기 시트) */
+.lsheet{flex:1;min-height:0;margin-top:64px;background:var(--paper);color:var(--ink);border-radius:20px 20px 0 0;display:flex;flex-direction:column}
+.lsheet .sh{min-height:56px}
+.tabs{display:flex;padding:0 var(--pad);gap:20px;flex:none;border-bottom:1px solid var(--hair)}
+.tabs span{min-height:48px;display:flex;align-items:center;font:700 var(--fs3)/1.4 var(--f);color:var(--meta)}
+.tabs span.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--ink)}
+.lbody{overflow-y:auto;padding:0 var(--pad) 32px}
+.lbody h3{font:700 var(--fs2)/1.4 var(--f);color:var(--meta);margin:20px 0 4px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 0}
+.row>span{flex:1;min-width:0;font:700 var(--fs3)/1.5 var(--f)}
+.stack{display:flex;margin-top:6px}.stack .face{width:26px;height:26px;margin-right:-6px;font-size:13px}
+.special{margin-top:14px}.special .air{height:4px}.special .air{margin-bottom:0}.special h3{margin-top:12px}
+.special+.air,.special .air.b{margin-top:4px}
+.toast{position:absolute;left:20px;right:20px;bottom:24px;z-index:9;background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 16px;font:700 var(--fs3)/1.6 var(--f);text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<main class="phone theme-night" id="p"></main>
+<script>
+const P=new URLSearchParams(location.hash.slice(1));
+const G={
+ back:['M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z'],
+ fwd:['M0 4h7v1H0zM5 3h1v1H5zM4 2h1v1H4zM3 1h1v1H3zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z'],
+ down:['M1 3h1v1H1zM2 4h1v1H2zM3 5h2v1H3zM5 4h1v1H5zM6 3h1v1H6z'],
+ x:['M1 1h1v1H1zM2 2h1v1H2zM3 3h2v2H3zM5 5h1v1H5zM6 6h1v1H6zM6 1h1v1H6zM5 2h1v1H5zM2 5h1v1H2zM1 6h1v1H1z'],
+ ok:['M7 1h1v1H7zM6 2h2v1H6zM5 3h2v1H5zM0 4h2v1H0zM4 4h2v1H4zM1 5h4v1H1zM2 6h2v1H2z'],
+ env:['M0 1h8v1H0zM0 6h8v1H0zM0 2h1v4H0zM7 2h1v4H7zM1 2h1v1H1zM6 2h1v1H6zM2 3h1v1H2zM5 3h1v1H5zM3 4h2v1H3z'],
+ cm:['M0 0h8v1H0zM0 5h8v1H0zM0 1h1v4H0zM7 1h1v4H7zM2 6h2v1H2zM2 7h1v1H2z'],
+ pen:['M5 0h2v1H5zM4 1h4v1H4zM3 2h4v1H3zM2 3h4v1H2zM1 4h4v1H1zM0 5h4v1H0zM0 6h3v1H0zM0 7h2v1H0z']};
+const ic=(n,s=16)=>`<svg class="g" width="${s}" height="${s}" viewBox="0 0 8 8" aria-hidden="true"><path d="${G[n][0]}"/></svg>`;
+/* 봉투 그림 16×12칸, 칸 2px */
+const ENV=`<svg class="g" width="32" height="24" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 0h16v1H0zM0 11h16v1H0zM0 1h1v10H0zM15 1h1v10h-1zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM7 7h2v1H7zM9 6h1v1H9zM10 5h1v1h-1zM11 4h1v1h-1zM12 3h1v1h-1zM13 2h1v1h-1zM14 1h1v1h-1z"/></svg>`;
+const BASE=['털실','귤껍질','눈오리','모과','별사탕','솔방울','호두','밤톨'];
+const COL=['#BDEFCE','#FAE89E','#BDDAEF','#D5BDEF','#EFCFBD','#EFBDCE','#BDEFE9','#DAEFBD'];
+const N=Math.max(3,Math.min(40,+P.get('n')||8));
+const PEOPLE=Array.from({length:N},(_,i)=>i<8?BASE[i]:BASE[i%8]+(Math.floor(i/8)+1));
+const color=n=>COL[PEOPLE.indexOf(n)%8];
+const RN=P.has('rn')?+P.get('rn'):1;
+const CLOSED=P.get('closed')==='1';
+const Q=[
+ {id:'q1',z:'지난날',t:'올해 가장 기뻤던 순간은 무엇인가요?'},
+ {id:'q2',z:'오늘',t:'요즘 나를 버티게 하는 것은 무엇인가요?'},
+ {id:'q3',z:'다가올 날',t:'내년의 나에게 기대하는 것은 무엇인가요?'},
+ {id:'q4',z:'다가올 날',t:'작년의 나라면 하지 않았을 일 가운데, 올해 해 보니 생각보다 괜찮았던 것은 무엇이고 그때 무엇을 느꼈나요?'},
+ ...[(P.get('long')==='1'?'올해의 마지막 날에 이 답들을 처음부터 끝까지 다 읽고 나니, 가장 오래 마음에 남는 문장은 무엇이고 그 문장을 쓴 사람에게 지금 어떤 말을 건네고 싶은지, 그리고 내년 이맘때의 나는 무엇을 기억하면 좋을지 천천히 적어 볼까요?':'지금 이 답들을 읽는 기분은?'),'다시 만나고 싶은 문장은 무엇인가요?','읽고 나서 누구에게 말을 걸고 싶나요?'].slice(0,RN).map((t,i)=>({id:'r'+(i+1),z:'공개일 질문',t,r:true}))];
+const SHORT=['금요일 저녁의 통화 한 번.','점심 산책이요. 십 분이면 돼요.','집 앞 고양이가 이제 도망가지 않는 것.','아침에 내리는 커피 냄새.','자기 전에 읽는 소설 두 쪽.','퇴근길에 듣는 노래 한 곡.','주말 아침의 빨래 냄새.','엄마가 보내 준 귤 한 상자.'];
+const LONG='요즘은 퇴근하고 동네를 한 바퀴 도는 것이 제일 힘이 돼요. 처음에는 살을 빼려고 시작했는데, 걷다 보면 오늘 있었던 일이 저절로 정리되더라고요. 누구에게 말하지 않아도 마음이 조금 가벼워지고, 집에 들어오면 밥을 천천히 먹게 돼요. 비가 오면 우산을 쓰고 나가요. 빗소리를 들으면서 걷는 것도 생각보다 좋았어요. 내년에도 이 길을 계속 걷고 싶어요.';
+const MINE=P.get('mine')!=='0';
+const A={};
+Q.forEach((q,qi)=>{A[q.id]={};if(q.r)return;PEOPLE.forEach((n,i)=>{if((i+qi)%5===4)return;if(i===0&&!MINE)return;A[q.id][n]={t:(i===3&&qi===1)?LONG:SHORT[(i+qi*3)%8],d:'12월 '+(3+(i*3+qi)%20)+'일'}})});
+if(P.get('answered')==='1'&&RN)A.r1['털실']={t:'조금 울컥하고, 많이 고마워요.',d:'12월 25일'};
+const sel=new Set((P.get('sel')||'').split(',').filter(x=>PEOPLE.includes(x)));
+const V=P.get('v')==='na'?'na':'ga';
+const open=new Set();
+let st={s:P.get('s')||'read',q:P.get('q')||'q2',a:P.get('a')||'귤껍질'};
+if(!Q.some(q=>q.id===st.q))st.q='q2';
+let stack=[],sheet=P.get('sheet')==='1',arrived=false,arriving=false,toast='';
+const $=id=>document.getElementById(id);
+const face=(n,cls='')=>`<span class="face ${n==='털실'?'me':''} ${cls}" style="background:${color(n)}" aria-hidden="true">${n[0]}</span>`;
+const nm=n=>n==='털실'?n+' (나)':n;
+const qOf=id=>Q.find(q=>q.id===id);
+const hd=(label='뒤로',icon='back')=>`<header class="hd"><button class="ib" data-do="back" aria-label="${label}">${ic(icon,22)}</button><span class="season">크리스마스 트리</span><span></span></header>`;
+const people=()=>PEOPLE.filter(n=>Q.some(q=>A[q.id][n]));
+const vis=qid=>Object.keys(A[qid]).filter(n=>!sel.size||sel.has(n)).sort((a,b)=>a==='털실'?-1:b==='털실'?1:a.localeCompare(b,'ko'));
+function chip(){
+ if(people().length<2)return'';
+ const names=[...sel].join(', ');
+ return `<button class="chip ${sel.size?'on':''}" data-do="sheet" aria-haspopup="dialog" aria-label="${sel.size?names+'의 답. 사람 바꾸기':'사람 골라 보기. 지금 모두의 답'}"><span><b>${sel.size?names:'모두의 답'}</b>${ic('down',12)}</span></button>`+(sel.size?`<button class="clear" data-do="all" aria-label="고른 것 풀고 모두 보기">${ic('x',14)}</button>`:'')}
+function answer(n,q){
+ const a=A[q][n],long=a.t.length>110,op=open.has(q+n);
+ const who=`<span class="who">${face(n)}<b>${nm(n)}</b><span class="date">${a.d}</span></span>`;
+ const cm=(n==='솔방울'&&q==='q2')?`<span class="cm">${ic('cm',14)}<span><b>털실</b> 그 고양이 사진 보여 줘</span></span>`:'';
+ const body=`<span class="txt ${long&&!op?'cl':''}">${a.t}</span>`;
+ const inner=V==='na'?`${body}<span class="who sig">${face(n)}<b>${nm(n)}</b><span class="date">${a.d}</span></span>${cm}`:`${who}${body}${cm}`;
+ return `<article class="ans"><button class="open" data-do="letter" data-a="${n}">${inner}<span class="sr">. 편지로 읽기</span></button>${long&&!op?`<button class="more" data-do="more" data-a="${n}">이어 읽기</button>`:''}</article>`}
+function read(){
+ const q=qOf(st.q),i=Q.indexOf(q),list=vis(q.id),mine=A[q.id]['털실'];
+ let body=list.map(n=>answer(n,q.id)).join('');
+ if(!list.length&&sel.size&&Object.keys(A[q.id]).length)body=`<p class="empty">여기에는 보여 줄 답이 없어요.</p>`;
+ const write=!mine&&!CLOSED?`<button class="slip" data-do="write"><span>내 답 쓰기</span>${ic('pen',16)}</button>`:'';
+ const nav=(j,label,icon)=>Q[j]?`<button data-do="q" data-q="${Q[j].id}"><span><small>${label}</small>${Q[j].t}</span>${ic(icon,18)}</button>`:'';
+ return hd('질문 목록으로')+`<div class="sc" id="sc">${q.r?'<p class="qmark">공개일 질문'+(CLOSED?'':' · 공개된 뒤에 답하는 질문이에요')+'</p>':''}<h1 class="q">${q.t}</h1>${V==='ga'?`<div class="tools">${chip()}</div>`:'<div style="height:8px"></div>'}${write}${body}<nav class="nav" aria-label="질문 넘기기">${nav(i+1,'다음 질문','fwd')}${nav(i-1,'앞 질문','back')}</nav></div>${V==='na'&&people().length>1?`<div class="float">${chip()}</div>`:''}`}
+function psheet(){
+ return `<div class="scrim" data-do="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="누구의 답을 볼지 고르기">
+ <button class="grip" data-do="close" aria-label="닫기"><i></i></button>
+ <div class="sh"><h2>누구의 답</h2></div>
+ <p class="hint">여러 명을 고를 수 있어요</p>
+ <div class="plist" id="pl"><button role="checkbox" aria-checked="${!sel.size}" data-do="all" class="all"><span class="face none" aria-hidden="true"></span><span class="n">모두</span>${ic('ok',16)}</button>${people().map(n=>`<button role="checkbox" aria-checked="${sel.has(n)}" data-do="pick" data-a="${n}">${face(n)}<span class="n">${nm(n)}</span>${ic('ok',16)}</button>`).join('')}</div></section>`}
+const envelope=(kick,q,extra='')=>`<button class="env ${extra}" data-do="env" data-q="${q.id}" aria-label="${kick}. ${q.t}"><span class="air"></span><span class="in">${ENV}<span><small>${kick}</small><strong>${q.t}</strong></span></span><span class="air"></span></button>`;
+const tree=(lit)=>`<div class="tree ${lit?'lit':''}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" shape-rendering="crispEdges"><path fill="#2F6B4C" d="M50 2 66 28H60L76 54H68L88 88H12L32 54H24L40 28H34Z"/></svg>${[[48,16],[40,34],[58,42],[34,56],[52,60],[68,72],[26,78],[46,80]].slice(0,Math.min(N,8)).map(([x,y],i)=>`<i style="left:${x}%;top:${y}%;animation-delay:${i*.18}s;background:${COL[i]}" data-last="${i===Math.min(N,8)-1}"></i>`).join('')}<button data-do="list"><span class="sr">트리, 눌러서 답 읽기</span></button></div>`;
+const firstR=()=>Q.find(q=>q.r);
+function yard(){
+ const r=Q.find(q=>q.r);
+ return `<h1 class="title">크리스마스 트리</h1>${tree(false)}<div class="foot"><p class="bubble">트리를 누르면 모두의 답을 볼 수 있어요</p>${r&&!CLOSED?envelope('공개일 질문',r):''}</div>`}
+function reveal(){
+ const r=!CLOSED&&firstR();
+ /* 화면은 편지가 위, 문서 차례(키보드, 화면 읽기)는 버튼 다음 */
+ return `<h1 class="title">12월 25일, 공개됐어요</h1>${tree(!arrived)}<div class="foot"><button class="btn" data-do="first">첫 질문부터 읽기</button><button class="tl" data-do="yard">나중에 트리에서 골라 읽을게요</button>${r?`<div class="slot ${arrived?'here':''} ${arrived?'still':''}" id="slot">${envelope('공개일 질문이 도착했어요',r)}</div>`:''}</div><p class="sr" role="status" id="say"></p>`}
+function list(){
+ let z='',out='';
+ const row=q=>{const who=Object.keys(A[q.id]);return `<button class="row" data-do="q" data-q="${q.id}"><span>${q.t}${who.length?`<span class="stack" aria-hidden="true">${who.slice(0,6).map(n=>face(n)).join('')}</span>`:''}</span>${ic('fwd',14)}</button>`};
+ const rs=Q.filter(q=>q.r);
+ if(rs.length)out+=`<section class="special" aria-label="공개일 질문"><span class="air"></span><h3>공개일 질문${CLOSED?'':' · 답을 읽고 나서 답해요'}</h3>${rs.map(row).join('')}<span class="air"></span></section>`;
+ Q.filter(q=>!q.r).forEach(q=>{if(q.z!==z){z=q.z;out+=`<h3>${z}</h3>`}out+=row(q)});
+ return `<div class="lsheet"><div class="sh"><h2>질문별로 읽기</h2><button class="ib" data-do="yard" aria-label="닫기">${ic('x',16)}</button></div><div class="tabs" aria-hidden="true"><span class="on">질문</span><span>함께한 사람</span></div><div class="lbody" id="sc">${out}</div></div>`}
+function letter(){
+ const q=qOf(st.q),l=vis(q.id),i=Math.max(0,l.indexOf(st.a)),n=l[i],a=A[q.id][n];
+ return hd('모아 읽기로')+`<h1 class="lq">${q.t}</h1><div class="stage"><article class="leaf" id="sc"><div class="who">${face(n)}<b>${nm(n)}</b><span class="date">${a.d}</span>${n==='털실'&&!CLOSED?`<button class="pen" data-do="write" aria-label="내 답 고치기">${ic('pen',16)}</button>`:''}</div><p>${a.t}</p></article></div><div class="arrows">${i>0?`<button class="ib" data-do="step" data-a="${l[i-1]}" aria-label="앞 답">${ic('back',22)}</button>`:'<span></span>'}${i<l.length-1?`<button class="ib" data-do="step" data-a="${l[i+1]}" aria-label="다음 답">${ic('fwd',22)}</button>`:'<span></span>'}</div><input class="cin" aria-label="${n}님에게 한마디" placeholder="한마디">`}
+function write(){
+ const q=qOf(st.q),a=A[q.id]['털실'],reading=a&&!st.edit;
+ const right=reading?`<button class="ib" aria-label="더보기">⋯</button>`:`<button class="pill" data-do="leave"><span>${a?'저장':'남기기'}</span></button>`;
+ return `<header class="hd"><button class="ib" data-do="back" aria-label="닫기">${ic('x',18)}</button><span class="season">크리스마스 트리</span>${right}</header>${q.r?'<p class="qmark">공개일 질문</p>':''}<h1 class="q">${q.t}</h1><div class="paperw"><textarea id="ta" aria-label="${q.t}" ${reading?'readonly data-do="edit"':''}>${a?a.t:''}</textarea>${reading?`<span class="pen" aria-hidden="true">${ic('pen',16)}</span>`:''}</div><p class="tb">${reading?'털실 이름으로 남긴 답이에요':'털실로 남겨요'}</p>`}
+function render(){
+ const p=$('p'),bg=['yard','reveal','letter','list'].includes(st.s);
+ const keep=$('sc')?.scrollTop||0,pk=$('pl')?.scrollTop||0;
+ p.className='phone theme-night '+(bg?'bg ':'')+(st.s==='write'?'wr ':'')+(['yard','reveal','letter'].includes(st.s)?'scroll ':'')+V;
+ p.innerHTML=({read,yard,reveal,list,letter,write})[st.s]()+(sheet?psheet():'')+(toast?`<div class="toast" role="status">${toast}</div>`:'');
+ if(st.same){if($('sc'))$('sc').scrollTop=keep;if($('pl'))$('pl').scrollTop=pk}
+ st.same=false;
+ if(st.s==='reveal'&&!arrived){
+  const land=()=>{arrived=true;const e=$('slot');if(!e)return;arriving=true;e.classList.add('here');e.addEventListener('animationend',()=>arriving=false,{once:true});$('say').textContent='공개일 질문이 도착했어요'};
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){arrived=true;$('slot')?.classList.add('here','still')}
+  else p.querySelector('.tree i[data-last=true]')?.addEventListener('animationend',land,{once:true})}
+ if(toast){const t=toast;setTimeout(()=>{if(toast===t){toast='';p.querySelector('.toast')?.remove()}},2000)}
+}
+const go=n=>{stack.push({...st});st={...st,...n};sheet=false;render()};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-do]');
+ /* 도착하는 중 편지나 빈 곳: 제자리에 놓기만 한다. 다른 단추는 바로 듣는다 */
+ if(st.s==='reveal'&&arriving&&(!b||b.classList.contains('env'))){arriving=false;$('slot').classList.add('still');return}
+ if(!b)return;
+ const d=b.dataset.do,a=b.dataset.a,q=b.dataset.q;
+ if(d==='back'){st=stack.pop()||(st.s==='letter'||st.s==='write'?{...st,s:'read'}:{...st,s:'list'});sheet=false;if(st.s!=='reveal')toast='';render();if(st.s==='reveal'||st.s==='yard')document.querySelector('.env')?.focus()}
+ else if(d==='sheet'){sheet=true;st.same=true;render();document.querySelector('.sheet .all').focus()}
+ else if(d==='close'){sheet=false;st.same=true;render();document.querySelector('.chip')?.focus()}
+ else if(d==='pick'){sel.has(a)?sel.delete(a):sel.add(a);st.same=true;render();document.querySelector(`.plist [data-a="${a}"]`).focus()}
+ else if(d==='all'){sel.clear();st.same=true;render();document.querySelector(sheet?'.all':'.chip')?.focus()}
+ else if(d==='more'){open.add(st.q+a);st.same=true;render()}
+ else if(d==='letter')go({s:'letter',a});
+ else if(d==='step'){st.a=a;render()}
+ else if(d==='q'){if(st.s==='list')go({s:'read',q});else{st.q=q;render()}}
+ else if(d==='first'){sel.clear();stack=[];st={...st,s:'list'};go({s:'read',q:'q1'})}
+ else if(d==='list'){go({s:'list'})}
+ else if(d==='yard'){sel.clear();go({s:'yard'})}
+ else if(d==='env'){go({s:'write',q,edit:false});if(!A[q]['털실'])$('ta').focus()}
+ else if(d==='edit'){if(!st.edit){st.edit=true;render();$('ta').focus()}}
+ else if(d==='write'){go({s:'write',edit:true});$('ta').focus()}
+ else if(d==='leave'){const t=$('ta').value.trim();if(!t){toast='아직 쓴 글이 없어요';const v=$('ta').value;render();$('ta').value=v;return}
+  const had=A[st.q]['털실'];A[st.q]['털실']={t:t.replace(/</g,'&lt;'),d:'12월 25일'};if(sel.size)sel.add('털실');toast=had?'고쳐 남겼어요':'남겼어요';st=stack.pop()||{...st,s:'read'};render();if(st.s==='reveal'||st.s==='yard')document.querySelector('.env')?.focus()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(sheet){sheet=false;st.same=true;render();document.querySelector('.chip')?.focus()}else document.querySelector('[data-do=back]')?.click()}});
+addEventListener('hashchange',()=>location.reload());
+render();
+</script></body></html>

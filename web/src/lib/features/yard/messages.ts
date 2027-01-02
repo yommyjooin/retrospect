@@ -46,6 +46,11 @@ export const messages = {
 	// --- 공개 후(흐름 03 ①, #201, design/current/flow-03-reveal.md "문구") ---
 	/** 공개 후 칩(12-02) */
 	revealedChip: '공개 완료',
+	/** 공개 후 마당의 우체통(#871 10-9): 말 하나와 접근 이름 셋 */
+	mailboxWords: '새 질문이 있어요',
+	mailboxEmpty: '공개일 질문',
+	mailboxFlag: '새 질문이 있어요. 공개일 질문 열어보기',
+	mailboxLetter: '공개일 질문. 내 답 보기',
 	/** 트리 버튼 이름(시안 html drawLit): 읽는 사람. 함께하지 않은 사람은 공개 전과 같은 "트리: 질문 보기" */
 	treeRead: '트리: 모두의 답 읽기',
 	/** 첫 진입 안내(flows 7 Q7-18, 자리 문구 content-writer): 읽는 사람 처음 한 번 / 답 없는 시즌 주인 매번 / 함께하지 않은 사람 매번 */

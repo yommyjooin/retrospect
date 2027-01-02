@@ -31,7 +31,7 @@
 <script lang="ts">
 	import { SvelteSet } from 'svelte/reactivity';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
-	import { afterNavigate, goto, replaceState } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -150,6 +150,10 @@
 		sparklesMe,
 		Yard,
 		YardData,
+		LetterWait,
+		type MailboxLook,
+		type MailboxView,
+		yardMessages,
 		type EntryBubble,
 		type EntryChoice,
 		type Layer,
@@ -281,6 +285,84 @@
 	const soloYard = $derived(source === 'mine-private');
 	const owner = $derived(viewer?.isOwner ? { visibility: source === 'mine-private' ? ('private' as const) : ('link' as const) } : null);
 
+	// --- 마당의 우체통(#871, flows reading-together-871 10-9·10-10) ---
+	const letter = new LetterWait();
+	/** 우체통이 여는 질문: 공개 후 × 함께한 사람·시즌 주인 × 첫 공개일 질문의 글이 있다 */
+	const letterQuestion = $derived.by(() => {
+		if (!canRead || season === null) return null;
+		const first = season.questions.filter((q) => q.phase === 'after_reveal').sort((a, b) => a.position - b.position)[0];
+		return first?.text ? first : null;
+	});
+	/** 어느 모습인가(10-9 표, 위에서부터). "내 답"은 이 계정으로 받은 답 목록이나 남기기의 성공 응답으로만 안다. null이면 우체통이 없다 */
+	const mailboxLook: MailboxLook | null = $derived.by(() => {
+		const q = letterQuestion;
+		if (!q || season === null) return null;
+		if (myAnswers.some((a) => a.questionId === q.id)) return 'letter';
+		if (season.closed || past) return null;
+		return data.listed ? 'flag' : 'empty';
+	});
+	const mailbox: MailboxView | null = $derived(
+		mailboxLook === null
+			? null
+			: {
+					look: mailboxLook,
+					words: mailboxLook === 'flag' ? yardMessages.mailboxWords : null,
+					label:
+						mailboxLook === 'flag'
+							? yardMessages.mailboxFlag
+							: mailboxLook === 'letter'
+								? yardMessages.mailboxLetter
+								: yardMessages.mailboxEmpty,
+					busy: letter.busy,
+					onpress: pressLetter
+				}
+	);
+
+	function pressLetter() {
+		const q = letterQuestion;
+		if (!q) return;
+		// 글쓰기를 닫으면 초점이 돌아올 자리다(누름에 초점을 주지 않는 브라우저가 있다)
+		document.querySelector<HTMLElement>('[data-yard-letter]')?.focus({ preventScroll: true });
+		cancelLetterToast();
+		void letter.press({
+			ready: () => data.listed,
+			receive: () => receiveAnswers(true),
+			refused: () => data.listRefused,
+			logout: () => markLoggedOut(),
+			failed: () => (retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'letter' }),
+			open: async (alive) => {
+				// 기다려 받았더니 닫힌·지난 시즌이고 내 답이 없다: 열지 않는다. 우체통이 없어졌으니 초점은 마당의 첫 단추다
+				if (alive() && mailboxLook === null) return focusAfterLetter();
+				await openLetter(q, () => alive() && view === 'yard' && !revealOpen && stackDepth(page.state) === 0);
+			}
+		});
+	}
+
+	/** 내 답이 있으면 내 답 읽기, 없으면 새 답 쓰기. 시트 없이 글쓰기 층 하나만 쌓는다 */
+	async function openLetter(q: SeasonQuestion, alive: () => boolean) {
+		restoreQ = null;
+		const own = myAnswers.find((a) => a.questionId === q.id);
+		const init = await prepareWriter(q.id, own ? 'read' : 'new', null, alive);
+		if (!init || !alive()) return;
+		letterSeen = false;
+		applyWriter({ ...init, letter: auth.userId ?? '' });
+		await pushLayer('writer', (s) => ({ sheet: s.sheet, writer: writerState(q.id, init.view, init.mine?.id) }));
+	}
+
+	function cancelLetterToast() {
+		if (retryToast?.retry === 'letter') retryToast = null;
+	}
+
+	/** 다른 것을 열거나 마당을 떠난다: 기다림이 끝난다. 늦게 받아도 열지 않고 토스트도 없다 */
+	function endLetterWait() {
+		letter.cancel();
+		cancelLetterToast();
+	}
+	beforeNavigate(endLetterWait);
+	onDestroy(endLetterWait);
+
+	/** 우체통에서 연 글쓰기의 기록이 한 번이라도 들어왔다. 그 뒤에 기록이 없어지면 닫힌 것이다 */
+	let letterSeen = false;
 	let toast = $state<{ text: string; key: number; lent?: number } | null>(null);
 	/** 이 화면이 아직 있다. 떠난 뒤 온 응답의 토스트는 있는 화면이 받는다(`showNotice`, #454) */
 	let alive = true;
@@ -717,6 +799,7 @@
 
 	/** 마당 머리 ←: 도착 장면을 아직 보지 않았으면 먼저 장면(②) */
 	async function leaveYard() {
+		endLetterWait();
 		if (leaving) return;
 		leaving = true;
 		if (await showArrival()) {
@@ -812,10 +895,12 @@
 	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && !soloYard);
 
 	function openInvite() {
+		endLetterWait();
 		void pushLayer('sheet', { sheet: { id: 'invite', size: 'base' } });
 	}
 
 	function openManage() {
+		endLetterWait();
 		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }), { state: { manageFromYard: true } });
 	}
 
@@ -885,24 +970,32 @@
 	}
 
 	function retryAnswers() {
+		void receiveAnswers();
+	}
+
+	/** 요약과 답 목록을 다시 받는다(혼자 시즌은 그 길로). join: 이미 받는 중이면 새로 보내지 않고 그 끝을 기다린다(#871 우체통) */
+	async function receiveAnswers(join = false): Promise<void> {
 		if (!season) return;
+		if (join && data.loading) {
+			await data.refresh(season.code, { revealed, join: true });
+			return;
+		}
 		data.setLoading();
 		if (source !== 'invite' && viewer !== null) {
 			const code = season.code;
 			const base = viewer;
 			const ticket = data.ticket();
-			void loadViewer(code).then((r) => {
+			return loadViewer(code).then(async (r) => {
 				// 다시 시도 사이에 다른 시즌으로 옮겼거나 로그인이 바뀌었으면 이 응답은 버린다(#447, #754)
 				if (source === 'invite' || season?.code !== code || ticket !== data.ticket()) return;
 				if (r.kind === 'unauthorized') {
 					// 처음 불러올 때 401과 같다(enter): 로그아웃 처리 뒤 링크 오류 화면. 불러오는 중에 남지 않는다
 					markLoggedOut();
 					view = 'link_error';
-				} else void data.applySolo(code, ticket, r, base, revealed);
+				} else await data.applySolo(code, ticket, r, base, revealed);
 			});
-			return;
 		}
-		void refreshViewer(season.code);
+		await refreshViewer(season.code);
 	}
 
 	/** [함께한 사람] 줄: 시트가 닫히고 마당에 그 사람 말풍선 + 반짝(2-5) */
@@ -933,6 +1026,7 @@
 	});
 
 	function openSheet() {
+		endLetterWait();
 		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'questions'; // 새로 열면 늘 [질문] 칸. 사람별에서 돌아오는 길은 이 함수를 안 지난다
@@ -941,6 +1035,7 @@
 
 	/** 31명 이상 팻말: 읽기 시트를 [함께한 사람] 칸으로 연다(#282) */
 	function openPeople() {
+		endLetterWait();
 		restoreContribute = false;
 		sheetSize = 'base';
 		readTab = 'people';
@@ -1046,6 +1141,8 @@
 		temp: boolean;
 		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
 		loaded: boolean;
+		/** 마당 아래 우체통에서 열었다(#871): 연 계정. 이 글쓰기의 모든 기록이 이어받는다(`writerState`) */
+		letter?: string;
 	};
 	let writer = $state<WriterInit | null>(null);
 	/**
@@ -1152,7 +1249,8 @@
 	/** 글쓰기 기록. 내 답 읽기·고치기는 어느 답인지도 싣는다: 새로고침·앞으로 가기가 같은 답을 연다(한 질문에 내 답이 둘 이상일 때, #870) */
 	const writerState = (questionId: string, view: WriterView, answerId: string | undefined) => ({
 		questionId,
-		...(view === 'new' ? {} : { view, answerId })
+		...(view === 'new' ? {} : { view, answerId }),
+		...(writer?.question.id === questionId && writer.letter !== undefined ? { letter: writer.letter } : {})
 	});
 
 	/**
@@ -1201,7 +1299,12 @@
 	 * - read: 서버 본문만. 기기 저장분을 채우지 않고, 남은 고치던 글은 지운다(탭을 닫았다 다시 연 뒤, Q3-479c A). 닫힌 시즌은 쓰던 글을 건드리지 않는다(#426)
 	 * - edit: 고치던 글(새로고침) 또는 서버 본문
 	 */
-	async function prepareWriter(questionId: string, view: WriterView, answerId: string | null = null): Promise<WriterInit | null> {
+	async function prepareWriter(
+		questionId: string,
+		view: WriterView,
+		answerId: string | null = null,
+		alive: () => boolean = () => true
+	): Promise<WriterInit | null> {
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
 		const code = season.code;
@@ -1211,7 +1314,7 @@
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
 		const store = await drafts();
 		// 기기의 글이 이 탭이 아는 계정의 글이 아니다(#755 "글쓰기를 열 때 기기의 글"): 보이지 않고 열지도 않은 채 세션을 먼저 확인한다
-		if ((await verifyDeviceText(store, code, questionId)) === 'stop') return null;
+		if ((await verifyDeviceText(store, code, questionId, alive)) === 'stop') return null;
 		// 로그인 시트를 연 채 새로고침(03 #506): 세션이 없어 서버의 내 답을 모른다. 고치기 저장분으로 불러온 고치기를 다시 연다.
 		// 서버 본문·나만 보기 여부는 로그인이 끝난 뒤 받는다(afterLogin). 그 전에는 보내지 않는다(로그인 시트가 위에 있다)
 		if (own === null && view === 'edit' && !closed && auth.status !== 'in') {
@@ -1270,7 +1373,12 @@
 	 * - 확인 실패: 열지 않는다. 토스트 + 다시 시도. 글은 남는다
 	 * 이 탭이 계정을 모르는 때는 묻지 않는다(그 기기가 마지막으로 안 계정의 글이 보인다: 알려진 예외, #854)
 	 */
-	async function verifyDeviceText(store: Awaited<ReturnType<typeof drafts>>, code: string, questionId: string): Promise<'open' | 'stop'> {
+	async function verifyDeviceText(
+		store: Awaited<ReturnType<typeof drafts>>,
+		code: string,
+		questionId: string,
+		alive: () => boolean
+	): Promise<'open' | 'stop'> {
 		const known = auth.status === 'in' ? auth.userId : null;
 		if (known === null) return 'open';
 		const ats = [{ code, questionId }, { code, questionId, edit: true }];
@@ -1284,6 +1392,8 @@
 		const end = await awaitRunningCheck(true);
 		if (auth.tabLogouts !== logouts) return 'stop';
 		if (end === 'failed') {
+			// 기다리는 사이 다른 것을 열었으면 토스트도 없다(#871)
+			if (!alive()) return 'stop';
 			retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1, retry: 'writer', questionId };
 			return 'stop';
 		}
@@ -1695,7 +1805,7 @@
 		if (!init || init.view !== 'read' || page.state.writer?.questionId !== qid) return;
 		pendingNav = true;
 		void replaceLayer((s) => ({ ...s, writer: writerState(qid, 'read', init.mine?.id) }));
-		applyWriter(init);
+		applyWriter({ ...init, letter: writer.letter });
 	}
 
 	/**
@@ -1727,6 +1837,12 @@
 			untrack(() => {
 				editBase = null;
 				pendingNav = false;
+				// 우체통에서 연 글쓰기가 닫혔다: 비워 둔다. 앞으로 가기로 다시 오면 기기의 글과 그 주인부터 다시 본다(#871)
+				if (restacking === 0 && !recording && letterSeen) {
+					letterSeen = false;
+					if (writer?.letter !== undefined) writer = null;
+					void focusAfterLetter();
+				}
 			});
 			return;
 		}
@@ -1739,25 +1855,67 @@
 		}
 		if (writer?.question.id === w.questionId && (writer.view === stateView || undone)) {
 			if (!recording) pendingNav = false;
+			if (w.letter !== undefined) letterSeen = true;
 			return;
 		}
 		if (pendingNav) return;
 		const qid = w.questionId;
-		void prepareWriter(qid, stateView, w.answerId).then((init) => {
+		// 우체통의 기록을 열지 않고 마당으로 돌아가는 때(#871). 몇 번째 도착인지, 새로고침했는지와 상관없이 기록의 값과 지금 상태로만 정한다
+		if (w.letter !== undefined) {
+			// 연 계정과 지금 계정이 다르다
+			if (untrack(() => auth.userId !== null && w.letter !== '' && w.letter !== auth.userId)) {
+				untrack(backToYard);
+				return;
+			}
+			// 새 답 기록인데 그 질문에 내 답이 있다: 이 계정의 새 답 글이 기기에 남아 있을 때만 연다. 남기기가 성공하면 그 글은 지워진다.
+			// 답 목록이 없으면 내 답이 없다고 짐작하지 않는다(새 답 쓰기가 열린다)
+			if (w.view === undefined && untrack(() => myAnswers.some((a) => a.questionId === qid))) {
+				void untrack(() => hasNewDraft(qid)).then((has) => {
+					if (page.state.writer !== w) return;
+					if (has) reopenWriter(qid, stateView, w.answerId);
+					else backToYard();
+				});
+				return;
+			}
+		}
+		reopenWriter(qid, stateView, w.answerId);
+	});
+
+	/** 이 계정(또는 주인 없는)의 빈 글이 아닌 새 답 글이 기기에 있다. 닫힌 시즌은 그 글을 보이지 않으므로 없는 것이다 */
+	async function hasNewDraft(questionId: string): Promise<boolean> {
+		if (!season || season.closed) return false;
+		const d = await (await drafts()).load({ code: season.code, questionId });
+		return d !== null && !isBlankAnswer(d.body) && (d.ownerUserId === null || d.ownerUserId === auth.userId);
+	}
+
+	/** 기록의 모양대로 글쓰기를 다시 준비해 연다 */
+	function reopenWriter(qid: string, stateView: WriterView, answerId: string | undefined) {
+		void prepareWriter(qid, stateView, answerId).then((init) => {
 			const cur = page.state.writer;
 			if (!init) noKeptText = true;
 			// 준비하는 사이 되돌리기가 시작됐으면 이 글쓰기는 떠날 칸의 것이다. 글쓰기 층이 남는 이동이면 도착 뒤 효과가 다시 준비한다
 			if (!init || cur?.questionId !== qid || pendingNav || unwind.pending) return;
 			// 닫힌 시즌이거나 답이 없어져 요청한 모양으로 열 수 없으면 기록의 모양을 맞춘다
 			// 새로고침으로 다시 열린 고치기 기록이 바뀐 글 없음이면(고치다 되돌린 뒤) 기록은 그대로 두고 모양만 읽기로 연다
+			const opened = cur.letter !== undefined ? { ...init, letter: cur.letter } : init;
 			if (init.view === 'edit' && !init.loaded && init.body === init.base) {
-				applyWriter({ ...init, view: 'read' });
+				applyWriter({ ...opened, view: 'read' });
 				return;
 			}
 			if (init.view !== (cur.view ?? 'new')) void replaceLayer((s) => ({ ...s, writer: writerState(qid, init.view, init.mine?.id) }));
-			applyWriter(init);
+			if (cur.letter !== undefined) letterSeen = true;
+			applyWriter(opened);
 		});
-	});
+	}
+
+	/** 우체통에서 연 글쓰기가 닫혔다: 초점은 우체통, 없어졌으면 마당의 첫 단추. 닫은 쪽이 다른 곳에 두었으면 건드리지 않는다 */
+	async function focusAfterLetter() {
+		await tick();
+		const a = document.activeElement;
+		if (a !== null && a !== document.body) return;
+		const to = document.querySelector<HTMLElement>('[data-yard-letter]') ?? document.querySelector<HTMLElement>('.branch button:not([disabled])');
+		to?.focus({ preventScroll: true });
+	}
 
 	// 확인 시트가 닫히면(계속 고치기·닫기 ×·Esc·뒤로) 입력칸으로 포커스(#479)
 	// 바꿔 남기기 확인 시트(#458)도 같다. 나만 보기 확인 시트로 바꿔 끼우는 동안은 돌리지 않는다
@@ -1891,7 +2049,7 @@
 		(auth.status === 'unknown' && !auth.checkFailed) || (auth.status === 'out' && isCheckRunning());
 
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
-	let retryToast = $state<{ text: string; key: number; retry?: 'summary' | 'writer'; questionId?: string } | null>(null);
+	let retryToast = $state<{ text: string; key: number; retry?: 'summary' | 'writer' | 'letter'; questionId?: string } | null>(null);
 	/** 읽기 시트의 로그인 링크가 확인을 기다리는 중(없으면 `null`). 읽기 시트를 닫으면 취소한다: 확인 결과로 로그인 시트를 열지 않는다(flows 1-C, #626) */
 	let readWait: AbortController | null = null;
 	$effect(() => {
@@ -2973,6 +3131,8 @@
 	});
 </script>
 
+<svelte:window onpopstate={endLetterWait} />
+
 {#snippet ownerHead()}
 	<OwnerHead
 		title={season?.title ?? ''}
@@ -3027,8 +3187,12 @@
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
 			covered={yardCovered}
+			arriving={arrival !== null}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
+			{mailbox}
+			onface={endLetterWait}
+			{meSparkle}
 		/>
 		{/if}
 	{:else}
@@ -3286,9 +3450,11 @@
 		onclick: () => {
 			// 누르는 순간 닫는다(누른 버튼에 포커스가 남아 시간이 멈추므로 부르는 쪽이 닫는다). 다시 실패하면 새 key로 다시 나온다
 			const summary = retryToast?.retry === 'summary';
+			const line = retryToast?.retry === 'letter';
 			const writerQ = retryToast?.retry === 'writer' ? season?.questions.find((q) => q.id === retryToast?.questionId) : undefined;
 			retryToast = null;
-			if (summary && season) void receiveSummary(season.code);
+			if (line) pressLetter();
+			else if (summary && season) void receiveSummary(season.code);
 			else if (writerQ) void openWriter(writerQ);
 			else void pressReadLogin();
 		}

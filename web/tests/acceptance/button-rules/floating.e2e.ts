@@ -36,6 +36,11 @@ import {
   timeList,
   timeRow,
 } from "../date-time-desktop/helpers";
+import {
+  letNoticesPass,
+  openYard as openAfterYard,
+  said,
+} from "../yard-letter/helpers";
 import { expectFloatingShadow } from "./measure";
 import { SCREENS } from "./screens";
 
@@ -146,6 +151,13 @@ test.describe("floating things carry the one 2px shadow", () => {
       personBubble(page, "귤껍질"),
       "마당 사람 말풍선",
     );
+  });
+
+  test("mailbox_words_have_the_2px_shadow", async ({ page }) => {
+    // 공개 후 마당의 우체통(#871). 첫 안내가 떠 있는 동안은 말이 없다. 안내가 지나간 뒤 잰다
+    const y = await openAfterYard(page);
+    await letNoticesPass(page, y);
+    await expectFloatingShadow(said(page), "우체통의 말");
   });
 
   test("azit_bubble_has_the_2px_shadow", async ({ page }) => {

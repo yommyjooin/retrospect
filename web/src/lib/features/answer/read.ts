@@ -22,7 +22,7 @@ const PAGE_LIMIT = 100;
 const MAX_PAGES = 50;
 
 /** 공개 후 이 시즌의 읽을 수 있는 답을 next_cursor를 따라 끝까지 받는다. 한 페이지라도 못 받으면 null */
-export async function loadSeasonAnswers(code: string): Promise<SeasonAnswers | null> {
+export async function loadSeasonAnswers(code: string, onUnauthorized?: () => void): Promise<SeasonAnswers | null> {
 	const api = await startSession();
 	const mine: OwnAnswer[] = [];
 	const all: ReadAnswer[] = [];
@@ -33,7 +33,10 @@ export async function loadSeasonAnswers(code: string): Promise<SeasonAnswers | n
 			params: { code },
 			query: { limit: PAGE_LIMIT, cursor }
 		});
-		if (!res.ok) return null;
+		if (!res.ok) {
+			if (res.status === 401) onUnauthorized?.();
+			return null;
+		}
 		const items = res.data.answers.filter((item) => item.is_mine || item.is_private !== true);
 		for (const view of toAnswerViews(items, { revealed: true })) {
 			if (seen.has(view.id)) continue;
