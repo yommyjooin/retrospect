@@ -57,6 +57,8 @@
 | 26 토끼와 눈싸움 | `place` | `s26_*` |
 | 10-9 이름표가 말보다 위 | `place` | `name_tags_are_shown_above_*` |
 | 둘러보기 중 누름(`02-yard-before.md` "넘기기와 건너뛰기") | `open-close` | `press_on_the_mailbox_during_the_first_tour_bubble_*`, `press_on_the_mailbox_during_the_last_tour_bubble_*`(요소가 아니라 화면의 좌표를 누른다) |
+| 글 13px, 누르는 것 48px, 대비 4.5 | `place` | `words_and_mailbox_meet_*`. 말이 보이는 마당에서 잰다 |
+| 눌린 모양(`mailbox-values.md` 7절) | `open-close` | `mailbox_looks_pressed_while_it_is_held_down_*`. 바뀌는 것과 자리만 본다 |
 | 10-9 겹치면 안내가 위 | `place` | `s07_words_wait_for_the_tour_bubbles_*`. 네 화면에서는 둘러보기가 우체통과 겹치지 않는다. 우체통을 말풍선 자리로 잠깐 옮겨 본다 |
 | "기다리는 동안" 표의 나머지   | `waiting`, `account`                          | `reload_while_waiting_*`, `session_that_ends_*`, `logout_in_another_tab_*`, `another_account_*`, `text_of_another_account_*`(누름, 앞으로 가기)                        |
 | "편지지가 열린 뒤" 표의 나머지 | `results`, `open-close`                       | `edit_refused_*`, `failed_leave_*`, `answer_already_left_*`, `text_refused_because_*`, `my answer opened from the line`, `forward_after_*`(남긴 뒤, 남기지 않고 뒤로 간 뒤) |
