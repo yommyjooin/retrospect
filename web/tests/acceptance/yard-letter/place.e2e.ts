@@ -1,6 +1,7 @@
 // 우체통의 자리와 크기(#871 10-9 "말과 자리" 표, 10-10 문장 6, 7, 20, 26).
 // 정한 값만 본다: 가리지 않음, 누르는 자리 48px, 말이 잘리지 않음, 장면의 높이. 좌표와 그림은 단언하지 않는다.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { findSmallText, findSmallTouchTargets } from "../../e2e/principles";
 import { fixRandom } from "../before-reveal-motion/helpers";
 import {
   LIVING,
@@ -310,6 +311,37 @@ for (const [width, height] of SIZES) {
     });
   });
 }
+
+// 다른 규칙 시험은 첫 안내가 떠 있을 때 마당을 재어 말이 아직 없다. 그래서 말이 보이는 마당을 여기서 잰다
+test("words_and_mailbox_meet_the_text_size_touch_and_contrast_rules", async ({
+  page,
+}) => {
+  const y = await openYard(page);
+  await letNoticesPass(page, y);
+  await expectMailbox(page, "flag");
+  expect(await findSmallTouchTargets(page)).toEqual([]);
+  expect(await findSmallText(page)).toEqual([]);
+  const ratio = await said(page).evaluate((el) => {
+    const nums = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const light = (c: string) => {
+      const [r = 0, g = 0, b = 0] = nums(c).map((v) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let paper: string | null = null;
+    for (let n: Element | null = el; n && !paper; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      const alpha = nums(c)[3] ?? 1;
+      if (c.startsWith("rgb") && alpha === 1) paper = c;
+    }
+    if (!paper) return 0;
+    const [a, b] = [light(getComputedStyle(el).color), light(paper)];
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  expect(ratio, "글과 바탕의 대비").toBeGreaterThanOrEqual(4.5);
+});
 
 /** 장면: 트리 버튼을 담은 상자 가운데 큰 그림(canvas·svg·img)이 든 가장 가까운 것. 그 그림들의 보이는 자리를 돌려준다 */
 async function sceneOf(page: Page): Promise<Box[]> {

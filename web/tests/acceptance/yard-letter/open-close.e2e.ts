@@ -5,6 +5,7 @@ import { realReload } from "../clock";
 import { ME } from "../flow-03/fake-api";
 import { YARD_PATH } from "../flow-03/helpers";
 import { AFTER, expectBubble, gotItButton, tour } from "../yard-tour/helpers";
+import { letFramesPass } from "../invite-card/card-device";
 import { historyLength } from "../feedback-737/helpers";
 import {
   appendText,
@@ -35,6 +36,7 @@ import {
   expectNewWriter,
   expectNoSheet,
   expectNoWriter,
+  expectSameBox,
   expectYardOnly,
   goBack,
   goForward,
@@ -466,5 +468,49 @@ for (const c of MY_ANSWERS.filter((x) => x.id !== "my_private_answer")) {
     await pressThePlaceOfTheMailbox(page);
     await expect(tour(page)).toHaveCount(0);
     await opened(page);
+  });
+}
+
+for (const c of MY_ANSWERS.filter((x) => x.id !== "my_private_answer")) {
+  test(`mailbox_looks_pressed_while_it_is_held_down_and_its_place_stays__${c.id}`, async ({
+    page,
+  }) => {
+    // 튕김이 없어야 그림이 누름으로만 바뀐다
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const y = await openYard(page, { seeds: c.seeds() });
+    await letNoticesPass(page, y);
+    await expectMailbox(page, c.mine ? "letter" : "flag");
+    const box = await boxOf(page);
+    const picture = async () =>
+      (
+        await page.screenshot({
+          clip: { x: box.x, y: box.y, width: box.w, height: box.h },
+        })
+      ).toString("base64");
+    await page.mouse.move(1, 1);
+    await letFramesPass(page);
+    const rest = await picture();
+    expect(await picture(), "가만히 있으면 그림이 같다(재는 방법 확인)").toBe(
+      rest,
+    );
+    await mailbox(page).hover();
+    await letFramesPass(page);
+    const hovered = await picture();
+    await page.mouse.down();
+    await expect
+      .poll(async () => (await picture()) !== hovered, {
+        message: "누르는 동안 눌린 모양이다",
+      })
+      .toBe(true);
+    expectSameBox(await boxOf(page), box);
+    // 밖에서 떼면 열리지 않고 쉬는 모양으로 돌아온다
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await picture()) === rest, {
+        message: "떼면 쉬는 모양이다",
+      })
+      .toBe(true);
+    await expectYardOnly(page);
   });
 }
