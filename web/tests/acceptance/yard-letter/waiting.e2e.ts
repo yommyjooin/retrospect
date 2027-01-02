@@ -283,7 +283,9 @@ test.describe("the list failed", () => {
       await settle(page, y.tracker);
       await expectNoWriter(page);
       await expect(mailbox(page)).not.toHaveAttribute("aria-busy", "true");
-      // 토스트는 떠 있는 동안 우체통을 덮어도 된다(PM 판단 2027-01-02). 없어진 뒤에 누른다
+      // 토스트는 떠 있는 동안 우체통을 덮어도 된다(PM 판단 2027-01-02). 없어진 뒤에 누른다.
+      // 포인터가 위에 있으면 토스트의 시간이 멈추므로 먼저 치운다
+      await page.mouse.move(1, 1);
       await page.clock.runFor(30_000);
       await expect(retryToast(page)).toHaveCount(0);
       await expectMailbox(page, "empty");
