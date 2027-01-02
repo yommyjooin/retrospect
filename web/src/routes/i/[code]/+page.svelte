@@ -257,6 +257,15 @@
 	/** 새로고침으로 되살아난 층 가운데 다시 그리지 않는 것이 아직 돌려지지 않았다(아래 "새로고침으로 되살아난 층의 목록") */
 	const revivedKeep = untrack(() => redrawnLength(stackOf(page.state)));
 	let staleLayers = $state(untrack(() => stackOf(page.state).length > revivedKeep));
+	/** 시트·넘겨보기·글쓰기·확인·로그인이 마당을 덮고 있다: 뒤 마당의 움직이는 것은 선다(#714) */
+	const yardCovered = $derived(
+		page.state.sheet !== undefined ||
+			page.state.writer !== undefined ||
+			page.state.flip !== undefined ||
+			page.state.login !== undefined ||
+			page.state.confirm !== undefined ||
+			page.state.contribute !== undefined
+	);
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
 	const revealOpen = $derived(
 		canRead && (firstReveal || (!staleLayers && page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
@@ -264,16 +273,6 @@
 	let entered: string | null = null;
 	/** 기념품 도착 장면(#489, flows 8 Q8-1)이 떠 있다. year = 기념품 해(그 시즌 공개일의 서울 해) */
 	let arrival = $state<{ year: number } | null>(null);
-	/** 시트·넘겨보기·글쓰기·확인·로그인·기념품 도착 장면이 마당을 덮고 있다: 뒤 마당의 움직이는 것은 선다(#714) */
-	const yardCovered = $derived(
-		page.state.sheet !== undefined ||
-			page.state.writer !== undefined ||
-			page.state.flip !== undefined ||
-			page.state.login !== undefined ||
-			page.state.confirm !== undefined ||
-			page.state.contribute !== undefined ||
-			arrival !== null
-	);
 	/** 공개 후 처음 남긴 직후 연출이 열렸다: 연출을 닫을 때 도착 장면을 띄운다(③, 연출을 가리지 않는다) */
 	let arrivalAfterReveal = false;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
@@ -3188,6 +3187,7 @@
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
 			covered={yardCovered}
+			arriving={arrival !== null}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 			{mailbox}

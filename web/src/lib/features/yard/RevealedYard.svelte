@@ -79,6 +79,8 @@
 		ontourend?: (focusTree: boolean) => void;
 		/** 시트(읽기 시트·넘겨보기·글쓰기·초대 등)가 마당을 덮고 있다. 덮는 동안 움직이는 것은 서고 풀리면 이어진다(#714) */
 		covered?: boolean;
+		/** 기념품 도착 장면이 마당을 덮었다: 우체통의 튕김만 선다(눈과 마당 사건은 지금처럼 둔다) */
+		arriving?: boolean;
 		head?: Snippet;
 		/** 장면 위의 우체통(#871 10-9). 없으면 우체통도 빈 자리도 없다 */
 		mailbox?: MailboxView | null;
@@ -107,6 +109,7 @@
 		tour = false,
 		ontourend = () => {},
 		covered = false,
+		arriving = false,
 		head,
 		mailbox = null,
 		onface,
@@ -427,7 +430,7 @@
 			{#if mailbox}
 				{@const at = mailboxAt(g)}
 				<!-- 첫 안내·둘러보기 말풍선이 떠 있으면 말만 숨긴다: 한 번에 말 하나 -->
-				<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} {...at} sceneHeight={g.height} cell={g.cell} paused={held} under={tour} />
+				<Mailbox {...mailbox} words={bubble !== null || tour ? null : mailbox.words} {...at} sceneHeight={g.height} cell={g.cell} paused={held || arriving} under={tour} />
 			{/if}
 			{#if picked}
 				{@const at = tagPlace(g, picked, tagWidth, tagHeight)}
