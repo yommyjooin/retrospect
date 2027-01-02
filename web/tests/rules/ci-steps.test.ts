@@ -72,9 +72,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
-		// 마당의 공개일 질문 우체통(#871) 일곱 파일
+		// 마당의 공개일 질문 우체통(#871) 여덟 파일
 		const yardLetter = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/yard-letter\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(yardLetter?.[1]?.split(' ').sort()).toEqual(['account', 'open-close', 'place', 'presence', 'results', 'sparkle', 'waiting']);
+		expect(yardLetter?.[1]?.split(' ').sort()).toEqual(['account', 'bounce', 'open-close', 'place', 'presence', 'results', 'sparkle', 'waiting']);
 		// 시즌 탭 지난 시즌 구역(#293) 두 파일
 		const pastSeasonTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/past-season-tab-293\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(pastSeasonTab?.[1]?.split(' ').sort()).toEqual(['card', 'sections']);
@@ -525,6 +525,7 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			'tests/acceptance/contribute-737',
 			'tests/acceptance/invite-card/card.e2e.ts',
 			'tests/acceptance/invite-card/share.e2e.ts',
+			'tests/acceptance/yard-letter/bounce.e2e.ts',
 			'tests/acceptance/yard-letter/open-close.e2e.ts',
 			'tests/acceptance/yard-letter/results.e2e.ts',
 			'tests/acceptance/yard-letter/waiting.e2e.ts'
