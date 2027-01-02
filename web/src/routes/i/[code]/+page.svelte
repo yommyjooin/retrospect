@@ -3187,6 +3187,7 @@
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
 			covered={yardCovered}
+			arriving={arrival !== null}
 			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 			{mailbox}
